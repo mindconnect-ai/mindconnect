@@ -148,7 +148,7 @@ final class TurnWorker implements TaskWorker {
             }
         } catch (RuntimeException e) {
             // A turn that dies under the loop ends too; that it broke off is
-            // told once the task has failed (TurnStopReporter).
+            // told once the task has failed.
             try {
                 steering.discard();
             } catch (RuntimeException notDiscarded) {
@@ -175,7 +175,7 @@ final class TurnWorker implements TaskWorker {
             return park(taskContext, callDecisionLog, outcome);
         }
         taskContext.updateState(TurnTaskMapper.finishedState(statusOf(outcome), outcome));
-        // The turn's own done is told once the queue has completed the task (TurnStopReporter).
+        // The turn's own done is told once the queue has completed the task.
         sessionEventTranslator.ended(outcome);
         ended(agentContext, turn, statusOf(outcome), Optional.of(outcome), Optional.empty());
         return TaskOutcome.done(outcome.text());

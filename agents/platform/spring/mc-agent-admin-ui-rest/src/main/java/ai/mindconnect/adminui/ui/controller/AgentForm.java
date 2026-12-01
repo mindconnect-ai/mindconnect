@@ -104,7 +104,6 @@ final class AgentForm {
 
     /** The tool the form describes, under {@code toolId} — a fresh id for a new tool. */
     ToolBinding tool(ToolBindingId toolId, FormBody body) {
-        // Name: prefer explicit custom name, fall back to selected builtin name.
         String builtin = body.str("builtinName");
         String name = body.str("name");
         if (name == null || name.isBlank()) name = builtin;

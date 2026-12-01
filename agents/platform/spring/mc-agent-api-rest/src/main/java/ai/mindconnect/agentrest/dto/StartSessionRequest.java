@@ -6,9 +6,7 @@ import java.util.List;
 
 /**
  * Body of {@code POST /api/sessions}. The session belongs to the authenticated
- * caller, so there is no user in it; a {@code userId} an older client still
- * sends is ignored rather than refused — whatever the host's mapper is set to
- * do with unknown fields.
+ * caller, so there is no user in it; a {@code userId} in the body is ignored.
  *
  * @param agentId        the agent the session runs
  * @param workingDir     the directory the session works in — the file tools'
@@ -23,12 +21,10 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record StartSessionRequest(String agentId, String workingDir, List<String> additionalDirs) {
 
-    /** Without a working directory. */
     public StartSessionRequest(String agentId) {
         this(agentId, null, List.of());
     }
 
-    /** With a working directory alone. */
     public StartSessionRequest(String agentId, String workingDir) {
         this(agentId, workingDir, List.of());
     }

@@ -26,12 +26,11 @@ public record OAuth2UserCreds(
         metadata = metadata == null ? Map.of()  : Map.copyOf(metadata);
     }
 
-    /** Returns a copy with a new {@code refreshToken}, preserving everything else. */
     public OAuth2UserCreds withRefreshToken(String newRefreshToken) {
         return new OAuth2UserCreds(accessToken, newRefreshToken, expiresAt, scopes, metadata);
     }
 
-    /** Returns a copy with merged metadata (new entries win on key collisions). */
+    /** New entries win on key collisions. */
     public OAuth2UserCreds withMetadata(Map<String, String> extra) {
         if (extra == null || extra.isEmpty()) return this;
         var merged = new java.util.HashMap<>(metadata);

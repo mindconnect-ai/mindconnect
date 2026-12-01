@@ -26,32 +26,13 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * {@link ToolRegistry} that discovers tool sources from the classpath via
- * {@link ServiceLoader}. Two SPIs are consulted in order:
+ * {@link ToolRegistry} over the {@link ToolFactory} and {@link MultiToolProvider}
+ * sources the {@link ServiceLoader} finds on the classpath.
  *
- * <ol>
- *   <li>{@link ToolFactory} — strictly 1:1 with a tool name. Existing built-ins
- *       (file/web/document/etc.) register this way and are unchanged.</li>
- *   <li>{@link MultiToolProvider} — contributes multiple names from one
- *       registration. Used for MCP bundles (e.g. all Gmail sub-tools share
- *       one provider and one cached connection), for built-in bundles
- *       that want to share resources, and for dynamic sources such as
- *       persisted workflows.</li>
- * </ol>
- *
- * <p>Provider names are resolved <em>live</em>: {@link #knownToolNames()} and
- * {@link #resolve} ask each provider for its current {@code toolNames()} on
- * every call, so a provider backed by mutable data (a workflow store, a
- * remote catalog) surfaces additions and removals without a restart. Only
- * the provider <em>set</em> is fixed at construction (ServiceLoader scan).
- *
- * <p>{@code ToolFactory} wins on name collisions to keep behavior stable
- * during the gradual migration from single- to multi-tool registration;
- * between providers, the first registered provider claiming a name wins.
- *
- * <p>Adding a new tool source is purely additive: implement the SPI, list it
- * in {@code META-INF/services/...ToolFactory} or
- * {@code META-INF/services/...MultiToolProvider}. No runtime code change.
+ * <p>Provider names are resolved live on every call, so a provider backed by
+ * mutable data surfaces additions and removals without a restart; only the
+ * provider <em>set</em> is fixed at construction. A {@code ToolFactory} wins on
+ * a name collision; between providers the first wins.
  *
  * <p>A program that builds its runtime in code gives its own factories to
  * {@link #deferred} instead: they sit beside the classpath's, and a name the
@@ -70,10 +51,8 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
     /**
      * How long the constructor gives the first round of binds before it
-     * returns anyway. Most providers are in-process and bind in microseconds
-     * — a caller that builds a runtime and runs a turn on the next line
-     * should find them there. The ones that talk to something outside miss
-     * this window and join later, which is the whole point.
+     * returns anyway: in-process providers bind in microseconds and should be
+     * there for a turn run on the next line; the others join later.
      */
     private static final long FIRST_ROUND_GRACE_MS = 200L;
 
@@ -102,11 +81,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
      * The registry without the warm-up: it is built, and nothing is bound
      * until {@link #warmUp()} is called.
      *
-     * <p>For a host that starts in phases. Binding asks the environment for
+     * <p>For a host that starts in phases: binding asks the environment for
      * services, and a host whose environment resolves those from a container
-     * that is still starting would have the warm-up queue behind its own
-     * startup — the Spring runtime hands this registry its providers once the
-     * context is up rather than while it is coming up.
+     * that is still starting would have the warm-up queue behind its own startup.
      *
      * <p>{@code given} are the program's own factories, beside the classpath's.
      *
@@ -126,7 +103,6 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
                             long[] retryDelays, boolean warmUpNow, List<ToolFactory> given) {
         this.retryDelays = retryDelays;
         this.environment = environment;
-        // 1) Single-tool ToolFactory SPI
         Map<String, ToolFactory> facMap = new LinkedHashMap<>();
         Map<String, String> unavailable = new LinkedHashMap<>();
         for (ToolFactory factory : ServiceLoader.load(ToolFactory.class, classLoader)) {
@@ -165,12 +141,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         facMap.keySet().forEach(unavailable::remove);
         this.unavailableByName = Map.copyOf(unavailable);
 
-        // 2) Multi-tool MultiToolProvider SPI. The provider SET is what the
-        //    classpath offers — every one of them is kept. What changes over
-        //    time is whether a provider is ready and which names it carries,
-        //    and both are asked live on every lookup. That is what lets the
-        //    binding happen off this thread: a provider joins the catalog the
-        //    moment it is ready, without anybody restarting anything.
+        // Every provider is kept; whether it is ready and which names it
+        // carries are asked live on every lookup, which is what lets the
+        // binding happen off this thread.
         List<MultiToolProvider> discovered = new ArrayList<>();
         for (MultiToolProvider provider : ServiceLoader.load(MultiToolProvider.class, classLoader)) {
             discovered.add(provider);
@@ -199,13 +172,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     /**
      * Binds every provider off the caller's thread, one virtual thread each.
      *
-     * <p>Binding can be slow and can fail for reasons that pass: an MCP server
-     * behind a container needs the container runtime to be up, a remote
-     * catalog needs the network. Doing it here would make every such case a
-     * slow start, and doing it once would make a runtime that appears a minute
-     * later useless until the next restart. So each provider gets a few
-     * attempts with a widening gap, and the first one that succeeds puts the
-     * bundle in the catalog.
+     * <p>Binding can be slow and can fail for reasons that pass, such as a
+     * container runtime still starting; so each provider gets a few attempts
+     * with a widening gap instead of one on the caller's thread.
      */
     private void startWarmUp() {
         this.firstRound = new java.util.concurrent.CountDownLatch(providers.size());
@@ -270,12 +239,8 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
     /**
      * Stops the warm-up and closes the factories and providers that hold
-     * something — the MCP provider's connections of tools made for nobody in
-     * particular. Virtual threads never hold a JVM open, so this is for a
-     * registry that outlives its usefulness before the process does — a bare
-     * agent loop's tool resolver, a test, or an application context that
-     * closes. One that fails to close is logged and does not keep the others
-     * from closing.
+     * something, for a registry that ends before the process does. One that
+     * fails to close does not keep the others from closing.
      */
     @Override
     public void close() {
@@ -297,8 +262,6 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
     @Override
     public Set<String> knownToolNames() {
-        // Union of ToolFactory names + each provider's *current* names.
-        // ToolFactory keys come first (their order) followed by provider keys.
         Set<String> union = new LinkedHashSet<>(factoriesByName.keySet());
         for (MultiToolProvider provider : ready()) {
             union.addAll(provider.toolNames());
@@ -368,10 +331,8 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
     @Override
     public List<ToolVariable> declaredVariables() {
-        // Name wins once: two sources asking for MC_EMAIL_HOST mean the same
-        // variable, and a second, differently worded declaration of it would
-        // put two rows in front of the user for one value. Factories first,
-        // for the same reason they win on tool names.
+        // Name wins once: a second, differently worded declaration would put
+        // two rows in front of the user for one value. Factories first.
         Map<String, ToolVariable> byName = new LinkedHashMap<>();
         for (ToolFactory factory : factoriesByName.values()) {
             collect(byName, factory.userVariables(), factory.name());
@@ -423,10 +384,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
             try {
                 if (provider.isAvailable()) available.add(provider);
             } catch (RuntimeException e) {
-                // This runs on every lookup now, so a provider that throws
-                // here would fail every turn and every catalogue render — and
-                // take the other providers' tools with it. A bundle that
-                // cannot say whether it is ready is not ready.
+                // This runs on every lookup, so a provider that throws here
+                // would take the other providers' tools with it. A bundle
+                // that cannot say whether it is ready is not ready.
                 log.warn("MultiToolProvider {} threw from isAvailable() — treating it as unavailable: {}",
                         provider.getClass().getSimpleName(), e.toString());
             }

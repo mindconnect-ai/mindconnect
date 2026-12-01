@@ -11,12 +11,7 @@ import java.util.Map;
  * Generates an example JSON payload from a JSON-Schema {@code Map} (the shape
  * returned by {@code Tool.parametersSchema()}). Used to pre-fill the tool-test
  * arguments box with a skeleton the admin can edit, instead of an empty
- * {@code {}}.
- *
- * <p>Best-effort and intentionally simple: it walks {@code properties},
- * picking a placeholder per declared {@code type} (enum → first option,
- * string → "", number → 0, boolean → false, array → [example], object →
- * nested skeleton). Unknown/Untyped fields become {@code null}.
+ * {@code {}}. Best-effort and intentionally simple.
  */
 public final class JsonSchemaSample {
 
@@ -45,7 +40,6 @@ public final class JsonSchemaSample {
         if (depth > MAX_DEPTH || !(node instanceof Map<?, ?> raw)) return null;
         Map<String, Object> schema = (Map<String, Object>) raw;
 
-        // Enum wins regardless of type — use the first allowed value.
         Object enumVals = schema.get("enum");
         if (enumVals instanceof List<?> l && !l.isEmpty()) return l.get(0);
         if (enumVals instanceof Object[] a && a.length > 0) return a[0];
@@ -57,7 +51,6 @@ public final class JsonSchemaSample {
             case "string" -> "";
             case "integer", "number" -> 0;
             case "boolean" -> false;
-            // No/unknown type: if it has properties treat as object, else null.
             default -> schema.containsKey("properties") ? objectSample(schema, depth) : null;
         };
     }

@@ -9,51 +9,21 @@ import ai.mindconnect.agent.loop.domain.FrontMatter;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 
 /**
- * A skill: a piece of know-how an agent loads when it needs it, instead of
- * carrying it in its system prompt from the first token on.
+ * A stored skill: a {@link SkillDefinition} plus what the admin UI keeps (id,
+ * group, enabled, source, times, version).
  *
- * <p>Only the {@link #name} and the {@link #description} stand in the prompt
- * — a line each, so the model can tell whether a skill is worth having. The
- * {@link #instructions} arrive only when it calls the {@code skill} tool for
- * that name. Ten skills therefore cost ten lines of context until one is
- * used, which is what makes it worth writing them down at length: the
- * checklist a report has to satisfy, the steps of a release, the way this
- * team words a customer reply.
- *
- * <p>The wire format is the one other tools already use, so a skill can be
- * moved between them — a {@code SKILL.md} whose front matter carries the
- * fields and whose body is the instructions:
- *
- * <pre>
- * ---
- * name: weekly-report
- * description: Use when writing the weekly status report for a customer
- * tools: file_read, vector_search
- * ---
- * ## Weekly report
- * 1. Read last week's report under reports/.
- * ...
- * </pre>
- *
- * @param name         how the model names it in the {@code skill} tool call —
- *                     lower case, digits and dashes
  * @param description  when to reach for it, in one line; this is what the
  *                     model decides on, so it says WHEN, not what
- * @param group        whose skill it is — {@code office} for the mail
- *                     assistant's rules, {@code general} when nobody said:
- *                     a rubric for the list and a filter for a tool, like a
+ * @param group        a rubric for the list and a filter for a tool, like a
  *                     tool's group, never a permission
- * @param instructions the body, handed over whole on use
- * @param tools        the tools the instructions expect, if any — named to
- *                     the model when the skill is loaded, never granted:
- *                     a skill cannot widen what its agent may do
- * @param source       where it came from; see {@link SkillSource}
- * @param directory    the skill's own directory, for one read off disk —
- *                     the instructions may point at files beside the
- *                     {@code SKILL.md}, and the model needs the path to
- *                     open them. {@code null} for a stored skill
- * @param version      the stored version this was read with — optimistic
- *                     locking, see {@code ai.mindconnect.common.Versions}
+ * @param tools        the tools the instructions expect — named to the model
+ *                     when the skill is loaded, never granted: a skill cannot
+ *                     widen what its agent may do
+ * @param directory    the skill's own directory, for one read off disk, so
+ *                     the model can open files beside the {@code SKILL.md};
+ *                     {@code null} for a stored skill
+ * @param version      the stored version this was read with, for optimistic
+ *                     locking
  */
 public record Skill(
         SkillId id,
@@ -76,7 +46,7 @@ public record Skill(
     /** Past this the instructions are a manual, not a skill, and are cut on load. */
     public static final int MAX_INSTRUCTION_CHARS = SkillDefinition.MAX_INSTRUCTION_CHARS;
 
-    /** The group of a skill nobody filed: what every skill had before there were groups. */
+    /** The group of a skill nobody filed. */
     public static final String GENERAL = "general";
 
     public Skill {
@@ -134,7 +104,6 @@ public record Skill(
                 createdAt, updatedAt, version);
     }
 
-    /** The same skill filed under {@code group}. */
     public Skill withGroup(String group) {
         return new Skill(id, name, description, group, instructions, tools, enabled, source, directory,
                 createdAt, updatedAt, version);
@@ -196,10 +165,6 @@ public record Skill(
      * empty file is not a skill — or when the name is one no model could
      * type, which the caller reports: a skill nobody can name is a file the
      * author expected to work.
-     *
-     * <p>A skill off disk is identified by its own name. Nothing else could
-     * be stable: a random id would be a different one after every restart,
-     * and the admin UI links to it by id.
      */
     public static Skill fromMarkdown(String fallbackName, String content,
                                      SkillSource source, String directory) {

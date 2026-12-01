@@ -21,9 +21,6 @@ public interface NamespaceRepository {
 
     /**
      * The namespaces {@code who} is listed in, in either role, ordered by id.
-     * Matching is the record's business ({@code NamespaceDefinition.isMember}):
-     * an entry is an e-mail, or a user id in the records written before that
-     * was the rule.
      */
     List<NamespaceDefinition> findFor(Actor who);
 

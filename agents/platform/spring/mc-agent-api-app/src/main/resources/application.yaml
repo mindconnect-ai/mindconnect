@@ -48,7 +48,7 @@ mindconnect:
     # What holds for a tool no permission rule covers (MINDCONNECT_AGENT_TOOLS_UNRULED).
     # Unset: a tool that changes something — bash, file_write, mail_send, an MCP
     # tool — waits for the user's approval, every other runs. ALLOW runs every
-    # un-ruled tool unasked, changing ones included (how it was before); ASK asks
+    # un-ruled tool unasked, changing ones included; ASK asks
     # for every tool; DENY offers none.
     # tools:
     #   unruled: ALLOW
@@ -68,10 +68,8 @@ mindconnect:
     storage-dir: data/memory
 
 springdoc:
-  # Scope the OpenAPI document to the REST API. The workflow admin's page
-  # controller comes in with mc-workflow-admin-rest and maps 40 /workflow-admin
-  # routes that return recursive UiNode trees — server-rendered UI, not API,
-  # and schemas that freeze Swagger UI's example renderer.
+  # The REST API only: the workflow admin's UI routes return recursive UiNode
+  # trees whose schemas freeze Swagger UI's example renderer.
   paths-to-match: /api/**
 
 logging:

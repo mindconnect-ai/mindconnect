@@ -27,16 +27,9 @@ import java.util.Objects;
  * lists somebody under comes from their user record — and before the scope is
  * bound, which reads the namespace they last chose.
  *
- * <p>A browser that is turned away is sent to {@link #NO_ACCESS}, the page
- * that says so and offers the one thing that helps: coming back as somebody
- * else. Being refused here is almost always the wrong account for this
- * address — the personal one instead of the work one — but somebody should be
- * told that before their session is ended under them, not after.
- *
- * <p>The page's offer is what signs them out and lands them at the identity
- * provider's login; see {@code NoAccessController}. Anything that is not a
- * browser navigation gets 403 and nothing more. Signing out has to keep
- * working, so it is left open along with what the page itself needs.
+ * <p>A browser is sent to {@link #NO_ACCESS}; anything else gets 403.
+ * Signing out has to keep working, so it is left open along with what that
+ * page needs.
  */
 public class NamespaceOnboardingFilter extends OncePerRequestFilter {
 

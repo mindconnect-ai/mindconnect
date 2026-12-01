@@ -17,20 +17,9 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
 
 /**
- * A session's tools from the tool registry of an installation, the managed
- * variant of {@link SessionToolRegistryResolver}: the registry is the one the
- * installation keeps, with what the operator switched off left out and the
- * operator's settings laid over each tool, and the tools a user keeps in their
- * own account count too (below). The registry resolves a tool for one agent's entry — its fixed parameters, its own
- * description — and for the user and session of the call, so that is what
- * it is asked with, built from the agent's tool entry and the session; the
- * tool it makes knows its caller from then on.
- *
- * <p>In a session a user chats in, the tools that user keeps in their own
- * account are laid over the agent's: the ones they added are there, the ones
- * they switched off are not, and what they set for one holds. A sub-agent
- * keeps the tools its definition gives it — somebody chose them for a narrow
- * job.
+ * A session's tools from the installation's registry, resolved for the agent's entry and the
+ * caller. In a user's own session the user's tool choices are laid over the agent's; a sub-agent
+ * keeps its own, since somebody chose them for a narrow job.
  */
 final class ManagedToolResolver implements SessionToolResolver {
 
@@ -63,9 +52,8 @@ final class ManagedToolResolver implements SessionToolResolver {
     }
 
     /**
-     * The tools the session's user brought along that the agent does not
-     * name itself: whoever puts the offer together adds these, since an
-     * offer otherwise holds only what the agent names.
+     * The tools the session's user brought along that the agent does not name itself; they must be
+     * added to the offer, which otherwise holds only what the agent names.
      */
     List<ToolDefinition> added(AgentDefinition agent, Session session) {
         Optional<ToolCallScope> caller = Optional.of(scope(agent, session));

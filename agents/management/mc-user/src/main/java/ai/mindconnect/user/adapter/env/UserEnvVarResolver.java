@@ -19,8 +19,7 @@ import java.util.Optional;
  * the chain answers.
  *
  * <p>A {@linkplain #personal() personal} source: what it holds reaches a
- * config's API key, not its endpoint or model. The repository hands the
- * values out decrypted (see {@link EncryptingUserRepository}).
+ * config's API key, not its endpoint or model.
  */
 public class UserEnvVarResolver implements EnvVarResolver {
 

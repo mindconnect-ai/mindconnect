@@ -23,8 +23,7 @@ import java.util.List;
  *
  * <p>A manifest that cannot be read is a {@link ExtensionRegistry.Problem}
  * naming the resource, not an exception: whether the host starts anyway is
- * the host's decision (strict or not), and the Extensions screen shows it
- * either way.
+ * the host's decision.
  */
 public final class ClasspathManifests {
 

@@ -30,23 +30,12 @@ import java.util.function.Supplier;
 import java.util.Set;
 
 /**
- * Executes a workflow while recording each executed step instance, so the admin
- * can render the run as an ordered list. Every recorded entry keeps the name of
- * the step it came from, which is the address the editor uses — so "open step"
- * from a run still lands on the right step after the workflow has been edited.
+ * Executes a workflow while recording each executed step, so the admin can
+ * render the run; entries keep the step's name, the editor's address.
  *
- * <p><b>Everything is captured as plain data at event time, never as a
- * reference to the live instance.</b> Two reasons, both load-bearing:
- * <ul>
- *   <li>A {@link VariableScope} is live: a step's own scope holds only what
- *       that step assigned, everything else is read through {@code parentScope},
- *       and those parents keep mutating as later steps run. Rendering a scope
- *       lazily would show every step the values from the <em>end</em> of the
- *       run — the one thing that is useless while debugging.</li>
- *   <li>A {@link StepInstance} holds the {@code WorkflowContext}, and with it
- *       the script engines. Parking instances in a run store would keep those
- *       alive for as long as the run is retained.</li>
- * </ul>
+ * <p>Everything is captured as plain data at event time: a {@link VariableScope}
+ * keeps mutating as later steps run, and a {@link StepInstance} would keep its
+ * context's script engines alive for as long as the run is retained.
  */
 public class WorkflowRunService {
 
@@ -58,9 +47,7 @@ public class WorkflowRunService {
      *
      * @param entries for a map or a collection, its members as their own
      *                snapshots, so the tree can nest them instead of printing
-     *                one enormous line. Empty for scalars. The built-in
-     *                {@code env} variable is a map of the whole process
-     *                environment — inlining it made the tree unreadable.
+     *                one enormous line. Empty for scalars.
      */
     public record VarSnapshot(String name, String type, String value, List<VarSnapshot> entries) {
 
@@ -74,11 +61,8 @@ public class WorkflowRunService {
     }
 
     /**
-     * A {@link VariableScope}, shaped exactly like the runtime type: the
-     * variables declared <em>directly</em> in this scope, plus a link to the
-     * scope it inherits from. Lookup walks that link, so the nesting is the
-     * thing worth showing — a flattened name→value map would hide both the
-     * level a variable lives on and any shadowing.
+     * A {@link VariableScope}, shaped like the runtime type: a flattened map would
+     * hide the level a variable lives on and any shadowing.
      *
      * @param parentScope {@code null} at the root (the workflow's own scope)
      */
@@ -93,17 +77,12 @@ public class WorkflowRunService {
      * @param index        position in the run's flat list — how the UI addresses
      *                     this entry, since the same step can run many times
      *                     (once per for-each iteration)
-     * @param ref          the step's name, when it is a step the editor can open.
-     *                     Null for the workflow itself and for the synthetic
-     *                     blocks the engine mints at runtime (a for-each spins up
-     *                     one per iteration; an if runs its branch as a block) —
-     *                     those exist only in the run, not in the definition.
-     * @param children     what this step ran inside itself, in execution order:
-     *                     a for-each's iterations, an if's chosen branch, a
-     *                     block's contents
+     * @param ref          the step's name, when it is a step the editor can open;
+     *                     null for the workflow itself and for blocks the engine
+     *                     mints at runtime, which exist only in the run
+     * @param children     what this step ran inside itself, in execution order
      * @param scope        the step's scope as it stood when the step finished
-     * @param instanceJson the step instance's own state (config, timings, result)
-     *                     — the runtime collaborators are deliberately left out
+     * @param instanceJson the step instance's own state, without the runtime collaborators
      */
     public record RunEntry(int index, String ref, String type, String name, String state,
                            String result, String error, String assignedVar,
@@ -117,27 +96,17 @@ public class WorkflowRunService {
                             long startTime, long endTime, long durationInMs,
                             List<LogLine> logs, ScopeSnapshot scope, String instanceJson) {}
 
-    /**
-     * How a run ended. {@code HALTED} is a first-class outcome, not a failure:
-     * a {@code halt} step suspends the workflow on purpose, and reporting that
-     * as an error is what made the old run view say "failed — null".
-     */
+    /** How a run ended; {@code HALTED} is a deliberate suspension, not a failure. */
     public enum Outcome { SUCCESS, HALTED, ERROR }
 
     /**
      * The outcome of a run plus the per-step trace.
      *
-     * @param roots      the trace as a tree, mirroring how the steps actually
-     *                   nested at runtime — a for-each's iterations and an if's
-     *                   chosen branch hang under the step that ran them
-     * @param steps      the same entries, flattened in execution order. The UI
-     *                   addresses an entry by its index in <em>this</em> list.
-     * @param scope      the {@code WorkflowInstance}'s own scope as the run left
-     *                   it — the workflow-level variables, as opposed to what any
-     *                   one step could see
-     * @param instanceId set only when the run suspended and was written out: the
-     *                   id it can be resumed by, and the only reason a halted run
-     *                   is more than a dead end
+     * @param roots      the trace as a tree, nested as the steps ran
+     * @param steps      the same entries, flattened in execution order; the UI
+     *                   addresses an entry by its index in <em>this</em> list
+     * @param scope      the workflow-level variables as the run left them
+     * @param instanceId set only when the instance was written out
      */
     public record RunReport(Outcome outcome, String result, String error,
                             List<RunEntry> roots, List<RunEntry> steps, ScopeSnapshot scope,
@@ -150,11 +119,7 @@ public class WorkflowRunService {
     /** What a run's {@code env} variable holds — see {@link WorkflowExecutorService#withEnvironment}. */
     private final Supplier<Map<String, String>> environment;
 
-    /**
-     * Plain records in, plain records out — a mapper of its own, with none of the
-     * settings the application's shared mapper carries, so the trace format does
-     * not drift with them.
-     */
+    /** A mapper of its own, so the trace format does not drift with the shared mapper's settings. */
     private final com.fasterxml.jackson.databind.ObjectMapper traceJson;
     /** The workflow store's mapper: a step's definition shows as it sits on disk. */
     private final com.fasterxml.jackson.databind.ObjectMapper stepJson;
@@ -182,15 +147,11 @@ public class WorkflowRunService {
         this.json = json;
     }
 
-    /** Runs a workflow from the start. */
     public RunReport run(WorkflowData wf, Map<String, Object> params) {
         return run(wf, params, null);
     }
 
-    /**
-     * Like {@link #run(WorkflowData, Map)}, with an additional listener that
-     * observes the execution live — used for streaming progress to a UI.
-     */
+    /** With a listener that observes the execution live, for streaming progress to a UI. */
     public RunReport run(WorkflowData wf, Map<String, Object> params,
                          ai.mindconnect.workflow.execution.WorkflowEventListener extraListener) {
         return run(wf, params, extraListener, false);
@@ -208,10 +169,8 @@ public class WorkflowRunService {
     }
 
     /**
-     * Runs a workflow from the start with attributes for its steps — values the
-     * host hands the run, such as on whose behalf it happens (see
-     * {@link WorkflowContext#getAttributes()}). They are not part of a
-     * suspension: a run resumed later starts without them.
+     * With attributes for its steps (see {@link WorkflowContext#getAttributes()});
+     * they are not part of a suspension, so a resumed run starts without them.
      */
     public RunReport runWithAttributes(WorkflowData wf, Map<String, Object> params,
                                        Map<String, Object> attributes) {
@@ -240,11 +199,7 @@ public class WorkflowRunService {
         }
     }
 
-    /**
-     * Picks a suspended run back up. The instance is rebuilt around a brand-new
-     * context — the one it originally ran on is long gone, and the snapshot never
-     * held it in the first place.
-     */
+    /** The instance is rebuilt around a new context; the snapshot never held the old one. */
     public RunReport resume(WorkflowData wf, WorkflowInstanceSnapshot snapshot,
                             Map<String, Object> params) {
         return resume(wf, snapshot, params, null);
@@ -257,9 +212,8 @@ public class WorkflowRunService {
         Recorder recorder = new Recorder(wf);
         WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
         WorkflowContext context = factory.instantiate(wf.getName());
-        // The listener has to go on the instance's own context: continueWorkflow
-        // only builds a context for an instance that has none, and a restored one
-        // arrives with the fresh one it was rebuilt on.
+        // On the instance's own context: continueWorkflow builds a context only
+        // for an instance that has none.
         context.addEventListener(recorder);
         if (extraListener != null) {
             context.addEventListener(extraListener);
@@ -270,10 +224,8 @@ public class WorkflowRunService {
             WorkflowResult result = new WorkflowExecutorService(factory).withEnvironment(environment)
                     .continueWorkflow(restored, params == null ? Map.of() : params);
 
-            // The same instance is saved again with its new status — resumed, not
-            // replaced — so the id (and the history in runTraceJson) stays stable
-            // across any number of halts. A resumed run was necessarily kept when
-            // it halted, so it stays kept when it finishes.
+            // Saved again under the same id, so the id and the history stay stable
+            // across halts; a resumed run was kept when it halted, so it stays kept.
             return report(wf, result, recorder, snapshot,
                     snapshot.getStartedAt() > 0 ? snapshot.getStartedAt() : snapshot.getSuspendedAt(),
                     true);
@@ -291,9 +243,8 @@ public class WorkflowRunService {
         Object value = result.getResult();
         Trace trace = assemble(result.getInstance(), recorder.captured);
 
-        // A resume only recorded its own segment; the segments before the halt
-        // travel with the instance. Prepending them makes every report the FULL
-        // run, from the first step of the first segment.
+        // A resume records only its own segment; prepending the earlier ones
+        // makes every report the full run.
         if (prior != null && prior.getRunTraceJson() != null && !prior.getRunTraceJson().isBlank()) {
             trace = prepend(readTrace(prior.getRunTraceJson()), trace);
         }
@@ -303,15 +254,10 @@ public class WorkflowRunService {
                 outcome == Outcome.ERROR ? message(result.getError()) : null,
                 trace.roots(),
                 trace.flat(),
-                // The workflow instance's own scope, snapshotted once the run is
-                // over — for the instance (unlike a step) "as it ended" is exactly
-                // the state worth showing.
                 result.getInstance() == null ? null : scopeOf(result.getInstance()),
                 prior == null ? null : prior.getInstanceId());
 
-        // The instance IS the run record: written whenever the run halts (a
-        // halted run that is not written down is just a run that stopped), and
-        // for finished runs whenever the caller wants history kept.
+        // The instance is the run record: always written on a halt, else only when history is wanted.
         boolean keep = outcome == Outcome.HALTED || persist || prior != null;
         if (workflowInstanceRepository != null && result.getInstance() != null && keep) {
             String instanceId = workflowInstanceRepository.save(
@@ -354,15 +300,10 @@ public class WorkflowRunService {
         return new RunReport(Outcome.ERROR, null, message(e), List.of(), List.of(), null, null);
     }
 
-    // -----------------------------------------------------------------------
-    // The trace as it travels with the instance
-    // -----------------------------------------------------------------------
-
     /**
-     * The run a stored instance describes. This is how history is read back:
-     * the report renders exactly like the run that produced it. An instance
-     * from before traces existed yields an empty trace with the right outcome —
-     * still resumable, just without the step list.
+     * The run a stored instance describes, rendered like the run that produced it.
+     * Without a stored trace the report is empty but keeps the outcome; a null
+     * status reads as HALTED.
      */
     public RunReport traceReport(WorkflowInstanceSnapshot snap) {
         WorkflowInstanceSnapshot.Status status =
@@ -404,11 +345,7 @@ public class WorkflowRunService {
         return new Trace(stored.roots(), stored.steps());
     }
 
-    /**
-     * Earlier segments first, then this one, with the flat indexes renumbered
-     * over the whole — they are how the UI addresses an entry, so they must be
-     * unique across segments, not per segment.
-     */
+    /** Renumbers the flat indexes over all segments, since the UI addresses an entry by them. */
     private static Trace prepend(Trace earlier, Trace current) {
         List<RunEntry> flat = new ArrayList<>();
         List<RunEntry> roots = new ArrayList<>();
@@ -437,10 +374,8 @@ public class WorkflowRunService {
     }
 
     /**
-     * Snapshots each step inside its own event callback, keyed by instance
-     * identity — the tree is assembled afterwards, but the contents have to be
-     * taken while the step is finishing (see the class comment). Synchronized
-     * because a parallel for-each fires its listeners from worker threads.
+     * Snapshots each step inside its own event callback, keyed by instance identity.
+     * Synchronized because a parallel for-each fires its listeners from worker threads.
      */
     private class Recorder implements WorkflowEventListener {
         private final WorkflowData wf;
@@ -462,21 +397,11 @@ public class WorkflowRunService {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Assembling the tree
-    // -----------------------------------------------------------------------
-
     private record Trace(List<RunEntry> roots, List<RunEntry> flat) {}
 
     /**
-     * Rebuilds the run as a tree by walking the finished instance graph from the
-     * workflow down through {@code getChildInstances()}, pairing each instance
-     * with what its callback captured.
-     *
-     * <p>Anything captured but not reachable from the graph is appended at the
-     * end rather than dropped: a trace that quietly loses steps is worse than an
-     * ugly one, and it would hide exactly the kind of engine gap this walk exists
-     * to expose.
+     * Anything captured but not reachable from the instance graph is appended
+     * rather than dropped: a trace that quietly loses steps would hide an engine gap.
      */
     private static Trace assemble(WorkflowInstance root, Map<StepInstance<?>, Captured> captured) {
         List<RunEntry> flat = new ArrayList<>();
@@ -546,10 +471,7 @@ public class WorkflowRunService {
         return msg == null || msg.isBlank() ? root.getClass().getSimpleName() : msg;
     }
 
-    // -----------------------------------------------------------------------
-    // Snapshotting — all of this runs inside the step's own event callback
-    // -----------------------------------------------------------------------
-
+    /** Runs inside the step's own event callback. */
     private Captured capture(WorkflowData wf, StepInstance<?> instance, Exception error) {
         StepData cfg = instance.getConfig();
         String name = cfg.getName() == null ? "(unnamed)" : cfg.getName();
@@ -573,13 +495,9 @@ public class WorkflowRunService {
     }
 
     /**
-     * The variables this step wrote its result into, or null when it wrote none.
-     *
-     * <p>Most steps route their result through {@code assignResultToVar}. An
-     * assign-variables step does not — it names its targets in the assignments
-     * themselves, so its result "landing variable" is the assignment's varName.
-     * Reading both is what lets the run view say <em>where</em> the output went,
-     * rather than only what it was.
+     * The variables this step wrote its result into, or null when it wrote none;
+     * an assign-variables step names its targets in its assignments, not in
+     * {@code assignResultToVar}.
      */
     private static String assignedVarsOf(StepData cfg) {
         List<String> vars = new ArrayList<>();
@@ -598,12 +516,9 @@ public class WorkflowRunService {
     }
 
     /**
-     * The editor address of the step this instance ran, or null when there is
-     * none. Not every executed step exists in the definition: the workflow
-     * container is not a step, a for-each mints a fresh block per iteration
-     * ({@code loop_0}, {@code loop_1}), and an if runs its branch as a block.
-     * Offering "open step" for those would send the user to a 404, so the ref is
-     * only handed out when the name actually resolves in the workflow.
+     * The editor address of the step, or null when its name does not resolve in
+     * the workflow: runtime-minted blocks are not in the definition, and "open
+     * step" on them would be a 404.
      */
     private static String refOf(WorkflowData wf, StepData cfg) {
         if (cfg instanceof WorkflowData || cfg.getName() == null) {
@@ -648,11 +563,7 @@ public class WorkflowRunService {
     /** How many members of one map/list are shown before the rest is summarised. */
     private static final int MAX_ENTRIES = 100;
 
-    /**
-     * One variable, unfolded into a tree when it is a map or a collection. The
-     * depth and entry caps keep a runaway value (a big HTTP response, {@code env})
-     * from turning the dialog into a wall of text.
-     */
+    /** The depth and entry caps keep a runaway value from turning the dialog into a wall of text. */
     private static VarSnapshot snapshot(String name, Object value, int depth) {
         if (value == null) {
             return VarSnapshot.scalar(name, "null", "null");

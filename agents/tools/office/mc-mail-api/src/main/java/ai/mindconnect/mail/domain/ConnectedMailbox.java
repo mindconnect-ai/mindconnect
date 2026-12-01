@@ -6,11 +6,8 @@ import java.util.Objects;
  * One mailbox the signed-in user has attached, as the account switcher shows
  * it.
  *
- * <p>Three providers, one list. The point of the client is that "my mail"
- * means every account a person has connected, and not one of them at a time —
- * so what the switcher shows is the union of the {@code email},
- * {@code microsoft} and {@code google} connections, each still knowing which
- * it came from.
+ * <p>The switcher shows the union of the {@code email}, {@code microsoft} and
+ * {@code google} connections, each knowing its provider.
  *
  * @param provider {@code email}, {@code microsoft} or {@code google} — the
  *                 connection provider, which decides the {@link ai.mindconnect.mail.port.out.MailStore}

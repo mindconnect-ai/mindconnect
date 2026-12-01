@@ -10,8 +10,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiPage;
 
 /**
- * Read-only tool detail page reached from the tool table's View
- * action. Wraps a {@link ToolDetailComponent}.
+ * Read-only detail page of one tool binding.
  */
 public final class ToolDetailPage extends AdminPage {
 

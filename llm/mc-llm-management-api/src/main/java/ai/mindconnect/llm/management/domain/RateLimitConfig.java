@@ -2,18 +2,9 @@ package ai.mindconnect.llm.management.domain;
 
 
 /**
- * Per-config concurrency limit for LLM requests, consumed by
- * {@code ThrottlingLlmChatModel}. Attached to an
- * {@link LlmConfig} so different models/providers can be throttled
- * independently.
- *
- * <p>A {@code null} {@code RateLimitConfig} on the config means <em>no
- * throttling</em>. When present, at most {@link #maxConcurrentRequests}
- * requests for that config run at once (process-wide, across all turns,
- * sub-agents, and tool loops); excess callers block until a slot frees up.
- *
- * <p>Primary use: keep {@code run_agents} fan-out under a provider's
- * concurrency / rate limit.
+ * Per-config concurrency limit, enforced by the chat gateway to stay under a provider's
+ * rate limit: at most {@link #maxConcurrentRequests} requests of that config run at once,
+ * process-wide; excess callers block until a slot frees up.
  *
  * @param maxConcurrentRequests max in-flight requests for this config; min 1
  */

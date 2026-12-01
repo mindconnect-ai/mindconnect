@@ -35,20 +35,10 @@ import java.util.function.Function;
  * scope names for it; a namespace's registry and indexes are opened on its
  * first call and kept, because a namespace may define its indexes its own way.
  *
- * <p>The registry follows the runtime's persistence: files under
- * {@code <dataBaseDir>/<namespace>/vector-stores}, or Postgres
- * ({@link PostgresVectorStores}). The indexes follow their definitions. Two are
- * built in from the host's settings — {@value IndexDefinition#DEFAULT} and
- * {@value IndexDefinition#CHAT_UPLOADS}, in the table {@value #CHAT_TABLE} —
- * in the application's database when it keeps its data in Postgres with
- * pgvector, in a database of their own when {@code vectorStoreUrl} names one,
- * in files otherwise. A namespace may save definitions of its own: under a
- * built-in name to move it, under a new name for templates to use. A pgvector
- * definition whose database has no pgvector falls back to files, and says so.
- *
- * <p>When a namespace is first opened, the stores it kept before 0.9 — one
- * JSONL file or one {@code vs_*} table per store — are read into their
- * indexes once ({@link LegacyVectorStores}).
+ * <p>The registry follows the runtime's persistence ({@link PostgresVectorStores}
+ * or files); the indexes follow their definitions. A pgvector definition whose
+ * database has no pgvector falls back to files, and says so. Old per-store
+ * storage is imported once per namespace ({@link LegacyVectorStores}).
  */
 public final class DefaultVectorStores implements VectorStores {
 
@@ -69,9 +59,9 @@ public final class DefaultVectorStores implements VectorStores {
     private final Function<Namespace, VectorStoreRegistry> openRegistry;
     /** The indexes opened per namespace, by name, with the definition they were opened from. */
     private final Map<Namespace, Map<String, Opened>> opened = new ConcurrentHashMap<>();
-    /** The namespaces whose stores from before 0.9 have been looked at in this process. */
+    /** The namespaces whose old stores have been looked at in this process. */
     private final Set<Namespace> imported = ConcurrentHashMap.newKeySet();
-    /** Reads what a namespace kept before 0.9; null when there is nothing to look for. */
+    /** Null when there is nothing to look for. */
     private final LegacyVectorStores legacy;
     private final Host host;
     private final LlmEmbeddingGateway llmEmbeddingGateway;
@@ -178,8 +168,6 @@ public final class DefaultVectorStores implements VectorStores {
     private static Function<Namespace, VectorStoreRegistry> fileRegistries(Path baseDir, JsonMapperFactory json) {
         return ns -> new FileVectorStoreRegistry(baseDir.resolve(ns.value()).resolve("vector-stores"), json);
     }
-
-    // ── registry & indexes per namespace ───────────────────────────────────
 
     /** Forgets {@code namespace}'s registry and indexes; its files and rows are gone with the namespace. */
     public void forget(Namespace namespace) {
@@ -291,7 +279,7 @@ public final class DefaultVectorStores implements VectorStores {
         if (instance.index() != null && !instance.index().isBlank()) {
             return instance.index();
         }
-        // From before indexes: the template's rule, by the template's name.
+        // No index of its own: the template's rule, by the template's name.
         return template(instance.templateName()).map(VectorStoreTemplate::effectiveIndex)
                 .orElseGet(() -> new VectorStoreTemplate(instance.templateName() == null ? "" : instance.templateName(),
                         null, null, null).effectiveIndex());
@@ -408,7 +396,7 @@ public final class DefaultVectorStores implements VectorStores {
         return bare.substring(0, query) + (kept.isEmpty() ? "" : "?" + kept);
     }
 
-    /** Reads what the namespace kept before 0.9 into the indexes its stores name, once per process. */
+    /** Imports the namespace's old stores into the indexes its stores name, once per process. */
     private void importOnce(Namespace namespace) {
         if (legacy == null || !imported.add(namespace)) {
             return;
@@ -423,8 +411,6 @@ public final class DefaultVectorStores implements VectorStores {
                     namespace.value(), e.getMessage(), e);
         }
     }
-
-    // ── templates & instances (registry + built-in default) ───────────────
 
     @Override
     public List<VectorStoreTemplate> templates() {
@@ -498,8 +484,6 @@ public final class DefaultVectorStores implements VectorStores {
                 ? scopeRef.equals(instance.scopeRef())
                 : storeName.equals(VectorTools.SESSION_STORE_PREFIX + scopeRef);
     }
-
-    // ── embedding ──────────────────────────────────────────────────────────
 
     private LlmConfig config(VectorStoreInstance instance) {
         String configName = instance.embeddingConfig();

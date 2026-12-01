@@ -55,9 +55,7 @@ import ai.mindconnect.plugin.Setting;
  * since "allow for good" is kept in the home's settings file; no {@code dataDirectory} or
  * {@code store}, since the home decides; and no {@code skillResolver}, {@code agentResolver} or
  * {@code registry}. A program that needs one of those puts its runtime
- * together with {@code SessionRuntimeBuilder}. A program without stored agents, users and
- * namespaces takes this builder; one that wants the same files and the management API over them
- * takes {@code ManagementRuntimeBuilder.home(...)}, as the {@code mc} command does.
+ * together with {@code SessionRuntimeBuilder}.
  *
  * <pre>{@code
  * try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(reviewer).build()) {

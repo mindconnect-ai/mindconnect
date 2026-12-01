@@ -26,12 +26,10 @@ record SeenChats(Instant since, Set<String> shown) implements Serializable {
         shown = shown == null ? Set.of() : Set.copyOf(shown);
     }
 
-    /** A browser session that begins now and has shown nothing yet. */
     static SeenChats from(Instant since) {
         return new SeenChats(since, Set.of());
     }
 
-    /** The same record with {@code chat} on it. */
     SeenChats withShown(SessionId chat) {
         if (shown.contains(chat.value())) return this;
         Set<String> more = new HashSet<>(shown);

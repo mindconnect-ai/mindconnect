@@ -77,7 +77,7 @@ public interface EnvVarResolver {
         m.reset();
         while (m.find()) {
             String varName = m.group(1);
-            String fallback = m.group(2); // null if no ':default' was given
+            String fallback = m.group(2);
             String envVal = get(varName).orElse(null);
             if (envVal == null && fallback == null) {
                 throw new IllegalStateException(

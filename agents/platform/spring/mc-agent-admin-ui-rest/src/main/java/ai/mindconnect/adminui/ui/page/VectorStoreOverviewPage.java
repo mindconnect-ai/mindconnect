@@ -69,28 +69,9 @@ public final class VectorStoreOverviewPage extends AdminPage {
         UiTable instances = storesTable();
         UiStack filesTab = filesTab();
 
-        // The page's header, and it is a UiList with no items on purpose.
-        //
-        // This screen needs what every other one has — an icon, a title and
-        // the primary action in one bar — above a set of tabs. UiSection can
-        // only carry a title, which it renders as a bare <h2>, and that is
-        // exactly what made this page look like it came from somewhere else.
-        // A header-only list renders the identical bar to the one on Agents,
-        // down to the padding and the hairline, because it *is* that bar.
-        //
-        // The honest fix is a UiSection that takes an icon and actions; then
-        // this is one node instead of two and the empty <ul> goes away. Until
-        // then, borrowing the right-looking header beats hand-building a
-        // lookalike that drifts from it.
         UiList header = header(tab);
 
-        // One tab per concern, each carrying its icon. The tables carry no
-        // titles: the tab label names them and the header above names the
-        // screen. Switching a tab is a client-side panel swap, but the
-        // header's action belongs to the tab you are on — so each click also
-        // asks the server for the matching header (a REPLACE patch on
-        // vs-header). Without this, the button rendered for the initial tab
-        // simply stayed, and the Stores tab had no way to create a store.
+        // Each tab click fetches the header whose action fits that tab.
         UiSection tabSection = UiSection.of("vs-page", null);
         tabSection.getSections().add(UiSectionEntry.of("templates", "Templates", templateTable).icon("database")
                 .onClick(UiTrigger.api("GET", BASE + "/header?tab=templates")));
@@ -107,12 +88,9 @@ public final class VectorStoreOverviewPage extends AdminPage {
     }
 
     /**
-     * The page's header, and it is a UiList with no items on purpose.
-     * This screen needs what every other one has — an icon, a title and
-     * the primary action in one bar — above a set of tabs, and a
-     * header-only list renders the identical bar to the one on Agents.
-     * The action follows the active tab; Files has none (its uploads
-     * happen inside the tab).
+     * A UiList with no items on purpose: it renders the same icon, title and
+     * action bar as the other screens, which UiSection cannot. The action
+     * follows the active tab; Files has none.
      */
     public static UiList header(String tab) {
         UiList header = UiList.of(HEADER_ID, "Vector Stores").icon("database");
@@ -182,10 +160,7 @@ public final class VectorStoreOverviewPage extends AdminPage {
         return table;
     }
 
-    /**
-     * The file store (Files API): raw uploads addressed by id, independent
-     * of any store — attach them to a chat via POST /api/sessions/{id}/files.
-     */
+    /** The file store: raw uploads addressed by id, independent of any store. */
     private UiStack filesTab() {
         UiTable table = UiTable.of("vs-files-all", null).stackOnMobile(true)
                 .column(UiTable.Column.text("fid", "Id"))

@@ -14,7 +14,6 @@ public record NotificationId(String value) implements EntityId {
         return new NotificationId(value);
     }
 
-    /** A fresh, unique id. */
     public static NotificationId random() {
         return new NotificationId(EntityId.randomValue());
     }

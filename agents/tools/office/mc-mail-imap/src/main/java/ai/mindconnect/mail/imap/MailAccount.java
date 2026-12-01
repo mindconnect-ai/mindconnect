@@ -54,8 +54,6 @@ public record MailAccount(
     /** What a connection of this kind is stored under. */
     public static final String PROVIDER = "email";
 
-    // ── the fields a user fills in ──────────────────────────────────────────
-
     public static final String HOST = "host";
     public static final String PROTOCOL = "protocol";
     public static final String PORT = "port";

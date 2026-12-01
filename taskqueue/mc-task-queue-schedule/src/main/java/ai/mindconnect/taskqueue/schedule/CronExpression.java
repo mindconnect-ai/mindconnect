@@ -189,8 +189,6 @@ public final class CronExpression {
         return source;
     }
 
-    // ── matching ────────────────────────────────────────────────────────────
-
     private boolean dayMatches(LocalDateTime t) {
         boolean dom = daysOfMonth.get(t.getDayOfMonth());
         boolean dow = daysOfWeek.get(t.getDayOfWeek().getValue() % 7);   // ISO MON=1..SUN=7 → SUN=0
@@ -198,8 +196,6 @@ public final class CronExpression {
         // not conditions. Only one restricted field narrows anything.
         return domRestricted && dowRestricted ? dom || dow : dom && dow;
     }
-
-    // ── parsing ─────────────────────────────────────────────────────────────
 
     private static String expandMacro(String expression) {
         return switch (expression.toLowerCase(Locale.ROOT)) {

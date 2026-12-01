@@ -35,17 +35,10 @@ public interface LlmChatModel {
                        LlmCallListener listener);
 
     /**
-     * Blocking request/response wrapper around {@link #chatStreaming}: streams
-     * the call on the caller's thread, joins every {@link LlmChatStreamChunk.TextDelta}
-     * into one string and returns once the {@link LlmChatStreamChunk.Done} frame
-     * arrives. The tool calls are the ones the model reassembled for its
-     * {@link LlmCallEvent} — parsed there, with the runtime's JSON mapper, so
-     * this port needs none of its own. Thinking blocks are dropped; only the
-     * streaming tool loop replays them.
-     *
-     * <p>Default-implemented so a chat model overrides it only when it has a
-     * cheaper, truly non-streaming endpoint. Cancellation and listener
-     * semantics match {@link #chatStreaming}.
+     * Blocking wrapper around {@link #chatStreaming}, run on the caller's thread. The
+     * tool calls come from the {@link LlmCallEvent}, so this port needs no JSON mapper
+     * of its own; thinking blocks are dropped. A chat model overrides it only when it
+     * has a cheaper, truly non-streaming endpoint.
      */
     default LlmChatResponse chat(LlmModelEndpoint endpoint, LlmChatModelRequest request,
                                  Cancellation cancellation,

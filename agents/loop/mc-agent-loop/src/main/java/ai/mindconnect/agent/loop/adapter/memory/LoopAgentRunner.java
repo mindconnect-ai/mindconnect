@@ -14,10 +14,7 @@ import ai.mindconnect.agent.loop.port.out.AgentRunner;
 /**
  * Runs each agent as a loop of its own, with a conversation of its own kept
  * in memory: the agent starts from the task alone, and its messages do not
- * land in the caller's history. The loop an agent runs in is made from its
- * definition by whoever put the caller's loop together — the same model,
- * tools and skills, cut to what the agent names: {@code AgentLoopBuilder} of
- * {@code mc-agent-loop-builder}.
+ * land in the caller's history.
  */
 public final class LoopAgentRunner implements AgentRunner {
 

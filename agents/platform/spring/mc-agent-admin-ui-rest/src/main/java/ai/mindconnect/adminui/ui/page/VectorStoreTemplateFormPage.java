@@ -56,9 +56,7 @@ public final class VectorStoreTemplateFormPage extends AdminPage {
                 .field(UiField.text("name", "Name", isNew ? null : t.name()).asEditable()
                         .hint(builtIn ? BUILT_IN_NOTE + " Give this copy a name to save it as a template of your own."
                                 : "Unique template name, e.g. knowledge or chat-uploads"))
-                // The version this form was opened with (0 for a new template): a
-                // hidden input, submitted with the rest — the save is refused if
-                // the template was saved since.
+                // The version this form was opened with (0 for new): the save is refused if it changed since.
                 .field(UiField.hidden("version",
                         isNew || t.version() == null ? "0" : t.version().toString()))
                 .field(UiField.select("embeddingConfig", "Embedding Config",

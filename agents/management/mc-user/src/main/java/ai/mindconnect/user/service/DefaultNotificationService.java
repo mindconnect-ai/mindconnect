@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** The {@link NotificationService} of this module. */
+/** Keeps each user's notifications over a repository, collapsing a key raised again onto its entry. */
 public class DefaultNotificationService implements NotificationService {
 
     private final NotificationRepository notificationRepository;
@@ -41,7 +41,7 @@ public class DefaultNotificationService implements NotificationService {
      * unread one — and a dismissed one is not raised again either.
      *
      * @return the entry this call created, empty when the user already had one
-     *         for that key. The current entry either way is {@link #withKey}
+     *         for that key
      */
     public Optional<Notification> raise(UserId userId, Notification.Draft draft) {
         Objects.requireNonNull(userId, "userId");

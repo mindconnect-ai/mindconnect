@@ -8,8 +8,7 @@ import java.util.Map;
  * not answered yet; whoever runs the tools knows that somebody is asked, and
  * tells so with one of these.
  *
- * <p>Told in the shape clients have always read: the id goes out under both
- * {@code requestId} and {@code callId}, which carry the same value, since an
+ * <p>The id goes out under both {@code requestId} and {@code callId}: an
  * interruption is named by the call that waits.
  */
 public sealed interface TurnInterruptionEvent extends TurnStreamEvent {

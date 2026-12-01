@@ -4,30 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Cooperative-plus-hard cancellation handle for an in-flight operation.
- * <p>
- * A chat model registers an {@code abortHook} that closes the underlying HTTP call
- * so {@link #cancel()} both flips the flag <em>and</em> tears down the network
- * connection. That's what makes the LLM cancel fast — the provider stops
- * generating tokens (and stops billing) as soon as the socket closes.
- * <p>
- * Multiple hooks may register simultaneously; all are invoked on {@link #cancel()}.
- * A registration may be revoked via {@link Registration#unregister()} once its
- * operation completed normally (otherwise the hooks list would grow unbounded).
- * <p>
- * This handle is single-use. Once cancelled, it stays cancelled.
+ * A cancel flag plus abort hooks: a chat model registers one that closes its HTTP
+ * call, so a cancel stops generation, and billing, at once. Single use; unregister a
+ * hook whose operation ended, so the hooks stay bounded.
  */
 public final class Cancellation {
 
     private volatile boolean cancelled = false;
     private final List<Runnable> abortHooks = new ArrayList<>();
 
-    /**
-     * Registers a hook to run on cancel. If cancel already fired, the hook
-     * runs immediately. Returns a handle the caller can use to unregister
-     * the hook after its operation completes normally — keeping the hook
-     * list bounded across many sequential tool calls on the same context.
-     */
+    /** A hook registered after the cancel runs immediately. */
     public synchronized Registration registerAbort(Runnable abortHook) {
         if (cancelled) {
             try { abortHook.run(); } catch (Exception ignored) {}
@@ -53,10 +39,10 @@ public final class Cancellation {
 
     public boolean isCancelled() { return cancelled; }
 
-    /** Returns a fresh cancellation; useful for callers that don't need cancel. */
+    /** A fresh handle, for a caller that never cancels. */
     public static Cancellation none() { return new Cancellation(); }
 
-    /** Returned by {@link #registerAbort(Runnable)} so callers can revoke their hook. */
+    /** Revokes a hook once its operation ended. */
     @FunctionalInterface
     public interface Registration { void unregister(); }
 }

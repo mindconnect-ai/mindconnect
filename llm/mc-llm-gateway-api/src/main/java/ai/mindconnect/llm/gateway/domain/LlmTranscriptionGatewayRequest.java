@@ -35,12 +35,10 @@ public record LlmTranscriptionGatewayRequest(
         return new LlmTranscriptionGatewayRequest(audio, filename, contentType, null, null);
     }
 
-    /** The same recording, transcribed as the given language. */
     public LlmTranscriptionGatewayRequest withLanguage(String language) {
         return new LlmTranscriptionGatewayRequest(audio, filename, contentType, language, prompt);
     }
 
-    /** The same recording, with context that steers spelling. */
     public LlmTranscriptionGatewayRequest withPrompt(String prompt) {
         return new LlmTranscriptionGatewayRequest(audio, filename, contentType, language, prompt);
     }

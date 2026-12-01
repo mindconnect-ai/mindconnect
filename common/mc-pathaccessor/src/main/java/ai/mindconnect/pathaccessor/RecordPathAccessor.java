@@ -45,10 +45,6 @@ public class RecordPathAccessor implements PathAccessor {
         return current;
     }
 
-    // -----------------------------------------------------------------------
-    // Component resolution
-    // -----------------------------------------------------------------------
-
     private Object readComponent(Object record, String name) {
         RecordComponent[] components = record.getClass().getRecordComponents();
         if (components == null) return null;

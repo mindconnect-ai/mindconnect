@@ -91,19 +91,10 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
     /**
      * The message an operator can act on.
      *
-     * <p>Usually the innermost one: a failed container start arrives wrapped
-     * several layers deep, and the outer layers say nothing. But an
-     * {@link McpGatewayException} exists precisely to carry a sentence written
-     * for this screen — "header 'Authorization' cannot be resolved: …" names
-     * the field as well as the variable — so one of those wins over the
-     * library exception underneath it.
-     *
-     * <p>Some roots say nothing at all: an unknown host ends in an
-     * {@code UnresolvedAddressException} without a message, and its bare class
-     * name told nobody which url failed, and neither did the SDK's "Client failed
-     * to initialize" around it. Then the outermost layer that says something —
-     * the proxy's "MCP initialize failed for endpoint …", which carries the
-     * layers below in its text — speaks, with the root's name after it.
+     * <p>Usually the innermost one, since the outer layers of a failed start say
+     * nothing; but a {@link McpGatewayException} carries a sentence written for
+     * this screen and wins. A root without a message (an unknown host) yields to
+     * the outermost layer that says something, with the root's name after it.
      */
     static String rootMessage(Throwable e) {
         if (e instanceof McpGatewayException && hasMessage(e)) {

@@ -36,10 +36,8 @@ import ai.mindconnect.user.service.UserTimeZones;
  * their time zones for the prompt and their own variables for a
  * configuration's {@code ${VAR}}, so the stores live where the runtime is
  * built, not in the host around it — a host bean would need the runtime's
- * mapper before the runtime exists. The stores are the
- * {@link UserRepositoryFactory} a store plugin provides, in memory where none does;
- * the services over them — tokens, notices, preferences, each user's own tools
- * and the source of them the runtime lays over an agent's list — are made here too.
+ * mapper before the runtime exists. In memory where no store plugin says
+ * otherwise.
  *
  * <p>Installation-wide, not per namespace: a user is the same person in every
  * namespace. A user's own variables are secrets, kept encrypted when the

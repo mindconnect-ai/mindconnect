@@ -25,27 +25,20 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 
 /**
- * Tabbed detail view for a single agent: Details / Tools / Sessions.
- * The Tools and Sessions tabs are full-fat {@link ToolTableComponent}
- * and {@link SessionTableComponent} instances; the Details tab is a
- * compact {@link UiDetail} built inline.
- *
- * <p>The {@code initialSection} parameter and {@code selectedRowId}
- * let the controller deep-link to e.g. "open this agent on the Tools
- * tab with row X highlighted" — used after an add/edit operation so
- * the user returns to the row they just touched.
+ * Tabbed detail view for a single agent. {@code initialSection} and
+ * {@code selectedRowId} return the user to the row they just touched after an
+ * add or edit.
  */
 public final class AgentDetailComponent implements UiComponent {
 
     private final ManagedAgent agent;
-    /** What the runtime runs: name, model, tools, and in its metadata what the capabilities read. */
     private final AgentDefinition definition;
     private final String userId;
     private final SessionManagement sessionManagement;
     private final String initialSection;
     private final String selectedRowId;
     private final JsonMapperFactory json;
-    /** The "Memory" tab — what this agent keeps about its users; null leaves it out. */
+    /** Null leaves the tab out. */
     private UiNode memoryTab;
 
     public AgentDetailComponent(ManagedAgent agent, String userId,
@@ -98,11 +91,7 @@ public final class AgentDetailComponent implements UiComponent {
         var sessionTable = new SessionTableComponent(agent.id(), userId,
                 sessionManagement, selectedSessId).render();
 
-        // The section's own title is a plain string — the renderer escapes it,
-        // so an icon cannot go in it. A header-only UiList draws the same bar
-        // the agent list and the workflow detail page carry, and that one does
-        // take an icon. The section then goes untitled: with the bar above it,
-        // a title would say the agent's name twice in a row.
+        // A section title cannot carry an icon: a header-only list does, and the section stays untitled.
         var header = UiList.of(id() + "-header", definition.name()).icon(AgentSetting.icon(agent));
 
         var section = UiSection.of(id(), null)
@@ -119,12 +108,10 @@ public final class AgentDetailComponent implements UiComponent {
         return UiDetail.of("agent-detail-" + agent.id().value(), definition.name())
                 .field(UiField.text("name", "Name", definition.name()))
                 .field(UiField.text("description", "Description", definition.description()))
-                // Capitalised like the list heading it corresponds to — this
-                // view only reads. The edit form shows the stored machine name.
+                // Capitalised like the list heading; the edit form shows the stored machine name.
                 .field(UiField.text("group", "Group",
                         ToolCatalogComponent.displayGroup(AgentSetting.group(agent))))
-                // The name only. UiDetail does not draw a field's icon, and
-                // the header above the tabs already shows the symbol itself.
+                // The name only: the header above already shows the symbol.
                 .field(UiField.text("icon", "Icon", AgentSetting.icon(agent)))
                 .field(UiField.text("subAgents", "Sub-agents", subAgentsSummary()))
                 .field(UiField.text(AgentMetadata.CALLABLE, "Callable by other agents",
@@ -137,9 +124,6 @@ public final class AgentDetailComponent implements UiComponent {
                 .field(UiField.text("memory", "Memory", memorySummary()))
                 .action(UiAction.primary("edit", "Edit").icon("edit")
                         .onClick(trigger(on(AgentUiController.class).editForm(agent.id().value()))))
-                // No back link: "Agents" in the sidebar is the way back now —
-                // a link squeezed between the buttons just read as a third,
-                // differently-styled action.
                 .action(UiAction.danger("delete", "Delete").icon("delete")
                         .confirm("Delete agent '" + definition.name() + "'?")
                         .onClick(trigger(on(AgentUiController.class).delete(agent.id().value()))));

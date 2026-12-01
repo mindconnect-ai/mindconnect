@@ -8,14 +8,10 @@ import java.util.List;
 /**
  * One thing that can still be missing for a user, looked at when they sign in.
  *
- * <p>An installation is rarely finished the moment somebody's account exists:
- * a tool wants a mailbox configured, a provider wants a key of their own. The
- * user cannot be expected to guess any of it, and an error in the middle of a
- * chat is a bad place to find out. A check turns that into a notice waiting
- * for them.
+ * An error in the middle of a chat is a bad place to find out that a tool
+ * wants a mailbox configured; a check turns that into a notice waiting for them.
  *
- * <p>Implement it as a Spring bean; {@link UserSetup} collects every one of
- * them and runs them on the first request of a session. A check is
+ * <p>Implement it as a Spring bean. A check is
  * <b>idempotent by construction</b>: it says what is missing <em>now</em>, and
  * the service behind it collapses a repeated answer onto the entry the user
  * already has. Whatever it stops raising is cleared — so a check must return

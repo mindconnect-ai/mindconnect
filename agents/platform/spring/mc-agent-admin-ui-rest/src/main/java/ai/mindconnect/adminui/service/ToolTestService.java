@@ -20,17 +20,12 @@ import java.util.Optional;
 import java.util.Map;
 
 /**
- * One-shot execution of an {@link ToolBinding} with admin-supplied JSON
- * arguments. Powers the "Test" button on the tool-detail page so an
- * admin can verify a tool's wiring without going through an agent.
+ * One-shot execution of a {@link ToolBinding} with admin-supplied JSON
+ * arguments, so an admin can verify a tool's wiring without going through an
+ * agent.
  *
- * <p>Each test runs in a synthetic session (a random {@code sessionId},
- * {@code userId = "admin-test"}). Session-scoped tools
- * (todo_write, …) therefore write into an isolated
- * scratch session that's never reused — no risk of polluting a real
- * conversation. What a tool holds for
- * the session in memory — an MCP server's pooled connection and the
- * container behind it — is released as soon as the test is over.
+ * <p>Each test runs in a scratch session that is never reused, so a
+ * session-scoped tool cannot pollute a real conversation.
  */
 @Service
 public class ToolTestService {
@@ -46,12 +41,7 @@ public class ToolTestService {
         this.mapper = json.create();
     }
 
-    /**
-     * Parses {@code argumentsJson} as a {@code Map<String,Object>} and
-     * invokes the tool. {@code argumentsJson == null || ""} is treated as
-     * "no arguments" ({@code {}}). Returns the full execution outcome —
-     * the UI renders both success and failure shapes from the same record.
-     */
+    /** Blank {@code argumentsJson} means no arguments; a parse failure is a failed result, not an exception. */
     public Result test(ToolBinding binding, String argumentsJson) {
         long t0 = System.currentTimeMillis();
         Map<String, Object> args;

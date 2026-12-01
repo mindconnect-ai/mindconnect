@@ -16,14 +16,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * A persistent cache of one MCP server's {@code tools/list} answer, one entry
- * per server, kept in a {@link McpDiscoveryStore} — files beside the
- * registrations ({@code <storage>/<namespace>/system/mcp-schema-cache/<id>.json})
- * or a table, as the installation's persistence is.
- *
- * <p>Discovery costs a container start, and the answer only changes when the
- * server's image does. Keeping it means a restart does not pay that price
- * again — the tool catalog is there before anything is called.
+ * A persistent cache of each server's {@code tools/list} answer in a
+ * {@link McpDiscoveryStore}, so a restart does not pay a container start per
+ * server again.
  *
  * <p>Invalidation is explicit: saving a registration or "Re-read tools" drops
  * the entry. No TTL, no image-tag check.

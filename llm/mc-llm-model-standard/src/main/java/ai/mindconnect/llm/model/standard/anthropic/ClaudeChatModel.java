@@ -227,7 +227,6 @@ public class ClaudeChatModel extends SseStreamingChatModel {
             root.put("temperature", temperature);
         }
 
-        // Extract system message — Anthropic expects it as a top-level field.
         List<LlmMessage> nonSystemMessages = new ArrayList<>();
         for (LlmMessage msg : request.messages()) {
             if (msg.role() == MessageRole.SYSTEM) {
@@ -240,7 +239,6 @@ public class ClaudeChatModel extends SseStreamingChatModel {
         ArrayNode messages = root.putArray("messages");
         for (LlmMessage msg : nonSystemMessages) {
             if (msg.role() == MessageRole.TOOL) {
-                // Tool results become a user message with a tool_result content block.
                 ObjectNode msgNode = messages.addObject();
                 msgNode.put("role", "user");
                 ArrayNode content = msgNode.putArray("content");
@@ -250,7 +248,6 @@ public class ClaudeChatModel extends SseStreamingChatModel {
                 block.put("content", msg.content() != null ? msg.content() : "");
             } else if (msg.role() == MessageRole.ASSISTANT
                     && msg.toolCalls() != null && !msg.toolCalls().isEmpty()) {
-                // Assistant message with tool calls — emit as content blocks.
                 ObjectNode msgNode = messages.addObject();
                 msgNode.put("role", "assistant");
                 ArrayNode content = msgNode.putArray("content");

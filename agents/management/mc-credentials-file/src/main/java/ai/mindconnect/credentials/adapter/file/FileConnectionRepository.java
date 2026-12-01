@@ -19,7 +19,7 @@ import java.util.Optional;
  * follows the person and not the namespace they happen to work in.
  *
  * <p>A lookup by user reads the directory: a person attaches a handful of
- * accounts, not millions, and the Postgres adapter indexes the owner.
+ * accounts, not millions.
  */
 public class FileConnectionRepository implements ConnectionRepository {
 

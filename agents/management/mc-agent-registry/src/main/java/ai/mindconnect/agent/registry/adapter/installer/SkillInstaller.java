@@ -20,24 +20,16 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Installs a {@code skill} entry: one {@code SKILL.md} — front matter with
- * name, description and tools, then the instructions — stored as a managed
- * skill of this installation, the same as one written in the admin UI.
+ * Installs a {@code skill} entry: one {@code SKILL.md}, stored as a managed
+ * skill of this installation.
  *
  * <p>A new skill gets a fresh {@link SkillId}; a re-import keeps the local id
  * and version so that the admin UI's links to it keep working, and keeps the
- * enabled flag as the operator left it — a skill switched off here stays off
- * when a newer text arrives.
+ * enabled flag as the operator left it.
  *
- * <p>The skill is stored under the entry's name, lower-cased as a skill name
- * is, whatever the file's front matter calls it: {@link #exists} and
- * {@link #remove} only know the entry, and a skill stored under another name
- * would show as not installed and could not be removed again. A front matter
- * that names it differently is mentioned in the import line.
- *
- * <p>Only the file itself is installed. A skill in a repository may keep
- * scripts or templates beside its {@code SKILL.md}; they stay there, so a
- * registry skill has to carry what it needs in its own text.
+ * <p>The skill is stored under the entry's name, whatever the file's front
+ * matter calls it: {@link #exists} and {@link #remove} only know the entry.
+ * Only the file itself is installed, nothing beside it.
  */
 public class SkillInstaller implements RegistryInstaller {
 

@@ -31,9 +31,8 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * External REST API for vector stores — a thin shell over
- * {@link VectorStoreService}, which the admin UI uses too: template and store
- * CRUD, text search, chunk upsert, and document ingestion.
+ * External REST API for vector stores, a thin shell over
+ * {@link VectorStoreService}.
  *
  * <p>Templates and knowledge bases are shared configuration, open to every
  * authenticated caller. A chat's upload store is its user's alone
@@ -129,7 +128,6 @@ public class VectorStoreApiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** Registers (and creates on first use) a GLOBAL store from a template. */
     @Operation(summary = "Create a store",
             description = "Registers (and creates on first use) a GLOBAL store from a "
                     + "template; the template's settings are copied onto the store. Names starting "
@@ -145,7 +143,6 @@ public class VectorStoreApiController {
                 .orElse(ResponseEntity.internalServerError().build());
     }
 
-    /** Removes the store registration. */
     @Operation(summary = "Delete a store registration",
             description = "Removes the store and its list; the chunks of stored files stay in the "
                     + "embedding index for the other stores that list them.")
@@ -190,12 +187,6 @@ public class VectorStoreApiController {
 
     // ── Ingestion & chunks ─────────────────────────────────────────────────
 
-    /**
-     * Ingests a stored file (see {@code /api/files}) into the store — the
-     * same path the admin UI's store-page upload takes: the template's
-     * ingestion workflow when one is configured, built-in extraction and
-     * chunking otherwise.
-     */
     @Operation(summary = "Ingest a stored file",
             description = "Pushes a file from the file store (see POST /api/files) through "
                     + "the store's ingestion path — the template's ingestion workflow when "
@@ -218,7 +209,6 @@ public class VectorStoreApiController {
         }
     }
 
-    /** Writes a document of the store, replacing what it had. */
     @Operation(summary = "Write a document",
             description = "Embeds the chunks with the store's embedding config and stores them as the "
                     + "document {id} of this store — text with no file behind it — replacing what the "
@@ -235,7 +225,6 @@ public class VectorStoreApiController {
         return ResponseEntity.ok(service.upsertDocument(name, id, request.chunks()));
     }
 
-    /** What the store lists. */
     @Operation(summary = "List the entries",
             description = "The files and documents the store lists, with their chunk counts.")
     @GetMapping("/stores/{name}/entries")
@@ -244,7 +233,6 @@ public class VectorStoreApiController {
         return ResponseEntity.ok(service.entries(name));
     }
 
-    /** Takes an entry off the store. */
     @Operation(summary = "Remove an entry",
             description = "Takes the file or document off the store. A document leaves the index with "
                     + "it; a stored file stays for the other stores and chats that list it.")
@@ -258,7 +246,6 @@ public class VectorStoreApiController {
 
     // ── Search ─────────────────────────────────────────────────────────────
 
-    /** Embeds {@code query} with the store's embedding config and returns the top hits. */
     @Operation(summary = "Semantic search",
             description = "Embeds the query with the store's embedding config and returns "
                     + "the topK most similar chunks of the store's entries with scores (cosine "

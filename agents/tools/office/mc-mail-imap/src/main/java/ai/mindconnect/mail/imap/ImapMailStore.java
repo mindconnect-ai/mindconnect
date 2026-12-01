@@ -23,11 +23,8 @@ import java.util.Objects;
 /**
  * A mailbox over IMAP or POP3, with SMTP for sending.
  *
- * <p><b>One connection per call, not one per store.</b> The tool module made
- * that choice for a reason that holds here too: a pooled IMAP connection has
- * to stay honest across a password change and a server that drops it while
- * idle, and a connect is a round-trip, not a session. A screen that shows a
- * folder makes one; the cost is visible and bounded.
+ * <p>One connection per call: a pooled IMAP connection would have to survive
+ * password changes and idle drops.
  */
 public final class ImapMailStore implements MailStore {
 
@@ -76,10 +73,6 @@ public final class ImapMailStore implements MailStore {
                         .from(from).subject(subject).since(since).before(before).build(), limit, skip);
                 return MailPage.of(found.messages(), found.matching());
             }
-            // IMAP ANDs its search terms, so one SEARCH for a word in both the
-            // sender and the subject finds only messages that have it in both
-            // — never what a person means. Two searches on one open folder,
-            // merged by id.
             Map<String, MailMessage> merged = new LinkedHashMap<>();
             // The word in the subject (with the sender filter, if any), then in
             // the sender (with the subject filter); a filter on the field the
@@ -100,11 +93,8 @@ public final class ImapMailStore implements MailStore {
                     .skip(skip)
                     .limit(limit)
                     .toList();
-            // No total for a search. The two counts would double-count every
-            // message that matches both halves, and finding the overlap means
-            // fetching everything — which is the cost paging exists to avoid.
-            // MailPage.uncounted says so, and the pager offers one more page
-            // at a time instead of inventing a last one.
+            // No total for a search: the two counts would double-count every
+            // message that matches both halves.
             return MailPage.uncounted(page);
         } catch (MailAccessException | MailConfigurationException e) {
             throw new MailStoreException(e.getMessage(), e);
@@ -127,7 +117,7 @@ public final class ImapMailStore implements MailStore {
         }
     }
 
-    /** One connection for the lot: opening one per message is what made a filtered list crawl. */
+    /** One connection for the lot. */
     @Override
     public List<MailMessage> read(String folderId, List<String> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) return List.of();
@@ -146,7 +136,7 @@ public final class ImapMailStore implements MailStore {
         }
     }
 
-    /** One FETCH for all the envelopes — a listing never needed the bodies. */
+    /** One FETCH for all the envelopes; a listing needs no bodies. */
     @Override
     public List<MailMessage> summaries(String folderId, List<String> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) return List.of();

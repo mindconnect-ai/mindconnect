@@ -55,8 +55,7 @@ public sealed interface SessionStreamEvent extends StreamEvent {
      * An approval a turn asked for no longer waits: told once, when the answer reaches the turn,
      * so whoever shows the request can take it away.
      *
-     * <p>Told in the shape clients have always read: the id goes out under both {@code requestId}
-     * and {@code callId}, which carry the same value.
+     * <p>The id goes out under both {@code requestId} and {@code callId}.
      *
      * @param interruptionId  the interruption that was answered, as in its
      *                        {@link ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested}
@@ -105,9 +104,7 @@ public sealed interface SessionStreamEvent extends StreamEvent {
 
     /**
      * The turn broke off before it came to an outcome: it {@linkplain Failed failed} (kind
-     * {@code error}), or it was {@linkplain Cancelled cancelled} (kind {@code cancelled}). An event
-     * kept before cancelling had a kind of its own — {@code error} with the status
-     * {@code CANCELLED} — still reads as {@link Cancelled}.
+     * {@code error}), or it was {@linkplain Cancelled cancelled} (kind {@code cancelled}).
      */
     sealed interface BrokenOff extends SessionStreamEvent {
 

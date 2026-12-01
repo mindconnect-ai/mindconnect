@@ -19,8 +19,7 @@ public class LlmConfigService {
 
     /**
      * What an LM Studio config stores as its key. LM Studio takes no key, and
-     * the OpenAI-compatible chat model still sends a bearer header — so it sends
-     * this, as the bundled configs always have.
+     * the OpenAI-compatible chat model still sends a bearer header, so it sends this.
      */
     public static final String LM_STUDIO_KEY = "lm-studio";
 

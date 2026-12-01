@@ -6,21 +6,14 @@ import java.util.Optional;
 
 /**
  * The queue port: submit data-only tasks, observe them by id, cancel them
- * cooperatively. Implementations: {@code LocalTaskQueue} (virtual threads,
- * pluggable {@link TaskStore}); a cluster runs the same queue on a shared
- * store (DB claim via SKIP LOCKED + lease) — callers never notice the
- * difference.
+ * cooperatively. Implementation: {@code LocalTaskQueue}; a cluster swaps the
+ * {@link TaskStore}, not the queue.
  *
- * <p>Sub-agent pattern (concept 11): a worker that needs work done by another
- * task SUBMITS it (with {@code priority = depth}, so children overtake roots)
- * and either {@link #await}s the id (variant a — safe because workers are
- * virtual threads, never a bounded pool) or ends its own task and lets the
- * child's completion re-enqueue the parent (variant b). No handles, no
- * references — the id is the only coupling.
+ * <p>A worker that needs another task's work submits it and either
+ * {@link #await}s the id or suspends until it is done; the id is the only coupling.
  */
 public interface TaskQueue {
 
-    /** Persists the task as QUEUED and returns its id. */
     String submit(TaskSubmission submission);
 
     Optional<TaskRecord> get(String taskId);

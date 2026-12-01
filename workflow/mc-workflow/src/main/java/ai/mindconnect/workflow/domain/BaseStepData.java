@@ -5,10 +5,8 @@ import lombok.Data;
 import java.util.Locale;
 
 /**
- * Convenient base implementation of {@link StepData}.
- * Derives the type string from the concrete class name by convention
- * ("FooData" → "foo"), which keeps JSON compact without requiring explicit
- * type fields in every subclass.
+ * Base for {@link StepData}: derives the type from the class name ("FooData" →
+ * "foo"), so subclasses need no explicit type field.
  */
 @Data
 public abstract class BaseStepData implements StepData {

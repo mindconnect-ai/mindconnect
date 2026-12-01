@@ -78,13 +78,10 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
         }
     }
 
-    /** Full URL for the chat/completions endpoint. */
     protected abstract String endpointUrl(LlmModelEndpoint endpoint, String model);
 
-    /** Value of the HTTP Authorization (or equivalent) header. */
     protected abstract String authHeader(LlmModelEndpoint endpoint);
 
-    /** Name of the HTTP header carrying the auth value (default: Authorization). */
     protected String authHeaderName() {
         return "Authorization";
     }
@@ -99,15 +96,10 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
     }
 
     /**
-     * Executes the call — and when the server answers 400 naming
-     * {@code reasoning_effort}, once more without the field. The model rules in
-     * {@link #buildRequestNode} keep the field away where OpenAI is known to
-     * refuse it, but which models and combinations those are moves with their
-     * releases (gpt-5.4-mini refuses it together with function tools on Chat
-     * Completions, below the gpt-5.6 line the rules draw), so where the rules
-     * guess wrong the chat model asks instead of failing the turn. The retry
-     * replaces {@code call[0]} so the cancellation hook reaches the attempt in
-     * flight.
+     * When the server answers 400 naming {@code reasoning_effort}, asks once more
+     * without the field: which models refuse it moves with OpenAI's releases, so
+     * where the rules in {@link #buildRequestNode} guess wrong the turn does not fail.
+     * The retry replaces {@code call[0]} so the cancellation hook reaches the attempt in flight.
      */
     @Override
     protected Response open(Call[] call, LlmModelEndpoint endpoint, LlmChatModelRequest request,
@@ -141,11 +133,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
                                  Consumer<LlmChatStreamChunk> handler) {
         try {
             JsonNode root = objectMapper.readTree(data);
-            // Some backends (LM Studio among them) report failures as an SSE
-            // DATA event ({"error":{...}}) instead of an HTTP error — mid-way
-            // through an otherwise 200 stream. Swallowing it would let an
-            // empty answer complete "successfully"; a broken call must FAIL,
-            // readably, so the task records it and the UI says so.
+            // LM Studio and others report a failure as a data event inside a 200 stream; it must fail the call.
             JsonNode error = root.path("error");
             if (!error.isMissingNode() && !error.isNull()) {
                 String message = error.hasNonNull("message")
@@ -161,10 +149,6 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
             }
 
             String text = delta.path("content").asText("");
-            // Some models occasionally leak Harmony-style channel markers
-            // or "to=functions.x" envelopes into the content channel
-            // instead of using the proper tool_calls field. Scrub those
-            // before they reach the chat — see ContentLeakSanitizer.
             if (!text.isEmpty()) {
                 text = ContentLeakSanitizer.sanitize(text);
             }
@@ -208,7 +192,7 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
                     usage.path("prompt_tokens_details").path("cached_tokens").asInt(0),
                     usage.path("completion_tokens_details").path("reasoning_tokens").asInt(0), false);
         } catch (StreamErrored e) {
-            throw e;                       // a reported backend error must FAIL the call
+            throw e;
         } catch (Exception e) {
             log.warn("Failed to parse OpenAI delta: {} — payload: {}", e.getMessage(), data);
             return StreamDelta.NONE;
@@ -318,7 +302,6 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
             }
         }
 
-        // Ask the endpoint for usage stats in the final chunk.
         ObjectNode streamOptions = root.putObject("stream_options");
         streamOptions.put("include_usage", true);
 

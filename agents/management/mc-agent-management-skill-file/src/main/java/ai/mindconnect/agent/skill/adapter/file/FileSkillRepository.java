@@ -20,11 +20,6 @@ import java.util.Optional;
  * Stores the installation's own skills under
  * {@code {base}/{namespace}/system/skills/{id}.json}.
  *
- * <p>One document per skill, like every other thing an operator creates
- * here. The {@code SKILL.md} files a project or a user keeps are a
- * different matter: those are read where they lie and never written
- * ({@code DirectorySkillResolver} of mc-agent-loop).
- *
  * <p>{@link #save} checks the version a skill carries against the stored one
  * and stores it one higher, both under the file's write lock — two edits of
  * the same skill cannot both pass the check.

@@ -41,7 +41,6 @@ public record Interruption(String turnId, String sessionId, String kind, ToolCal
     public static final String QUESTION = "question";
 
     public Interruption {
-        // Every interruption is a call that waits, and the call's id is what an answer names.
         Objects.requireNonNull(call, "An interruption is a tool call that waits: call must not be null");
         details = Map.copyOf(details);
     }

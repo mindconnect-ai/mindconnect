@@ -29,20 +29,14 @@ import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
- * Reads the vector stores a namespace kept before 0.9 into the embedding
- * index, once. Before, every store had its own storage: the {@code memory}
- * backend a file {@code <baseDir>/<namespace>/vector-stores/<store>.jsonl},
- * pgvector a table {@code vs_<namespace>__<store>}. Their chunks become
- * {@link EntityType#DOCUMENT}s of the store — the old per-store file id is the
- * document's id — and the store lists them.
+ * Imports old per-store storage (a {@code <store>.jsonl} file or a
+ * {@code vs_<namespace>__<store>} table) into the embedding index, once, as
+ * {@link EntityType#DOCUMENT}s of the store.
  *
- * <p>A store that already lists something is not looked at again, so running
- * this twice imports nothing twice. A store lists its documents only once all
- * of them are in the index: an import that breaks off leaves the store empty,
- * and the next start imports it again as a whole. A document whose chunks the
- * index refuses — no shared dimension, an all-zero vector — is skipped with a
- * warning, since no later start could import it either; the rest go on. The
- * old files and tables are left as they were.
+ * <p>A store lists its documents only once all of them are in the index, and a
+ * store that lists something is not looked at again, so an import that breaks
+ * off is redone whole on the next start. The old files and tables are left as
+ * they were.
  */
 final class LegacyVectorStores {
 

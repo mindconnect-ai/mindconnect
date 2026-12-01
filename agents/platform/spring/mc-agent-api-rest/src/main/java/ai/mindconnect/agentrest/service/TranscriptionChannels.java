@@ -13,15 +13,12 @@ import java.util.function.Consumer;
  * One channel per transcription job — where its events are published and
  * where a client attaches to watch them.
  *
- * <p>The same shape the runtime uses for a session's turn events: a
- * {@link ChannelRegistry} gives 0..n subscribers, replay from a buffer for
- * anyone who joins late or reconnects, and a bounded queue per subscriber so
- * a slow reader can never hold the producer up. Channels that nobody has
- * touched for a while are evicted.
+ * <p>A {@link ChannelRegistry} replays from a buffer for a late joiner and
+ * gives each subscriber a bounded queue, so a slow reader never holds the
+ * producer up.
  *
- * <p>The channel id is public — it comes back with the job — but the id is a
- * name, not a permission: the endpoint that serves the stream is the place
- * that checks who may read it.
+ * <p>The channel id is a name, not a permission: the endpoint that serves the
+ * stream checks who may read it.
  */
 @Component
 public final class TranscriptionChannels {

@@ -15,29 +15,16 @@ import java.util.regex.Pattern;
  * One account a user has attached to this installation — their mailbox, their
  * calendar, their tracker.
  *
- * <p>The distinction that makes this worth its own entity: <b>what a tool can
- * do is the installation's business, whose account it does it with is the
- * user's.</b> A tool declares that it needs a connection of some
- * {@link #provider}; the user attaches one, or several, and the runtime hands
- * the right one to each call.
+ * <p>What a tool can do is the installation's business, whose account it does
+ * it with is the user's. A user may hold several connections of one provider,
+ * which is why this is not keyed {@code (user, provider)}.
  *
- * <p>A user may hold several connections of one provider — "privat" and
- * "arbeit" — which is the whole reason this is not keyed
- * {@code (user, provider)}.
+ * <p>{@link #key()} is what a tool call and a pinned parameter name, fixed once
+ * derived from the label; {@link #label()} may be renamed at will, so a rename
+ * never breaks a stored reference. A field the provider's {@code Schema} marks
+ * {@code Format.PASSWORD} lands in {@link #credentials()}, encrypted at rest;
+ * every other in {@link #settings()}.
  *
- * <h2>key vs. label</h2>
- * {@link #key()} is what a tool call and a pinned parameter name; it is
- * derived from the label once and then fixed. {@link #label()} is what a
- * person reads and may rename at will: a rename must not break a stored reference.
- *
- * <h2>settings vs. credentials</h2>
- * The provider's {@code Schema} decides, not the tool and not the form: a
- * field marked {@code Format.PASSWORD} lands in {@link #credentials()} and is
- * encrypted at rest and never shown again; every other field lands in
- * {@link #settings()}, stays readable and can be corrected. {@link #value}
- * reads across both, so a tool never has to know which side a field is on.
- *
- * @param id          the connection's own id
  * @param userId      whose account it is. Installation-wide: a connection
  *                    follows the person, not the namespace they happen to work in
  * @param provider    what it connects to — {@code "email"}, {@code "microsoft"}.
@@ -50,8 +37,6 @@ import java.util.regex.Pattern;
  * @param settings    the readable half — host, port, folder. Never null
  * @param isDefault   the one a call takes when it names none. Exactly one per
  *                    (user, provider), enforced by {@code ConnectionService}
- * @param createdAt   when it was attached
- * @param updatedAt   when it was last changed
  */
 public record Connection(
         ConnectionId id,

@@ -32,11 +32,7 @@ public record LlmCallTrace(
          * order. One element per blank-line-separated event block.
          */
         List<String> responseEvents,
-        /**
-         * Reconstructed final assistant message — text + tool calls — for
-         * a quick human reading. Built by the gateway adapter from the
-         * stream deltas. {@code null} if the call failed.
-         */
+        /** Final assistant message, text and tool calls, for a quick human reading; {@code null} if the call failed. */
         LlmCallEvent.ResponseSummary response,
         /** HTTP status if the call failed, else null. */
         Integer errorStatus,

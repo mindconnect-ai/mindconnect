@@ -47,11 +47,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The profile page behind the header avatar, the dialogs that issue and
- * revoke the signed-in user's API tokens, and the members into the
- * namespaces they created. Everything here acts on the caller's
- * own tokens only — the token id in a revoke is checked against the owner, and
- * a foreign id is answered like a missing one.
+ * The signed-in user's profile page: API tokens, namespaces, variables.
+ * A token id in a revoke is checked against the owner, and a foreign id is
+ * answered like a missing one.
  */
 @RestController
 @RequestMapping("/admin/api/profile")
@@ -76,9 +74,8 @@ public class ProfileUiController {
     private ToolConnections toolConnections;
     /** What this user keeps in their own tool account; null on a host that keeps none. */
     private UserTools userToolsUi;
-    /** Builds the rows of the "My tools" tab — the same ones its own controller renders after a change. */
     private UserToolUiController userToolUiController;
-    /** The "Memory" tab — what agents remember about the user; null leaves the tab out. */
+    /** Null leaves the "Memory" tab out. */
     private UserMemoryUiController memoryUi;
     /** Whose zone is what — the users' own, else the installation's ({@code mindconnect.time-zone}). */
     private UserTimeZone userTimeZone;
@@ -99,9 +96,8 @@ public class ProfileUiController {
     }
 
     /**
-     * What a host may or may not have: the tool modules' tabs, the memory tab, its own way of
-     * resolving zones. Kept out of the constructor because none of it is needed for a profile —
-     * each tab says so, or is left out, where its part is missing.
+     * What a host may or may not have; kept out of the constructor because none of it is
+     * needed for a profile — each tab says so, or is left out, where its part is missing.
      */
     @org.springframework.beans.factory.annotation.Autowired
     void optionalParts(org.springframework.beans.factory.ObjectProvider<ToolVariables> toolVariables,
@@ -149,11 +145,7 @@ public class ProfileUiController {
                 .render();
     }
 
-    /**
-     * Saves the zone the user lives in, as {@link UserService#setTimeZone}
-     * checks it, and shows the form again — with the reason when the value is
-     * no zone. Takes effect on the agents' next tool call and prompt.
-     */
+    /** Takes effect on the agents' next tool call and prompt. */
     @PostMapping("/time-zone")
     public UiPatch saveTimeZone(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
         UserId id = userId(user);
@@ -177,9 +169,8 @@ public class ProfileUiController {
     }
 
     /**
-     * Opens the invite dialog for one of the caller's namespaces. The action sits on every
-     * row, so a namespace the caller did not create — or the open default one — is
-     * answered with the reason instead of a dialog.
+     * The action sits on every row, so a namespace the caller did not create — or the
+     * open default one — is answered with the reason instead of a dialog.
      */
     @GetMapping("/namespaces/{id}/invite")
     public UiPatch inviteDialog(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
@@ -196,11 +187,7 @@ public class ProfileUiController {
                         .title("Not yours to invite into")));
     }
 
-    /**
-     * Invites the address named in the dialog in the role it asked for, closes it and
-     * re-renders the namespaces table. A malformed address, or one already listed,
-     * keeps the dialog open and says why.
-     */
+    /** A malformed address, or one already listed, keeps the dialog open and says why. */
     @PostMapping("/namespaces/{id}/members")
     public UiPatch invite(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
                           @RequestBody Map<String, Object> raw) {
@@ -228,11 +215,7 @@ public class ProfileUiController {
                         + id + "'.").title("Invited"));
     }
 
-    /**
-     * The caller leaves one of their namespaces. Leaving the one they are in lands them
-     * in the default namespace, through the switch — the whole shell has to be rendered
-     * again there.
-     */
+    /** Leaving the current namespace lands the caller in the default one, so the whole shell is rendered again. */
     @PostMapping("/namespaces/{id}/leave")
     public ResponseEntity<Object> leave(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -245,7 +228,7 @@ public class ProfileUiController {
         return afterLeaving(me, namespace, "You are no longer a member of '" + id + "'.", "Left");
     }
 
-    /** Deletes one of the caller's namespaces with everything in it; only its creator may. */
+    /** Only its creator may delete a namespace. */
     @DeleteMapping("/namespaces/{id}")
     public ResponseEntity<Object> delete(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -258,12 +241,7 @@ public class ProfileUiController {
         return afterLeaving(me, namespace, "Namespace '" + id + "' and everything in it are gone.", "Deleted");
     }
 
-    /**
-     * Out of the current namespace: the default one becomes the remembered choice and the
-     * shell is rendered again there (the binding filter drops a session choice the user
-     * may no longer use and falls back to the remembered one); out of another: refresh
-     * the table.
-     */
+    /** Out of the current namespace the default one becomes the remembered choice; out of another the table is refreshed. */
     private ResponseEntity<Object> afterLeaving(UserId me, Namespace left, String message, String title) {
         if (left.equals(scope.namespace())) {
             userService.selectNamespace(me, namespaceService.defaultNamespace());
@@ -284,17 +262,12 @@ public class ProfileUiController {
         return UiPatch.of().patch(UiPatch.Operation.remove(INVITE_DIALOG_ID));
     }
 
-    /** Opens the "Add variable" dialog. */
     @GetMapping("/environment/new")
     public UiPatch newVariable() {
         return dialog(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(null));
     }
 
-    /**
-     * The same dialog for a variable the tools declared, with the name already
-     * in it. A name no tool declares is not refused — it is simply the plain
-     * form again, which is what somebody typing a URL by hand deserves.
-     */
+    /** A name no tool declares is not refused: it is the plain form again. */
     @GetMapping("/environment/new/{name}")
     public UiPatch newDeclaredVariable(@PathVariable("name") String name) {
         return declared(name)
@@ -303,10 +276,7 @@ public class ProfileUiController {
                 .orElseGet(() -> dialog(ENVIRONMENT_DIALOG_ID, "Add variable", ProfilePage.environmentForm(null)));
     }
 
-    /**
-     * Adds the variable — or replaces the value of one with that name — closes the
-     * dialog and re-renders the table. A refused name keeps the dialog open with the reason.
-     */
+    /** Replaces the value of a variable with that name; a refused name keeps the dialog open with the reason. */
     @PostMapping("/environment")
     public UiPatch addVariable(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
         UserId id = userId(user);
@@ -344,17 +314,12 @@ public class ProfileUiController {
         return UiPatch.of().patch(UiPatch.Operation.remove(ENVIRONMENT_DIALOG_ID));
     }
 
-    /** Opens the "New token" dialog. */
     @GetMapping("/tokens/new")
     public UiPatch newToken() {
         return dialog(CREATE_DIALOG_ID, "New API token", ProfilePage.newTokenForm(null));
     }
 
-    /**
-     * Issues the token, refreshes the list, and swaps the form dialog for the
-     * one that shows the secret. A refused name or expiry keeps the form open
-     * with the reason.
-     */
+    /** Swaps the form dialog for the one that shows the secret; a refused name or expiry keeps the form open. */
     @PostMapping("/tokens")
     public UiPatch create(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
         UserId id = userId(user);
@@ -371,7 +336,6 @@ public class ProfileUiController {
                 .patch(UiPatch.Operation.replace(ProfilePage.TOKENS_ID, ProfilePage.tokenTable(tokens.list(id))));
     }
 
-    /** Closes whichever token dialog is open; the page behind stays as it is. */
     @PostMapping("/tokens/dialog/close")
     public UiPatch closeDialog() {
         return UiPatch.of()
@@ -407,7 +371,6 @@ public class ProfileUiController {
                 lifetime = Duration.ofDays(days);
             }
         } catch (NumberFormatException ignored) {
-            // an unknown choice gets the default
         }
         return clock.instant().plus(lifetime);
     }
@@ -435,7 +398,6 @@ public class ProfileUiController {
                 .toList();
     }
 
-    /** What the installed tools ask this user to connect, with what they attached. */
     private List<ConnectionsComponent.Card> connectionCards(UserId id) {
         if (toolConnections == null) return List.of();
         return toolConnections.specs().stream()
@@ -444,13 +406,11 @@ public class ProfileUiController {
                 .toList();
     }
 
-    /** The declaration behind a name, if the installed tools have one. */
     private Optional<ToolVariable> declared(String name) {
         if (toolVariables == null || name == null) return Optional.empty();
         return toolVariables.declared().stream().filter(v -> v.name().equals(name)).findFirst();
     }
 
-    /** A dialog as a remove+append patch on the body-level dialog host, so a re-render replaces it in place. */
     private static UiPatch dialog(String id, String title, UiNode body) {
         UiDialog dialog = UiDialog.of(title, null, body);
         dialog.setId(id);

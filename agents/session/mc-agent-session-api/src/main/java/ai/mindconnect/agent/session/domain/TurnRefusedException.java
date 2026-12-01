@@ -7,10 +7,6 @@ import ai.mindconnect.agent.loop.domain.TurnException;
  * stopped what the user sent. Thrown where the turn is submitted — by {@code start}, {@code ask}
  * and {@code followUp} of the runtime and by {@code submit} of the turn service — so the caller can
  * show the user the {@link #reason()}.
- *
- * <p>One of the {@link TurnException}s, with the loop's {@code TurnNotCompletedException}, a turn
- * that ended without an answer, and {@code TurnFailedException}, a turn that broke off. A REST
- * layer answers it with a bad request: what the user sent is what was refused.
  */
 public final class TurnRefusedException extends TurnException {
 

@@ -24,16 +24,9 @@ import java.util.function.Supplier;
 
 /**
  * Workflows live in a namespace like everything else of the agents area. The
- * workflow area itself is namespace-free — its adapters ask a neutral
- * partition per call, its auto-configurations fix one partition per process —
- * so this configuration, on the agents side, hands out stores whose partition
- * is the namespace the host's {@link ScopeSupplier} names per call. It runs
- * ahead of the workflow area's own configurations, whose beans then back off.
- *
- * <p>The same seam carries the request into a workflow run, on the request
- * thread or the one the run is streamed from: the admin UI asks for a
- * {@code RunThreadContext} and this configuration binds the run's thread to the
- * request's scope — its namespace and its user, whom the run's steps act for.
+ * workflow area itself is namespace-free, so this configuration hands out stores
+ * whose partition is the namespace the host's {@link ScopeSupplier} names per
+ * call, and binds a run's thread to the scope of the request that started it.
  */
 @AutoConfiguration(
         afterName = {
@@ -113,11 +106,9 @@ public class NamespacedWorkflowStoresAutoConfiguration {
         }
 
         /**
-         * A run started from the admin screens or the REST API works in the namespace of the
-         * request that started it, its thread bound to the request's scope; its tool and agent
-         * steps act for the request's user — their mail, their connections — not for the
-         * workflow user, who has none ({@link WorkflowCaller} reads the user from that scope).
-         * A request without a user starts a run on nobody's behalf, as before.
+         * A run works in the namespace of the request that started it, its thread bound to the
+         * request's scope, so its tool and agent steps act for the request's user (their mail,
+         * their connections), not for the workflow user, who has none.
          */
         @Bean
         @ConditionalOnMissingBean

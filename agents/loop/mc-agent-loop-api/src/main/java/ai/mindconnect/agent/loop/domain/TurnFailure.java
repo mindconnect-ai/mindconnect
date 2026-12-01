@@ -30,8 +30,8 @@ public record TurnFailure(Kind kind, String message) {
 
         /**
          * Anything the runtime does not tell apart: a provider error that is no rate limit or
-         * overload (a rejected key among them), a fault in the runtime. Also how a failure
-         * recorded before the kinds were kept reads back.
+         * overload (a rejected key among them), a fault in the runtime. Also what a stored
+         * failure without a kind reads back as.
          */
         OTHER
     }

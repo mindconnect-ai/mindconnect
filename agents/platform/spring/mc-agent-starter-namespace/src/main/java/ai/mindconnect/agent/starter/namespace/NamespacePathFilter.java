@@ -15,17 +15,13 @@ import java.io.IOException;
  * Lets an API client name the namespace in the address:
  * {@code /ns/{namespace}/api/v1/…} is {@code /api/v1/…} in namespace
  * {@code {namespace}}. The prefix is cut off before Spring Security and
- * Spring MVC see the request, so every matcher and every controller works
- * on the path it always had; the namespace travels on as a request
- * attribute for {@link ScopeBindingFilter}, which runs after authentication
- * and checks that the caller may work there.
+ * Spring MVC see the request, so matchers and controllers see the plain path;
+ * the namespace travels on as a request attribute.
  *
- * <p>Why a prefix and not the first segment: a namespace called {@code api}
- * or {@code ui} must not shadow the server's own routes. Why the address at
- * all: an OpenAI-compatible client configures a base URL and nothing else, so
- * {@code https://host/ns/acme} is how such a client reaches namespace
- * {@code acme}. A malformed id is left alone and answered by whatever serves
- * {@code /ns/…} — nothing, that is, a 404.
+ * <p>A prefix, not the first segment, so a namespace called {@code api} cannot
+ * shadow the server's own routes; the address at all, because an
+ * OpenAI-compatible client configures a base URL and nothing else. A malformed
+ * id is left alone and answered with a 404.
  */
 public class NamespacePathFilter extends OncePerRequestFilter {
 

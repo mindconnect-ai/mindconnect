@@ -13,8 +13,7 @@ import ai.mindconnect.llm.model.domain.LlmCallEvent;
 
 /**
  * Every provider call of a turn into the application's trace repository,
- * request and response as the gateway saw them — what the traces page shows.
- * A call made for no turn, the session title's, is not traced.
+ * request and response as the gateway saw them. A call made for no turn is not traced.
  */
 final class RepositoryLlmCallTraceListener implements LlmCallTraceListener {
 

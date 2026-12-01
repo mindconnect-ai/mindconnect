@@ -32,10 +32,8 @@ public interface LlmTranscriptionGateway {
      * The same call, with the transcript handed over as it forms — for a
      * caller that shows it while it arrives. {@code onDelta} receives
      * fragments in order; their concatenation is the returned text, which
-     * stays the authority.
-     *
-     * <p>A model that answers in one piece calls the consumer once at the
-     * end. Nothing about the caller's code changes with the model.
+     * stays the authority. A model that answers in one piece calls the consumer
+     * once at the end.
      */
     default LlmTranscriptionResult transcribe(String configName, LlmTranscriptionGatewayRequest request,
                                            Consumer<String> onDelta) {

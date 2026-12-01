@@ -13,20 +13,10 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Per-session cache of persistent {@link McpConnection}s, keyed by
- * {@code (sessionId, providerKey)}. Multiple tool calls against the same
- * MCP server within one agent session share a single underlying process —
- * which removes the ~1-3s container spawn cost on the hot path.
- *
- * <p>What this is and isn't:
- * <ul>
- *   <li><b>Per-session</b>, not global — two sessions hitting the same server
- *       still get two containers.</li>
- *   <li><b>Idle-evicted</b> on a fixed schedule; there is no size cap.</li>
- *   <li>The registry is the <em>owner</em> of every cached connection. Callers
- *       must <b>not</b> call {@link McpConnection#close()} on a returned
- *       handle — use {@link #closeSession} or {@link #shutdown}.</li>
- * </ul>
+ * Per-session cache of persistent {@link McpConnection}s, so the tool calls of
+ * one session share one process instead of a container start each.
+ * Idle-evicted, no size cap. The registry owns every cached connection: callers
+ * must not close a returned handle, but use {@link #closeSession} or {@link #shutdown}.
  */
 public final class McpSessionRegistry implements AutoCloseable {
 
@@ -70,9 +60,8 @@ public final class McpSessionRegistry implements AutoCloseable {
     }
 
     /**
-     * Return a healthy {@link McpConnection} for {@code (sessionId, providerKey)},
-     * opening one via {@code proxy.connect(endpoint)} on a miss or when the
-     * cached one is unhealthy. The endpoint is deliberately not part of the key: it can
+     * Opens a connection on a miss or when the cached one is unhealthy.
+     * The endpoint is deliberately not part of the key: it can
      * carry resolved tokens, and a cache key is exactly the wrong place for
      * those. {@link #closeServer} is how a changed endpoint takes effect.
      *
@@ -93,7 +82,7 @@ public final class McpSessionRegistry implements AutoCloseable {
      * Closes every connection to one server, across all sessions. Called
      * when its registration changed: the pooled connection would otherwise
      * keep serving the old image, the old URL or the old token until it
-     * idled out (concept 21, E2).
+     * idled out.
      *
      * <p>{@code providerKey} is opaque here, and this method is exactly why
      * it has to be unique in whatever scope the caller cares about: every
@@ -114,14 +103,12 @@ public final class McpSessionRegistry implements AutoCloseable {
     }
 
     private synchronized McpConnection openLocked(Key key, McpEndpoint endpoint) {
-        // Double-check inside the lock — another thread may have raced us.
         Entry existing = cache.get(key);
         if (existing != null && existing.connection.isHealthy()) {
             existing.lastUsedAt = Instant.now();
             return existing.connection;
         }
         if (existing != null) {
-            // unhealthy → drop before replacing
             closeQuietly(existing.connection);
             cache.remove(key);
         }

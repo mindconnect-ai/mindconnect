@@ -116,11 +116,6 @@ public final class SubAgentPlugin implements Plugin {
      * names and that may be called. A project's agent stands in for a named one
      * of the same name — the project is right about its own reviewer. An agent the
      * session brings is not offered to itself: a project's verifier would otherwise call itself.
-     *
-     * @param caller          the agent handing out the task
-     * @param session         the session it hands it out in
-     * @param sessionAgentResolver          where the agents the caller names are looked up
-     * @param subAgentSources what contributes the sub-agents a session brings, each with the origin it set
      */
     static AgentResolver subAgentsCallableBy(AgentDefinition caller, Session session, SessionAgentResolver sessionAgentResolver,
                                              Supplier<List<SessionSubAgentSource>> subAgentSources) {

@@ -33,8 +33,7 @@ import java.util.Map;
 /**
  * Attaches files to a chat session, Responses-API-style: multipart for
  * upload+attach in one call, or {@code {"fileId": ...}} for a file already in
- * the store. The heavy lifting (template, scoped store, ingestion workflow,
- * vector_search activation) lives in {@link ai.mindconnect.agentrest.service.SessionFileService},
+ * the store. The work lives in {@link ai.mindconnect.agentrest.service.SessionFileService},
  * shared with the chat UI.
  *
  * <p>Every endpoint answers only the session's owner — someone else's session
@@ -58,7 +57,6 @@ public class SessionFilesApiController {
         this.sessionAccess = sessionAccess;
     }
 
-    /** Upload + attach in one call (multipart {@code file}). */
     @Operation(tags = "Sessions", summary = "Upload and attach a file to the chat",
             description = "Stores the file, ingests it into the session's vector store "
                     + "and activates vector_search for the agent — one call, "
@@ -76,7 +74,6 @@ public class SessionFilesApiController {
         return ResponseEntity.ok(toResponse(sessionFileService.attach(id, stored)));
     }
 
-    /** Attach a previously uploaded file by id ({@code {"fileId": "file-…"}}). */
     @Operation(tags = "Sessions", summary = "Attach an already-uploaded file to the chat",
             description = "Same as the multipart variant, for a file already in the file "
                     + "store: body {\"fileId\": \"file-…\"}.")
@@ -95,12 +92,6 @@ public class SessionFilesApiController {
         return ResponseEntity.ok(toResponse(sessionFileService.attach(id, stored)));
     }
 
-    /**
-     * The files attached to this chat: the file-store id, name, media type
-     * and size of each, and for an ingested file the number of searchable
-     * chunks it produced. An image is attached but not ingested — it goes to
-     * the model with the next message — so its chunk count is 0.
-     */
     @Operation(tags = "Sessions", summary = "List the files attached to a chat",
             description = "One entry per attached file: fileId (file store), name, mediaType, "
                     + "sizeBytes and chunks (searchable chunks; 0 for an image, which goes to "
@@ -124,12 +115,6 @@ public class SessionFilesApiController {
         return ResponseEntity.ok(files);
     }
 
-    /**
-     * Detaches a file from the chat: its chunks leave the session's vector
-     * store, so the agent can no longer search it, and the spooled copy goes
-     * with them. The original in the file store is untouched — it may be
-     * attached to other sessions.
-     */
     @Operation(tags = "Sessions", summary = "Detach a file from the chat",
             description = "Removes the file's chunks from the session's vector store and the "
                     + "spooled copy. The file itself stays in the file store.")

@@ -16,7 +16,6 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
  * Configs as the loop's model, with the LLM gateway bundle behind it, which closing ends. An agent
  * runs on the config its model settings name, one that names none on the default config —
  * the name is said once, in the config — and any provider's config fits.
- * {@code AgentLoopBuilder.model(LlmConfig...)} of {@code mc-agent-loop-builder} makes one.
  *
  * <p>A program with several models, a store of configs or traces of its calls hands the chat gateway of
  * its {@link LlmGatewayBundle} to {@link LlmChatModelGateway} instead.

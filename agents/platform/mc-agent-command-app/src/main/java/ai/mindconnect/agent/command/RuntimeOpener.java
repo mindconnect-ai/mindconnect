@@ -57,17 +57,10 @@ final class RuntimeOpener {
     }
 
     /**
-     * The runtime of the home's directories on the management's file stores. Switched off for a process that
-     * lives for one command: the tools' providers are bound when a tool is used, not at the start,
-     * and no title is generated in the background, since the end of the process would cut its
-     * model call off and the next process would start it again. An approval waits as long as the call
-     * says, seven days unless {@code MC_APPROVAL_TIME_LIMIT} says otherwise: a script answers it when it
-     * answers, in a later process. A command that runs no turn
-     * runs no workers either: work an earlier call handed back stays queued for the next call that
-     * runs turns, instead of being started here and cut off as the command ends. What cannot be taken
-     * back by reading again asks first without a rule here: the file and bash tools say they change
-     * things, and an {@code allow} in the user's {@code settings.json} lets them run — an ask rule given
-     * here would hold against that allow.
+     * A process that lives for one command: tools bind lazily and no title is generated in the
+     * background, since the end of the process would cut those off; workers run only for a command
+     * that runs a turn, so queued work is not started and cut off; approvals wait as long as the call
+     * says, because a later process answers them.
      */
     private ManagementRuntime build(Path home, boolean turn) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()

@@ -19,17 +19,13 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory {@link LlmCallTraceRepository} — process-lifetime storage, no persistence.
- *
- * <p><b>Retention:</b> like the file adapter, it keeps at most
- * {@link #maxTracesPerSession} traces per session (default
- * {@value #DEFAULT_MAX_PER_SESSION}), dropping the oldest on save. A trace
- * carries the verbatim request and response, so an unbounded map would grow
- * with every call of a long-lived embedded runtime.
+ * Traces for the process lifetime, without persistence. Keeps at most
+ * {@link #maxTracesPerSession} traces per session, dropping the oldest on save, because a trace
+ * carries the verbatim request and response and an unbounded map would grow with every call.
  */
 public class InMemoryLlmCallTraceRepository implements LlmCallTraceRepository {
 
-    /** The same cap the file adapter applies. {@code 0} or less keeps everything. */
+    /** {@code 0} or less keeps everything. */
     public static final int DEFAULT_MAX_PER_SESSION = 50;
 
     private final ScopeSupplier scope;

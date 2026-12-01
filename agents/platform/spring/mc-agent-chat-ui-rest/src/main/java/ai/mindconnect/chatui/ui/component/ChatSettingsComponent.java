@@ -22,20 +22,12 @@ import ai.mindconnect.agent.SessionId;
  * agent, a model, a prompt. Three fields, in the order they overrule each
  * other.
  *
- * <p>A chat never waits for this: it starts on the default agent with the
- * default model, and this is where you change your mind. Which is also why
- * the agent field can be empty — a chat may be its own agent, assembled from
+ * <p>The agent field can be empty: a chat may be its own agent, assembled from
  * the two fields below it.
  *
- * <p><b>What is deliberately not here.</b> The tool list and the tool-search
- * switch used to share this dialog, as a {@code <select multiple>} and a
- * checkbox behind a tab called "Model &amp; tools". They are switches you
- * flick while typing, not a form you fill in, and they now live one click
- * behind the composer's "+" ({@link ChatToolsPickerComponent},
- * {@link ChatSubAgentsComponent}) — so this dialog is the three things that
- * genuinely are a form, and it needs no tabs to hold them. The closing line
- * says where the rest went; a dialog that silently loses half its contents
- * teaches people the feature was removed.
+ * <p>Tools and sub-agents are switched behind the composer's "+"
+ * ({@link ChatToolsPickerComponent}, {@link ChatSubAgentsComponent}); the
+ * closing line says so.
  */
 public final class ChatSettingsComponent implements UiComponent {
 
@@ -64,10 +56,8 @@ public final class ChatSettingsComponent implements UiComponent {
         return "chat-settings-" + sessionId.value();
     }
 
-    /** The dialog's heading — what this dialog is now about. */
     public static final String TITLE = "Agent, model & prompt";
 
-    /** What the model and the prompt field hold. */
     public record Values(String llmConfigName, String systemPrompt) { }
 
     /**
@@ -93,8 +83,6 @@ public final class ChatSettingsComponent implements UiComponent {
                 .field(agentField())
                 .field(modelField())
                 .field(promptField())
-                // After the fields, before the footer: where the tools and the
-                // sub-agents went when they left this dialog.
                 .content(UiText.of(id() + "-elsewhere",
                                 "Tools and sub-agents are switched in the composer's “+” menu.")
                         .withCssClass("chat-settings-elsewhere"))

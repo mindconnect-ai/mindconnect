@@ -33,16 +33,8 @@ public final class UserPath {
     }
 
     /**
-     * A user id as one path segment — a different one for every id, since
-     * the segment names the user's home and root. An id that is safe as it
-     * is ({@link #SAFE_ID}) stays as it is, so an existing home keeps its
-     * directory. Any other id has everything but letters, digits, dot, dash
-     * and underscore replaced by an underscore, a leading dot too, and gets
-     * {@code +} and the first ten hex digits of its SHA-256 appended.
-     * Without that suffix {@code alice@example.com} and
-     * {@code alice_example.com} would share a home, and with it each other's
-     * sessions; a {@code +} never occurs in a safe id, so a replaced id
-     * cannot meet a safe one either.
+     * A user id as one path segment. Safe ids stay as they are; others are sanitised and get
+     * {@code +} and 10 hex digits of their SHA-256, so two ids never share a home.
      */
     public static String pathSafe(String userId) {
         if (SAFE_ID.matcher(userId).matches()) return userId;

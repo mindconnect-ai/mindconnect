@@ -21,8 +21,7 @@ import java.util.List;
 /**
  * Embeddings over the OpenAI-compatible {@code /v1/embeddings} endpoint —
  * the one LM Studio, Ollama (OpenAI mode), OpenAI itself and most gateways
- * speak. Reuses the endpoint's {@code baseUrl}/{@code apiKey} exactly like the
- * chat model.
+ * speak.
  */
 public final class OpenAiEmbeddingModel implements LlmEmbeddingModel {
 
@@ -59,9 +58,7 @@ public final class OpenAiEmbeddingModel implements LlmEmbeddingModel {
             try (Response response = httpClient.newCall(request).execute()) {
             String payload = response.body() != null ? response.body().string() : "";
             if (!response.isSuccessful()) {
-                // An embedding call has no retry decorator and no fallback of
-                // its own, but a 429 here is still a rate limit and must read
-                // as one in the log rather than as an opaque failure.
+                // No retry here, but a 429 still logs as a rate limit.
                 LlmHttpError.logHttpError(log, "OpenAI-compatible embeddings", model,
                         response.code(), response.header("retry-after"), payload);
                 throw new IllegalStateException("Embeddings call failed (" + response.code() + "): "

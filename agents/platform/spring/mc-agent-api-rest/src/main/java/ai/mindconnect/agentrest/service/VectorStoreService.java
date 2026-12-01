@@ -38,8 +38,7 @@ import java.util.Set;
 
 /**
  * Vector-store operations: template and store CRUD, text search, chunk
- * upsert, and document ingestion, for the admin UI's vector-store pages and
- * the external REST API.
+ * upsert, and document ingestion.
  *
  * <p>Vector stores and the workflow engine are optional in a host
  * application; methods throw {@link NotConfiguredException} when the
@@ -95,8 +94,6 @@ public class VectorStoreService {
         this.uploadBase = Path.of(toolsBaseDir).toAbsolutePath().normalize();
     }
 
-    // ── Templates ──────────────────────────────────────────────────────────
-
     public List<VectorStoreTemplate> templates() {
         return stores().templates();
     }
@@ -112,8 +109,6 @@ public class VectorStoreService {
     public void deleteTemplate(String name) {
         stores().registry().deleteTemplate(name);
     }
-
-    // ── Indexes ────────────────────────────────────────────────────────────
 
     /** Where an index lives — its definition without the password, and whether it is the host's built-in one. */
     public record IndexInfo(IndexDefinition definition, boolean builtIn, String location) {}
@@ -180,8 +175,6 @@ public class VectorStoreService {
         }
     }
 
-    // ── Stores ─────────────────────────────────────────────────────────────
-
     public List<VectorStoreInstance> instances() {
         return stores().registry().instances();
     }
@@ -195,7 +188,6 @@ public class VectorStoreService {
         return stores().store(storeName).settings();
     }
 
-    /** Registers (and creates on first use) a GLOBAL store from a template. */
     public Optional<VectorStoreInstance> createStore(String name, String template) {
         stores().open(name.trim(), template, VectorStoreInstance.Scope.GLOBAL, null);
         return stores().registry().instance(name.trim());
@@ -211,16 +203,12 @@ public class VectorStoreService {
         stores().registry().deleteInstance(name);
     }
 
-    // ── Search, entries & documents ─────────────────────────────────────────
-
-    /** Embeds {@code query} with the store's embedding config and returns the top hits among all its entries. */
     public List<Hit> search(String storeName, String query, int topK, double minScore) {
         return search(storeName, query, topK, minScore, null, List.of());
     }
 
     /**
-     * Embeds {@code query} with the store's embedding config and returns the
-     * top hits — among the entries {@code entities} picks only ({@code null}
+     * The top hits among the entries {@code entities} picks ({@code null}
      * for all), passing {@code filters}.
      */
     public List<Hit> search(String storeName, String query, int topK, double minScore,
@@ -234,7 +222,6 @@ public class VectorStoreService {
                 .toList();
     }
 
-    /** What the store lists, as the index has it. */
     public List<Entry> entries(String storeName) {
         return stores().store(storeName).entities().stream()
                 .map(VectorStoreService::entry)
@@ -277,15 +264,10 @@ public class VectorStoreService {
         return new UpsertedDocument(id, stored);
     }
 
-    // ── Ingestion ──────────────────────────────────────────────────────────
-
     /**
-     * Adds a document to the store — THE ingestion path, shared by the UI's
-     * store-page upload and the REST API. The content is spooled under the
-     * tools base dir; if the store's template names an ingestion workflow it
-     * runs (chunking strategy, metadata, whatever the workflow does), else
-     * the built-in direct ingestion (extract → 800/400 chunking → embed →
-     * upsert) applies. Returns a human-readable summary.
+     * Adds a document to the store: the template's ingestion workflow when it
+     * names one, else the built-in direct ingestion (800/400 chunking).
+     * Returns a human-readable summary.
      */
     public String ingestUpload(String storeName, String fileName, InputStream content) throws IOException {
         return ingestUpload(storeName, fileName, null, content, null);
@@ -316,7 +298,7 @@ public class VectorStoreService {
     }
 
     /**
-     * The one ingestion path: a spooled file into the store — as a stored file
+     * A spooled file into the store, as a stored file
      * when {@code stored} is given (indexed once under its id, only listed when
      * it is indexed already), else as a document of the store named by the
      * file name.
@@ -381,8 +363,6 @@ public class VectorStoreService {
         Object confirmation = result.getInstance().getVariableScope().getVariableValue("result");
         return confirmation == null ? "ingested" : String.valueOf(confirmation);
     }
-
-    // ── guards ─────────────────────────────────────────────────────────────
 
     private VectorStores stores() {
         VectorStores vs = storesProvider.getIfAvailable();

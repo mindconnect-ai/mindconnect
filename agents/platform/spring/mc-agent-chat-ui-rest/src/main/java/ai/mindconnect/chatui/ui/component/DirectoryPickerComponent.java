@@ -18,43 +18,29 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
- * The chat's directory dialog — a folder chooser, the way the operating
- * system's works: one path, a list of folders to step into, and one button
- * that takes the folder you are in. The path field is the one state: a
- * folder clicked below lands in it, a path typed into it can be opened
- * below, and <i>Use this folder</i> takes whatever it says — empty for the
- * server's default directory.
- *
- * <p>Additional directories are a second, smaller list under the folders:
- * the ones the chat reaches beside its working directory, each removable,
- * and the folder in the field can be added as one more.
+ * The chat's directory dialog, a folder chooser. The path field is the one
+ * state: a folder clicked below lands in it, and <i>Use this folder</i> takes
+ * whatever it says, empty for the server's default directory.
  *
  * <p>The tree is the {@link WorkingDirBrowser}'s: what the working-dir
- * policy allows and nothing beyond. Stable id {@link #ID}: browsing
- * replaces the form in place, choosing closes the dialog.
+ * policy allows and nothing beyond.
  */
 public final class DirectoryPickerComponent {
 
-    /** The form's id — browsing redraws the form under it. */
+    /** Browsing redraws the form under it. */
     public static final String ID = "chat-dir-picker";
 
     /**
-     * The field the chosen path travels in. Not {@code path}: the client
-     * sends a form's fields along with every action in it, and a GET action
-     * — Up — would then carry the field beside its own {@code path} query
-     * parameter, and Spring would join the two with a comma.
+     * Not {@code path}: the client sends a form's fields along with every
+     * action in it, and Spring would join the field with Up's own {@code path}
+     * query parameter by a comma.
      */
     public static final String PATH_FIELD = "dir";
 
-    /** The field a new folder's name travels in. */
     public static final String NEW_FOLDER_FIELD = "newFolder";
 
     private DirectoryPickerComponent() {}
 
-    /**
-     * The dialog's form, showing {@code listing} — one level of the tree —
-     * with its directory in the path field.
-     */
     public static UiForm form(SessionId sessionId, ManagedSession session, WorkingDirBrowser.Listing listing) {
         var form = UiForm.of(ID, null)
                 .field(UiField.text(PATH_FIELD, "Working directory", listing.current())
@@ -75,7 +61,6 @@ public final class DirectoryPickerComponent {
         return form;
     }
 
-    /** The folders inside the listed directory, each a step down; a step up when there is one. */
     private static UiNode folders(SessionId sessionId, WorkingDirBrowser.Listing listing) {
         var list = UiList.of(ID + "-folders", "Folders in " + label(listing.current(), sessionId)).icon("folder");
         if (listing.parent() != null) {
@@ -90,8 +75,6 @@ public final class DirectoryPickerComponent {
             list.item(UiList.Item.of(ID + "-f-none", "No folders inside"));
         }
         var stack = UiStack.of(ID + "-tree").gap(4).child(list);
-        // A folder that does not exist yet: named here, created in the
-        // directory shown, and the dialog steps into it.
         stack.child(UiField.text(NEW_FOLDER_FIELD, "New folder", null)
                 .asEditable()
                 .placeholder("Name of a folder to create in " + label(listing.current(), sessionId))
@@ -107,11 +90,7 @@ public final class DirectoryPickerComponent {
         return stack;
     }
 
-    /**
-     * The directories the chat reaches beside its working one, each
-     * removable, plus a way to add the one shown above — the button names
-     * it, so "this folder" is never in doubt.
-     */
+    /** The add button names the folder, so "this folder" is never in doubt. */
     private static UiNode additional(SessionId sessionId, ManagedSession session, WorkingDirBrowser.Listing listing) {
         var list = UiList.of(ID + "-extra", "Additional directories").icon("folder-plus")
                 .action(UiAction.secondary("add", "Add " + label(listing.current(), sessionId)).icon("add")
@@ -135,14 +114,9 @@ public final class DirectoryPickerComponent {
         return java.net.URLEncoder.encode(dir, java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    /** What a chat's own directory is called wherever its name would be its session id. */
     public static final String SESSION_DIR = "Session dir";
 
-    /**
-     * How a chat shows one of its directories: by the folder's own name, except
-     * the chat's own directory, which is named after the session and would show
-     * its id.
-     */
+    /** The folder's own name, except the chat's own directory, which would show the session id. */
     public static String label(String dir, SessionId sessionId) {
         String name = name(dir);
         return sessionId != null && name.equals(sessionId.value()) ? SESSION_DIR : name;

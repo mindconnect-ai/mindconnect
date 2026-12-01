@@ -38,10 +38,6 @@ public class PathSegment {
         return index >= 0;
     }
 
-    // -----------------------------------------------------------------------
-    // Parsing
-    // -----------------------------------------------------------------------
-
     /**
      * Parses a single path segment such as {@code "items[0]"} or {@code "name"}.
      */
@@ -77,10 +73,6 @@ public class PathSegment {
         return segments;
     }
 
-    // -----------------------------------------------------------------------
-    // Index application
-    // -----------------------------------------------------------------------
-
     /**
      * If this segment carries an index, retrieves element {@link #index} from
      * {@code value} (which must be a {@link List} or array).
@@ -96,7 +88,6 @@ public class PathSegment {
         if (value != null && value.getClass().isArray()) {
             return index < Array.getLength(value) ? Array.get(value, index) : null;
         }
-        // Not a list/array — index cannot be applied
         return null;
     }
 }

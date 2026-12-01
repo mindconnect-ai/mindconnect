@@ -20,10 +20,6 @@ import java.util.Collection;
  * encryption scheme where an earlier one wrote them. Once at start, in every
  * namespace: both are rewritten when their record is saved, but a config
  * nobody edits would keep its earlier ciphertext for good.
- *
- * <p>The secrets that are decrypted on read — users' and namespaces'
- * variables, connections, OAuth client secrets — are installation-wide and
- * are rewritten where their repositories are built.
  */
 class StoredSecretRewrite {
 

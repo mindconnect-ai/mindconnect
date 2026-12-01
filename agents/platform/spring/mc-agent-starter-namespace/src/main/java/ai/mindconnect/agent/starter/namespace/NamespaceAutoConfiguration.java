@@ -44,15 +44,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  * may work in which, and the {@link ThreadBoundScopeSupplier} every store reads.
  *
  * <p>Auto-configured ahead of the persistence starters so that the scope
- * supplier defined here is the one they route by. The namespace repository
- * follows {@code mindconnect.persistence} like every other store, but is
- * installation-wide: it is the store that says which namespaces exist. It
- * lives in the runtime, as a {@link NamespacePlugin}, because the runtime
- * resolves a namespace's variables; the beans here hand its services out.
- *
- * <p>Two servlet filters: {@link NamespacePathFilter} runs before Spring
- * Security and rewrites {@code /ns/{namespace}/…}; {@link ScopeBindingFilter}
- * runs right after it, with the authentication known, and binds the scope.
+ * supplier defined here is the one they route by. The namespace store is
+ * installation-wide and lives in the runtime, as a {@link NamespacePlugin},
+ * because the runtime resolves a namespace's variables.
  */
 @AutoConfiguration(
         beforeName = {
@@ -62,29 +56,21 @@ import ai.mindconnect.plugin.PluginRegistry;
 public class NamespaceAutoConfiguration {
 
     /**
-     * Where this server works: a {@link Scope} bound per request by the
-     * {@link ScopeBindingFilter} and per queued task by the runtime's task
-     * advisor. It is <b>strict</b> — a thread that touches a store without a
-     * bound scope fails instead of quietly working in the default namespace,
-     * because on a server that silence is a leak between namespaces. Start-up
-     * routines therefore bind {@code mindconnect.namespace} explicitly: the
-     * runtime build and the tool warm-up do it in the session starter, the seed
-     * loaders in the application. A single-namespace host installs this starter
-     * not at all and gets a fixed scope instead.
+     * Where this server works: a {@link Scope} bound per request and per queued task.
+     * It is <b>strict</b>: a thread that touches a store without a bound scope fails
+     * instead of quietly working in the default namespace, because on a server that
+     * silence is a leak between namespaces; start-up routines bind
+     * {@code mindconnect.namespace} explicitly.
      */
     @Bean
     @ConditionalOnMissingBean(ScopeSupplier.class)
     ThreadBoundScopeSupplier scopeSupplier() {
-        // Strict: a thread that works unbound is a bug, not a request for the default namespace.
-        // Requests bind through the namespace filter, tasks through the runtime's advisor, start-up
-        // routines explicitly in mindconnect.namespace (see the session starter and the seed loaders).
         return ThreadBoundScopeSupplier.strict();
     }
 
     /**
-     * The namespaces of the installation, installed into the runtime: the runtime resolves a
-     * namespace's variables, so it holds the store. Settings: {@code mindconnect.namespace},
-     * {@code mindconnect.email-domain}, {@code mindconnect.namespace-admins}.
+     * Settings: {@code mindconnect.namespace}, {@code mindconnect.email-domain},
+     * {@code mindconnect.namespace-admins}.
      */
     @Bean
     @ConditionalOnMissingBean(NamespacePlugin.class)
@@ -93,9 +79,8 @@ public class NamespaceAutoConfiguration {
     }
 
     /**
-     * What the host adds to the namespaces: the address behind a user id, and what its stores do with a
-     * deleted namespace's data — most purges are the host's, made after the runtime, so they are asked
-     * when a namespace is deleted.
+     * What the host adds to the namespaces: the address behind a user id, and the purges of a
+     * deleted namespace's data. Most purges are made after the runtime, so they are asked at deletion.
      */
     @Bean
     Plugin namespaceHost(UserEmails emails, ObjectProvider<NamespacePurge> purges) {
@@ -147,11 +132,8 @@ public class NamespaceAutoConfiguration {
 
 
     /**
-     * Namespaces list people by e-mail; a request carries a user id. The
-     * addresses come from the user store, asked per call — the user service is
-     * the runtime's, made after this; without one — a library host, a test —
-     * nobody has a stored address and the service falls back to the id at
-     * {@code mindconnect.email-domain}.
+     * Namespaces list people by e-mail; a request carries a user id. The user
+     * service is asked per call because it is made after this bean.
      */
     @Bean
     @ConditionalOnMissingBean
@@ -174,8 +156,7 @@ public class NamespaceAutoConfiguration {
 
     /**
      * Right after Spring Security: the authentication is known, the scope can be
-     * bound. A {@link HostNamespaces} bean — the Admin UI contributes one from
-     * its branding — makes the address bar decide where the work happens.
+     * bound. A {@link HostNamespaces} bean makes the address bar decide where the work happens.
      */
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)

@@ -19,17 +19,10 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  * The agent server serves the REST API to programs, so its security has no
  * browser in it: no login page, no session, no CSRF token.
  *
- * <ul>
- *   <li><b>auth enabled</b> ({@code mindconnect.auth.enabled=true}): every
- *       request carries a bearer token — a JWT of the configured issuer
- *       ({@code mindconnect.auth.jwt.issuer-uri}) or a personal API token
- *       created in the admin UI of an installation sharing this server's data.
- *       Without one: 401 with {@code WWW-Authenticate: Bearer} and a JSON body
- *       saying why. The OpenAPI
- *       description and Swagger UI stay readable.</li>
- *   <li><b>auth disabled</b> (the default): every request runs as the dev user
- *       ({@code mindconnect.auth.dev-user}).</li>
- * </ul>
+ * <p>With {@code mindconnect.auth.enabled=true} every request carries a bearer
+ * token (a JWT of the configured issuer or a personal API token); the OpenAPI
+ * description and Swagger UI stay readable. Without it every request runs as
+ * the dev user.
  */
 @Configuration
 @EnableWebSecurity

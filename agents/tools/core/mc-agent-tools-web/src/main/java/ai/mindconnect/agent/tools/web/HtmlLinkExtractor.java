@@ -11,23 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Extracts a focused list of {@code <a href>} links from an HTML page so the LLM
- * has a verbatim, machine-checkable source of URLs (rather than re-deriving them
- * from prose).
- * <p>
- * Strategy:
- * <ul>
- *   <li>Prefer {@code <main>} / {@code <article>} / {@code [role=main]} as the
- *       extraction root; fall back to {@code <body>}.</li>
- *   <li>Strip navigation/header/footer/aside before scanning, matching what
- *       {@link HtmlToMarkdown} drops.</li>
- *   <li>Use anchor text when present; if the only child is an {@code <img>},
- *       use its {@code alt} attribute and prefix with {@code (image link)}.</li>
- *   <li>Skip empty/whitespace-only anchors and trivial fragments
- *       ({@code #}, {@code mailto:}, {@code javascript:}).</li>
- *   <li>Dedupe by absolute href; keep insertion order.</li>
- *   <li>Cap at {@link #MAX_LINKS} entries.</li>
- * </ul>
+ * Verbatim body links for the model to cite instead of re-deriving URLs from prose.
  */
 public final class HtmlLinkExtractor {
 
@@ -38,17 +22,12 @@ public final class HtmlLinkExtractor {
 
     private HtmlLinkExtractor() {}
 
-    /**
-     * Returns a Markdown-formatted block of links, or "" if no usable links were found.
-     * The block starts with a blank line and a heading, so it can be appended to other
-     * Markdown content directly.
-     */
+    /** A Markdown block that can be appended to other Markdown directly, or "" without usable links. */
     public static String extract(Document doc) {
         Element root = pickRoot(doc);
         if (root == null) return "";
 
-        // Drop the same boilerplate as HtmlToMarkdown so we don't surface nav/footer links.
-        // Operate on a clone so we don't mutate the caller's document.
+        // A clone, so the caller's document is not changed.
         Element scoped = root.clone();
         scoped.select("nav, footer, header, aside, script, style, noscript, iframe, form, " +
                       "button, svg").remove();
@@ -56,7 +35,6 @@ public final class HtmlLinkExtractor {
         Elements anchors = scoped.select("a[href]");
         if (anchors.isEmpty()) return "";
 
-        // Preserve insertion order; dedupe by absolute URL.
         Map<String, String> linkLines = new LinkedHashMap<>();
         for (Element a : anchors) {
             String href = a.absUrl("href");
@@ -107,12 +85,7 @@ public final class HtmlLinkExtractor {
         }
     }
 
-    /**
-     * Returns the anchor's effective text. If the anchor has no visible text but
-     * wraps an {@code <img>}, fall back to the image's {@code alt} attribute,
-     * marked with {@code (image link)} so the LLM doesn't mistake the URL for
-     * an image asset link.
-     */
+    /** An image's alt text is marked {@code (image link)} so the model does not take the URL for an image asset. */
     private static String anchorText(Element a) {
         String txt = a.text().trim();
         if (!txt.isEmpty()) return txt;
@@ -122,7 +95,6 @@ public final class HtmlLinkExtractor {
             String alt = img.attr("alt").trim();
             if (!alt.isEmpty()) return "(image link) " + alt;
         }
-        // Last resort — title attribute of the anchor itself
         String title = a.attr("title").trim();
         if (!title.isEmpty()) return title;
         return "";

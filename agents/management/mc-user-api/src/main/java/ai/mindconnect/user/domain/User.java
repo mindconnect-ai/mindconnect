@@ -31,7 +31,7 @@ import java.util.Objects;
  * @param timeZone        the IANA zone the user lives in ({@code Europe/Zurich}) — what a time without
  *                        an offset means to their agents' tools and how times are written back to them;
  *                        null until they chose one or their browser told us, then the installation's
- *                        default applies (see {@code UserTimeZones})
+ *                        default applies
  */
 public record User(
         UserId id,

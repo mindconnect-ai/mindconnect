@@ -30,86 +30,51 @@ public interface ToolRegistry {
                 .toList();
     }
 
-    /**
-     * Names of all tools known to this registry. Used by admin UIs to render
-     * a selection dropdown when configuring an agent's tool list. Order is
-     * deterministic (typically registration order). Default: empty for
-     * registries that don't enumerate.
-     */
+    /** Empty for registries that don't enumerate. */
     default Set<String> knownToolNames() { return Set.of(); }
 
     /**
-     * Every resolvable tool name, grouped by its rubric ({@code ToolFactory.group()} /
-     * {@code MultiToolProvider.group()}) — for catalogs and pickers that present
-     * tools by category (agent functions, web tools, document tools, …). Groups
-     * and names are sorted; like {@link #knownToolNames()} the view reflects the
-     * registry's <em>current</em> state. Default: everything under "General".
+     * Every resolvable tool name by its group, groups and names sorted; like
+     * {@link #knownToolNames()} the view reflects the registry's current state.
      */
     default Map<String, Set<String>> toolNamesByGroup() {
         Set<String> names = knownToolNames();
         return names.isEmpty() ? Map.of() : Map.of("general", names);
     }
 
-    /**
-     * The config-overrides schema a tool declares ({@code ToolFactory.overridesSchema()}),
-     * so admin UIs can show which override keys a tool supports. Empty for
-     * tools that declare none (e.g. MCP tools, whose knobs are all parameters).
-     */
+    /** The overrides schema the tool declares ({@code ToolFactory.overridesSchema()}); empty when none. */
     default Map<String, Object> overridesSchema(String toolName) { return Map.of(); }
 
-    /**
-     * The finer rubric a tool belongs to inside its group
-     * ({@code MultiToolProvider.subgroup}), or null when it has none —
-     * which is the case for every tool that comes from a single source.
-     * Catalogs use it to break a large group into readable sections.
-     */
+    /** The finer rubric inside the tool's group, or null when it comes from a single source. */
     default String subgroupOf(String toolName) { return null; }
 
     /**
-     * Every user variable the tool sources behind this registry declare
-     * ({@code ToolFactory.userVariables()} / {@code MultiToolProvider.userVariables()}),
-     * each stamped with the source that declared it. Names are unique: two
-     * sources asking for {@code MC_EMAIL_HOST} mean the same variable, and the
-     * first declaration wins. Default: empty, for registries that enumerate
-     * nothing.
+     * Every user variable the tool sources declare, each stamped with its source.
+     * Names are unique: two sources asking for the same name mean the same
+     * variable, and the first declaration wins.
      */
     default List<ToolVariable> declaredVariables() { return List.of(); }
 
     /**
-     * Every account the tool sources behind this registry want a user to
-     * connect ({@code connectionSpec()}), one per provider: two sources that
-     * name {@code "microsoft"} mean the same connection, and the first
-     * declaration wins. What the Connections page renders, and what the
-     * sign-in check reads. Default: empty.
+     * Every account the tool sources want a user to connect, one per provider:
+     * two sources naming the same provider mean the same connection, and the
+     * first declaration wins.
      */
     default List<ConnectionSpec> connectionSpecs() { return List.of(); }
 
-    /**
-     * The account one tool runs on, if it runs on one — the spec of the source
-     * that serves this name. What a screen needs to ask "which of your
-     * mailboxes should this one use?" before the tool has ever been called.
-     * Default: empty.
-     */
+    /** The account one tool runs on, so a screen can ask which one before the tool is ever called. */
     default Optional<ConnectionSpec> connectionSpecOf(String toolName) { return Optional.empty(); }
 
-    /**
-     * How to try a connection of {@code provider} out, if any source that
-     * declares that provider offers one — the first that does wins, like the
-     * spec. Default: empty.
-     */
+    /** The first tester a source declaring {@code provider} offers. */
     default Optional<ConnectionTester> connectionTesterOf(String provider) { return Optional.empty(); }
 
     /**
-     * Lets go of whatever the tools hold for one session — a pooled connection,
-     * a started container. Called by whoever ends the session: deleting a
-     * session (a {@code SessionCleanup} of the tool registry plugin), and the
-     * tool test bench, whose sessions last one call. Idempotent, and safe
-     * for a session that never used a tool. Default: nothing is held.
+     * Lets go of whatever the tools hold for one session, such as a pooled
+     * connection or a started container. Idempotent, and safe for a session
+     * that never used a tool.
      */
     default void releaseSession(SessionId sessionId) { }
 
-    /**
-     * The registry this one decorates, or itself when it decorates nothing.
-     */
+    /** The registry this one decorates, or itself when it decorates nothing. */
     default ToolRegistry source() { return this; }
 }

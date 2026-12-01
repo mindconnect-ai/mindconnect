@@ -19,11 +19,9 @@ import ai.mindconnect.filerepo.FileRepo;
 
 /**
  * Sessions under {@code {base}/{namespace}/sessions/{sessionId}/runtime-session.json}.
- * Not {@code session.json}: where the earlier runtime keeps its sessions in
- * the same data directory, that file in that folder is its own.
- * The path follows from the session id alone, which is what lets
- * {@link #update} lock exactly this session's file — reads take no lock,
- * and updates of one session take turns (see {@code mc-file-repo}).
+ * Not {@code session.json}: that name in the same folder is the earlier runtime's, which the
+ * migration reads. The path follows from the session id alone, which is what lets
+ * {@link #update} lock exactly this session's file.
  */
 public final class FileSessionRepository implements SessionRepository {
 

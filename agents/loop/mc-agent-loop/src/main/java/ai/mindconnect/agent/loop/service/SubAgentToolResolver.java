@@ -18,9 +18,8 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  * model learns once what delegating is, and the list of tools stays the same
  * when an agent comes or goes. Nothing is offered while there is no agent.
  *
- * <p>Where agents run in sessions, a task may name its sub-agent's session
- * and the descriptions say how to continue one ({@code send_to_agent}, a tool
- * of the session level); a loop keeps no sessions and offers neither.
+ * <p>Where agents run in sessions a task may name its sub-agent's session; a
+ * loop offers neither.
  */
 public final class SubAgentToolResolver implements ToolResolver {
 

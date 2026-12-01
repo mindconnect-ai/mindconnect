@@ -19,18 +19,11 @@ import java.util.function.Function;
 /**
  * One agent-call step: a chat turn with the named agent, and its answer.
  *
- * <p><b>Who asks.</b> The turn runs as the user the workflow runs for — the
- * caller's {@link ToolCallScope} the step hands over (an agent calling the
- * workflow as a tool, the scheduler running a job, a screen starting it) — so the agent
- * reads that user's mail and uses that user's connections. Only a run on
- * nobody's behalf falls back to the {@value #WORKFLOW_USER} user. The session
- * has the type {@value #SESSION_TYPE}: it belongs to the run, not to the
- * user's chat history.
- *
- * <p><b>How long.</b> A step waits for the turn's first outcome, at most the
- * configured timeout. A turn that stops for an approval cannot be answered
- * from inside a workflow, so it fails the step at once, naming the tools that
- * asked — before, it blocked the run for good.
+ * <p>The turn runs as the user of the caller's {@link ToolCallScope}, so the
+ * agent uses that user's connections; only a run on nobody's behalf falls back
+ * to {@value #WORKFLOW_USER}. A turn that stops for an approval cannot be
+ * answered from inside a workflow, so it fails the step at once, naming the
+ * tools that asked.
  */
 public final class WorkflowAgentCalls {
 

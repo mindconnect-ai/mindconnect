@@ -15,11 +15,6 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
  * no different from the runtime's own, and a client that does not know a
  * kind passes it by.
  *
- * <p>Nobody reads the details by hand: {@link #as} gives one kind in its
- * typed form, {@link #event} every kind the runtime has itself: what the
- * loop reports of a turn ({@code TurnStreamEvent}) and what the runtime adds
- * ({@link SessionStreamEvent}).
- *
  * @param kind         what happened, e.g. {@code text_delta}; a plugin names its
  *                     own with a dot, e.g. {@code review.started}
  * @param sessionId    the session it happened in — a sub-agent's own for
@@ -65,24 +60,10 @@ public record SessionEvent(String kind, SessionId sessionId, Optional<TurnId> tu
     }
 
     /**
-     * The event in its typed form: the way to read it, as a listener of the loop or of management
-     * gets its sealed event. One of the runtime's own kinds; {@link SessionStreamEvent.Other} for
-     * any other.
-     * What comes back is always a {@code TurnStreamEvent} (what the loop reports, an interruption
-     * among them) or a {@link SessionStreamEvent} (what the runtime adds, a plugin's event as
-     * {@code Other}). Both families are sealed, but they live in two modules and cannot share a
-     * sealed root, so a {@code switch} needs these cases:
-     *
-     * <pre>{@code
-     * switch (event.event()) {
-     *     case TurnStreamEvent turn -> switch (turn) { ... }          // exhaustive, no default
-     *     case SessionStreamEvent session -> switch (session) { ... } // exhaustive, no default
-     *     default -> { }                                              // nothing else comes back
-     * }
-     * }</pre>
-     *
-     * A plugin's event is read with {@link #as} and the plugin's {@link EventType} constant, e.g.
-     * {@code event.as(SkillPlugin.SKILL_LOADED)}.
+     * The typed form: a {@code TurnStreamEvent}, a {@link SessionStreamEvent}, or
+     * {@link SessionStreamEvent.Other} for a plugin's kind (read that with {@link #as}). The two
+     * families live in two modules and share no sealed root, so a {@code switch} needs a
+     * {@code default}.
      */
     public StreamEvent event() {
         for (EventType<?> type : EventType.TYPES) {

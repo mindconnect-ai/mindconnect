@@ -18,14 +18,9 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  * The things a picker offers when tools come in sets: a whole group, a
  * subgroup within it, every group on one connection, or a single tool.
  *
- * <p>Most tools belong together — the five email tools, the four SharePoint
- * ones, the thirteen a Microsoft account brings — and nobody wants to add
- * them one at a time. A bundle is picked whole and <em>expands</em> into its
- * tools right there: what lands on the agent or in the user's account is the
- * plain list, and taking one tool out again is the existing Remove. That
- * keeps the stored shape as it is; the price is that a tool added to a group
- * later does not appear on its own, which is also the honest behaviour for a
- * list somebody has edited.
+ * <p>A bundle is picked whole and <em>expands</em> into its tools right there,
+ * so what is stored stays the plain list; the price is that a tool added to a
+ * group later does not appear on its own.
  *
  * <p>Keys are stable and self-describing: {@code group:email},
  * {@code group:mcp/github}, {@code provider:microsoft}, {@code tool:ftp_read_file}.

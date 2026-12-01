@@ -27,17 +27,10 @@ import java.util.Optional;
 /**
  * The Extensions screen: what the classpath brought, and the switches —
  * per namespace, and from a brand's own namespace for the whole brand.
- * Answers JSON on the page URL — a browser asking for HTML gets the shell
- * from the same-URL filter, and the shell fetches this.
  *
- * <p>Admin-only like every screen not on the access interceptor's open
- * list; switching is what an admin of the namespace does. Deciding for a
- * brand is offered only while working in the brand's own namespace, whose
- * admins are the brand's admins.
- *
- * <p>A switch can make an extension's content due: after each one the
- * namespace at hand gets what it is now missing right away
- * ({@link NamespaceSeeding#extensionsChanged()}), every other namespace on its
+ * <p>Deciding for a brand is offered only while working in the brand's own
+ * namespace, whose admins are the brand's admins. After a switch the namespace
+ * at hand gets the content now due right away, every other namespace on its
  * next use.
  */
 @RestController

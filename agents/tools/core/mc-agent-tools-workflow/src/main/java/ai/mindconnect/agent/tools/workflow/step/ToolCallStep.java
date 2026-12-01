@@ -37,10 +37,7 @@ public class ToolCallStep extends BaseStepInstance<ToolCallData> {
         String result = binding != null
                 ? ToolInvokers.require().call(binding, arguments, scope)
                 : ToolInvokers.require().call(cfg.getTool().trim(), arguments, scope);
-        // Tools report failure as text by convention ("Error: …"). A failed
-        // tool must FAIL the step — a workflow that reports success while its
-        // tool errored is a silent lie (ingestion once "succeeded" with zero
-        // chunks this way). Opt out per step via failOnError=false.
+        // Tools report failure as text by convention ("Error: …").
         if (cfg.effectiveFailOnError() && result != null && result.trim().startsWith("Error:")) {
             String detail = result.trim();
             if (detail.length() > 300) detail = detail.substring(0, 300) + "…";

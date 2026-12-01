@@ -7,13 +7,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 
-/**
- * Standalone workflow admin. The embeddable {@code mc-workflow-admin-rest}
- * module auto-configures the controller and a file-based store; this app just
- * boots Spring Boot and serves the SPA shell at {@code /}.
- *
- * <p>SPA mode only (no SSR), no authentication — see {@code application.yaml}.
- */
+/** Standalone workflow admin: SPA mode only, no authentication. */
 @SpringBootApplication
 public class WorkflowAdminApplication {
     public static void main(String[] args) {

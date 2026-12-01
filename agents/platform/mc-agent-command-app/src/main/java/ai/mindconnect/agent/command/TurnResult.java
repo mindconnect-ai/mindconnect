@@ -10,11 +10,8 @@ import ai.mindconnect.agent.session.domain.TurnId;
 
 /**
  * How the session stands when {@code mc ask} or {@code mc resume} returns, and the session's turns
- * that ran in the call — the one the call started or answered, then those the work it left running
- * started, such as the turn a background sub-agent's report opens. The fields beside {@link #turns}
- * speak for the whole call: the status is the session tree's — {@code needs_approval} or
- * {@code needs_input} while anything in it waits, {@code busy} when it still works as the wait limit
- * passes — else the last turn's.
+ * that ran in the call. The status is the session tree's while anything in it waits or still works,
+ * else the last turn's.
  *
  * @param turnId        the turn the call started or answered; else the first of the turns, {@code null}
  *                      when no turn of the session ran

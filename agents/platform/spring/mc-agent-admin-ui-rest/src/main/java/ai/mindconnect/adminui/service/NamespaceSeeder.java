@@ -46,7 +46,7 @@ import java.util.Set;
  *       deleted from coming back.</li>
  *   <li><b>Is it there?</b> A record of that name (a workflow: that id) is never
  *       touched, whatever it holds — a differing one stays a CHANGED entry on
- *       the Migrations screen, as before. It is recorded as got, so deleting it
+ *       the Migrations screen. It is recorded as got, so deleting it
  *       later sticks as well.</li>
  *   <li>Otherwise it is <b>saved</b>, and recorded.</li>
  * </ol>

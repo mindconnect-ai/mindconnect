@@ -7,10 +7,8 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 
 /**
- * A session's working memory as this API has always answered it: the system
- * prompt and the messages the model is sent, with their tokens. The fields
- * and their names are the wire contract clients read; what they hold comes
- * from the runtime's {@link WorkingMemory}.
+ * The memory endpoint's wire contract: the system prompt and the messages the
+ * model is sent, with their tokens, from the runtime's {@link WorkingMemory}.
  *
  * @param messages only the messages that are sent; {@code sequenceNum} is a
  *                 message's place in the session, counted from one

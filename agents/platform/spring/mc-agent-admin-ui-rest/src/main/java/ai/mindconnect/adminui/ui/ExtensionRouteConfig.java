@@ -11,13 +11,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import java.util.Optional;
 
 /**
- * An extension switched off in the namespace at hand takes its screens and
- * its API with it: a request to a route its manifest names — under
- * {@code /admin/<id>/}, {@code /ext/<id>/} or {@code /api/<id>/} — is
- * answered 404, so a bookmark does not reach a page whose menu entry has
- * gone, nor a script an endpoint that is off. Whether the
- * caller may open the route at all is the access interceptor's question,
- * asked before this one.
+ * Answers 404 for the routes of an extension switched off in the namespace at
+ * hand, so a bookmark or script does not reach a screen or endpoint that is off.
  */
 @Configuration(proxyBeanMethods = false)
 public class ExtensionRouteConfig implements WebMvcConfigurer {

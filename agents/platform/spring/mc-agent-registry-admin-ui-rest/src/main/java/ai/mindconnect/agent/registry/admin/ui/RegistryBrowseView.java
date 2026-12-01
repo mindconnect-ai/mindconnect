@@ -34,13 +34,9 @@ import java.util.function.Predicate;
  *
  * <p>Each row says what this installation would do with it — already here, or
  * a kind this installation cannot install at all — because the alternative is
- * an operator pressing Import and reading the answer afterwards.
- *
- * <p>The row's button imports there and then, and the page that comes back is
- * this one again: the report above the list, the row's badge flipped to
- * <em>Already here</em>, the search and the kind filter as they were. Opening
- * an entry is for reading it — its warning, its description, a package's
- * contents — not a station every install has to pass through.
+ * an operator pressing Import and reading the answer afterwards. The row's
+ * button imports there and then; opening an entry is for reading it, not a
+ * station every install has to pass through.
  */
 final class RegistryBrowseView {
 
@@ -114,12 +110,9 @@ final class RegistryBrowseView {
             return stack(list);
         }
 
-        // A search or a kind filter asks to see the matches, so their rubrics
-        // open; unfiltered, the rubrics are the map and start closed, like the
-        // agent list and the tool catalog. An import opens the kinds it
-        // touched, and only those: the rows that changed are the answer to the
-        // click, and opening the whole registry around them would lose the
-        // place the button was pressed in.
+        // A search or a kind filter opens the matching rubrics; unfiltered they
+        // start closed. An import opens only the kinds it touched, so the place
+        // the button was pressed in is not lost.
         boolean filtered = type != null || (query != null && !query.isBlank());
         Set<RegistryItemType> touched = touchedByImport();
         addGrouped(list, "registry-group-", entries, kind -> filtered || touched.contains(kind),
@@ -201,9 +194,7 @@ final class RegistryBrowseView {
                             + "already here stays as it is.")
                     .dispatch("POST", install + "OVERWRITE", FORM_ID));
         } else {
-            // No dialog in front of it: this mode overwrites nothing, and the
-            // report below says what landed. The entry page keeps the long
-            // warning for whoever wants to read the thing before installing it.
+            // No dialog: this mode overwrites nothing, and the report says what landed.
             item.action(UiAction.primary("import-" + entry.id(), "Import")
                     .icon("download")
                     .dispatch("POST", install + "SKIP_EXISTING", FORM_ID));
@@ -212,17 +203,9 @@ final class RegistryBrowseView {
     }
 
     /**
-     * A rubric's own button: install everything in it that is not here yet, in
-     * one walk, so what several of them require is fetched once.
-     *
-     * <p>Only for the kinds whose presence this installation can answer. A
-     * package's is always "not here" — an installation knows its agents and its
-     * workflows, not which packages they came from — so "what is missing" would
-     * be "all six of them, and everything in them", which is not a button, it
-     * is an accident. Packages stay one considered click at a time.
-     *
-     * <p>Unlike a row's Import, this one asks first: it is the one button on
-     * the screen whose blast radius is not the thing you are pointing at.
+     * Imports every missing entry of a kind in one walk; not for packages, whose
+     * presence the installation cannot tell. Asks first, because its blast radius
+     * is not the thing you are pointing at.
      */
     private List<UiAction> rubricActions(String base, RegistryItemType kind, List<RegistryEntry> group) {
         if (kind == RegistryItemType.PACKAGE) {
@@ -235,9 +218,7 @@ final class RegistryBrowseView {
         if (missing.isEmpty()) {
             return List.of();
         }
-        // "the 4 entries of Skills", not "the 4 skills": the rubric titles are
-        // written for a heading, and lower-casing one turns LLM configs into
-        // llm configs.
+        // "the 4 entries of Skills": lower-casing a heading would turn LLM configs into llm configs.
         String what = missing.size() == 1 ? "the 1 entry" : "the " + missing.size() + " entries";
         return List.of(UiAction.secondary("import-missing-" + kind.wireName(),
                         "Import missing (" + missing.size() + ")")

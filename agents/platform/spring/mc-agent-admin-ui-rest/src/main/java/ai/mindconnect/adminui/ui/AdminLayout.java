@@ -16,15 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Builds the shared admin-ui chrome as a semantic-ui {@link UiAppShell}:
- * a {@link UiHeader} (brand, burger, user widget) across the top, a
- * {@link UiMenu} side navigation with one entry per section, and the page
- * content filling the rest. The shell wires the header's burger to the menu
- * and handles collapse (expanded ⇄ icon rail on desktop, overlay drawer on
- * a narrow screen) — no layout CSS on our side.
- *
- * <p>A new instance is created per request with the current user, so the shell
- * reflects who is signed in and whether a logout link should be shown.
+ * Builds the shared admin-ui chrome (header, side navigation, content) as a
+ * semantic-ui {@link UiAppShell}, so no layout CSS lives on our side. Created
+ * per request, so the shell reflects who is signed in.
  */
 public final class AdminLayout {
 
@@ -37,60 +31,49 @@ public final class AdminLayout {
     private final UiPage.ActiveStream taskStream;
     /** Whether this host has an MCP gateway to administer; false hides its entry. */
     private final boolean mcpGateway;
-    /** Whether this host can browse registries — same idea as {@link #mcpGateway}. */
+    /** Whether this host can browse registries; false hides its entry. */
     private final boolean registry;
 
     /**
-     * Whether the navigation is the chat and nothing else: what somebody sees
-     * who is a user of the namespace they are in rather than one of its admins
-     * (see {@code NamespaceRole}). Set per render, because it follows the
-     * namespace they are working in right now, not the account.
+     * Whether the navigation is the chat alone, for a plain user of the
+     * namespace. Set per render: it follows the namespace, not the account.
      */
     private boolean chatOnly;
-    /** The namespaces the user may work in and the one they are in; null when the host has no namespaces. */
+    /** Null when the host has no namespaces. */
     private NamespaceSwitch namespaceSwitch;
-    /** What the header calls this installation; the shipped one until {@link #brand} says otherwise. */
     private Brand brand = Brand.DEFAULT;
-    /** Entries modules add to the sidebar, already filtered for this viewer; see {@link AdminMenuContribution}. */
+    /** Already filtered for this viewer. */
     private List<AdminMenuContribution.Entry> contributed = List.of();
 
     /**
-     * The installation's name and mark in the header: the heading, the logo
-     * beside it (null for none) and where a click on either leads. Comes from
-     * {@code mindconnect.branding} — see
-     * {@link ai.mindconnect.adminui.branding.BrandingProperties}.
+     * The installation's name and mark in the header.
+     *
+     * @param logo null for none
+     * @param href where a click on heading or logo leads
      */
     public record Brand(String title, String logo, String href) {
-        /** What the header showed before any of this was configurable. */
+        /** The shipped brand. */
         public static final Brand DEFAULT = new Brand(BrandingProperties.DEFAULT_TITLE,
                 BrandingProperties.DEFAULT_LOGO, BrandingProperties.DEFAULT_LOGO_HREF);
     }
 
-    /**
-     * What the header's namespace switcher shows: the active namespace and
-     * every one the user may switch to, in the order the service lists them.
-     */
+    /** The switcher's content: the active namespace and every one the user may switch to. */
     public record NamespaceSwitch(String activeId, String activeLabel, List<Entry> entries) {
         public record Entry(String id, String label) {}
     }
 
     /**
-     * @param userName    display name of the current user (e.g. {@code "mc_user"})
-     * @param authEnabled whether Keycloak auth is on; the logout link is shown
-     *                    only then (with auth off the user is a fixed dev user)
-     * @param versionLabel the build's short version for the sidebar's foot, or
-     *                     null when this is not a packaged build
+     * @param authEnabled  the logout link is shown only then; with auth off the user is a fixed dev user
+     * @param versionLabel null when this is not a packaged build
      */
     public AdminLayout(String userName, boolean authEnabled, String versionLabel) {
         this(userName, authEnabled, versionLabel, null, null, false);
     }
 
     /**
-     * @param taskBadge  the task-queue badge for the header, or null when the
-     *                   host has no task monitor
-     * @param taskStream the user's live feed — the badge's patches and the
-     *                   session events; put on every page so the SPA attaches
-     *                   once and keeps it across navigation
+     * @param taskBadge  null when the host has no task monitor
+     * @param taskStream the user's live feed, put on every page so the SPA
+     *                   attaches once and keeps it across navigation
      */
     public AdminLayout(String userName, boolean authEnabled, String versionLabel,
                        UiNode taskBadge, UiPage.ActiveStream taskStream) {
@@ -98,23 +81,15 @@ public final class AdminLayout {
     }
 
     /**
-     * @param mcpGateway whether this host can administer MCP servers. The
-     *                   screen is contributed by a module and conditional on
-     *                   a gateway bean, so the entry has to be conditional
-     *                   on the same thing — a nav item to a route nobody
-     *                   serves is a 404 with a label.
+     * @param mcpGateway whether a gateway bean serves the MCP screen: a nav
+     *                   item to a route nobody serves is a 404 with a label
      */
     public AdminLayout(String userName, boolean authEnabled, String versionLabel,
                        UiNode taskBadge, UiPage.ActiveStream taskStream, boolean mcpGateway) {
         this(userName, authEnabled, versionLabel, taskBadge, taskStream, mcpGateway, false);
     }
 
-    /**
-     * @param registry whether this host can browse registries. Conditional for
-     *                 the same reason as {@code mcpGateway}: the screen is
-     *                 contributed by a module, and a nav item to a route
-     *                 nobody serves is a 404 with a label.
-     */
+    /** @param registry whether this host can browse registries, for the same reason as {@code mcpGateway} */
     public AdminLayout(String userName, boolean authEnabled, String versionLabel,
                        UiNode taskBadge, UiPage.ActiveStream taskStream, boolean mcpGateway,
                        boolean registry) {
@@ -127,18 +102,12 @@ public final class AdminLayout {
         this.registry = registry;
     }
 
-    /** Names the installation in the header — heading, logo and where the brand leads. */
     public AdminLayout brand(Brand brand) {
         this.brand = brand == null ? Brand.DEFAULT : brand;
         return this;
     }
 
-    /**
-     * Adds the notification bell to the header; without it there is none.
-     * Set per request by {@code AdminLayoutFactory}, and only where the host
-     * keeps notifications at all — a bell that can never have anything in it
-     * is one more thing to look at for nothing.
-     */
+    /** Only where the host keeps notifications: a bell that can never ring is clutter. */
     public AdminLayout notifications(UiNode bell) {
         this.notificationBell = bell;
         return this;
@@ -151,10 +120,8 @@ public final class AdminLayout {
     }
 
     /**
-     * Wraps {@code page}'s content with the app shell. Only the node is
-     * layouted — every other page-level field ({@code navigate}, toasts,
-     * dialogs, active streams) must survive the pass untouched, or features
-     * like the live-run stream resume silently break.
+     * Only the node is wrapped: every other page-level field must survive
+     * untouched, or features like the live-run stream resume silently break.
      */
     public UiPage withLayout(UiPage page) {
         UiAppShell shell = UiAppShell.of("admin-layout")
@@ -170,9 +137,8 @@ public final class AdminLayout {
     }
 
     /**
-     * The page's own streams (a chat session's, say) plus the task feed. The
-     * client opens a stream only when it has none under that channel id, so
-     * naming it on every page costs nothing after the first.
+     * The client opens a stream only when it has none under that channel id,
+     * so naming the task feed on every page costs nothing after the first.
      */
     private List<UiPage.ActiveStream> withTaskStream(List<UiPage.ActiveStream> streams) {
         if (taskStream == null) return streams;
@@ -184,25 +150,16 @@ public final class AdminLayout {
 
     private UiHeader buildHeader() {
         var header = UiHeader.of(brand.title()).brandHref(brand.href())
-                // One row whatever the width: what does not fit — the task chip,
-                // the bell, the namespace switch, the theme switch js/theme-switch.js
-                // puts among them — goes into a "⋯" menu rather than squeezing
-                // the brand to nothing on a phone.
+                // Extras that do not fit go into a "⋯" menu rather than squeezing the brand on a phone.
                 .extrasOverflow(UiHeader.ExtrasOverflow.MENU);
-        // No logo is a valid answer: an installation whose mark is the word
-        // itself wants the heading alone, not the shipped one as a fallback.
+        // No logo is a valid answer: the heading alone, not the shipped logo as a fallback.
         if (brand.logo() != null) {
             header.brandLogo(brand.logo());
         }
 
-        // The task badge is the one live thing in the header: what the server
-        // is DOING right now, beside who is using it. A click opens the task
-        // manager. What the server IS — its version — lives at the foot of
-        // the sidebar (see buildMenu), where it is out of the way.
         if (taskStream != null) {
-            // The element the SPA looks for to keep the user's stream
-            // attached across navigation: its id is the stream's channel
-            // id, and it is here on every page, badge or no badge.
+            // The SPA keeps the user's stream attached across navigation by this
+            // element: its id is the channel id, on every page, badge or no badge.
             UiStack live = UiStack.of(taskStream.getChannelId())
                     .direction(UiStack.Direction.HORIZONTAL).gap(0);
             live.withCssClass("user-stream-anchor");
@@ -211,16 +168,10 @@ public final class AdminLayout {
         } else if (taskBadge != null) {
             header.extra(taskBadge);
         }
-        // What is waiting for this user, beside what the server is doing: the
-        // bell sits between the two, in front of the namespace switcher, so
-        // the header reads server → you → where you are.
+        // Order: server (tasks) → you (bell) → where you are (namespace).
         if (notificationBell != null) {
             header.extra(notificationBell);
         }
-        // Where the user works: the active namespace as a menu button, every
-        // namespace they may switch to below it. Switching is a GET the SPA
-        // follows through a redirect to the agents list, so the whole shell —
-        // this button included — is rendered afresh in the new namespace.
         if (namespaceSwitch != null) {
             UiMenuButton switcher = UiMenuButton.of("namespace-switch")
                     .label(namespaceSwitch.activeLabel()).icon("layers")
@@ -237,16 +188,11 @@ public final class AdminLayout {
             switcher.item(UiMenuItem.link("namespace-manage", "Namespaces & members", "/admin/namespaces").icon("users"));
             header.extra(switcher);
         }
-        // Logout leaves the SPA (Spring Security + Keycloak RP-initiated
-        // logout), so it's a plain link, not a semantic-ui action. Shown only
-        // when auth is enabled — with auth off there's a fixed dev user and
-        // nothing to log out of.
+        // A plain link: logout leaves the SPA. With auth off the dev user has nothing to log out of.
         if (authEnabled) {
             header.extra(UiLink.of("logout", "/admin/logout", "Logout"));
         }
 
-        // The avatar leads to the user's own page: who they are signed in as,
-        // and the API tokens they issued.
         header.user(UiHeader.User.of(userName, initials(userName), "/admin/profile"));
         return header;
     }
@@ -257,12 +203,7 @@ public final class AdminLayout {
         return this;
     }
 
-    /**
-     * The entries modules add to the sidebar, in order. Already the ones for
-     * this viewer: the caller asked each {@link AdminMenuContribution} with
-     * whether the viewer is an admin, so a chat-only viewer gets exactly what
-     * a contribution said is open to them.
-     */
+    /** The entries modules add to the sidebar, in order and already filtered for this viewer. */
     public AdminLayout contributions(List<AdminMenuContribution.Entry> entries) {
         this.contributed = entries == null ? List.of() : List.copyOf(entries);
         return this;
@@ -273,10 +214,7 @@ public final class AdminLayout {
         menu.mode(UiMenu.Mode.RESPONSIVE);
         menu.item(navItem("nav-chat", "Chat", "/chat", "chat", navigate));
         if (chatOnly) {
-            // A user of this namespace, not one of its admins: the chat is what
-            // they came for, and an entry they may not open is worse than none.
-            // The server refuses those routes as well — this is the friendly
-            // half of that, not the guard (see NamespaceAccessInterceptor).
+            // The friendly half only: the server refuses the admin routes as well.
             contributed(menu, navigate);
             version(menu);
             return menu;
@@ -291,14 +229,7 @@ public final class AdminLayout {
         return menu;
     }
 
-    /**
-     * The entries modules contributed, after the shipped sections and before
-     * the Install group. Groups with one id, from however many contributions,
-     * become one group with all their links, in the order they came — and a
-     * contribution to a group the menu already has, {@code nav-group-data}
-     * say, joins that group instead of standing beside it. A group is open
-     * while one of its links is the current page, like Install.
-     */
+    /** A contribution to a group the menu already has joins it instead of standing beside it. */
     private void contributed(UiMenu menu, String navigate) {
         java.util.Map<String, UiMenuItem> groups = new java.util.LinkedHashMap<>();
         for (UiMenuItem shipped : menu.getItems()) {
@@ -328,13 +259,7 @@ public final class AdminLayout {
         }
     }
 
-    /**
-     * The build's version as the last entry, pushed to the bottom by the
-     * stylesheet: small and muted, an info icon in the collapsed rail. A click
-     * opens the About dialog with build time, commit, branch and the changelog
-     * section of this build. Everybody sees it — which build is running is not
-     * an administrator's secret.
-     */
+    /** Everybody sees it: which build is running is not an administrator's secret. */
     private void version(UiMenu menu) {
         if (versionLabel != null) {
             menu.item(UiMenuItem.of("nav-version", versionLabel).icon("info")
@@ -342,10 +267,6 @@ public final class AdminLayout {
         }
     }
 
-    /**
-     * What thinks: the agents, the models they run on and the skills they are
-     * given. Open while one of them is the current page, like Install.
-     */
     private UiMenuItem aiGroup(String navigate) {
         UiMenuItem ai = UiMenuItem.group("nav-group-ai", "AI").icon("bot");
         ai.child(navItem("nav-agents", "Agents", "/admin/agents", "bot", navigate));
@@ -354,10 +275,6 @@ public final class AdminLayout {
         return openWhenSelected(ai);
     }
 
-    /**
-     * What an agent can call: tools, MCP servers and workflows. The MCP entry
-     * follows the gateway bean — without one, nobody serves that route.
-     */
     private UiMenuItem toolsGroup(String navigate) {
         UiMenuItem toolGroup = UiMenuItem.group("nav-group-tools", "Tools").icon("tools");
         toolGroup.child(navItem("nav-tools", "Tools", "/admin/tools", "tools", navigate));
@@ -368,11 +285,6 @@ public final class AdminLayout {
         return openWhenSelected(toolGroup);
     }
 
-    /**
-     * What an agent reads: the vector stores, and what agents remember about
-     * the users across chats. Its own group, so documents and sources have a
-     * home when they arrive.
-     */
     private UiMenuItem dataGroup(String navigate) {
         UiMenuItem data = UiMenuItem.group("nav-group-data", "Data").icon("database");
         data.child(navItem("nav-vector-stores", "Vector Stores", "/admin/vector-stores", "database", navigate));
@@ -385,12 +297,6 @@ public final class AdminLayout {
         return group.open(group.getChildren().stream().anyMatch(UiMenuItem::isSelected));
     }
 
-    /**
-     * The two ways something arrives in this installation, under one entry:
-     * from a registry, or from the application's own seed data. Open while one
-     * of them is the current page, so the selected item is not hidden in a
-     * closed group.
-     */
     private UiMenuItem installGroup(String navigate) {
         UiMenuItem install = UiMenuItem.group("nav-install", "Install").icon("download");
         if (registry) {
@@ -401,11 +307,7 @@ public final class AdminLayout {
         return openWhenSelected(install);
     }
 
-    /**
-     * Builds a nav entry, marking it selected when the current page's
-     * {@code navigate} path falls under the entry's section. Sessions live
-     * under the Agents section, so a prefix match is what we want.
-     */
+    /** Selected while the page's {@code navigate} path falls under the entry's section (a prefix match). */
     private static UiMenuItem navItem(String id, String label, String href, String icon, String navigate) {
         return UiMenuItem.link(id, label, href).icon(icon).selected(isActive(href, navigate));
     }
@@ -419,7 +321,6 @@ public final class AdminLayout {
         return navigate.startsWith(href);
     }
 
-    /** 1–2 char avatar abbreviation from the user name. */
     private static String initials(String name) {
         if (name == null || name.isBlank()) return "?";
         String[] parts = name.trim().split("[\\s_.-]+");

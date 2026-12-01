@@ -14,8 +14,7 @@ import java.util.Map;
  * uses to declare inputs: scalars, enums, arrays and objects, plus {@code
  * description}, {@code required} and {@code default}.
  *
- * <p>It exists to replace hand-nested {@code Map<String,Object>} literals. You
- * build with a fluent API —
+ * <p>Built with a fluent API —
  * <pre>{@code
  * Schema todo = Schema.object()
  *     .prop("content", Schema.string().description("Imperative form"))
@@ -72,10 +71,6 @@ public class Schema {
      * foreign schema survives a {@link #fromMap} / {@link #toMap} round trip.
      */
     private Map<String, Object> extra = new LinkedHashMap<>();
-
-    // -----------------------------------------------------------------------
-    // Builders
-    // -----------------------------------------------------------------------
 
     public static Schema string()  { return of(Type.STRING); }
     public static Schema integer() { return of(Type.INTEGER); }
@@ -141,10 +136,6 @@ public class Schema {
     public boolean isRequired(String name) {
         return required.contains(name);
     }
-
-    // -----------------------------------------------------------------------
-    // JSON-Schema map — the wire form (LLM tools, MCP, stored definitions)
-    // -----------------------------------------------------------------------
 
     public Map<String, Object> toMap() {
         Map<String, Object> map = new LinkedHashMap<>(extra);
@@ -244,7 +235,6 @@ public class Schema {
             }
         }
 
-        // Keep anything we did not interpret, so a foreign schema round-trips.
         for (Map.Entry<String, Object> e : ((Map<String, Object>) map).entrySet()) {
             if (!KNOWN_KEYS.contains(e.getKey())) {
                 schema.extra.put(e.getKey(), e.getValue());

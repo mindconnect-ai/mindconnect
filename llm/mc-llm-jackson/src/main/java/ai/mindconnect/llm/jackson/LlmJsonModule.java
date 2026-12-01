@@ -21,11 +21,10 @@ import java.util.Set;
 
 /**
  * The stored form of LLM configs and prices, as files, database documents and
- * REST bodies hold it. The records know no JSON library; this module says
- * what their annotations used to: ids as plain values, configs and prices
- * lenient on unknown fields, derived accessors left out, retry and rate-limit
- * settings read with their defaults. Dates need the host's
- * {@code JavaTimeModule}, as they always did.
+ * REST bodies hold it, so the records need no JSON library: ids as plain values,
+ * configs and prices lenient on unknown fields, derived accessors left out, retry
+ * and rate-limit settings read with their defaults. Dates need the host's
+ * {@code JavaTimeModule}.
  */
 public class LlmJsonModule extends SimpleModule {
 
@@ -50,7 +49,7 @@ public class LlmJsonModule extends SimpleModule {
         }
     }
 
-    /** A provider stands in JSON as its id, as the enum it once was; reading it back finds ours by that id. */
+    /** A provider stands in JSON as its id; reading it back finds ours by that id. */
     abstract static class ProviderMixin {
         @JsonValue
         abstract String id();

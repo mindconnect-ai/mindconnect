@@ -199,8 +199,6 @@ public final class CalDavCalendarStore implements CalendarStore {
         // Nothing is held open.
     }
 
-    // ── addresses ───────────────────────────────────────────────────────────
-
     /**
      * The calendar a call names, or the first one when it names none.
      *

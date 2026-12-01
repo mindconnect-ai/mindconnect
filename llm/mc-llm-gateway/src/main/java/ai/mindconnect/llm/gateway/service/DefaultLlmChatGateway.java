@@ -26,15 +26,11 @@ import java.util.stream.Collectors;
 
 /**
  * Routes a chat request at the config it names, following aliases, and streams
- * through the provider's chat model. It is where routing knowledge lives: the
- * config's defaults and the request's overrides are merged here into the model's
- * request, the secrets resolved into its endpoint, and the config's retry policy and
- * rate limit applied around the model, which sees none of it. When the provider
- * answers with a transient error after the config's own retries and the config names
- * {@link LlmConfig#fallbackModels() fallback models}, the request is re-routed at
- * the next name until one answers. A fallback is taken only while nothing has
- * streamed, since switching mid-answer would duplicate what the caller saw;
- * chat models report 429 and 529 before any content, so that is the normal case.
+ * through the provider's chat model. Routing knowledge lives here so the model sees
+ * none of it: defaults and overrides merged, secrets resolved, retry and rate limit
+ * applied, and on a transient error the {@link LlmConfig#fallbackModels() fallback models}
+ * tried in turn. A fallback is taken only while nothing has streamed, since switching
+ * mid-answer would duplicate what the caller saw.
  */
 public class DefaultLlmChatGateway implements LlmChatGateway {
 
@@ -62,7 +58,6 @@ public class DefaultLlmChatGateway implements LlmChatGateway {
         LlmConfig config = resolveConfig(request);
         List<LlmConfig> chain = fallbackChain(config);
         if (chain.size() == 1) {
-            // The common case: no fallbacks — route straight through, nothing to guard.
             try {
                 send(config, request, handler, cancellation, listener, request.configName());
             } catch (LlmTransientException te) {
@@ -78,8 +73,7 @@ public class DefaultLlmChatGateway implements LlmChatGateway {
 
         for (int i = 0; i < chain.size(); i++) {
             LlmConfig attempt = chain.get(i);
-            // Latch: flips the first time a chunk reaches the caller. From then
-            // on the answer is this config's, and no fallback may replace it.
+            // Once a chunk reached the caller the answer is this config's; no fallback may replace it.
             AtomicBoolean committed = new AtomicBoolean(false);
             Consumer<LlmChatStreamChunk> guarded = chunk -> {
                 committed.set(true);
@@ -125,7 +119,6 @@ public class DefaultLlmChatGateway implements LlmChatGateway {
     }
 
     private LlmConfig resolveConfig(LlmChatGatewayRequest request) {
-        // Aliases point at another config by name — findResolvedByName follows the chain.
         return configRepository.findResolvedByName(request.configName())
                 .orElseThrow(() -> new UnknownLlmConfigException(request.configName()));
     }

@@ -18,13 +18,12 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
  * Body of the "Test &lt;agent&gt;" dialog behind a sub-agent's Test button: a
  * message, Send, and — once sent — what the agent answered or why it did not.
  *
- * <p>The agent runs as itself, with its own prompt, model and tools, in a
- * throwaway session that is gone again when the answer is back. The form
- * stays mounted under the answer, so a tweaked message is one Send away.
+ * <p>The form stays mounted under the answer, so a tweaked message is one Send
+ * away.
  */
 public class ChatSubAgentTestComponent {
 
-    /** The answer of one test run: the agent's text, or what went wrong. */
+    /** {@code text} is the agent's answer, or what went wrong. */
     public record Result(boolean ok, String text, long durationMs) {
 
         public static Result answered(String text, long durationMs) {
@@ -36,7 +35,7 @@ public class ChatSubAgentTestComponent {
         }
     }
 
-    /** Stable id of the dialog's body, so Send can REPLACE it in place. */
+    /** Stable, so Send can REPLACE it in place. */
     public static final String BODY_ID = "chat-subagent-test-body";
 
     public static String formId(SessionId sessionId) {

@@ -25,7 +25,6 @@ public class WebReadTool implements Tool {
     private final OkHttpClient httpClient;
     private final DocumentTextReader reader;
 
-    /** @param reader turns what a URL answers with into Markdown; see {@link DocumentTextReader#combined} */
     public WebReadTool(OkHttpClient httpClient, DocumentTextReader reader) {
         this.httpClient = httpClient;
         this.reader = reader;

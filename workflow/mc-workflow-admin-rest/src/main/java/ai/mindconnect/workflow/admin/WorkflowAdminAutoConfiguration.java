@@ -17,15 +17,9 @@ import org.springframework.context.annotation.Import;
 import java.nio.file.Path;
 
 /**
- * Auto-configures the embeddable workflow admin when present on a Spring Boot
- * host's classpath.
- *
- * <p>Registers a default {@link FileWorkflowDataRepository} (under
- * {@code <mindconnect.data.base-dir>/<mindconnect.namespace>/workflows}, default
- * {@code data/local/workflows}) and
- * the workflow admin UI and REST controllers. Host apps that want different storage
- * register their own {@link WorkflowDataRepository} bean and the
- * {@code @ConditionalOnMissingBean} gate steps aside.
+ * Auto-configures the embeddable workflow admin on a Spring Boot host. The default
+ * store is a {@link FileWorkflowDataRepository}; a host's own
+ * {@link WorkflowDataRepository} bean replaces it.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication
@@ -51,12 +45,7 @@ public class WorkflowAdminAutoConfiguration {
         return new FileWorkflowDataRepository(Path.of(dir), () -> partition, json);
     }
 
-    /**
-     * Where runs live — the instance is the run record: the resume state while
-     * halted, the readable history after. Beside the definitions, in an
-     * {@code instances/} subdirectory, so a run outlives the process that
-     * started it.
-     */
+    /** Where runs live, on disk so a run outlives the process that started it. */
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)

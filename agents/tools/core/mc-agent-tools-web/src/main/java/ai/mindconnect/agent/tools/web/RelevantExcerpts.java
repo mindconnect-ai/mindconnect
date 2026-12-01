@@ -14,15 +14,9 @@ import java.util.regex.Pattern;
 /**
  * Picks the passages of a Markdown document that bear on a question.
  * <p>
- * The alternative — cutting the document at a fixed character count — is blind:
- * on a product page the price usually sits in the last third, so a head-truncated
- * page answers "not found" and provokes a retry. This scores passages against the
- * caller's question instead and returns the best ones in document order, which
- * both shrinks the result and makes what survives the part that was asked about.
- * <p>
- * Lexical only (BM25-style tf-idf over the document's own passages) — no model
- * call, no network, microseconds. That is the point: the expensive reader
- * downstream should receive a small input, not share the work of producing it.
+ * Cutting at a fixed character count is blind: on a product page the price
+ * usually sits in the last third. Lexical only (BM25-style tf-idf over the
+ * document's own passages), so it costs microseconds and no model call.
  */
 public final class RelevantExcerpts {
 
@@ -107,8 +101,6 @@ public final class RelevantExcerpts {
         return select(markdown, query, DEFAULT_BUDGET_CHARS);
     }
 
-    // ── passages ─────────────────────────────────────────────────────────────
-
     /**
      * A passage: the text plus the heading it sits under. The heading travels
      * with the passage so a selected fragment still says what it is about, even
@@ -157,8 +149,6 @@ public final class RelevantExcerpts {
         chunks.add(new Chunk(index, heading, text));
         return index + 1;
     }
-
-    // ── scoring ──────────────────────────────────────────────────────────────
 
     private static List<String> queryTerms(String query) {
         if (query == null || query.isBlank()) return List.of();
@@ -252,8 +242,6 @@ public final class RelevantExcerpts {
                 && term.startsWith(word)
                 && term.length() - word.length() <= MAX_INFLECTION_GAP;
     }
-
-    // ── selection ────────────────────────────────────────────────────────────
 
     private static List<Chunk> pick(List<Chunk> chunks, double[] scores, int budgetChars) {
         List<Integer> order = new ArrayList<>();

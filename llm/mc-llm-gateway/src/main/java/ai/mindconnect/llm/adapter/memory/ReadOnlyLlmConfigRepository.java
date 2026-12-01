@@ -11,9 +11,7 @@ import java.util.Set;
 
 /**
  * LLM configs that are given, not kept: a fixed list, the same in every namespace, read like a store
- * and never written — the configs an application states in its configuration file, say. Beside a
- * store it is the second source of a {@code CompositeLlmConfigRepository}; where the registry holds one,
- * {@code LlmRepositoryPlugin} combines it with the stored configs.
+ * and never written — the configs an application states in its configuration file, say.
  */
 public final class ReadOnlyLlmConfigRepository implements LlmConfigRepository {
 

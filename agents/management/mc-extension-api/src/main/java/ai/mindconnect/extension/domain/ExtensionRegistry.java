@@ -8,14 +8,11 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The extensions the host found at start, checked against each other. Built
- * once, before anything is wired, and read by everybody who has to know what
- * an extension declared: the tool overlay, the menu, the Extensions screen.
+ * The extensions the host found at start, checked against each other; built
+ * once, before anything is wired.
  *
- * <p>Two manifests with one id, two extensions replacing the same bean, a
- * required extension that is not there — each is a {@link Problem}. The
- * registry keeps them rather than throwing, so the host can decide: refuse
- * to start (strict), or start and show them on the screen. The first of two
+ * <p>A conflict is kept as a {@link Problem} rather than thrown, so the host
+ * can decide whether to refuse to start or to show it. The first of two
  * manifests with the same id is kept, the second becomes a problem.
  */
 public final class ExtensionRegistry {

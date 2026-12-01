@@ -25,26 +25,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Lists files matching a glob pattern, sorted by modification time (newest first).
- * <p>
- * Pure Java implementation using {@link PathMatcher} with {@code "glob:"} syntax —
- * no external process required. Honours the same sandboxing as
- * {@link FileReadTool} / {@link FileListTool}: paths are resolved against
- * the session's roots and traversal outside them is rejected.
- * <p>
- * To stay fast and avoid drowning the model in build artefacts, a small static
- * exclude list ({@code target/}, {@code node_modules/}, {@code .git/}, …) is
- * applied while walking. Files inside excluded directories are skipped before
- * the matcher even runs.
- * <p>
- * Pattern syntax (Java NIO glob):
- * <ul>
- *   <li>{@code *.java} — Java files in the base directory</li>
- *   <li>{@code **&#47;*.java} — Java files anywhere</li>
- *   <li>{@code src/**&#47;test_*.py} — Python tests under src</li>
- *   <li>{@code **&#47;*.{ts,tsx}} — TypeScript or TSX anywhere</li>
- *   <li>{@code [Aa]gent*.java} — case-variant prefix</li>
- * </ul>
+ * Files matching a glob under the session's roots, newest first; build
+ * directories are skipped so they do not drown the model.
  */
 public class GlobTool implements Tool {
 
@@ -185,8 +167,6 @@ public class GlobTool implements Tool {
         try {
             matcher = searchRoot.getFileSystem().getPathMatcher("glob:" + pattern);
         } catch (IllegalArgumentException e) {
-            // Java's PathMatcher throws IllegalArgumentException (or its
-            // PatternSyntaxException subclass) for malformed patterns.
             return "Error: invalid glob pattern '" + pattern + "': " + e.getMessage();
         }
 
@@ -195,8 +175,6 @@ public class GlobTool implements Tool {
         long walkStart = System.currentTimeMillis();
         long deadline = walkStart + TIMEOUT_MS;
         List<Match> matches = new ArrayList<>();
-        // Counters need to be referenced from the FileVisitor inner class — wrap
-        // them in single-element arrays so the lambda capture is "effectively final".
         int[] entries = {0};
         long[] lastHeartbeat = {walkStart};
         boolean[] timedOut = {false};
@@ -207,9 +185,7 @@ public class GlobTool implements Tool {
                 @Override
                 public Step directory(WorkspaceEntry directory) {
                     Path dir = directory.path();
-                    // Cooperative cancel: a cancelled turn interrupts this
-                    // thread. The walk does not notice interrupts on its own,
-                    // so we check the flag at every directory boundary.
+                    // A cancelled turn interrupts this thread; the walk does not notice on its own.
                     if (Thread.currentThread().isInterrupted()) {
                         interrupted[0] = true;
                         return Step.TERMINATE;
@@ -232,11 +208,7 @@ public class GlobTool implements Tool {
                     if (matcher.matches(rel)) {
                         matches.add(new Match(entry.path(), entry.lastModifiedMillis()));
                     }
-                    // Heartbeat — at least every PROGRESS_INTERVAL_ENTRIES files
-                    // and every PROGRESS_INTERVAL_MS ms, whichever fires first.
-                    // The same throttled checkpoint is the place where we test the
-                    // deadline and the interrupt flag (cheaper than calling those
-                    // syscalls per file).
+                    // Deadline and interrupt are checked here, throttled, not per file.
                     if (entries[0] % PROGRESS_INTERVAL_ENTRIES == 0) {
                         if (Thread.currentThread().isInterrupted()) {
                             interrupted[0] = true;
@@ -260,8 +232,6 @@ public class GlobTool implements Tool {
             return "Error walking directory: " + e.getMessage();
         }
         if (interrupted[0]) {
-            // Re-assert interrupt so the caller sees a properly-flagged thread
-            // for the unwind.
             Thread.currentThread().interrupt();
             log.info("glob: cancelled — scanned {} entries, {} matches before interrupt",
                     entries[0], matches.size());
@@ -285,7 +255,6 @@ public class GlobTool implements Tool {
             return msg;
         }
 
-        // Sort newest first (most relevant for an LLM browsing recent activity).
         matches.sort(Comparator.comparingLong(Match::mtime).reversed());
         int total = matches.size();
         List<Match> shown = matches.size() > limit ? matches.subList(0, limit) : matches;
@@ -303,26 +272,18 @@ public class GlobTool implements Tool {
         }
         sb.append('\n');
         for (Match m : shown) {
-            // Render paths relative to baseDir so they're stable across invocations.
             sb.append(roots.display(m.path()).replace('\\', '/')).append('\n');
         }
         return sb.toString().stripTrailing();
     }
 
     /**
-     * When a `path` doesn't exist, list the closest sibling directory names so the
-     * agent can self-correct in the next call. Walks upward until it finds a parent
-     * that does exist (typical case: user typed "Google Drive" but the actual folder
-     * is "Google Drive (foo@gmail.com)" — the parent is `baseDir`, listing its
-     * children produces the right suggestion).
-     * <p>
-     * Returns a multi-line block beginning with {@code "\n"} and ending with the
-     * top-3 closest names by Levenshtein distance, or an empty string if the parent
-     * itself can't be read.
+     * For a {@code path} that doesn't exist, the three closest directory names
+     * under the nearest existing parent, so the agent can correct itself in the
+     * next call; empty when there are none.
      */
     private String suggestionsFor(Path missing) {
         Path parent = missing.getParent();
-        // Walk up until we find a parent that exists and is inside baseDir.
         try {
             while (parent != null && roots.contains(parent) && !files.isDirectory(parent)) {
                 parent = parent.getParent();
@@ -348,8 +309,6 @@ public class GlobTool implements Tool {
         }
         if (children.isEmpty()) return "";
 
-        // Score each child by similarity to the missing segment (case-insensitive),
-        // pick top 3.
         String needle = missingName.toLowerCase();
         children.sort(Comparator.comparingInt(c -> similarityScore(needle, c.toLowerCase())));
         int top = Math.min(3, children.size());
@@ -362,10 +321,8 @@ public class GlobTool implements Tool {
     }
 
     /**
-     * Similarity score, lower is better. Combines:
-     *  - Levenshtein edit distance
-     *  - Bonus (negative score offset) when one is a substring of the other —
-     *    matches the common case "Google Drive" vs "Google Drive (mail@x.com)".
+     * Lower is better: edit distance, with a bonus for a substring, the common
+     * case of "Google Drive" against "Google Drive (mail@x.com)".
      */
     private static int similarityScore(String needle, String candidate) {
         int distance = levenshtein(needle, candidate);

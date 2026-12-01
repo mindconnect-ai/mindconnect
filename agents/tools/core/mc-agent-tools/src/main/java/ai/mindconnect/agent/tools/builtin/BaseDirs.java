@@ -6,16 +6,9 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Optional;
 
-/**
- * Resolves the working base directory for a file-rooted tool. The session's
- * working directory wins — it is where the user is, chosen for this very
- * conversation; then the tool's own {@code baseDir} override, then the
- * runtime-supplied default, finally {@code user.home}.
- */
 final class BaseDirs {
     private BaseDirs() {}
 
-    /** Key used by file-rooted tool factories to look up the default base dir in the environment. */
     static final String DEFAULT_BASE_DIR_KEY = "defaultBaseDir";
 
     /**

@@ -44,14 +44,9 @@ public class AdminLayoutFactory {
     private final BuildInfo buildInfo;
     /** Absent when the host runs no task queue; the header then has no badge. */
     private final TaskMonitor taskMonitor;
-    /**
-     * Present when this host has an MCP gateway to administer. Same shape as
-     * the task monitor above: what the shell offers follows from what the
-     * host actually assembled, and the composition point is the one place
-     * that can see it.
-     */
+    /** Present when this host has an MCP gateway to administer. */
     private final ObjectProvider<McpRegistryAdmin> mcpRegistryAdmin;
-    /** Present when this host has registries to browse — same shape as the two above. */
+    /** Present when this host has registries to browse. */
     private final ObjectProvider<RegistryService> registryService;
     /** Present when this host has namespaces — then the header carries the switcher. */
     private final ObjectProvider<NamespaceService> namespaceService;
@@ -67,13 +62,8 @@ public class AdminLayoutFactory {
     private final ObjectProvider<HostNamespaces> hostNamespaces;
     /** Present when this host keeps notifications — then the header carries the bell. */
     private final ObjectProvider<NotificationService> notifications;
-    /** The sidebar entries modules bring along; see {@link AdminMenuContribution}. */
     private final ObjectProvider<AdminMenuContribution> contributions;
-    /**
-     * Present when this host knows its extensions — then an entry a switched-off
-     * extension declared under {@code contributes.ui.menu} is left out for the
-     * namespace that switched it off.
-     */
+    /** Present when this host knows its extensions; entries of extensions switched off here are left out. */
     private final ObjectProvider<ExtensionService> extensions;
 
     @Autowired
@@ -137,12 +127,8 @@ public class AdminLayoutFactory {
     }
 
     /**
-     * The sidebar entries: what the beans contributed, then what the enabled
-     * extensions' manifests declare — in that order, so a bean's entry wins
-     * over a manifest's with the same id — without the entries of extensions
-     * switched off here. The extensions are listed once for both; off a
-     * bound scope there is no namespace to have decided, and the beans'
-     * entries stand as contributed.
+     * Beans' entries before the manifests', so a bean's entry wins over a
+     * manifest's with the same id. Off a bound scope the beans' entries stand as contributed.
      */
     private List<AdminMenuContribution.Entry> menuEntries(List<AdminMenuContribution.Entry> fromBeans, boolean admin) {
         ExtensionService known = extensions.getIfAvailable();
@@ -160,10 +146,8 @@ public class AdminLayoutFactory {
     }
 
     /**
-     * The contributed entries with every id once: a module's own bean comes
-     * first (contributions are ordered, the manifest's last), so an entry a
-     * manifest describes <em>and</em> a bean registers is the bean's. A group
-     * keeps its first occurrence's label; later occurrences only add members.
+     * Every id once, the first occurrence winning. A group keeps its first
+     * occurrence's label; later occurrences only add members.
      */
     static List<AdminMenuContribution.Entry> distinct(List<AdminMenuContribution.Entry> entries) {
         java.util.Set<String> seen = new java.util.HashSet<>();
@@ -199,11 +183,7 @@ public class AdminLayoutFactory {
         return kept;
     }
 
-    /**
-     * The contributed entries without those a switched-off extension declared:
-     * a link whose id is hidden goes, a group loses such children and goes
-     * itself once it has none left.
-     */
+    /** A group whose children are all hidden goes as well. */
     static List<AdminMenuContribution.Entry> visible(List<AdminMenuContribution.Entry> entries, Predicate<String> hidden) {
         List<AdminMenuContribution.Entry> kept = new ArrayList<>();
         for (AdminMenuContribution.Entry entry : entries) {
@@ -221,11 +201,7 @@ public class AdminLayoutFactory {
         return kept;
     }
 
-    /**
-     * The bell as it stands for the signed-in user: absent on a host that
-     * keeps no notifications, and absent off a request that carries a user —
-     * a scheduled render has nobody to have notices.
-     */
+    /** Absent without notifications, and off a request that carries a user (a scheduled render). */
     private Optional<UiNode> notificationBell() {
         NotificationService service = notifications.getIfAvailable();
         if (service == null) return Optional.empty();
@@ -233,11 +209,7 @@ public class AdminLayoutFactory {
                 NotificationsComponent.badge(service.unreadCount(user), service.hasActionRequired(user)));
     }
 
-    /**
-     * Whether the signed-in user is an admin of the namespace this request works
-     * in. Without a namespace service — a host that embeds the UI without
-     * namespaces — everybody shapes what they see.
-     */
+    /** Without a namespace service everybody counts as admin. */
     private boolean shapesCurrentNamespace() {
         NamespaceService service = namespaceService.getIfAvailable();
         ScopeSupplier current = scope.getIfAvailable();
@@ -253,9 +225,7 @@ public class AdminLayoutFactory {
         UserId user = currentUserId().orElse(null);
         if (user == null) return Optional.empty();
         Namespace active = current.namespace();
-        // What this address serves: the namespaces of its brand — the brand's
-        // own and the ones its people made. A menu of alternatives the page
-        // would refuse is worse than no menu.
+        // Only the namespaces of this host's brand: an alternative the page would refuse is worse than none.
         List<NamespaceDefinition> mine = service.forUser(user, hostNamespace().orElse(null));
         String activeLabel = mine.stream().filter(ns -> ns.id().equals(active)).map(NamespaceDefinition::label)
                 .findFirst().orElse(active.value());

@@ -22,9 +22,7 @@ import java.util.Map;
 import ai.mindconnect.agent.SessionId;
 
 /**
- * Tabular view of an agent's chat sessions with Open / Usage / Delete row
- * actions and the header actions "New Session" and "Usage of all sessions". The session list is read
- * from the {@link SessionManagement} at render time so it stays
+ * An agent's chat sessions as a table, read at render time so it stays
  * current after deletes.
  */
 public final class SessionTableComponent implements UiComponent {
@@ -56,7 +54,6 @@ public final class SessionTableComponent implements UiComponent {
 
     @Override
     public UiTable render() {
-        // The user's sessions that were opened with this stored agent.
         List<ManagedSession> ofAgent = sessionManagement.list(UserId.of(userId), agent);
 
         var table = UiTable.of(id(), "Sessions").stackOnMobile(true)

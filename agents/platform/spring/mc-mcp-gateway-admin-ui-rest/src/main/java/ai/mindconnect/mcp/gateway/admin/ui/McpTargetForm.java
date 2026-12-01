@@ -15,12 +15,9 @@ import java.util.Map;
 /**
  * The target of a registration as JSON text, for editing in a form field.
  *
- * <p>A target is a small tree — image, mounts, env, flags — and its shape
- * depends on the type. A form of flat fields would either flatten that into
- * something lossy or need per-type field sets the UI toggles between. One
- * JSON field is honest about what is being edited, and it is the same text
- * that ends up in the registration file, so what an operator sees here is
- * what an operator finds on disk.
+ * <p>A target is a small tree whose shape depends on its type, which flat
+ * fields would flatten lossily; the JSON is also the text the registration
+ * file holds, so the operator sees here what is on disk.
  */
 final class McpTargetForm {
 

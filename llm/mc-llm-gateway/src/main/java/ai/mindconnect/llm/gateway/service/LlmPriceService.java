@@ -21,12 +21,8 @@ import java.util.stream.Collectors;
  * Reading goes straight to the {@link LlmPriceRepository}; this is the way
  * to write.
  *
- * <p>What happens to prices when their config changes: a rename carries them
- * over to the new name ({@link #configRenamed}), a delete removes them
- * ({@link #configDeleted}). A config removed past the service — a file
- * deleted by hand — leaves its prices behind; they harm nothing,
- * because nothing asks for that name any more, and they reappear on a new
- * config of the same name, where the admin sees them in its pricing section.
+ * <p>A config removed past the service (a file deleted by hand) leaves its prices
+ * behind; they harm nothing and reappear on a new config of the same name.
  */
 public class LlmPriceService {
 
@@ -79,7 +75,6 @@ public class LlmPriceService {
         llmPriceRepository.deleteById(id);
     }
 
-    /** A config was renamed: its prices follow it to the new name. */
     public void configRenamed(String oldName, String newName) {
         if (oldName == null || newName == null || oldName.equals(newName)) return;
         for (LlmPrice price : llmPriceRepository.findByConfigName(oldName)) {
@@ -87,7 +82,6 @@ public class LlmPriceService {
         }
     }
 
-    /** A config was deleted: its prices go with it. */
     public void configDeleted(String name) {
         if (name == null) return;
         for (LlmPrice price : llmPriceRepository.findByConfigName(name)) {

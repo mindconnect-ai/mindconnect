@@ -85,10 +85,7 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
         long start = System.currentTimeMillis();
         try (Response response = call(endpoint, request, responseFormat, askForStream).execute()) {
             if (!response.isSuccessful()) {
-                // Not every endpoint that speaks this API knows the stream
-                // field. One that rejects it says 400 — worth asking again
-                // without it before giving up, since the field was our idea,
-                // not the caller's. A config can skip this with stream=off.
+                // An endpoint that does not know the stream field answers 400: ask again without it.
                 if (askForStream && response.code() == 400) {
                     log.debug("Endpoint {} refused the stream field; asking again without it", baseUrl);
                     return transcribeWithoutStream(endpoint, request, responseFormat, onDelta);
@@ -108,7 +105,6 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
         }
     }
 
-    /** The same call once more, this time as a plain batch request. */
     private LlmTranscriptionResult transcribeWithoutStream(LlmModelEndpoint endpoint, LlmTranscriptionModelRequest request,
                                                         String responseFormat,
                                                         Consumer<String> onDelta) throws IOException {
@@ -173,16 +169,12 @@ public final class OpenAiTranscriptionModel implements LlmTranscriptionModel {
         return value != null ? value : fallback;
     }
 
-    /** Did the provider answer with an event stream rather than one document? */
     private static boolean streamed(Response response) {
         String type = response.header("content-type");
         return type != null && type.toLowerCase(Locale.ROOT).startsWith("text/event-stream");
     }
 
-    /**
-     * One document: parsed as before, and handed to a listening caller in a
-     * single piece so its handling does not depend on the model.
-     */
+    /** One document, handed to a listening caller in a single piece so its handling does not depend on the model. */
     private LlmTranscriptionResult readWhole(Response response, String responseFormat,
                                           Consumer<String> onDelta) throws IOException {
         String payload = response.body() != null ? response.body().string() : "";

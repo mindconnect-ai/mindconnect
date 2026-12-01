@@ -102,11 +102,9 @@ public final class LlmStandardModelBundle implements LlmModelBundle {
     }
 
     /**
-     * Stops the HTTP client and waits, a short while at most, until its threads have stopped too.
-     * Shutting down and evicting alone return while okhttp's threads still wind down: a dispatcher
-     * thread finishing a call, an HTTP/2 reader noticing its socket closed. A program whose class
-     * loader goes when {@code main} returns — {@code mvn exec:java} — then sees them fail to load
-     * okhttp's or Kotlin's classes. A call still running after the wait is left to finish on its own.
+     * Stops the HTTP client and waits briefly for its threads, so a program whose class loader goes
+     * when {@code main} returns ({@code mvn exec:java}) does not see them fail to load okhttp's classes.
+     * A call still running after the wait is left to finish on its own.
      */
     @Override
     public void close() {

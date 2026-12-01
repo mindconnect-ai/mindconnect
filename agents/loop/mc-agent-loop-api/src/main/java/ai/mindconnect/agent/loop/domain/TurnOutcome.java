@@ -6,8 +6,7 @@ import java.util.Set;
 
 /**
  * How a whole turn ended — the sum of its rounds. {@link RoundOutcome}s are
- * steps, this is the result. Runtime-owned; the protocol's ResponseStatus is
- * mapped at the API edge.
+ * steps, this is the result.
  *
  * <p>An outcome is not necessarily the end: {@link #waits()} means the turn
  * goes on once what it waits for is there — an answer from a person to what
@@ -36,27 +35,9 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
     }
 
     /**
-     * How the loop says a turn left. A finished turn keeps it by name (a turn task's state,
-     * {@code outcome.status}), so the names stay as they are.
-     *
-     * <p>{@link #WAITING} covers two cases, which {@link TurnOutcome#waitsForAnswer()} tells apart —
-     * the one reader for it on every level: the turn waits for its tools or sub-agents to finish,
-     * or for someone to answer what {@link TurnOutcome#interruptions()} lists. The levels above
-     * name the two cases each:
-     *
-     * <ul>
-     *   <li>loop outcome → the session's {@code TurnStatus}: {@code COMPLETED}, {@code INCOMPLETE}
-     *       and {@code CANCELLED} as they are; {@code WAITING} is {@code WAITING}, or
-     *       {@code INTERRUPTED} where it {@linkplain TurnOutcome#waitsForAnswer() waits for an answer};
-     *       a turn that threw is {@code FAILED}</li>
-     *   <li>{@code TurnStatus} → {@code SessionStatus}, over a session and every session beneath it:
-     *       anything that runs, stands in line or waits for its tools is {@code BUSY}; else an open
-     *       interruption is {@code NEEDS_ANSWER}; else {@code IDLE}</li>
-     *   <li>{@code SessionStatus} → management's {@code ManagedSession.Status}: {@code IDLE} and
-     *       {@code BUSY} as they are, except that an open interruption anywhere in the tree is
-     *       {@code NEEDS_APPROVAL} (a tool approval) or {@code NEEDS_INPUT} (any other question),
-     *       also while something else in the tree is busy</li>
-     * </ul>
+     * How the loop says a turn left; a finished turn keeps it by name, so the names stay as they are.
+     * {@link #WAITING} covers waiting for tools and waiting for an answer, told apart by
+     * {@link TurnOutcome#waitsForAnswer()}.
      */
     public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING }
 
@@ -90,7 +71,7 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
 
     /**
      * Whether the turn waits for someone to answer what {@link #interruptions()} lists — a person,
-     * not a tool. The one reader for this case, here as on {@code Turn}: see {@link Status}.
+     * not a tool.
      */
     public boolean waitsForAnswer() {
         return waits() && !interruptions.isEmpty();

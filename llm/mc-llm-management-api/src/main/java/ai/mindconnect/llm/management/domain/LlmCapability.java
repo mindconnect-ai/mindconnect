@@ -4,11 +4,9 @@ package ai.mindconnect.llm.management.domain;
  * What a chat model can take in and do, as declared on its {@link LlmConfig}
  * or, when the config declares nothing, taken from its provider's default
  * ({@link LlmModelProvider#defaultCapabilities()}). {@link #VISION} and
- * {@link #DOCUMENTS} steer the runtime: the message mapper sends an image or
- * PDF to the model as content when the config has the capability, and as a
- * placeholder line when it does not. {@link #TOOL_CALLING} and
- * {@link #AUDIO_INPUT} are declarative for now — shown, readable through
- * {@link LlmConfig#supports}, not yet acted on.
+ * {@link #DOCUMENTS} decide whether an image or PDF reaches the model as content
+ * or as a placeholder line. {@link #TOOL_CALLING} and {@link #AUDIO_INPUT} are
+ * declarative: shown and readable through {@link LlmConfig#supports}, not acted on.
  *
  * <p>Only meaningful for {@link LlmConfigType#CHAT} configs; embedding models
  * have no input modalities to declare.

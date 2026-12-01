@@ -17,9 +17,8 @@ import java.util.stream.Stream;
 
 /**
  * Removes a namespace's directory: with file persistence everything of a
- * namespace lives under {@code <base>/<namespace>/} — agents, sessions,
- * conversations, workflows, MCP registrations, vector-store settings, user
- * homes — so deleting that one tree is the whole purge. The partition is
+ * namespace lives under {@code <base>/<namespace>/}, so deleting that one tree
+ * is the whole purge. The partition is
  * closed in this process first, releasing its lock.
  *
  * <p>Refuses anything that is not a plain namespace id, and the

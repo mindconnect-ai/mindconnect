@@ -10,8 +10,7 @@ import java.util.Map;
  *
  * <p>Only deviations are stored. A tool without settings behaves exactly as
  * its source defines it, which is why a fresh installation needs no data at
- * all and a new tool module brings its tool along without a migration
- * (concept 22 §2).
+ * all and a new tool module brings its tool along without a migration.
  *
  * <p><b>Null means inherit, not empty.</b> A description set to {@code null}
  * is "whatever the source says"; an override that clears the text would
@@ -25,7 +24,7 @@ import java.util.Map;
  *                               parameter name; absent names inherit. The
  *                               schema's structure — types, required, enums —
  *                               is never touched: overriding it would build
- *                               calls the server rejects (§4.2)
+ *                               calls the server rejects
  */
 public record ToolSettings(
         Boolean enabled,

@@ -16,12 +16,8 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Reads a specific page range from a long document, with explicit
- * {@code [page N]} markers so the model can quote sections back to the user
- * verbatim and the user knows where in the document the content came from.
- * <p>
- * Capped at {@link #MAX_CHARS_PER_CALL} so an over-eager model can't pull a
- * whole 1000-page contract into its window in one go.
+ * A page range of a long document, with {@code [page N]} markers so the user
+ * knows where a quoted passage came from.
  */
 public class ReadDocumentTool implements Tool {
 

@@ -9,18 +9,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The sidebar entries the manifests declare with a label and an href — the
- * host renders those itself, so an extension needs no
- * {@link AdminMenuContribution} bean of its own for a plain link. Entries
- * with a {@code group} join that group; a group the menu does not have yet
- * is created under {@code groupLabel}. Only extensions that are on in the
- * namespace at hand contribute, and an entry is offered to a plain user of
- * the namespace only when its {@code roles} name {@code USER} — the route
- * then being open to users as well.
+ * The sidebar entries the extension manifests declare, so an extension needs
+ * no {@link AdminMenuContribution} bean for a plain link. A plain user of the
+ * namespace gets an entry only when its {@code roles} name {@code USER}.
  *
- * <p>Not a contribution bean: {@link AdminLayoutFactory} asks for these
- * after the beans' entries, explicitly, so a bean's entry always comes
- * first and wins over a manifest's with the same id.
+ * <p>Not a contribution bean: these come after the beans' entries, so a bean's
+ * entry wins over a manifest's with the same id.
  */
 public final class ExtensionMenuContribution {
 

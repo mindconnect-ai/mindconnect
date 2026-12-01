@@ -18,7 +18,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** The {@link UserToolService} of this module. */
+/** Keeps each user's own tools over a repository, under the rules of {@link UserToolService}. */
 public class DefaultUserToolService implements UserToolService {
 
     private final UserToolRepository userToolRepository;

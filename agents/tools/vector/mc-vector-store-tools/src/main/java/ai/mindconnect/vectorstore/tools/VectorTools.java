@@ -89,8 +89,6 @@ public final class VectorTools {
         }
     }
 
-    // ── tools ──────────────────────────────────────────────────────────────
-
     record UpsertTool(VectorStores stores, ToolCallScope callScope) implements Tool {
 
         /** Changes what a vector store holds, which everyone who searches it reads. */
@@ -354,8 +352,6 @@ public final class VectorTools {
         }
     }
 
-    // ── helpers ────────────────────────────────────────────────────────────
-
     /** The upload store of a chat session — where attached files land. */
     static String sessionStoreName(SessionId sessionId) {
         return SESSION_STORE_PREFIX + sessionId.value();
@@ -370,25 +366,13 @@ public final class VectorTools {
     }
 
     /**
-     * A chat's upload store holds what one user attached to one chat, so it is
-     * that user's: a tool reaches it only when it runs for that user — in the
-     * chat itself, in another chat of theirs, in a sub-agent the chat started,
-     * or in a workflow run on their behalf. Everything else a tool names is a
-     * knowledge base (global or an agent's) and stays open.
-     *
-     * <p>A store is a chat's when it is registered with the {@code SESSION}
-     * scope, or when its name has the {@code session-} form the upload
-     * pipeline uses. Its user is the owner recorded when the store was
-     * registered. Without an owner — a {@code session-} store nobody registered
-     * yet, or one from before owners were recorded — only its own chat reaches
-     * it; otherwise the model could create {@code session-<other>} itself and
-     * read what lands there later.
-     *
-     * <p>Only a call made in a chat acts for a user. A call outside any chat —
-     * a workflow started from the workflow admin or the REST API — reaches no
-     * chat's store, whatever user id it carries: such runs resolve their tools
-     * as a fixed {@code workflow} user, and a real account may have that name.
-     * The upload pipeline runs its ingestion with the chat's scope.
+     * A chat's upload store ({@code SESSION} scope or a {@code session-} name) is
+     * its owner's: a tool reaches it only when running for that user, inside a
+     * chat. Without an owner only its own chat reaches it, or the model could
+     * create {@code session-<other>} and read what lands there later. A call
+     * outside any chat reaches no chat's store: such runs act as a fixed
+     * {@code workflow} user, a name a real account may have. Other stores are
+     * knowledge bases and stay open.
      *
      * @return the tool's error text, or {@code null} when access is fine
      */

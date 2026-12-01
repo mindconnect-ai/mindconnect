@@ -7,9 +7,8 @@ import ai.mindconnect.llm.management.domain.LlmUsage;
 
 /**
  * A session's usage as the LLM prices look at it: one {@link LlmUsage} per model configuration,
- * model and day. Lives beside the model gateway, where the session level meets the LLM area, so
- * that the session API stays free of prices and every place that prices a session maps it alike.
- * The config name is the one the calls were routed by, an alias as such: the cost service resolves it.
+ * model and day. Lives here so the session API stays free of prices and every place that prices a
+ * session maps it alike; the config name is the one the calls were routed by, possibly an alias.
  */
 public final class SessionUsageMapper {
 

@@ -1,18 +1,8 @@
 package ai.mindconnect.agent.tools.todo;
 
 /**
- * Renders a {@link TodoList} as a compact Markdown checklist for both
- * tool results and the prompt-context block.
- *
- * <p>Glyph convention:
- * <ul>
- *   <li>{@code [ ]} — pending</li>
- *   <li>{@code [~]} — in progress (current focus)</li>
- *   <li>{@code [x]} — completed</li>
- * </ul>
- *
- * The {@code [~]} glyph is non-standard but stands out visually so the
- * model can spot its active item at a glance.
+ * A {@link TodoList} as a Markdown checklist; the non-standard {@code [~]}
+ * marks the item in progress so the model spots it at a glance.
  */
 public final class TodoFormatter {
 

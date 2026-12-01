@@ -11,8 +11,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
  * An {@link AgentDefinition} as a JSON object and back: how a turn's task
- * keeps the agent it was given. Plain maps and
- * lists, like {@link ai.mindconnect.agent.loop.domain.TurnMessageConverter}.
+ * keeps the agent it was given, as plain maps and lists.
  */
 public final class AgentDefinitionConverter {
 

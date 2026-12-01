@@ -52,9 +52,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * External REST API for agents and their chat sessions: agent CRUD, session
- * lifecycle, chat streaming, history and working memory. Delegates to the
- * same services the admin UI runs on: the runtime's agent and session
- * management.
+ * lifecycle, chat streaming, history and working memory.
  *
  * <p>Sessions belong to the authenticated caller ({@link CurrentUser}): one is
  * opened for the caller and listed for the caller, and every
@@ -123,8 +121,6 @@ public class AgentApiController {
     public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
     }
-
-    // ── Agent CRUD ──────────────────────────────────────────────────────────
 
     @Operation(tags = "Agents", summary = "Create an agent",
             description = "Creates an agent; it starts with no tools.")
@@ -264,8 +260,6 @@ public class AgentApiController {
                 .body(Map.of("error", e.getMessage() == null ? "conflict" : e.getMessage()));
     }
 
-    // ── Sessions ────────────────────────────────────────────────────────────
-
     @Operation(tags = "Sessions", summary = "Start a chat session",
             description = "Opens a new session for the agent, owned by the authenticated caller; "
                     + "the returned id addresses chat, history, memory and file endpoints. Body "
@@ -336,8 +330,6 @@ public class AgentApiController {
         return sessions;
     }
 
-    // ── Chat ────────────────────────────────────────────────────────────────
-
     @Operation(tags = "Sessions", summary = "Send a chat message (SSE stream)",
             description = "Submits the message (plain-text body) and streams the turn as "
                     + "Server-Sent Events: token deltas, tool calls, task updates, then a final "
@@ -351,13 +343,7 @@ public class AgentApiController {
         return streamTurn(id, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)));
     }
 
-    /**
-     * The JSON twin: the text plus files sent with it — uploaded beforehand
-     * through {@code POST /api/files}, referenced by id. An image goes to the
-     * model as an image part (a vision model sees it with the question), a
-     * file as a document part; what a model does not read stands in as a
-     * placeholder line.
-     */
+    /** What a model does not read stands in as a placeholder line. */
     @Operation(tags = "Sessions", summary = "Send a chat message with files (SSE stream)",
             description = "JSON body {message, parts:[{kind:image|file, fileId}]}. The files were "
                     + "uploaded through POST /api/files; the message carries them as content "
@@ -387,10 +373,8 @@ public class AgentApiController {
     }
 
     /**
-     * A requested part as the runtime takes it, by the file's id and name from
-     * the store. A file the caller may not read is unknown here, like an id
-     * that was never uploaded: sending it to the model would hand its content
-     * to the caller.
+     * A file the caller may not read is unknown here, like an id that was
+     * never uploaded: sending it to the model would hand its content to the caller.
      */
     private ai.mindconnect.agent.loop.domain.ContentPart toPart(ai.mindconnect.agentrest.dto.ChatRequest.Part part, UserId caller) {
         if (part.fileId() == null || part.fileId().isBlank()) {
@@ -569,8 +553,6 @@ public class AgentApiController {
         return emitter;
     }
 
-    // ── History & memory ────────────────────────────────────────────────────
-
     @Operation(tags = "Sessions", summary = "Load the session's message history")
     @GetMapping("/sessions/{sessionId}/history")
     public List<SessionMessageResponse> loadHistory(@PathVariable String sessionId, @CurrentUser UserId caller) {
@@ -632,8 +614,6 @@ public class AgentApiController {
                 "sessionId", sessionId,
                 "compressedMessages", compressed));
     }
-
-    // ── Approvals ───────────────────────────────────────────────────────────
 
     @Operation(tags = "Sessions", summary = "List the open approval requests",
             description = "The still-unanswered questions of this conversation, oldest first — "
@@ -706,10 +686,7 @@ public class AgentApiController {
         }
     }
 
-    /**
-     * The session's id, once it is known to be the caller's — a 404 for the
-     * request otherwise, whether the session is someone else's or missing.
-     */
+    /** A 404 for the request whether the session is someone else's or missing. */
     private SessionId owned(String sessionId, UserId caller) {
         SessionId id = SessionId.of(sessionId);
         sessionAccess.requireOwned(id, caller);

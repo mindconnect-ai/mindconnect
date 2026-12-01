@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/** The {@link RegistryService} of this module. */
+/** Reads registries through a {@link RegistryClient} and installs or removes their entries with one {@link RegistryInstaller} per type. */
 public class DefaultRegistryService implements RegistryService {
 
     private static final Logger log = LoggerFactory.getLogger(RegistryService.class);
@@ -57,8 +57,6 @@ public class DefaultRegistryService implements RegistryService {
                 registrySourceRepository.findAll().size(), this.installers.keySet());
     }
 
-    // ---------------------------------------------------------------- sources
-
     @Override
     public List<RegistrySource> sources() {
         return registrySourceRepository.findAll();
@@ -83,8 +81,6 @@ public class DefaultRegistryService implements RegistryService {
     public void deleteSource(RegistrySourceId id) {
         registrySourceRepository.deleteById(id);
     }
-
-    // ---------------------------------------------------------------- reading
 
     @Override
     public RegistryIndex index(RegistrySourceId sourceId) {
@@ -209,8 +205,6 @@ public class DefaultRegistryService implements RegistryService {
         return Set.copyOf(installers.keySet());
     }
 
-    // -------------------------------------------------------------- importing
-
     @Override
     public ImportReport importEntry(RegistrySourceId sourceId, String entryId, ImportMode mode) {
         return importEntry(sourceId, entryId, mode, Set.of());
@@ -288,8 +282,6 @@ public class DefaultRegistryService implements RegistryService {
                 entryIds == null ? 0 : entryIds.size(), source.coordinates(), report.summary());
         return report;
     }
-
-    // --------------------------------------------------------------- removing
 
     @Override
     public ImportReport removeEntry(RegistrySourceId sourceId, String entryId, Set<String> kept) {

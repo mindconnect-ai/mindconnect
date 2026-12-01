@@ -15,7 +15,6 @@ public record ApiTokenId(String value) implements EntityId {
         return new ApiTokenId(value);
     }
 
-    /** A fresh, unique id. */
     public static ApiTokenId random() {
         return new ApiTokenId(EntityId.randomValue());
     }

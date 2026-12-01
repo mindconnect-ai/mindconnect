@@ -38,11 +38,6 @@ public final class TokenUsageComponent implements UiComponent {
         return tokenUsageSuffix(memory);
     }
 
-    /**
-     * Context-window usage as a compact progress bar + readout for the
-     * header's extra slot. Tints warning at 75%%, error at 90%%. Null (no
-     * bar) when there is no memory snapshot.
-     */
     private ai.mindconnect.ui.model.UiNode tokenUsageBar(WorkingMemory memory) {
         if (memory == null) return null;
         int used = memory.totalTokens();

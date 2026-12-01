@@ -11,28 +11,18 @@ import java.util.List;
 
 /**
  * Turns persisted {@code TOOL_CALL} / {@code TOOL_RESULT} messages back into
- * the cards the chat showed while they were running.
- *
- * <p>Not a component but the assembler behind one: it pairs a call with its
- * result by tool-call id and hands out {@link TaskCardComponent}s, so
- * reloading a conversation looks like watching it happen. Sub-agent calls
- * recurse through the {@link MessageListComponent.SubAgentTreeProvider} the
- * caller supplies. The reasoning that led to a call (the TOOL_CALL message's
- * {@code metadata.thinking}) becomes a thinking card ahead of the call's own,
- * where it stood while the turn ran.
+ * the cards the chat showed while they were running, so reloading a
+ * conversation looks like watching it happen.
  *
  * <p>Cards come out in the order the calls were made, not the order their
- * results landed: every TOOL_CALL message reserves its slots first — the
- * thought, then one per call — and the result pass fills a slot in place,
- * so two parallel calls whose results persist the other way round still
- * read thought, first call, second call.
+ * results landed: every TOOL_CALL message reserves its slots first and the
+ * result pass fills a slot in place.
  */
 public final class ToolCallHistory {
 
     private final MessageListComponent.SubAgentTreeProvider subAgentTree;
     /** Whose messages these are: a long result is downloaded from that session. */
     private final ai.mindconnect.agent.SessionId sessionId;
-    /** A call's arguments are pretty-printed with it, its result read with it. */
     private final ObjectMapper json;
 
     public ToolCallHistory(ai.mindconnect.agent.SessionId sessionId,
@@ -43,15 +33,8 @@ public final class ToolCallHistory {
     }
 
     /**
-     * Builds one task card per tool / sub-agent call from persisted
-     * TOOL_CALL + TOOL_RESULT messages that lived between the previous
-     * agent CHAT ({@code fromSeq}, exclusive) and the current one
-     * ({@code toSeq}, exclusive).
-     *
-     * <p>Pairs TOOL_CALL entries (by tool-call id from the JSON payload)
-     * with the matching TOOL_RESULT so the card shows both input and
-     * output. Orphan TOOL_RESULTs (e.g. from older runs) render as
-     * output-only cards.
+     * One task card per call between {@code fromSeq} and {@code toSeq}, both
+     * exclusive. A TOOL_RESULT without its call renders as an output-only card.
      */
     public List<TaskCardComponent> buildHistoricTaskCards(List<ManagedMessage> sorted,
                                                            long fromSeq, long toSeq) {
@@ -61,8 +44,7 @@ public final class ToolCallHistory {
         java.util.Map<String, String> argsByCallId = new java.util.HashMap<>();
         java.util.Map<String, String> nameByCallId = new java.util.HashMap<>();
 
-        // Pass 1: collect inputs from TOOL_CALL messages, and reserve the
-        // slots: the thought that led to the calls, then one per call.
+        // Reserve the slots: the thought that led to the calls, then one per call.
         for (ManagedMessage m : sorted) {
             if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
             if (m.message().type() != TurnMessage.Type.TOOL_CALL) continue;
@@ -79,7 +61,6 @@ public final class ToolCallHistory {
             } catch (Exception ignored) {}
         }
 
-        // Pass 2: collect outputs from TOOL_RESULT messages, build cards.
         for (ManagedMessage m : sorted) {
             if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
             if (m.message().type() != TurnMessage.Type.TOOL_RESULT) continue;
@@ -92,16 +73,12 @@ public final class ToolCallHistory {
                 long   duration = m.durationMillis().orElse(0L);
 
                 boolean isSubAgent = "run_agent".equals(toolName) || "run_agents".equals(toolName);
-                // The flag is what the runtime records (a cancel stub, a denied
-                // approval); the prefix is how older results said so.
+                // The flag is what the runtime records; results without it carry the prefix.
                 boolean failed     = "true".equals(String.valueOf(metadata.get("failed")))
                         || result.startsWith("Error:");
                 String key = callId.isEmpty() ? ("task-hist-" + m.id()) : callId;
 
-                // Sub-agent call WITH a persisted result → done. Prefer the
-                // recursively-built nested tree (child sessions found by
-                // parentToolCallId); fall back to a flat card only when no
-                // sub-sessions resolve.
+                // Prefer the nested tree of child sessions; a flat card only when none resolve.
                 if (isSubAgent && !callId.isEmpty()) {
                     List<TaskCardComponent> subCards = subAgentTree.cardsFor(
                             callId, false, argsByCallId.get(callId), result);
@@ -132,12 +109,8 @@ public final class ToolCallHistory {
             } catch (Exception ignored) {}
         }
 
-        // Pass 3: sub-agent TOOL_CALLs that have NO TOOL_RESULT yet — i.e.
-        // sub-agents still running when the page was (re)loaded mid-turn.
-        // Their assistant TOOL_CALL message is persisted before dispatch, so
-        // the callId is known here even though the result isn't. Surface the
-        // (running) nested tree via the provider. Inserted in TOOL_CALL order
-        // so they read correctly.
+        // Sub-agents still running on a reload mid-turn: the TOOL_CALL is
+        // persisted before dispatch, so the call id is known without a result.
         for (ManagedMessage m : sorted) {
             if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
             if (m.message().type() != TurnMessage.Type.TOOL_CALL) continue;

@@ -191,12 +191,10 @@ public class FileEditTool implements Tool {
         return header + unifiedDiff(roots.display(target), lf(content), lf(changed));
     }
 
-    /** {@code text} with every line break as CRLF. */
     private static String crlf(String text) {
         return lf(text).replace("\n", "\r\n");
     }
 
-    /** {@code text} with every CRLF as a bare line feed. */
     private static String lf(String text) {
         return text.replace("\r\n", "\n");
     }
@@ -399,7 +397,6 @@ public class FileEditTool implements Tool {
         int pos = 0;
         int aLine = 1, bLine = 1; // 1-based line counters at position pos
         while (pos < ops.size()) {
-            // find next change
             while (pos < ops.size() && ops.get(pos)[0] == 'k') { pos++; aLine++; bLine++; }
             if (pos >= ops.size()) break;
             int start = Math.max(0, pos - CONTEXT);
@@ -413,7 +410,6 @@ public class FileEditTool implements Tool {
                 if (gap > 2 * CONTEXT || scan >= ops.size()) break;
             }
             int hunkEnd = Math.min(ops.size(), end + 1 + CONTEXT);
-            // line numbers at 'start'
             int aStart = aLine - (pos - start), bStart = bLine - (pos - start);
             int aCount = 0, bCount = 0;
             StringBuilder body = new StringBuilder();
@@ -428,7 +424,6 @@ public class FileEditTool implements Tool {
             }
             out.append("@@ -").append(aStart).append(',').append(aCount)
                     .append(" +").append(bStart).append(',').append(bCount).append(" @@\n").append(body);
-            // advance counters to hunkEnd
             for (int k = pos; k < hunkEnd; k++) {
                 char op = ops.get(k)[0];
                 if (op != 'i') aLine++;

@@ -31,22 +31,14 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The files in a session's directories — its working directory, the
- * additional ones and its own — for picking up what the agent produced with
- * {@code bash} or {@code code_execute}.
+ * The files in a session's directories, for picking up what the agent produced
+ * with {@code bash} or {@code code_execute}.
  *
- * <p>A tree in a scroll pane: every directory is a node that opens and closes,
- * and so is every folder in it. Folders are filled up front while the dialog
- * stays small ({@link #EAGER_ENTRIES}, {@link #EAGER_DEPTH}); past that a
- * folder loads its entries when asked, replacing just its own node, so a
- * project checkout with thousands of files neither slows the dialog down nor
- * floods it.
- *
- * <p>A file opens in a viewer that takes the tree's place until it is closed,
- * so the tree keeps its open folders: text of up to
- * {@link SessionFileBrowser#MAX_EDIT_BYTES} in an editor, images scaled to fit, PDFs in a
- * frame, anything else — Office documents among them — as a download only.
- * Files and folders can be deleted, a folder with everything in it.
+ * <p>Folders are filled up front only while the tree stays small
+ * ({@link #EAGER_ENTRIES}, {@link #EAGER_DEPTH}); past that a folder loads when
+ * opened, so a checkout with thousands of files neither slows nor floods the
+ * dialog. A file opens in a viewer that takes the tree's place, so the tree
+ * keeps its open folders.
  */
 public class SessionFilesPage extends AdminPage {
 
@@ -103,19 +95,15 @@ public class SessionFilesPage extends AdminPage {
         return UiPage.of("/admin/sessions/" + sessionId.value() + "/files", body);
     }
 
-    /**
-     * One folder's node, filled and open — what a click on a folder that was
-     * not filled up front swaps in for it.
-     */
+    /** One folder's node, filled and open, for a folder not filled up front. */
     public UiPatch expanded(String root, String path) {
         UiTreeNode node = folder(root, path == null ? "" : path, true, 0);
         return UiPatch.of().patch(UiPatch.Operation.replace(node.getId(), node));
     }
 
     /**
-     * The file open in the viewer, in the tree's place. Only the viewer is patched; CSS hides the
-     * tree while the viewer has content. A hide or show patch would redraw the tree from the model
-     * it was first rendered with and lose every save and delete since.
+     * Only the viewer is patched and CSS hides the tree: a hide or show patch would redraw the
+     * tree from the model it was first rendered with and lose every save and delete since.
      */
     public UiPatch opened(String root, SessionFileBrowser.Preview preview) {
         return UiPatch.of().patch(UiPatch.Operation.replace(VIEWER_ID, viewer(root, preview)));
@@ -306,7 +294,6 @@ public class SessionFilesPage extends AdminPage {
         return UiText.of(id, text).withCssClass("session-files-meta");
     }
 
-    /** A folder's own name. */
     private static String label(String root, String path) {
         if (path == null || path.isEmpty()) return root;
         return name(path);

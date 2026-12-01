@@ -1,20 +1,11 @@
 // Warns when this browser holds too many live server-sent event streams to
 // this app across its tabs.
 //
-// Over HTTP/1.1 a browser keeps at most six connections open per host, per
-// profile. Every stream the app holds — the user stream on every page, the
-// session stream on a chat — is one of them, and they never end while their
-// page is mounted. So a person with a few chats open in a few tabs reaches
-// the limit without doing anything wrong, and from then on every request in
-// every tab queues behind the streams: pages stop loading, nothing says why.
-//
-// The tabs tell each other what they hold over a BroadcastChannel (same
-// origin, same profile — exactly the scope of the limit) and each one warns
-// when the sum comes within one of the limit. Message handlers run in hidden
-// tabs too, unlike timers, so a background tab is counted at once; the
-// periodic re-announcement only covers a tab that died without saying
-// goodbye. HTTP/2 multiplexes streams over one connection and has no such
-// limit, so a page served that way stays quiet.
+// Over HTTP/1.1 a browser keeps at most six connections per host, and every
+// stream is one that never ends while its page is mounted: past the limit every
+// request in every tab queues silently. The tabs share their counts over a
+// BroadcastChannel (exactly the scope of the limit); the periodic
+// re-announcement only covers a tab that died without saying goodbye.
 
 const LIMIT = 6;
 const WARN_AT = LIMIT - 1;

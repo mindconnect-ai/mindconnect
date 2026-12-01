@@ -5,9 +5,6 @@ package ai.mindconnect.agent.loop.domain;
  * broke off — and by whatever under the turn knows what went wrong, such as a model gateway that
  * was refused for a rate limit, so the turn records the kind. The {@link #failure} says what, in a
  * form a caller can act on.
- *
- * <p>One of the {@link TurnException}s: {@link TurnNotCompletedException} is a turn that ended
- * without an answer, and a session's {@code TurnRefusedException} a turn refused before it existed.
  */
 public final class TurnFailedException extends TurnException {
 

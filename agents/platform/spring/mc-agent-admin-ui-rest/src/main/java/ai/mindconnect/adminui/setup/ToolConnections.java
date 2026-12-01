@@ -40,7 +40,6 @@ public class ToolConnections {
     private final ObjectProvider<ConnectionService> connections;
     private final ObjectProvider<OAuthConnections> oauth;
 
-    // Two public constructors: Spring needs to be told which one is its.
     @Autowired
     public ToolConnections(ObjectProvider<ToolRegistry> tools, ObjectProvider<ConnectionService> connections,
                            ObjectProvider<OAuthConnections> oauth) {
@@ -132,7 +131,7 @@ public class ToolConnections {
         return service == null ? List.of() : service.of(user, provider);
     }
 
-    /** The service, for the controller that changes something; empty on a host without a store. */
+    /** Empty on a host without a store. */
     public Optional<ConnectionService> service() {
         return Optional.ofNullable(connections.getIfAvailable());
     }

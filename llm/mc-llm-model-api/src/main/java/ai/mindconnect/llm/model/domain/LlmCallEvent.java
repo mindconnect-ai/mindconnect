@@ -38,11 +38,7 @@ public record LlmCallEvent(
          * does not grow by the size of every attachment.
          */
         String requestJson,
-        /**
-         * Verbatim SSE event blocks the provider streamed back, in arrival
-         * order. One element per blank-line-separated event block as defined
-         * by the SSE spec.
-         */
+        /** Verbatim SSE event blocks the provider streamed back, in arrival order; for a failed call, what arrived before the failure. */
         List<String> responseEvents,
         /** What the model said, reassembled from the deltas; {@code null} when nothing arrived before the call failed. */
         ResponseSummary response,

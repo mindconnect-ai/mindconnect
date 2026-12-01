@@ -21,12 +21,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * Keeps a tool's result to a size a model can read and a session can carry.
  *
- * <p>The model is shown a result one page at a time: past the agent's limit
- * it reads the beginning and a line saying how much there is and how to
- * read on, with {@value #FETCH_TOOL}. The session keeps the result whole, so
- * nothing is lost by that and whoever opens the chat sees all of it. The
- * limit is the agent's ({@value #MAX_RESULT_CHARS} in its metadata), and a
- * tool known to over-produce gets one of its own in the agent's binding.
+ * <p>The model is shown a result one page at a time, with a line saying how much there is and how
+ * to read on with {@value #FETCH_TOOL}; the session keeps the result whole, so nothing is lost.
  *
  * <p>Installed before memory: memory counts what the model is sent, and
  * that is the page, not the result.

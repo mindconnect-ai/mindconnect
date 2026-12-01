@@ -19,12 +19,10 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * Tells the caller's session how a sub-agent's turn in the background ended: a task of its own
  * that waits for the turn's task and then says the answer — or that there is none — into the
  * caller's session, under the line that names the sub-agent's session. Into the caller's turn
- * that has not ended, as a steering message; with no such turn, as a turn of its own, the way
- * {@code send_to_parent} delivers a message.
+ * that has not ended, as a steering message; with no such turn, as a turn of its own.
  *
  * <p>A task, and not a listener, so that the report is as durable as the queue: it waits
- * parked, holding no thread, and survives a restart. Both sides in one class because they are
- * one agreement — what {@link #watch} puts into the task is what {@link #execute} reads.
+ * parked, holding no thread, and survives a restart.
  */
 final class BackgroundTurnReporter implements TaskWorker {
 

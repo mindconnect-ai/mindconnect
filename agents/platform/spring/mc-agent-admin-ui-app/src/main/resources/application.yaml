@@ -59,11 +59,8 @@ mindconnect:
     password: ${MC_POSTGRES_PASSWORD:}
   data:
     base-dir: ./data
-  # Authentication is OFF by default so the app runs without Keycloak. In that
-  # mode SecurityConfig wires an "everything permitAll" chain and injects a
-  # fixed dev user (see dev-user) as the OidcUser principal.
-  # To require Keycloak login, activate the "keycloak" profile
-  # (--spring.profiles.active=keycloak): it provides the OAuth2 client
+  # Authentication is OFF by default so the app runs without Keycloak; every
+  # request runs as dev-user. The "keycloak" profile provides the OAuth2 client
   # registration AND flips auth.enabled on together.
   auth:
     enabled: ${MC_AUTH_ENABLED:false}
@@ -78,7 +75,7 @@ mindconnect:
   # What holds for a tool no permission rule covers (MINDCONNECT_AGENT_TOOLS_UNRULED).
   # Unset: a tool that changes something — bash, file_write, mail_send, an MCP
   # tool — waits for the user's approval, every other runs. ALLOW runs every
-  # un-ruled tool unasked, changing ones included (how it was before); ASK asks
+  # un-ruled tool unasked, changing ones included; ASK asks
   # for every tool; DENY offers none. An agent's binding can still ask per tool.
   # agent.tools.unruled: ALLOW
   mcp:
@@ -90,9 +87,8 @@ mindconnect:
     # allow-process: false
     # allow-docker: false
     # Suggestions for registering MCP servers, fetched from Docker's public
-    # catalog. Off by default: it is an outbound call to a third party, and
-    # an installation that does not want one should not make it because
-    # somebody opened a screen. Registering by hand works without it.
+    # catalog. Off by default: it is an outbound call to a third party.
+    # Registering by hand works without it.
     catalog:
       enabled: ${MC_MCP_CATALOG_ENABLED:false}
   # How this installation names and dresses itself. Every value is optional;
@@ -175,10 +171,8 @@ spring:
       max-request-size: ${MC_UPLOAD_MAX_REQUEST_SIZE:100MB}
 
 springdoc:
-  # The admin shell's API section embeds this Swagger UI. Scope it to the
-  # runtime's REST API — the admin-ui page controllers return recursive
-  # UiNode trees whose schemas freeze Swagger UI's example renderer.
-  # The agent API and the OpenAI Responses API; the UI endpoints stay out.
+  # The agent API and the OpenAI Responses API only: the UI controllers return
+  # recursive UiNode trees whose schemas freeze Swagger UI's example renderer.
   paths-to-match: /api/**, /v1/**
   swagger-ui:
     # Operations start collapsed; the standalone Schemas section is hidden
@@ -187,10 +181,8 @@ springdoc:
     defaultModelsExpandDepth: -1
 
 ---
-# ── Keycloak / OIDC login ────────────────────────────────────────────────────
-# Only active with the "keycloak" profile (--spring.profiles.active=keycloak).
-# Without it there is no OAuth2 client registration, so Spring's OAuth2 client
-# auto-config backs off and the app starts fully without Keycloak (open chain).
+# Keycloak / OIDC login, only with the "keycloak" profile. Without it there is no
+# OAuth2 client registration, so the app starts without Keycloak.
 spring:
   config:
     activate:

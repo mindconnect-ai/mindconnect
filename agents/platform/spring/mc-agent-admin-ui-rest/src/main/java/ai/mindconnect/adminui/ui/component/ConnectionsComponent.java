@@ -25,10 +25,9 @@ import java.util.Map;
  * The accounts a user has attached, one card per thing the installed tools
  * ask to be connected.
  *
- * <p>No tool ships a screen. A tool source declares a {@link ConnectionSpec}
- * with a {@link Schema}, and everything here is rendered from that — which is
- * why a commercial module in another repository needs no dependency on the
- * UI, and why a new provider costs no work in the Admin UI at all.
+ * <p>Rendered from the tool source's {@link ConnectionSpec} and its
+ * {@link Schema}, so a tool needs no dependency on the UI and a new provider
+ * costs no work here.
  */
 public final class ConnectionsComponent {
 
@@ -39,7 +38,6 @@ public final class ConnectionsComponent {
 
     private ConnectionsComponent() { }
 
-    /** One card per provider: what it is, what the user has attached, and how to attach one. */
     public static UiNode render(List<Card> cards, boolean storeAvailable) {
         UiStack stack = UiStack.of(ID).gap(20);
         if (!storeAvailable) {
@@ -63,10 +61,9 @@ public final class ConnectionsComponent {
     }
 
     /**
-     * What one provider's card is made of.
+     * One provider's card.
      *
-     * @param testable whether the provider's source offers a test — decides
-     *                 whether the rows carry a Test button
+     * @param testable whether the provider's source offers a test; the rows then carry a Test button
      */
     public record Card(ConnectionSpec spec, List<Connection> connections, boolean testable) { }
 
@@ -78,11 +75,8 @@ public final class ConnectionsComponent {
         }
         stack.child(table(card));
         if (canAddMore(card)) {
-            // A consent page cannot be fetched into the page: the browser has
-            // to go there itself. So it is a real link, not an API call — and
-            // it opens in a new tab, which is the one way the page's own click
-            // handling lets a link leave. The account is on the card in that
-            // tab when the provider sends the browser back.
+            // A consent page cannot be fetched into the page: a real link, in a new tab,
+            // the one way the page's click handling lets a link leave.
             for (Acquisition acquisition : spec.acquisitions()) {
                 if (!(acquisition instanceof Acquisition.Form)) {
                     stack.child(connectLink(spec, acquisition));
@@ -101,12 +95,11 @@ public final class ConnectionsComponent {
         return UiLink.external(id, "/admin/oauth/authorize/" + spec.provider(), acquisition.label()).icon("link");
     }
 
-    /** The table id for one provider — what a change replaces in place. */
     public static String providerId(String provider) {
         return ID + "-" + provider;
     }
 
-    /** One provider's table — replaced in place after every change. */
+    /** Replaced in place after every change. */
     public static UiTable table(Card card) {
         ConnectionSpec spec = card.spec();
         List<Connection> connections = card.connections();
@@ -130,8 +123,7 @@ public final class ConnectionsComponent {
                         .dispatch("DELETE", API + "/{id}"));
 
         if (canAddMore(card)) {
-            // "Add manually" — a form the page fetches into a dialog. A sign-in
-            // ("Connect with Google") is a link under the table, see card().
+            // A form acquisition opens a dialog; a sign-in is a link under the table, see card().
             for (Acquisition acquisition : spec.acquisitions()) {
                 if (acquisition instanceof Acquisition.Form) {
                     table.action(addAction(spec, acquisition));
@@ -161,16 +153,10 @@ public final class ConnectionsComponent {
         return connection.state().name().toLowerCase() + (detail == null ? "" : " — " + detail);
     }
 
-    // ── the form ────────────────────────────────────────────────────────────
-
     /**
-     * The add/edit form, rendered from the provider's schema. Secrets come back
-     * empty on an edit and empty means "leave it" — a password is never shown
-     * again, so anything else would wipe it on every rename.
-     *
-     * <p>A connection made by signing in is edited by its name alone: the
-     * schema describes the hand-filled way to connect, and none of its fields
-     * belong to a token.
+     * Secrets come back empty on an edit and empty means "leave it": a password
+     * is never shown again. A signed-in connection is edited by its name alone,
+     * since none of the schema's fields belong to a token.
      */
     public static UiForm form(ConnectionSpec spec, Connection editing, String error) {
         Schema schema = spec.form().map(Acquisition.Form::schema).orElse(null);
@@ -201,10 +187,7 @@ public final class ConnectionsComponent {
         return form;
     }
 
-    /**
-     * True for a connection whose credentials came from a sign-in rather than
-     * the form — its edit form offers the name only, and saving it renames.
-     */
+    /** Credentials from a sign-in rather than the form: its edit form offers the name only. */
     public static boolean signedIn(Connection connection) {
         return connection.credentials() instanceof OAuth2UserCreds;
     }

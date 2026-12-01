@@ -144,8 +144,6 @@ public class OAuthFlow {
                 && !credentials.expiresAt().minus(REFRESH_MARGIN).isAfter(now);
     }
 
-    // ── internals ───────────────────────────────────────────────────────────
-
     private OAuth2UserCreds post(OAuthProvider provider, Map<String, String> body) {
         Map<String, String> form = new LinkedHashMap<>(body);
         form.put("client_id", provider.clientId());

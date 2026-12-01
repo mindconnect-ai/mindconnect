@@ -29,12 +29,10 @@ import java.util.function.Function;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * The profile's "Memory" tab: what agents remember about the signed-in user
- * across chats — the memory every agent shares and each agent's own — with a
- * view and a delete per entry. Under {@code /admin/api/profile}, so it is
- * open to every member of the namespace, and it only ever touches the
- * caller's own entries: a row naming somebody else is answered like one that
- * does not exist.
+ * The profile's "Memory" tab: what agents remember about the signed-in user.
+ * Open to every member of the namespace, so it only ever touches the caller's
+ * own entries: a row naming somebody else is answered like one that does not
+ * exist.
  */
 @RestController
 @RequestMapping(UserMemoryUiController.API)

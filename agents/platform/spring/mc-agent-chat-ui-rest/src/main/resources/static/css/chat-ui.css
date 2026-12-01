@@ -40,21 +40,16 @@
     min-height: 0;
 }
 
-/* The content area pads itself by 20px on every side, which left the
-   conversation hanging below the history and stopping short of it — the two
-   columns have to start and end on the same line. Only the horizontal inset
-   survives, as the gap between them. */
+/* The history and the conversation start and end on the same line: only the
+   content area's horizontal inset stays, as the gap between them. */
 #chat-app-shell > .sui-shell-body > .sui-shell-content {
     padding-block: 0;
 }
 
 /* The history scrolls on its own, full height, no viewport arithmetic.
 
-   It also gets its own plane. Sitting on the same colour as the conversation
-   it read as one undivided field with some text on the left; the point of a
-   history is that it is a different kind of thing from what you are reading,
-   and a surface change says that with no border at all. Both tokens exist in
-   every theme, so this works on all of them without naming a colour. */
+   It gets its own plane: a surface change sets it apart from what you are
+   reading with no border at all. Both tokens exist in every theme. */
 #chat-menu {
     align-self: stretch;
     min-height: 0;
@@ -93,15 +88,10 @@
     overflow-y: auto;
 }
 
-/* The chat's header is not a second site header. It reuses the framework's
-   own header tokens rather than fighting the rules that use them, so the bar
-   turns into a quiet surface with ordinary text on it — which is also what
-   makes the session title readable again (muted grey on dark navy was not). */
+/* The chat's header reuses the framework's own header tokens rather than
+   fighting the rules that use them: a quiet surface with ordinary text. */
 /* The same bar as the app shell's own header, because it is one: 56px tall,
-   24px of side padding, the brand at the brand's size. It had been dressed
-   down into something in between — its own height, its own padding, its own
-   type size — so the two bars sat on the chat screen without ever agreeing
-   with each other, and neither matched the Agents screen.
+   24px of side padding, the brand at the brand's size.
    
    Only two things differ, and both because this one is light on light where
    the outer one is light on dark: it takes the plain surface, and it needs a
@@ -120,10 +110,7 @@
 }
 
 /* The burger takes the slot a list header gives its icon, so it has to be
-   the size of one. At the app header's 32px it was half again as wide as the
-   icon it stands in for, and the title behind it started a third of an inch
-   further right than "Agents" does — which is the difference you see when
-   the two screens are put side by side. */
+   the size of one, or the title starts further right than on other screens. */
 #chat-app-shell .sui-header-burger {
     width: 24px;
     height: 24px;
@@ -177,9 +164,7 @@
    readable. No fixed pixel width anywhere. */
 /* The column fills the content area, exactly like a list on any other page,
    so its header bar spans the same width as the one on Agents. The measure
-   moves down onto the things that are prose — the turns and the composer —
-   because it was never the container that needed to be narrow, only the
-   text inside it. */
+   moves down onto the things that are prose: the turns and the composer. */
 .chat-conversation {
     width: 100%;
     max-width: 100%;
@@ -353,26 +338,10 @@
     display: none;
 }
 
-/* ═════════════════════════════════════════════════════════════════════════
-   The chat's look
-   ═════════════════════════════════════════════════════════════════════════
-
-   Everything below is appearance, not layout — the rules above decide where
-   things sit, these decide what they look like. Two ideas carry it:
-
-   1. A chat is a document, not a data grid. The framework's default surface
-      language (card + shadow + row separators + link-blue labels) is right
-      for an admin list and wrong for a conversation, so the conversation
-      opts out of it: no card, no separators, no hover highlight, and prose
-      that is allowed to be prose.
-
-   2. Warm neutrals instead of the cool slate scale. The same layout in a
-      warm palette reads as paper rather than as dashboard, and it costs
-      nothing but tokens.
-
-   Both are pure CSS on top of the framework. Nothing here forks a rule set
-   or needs a renderer change; where a renderer change would be the better
-   answer, the comment says so. */
+/* Everything below is appearance, not layout. A chat is a document, not a
+   data grid: the conversation opts out of the framework's card, separators
+   and hover highlight. Warm neutrals instead of the cool slate scale read as
+   paper rather than as dashboard. */
 
 
 /* ── Tokens ───────────────────────────────────────────────────────────────
@@ -414,9 +383,7 @@
 
 /* The conversation sits on the page ground like every other screen: no
    surface of its own, its edges are hairlines (the list header's, the
-   composer's). It used to be the plain surface against a tinted wash, which
-   next to the outlined admin pages read as one more filled slab. The history
-   drawer keeps its surface — it slides over the text. */
+   composer's). The history drawer keeps its surface: it slides over the text. */
 #chat-app-shell > .sui-shell-body > .sui-shell-content {
     background: var(--sui-color-bg);
     border: none;
@@ -437,12 +404,8 @@
    The better long-term answer is a UiList variant (or a UiConversation node)
    in the framework that never renders the card in the first place — this is
    the CSS shape of that idea. */
-/* A list like any other. It used to be stripped to nothing — transparent,
-   no card — because the chat was a page of its own with a header of its own
-   and the conversation was the only thing on it. Now that the chat is a
-   normal screen, being a normal container is what makes it match: the same
-   surface and the same edges the Agents list has, which on a flush content
-   area means square corners and no side borders.
+/* A list like any other: the same surface and edges the Agents list has,
+   which on a flush content area means square corners and no side borders.
 
    What stays undone is everything inside it: the rows keep no separators, no
    hover, no card of their own. A conversation is still prose; it is the box
@@ -458,20 +421,16 @@
 /* The list header carries the token bar. It is reference information, not a
    title bar, so it stops being a bar: no surface, no border, right-aligned,
    and quiet enough to ignore until you look for it. */
-/* Sticky, and otherwise a list header like any other — same padding, same
-   hairline. It used to be tightened and stripped of its border because it
-   was the second bar on the page and had to keep out of the way of the
-   first. It is the only one now, so it stops apologising for itself. */
+/* Sticky, and otherwise a list header like any other: same padding, same
+   hairline. */
 .chat-conversation .sui-scrollpane > .sui-list > .sui-list-header {
     /* Opaque, because it is sticky and the messages scroll under it. */
     background: var(--sui-color-bg);
     border-bottom: 1px solid var(--sui-color-border);
 }
 
-/* Legible, not decorative: the readout takes the body ink — muted grey at
-   12px was below comfortable contrast — and the bar itself stays fully
-   opaque (an earlier 55% fade made the whole gauge disappear into the
-   header). */
+/* Legible, not decorative: the readout takes the body ink (muted grey at
+   12px is below comfortable contrast) and the bar stays fully opaque. */
 .chat-conversation .chat-token-text {
     color: var(--sui-color-text-body);
     font-size: var(--sui-text-xs, 12px);
@@ -722,9 +681,8 @@
    The absolute-positioning of the footer row (further up this file) is what
    makes this possible and is also why it is fiddly — a chat-composer variant
    in the framework would render this shape directly instead. */
-/* The measure belongs to both states of the composer. Both are the same
-   form now (the streaming state keeps the textarea open), so the card look
-   below serves both; the streaming state only rearranges its footer. */
+/* The measure belongs to both states of the composer: the streaming state
+   is the same form and only rearranges its footer. */
 .chat-form {
     width: 100%;
     max-width: var(--chat-measure, 48rem);
@@ -734,10 +692,7 @@
 .chat-form.sui-form {
     background: var(--sui-color-bg);
     border: 1px solid var(--sui-color-border);
-    /* The same corner every other input in the app has. It was 20px, which
-       is a pill's radius on a box the height of a paragraph — it read as a
-       different kind of control from every text field on every other screen,
-       which is exactly what it is not. */
+    /* The same corner every other input in the app has. */
     border-radius: var(--sui-radius-md, 8px);
     padding: 6px 6px 52px;
     margin-bottom: 18px;
@@ -785,8 +740,7 @@
 }
 
 /* A theme's field rule carries the :root class and would paint the textarea
-   its input fill — invisible while the composer shared that fill, a box in a
-   box now that the composer sits on the page ground. */
+   its input fill: a box in a box on the page ground. */
 #chat-app-shell .chat-form .sui-field textarea {
     background: transparent;
 }
@@ -1005,11 +959,8 @@
 
 /* ── The drawer is a drawer ───────────────────────────────────────────────
    It slides over the conversation, so it needs to be opaque and to cast a
-   shadow. The framework's overlay mode only positions the menu — the
-   surface comes from `.sui-menu`, and the chat's own rules further up had
-   made that transparent back when the history was a column standing beside
-   the conversation rather than sliding over it. Over text, transparent is
-   simply broken. */
+   shadow. The framework's overlay mode only positions the menu; the surface
+   comes from `.sui-menu`. */
 #chat-menu.sui-menu--overlay {
     background: var(--sui-color-surface);
     border-inline-end: 1px solid var(--sui-color-border);
@@ -1094,8 +1045,8 @@
 }
 
 /* ── The composer's "+" ───────────────────────────────────────────────────
-   Files, images, tools, sub-agents — one popover in the composer's
-   bottom-left corner, where the attach button used to be on its own.
+   Files, images, tools, sub-agents: one popover in the composer's
+   bottom-left corner.
 
    It lives in the form's CONTENT, not in the action footer: the footer
    renders UiActions and a menu is a node. Absolute positioning is what puts
@@ -1338,8 +1289,7 @@
 }
 
 /* ── The settings dialog ──────────────────────────────────────────────────
-   Three fields — agent, model, prompt — and no tabs, since the tool list
-   that used to need a second tab now lives behind the composer's "+".
+   Three fields (agent, model, prompt) and no tabs.
 
    The framework's form spacing is calibrated for a page-sized form; in a
    dialog of three fields it leaves the prompt hanging a long way below the

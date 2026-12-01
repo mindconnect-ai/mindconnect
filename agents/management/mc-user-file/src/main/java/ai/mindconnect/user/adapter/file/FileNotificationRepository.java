@@ -15,8 +15,7 @@ import java.util.Optional;
  * {@link NotificationRepository} on the file system: one JSON document per
  * notification under {@code <storageDir>/system/notifications/<id>.json} —
  * installation-wide, beside the users and their tokens. A lookup by user reads
- * the directory: a person carries a handful of open notices, not millions, and
- * the Postgres adapter indexes the owner.
+ * the directory: a person carries a handful of open notices, not millions.
  *
  * <p>Writes go through one lock, so that raising a notice and dismissing
  * another cannot interleave.

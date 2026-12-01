@@ -9,9 +9,7 @@ import ai.mindconnect.agent.loop.domain.TurnProgress;
 /**
  * Everything a turn needs to go on, in one place: the conversation it writes
  * into, how far it has come, and whether it was told to stop. An instance is
- * bound to one session and one turn — the adapter is a few lines over the
- * conversation store, closing over what only that turn knows (the senders,
- * the store's keys); a test is a list.
+ * bound to one session and one turn.
  *
  * <p>The loop keeps nothing between two calls. A turn that waited for a tool
  * is resumed from what this journal says, possibly by another process.

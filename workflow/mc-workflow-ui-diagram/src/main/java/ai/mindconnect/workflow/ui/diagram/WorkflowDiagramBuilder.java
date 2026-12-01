@@ -23,33 +23,19 @@ import java.util.function.Consumer;
 
 /**
  * Converts a {@link WorkflowData} tree into a {@link UiDiagram} suitable for
- * the SVG renderer in {@code mc-semantic-ui-ext-diagram}.
+ * the SVG renderer in {@code mc-semantic-ui-ext-diagram}, in a plain vertical
+ * layout.
  *
- * <h2>Layout</h2>
- * A plain vertical layout: every step stacks below the previous one along a
- * fixed trunk column, and branching steps (If, ForEach) lay their interiors
- * out to the left/right of that trunk.
- *
- * <h2>Name canonicalisation</h2>
- * The builder mutates the {@link WorkflowData} it processes: every step's
- * {@code name} is filled in (or replaced if blank) so that
- * {@link UiDiagramNode#getStepRef()} is a stable, unique handle into the
- * workflow. Duplicate user-supplied names raise
- * {@link DuplicateStepNameException}. Callers that don't want the input
- * mutated should pass a deep copy.
- *
- * <h2>Synthetic nodes</h2>
- * Start, end, merge and branch markers are emitted with
- * {@code synthetic = true}. The editor must treat them as non-deletable —
- * they vanish automatically when the underlying structural step changes.
+ * <p>The builder mutates its input: blank step names are filled in so that
+ * {@link UiDiagramNode#getStepRef()} is a unique handle; duplicate user names
+ * raise {@link DuplicateStepNameException}. Pass a deep copy to avoid that.
+ * Start, end, merge and branch markers are synthetic and must not be deletable.
  */
 public class WorkflowDiagramBuilder {
 
     /**
-     * Reserved stepRef for the synthetic start marker. Lets the editor
-     * persist a drag-position for it through the same LayoutStore path
-     * used for real steps — these refs would never collide with a real
-     * step name because the double-underscore prefix is reserved.
+     * Reserved stepRef of the start marker, so its drag position persists like a
+     * real step's; the double-underscore prefix is reserved, so it cannot collide.
      */
     public static final String SYNTHETIC_START_REF = "__start__";
     public static final String SYNTHETIC_END_REF   = "__end__";
@@ -60,9 +46,7 @@ public class WorkflowDiagramBuilder {
     public static final String SYNTHETIC_BRANCH_PREFIX = "__branch__:";
 
     /**
-     * Builds an activity-style diagram for the supplied workflow. The
-     * workflow is mutated in place: blank step names get auto-generated
-     * values so {@code stepRef} is unique.
+     * Mutates the workflow: blank step names get generated values.
      *
      * @throws DuplicateStepNameException if two user-supplied step names collide
      */
@@ -75,16 +59,11 @@ public class WorkflowDiagramBuilder {
     }
 
     /**
-     * Full builder entry-point.
-     *
-     * @param layoutOverrides  {@code stepRef → relative position}; replaces
-     *                         the default stack-layout position for each
-     *                         matching node. Empty map for "no overrides".
-     * @param edgeWaypoints    {@code (sourceStepRef + "->" + targetStepRef)
-     *                         → list of absolute waypoint positions}.
-     *                         Identifies edges by their step-anchored endpoints
-     *                         (stable across rebuilds even though numeric edge
-     *                         IDs are reassigned). Empty map for straight edges.
+     * @param layoutOverrides  {@code stepRef → relative position}, replacing the
+     *                         default position of each matching node
+     * @param edgeWaypoints    {@code (sourceStepRef + "->" + targetStepRef) →
+     *                         absolute waypoints}; keyed by step refs because
+     *                         numeric edge ids change on every rebuild
      */
     public UiDiagram build(WorkflowData wf,
                            Map<String, Position> layoutOverrides,
@@ -95,22 +74,15 @@ public class WorkflowDiagramBuilder {
 
         var ctx = new BuildContext(diagram);
 
-        // Pre-seed the auto-name counter from every name already in the
-        // workflow so freshly-blank steps don't collide with previously
-        // auto-named ones. Without this, build → insert → build produces
-        // a duplicate step_1 because the counter resets each build.
+        // Seeded from the existing names, else build → insert → build mints a
+        // duplicate step_1 because the counter resets each build.
         var existingNames = new java.util.ArrayList<String>();
         collectStepNames(wf.getSteps(), existingNames);
         ctx.seedAutoSeqFrom(existingNames);
 
-        // Start marker — synthetic (no backing StepData), but carries a
-        // reserved stepRef so the editor can persist drag positions for it
-        // through the same LayoutStore path used for regular steps.
         var startNode = ctx.addSyntheticNode(WorkflowShapes::eventStart, "start");
         startNode.setStepRef(SYNTHETIC_START_REF);
-        // Start: user can grab it to reposition (drag), prepend a step
-        // (insert-after with __start__ means "before the first step"), but
-        // can't be deleted — the workflow always begins.
+        // Insert-after on __start__ means "before the first step".
         startNode.setCanDelete(false);
         ctx.advanceCursor(BuildContext.ROW_SPACING);
 
@@ -118,36 +90,23 @@ public class WorkflowDiagramBuilder {
 
         var endNode = ctx.addSyntheticNode(WorkflowShapes::eventEnd, "end");
         endNode.setStepRef(SYNTHETIC_END_REF);
-        // End: same lifecycle as start but no "insert after the end" gesture.
         endNode.setCanDelete(false);
         endNode.setCanInsertAfter(false);
         wireIncomingEdges(tail, endNode, ctx);
 
-        // Wire JumpTo arrows. The target step might appear anywhere in the
-        // workflow — forward, backward, inside a container — so we resolve
-        // it by stepRef *after* every node has been emitted. The result is
-        // one extra structural edge per JumpTo with a non-empty target.
+        // A jump target may be anywhere, so jumps are wired after every node exists.
         wireJumpToEdges(diagram, ctx);
 
-        // Apply manual positions on top of the default layout. With the
-        // nested model an override replaces a node's *position relative to
-        // its parent* — same key (stepRef), different geometric semantics,
-        // but indistinguishable from the editor's point of view because a
-        // top-level node's "relative" position is just its absolute one.
+        // An override is a position relative to the node's parent.
         if (!layoutOverrides.isEmpty()) {
             applyOverrides(diagram.getNodes(), layoutOverrides);
         }
 
-        // Apply edge waypoints by looking up each edge's (source-stepRef,
-        // target-stepRef) — we resolve the node ids back to their stepRefs
-        // since the overrides are keyed by step name (stable across builds).
         if (!edgeWaypoints.isEmpty()) {
             applyEdgeWaypoints(diagram, edgeWaypoints);
         }
 
-        // Canvas extent — sweep the whole tree to find the maximum extent
-        // and pad. Done after override-application so user drags can grow
-        // the canvas, not just shift content within it.
+        // After the overrides, so user drags can grow the canvas.
         double[] extent = new double[] { BuildContext.TRUNK_X + 200, ctx.cursorY() + 80 };
         for (UiDiagramNode n : diagram.getNodes()) {
             walkExtent(n, 0, 0, extent);
@@ -168,12 +127,7 @@ public class WorkflowDiagramBuilder {
         }
     }
 
-    /**
-     * Walks every edge in the diagram and attaches the corresponding
-     * waypoint list from {@code edgeWaypoints} if one exists. Edge identity
-     * is the (sourceStepRef -> targetStepRef) pair — we resolve each edge's
-     * node IDs back to stepRefs via the node tree.
-     */
+    /** Edge identity is the (sourceStepRef -> targetStepRef) pair, stable across builds. */
     private void applyEdgeWaypoints(UiDiagram diagram,
                                     Map<String, List<Position>> edgeWaypoints) {
         var stepRefById = new java.util.HashMap<String, String>();
@@ -198,19 +152,13 @@ public class WorkflowDiagramBuilder {
     }
 
     /**
-     * Walks the freshly-built diagram and, for every node whose step is a
-     * {@code JumpToData} with a non-empty target, draws a structural edge
-     * to the target node. The target is resolved by {@code stepRef} so
-     * it works regardless of where the target lives in the container
-     * tree (a JumpTo inside an If can point at a step in a sibling
-     * ForEach, etc.). Unknown targets are silently ignored — the side
-     * panel will surface the broken reference instead.
+     * Draws a structural edge from every jump to its target, resolved by
+     * {@code stepRef} wherever it lives; unknown targets are skipped, the side
+     * panel surfaces them.
      */
     private void wireJumpToEdges(UiDiagram diagram, BuildContext ctx) {
-        // index: stepName -> node id (for every step-backed node)
         var nodeByStepRef = new java.util.HashMap<String, UiDiagramNode>();
         collectStepRefNodes(diagram.getNodes(), nodeByStepRef);
-        // walk the source workflow tree to find JumpToData carriers.
         for (var entry : nodeByStepRef.entrySet()) {
             var srcNode = entry.getValue();
             var stepType = srcNode.getData() == null ? null : srcNode.getData().get("stepType");
@@ -219,9 +167,7 @@ public class WorkflowDiagramBuilder {
             if (target == null || target.isBlank()) continue;
             UiDiagramNode dst = nodeByStepRef.get(target);
             if (dst == null) continue;
-            // Structural so the user can't accidentally delete the jump
-            // edge from the canvas — the only way to remove it is via the
-            // side panel (clearing or changing the JumpTo's target).
+            // Structural, so it can only be removed by changing the jump's target.
             ctx.addStructuralEdge(srcNode, dst, "jump");
         }
     }
@@ -249,15 +195,7 @@ public class WorkflowDiagramBuilder {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Sequencing
-    // -----------------------------------------------------------------------
-
-    /**
-     * Lays out a list of steps in sequence, wiring each step's tail into the
-     * next step's head. Returns the tail of the last step (or {@code prev}
-     * if the list is empty).
-     */
+    /** Returns the tail of the last step, or {@code prev} if the list is empty. */
     private UiDiagramNode appendSteps(List<StepData> steps, UiDiagramNode prev, BuildContext ctx) {
         UiDiagramNode current = prev;
         for (StepData step : steps) {
@@ -266,10 +204,8 @@ public class WorkflowDiagramBuilder {
         return current;
     }
 
-    /** Dispatches one step to its renderer and returns the tail node. */
+    /** Returns the tail node. */
     private UiDiagramNode appendStep(StepData step, UiDiagramNode prev, BuildContext ctx) {
-        // Branching constructs handle their own naming so they can label the
-        // branch edges sensibly. Leaf steps go through the common helper.
         if (step instanceof IfData ifStep) {
             return appendIf(ifStep, prev, ctx);
         }
@@ -280,7 +216,6 @@ public class WorkflowDiagramBuilder {
             return appendBlock(block, prev, ctx);
         }
 
-        // Leaf step — single node on the trunk.
         return appendLeafStep(step, prev, ctx);
     }
 
@@ -291,11 +226,7 @@ public class WorkflowDiagramBuilder {
         var node = ctx.addStepNode(shapeFor(step), labelFor(step, name), name, step.getType());
         ctx.advanceCursor(BuildContext.ROW_SPACING);
 
-        // Stash JumpTo's target on the node so the post-build pass can
-        // look up the destination without having to walk the workflow
-        // tree again. Empty string when the jump hasn't been wired yet —
-        // the post-build pass treats that the same as null and skips the
-        // edge, but the side panel can still surface "needs a target".
+        // Stashed for wireJumpToEdges; empty when the jump has no target yet.
         if (step instanceof JumpToData jump) {
             node.put("jumpToTarget", jump.getJumpTo() == null ? "" : jump.getJumpTo());
         }
@@ -304,10 +235,7 @@ public class WorkflowDiagramBuilder {
         return node;
     }
 
-    /**
-     * Wires the incoming edges of {@code node}: the build context's pending
-     * incoming edges if it has any, otherwise a flow edge from {@code prev}.
-     */
+    /** The context's pending incoming edges if it has any, otherwise a flow edge from {@code prev}. */
     private void wireIncomingEdges(UiDiagramNode prev, UiDiagramNode node, BuildContext ctx) {
         if (ctx.hasPendingIncoming()) {
             for (var p : ctx.takePendingIncoming()) {
@@ -318,25 +246,16 @@ public class WorkflowDiagramBuilder {
                 }
             }
         } else if (prev != null) {
-            // prev == null only on the *first* step of a container body —
-            // the container's own incoming edge already carries the "how we
-            // got here" semantics, so we deliberately draw no extra flow
-            // edge here.
+            // prev is null on the first step of a container body, whose own
+            // incoming edge already says how we got here.
             ctx.addFlowEdge(prev, node);
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Branching: If
-    // -----------------------------------------------------------------------
-
     /**
-     * Renders an {@code IfData} BPMN-style: a square decision diamond, the
-     * branches as free-standing containers fanning out around the trunk,
-     * and a synthetic merge gateway (smaller diamond) that gathers every
-     * branch's tail back onto the trunk before the next step. The merge is
-     * purely visual — no StepData behind it — so the user can't click,
-     * rename, or delete it (same lifecycle as the start/end markers).
+     * BPMN-style: a decision diamond, the branches as containers fanning out
+     * around the trunk, and a synthetic merge that gathers them back; the merge
+     * has no StepData, so it cannot be renamed or deleted.
      */
     private UiDiagramNode appendIf(IfData step, UiDiagramNode prev, BuildContext ctx) {
         String name = ctx.reserveStepName(step.getName());
@@ -344,21 +263,15 @@ public class WorkflowDiagramBuilder {
 
         var decision = ctx.addStepNode(WorkflowShapes::decision, labelFor(step, name),
             name, step.getType());
-        // The If's own diamond accepts select + drag + delete (the whole
-        // construct goes away with the diamond), but its insert-after
-        // gesture lives on the merge below — a step "after the diamond
-        // but before the branches" doesn't make sense.
+        // Insert-after lives on the merge: "after the diamond, before the branches" makes no sense.
         decision.setCanInsertAfter(false);
         ctx.advanceCursor(BuildContext.ROW_SPACING);
         wireIncomingEdges(prev, decision, ctx);
 
-        // Each branch becomes a synthetic container holding its steps, laid
-        // out side-by-side around the trunk column.
         var branchContainers = new ArrayList<UiDiagramNode>();
         double branchStartY = ctx.cursorY();
         double maxBranchBottom = branchStartY;
 
-        // Branch x-offsets fan out around the trunk.
         final double BRANCH_SPACING = 280;
         final double FIRST_BRANCH_OFFSET = -BRANCH_SPACING / 2;
 
@@ -388,41 +301,24 @@ public class WorkflowDiagramBuilder {
             maxBranchBottom = Math.max(maxBranchBottom, ctx.cursorY());
         }
 
-        // Park the cursor on the trunk line below the deepest branch, then
-        // drop a synthetic merge diamond there. Every branch's tail flows
-        // into it, and the merge is what the caller continues from — the
-        // workflow's main column stays a single line again from here on.
         ctx.setCursorY(maxBranchBottom);
         var merge = ctx.addSyntheticNode(WorkflowShapes::merge, null);
-        // Reserve-prefix stepRef so the join can be dragged like any other
-        // node and its position survives a round-trip through the server's
-        // LayoutStore. No StepData backs it: not deletable, not selectable
-        // (the side panel has nothing to show for it). The insert-after
-        // gesture is on though — clicking the merge's plus means "insert a
-        // step after the whole If", which the host translates back into
-        // afterStepRef = the If's own name.
+        // A reserved stepRef keeps its dragged position; its insert-after means
+        // "after the whole If", which the host maps to the If's own name.
         merge.setStepRef(SYNTHETIC_MERGE_PREFIX + name);
         merge.setCanSelect(false);
         merge.setCanDelete(false);
         ctx.advanceCursor(BuildContext.ROW_SPACING);
 
         if (branchContainers.isEmpty()) {
-            // Degenerate: an If with no branches — connect the decision
-            // straight into the merge so the workflow stays wired.
+            // An If with no branches still stays wired.
             ctx.addFlowEdge(decision, merge);
         } else {
             for (UiDiagramNode container : branchContainers) {
                 ctx.addFlowEdge(container, merge);
             }
-            // No explicit else block → the "no condition matched" path
-            // bypasses the branches and goes straight from decision to
-            // merge, labelled "else" so the user sees what happens when
-            // nothing fires. We pre-route this edge with two waypoints so
-            // it goes around (rather than through) the branch containers:
-            // right out of the decision to the rightmost branch's outer
-            // edge, then straight down past the branches, then back in to
-            // the merge. The waypoints are overwritten by user-edited ones
-            // via applyEdgeWaypoints; this is just a sensible default.
+            // Without an else block, an "else" edge shows what happens when
+            // nothing fires, routed around the branches by default.
             if (!hasElse) {
                 var elseEdge = ctx.addStructuralEdge(decision, merge, "else");
                 applyElseRoute(elseEdge, decision, merge, branchContainers);
@@ -433,16 +329,9 @@ public class WorkflowDiagramBuilder {
     }
 
     /**
-     * Adds two waypoints to the {@code else} edge so it routes orthogonally
-     * around the branch containers instead of cutting straight through them.
-     * Lays out as: right from the decision, down past the branches, left
-     * back to the merge.
-     *
-     * <p>Waypoints live in the edge's owner-container local frame. For an
-     * else edge between a decision diamond, branch containers, and a merge
-     * — all siblings under the same parent — that means we can just use
-     * each node's own {@code position} directly (it's already parent-local)
-     * without any frame-translation gymnastics.
+     * Two waypoints route the {@code else} edge around the branch containers.
+     * Waypoints live in the owner container's frame, and all these nodes are
+     * siblings, so their own positions need no translation.
      */
     private void applyElseRoute(UiDiagramEdge edge,
                                 UiDiagramNode decision,
@@ -456,8 +345,6 @@ public class WorkflowDiagramBuilder {
         double decW = decision.getWidth()  != null ? decision.getWidth()  : 80;
         double decH = decision.getHeight() != null ? decision.getHeight() : 80;
         double mergeH = merge.getHeight() != null ? merge.getHeight() : 80;
-        // Rightmost edge of the rightmost branch, plus a small gutter so the
-        // route line doesn't visually touch the box.
         double rightEdge = decX + decW;
         for (UiDiagramNode b : branchContainers) {
             if (b.getPosition() == null) continue;
@@ -474,16 +361,7 @@ public class WorkflowDiagramBuilder {
         ));
     }
 
-    /**
-     * Lays one branch of an if-step inside a synthetic container. The
-     * container is sized to fit its children, the decision links to the
-     * container with a labelled structural edge ({@code "x > 0"} / {@code "else"}),
-     * and the container itself is returned so the caller can wire it to the
-     * merge.
-     *
-     * <p>Empty branches still get a container (small, empty) so the label
-     * remains visible — better than a stranded passthrough diamond.
-     */
+    /** Empty branches still get a container, so the branch label stays visible. */
     private UiDiagramNode layoutBranchContainer(BlockData block, UiDiagramNode decision,
                                                 String edgeLabel, double xOffset,
                                                 String containerPath, BuildContext ctx) {
@@ -500,17 +378,10 @@ public class WorkflowDiagramBuilder {
                 }
             });
 
-        // Tag the synthetic container with its insertion path so the editor
-        // can post inserts into the right nested list (then-block of If "X",
-        // else-block of If "X", etc.).
+        // So the editor can post inserts into the right nested list.
         container.put("containerPath", containerPath);
 
-        // Reserve-prefix stepRef so the branch container itself is
-        // draggable. Same lifecycle as the merge: visual scaffolding the
-        // user can re-arrange, persisted via LayoutStore, not editable as
-        // a step. Insert-after-the-branch is meaningless (the matching
-        // gesture lives on the merge below the whole If), so we disable
-        // that gesture too.
+        // Draggable like the merge, but not a step; insert-after lives on the merge.
         container.setStepRef(SYNTHETIC_BRANCH_PREFIX + containerPath);
         container.setCanSelect(false);
         container.setCanDelete(false);
@@ -520,18 +391,7 @@ public class WorkflowDiagramBuilder {
         return container;
     }
 
-
-    // -----------------------------------------------------------------------
-    // Branching: ForEach
-    // -----------------------------------------------------------------------
-
-    /**
-     * Renders a {@code ForEachData} step as a single container (carrying
-     * the step's name as {@code stepRef}); the loop body lives as children
-     * inside it. Both parallel and sequential iterations render the same
-     * way — the {@code parallel} flag is purely runtime semantics, no
-     * extra visual scaffolding around the container.
-     */
+    /** Parallel and sequential loops render the same: {@code parallel} is runtime semantics only. */
     private UiDiagramNode appendForEach(ForEachData step, UiDiagramNode prev, BuildContext ctx) {
         String name = ctx.reserveStepName(step.getName());
         step.setName(name);
@@ -552,23 +412,10 @@ public class WorkflowDiagramBuilder {
                     tail = appendStep(child, tail, ctx);
                 }
             });
-        // Container path = the ForEach's own stepRef. The editor uses this
-        // to insert into the right list — semantically equivalent to
-        // inserting "after the foreach itself" but the operation lands
-        // *inside* the body.
         loop.put("containerPath", "foreach:" + name);
         return loop;
     }
 
-    // -----------------------------------------------------------------------
-    // Containers: plain Block
-    // -----------------------------------------------------------------------
-
-    /**
-     * A {@link BlockData} container is rendered as a container holding its
-     * nested steps. Like ForEach, the block itself carries the {@code stepRef}
-     * (it's a real step, not a synthetic wrapper).
-     */
     private UiDiagramNode appendBlock(BlockData step, UiDiagramNode prev, BuildContext ctx) {
         String name = ctx.reserveStepName(step.getName());
         step.setName(name);
@@ -589,17 +436,7 @@ public class WorkflowDiagramBuilder {
         return block;
     }
 
-    // -----------------------------------------------------------------------
-    // Shape + label mapping
-    // -----------------------------------------------------------------------
-
-    /**
-     * Picks the {@link WorkflowShapes} decorator appropriate for the supplied
-     * step. Returning a {@code Consumer<UiDiagramNode>} (rather than a string)
-     * keeps the decoration atomic — shape + class + marker + border in one
-     * step — which matters because {@code BuildContext} doesn't know about
-     * the workflow domain at all.
-     */
+    /** A decorator rather than a string keeps the decoration atomic; {@code BuildContext} knows no workflow domain. */
     private Consumer<UiDiagramNode> shapeFor(StepData step) {
         if (step instanceof CallWorkflowData)    return WorkflowShapes::call;
         if (step instanceof IfData)              return WorkflowShapes::decision;
@@ -613,14 +450,7 @@ public class WorkflowDiagramBuilder {
         return WorkflowShapes::action;
     }
 
-    /**
-     * Header line + optional detail line. The first line is always
-     * {@code "<name> : <type>"} so the user reads the step's type at a
-     * glance without opening the side panel. Subsequent lines (rendered
-     * smaller and muted by the shape) carry type-specific detail —
-     * HTTP method + URL, called workflow, code language — but only when
-     * we actually have something useful to show.
-     */
+    /** {@code "<name> : <type>"}, plus a detail line when the type has one worth showing. */
     private String labelFor(StepData step, String name) {
         String header = name + " : " + step.getType();
         if (step instanceof HttpCallData http && http.getUrl() != null && !http.getUrl().isBlank()) {
@@ -640,10 +470,6 @@ public class WorkflowDiagramBuilder {
         return s.substring(0, max - 1) + "…";
     }
 
-    // -----------------------------------------------------------------------
-    // Misc
-    // -----------------------------------------------------------------------
-
     private String diagramIdFor(WorkflowData wf) {
         if (wf.getUid() != null && !wf.getUid().isBlank()) {
             return "wf-" + wf.getUid();
@@ -654,12 +480,6 @@ public class WorkflowDiagramBuilder {
         return "wf-diagram";
     }
 
-    /**
-     * Recursively collects all step names in the workflow into {@code out}.
-     * Walks into branches, loop bodies, and block contents — anywhere a
-     * nested {@code StepData} can live. Used by {@link #build} to pre-seed
-     * the auto-name counter so re-builds don't re-issue colliding names.
-     */
     private void collectStepNames(List<StepData> steps, List<String> out) {
         if (steps == null) return;
         for (StepData s : steps) {

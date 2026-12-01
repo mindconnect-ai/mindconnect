@@ -75,8 +75,6 @@ public final class VectorStoreDetailPage extends AdminPage {
     @Override
     public UiPage render() {
         UiStack page = UiStack.of("vs-detail").gap(16);
-        // The same header bar as every other detail screen: icon, the store's
-        // name as the title, its settings as a quiet meta line underneath.
         UiList header = UiList.of("vs-detail-head", name).icon("server");
         header.action(UiAction.secondary("back", "All vector stores").icon("back")
                 .onClick(UiTrigger.go(BASE)));
@@ -89,8 +87,6 @@ public final class VectorStoreDetailPage extends AdminPage {
             page.child(UiText.of("vs-ingest-result", message).withCssClass("task-card-body"));
         }
 
-        // Drag & drop straight into the store: the file is stored and pushed
-        // through the instance's ingestion workflow.
         if (instance.ingestionWorkflow() != null && !instance.ingestionWorkflow().isBlank()) {
             page.child(UiUpload
                     .of("vs-upload", "Upload & Ingest")

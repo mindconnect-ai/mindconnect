@@ -7,11 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The "API" section: the agent runtime's complete REST API, explorable via
- * the bundled springdoc Swagger UI ({@code /swagger-ui/index.html}, fed by
- * {@code /v3/api-docs}). Embedded full-height in a {@link UiIFrame} so it
- * lives inside the admin shell like every other section instead of being a
- * bare page the user has to know the URL of.
+ * The "API" section: the runtime's REST API in the bundled Swagger UI, embedded
+ * so it lives inside the admin shell instead of being a bare page.
  */
 @RestController
 @RequestMapping("/admin/api/api-explorer")

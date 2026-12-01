@@ -16,14 +16,10 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 
 /**
- * The parts of a runtime an application declares as beans, handed to the builder method of each:
- * a {@link Tool} and every {@link ToolMethod} of a bean as a registry tool
- * ({@link ManagementRuntimeBuilder#tool}), so that tool settings and permission rules apply to
- * them as to every tool of the installation; a {@link PermissionRule}; a {@link SkillDefinition}; and an
- * {@link AgentDefinition} as a sub-agent every session's agents may call by name
- * ({@link ManagementRuntimeBuilder#agent}) — code, like the configs of the properties, and so never
- * written to the agent store, where an edit in a screen would part it from its source. An application
- * without such beans gets the runtime it had.
+ * The parts of a runtime an application declares as beans ({@link Tool}, {@link ToolMethod},
+ * {@link PermissionRule}, {@link SkillDefinition}, {@link AgentDefinition}), handed to the builder.
+ * Tools become registry tools so tool settings and permission rules apply to them; agents are code
+ * and never written to the agent store, where an edit in a screen would part them from their source.
  */
 final class ApplicationPartReader {
 

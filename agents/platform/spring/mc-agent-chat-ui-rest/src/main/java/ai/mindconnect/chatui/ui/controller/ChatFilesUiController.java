@@ -26,15 +26,11 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.filestore.domain.FileId;
 
 /**
- * The chat UI's attach endpoint: same pipeline as the external
- * {@code POST /api/sessions/{id}/files} (via {@link SessionFileService}), but
- * the response is a {@link UiPatch} with a toast so the event bus can show
- * the outcome in place — the REST endpoint answers raw JSON instead.
+ * The chat UI's attach endpoints: the same {@link SessionFileService} pipeline
+ * as the REST API, answered with a {@link UiPatch} and a toast.
  *
- * <p>Every endpoint here refuses a session that is not the caller's with a
- * 404, like every other session-addressed chat endpoint — an upload into a
- * stranger's chat would put words into their model's mouth, and a file's
- * bytes are theirs.
+ * <p>A session that is not the caller's answers 404: an upload into a
+ * stranger's chat would put words into their model's mouth.
  */
 @RestController
 @RequestMapping("/chat/api/sessions/{sessionId}/chat-files")
@@ -42,17 +38,12 @@ public class ChatFilesUiController {
 
     private final FileStore fileStore;
     private final SessionFileService sessionFileService;
-    /** Whether this installation lets a user choose a chat's directories. */
     private final ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy;
     private final ai.mindconnect.agent.management.port.in.SessionManagement sessionManagement;
     private final ai.mindconnect.agent.management.port.in.AgentManagement agentManagement;
     private final SessionOwnership ownership;
-    /** Whether a turn is live right now — the composer is redrawn in that state. */
     private final ai.mindconnect.chatui.service.ActiveStreams activeStreams;
-    /** What the Tools picker offers — the redrawn composer's tool badge counts over it. */
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
-
-    /** For the model button's label: the model behind the agent's config. */
     private final org.springframework.beans.factory.ObjectProvider<
             ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs;
 
@@ -77,10 +68,9 @@ public class ChatFilesUiController {
     }
 
     /**
-     * The bytes of a file this chat holds — for the image a message bubble
-     * shows inline. Served only to the session's owner and only for a file the
-     * session references: one of its attachments, or a part of one of its
-     * messages; any other id is not found, whether or not the store has it.
+     * For the image a message bubble shows inline. Served only for a file the
+     * caller's session references; any other id is not found, whether or not
+     * the store has it.
      */
     @org.springframework.web.bind.annotation.GetMapping("/{fileId}/content")
     public org.springframework.http.ResponseEntity<org.springframework.core.io.InputStreamResource> content(
@@ -106,7 +96,7 @@ public class ChatFilesUiController {
                 .body(new org.springframework.core.io.InputStreamResource(fileStore.content(FileId.of(fileId))));
     }
 
-    /** Is this the caller's session, and does it hold this file — as an attachment, or as a part of one of its messages? */
+    /** As an attachment, or as a part of one of its messages. */
     private boolean referencedBySession(SessionId sessionId, OidcUser user, String fileId) {
         var session = ownership.owned(sessionId, user).orElse(null);
         if (session == null) return false;
@@ -126,7 +116,6 @@ public class ChatFilesUiController {
                           @AuthenticationPrincipal OidcUser user) throws IOException {
         SessionId sessionId = SessionId.of(sessionIdValue);
         requireOwned(sessionId, user);
-        // The caller owns the session (checked above), so the uploads are the session owner's files.
         UserId owner = UserId.of(SessionOwnership.userIdOf(user));
         UiPatch patch = UiPatch.of();
         for (MultipartFile file : files) {
@@ -144,12 +133,7 @@ public class ChatFilesUiController {
         return patch;
     }
 
-    /**
-     * Both attached-files panels, documents and images, refreshed from the
-     * session's record with the chunks each ingested file produced. Only one
-     * of them is on the page at a time — whichever dialog is open — and a
-     * REPLACE whose target is not there is skipped, so both always go out.
-     */
+    /** Both panels always go out: only one is on the page, and a REPLACE without a target is skipped. */
     private List<UiPatch.Operation> attachmentsPanels(SessionId sessionId) {
         var files = sessionFileService.attachments(sessionId);
         var chunks = sessionFileService.listAttachments(sessionId);
@@ -179,20 +163,13 @@ public class ChatFilesUiController {
         }
     }
 
-    /**
-     * The composer carries the number of attached files on its "+", so a file
-     * arriving or leaving has to redraw it — otherwise the count keeps saying
-     * what was true before the upload until the page is reloaded. The tool
-     * count rides along for the same reason: the menu behind the "+" shows
-     * both, and half a rebuilt composer would state one of them stale.
-     */
+    /** The composer carries the file count on its "+", so a file arriving or leaving redraws it. */
     private UiPatch.Operation attachmentCountRefresh(SessionId sessionId) {
         var session = sessionManagement.find(
                 sessionId).orElse(null);
         var agent = session == null ? null
                 : ai.mindconnect.chatui.ui.component.ChatAgent.effective(sessionManagement, agentManagement, session);
-        // Whichever state the composer is in stays: a file attached mid-turn
-        // must not swap the Stop button for a Send button.
+        // A file attached mid-turn must not swap Stop for Send.
         boolean streaming = activeStreams.findHandle(
                 SessionOwnership.channelOf(sessionId)).isPresent();
         var form = new ai.mindconnect.chatui.ui.component.ChatFormComponent(

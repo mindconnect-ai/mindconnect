@@ -15,8 +15,7 @@ import java.util.Set;
  * <p>A {@link TurnMessage.Type#TOOL_CALL} without a
  * {@link TurnMessage.Type#TOOL_RESULT} of the same {@code metadata.callId} is
  * open; a {@link TurnMessage.Type#TOOL_DISPATCHED} for it means it is already
- * running. Approval is not this reading's business: the gate sits in the
- * tool task, which simply takes longer when a human must answer first.
+ * running. A call that waits for approval reads as running.
  *
  * <p><b>Tool calls are read turn-locally.</b> Pass {@link #currentTurn(List)},
  * not the whole history: everything before the user message that opened the

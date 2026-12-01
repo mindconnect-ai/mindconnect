@@ -1,14 +1,10 @@
 package ai.mindconnect.plugin;
 
 /**
- * Where a contribution or a hook stands among the others of its kind: the lower number first. One
- * that does not implement this stands at {@link #DEFAULT}; of two at the same number the one
- * installed first stays first, so nothing moves where nobody states an order. A lambda cannot
- * implement it — {@link PluginRegistry#contribute(Class, Object, int)} and the hook methods that take
- * an {@code order} give it one. What "first" means is the contributed type's business and said
- * there: the first resolver that knows a name answers for it, the first hook runs outermost. Where
- * the type decides on its own, order changes nothing: of the permission rules that cover a tool the
- * strongest holds, whichever source it came from.
+ * Where a contribution or a hook stands among the others of its kind: the lower number first, ties
+ * in installation order, and {@link #DEFAULT} for one that does not implement this. A lambda gets
+ * its order from {@link PluginRegistry#contribute(Class, Object, int)} and the hook methods that
+ * take an {@code order}. What "first" means is the contributed type's business.
  *
  * <p>Services are not ordered: a later {@link PluginRegistry#provide provide} replaces an
  * earlier one.

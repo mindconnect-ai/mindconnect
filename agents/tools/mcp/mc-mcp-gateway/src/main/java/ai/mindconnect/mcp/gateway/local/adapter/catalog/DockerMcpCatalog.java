@@ -25,17 +25,10 @@ import java.util.Map;
 /**
  * Docker's catalog of container MCP servers, as one document.
  *
- * <p>Each entry carries the image, an icon, the source repository, the
- * secrets the server expects — and the tool names, which means a catalog
- * search can say what a server offers <em>without starting it</em>.
- *
- * <p>Two things to know about the source. It is the document Docker Desktop
- * itself fetches, not a documented API, so it can change shape or move
- * without notice — hence one parser, defensive throughout, and a failure
- * that costs the search results and nothing else. And it is Docker-shaped:
- * npm- and pypi-based servers are not in it, and neither are remote HTTP
- * ones. A second catalog against the official MCP registry would cover
- * those; the port is the same.
+ * <p>Entries carry the tool names, so a search says what a server offers
+ * without starting it. The source is the document Docker Desktop fetches, not
+ * a documented API, so the parser is defensive and a failure costs only the
+ * search results.
  */
 public final class DockerMcpCatalog implements McpCatalog {
 
@@ -107,11 +100,7 @@ public final class DockerMcpCatalog implements McpCatalog {
                 log.info("MCP catalog: {} entries from {}", parsed.size(), url);
                 return parsed;
             } catch (InterruptedException e) {
-                // The one failure the flag belongs to. It used to be set for
-                // every failure, so an unreachable catalog host left the
-                // request thread flagged, it went back into the pool that
-                // way, and some later, unrelated request died of an
-                // interruption that had nothing to do with it.
+                // Only an interrupt sets the flag; other failures must not leak it into the pooled thread.
                 Thread.currentThread().interrupt();
                 log.warn("MCP catalog {}: interrupted while fetching", url);
                 return cached;
@@ -124,7 +113,6 @@ public final class DockerMcpCatalog implements McpCatalog {
         }
     }
 
-    /** Package-private for the test: the parser is the part with rules in it. */
     static List<McpCatalogEntry> parse(String yaml, JsonMapperFactory json) throws java.io.IOException {
         JsonNode root = json.create(new YAMLFactory()).readTree(yaml);
         JsonNode registry = root.path("registry").isObject() ? root.get("registry") : root;

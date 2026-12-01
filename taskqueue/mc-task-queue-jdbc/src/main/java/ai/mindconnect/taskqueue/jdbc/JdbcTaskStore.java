@@ -84,8 +84,6 @@ public final class JdbcTaskStore implements TaskStore {
         }
     }
 
-    // ── TaskStore ───────────────────────────────────────────────────────────
-
     @Override
     public void save(TaskRecord record) {
         String upsert = saveSql();
@@ -291,7 +289,7 @@ public final class JdbcTaskStore implements TaskStore {
         });
     }
 
-    /** Internal since {@code finish}: waking is part of turning terminal. */
+    /** Waking is part of turning terminal. */
     private List<TaskRecord> wake(Connection c, String terminalTaskId) throws SQLException {
         {
             List<TaskRecord> waiting = selectMany(c,
@@ -512,8 +510,6 @@ public final class JdbcTaskStore implements TaskStore {
             }
         });
     }
-
-    // ── plumbing ────────────────────────────────────────────────────────────
 
     private Optional<TaskRecord> lockRow(Connection c, String id) throws SQLException {
         return selectOne(c, "SELECT " + COLUMNS + " FROM mc_task WHERE id = ? FOR UPDATE",

@@ -68,7 +68,6 @@ public class OAuthCallbackController {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    /** Away: build the authorization URL, remember the attempt, send the browser. */
     @GetMapping("/admin/oauth/authorize/{provider}")
     public ResponseEntity<Void> authorize(@PathVariable("provider") String provider, HttpServletRequest request) {
         OAuthConnections service = oauth.getIfAvailable();
@@ -88,11 +87,7 @@ public class OAuthCallbackController {
         }
     }
 
-    /**
-     * Back: the provider's answer. Every way this can go wrong ends on the
-     * profile with a sentence, because a blank error page in the middle of a
-     * consent flow tells nobody anything.
-     */
+    /** Every way this can go wrong ends on the profile with a sentence, not a blank error page. */
     @GetMapping(CALLBACK)
     public ResponseEntity<Void> callback(@AuthenticationPrincipal OidcUser user,
                                          @RequestParam(value = "code", required = false) String code,
@@ -133,11 +128,9 @@ public class OAuthCallbackController {
     }
 
     /**
-     * What the new connection is called until the test has named it: the
-     * card's name. Asking the provider who the account belongs to is a
-     * different call per vendor, and that is what the source's connection
-     * test does — see {@link ToolConnections#arrived}. Renaming is safe: the
-     * key is fixed when it is created.
+     * What the new connection is called until its test has named it; asking the
+     * provider who the account belongs to is a different call per vendor.
+     * Renaming is safe: the key is fixed when it is created.
      */
     private String label(PendingAuthorization pending) {
         return connections.spec(pending.connectionProvider())
@@ -156,7 +149,6 @@ public class OAuthCallbackController {
         return ServletUriComponentsBuilder.fromCurrentContextPath().path(CALLBACK).toUriString();
     }
 
-    /** Back to the Connections tab, with something to read. */
     private static ResponseEntity<Void> back(String message) {
         String query = "?connected=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(PROFILE + query)).build();

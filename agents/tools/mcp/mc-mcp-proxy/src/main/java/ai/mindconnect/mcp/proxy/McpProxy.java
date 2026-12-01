@@ -7,47 +7,21 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Thin facade over the official MCP Java SDK.
- *
- * <p>Scope:
- * <ul>
- *   <li>Two transports, chosen by the {@link McpEndpoint} handed in:
- *       {@code stdio} for a container or process this JVM starts,
- *       streamable HTTP for a server somebody else runs.</li>
- *   <li>One-shot semantics for {@link #listTools} and {@link #callTool}:
- *       connect, initialize, single call, tear down. {@link #connect} and
- *       the {@code McpSessionRegistry} on top of it are for sequences.</li>
- *   <li>The caller brings finished values — env entries, headers, tokens.
- *       The proxy resolves nothing and has no credentials dependency.</li>
- * </ul>
- *
- * <p>This layer is deliberately thin so that an eventual major bump of the
- * SDK hits only here — callers see only {@link McpProxy},
- * {@link McpTool}, {@link McpResult}.
+ * Thin facade over the official MCP Java SDK, so a major SDK bump hits only
+ * here: callers see {@link McpProxy}, {@link McpTool} and {@link McpResult}.
+ * The caller brings finished values; the proxy resolves no credentials.
  */
 public interface McpProxy {
 
-    /**
-     * Connect to the server described by {@code endpoint}, run
-     * {@code tools/list}, tear down. One-shot.
-     */
+    /** One-shot: connect, {@code tools/list}, tear down. */
     List<McpTool> listTools(McpEndpoint endpoint);
 
-    /**
-     * Connect, call {@code tools/call} with {@code toolName + args}, return
-     * the result, tear down. One-shot.
-     */
+    /** One-shot: connect, {@code tools/call}, tear down. */
     McpResult callTool(McpEndpoint endpoint, String toolName, Map<String, Object> args);
 
     /**
-     * Connect and return a persistent {@link McpConnection} the caller can
-     * use for multiple subsequent calls. Caller owns the lifecycle
-     * (try-with-resources or explicit {@link McpConnection#close()}).
-     *
-     * <p>Use this when several tool calls in a row go to the same server: it
-     * avoids a container start per call over stdio, and a handshake per call
-     * over HTTP. For one-off calls prefer
-     * {@link #callTool(McpEndpoint, String, Map)}.
+     * A persistent connection for several calls to one server, saving a start
+     * or handshake per call; the caller closes it.
      */
     McpConnection connect(McpEndpoint endpoint);
 }

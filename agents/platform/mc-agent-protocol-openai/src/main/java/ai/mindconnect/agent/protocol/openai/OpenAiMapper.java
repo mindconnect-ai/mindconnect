@@ -35,8 +35,6 @@ final class OpenAiMapper {
         this.json = json.create();
     }
 
-    // ── protocol → OpenAI ───────────────────────────────────────────────────
-
     static Map<String, Object> functionToolJson(ToolDefinition tool) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("type", "function");
@@ -100,8 +98,6 @@ final class OpenAiMapper {
             default -> mediaType.replace("audio/", "");
         };
     }
-
-    // ── OpenAI → protocol ───────────────────────────────────────────────────
 
     /**
      * Maps a response. {@code functionToolNames} are the names of the
@@ -188,8 +184,6 @@ final class OpenAiMapper {
         };
     }
 
-    // ── helpers ─────────────────────────────────────────────────────────────
-
     private ConversationItemRecord entry(JsonNode n) {
         JsonNode itemNode = n.path("item");
         return new ConversationItemRecord(itemNode.path("id").asText("item"),
@@ -210,7 +204,7 @@ final class OpenAiMapper {
             switch (part.path("type").asText()) {
                 case "output_text", "input_text" -> parts.add(new ContentPart.Text(part.path("text").asText()));
                 case "refusal" -> parts.add(new ContentPart.Text(part.path("refusal").asText()));
-                default -> { }   // annotations, images etc. — not mapped in v1
+                default -> { }   // annotations, images etc. — not mapped
             }
         }
         return List.copyOf(parts);

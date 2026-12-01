@@ -233,16 +233,9 @@ public class McpGatewayUiController {
         }
 
         /**
-         * The prefix, and where it comes from. On an existing registration it
-         * is fixed (concept 23 §5): it is the head of every tool name this
-         * server contributes, agents have bound those names, and renaming it
-         * silently orphans their bindings and the operator's tool settings
-         * alike. The form therefore shows it read-only — and a read-only
-         * field is not submitted, so the stored value is the answer.
-         *
-         * <p>Non-throwing on purpose: this is also called while re-rendering
-         * a form that already failed. {@link #toRegistration()} is where a
-         * submitted change is refused.
+         * The stored prefix for an existing server (fixed: agents bind its tool
+         * names, and a read-only field is not submitted), else the submitted one.
+         * Never throws, since it also runs while re-rendering a failed form.
          */
         private String prefix() {
             return stored().map(McpServerRegistration::toolNamePrefix)
@@ -264,10 +257,8 @@ public class McpGatewayUiController {
             if (id.isBlank()) {
                 throw new IllegalArgumentException("Id is required.");
             }
-            // A caller that reaches past the form — the API, a script — could
-            // still send a different prefix. Refused rather than ignored: a
-            // field that is silently dropped is worse than one that is
-            // missing, and this one would take agent bindings with it.
+            // A caller past the form could still send a different prefix: refused
+            // rather than silently dropped, since it would take agent bindings with it.
             String submittedPrefix = str("toolNamePrefix");
             String storedPrefix = stored().map(McpServerRegistration::toolNamePrefix).orElse(null);
             if (storedPrefix != null && !submittedPrefix.isBlank()

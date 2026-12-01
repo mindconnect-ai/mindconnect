@@ -9,16 +9,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Outbound port for persisting and retrieving LLM call traces — verbatim
- * provider wire bodies captured per chat turn for debugging.
- *
- * <p>Conceptually a write-mostly log: the agent runtime appends one trace
- * per provider roundtrip, the admin UI reads them back. Adapters may
- * enforce a per-session retention policy (drop oldest beyond N) so the
- * directory doesn't grow unboundedly on busy sessions.
- *
- * <p>A trace has its own {@link TraceId}; the things it is looked up by —
- * turn, session — bring the tenant with them.
+ * Stores LLM call traces, the verbatim provider wire bodies of each turn, for debugging.
+ * Adapters may cap traces per session. The things a trace is looked up by, turn and session,
+ * bring the tenant with them.
  */
 public interface LlmCallTraceRepository {
 
@@ -41,10 +34,8 @@ public interface LlmCallTraceRepository {
     }
 
     /**
-     * Every trace whose context's {@code parentTurnId} chain leads back to
-     * {@code root} — i.e. all sub-agent (and sub-sub-agent…) roundtrips
-     * spawned, directly or transitively, by that top-level turn. Oldest first by {@code startedAt}. The root turn's own
-     * traces are <em>not</em> included; use {@link #findByTurn} for those.
+     * Every trace whose {@code parentTurnId} chain leads back to {@code root}, oldest first;
+     * the root turn's own traces are not included.
      */
     List<LlmCallTrace> findDescendants(String root);
 

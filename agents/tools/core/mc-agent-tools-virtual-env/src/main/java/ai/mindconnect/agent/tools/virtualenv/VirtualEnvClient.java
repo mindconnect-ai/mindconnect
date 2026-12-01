@@ -62,8 +62,6 @@ public class VirtualEnvClient {
         return baseUrl;
     }
 
-    // ---- workspace files ------------------------------------------------------------------------
-
     public Optional<Entry> stat(WorkspaceKey key, String path) throws IOException {
         try {
             return Optional.of(json.readValue(send(key, "GET", workspace(key, "stat", path), null, null), Entry.class));
@@ -99,8 +97,6 @@ public class VirtualEnvClient {
         send(key, "DELETE", workspace(key, "files", path), null, null);
     }
 
-    // ---- environments ---------------------------------------------------------------------------
-
     public Environment acquire(WorkspaceKey key) throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("template", key.template());
@@ -125,8 +121,6 @@ public class VirtualEnvClient {
                 json.writeValueAsBytes(body), "application/json", Duration.ofSeconds(timeoutSeconds + 60)),
                 ExecResult.class);
     }
-
-    // ---- plumbing -------------------------------------------------------------------------------
 
     private static String workspace(WorkspaceKey key, String operation, String path) {
         return "/v1/workspaces/" + encode(key.template()) + "/" + encode(key.sessionKey()) + "/" + operation

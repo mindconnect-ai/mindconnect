@@ -19,8 +19,8 @@ import java.util.Optional;
  * after a global nearest-neighbour search would lose hits whenever the
  * selection is a small part of the index.
  *
- * <p>Like every persistence adapter, an implementation is bound to one
- * namespace; nothing on this interface carries one.
+ * <p>An implementation works in the namespace of the current call; nothing on
+ * this interface carries one.
  */
 public interface EmbeddingIndex {
 
@@ -91,9 +91,8 @@ public interface EmbeddingIndex {
      * Declares a metadata key of one entity type that searches may compare by
      * range or list. Idempotent; declaring a key again with another kind is
      * refused. Values written under the key from now on must fit its kind; the
-     * Postgres index also keeps a database index on it. Modules declare their
-     * fields once at startup — mail its {@code received_at}, todos their
-     * {@code due}. A declaration is not bound to a namespace: in Postgres it
+     * Postgres index also keeps a database index on it. A declaration is not
+     * bound to a namespace: in Postgres it
      * holds for the whole table, as the database index on it does.
      */
     void declareField(MetadataField field);

@@ -11,26 +11,14 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * {@link JsonMapper} implementation backed by Jackson's {@link ObjectMapper}.
- *
- * <p>Use {@link WorkflowObjectMapperFactory#create(ai.mindconnect.jackson.JsonMapperFactory)} to obtain a correctly
- * configured mapper (with {@code StepData} polymorphism set up via mixins),
- * then pass it to this class.
- *
- * <p>Example:
- * <pre>{@code
- * ObjectMapper mapper = WorkflowObjectMapperFactory.create(json);
- * JacksonJsonMapper jsonMapper = new JacksonJsonMapper(mapper);
- * }</pre>
+ * {@link JsonMapper} backed by Jackson; pass it a mapper from
+ * {@link WorkflowObjectMapperFactory#create(ai.mindconnect.jackson.JsonMapperFactory)}
+ * so step polymorphism is set up.
  */
 @RequiredArgsConstructor
 public class JacksonJsonMapper implements JsonMapper {
 
     private final ObjectMapper mapper;
-
-    // -----------------------------------------------------------------------
-    // JsonMapper contract
-    // -----------------------------------------------------------------------
 
     @Override
     @SneakyThrows
@@ -50,10 +38,6 @@ public class JacksonJsonMapper implements JsonMapper {
         return mapper.readValue(json,
                 mapper.getTypeFactory().constructCollectionType(List.class, itemType));
     }
-
-    // -----------------------------------------------------------------------
-    // Extended convenience methods (Jackson-specific)
-    // -----------------------------------------------------------------------
 
     @SneakyThrows
     public <T> T parse(InputStream is, Class<T> type) {

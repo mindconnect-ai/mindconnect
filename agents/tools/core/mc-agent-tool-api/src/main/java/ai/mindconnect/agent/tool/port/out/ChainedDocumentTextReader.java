@@ -8,9 +8,8 @@ import java.util.Optional;
 /**
  * Several readers as one: content goes to the first that {@linkplain DocumentTextReader#canRead
  * reads} its type. A tool puts the reader of its environment and the ones the
- * {@link java.util.ServiceLoader} finds first and its own fallback last — {@code web_read} its
- * HTML reader, {@code vector_ingest_file} plain text — so a reader serves exactly the types it
- * claims; the Tika reader of {@code mc-agent-tools-document} claims only documents.
+ * {@link java.util.ServiceLoader} finds first and its own fallback last, so a reader serves
+ * exactly the types it claims.
  */
 final class ChainedDocumentTextReader implements DocumentTextReader {
 

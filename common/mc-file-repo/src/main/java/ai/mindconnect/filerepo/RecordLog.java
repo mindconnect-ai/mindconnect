@@ -91,8 +91,6 @@ public class RecordLog<P, R> {
         return repo.get().resolve(dir.apply(parent));
     }
 
-    // ── reading ─────────────────────────────────────────────────────────────
-
     /** Up to {@code limit} records in key order, skipping the first {@code offset}. */
     public List<R> page(P parent, long offset, int limit) {
         if (offset < 0 || limit < 0) {
@@ -120,8 +118,6 @@ public class RecordLog<P, R> {
     public int count(P parent) {
         return state(dirOf(parent)).entries().size();
     }
-
-    // ── writing ─────────────────────────────────────────────────────────────
 
     /**
      * Stores the record {@code create} builds for the next key — one above the
@@ -241,8 +237,6 @@ public class RecordLog<P, R> {
         });
     }
 
-    // ── index and files ─────────────────────────────────────────────────────
-
     /**
      * The index for reading. Loaded under the directory's lock the first time —
      * unless this thread is inside a write already, where taking a second lock is
@@ -346,8 +340,6 @@ public class RecordLog<P, R> {
             throw new FileRepoException("Cannot write records in " + d, e);
         }
     }
-
-    // ── builder ─────────────────────────────────────────────────────────────
 
     public static class Builder<P, R> {
 

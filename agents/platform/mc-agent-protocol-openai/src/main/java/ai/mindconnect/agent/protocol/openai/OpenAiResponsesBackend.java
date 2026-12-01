@@ -52,7 +52,7 @@ import java.util.function.Consumer;
  * declares a {@code get} of its own. Convenience delegates for the common
  * calls are provided.
  *
- * <p>Limitations (v1): {@code subscribe} needs a {@code background} response
+ * <p>Limitations: {@code subscribe} needs a {@code background} response
  * (OpenAI only re-streams those); sub-agent fields stay empty; approval items
  * are not supported as input. Ids are OpenAI's own ({@code resp_…},
  * {@code conv_…}) — the protocol's String ids carry them verbatim.
@@ -79,7 +79,7 @@ public final class OpenAiResponsesBackend {
     private final Map<String, ResponseMeta> responseMeta = new ConcurrentHashMap<>();
     private final Map<String, Response> logicalSnapshots = new ConcurrentHashMap<>();
 
-    /** Name of the injected delegation tool (agent-as-tool, concept 8 option a). */
+    /** Name of the injected delegation tool (agent-as-tool). */
     private static final String RUN_AGENT = "run_agent";
     private static final int MAX_DELEGATION_ROUNDS = 8;
     private static final int MAX_DEPTH = 3;
@@ -99,8 +99,6 @@ public final class OpenAiResponsesBackend {
         return this;
     }
 
-    // ── The three protocol surfaces, by composition ─────────────────────────
-
     public Sessions sessions() { return sessionsApi; }
 
     public AgentResponses responses() { return responsesApi; }
@@ -108,8 +106,6 @@ public final class OpenAiResponsesBackend {
     public Conversations conversations() { return conversationsApi; }
 
     public Files files() { return filesApi; }
-
-    // Convenience delegates for the common calls:
 
     public Session openSessionForAgent(String agentName) { return sessionsApi.open(agentName); }
 
@@ -223,8 +219,6 @@ public final class OpenAiResponsesBackend {
     }
 
     };
-
-    // ── Delegation engine (agent-as-tool) ───────────────────────────────────
 
     /**
      * Runs one LOGICAL response: possibly several OpenAI responses on the
@@ -394,8 +388,6 @@ public final class OpenAiResponsesBackend {
                     n.path("filename").asText(), null, n.path("bytes").asLong(0)));
         }
     };
-
-    // ── helpers ─────────────────────────────────────────────────────────────
 
     private Session bind(String conversationId, PseudoAgent agent) {
         Session session = new Session("sess_" + UUID.randomUUID(),

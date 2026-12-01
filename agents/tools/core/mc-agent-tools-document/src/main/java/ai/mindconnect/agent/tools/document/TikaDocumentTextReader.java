@@ -17,14 +17,9 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Documents read with Tika — PDF, Word, Excel, PowerPoint, OpenDocument, RTF and whatever else
- * its standard parsers know. Registered for the {@link java.util.ServiceLoader}, so
- * {@code web_read} reads documents wherever this module is on the classpath. It claims documents
- * only: never {@code text/*} or XHTML, which the web module's HTML reader reads — except
- * {@code text/rtf}, which is a document — and also content of no or an unspecific type
- * ({@code application/octet-stream}), which Tika tells from the bytes. The URL's file name and
- * the content type help Tika tell the format; a body Tika cannot make sense of is an empty
- * answer, not an error.
+ * Documents read with Tika for {@code web_read}, registered for the {@link java.util.ServiceLoader}.
+ * It claims non-text types and untyped content only (plus {@code text/rtf}), leaving HTML and
+ * text to the web module; a body Tika cannot make sense of is an empty answer, not an error.
  */
 public final class TikaDocumentTextReader implements DocumentTextReader {
 

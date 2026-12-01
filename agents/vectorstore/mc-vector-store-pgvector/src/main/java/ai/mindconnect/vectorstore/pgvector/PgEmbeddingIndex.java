@@ -328,8 +328,6 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
         return fields.all();
     }
 
-    // ── query → SQL ────────────────────────────────────────────────────────
-
     /** The candidate selection; null when nothing can pass (an empty ref list). */
     private Where where(EmbeddingQuery query) {
         if (query.refs() != null && query.refs().isEmpty()) {
@@ -443,8 +441,6 @@ public final class PgEmbeddingIndex implements EmbeddingIndex {
             return String.join(" AND ", conditions);
         }
     }
-
-    // ── plumbing ───────────────────────────────────────────────────────────
 
     private static EmbeddingHit hit(Row row) throws SQLException {
         // Vectors are not read back — the searcher needs text and provenance.

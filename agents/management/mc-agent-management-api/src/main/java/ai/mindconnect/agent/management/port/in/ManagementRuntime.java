@@ -10,8 +10,7 @@ import ai.mindconnect.user.port.in.UserToolService;
 
 /**
  * Sessions with their turns, and the agents, sessions, users and namespaces an installation keeps, as
- * one piece a program holds. {@code ManagementRuntimeBuilder} of {@code mc-agent-management-builder}
- * puts one together in the process.
+ * one piece a program holds.
  *
  * <p>Sessions are opened and worked in through {@link #sessionRuntime()}; they are listed, renamed
  * and deleted through {@link #sessionManagement()}, which sees the same sessions.

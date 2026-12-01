@@ -20,11 +20,6 @@ public final class WebSearchToolFactory implements ToolFactory {
     public static final Setting<String> API_KEY = Setting.text("tools.tavily-api-key",
             "the Tavily API key web_search searches with").defaultsTo("").asSecret();
 
-    /**
-     * Module-owned client with bounded timeouts (see
-     * {@link WebToolsHttpClient}) — same reasoning as in
-     * {@link WebReadToolFactory}.
-     */
     private final OkHttpClient httpClient = WebToolsHttpClient.get();
     private String apiKey;
     private JsonMapperFactory json;

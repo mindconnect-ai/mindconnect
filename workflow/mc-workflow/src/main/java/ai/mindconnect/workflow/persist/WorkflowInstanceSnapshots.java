@@ -25,13 +25,9 @@ import java.util.Optional;
  * Turns a halted {@link WorkflowInstance} into a {@link WorkflowInstanceSnapshot}
  * and back.
  *
- * <p><b>Snapshot, not serialisation.</b> A live instance is three things tangled
- * together: the definition it is running, the runtime collaborators it borrowed
- * (script engines, expression resolvers, event listeners, an output writer), and
- * the progress it actually made. Only the last of those is worth keeping, and the
- * middle one cannot go on disk at all. So this captures the progress explicitly
- * and rebuilds the rest — {@link #restore} takes a fresh {@link WorkflowContext}
- * and hands back an instance the executor can simply continue.
+ * <p>Only the progress is captured: the runtime collaborators (script engines,
+ * resolvers, listeners) cannot go on disk, so {@link #restore} takes a fresh
+ * {@link WorkflowContext} and rebuilds the rest from the definition.
  */
 public final class WorkflowInstanceSnapshots {
 
@@ -44,13 +40,7 @@ public final class WorkflowInstanceSnapshots {
 
     private WorkflowInstanceSnapshots() {}
 
-    // -----------------------------------------------------------------------
-    // Capture
-    // -----------------------------------------------------------------------
-
     /**
-     * Captures the resume point of a halted instance.
-     *
      * @param suspendedAt epoch millis, supplied by the caller
      */
     public static WorkflowInstanceSnapshot capture(WorkflowInstance instance, long suspendedAt) {
@@ -143,21 +133,11 @@ public final class WorkflowInstanceSnapshots {
         return -1;
     }
 
-    // -----------------------------------------------------------------------
-    // Reading a snapshot without restoring it
-    // -----------------------------------------------------------------------
-
     /**
-     * The halt step this instance is waiting at.
-     *
-     * <p>Lets a caller ask a suspended instance what it is waiting <em>for</em>
-     * — {@code HaltData#getResumeParams()} — and
-     * collect it, without having to rebuild the instance first. That is the whole
-     * difference between "this run is paused" and "this run is paused, waiting
-     * for a user message".
-     *
-     * <p>Empty if the snapshot's deepest frame was not sitting on a halt, which
-     * would mean the definition no longer matches it.
+     * The halt step this instance is waiting at, read without rebuilding the
+     * instance, so a caller can ask what a suspended run waits <em>for</em>.
+     * Empty if the deepest frame was not on a halt, which means the definition
+     * no longer matches the snapshot.
      */
     public static Optional<HaltData> pendingHalt(WorkflowData definition,
                                                  WorkflowInstanceSnapshot snapshot) {
@@ -193,13 +173,7 @@ public final class WorkflowInstanceSnapshots {
         return container instanceof StepContainerData c ? c.getSteps() : null;
     }
 
-    // -----------------------------------------------------------------------
-    // Restore
-    // -----------------------------------------------------------------------
-
     /**
-     * Rebuilds a suspended instance so the executor can continue it.
-     *
      * @param definition the workflow as it stands <em>now</em> — checked against
      *                   the snapshot's fingerprint before anything is rebuilt
      * @param context    a fresh context; the old one's script engines and
@@ -225,7 +199,6 @@ public final class WorkflowInstanceSnapshots {
         return instance;
     }
 
-    /** Puts one frame's progress back onto a freshly built instance. */
     private static void applyFrame(StepInstance<?> instance, FrameSnapshot frame) {
         VariableScope scope = instance.getVariableScope();
         frame.getVariables().forEach((name, value) -> scope.assignValue(name, value, null));
@@ -267,11 +240,9 @@ public final class WorkflowInstanceSnapshots {
                 return child;
             }
             case FOREACH_ITERATION -> {
-                // The loop mints a fresh block per iteration, so the block that
-                // was interrupted does not exist in the definition — the loop
-                // rebuilds it exactly as it built the first time round. The item
-                // is not needed: the iteration's own variables (item, index) are
-                // in the frame and go back in with applyFrame.
+                // The interrupted block was minted per iteration and is not in the
+                // definition; the item is not needed because the iteration's
+                // variables come back with applyFrame.
                 ForEachStep loop = (ForEachStep) parent;
                 return loop.rebuildIterationBlock(frame.getIndex(), null);
             }

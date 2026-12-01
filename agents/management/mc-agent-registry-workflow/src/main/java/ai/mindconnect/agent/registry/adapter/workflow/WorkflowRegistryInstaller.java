@@ -27,10 +27,7 @@ import java.util.Optional;
  * lookup, without a restart.
  *
  * <p>A module of its own, so that neither the registry's installers drag in the
- * workflow engine nor the workflow tools know the registry: a host with both
- * wires this one in, and an installation without a workflow engine has no
- * installer for the kind, which its registry screen says on the entry instead
- * of failing at import time.
+ * workflow engine nor the workflow tools know the registry.
  *
  * <p>A workflow is addressed by its id, which is its file name — there is no
  * separate name field to fall back on — so the entry's name becomes the id,

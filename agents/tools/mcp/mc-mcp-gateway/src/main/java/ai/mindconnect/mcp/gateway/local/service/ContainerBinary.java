@@ -13,12 +13,8 @@ import java.util.concurrent.TimeUnit;
  * blank) probes podman first — daemonless and rootless — then docker; any
  * other value is taken as a binary name or path.
  *
- * <p>Same rule and the same reasoning as {@code ContainerCli.detect} in
- * {@code mc-agent-tools-code}, minus everything that module needs on top
- * (exec, logs, capture). The duplication is deliberate: a gateway must not
- * depend on a tool module. If a third caller turns up, the detection is
- * worth its own home in common — until then two dozen lines are cheaper
- * than the wrong dependency.
+ * <p>A deliberate copy of {@code ContainerCli.detect}: a gateway must not
+ * depend on a tool module.
  */
 public final class ContainerBinary {
 

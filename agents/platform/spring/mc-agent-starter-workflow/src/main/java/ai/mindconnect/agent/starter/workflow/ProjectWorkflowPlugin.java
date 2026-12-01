@@ -30,17 +30,12 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * {@code run_workflow} for a session whose project keeps workflows in {@code .mindconnect/workflows/},
- * the way a file attached to a chat brings the tool that shows it: offered without the agent naming
- * it, and only while the project has a workflow. The project decides — a {@code run_workflow} the
- * agent names is this one too.
+ * {@code run_workflow} for a session whose project keeps workflows in {@code .mindconnect/workflows/}:
+ * offered without the agent naming it, and only while the project has a workflow.
  *
- * <p>The tool is made by the tool registry from a binding that carries what the agent itself may
- * use: each of its tools with its own binding (pins, alias, container settings) and the agents it may
- * call. A step reaches nothing else. A step has nobody to ask, so a tool that would ask for an
- * approval when the agent calls it — by its binding, by a permission rule, or because it changes
- * things and no rule allows it — is handed on as one that asks, and the step refuses it; a tool a
- * rule denies is not handed on at all.
+ * <p>A step reaches only what the agent itself may use. A step has nobody to ask, so a tool that
+ * would ask for an approval is handed on as one that asks, and the step refuses it; a tool a rule
+ * denies is not handed on at all.
  */
 public final class ProjectWorkflowPlugin implements Plugin {
 

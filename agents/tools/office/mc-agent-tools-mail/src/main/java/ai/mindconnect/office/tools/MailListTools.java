@@ -38,12 +38,9 @@ import static ai.mindconnect.office.tools.OfficeTool.strings;
  * {@code mail_list_remove}), puts a list on the screen
  * ({@code mail_list_show}) and asks what is on it ({@code mail_view_current}).
  *
- * <p>The gathering is the point. Finding two hundred advertising mails takes
- * a dozen pages, and by the last one the ids from the first are no longer
- * in the model's memory — so a tool that took the whole list as an argument
- * showed the last page and called it the answer. Here every page is put
- * aside as it is found, into an {@link AgentView} that belongs to the chat
- * and outlives it, and showing it needs no ids at all.
+ * <p>Finding two hundred mails takes a dozen pages, and by the last one the
+ * ids from the first are out of the model's memory; so every page is put aside
+ * as found, into an {@link AgentView} owned by the chat.
  *
  * <p>What is on the screen is server state ({@link CurrentView} and the
  * view's own {@link ai.mindconnect.mail.view.ViewState}), so the agent reads
@@ -90,8 +87,6 @@ final class MailListTools {
         });
     }
 
-    // ── the chat's own list ─────────────────────────────────────────────────
-
     /** The list this chat gathers into — found by the chat's id among the saved ones, or made now. */
     private AgentView listOf(UserId user, String sessionId) {
         if (sessionId != null) {
@@ -131,9 +126,7 @@ final class MailListTools {
                     String title = str(args, "title");
                     if (title != null) now = now.titled(title);
                     views.save(now);
-                    // Shown at once: a list that exists only after a second
-                    // call is a list the person does not see when the model
-                    // forgets the second call — and it did, often.
+                    // Shown at once: a model often forgets a second call to show it.
                     current.current(user, now.id());
                     String head = now.size() + " in the list on the user's screen now";
                     if (wasFull || now.full()) {
@@ -218,8 +211,6 @@ final class MailListTools {
                 });
     }
 
-    // ── what is on the screen ───────────────────────────────────────────────
-
     private Tool whatIsOnTheScreen(UserId user) {
         return new OfficeTool(CURRENT,
                 "What the user is looking at right now: which list, its search, which page, and which rows "
@@ -258,8 +249,6 @@ final class MailListTools {
                     return out.toString();
                 });
     }
-
-    // ── arguments ───────────────────────────────────────────────────────────
 
     /** The messages named, as references — the account and folder filled in where the agent left them out. */
     private List<MailMessage.Ref> refs(Map<String, Object> args, UserId user, Accounts<ConnectedMailbox> accounts) {

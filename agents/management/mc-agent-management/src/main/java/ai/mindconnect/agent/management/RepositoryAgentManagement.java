@@ -87,7 +87,7 @@ public final class RepositoryAgentManagement implements AgentManagement {
         agentRepository.delete(id);
     }
 
-    /** What agents written before 1.0 carry in their definition: the whole agent once more, in its earlier form. */
+    /** The earlier form of the whole agent, dropped on write. */
     private static final String EARLIER_COPY = "earlier.definition";
 
     /** The definition saying whose it is: the tools it binds read there which agent calls them. */

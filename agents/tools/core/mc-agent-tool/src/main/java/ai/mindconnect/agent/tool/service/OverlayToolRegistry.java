@@ -23,28 +23,12 @@ import java.util.TreeSet;
  * A {@link ToolRegistry} with the operator's decisions laid over it: tools
  * switched off disappear, tools with a new description carry it.
  *
- * <p>A decorator rather than a change to {@link SpiToolRegistry}, because
- * what the classpath and the registrations offer is one question and what an
- * operator wants of it is another. The inner registry stays the answer to
- * the first; this one answers the second.
+ * <p>Per field: an agent's own description wins over the operator's, because
+ * whoever builds the agent knows how the tool is used there; the operator's
+ * parameter descriptions apply either way; and the operator's switch always
+ * wins, or an agent definition could bring back a tool switched off.
  *
- * <h2>Who wins</h2>
- * Per field:
- * <ul>
- *   <li><b>description</b> — an agent's own description wins over the
- *       operator's, because whoever builds the agent knows how the tool is
- *       used there. Only when the agent says nothing does the overlay's
- *       apply.</li>
- *   <li><b>parameter descriptions</b> — the operator's apply either way; an
- *       agent's tool description settles the tool's text, not what a
- *       parameter means.</li>
- *   <li><b>enabled</b> — the operator wins, always. Otherwise an agent
- *       definition would bring back a tool that was deliberately switched
- *       off, and the switch would be a suggestion.</li>
- * </ul>
- *
- * <h2>Cost</h2>
- * The tool names are asked for on every lookup, so the overlay is read from
+ * <p>The tool names are asked for on every lookup, so the overlay is read from
  * memory and refreshed only when the repository's version moved.
  */
 public final class OverlayToolRegistry implements ToolRegistry {

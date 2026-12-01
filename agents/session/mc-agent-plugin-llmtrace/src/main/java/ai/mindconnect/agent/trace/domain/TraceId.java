@@ -2,9 +2,7 @@ package ai.mindconnect.agent.trace.domain;
 
 import ai.mindconnect.agent.EntityId;
 
-/**
- * Identifies one recorded LLM call. See {@link EntityId}.
- */
+/** Identifies one recorded LLM call. */
 public record TraceId(String value) implements EntityId {
 
     public TraceId {
@@ -14,7 +12,6 @@ public record TraceId(String value) implements EntityId {
         return new TraceId(value);
     }
 
-    /** A fresh, unique id. */
     public static TraceId random() {
         return new TraceId(EntityId.randomValue());
     }

@@ -33,11 +33,9 @@ import java.util.function.Supplier;
  * Dismissing keeps the entry but takes it off the list; see
  * {@link ai.mindconnect.user.domain.Notification}.
  *
- * <p>The service is looked up per request, not made a condition of this
- * class: the controller is found by component scanning, which runs before the
- * auto-configuration that defines {@link NotificationService}, so a
- * {@code @ConditionalOnBean} here never matched and the bell answered 404.
- * Without the service the panel still answers 404, as it always meant to.
+ * <p>The service is looked up per request: this controller is component-scanned
+ * before the auto-configuration that defines {@link NotificationService}.
+ * Without it the panel answers 404.
  */
 @RestController
 @RequestMapping(NotificationsComponent.API)
@@ -70,7 +68,6 @@ public class NotificationUiController {
         return service;
     }
 
-    /** Opens the panel with the list as it is, and marks it read. */
     @GetMapping
     public UiPatch open(@AuthenticationPrincipal OidcUser user) {
         UserId id = userId(user);
@@ -90,7 +87,6 @@ public class NotificationUiController {
         return UiPatch.of().patch(UiPatch.Operation.remove(NotificationsComponent.DIALOG_ID));
     }
 
-    /** Puts one notice away and redraws the list and the bell in place. */
     @PostMapping("/{id}/dismiss")
     public UiPatch dismiss(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -100,7 +96,6 @@ public class NotificationUiController {
                 : patch.toast(UiToast.info("That notification is already gone.").title("Nothing to dismiss"));
     }
 
-    /** Puts the whole list away at once. */
     @PostMapping("/dismiss-all")
     public UiPatch dismissAll(@AuthenticationPrincipal OidcUser user) {
         UserId me = userId(user);
@@ -112,10 +107,8 @@ public class NotificationUiController {
     }
 
     /**
-     * The list and the bell as they are now. A notice cleared because its
-     * condition went away — a variable that is set at last — disappears on the
-     * next sign-in without anyone dismissing it, so this redraw is only ever
-     * about what the user just did.
+     * A notice cleared because its condition went away disappears on the next
+     * sign-in, so this redraw is only ever about what the user just did.
      */
     private UiPatch redraw(UserId user) {
         return UiPatch.of()

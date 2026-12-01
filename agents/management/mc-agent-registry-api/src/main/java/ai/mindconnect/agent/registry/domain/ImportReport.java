@@ -5,13 +5,8 @@ import java.util.List;
 /**
  * What one import did, member by member.
  *
- * <p>An import of a package touches several stores and can half-succeed:
- * three agents installed, one workflow skipped because a workflow of that id
- * was already there, one LLM config failed because its JSON does not parse.
- * Nothing is rolled back — an installed agent is useful even if its sibling
- * failed, and a rollback across four independent stores would be a lie
- * anyway. So the report is the honest record, and the screen shows every
- * line.
+ * <p>An import of a package touches several stores and can half-succeed;
+ * nothing is rolled back, so the report is the record of what landed.
  *
  * @param sourceId the registry this came from
  * @param entryId  the entry that was asked for — a package's own id, when a

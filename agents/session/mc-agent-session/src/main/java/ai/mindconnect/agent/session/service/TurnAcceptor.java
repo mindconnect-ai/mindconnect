@@ -51,7 +51,7 @@ public final class TurnAcceptor {
             throw new TurnRefusedException(refused.reason());
         }
         TurnRequest request = ((TurnAdmission.Admitted) admission).request();
-        // Read again: a hook may have brought the session up to date, as management does with a stored agent.
+        // Read again: a hook may have brought the session up to date.
         AgentDefinition agent = agentOf(sessionStore.find(session.id()).orElse(session));
         Turn turn = new Turn(TurnId.of(UUID.randomUUID().toString()), Optional.empty(), session.id(),
                 agent.withModelSettings(ModelSettingsResolver.effective(agent.modelSettings(), session,
@@ -61,7 +61,7 @@ public final class TurnAcceptor {
                 request.metadata()));
     }
 
-    /** The session's agent; a session kept from before every session had one cannot run a turn. */
+    /** The session's agent; a session without an agent cannot run a turn. */
     private static AgentDefinition agentOf(Session session) {
         if (session.agent() == null) {
             throw new IllegalArgumentException("Session " + session.id().value() + " has no agent");

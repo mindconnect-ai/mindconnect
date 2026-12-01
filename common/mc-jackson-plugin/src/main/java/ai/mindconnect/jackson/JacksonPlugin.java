@@ -8,12 +8,9 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 /**
- * Provides the {@link JsonMapperFactory} with every {@link Module} the plugins
- * contribute, and the host's shared {@link ObjectMapper}, built from it — with
- * the {@code java.time} types written as ISO text, since the documents it
- * writes (a session on file, say) carry times — and then as the
- * {@link JsonMapperCustomizer}s the host contributes say, in the order they
- * were contributed.
+ * Provides the {@link JsonMapperFactory} with every contributed {@link Module}, and
+ * the host's shared {@link ObjectMapper} built from it: {@code java.time} as ISO
+ * text, then the host's {@link JsonMapperCustomizer}s in order.
  *
  * <p>Both are made when first asked for, after every plugin is installed: a
  * plugin contributes its modules in {@link Plugin#install}, and a module

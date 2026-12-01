@@ -32,8 +32,6 @@
  */
 
 
-/* ══ Tokens ══════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-gipiti {
     /* Achromatic neutrals — no hue anywhere on the scale. The two that
        matter most are `bg` and `surface`: the grey frame and the white
@@ -119,8 +117,6 @@
 }
 
 
-/* ══ Base ════════════════════════════════════════════════════════════════ */
-
 /* The same leading as Clody, for the same reason as the size above: the
    rhythm of the text is not the theme's to change. */
 :root.sui-theme-gipiti body {
@@ -133,8 +129,7 @@
 }
 
 
-/* ══ The two planes ══════════════════════════════════════════════════════
-   The frame is grey and the working surface is white, and that contrast is
+/* The frame is grey and the working surface is white, and that contrast is
    the whole layout language. Nothing here needs a border to be legible,
    which is why the containers below give theirs up. */
 
@@ -166,8 +161,6 @@
 }
 
 
-/* ══ Header ══════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-gipiti .sui-header {
     border-bottom: 1px solid var(--sui-color-border);
 }
@@ -184,8 +177,7 @@
 }
 
 
-/* ══ Navigation ══════════════════════════════════════════════════════════
-   Rounded rows on the grey field, and the current one marked by a plain
+/* Rounded rows on the grey field, and the current one marked by a plain
    darker fill. With no accent in the palette there is nothing to tint it
    with, which turns out to be the point: "you are here" is a position, not
    a category. */
@@ -230,8 +222,6 @@
 }
 
 
-/* ══ Lists & tables ══════════════════════════════════════════════════════ */
-
 :root.sui-theme-gipiti :is(.sui-list-header, .sui-table-header) {
     border-bottom: 1px solid var(--sui-color-border-soft);
 }
@@ -273,8 +263,6 @@
 }
 
 
-/* ══ Forms ═══════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-gipiti .sui-field label {
     color: var(--sui-color-text-body);
     font-size: 13px;
@@ -292,8 +280,7 @@
 }
 
 
-/* ══ Buttons ═════════════════════════════════════════════════════════════
-   Full pills. This is the single most visible decision in the theme, and it
+/* Full pills. This is the single most visible decision in the theme, and it
    is why the radius scale above stops short of it — a pill is not a step on
    a scale, it is a shape, and it belongs to the controls alone. */
 
@@ -325,8 +312,6 @@
 }
 
 
-/* ══ Tabs ════════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-gipiti .sui-tabs {
     border-bottom-color: var(--sui-color-border);
 }
@@ -341,8 +326,6 @@
     border-bottom-color: var(--sui-color-text-strong);
 }
 
-
-/* ══ Things that float ═══════════════════════════════════════════════════ */
 
 :root.sui-theme-gipiti .sui-dialog {
     border-radius: var(--sui-radius-lg);
@@ -364,17 +347,12 @@
 :root.sui-theme-gipiti .sui-toast--error   { --sui-toast-bg: var(--sui-color-danger-bg);    --sui-toast-ring: var(--sui-color-danger-border); --sui-toast-fg: var(--sui-color-danger); }
 
 
-/* ══ Progress & badges ═══════════════════════════════════════════════════ */
-
-
-/* ══ Prose & code ════════════════════════════════════════════════════════
-   The same framework bug Clody patches: `.sui-list ul { list-style: none }`
+/* The same framework bug Clody patches: `.sui-list ul { list-style: none }`
    is meant for the list's own rows, but markdown nests inside a list too.
    One line in sui.css would retire both copies. */
 
 
-/* ══ The chat ════════════════════════════════════════════════════════════
-   The one variable the chat module asks a theme for. On two planes the
+/* The one variable the chat module asks a theme for. On two planes the
    conversation sits on white, so the bubble is the grey — the exact inverse
    of Clody, where the page is the tint and the bubble goes darker still. */
 

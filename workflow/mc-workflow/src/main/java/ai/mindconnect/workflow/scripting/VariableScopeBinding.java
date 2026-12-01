@@ -6,16 +6,8 @@ import javax.script.Bindings;
 import java.util.*;
 
 /**
- * A JSR-223 {@link Bindings} implementation backed directly by a
- * {@link VariableScope}.
- *
- * <p>Unlike {@link javax.script.SimpleBindings}, reads and writes go straight
- * into the live scope — no snapshot copy is needed.  Any variable a script
- * writes is immediately visible in the workflow's variable hierarchy without
- * a separate export step.
- *
- * <p>An optional <em>extras</em> map holds objects that should be visible in
- * scripts but must not pollute the workflow scope.
+ * JSR-223 {@link Bindings} backed by the live {@link VariableScope}, so a
+ * variable a script writes is visible in the workflow without an export step.
  */
 public class VariableScopeBinding implements Bindings {
 
@@ -26,21 +18,10 @@ public class VariableScopeBinding implements Bindings {
         this.variableScope = variableScope;
     }
 
-    // -----------------------------------------------------------------------
-    // Extra bindings (utilities visible in scripts, not in workflow scope)
-    // -----------------------------------------------------------------------
-
-    /**
-     * Puts an object that is visible to scripts via {@code name} but is
-     * <em>not</em> stored in the workflow variable scope.
-     */
+    /** Visible to scripts under {@code name} but not stored in the workflow scope. */
     public void putExtra(String name, Object value) {
         extras.put(name, value);
     }
-
-    // -----------------------------------------------------------------------
-    // Bindings / Map interface
-    // -----------------------------------------------------------------------
 
     @Override
     public Object put(String name, Object value) {

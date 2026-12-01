@@ -7,10 +7,8 @@ import java.util.List;
  * The file behind a {@link RegistryItemType#PACKAGE} entry: everything that
  * has to arrive together for a set-up to work.
  *
- * <p>A useful agent is rarely one file. It points at an LLM config by name,
- * calls two sub-agents, and one of those runs a workflow — import the agent
- * alone and it is installed and broken. A package names the whole set, and
- * the import service installs it in the listed order.
+ * <p>An agent imported without the LLM config and sub-agents it names is
+ * installed and broken; a package names the whole set, installed in order.
  *
  * <p>Members come in two shapes, and a package may mix them:
  * <ul>

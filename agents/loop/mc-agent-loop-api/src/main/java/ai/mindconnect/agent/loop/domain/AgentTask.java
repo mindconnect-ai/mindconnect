@@ -5,16 +5,13 @@ package ai.mindconnect.agent.loop.domain;
  * who and what: whether the agent runs in this thread or as a turn of a
  * session of its own is decided by whoever executes the tool.
  *
- * @param sessionName      the name of the sub-agent's session, where agents run in sessions: the
- *                         name for the session opened for the task, {@code null} to have one made
- *                         up; or, with {@code continuesSession}, the caller's sub-agent session the
- *                         task goes into. A loop keeps no sessions and takes neither
+ * @param sessionName      the sub-agent session to open, or with {@code continuesSession} to
+ *                         continue; {@code null} for a made-up name. Only where agents run in
+ *                         sessions
  * @param continuesSession whether the task goes into the existing session {@code sessionName}, so
- *                         the sub-agent still has what it said and read there, instead of starting
- *                         anew
- * @param background       whether the caller goes on at once instead of waiting for the answer,
- *                         which then arrives as a message in the caller's session. Only where
- *                         agents run in sessions; a loop always waits
+ *                         the sub-agent still has what it said and read there
+ * @param background       go on without waiting for the answer, which arrives later as a message
+ *                         in the caller's session. Only where agents run in sessions
  */
 public record AgentTask(String agentName, String task, String sessionName, boolean continuesSession,
                         boolean background) { }

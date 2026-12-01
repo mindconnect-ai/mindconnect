@@ -30,14 +30,9 @@ import java.util.Map;
  * @param output           the items this execution produced, in order
  * @param incompleteReason set exactly when {@code status == INCOMPLETE}
  * @param error            set exactly when {@code status == FAILED}
- * @param metadata         the EXTENSION SLOT for backend-specific data
- *                         (key convention: {@code openai.*}, {@code mc.*}).
- *                         The typed components are the backend-neutral
- *                         contract; anything a specific backend knows extra
- *                         goes here as data — never as a Response subtype,
- *                         which would break serialization totality, sealed
- *                         exhaustiveness and backend neutrality. Neutral
- *                         clients ignore it; knowing clients read known keys.
+ * @param metadata         backend-specific data under {@code openai.*} /
+ *                         {@code mc.*} keys; never a Response subtype, which
+ *                         would break sealed exhaustiveness and backend neutrality
  */
 public record Response(
         String id,

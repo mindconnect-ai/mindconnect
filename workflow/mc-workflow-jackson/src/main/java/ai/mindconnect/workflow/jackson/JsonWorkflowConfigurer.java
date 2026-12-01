@@ -7,25 +7,8 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * {@link WorkflowConfigurer} that adds {@code json:} expression support to
- * the workflow engine.
- *
- * <p>After this configurer runs, any string value prefixed with {@code json:}
- * is parsed as a JSON literal and the resulting object (Map, List, scalar) is
- * used directly as the variable value.  This works in input parameters,
- * {@code AssignVariablesData} values, and anywhere else the expression
- * resolver is applied.
- *
- * <p>Examples:
- * <pre>
- *   json: {"name":"David","age":40}   → Map
- *   json: ["a","b","c"]               → List
- *   json: 42                          → Integer
- *   json: true                        → Boolean
- * </pre>
- *
- * <p>The configurer appends the {@link JsonExpressionResolver} to the
- * factory's {@link CompositeExpressionResolver}.
+ * {@link WorkflowConfigurer} that adds {@code json:} expressions by appending a
+ * {@link JsonExpressionResolver} to the factory's {@link CompositeExpressionResolver}.
  *
  * <p>It is not found by the {@link java.util.ServiceLoader}: it needs the
  * installation's {@link JsonMapperFactory}, which a configurer the loader

@@ -11,15 +11,11 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 
 /**
- * The first and cheapest way to keep a long history small: old tool results
- * are what fills a context, and the model rarely needs them again. Such a
- * result is shown as a note. The message stays, so every tool call keeps
- * its result and the model's API stays satisfied.
+ * Shows old tool results as a note, the cheapest way to keep a long history small: they fill a
+ * context and the model rarely needs them again. The message stays, so every tool call keeps its result.
  *
- * <p>A result shown as a note once is shown as that note from then on,
- * whatever the agent's pruning says later: the note is kept on the message
- * ({@link SessionStore#COMPRESSED}). A history whose beginning changes from
- * call to call costs the provider's prompt cache every time.
+ * <p>A note is kept on the message ({@link SessionStore#COMPRESSED}) and stays, whatever the
+ * pruning says later, because a history whose beginning changes costs the provider's prompt cache.
  *
  * <p>What the skill tool returned is never a note: it is instructions the
  * agent was told to follow, not a result it has dealt with.

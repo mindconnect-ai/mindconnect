@@ -5,14 +5,11 @@ import java.util.Set;
 /**
  * What a worker execution produced.
  *
- * <p>{@link Suspend} is the continuation mechanic (concept 11, variant b):
- * the worker returns instead of blocking — its task suspends, occupying no
- * thread and no worker slot, and is re-queued (woken) when every awaited
- * task is terminal. The next execution starts fresh ({@code attempt + 1})
- * and finds its own {@link TaskContext#state()} where it left it. Because
- * nobody blocks, bounded worker pools cannot deadlock on parent/child
- * chains — and a suspended task survives restarts and can resume on
- * another node.
+ * <p>{@link Suspend} is the continuation mechanic: the worker returns instead of
+ * blocking, its task occupies no thread and no worker slot until it is woken, and
+ * the next execution finds its {@link TaskContext#state()} where it left it.
+ * Because nobody blocks, bounded worker pools cannot deadlock on parent/child
+ * chains, and a suspended task survives restarts and can resume on another node.
  */
 public sealed interface TaskOutcome {
 

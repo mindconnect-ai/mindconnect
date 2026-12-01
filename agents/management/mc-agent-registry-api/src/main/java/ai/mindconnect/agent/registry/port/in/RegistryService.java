@@ -18,17 +18,10 @@ import java.util.Set;
  * Browsing and importing registries — the one place that knows the order of
  * things.
  *
- * <p>Importing an entry is rarely importing a file. An entry may
- * {@code require} others, and a package is nothing but a list of members, each
- * of which may require more. So an import is a walk: dependencies first, then
- * the entry, every node visited once, cycles broken by the visited set rather
- * than by a stack overflow. What each node's file means is the
- * {@link RegistryInstaller}'s business; this class never parses an entity.
- *
- * <p>Nothing installs itself. A registry is a repository on the internet whose
- * agents carry system prompts and whose packages pull in more of them —
- * reading one is safe, and installing one is a decision a person makes, per
- * entry, with the report in front of them.
+ * <p>An import is a walk: dependencies first, then the entry, every node
+ * visited once; what each file means is the {@link RegistryInstaller}'s
+ * business. Nothing installs itself: installing is a decision a person makes,
+ * per entry.
  */
 public interface RegistryService {
 
@@ -111,15 +104,11 @@ public interface RegistryService {
      * then the entry itself; a package instead walks its members, each with
      * their own requires.
      *
-     * <p>{@link ImportMode#OVERWRITE} replaces what was asked for — the entry,
-     * or a package's members — and nothing else: what is merely required is
-     * installed when it is missing and left alone when it is here. An LLM
-     * config several agents share is not reset because one of them was.
+     * <p>{@link ImportMode#OVERWRITE} replaces what was asked for and nothing
+     * else: what is merely required is installed only when it is missing.
      *
-     * <p>Never throws for a member that fails — the report carries a
-     * {@code FAILED} line and the walk goes on, because the members are
-     * independent entities in independent stores and stopping at the first
-     * failure would leave a half-installed set with no record of what landed.
+     * <p>A member that fails is a {@code FAILED} line and the walk goes on, so
+     * the report records what landed.
      *
      * @throws RegistryException when there is no such source or entry, or the
      *         index cannot be read — nothing was installed then
@@ -139,17 +128,8 @@ public interface RegistryService {
                                     Set<String> excluded);
 
     /**
-     * Imports several entries in one walk — what a rubric's "import what is
-     * missing" button asks for.
-     *
-     * <p>One walk, not one per entry: the visited set spans the whole set, so
-     * the LLM config three of the agents require is installed once and the
-     * report says so once. Order is the order given, dependencies before the
-     * entry that needs them, as everywhere else.
-     *
-     * <p>An id that names nothing is a {@code FAILED} line and the rest goes
-     * on, because a stale index entry is no reason to leave the other nine
-     * uninstalled.
+     * Imports several entries in one walk, so a shared requirement is installed
+     * once. An id that names nothing is a {@code FAILED} line and the rest goes on.
      *
      * @throws RegistryException when there is no such source or the index
      *         cannot be read — nothing was installed then
@@ -158,15 +138,8 @@ public interface RegistryService {
 
     /**
      * Removes a package from this installation: deletes what its import would
-     * install — the set its Contents tab shows — except the entries in
-     * {@code kept}. Deletion runs in reverse install order, so a workflow goes
-     * before the agents it calls and an agent before the LLM config it runs on.
-     * An entry that is not here is skipped; one a store refuses is a
-     * {@code FAILED} line, and the rest goes on.
-     *
-     * <p>Nothing checks what else uses a deleted entity. An agent outside the
-     * package that names a deleted LLM config stops working — that is what the
-     * checkboxes are for.
+     * install, except the entries in {@code kept}, in reverse install order.
+     * Nothing checks what else uses a deleted entity: that is what {@code kept} is for.
      *
      * @param kept entry ids to leave in place
      * @throws RegistryException when there is no such source or entry, the entry

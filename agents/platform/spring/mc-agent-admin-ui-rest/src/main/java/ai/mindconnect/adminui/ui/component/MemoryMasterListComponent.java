@@ -9,15 +9,13 @@ import ai.mindconnect.agent.SessionId;
 import static ai.mindconnect.chatui.ui.SessionUiCommons.previewOf;
 
 /**
- * Master list of the working-memory inspector: the instructions, the
- * summary where there is one, and every message of the session with
- * whether it goes to the model — each as a clickable row that triggers a
- * detail-pane replace via a GET on the {@code ?seq=…} endpoint. A message
- * is addressed by its place in the session, counted from one.
+ * Master list of the working-memory inspector: instructions, summary and every
+ * message with whether it goes to the model. A message is addressed by its
+ * place in the session, counted from one.
  */
 public final class MemoryMasterListComponent implements UiComponent {
 
-    /** Pseudo-seq used as the master-list id for the system prompt row. */
+    /** Pseudo-seq of the system prompt row. */
     public static final int SYS_PROMPT_SEQ = -1;
     /** Pseudo-seq of the summary row. */
     public static final int SUMMARY_SEQ = -2;
@@ -41,9 +39,6 @@ public final class MemoryMasterListComponent implements UiComponent {
         // CSS class makes the list a fixed-height scroll container (see app.css).
         list.withCssClass("memory-master");
 
-        // System prompt first — pseudo-seq SYS_PROMPT_SEQ. Clicking the
-        // label itself dispatches the detail-replace request, no
-        // separate button.
         list.item(UiList.Item.of("mem-item-sys",
                         "SYSTEM · " + memory.instructionTokens() + " tok")
                 .description("System prompt")

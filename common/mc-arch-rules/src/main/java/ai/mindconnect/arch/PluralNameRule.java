@@ -367,8 +367,6 @@ public record PluralNameRule(Path root, Set<String> directories) {
         }
     }
 
-    // ---------------------------------------------------------------- words and types
-
     static String lastWord(String name) {
         int underscore = name.lastIndexOf('_');
         String word = underscore >= 0 ? name.substring(underscore + 1) : name;

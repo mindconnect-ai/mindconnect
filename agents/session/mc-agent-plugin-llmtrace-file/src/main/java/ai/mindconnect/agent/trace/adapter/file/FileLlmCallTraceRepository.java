@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * File-based LLM call trace store.
+ * LLM call traces on files, one JSON document per trace.
  *
  * <p>Layout:
  * <pre>
@@ -30,28 +30,14 @@ import java.util.Optional;
  *     {startedAtMs}-{traceId}.json
  * </pre>
  *
- * <p>The folder is still called {@code conversations}, as it was when a
- * session's messages were kept as a conversation of the same id: the traces
- * written then stay where they are.
- *
- * <p>Sorting by filename = sorting by start time, so listing a turn or
- * session is just a directory walk + filename-sort. Each trace is one
- * JSON document holding its full {@link LlmCallTrace} record (verbatim
- * provider request and response bodies included as embedded strings).
- *
- * <p><b>Retention:</b> after each save, traces beyond
- * {@link #maxTracesPerSession} (default 50) are deleted oldest-first
- * across all turns of the session, keeping the directory bounded.
+ * <p>The folder is called {@code conversations} so older traces stay readable.
+ * The filename sorts by start time, which retention relies on: after each save,
+ * traces beyond {@link #maxTracesPerSession} are deleted oldest-first.
  */
 public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
 
     private static final Logger log = LoggerFactory.getLogger(FileLlmCallTraceRepository.class);
 
-    /**
-     * Default per-session retention cap. Generous enough to debug long
-     * conversations, small enough that the directory doesn't bloat for
-     * heavy users. Tunable via constructor.
-     */
     public static final int DEFAULT_MAX_PER_SESSION = 50;
 
     private final Path dataDir;
@@ -183,7 +169,6 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
                         }
                     }
                 }
-                // The session's own folder of traces goes when nothing is left in it.
                 deleteIfEmpty(tracesRoot);
                 deleteIfEmpty(conv);
             }
@@ -199,8 +184,6 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
         Files.delete(directory);
     }
 
-    // ── layout: conversations/<session>/traces/<turn>/<startedAt>-<id>.json ──────────
-
     private Path turnDirFor(SessionId sessionId, String turnId) {
         return conversationsDir().resolve(sessionId.value()).resolve("traces").resolve(turnId);
     }
@@ -209,7 +192,7 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
         return String.format("%013d-%s.json", trace.startedAt().toEpochMilli(), trace.id().value());
     }
 
-    /** Every trace under every conversation, read in {@code namespace}. */
+    /** Every trace under every conversation, in the current namespace. */
     private List<LlmCallTrace> allTraces() {
         List<LlmCallTrace> out = new ArrayList<>();
         if (!Files.isDirectory(conversationsDir())) return out;

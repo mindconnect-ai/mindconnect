@@ -17,9 +17,8 @@ import ai.mindconnect.agent.loop.port.out.Tool;
  * own, a turn in a session of its own — and that answer is the call's result.
  *
  * <p>Where agents run in sessions, the turn agent may name the sub-agent's
- * session, and the answer names it, so that {@code send_to_agent} can
- * continue it later. A loop keeps no sessions: it neither offers the name nor
- * takes one.
+ * session, and the answer names it, so it can be continued later. A loop
+ * keeps no sessions: it neither offers the name nor takes one.
  */
 final class RunAgentTool implements Tool {
 

@@ -63,8 +63,6 @@ public class AgentClient {
         return registry.get(TurnService.class);
     }
 
-    // ── Agents ──────────────────────────────────────────────────────────────
-
     public Optional<ManagedAgent> findAgent(AgentId agentId) {
         return agents().find(agentId);
     }
@@ -72,8 +70,6 @@ public class AgentClient {
     public List<ManagedAgent> listAgents() {
         return agents().list();
     }
-
-    // ── Sessions ────────────────────────────────────────────────────────────
 
     public ManagedSession startSession(AgentId agentId, UserId userId) {
         return startSession(agentId, userId, null);
@@ -129,8 +125,6 @@ public class AgentClient {
         }
         return sessions().deleteRange(sessionId, fromSeq, toSeq);
     }
-
-    // ── Chat ────────────────────────────────────────────────────────────────
 
     /** Starts a turn with the message, as the agent the session has now; {@link #follow} shows it. */
     public TurnId submit(SessionId sessionId, String userMessage) {
@@ -214,8 +208,6 @@ public class AgentClient {
     public void cancel(TurnId turnId) {
         turns().cancel(turnId);
     }
-
-    // ── Memory ──────────────────────────────────────────────────────────────
 
     public WorkingMemory workingMemory(SessionId sessionId) {
         return registry.get(MemoryInspection.class).inspect(sessionId);

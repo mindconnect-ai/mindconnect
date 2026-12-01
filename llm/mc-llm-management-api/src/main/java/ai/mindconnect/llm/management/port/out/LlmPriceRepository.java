@@ -24,7 +24,6 @@ public interface LlmPriceRepository {
     /** The periods of one config, every model's, oldest first. */
     List<LlmPrice> findByConfigName(String configName);
 
-    /** Every period of every config. */
     List<LlmPrice> findAll();
 
     void deleteById(LlmPriceId id);

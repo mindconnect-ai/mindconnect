@@ -39,10 +39,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Read-only catalog of all tools the runtime can provide. Mirrors the
- * per-agent tool config, but lists the whole registry — the union of built-in
- * tools and provider-contributed tools — so an operator can see what's
- * available without opening an agent. Tools are not editable here.
+ * Catalog of every tool the runtime can provide, so an operator can see what
+ * is available without opening an agent.
  */
 @RestController
 @RequestMapping("/admin/api/tools")
@@ -58,10 +56,8 @@ public class ToolCatalogUiController {
     /** Present when tool settings can be stored; absent means the catalog is read-only. */
     private final ObjectProvider<ToolRepository> toolRepository;
     /**
-     * The registry beneath the operator's decisions. The catalog is the one
-     * screen that needs both: the effective view for what a tool tells the
-     * model today, and the source for what it would say without an override
-     * — and for the rows of tools that were switched off, which the
+     * The registry beneath the operator's decisions: what a tool would say
+     * without an override, and the rows of switched-off tools, which the
      * effective view no longer has.
      */
     private final ToolRegistry sourceRegistry;
@@ -89,11 +85,6 @@ public class ToolCatalogUiController {
      * Most tools arrive with a module on the classpath and cannot be added
      * from here at all; an MCP server can, so that one gets a button — but
      * only where a gateway exists to register it with.
-     *
-     * <p>This is the one place the catalog knows about MCP. A general
-     * "sections may contribute an action here" mechanism would be the
-     * nicer answer if a second such source ever turns up; one source does
-     * not carry a plug-in point.
      */
     private List<UiAction> registerActions() {
         if (mcpRegistryAdmin.getIfAvailable() == null) {
@@ -107,13 +98,8 @@ public class ToolCatalogUiController {
     public UiPage list(@RequestParam(required = false) String q) {
         var byName = new java.util.LinkedHashMap<String, ToolCatalogComponent.Entry>();
 
-        // Registry tools (built-in ToolFactory + MultiToolProvider), grouped
-        // by their rubric — the registry's view is live, so dynamic providers
-        // (e.g. workflows) reflect the current store.
-        // Everything that exists, not everything that is switched on. The
-        // Settings dialog hangs off a catalog row, so a disabled tool that
-        // lost its row would have no way back short of editing the store by
-        // hand. Read once: the settings live in one document.
+        // Every tool that exists, switched off ones too: the Settings dialog
+        // hangs off a row, so a disabled tool needs one to be switched back on.
         Map<String, ToolSettings> stored = storedSettings();
         sourceRegistry.toolNamesByGroup().forEach((group, names) -> {
             for (String name : names) {
@@ -122,11 +108,8 @@ public class ToolCatalogUiController {
             }
         });
 
-        // Tools the sub-agent plugin brings (run_agent / run_agents / list_agents / send_to_agent / send_to_parent) —
-        // these have no ToolFactory, so their schema lives in the plugin, not
-        // the registry. They are agent functions, so they join the "Agents"
-        // rubric. (putIfAbsent so a registry entry would win, though today
-        // there is no overlap.)
+        // The sub-agent plugin's tools have no ToolFactory, so their schema
+        // lives in the plugin, not the registry; a registry entry would win.
         for (var def : SubAgentPlugin.catalogued()) {
             byName.putIfAbsent(def.name(), entryFromDefinition(def));
         }
@@ -137,10 +120,8 @@ public class ToolCatalogUiController {
             entries.removeIf(e -> !(e.name().toLowerCase().contains(needle)
                     || (e.description() != null && e.description().toLowerCase().contains(needle))));
         }
-        // Group is a lowercase machine namespace; sorting on it keeps rubrics
-        // together, and the subgroup keeps one source's tools adjacent —
-        // nulls first, so tools without a source stay at the top of their
-        // group rather than after the collapsible sections.
+        // Subgroup nulls first, so tools without a source stay at the top of
+        // their group rather than after the collapsible sections.
         entries.sort(Comparator.comparing(ToolCatalogComponent.Entry::group)
                 .thenComparing(ToolCatalogComponent.Entry::subgroup,
                         Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -148,23 +129,17 @@ public class ToolCatalogUiController {
         return new ToolListPage(entries, q, registerActions()).render();
     }
 
-    /** The search field posts its form here; the response is the filtered catalog. */
     @PostMapping("/search")
     public UiPage search(@RequestBody Map<String, Object> raw) {
         return list(new FormBody(raw).str("q"));
     }
 
-    /**
-     * Opens the "Test tool" dialog as a patch over whatever is on screen —
-     * the catalog page itself is untouched, so its expanded groups survive
-     * opening (and closing) the dialog.
-     */
+    /** A patch over the catalog, so its expanded groups survive opening and closing the dialog. */
     @GetMapping("/{name}/test")
     public ai.mindconnect.ui.model.UiPatch testDialog(@PathVariable String name) {
         return toolTestDialog(name, null, null);
     }
 
-    /** Runs the tool with the supplied JSON arguments, re-rendering the dialog in place. */
     @PostMapping("/{name}/test")
     public ai.mindconnect.ui.model.UiPatch runTest(@PathVariable String name,
                                                    @RequestBody Map<String, Object> raw) {
@@ -174,16 +149,14 @@ public class ToolCatalogUiController {
         return toolTestDialog(name, argsJson, result);
     }
 
-    /** Opens the settings dialog for one tool, over whatever is on screen. */
     @GetMapping("/{name}/settings")
     public ai.mindconnect.ui.model.UiPatch settingsDialog(@PathVariable String name) {
         return settingsDialog(name, null);
     }
 
     /**
-     * Stores what an operator decided. An empty form is not an empty
-     * description — it means "inherit", so blank fields become null and the
-     * entry disappears when nothing is left.
+     * An empty form is not an empty description — it means "inherit", so
+     * blank fields become null and the entry disappears when nothing is left.
      */
     @PostMapping("/{name}/settings")
     public ai.mindconnect.ui.model.UiPatch saveSettings(@PathVariable String name,
@@ -194,10 +167,8 @@ public class ToolCatalogUiController {
         }
         FormBody body = new FormBody(raw);
         String description = body.str("description");
-        // parametersFrom reads only what the form carried, so the dialog has
-        // to render a field for every parameter that has something stored —
-        // see ToolSettingsComponent. Saving is a replacement, and a
-        // replacement is only honest about what it showed.
+        // Saving is a replacement of what the form carried, so the dialog
+        // renders a field for every parameter that has something stored.
         ToolSettings settings = new ToolSettings(
                 body.bool("enabled", true) ? null : Boolean.FALSE,   // enabled is the default; store only "off"
                 description == null || description.isBlank() ? null : description.trim(),
@@ -209,7 +180,6 @@ public class ToolCatalogUiController {
                 : "Saved.");
     }
 
-    /** Back to what the source says. */
     @DeleteMapping("/{name}/settings")
     public ai.mindconnect.ui.model.UiPatch resetSettings(@PathVariable String name) {
         ToolRepository repository = toolRepository.getIfAvailable();
@@ -225,21 +195,14 @@ public class ToolCatalogUiController {
                 .patch(ai.mindconnect.ui.model.UiPatch.Operation.remove("tool-settings-dialog"));
     }
 
-    /**
-     * The dialog as a remove+append patch, like the test dialog: the page
-     * behind it keeps its expanded groups.
-     */
     private ai.mindconnect.ui.model.UiPatch settingsDialog(String name, String message) {
         ToolRepository repository = toolRepository.getIfAvailable();
         ToolSettings settings = repository == null
                 ? ToolSettings.none()
                 : repository.settings(name);
 
-        // The source's own text, from the registry beneath the overlay. The
-        // effective one would hand back the override and let the dialog
-        // present it as the original — which is the one thing this dialog
-        // must not do, since comparing against the original is why it shows
-        // the text at all.
+        // The source's own text, not the effective one: the dialog shows it
+        // to compare against the override.
         String sourceDescription = null;
         Map<String, String> sourceParameters = new java.util.LinkedHashMap<>();
         try {
@@ -258,9 +221,8 @@ public class ToolCatalogUiController {
                 }
             }
         } catch (RuntimeException e) {
-            // A tool whose source cannot be built right now still has
-            // settings worth editing — switching it off may be exactly what
-            // an operator came here to do. Half a dialog beats a 500.
+            // A tool whose source cannot be built still has settings worth
+            // editing — switching it off may be why the operator came.
             log.debug("Tool '{}' has no resolvable source for its settings dialog: {}",
                     name, e.getMessage());
         }
@@ -274,23 +236,13 @@ public class ToolCatalogUiController {
                 .patch(ai.mindconnect.ui.model.UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
-    /**
-     * Close is just "remove the overlay" — the page behind stays as-is.
-     * Shared by both tool-test dialogs (catalog and agent tools); the ×
-     * and backdrop close client-side, this backs the dialog's Close button.
-     */
+    /** Backs the Close button of both tool-test dialogs (catalog and agent tools). */
     @PostMapping("/test-dialog/close")
     public ai.mindconnect.ui.model.UiPatch closeTestDialog() {
         return ai.mindconnect.ui.model.UiPatch.of()
                 .patch(ai.mindconnect.ui.model.UiPatch.Operation.remove("tool-test-dialog"));
     }
 
-    /**
-     * The tool-test dialog as a remove+append patch on the body-level dialog
-     * host (same pattern as the workflow admin): remove is a no-op on first
-     * open and replaces the modal in place on a re-render; a null close-href
-     * just removes the overlay without navigating.
-     */
     private ai.mindconnect.ui.model.UiPatch toolTestDialog(String name, String previousJson,
                                                            ToolTestService.Result result) {
         var component = new ToolCatalogTestComponent(
@@ -302,30 +254,20 @@ public class ToolCatalogUiController {
                 .patch(ai.mindconnect.ui.model.UiPatch.Operation.append("sui-dialogs", dialog));
     }
 
-    /** Builds a catalog entry straight from an inline {@link ai.mindconnect.agent.loop.domain.ToolDefinition}. */
     private ToolCatalogComponent.Entry entryFromDefinition(
             ai.mindconnect.agent.loop.domain.ToolDefinition def) {
         return new ToolCatalogComponent.Entry("agents", def.name(), def.description(),
                 def.parametersSchema(), null);
     }
 
-    /**
-     * Resolves a tool by name to read its description + parameters schema.
-     * Uses a throwaway {@link ToolBinding} reference (no overrides) and a null
-     * user/session — the same shape the per-agent tool form uses. Tools that
-     * can't resolve (e.g. {@code run_agent}, which is handled inline and not
-     * in the registry, or a tool whose dependencies are unavailable) still get
-     * a row, just without schema details.
-     */
+    /** A tool that cannot resolve (its dependencies are unavailable) still gets a row, without schema details. */
     private ToolCatalogComponent.Entry describe(String group, String name, boolean enabled) {
         ToolBinding ref = ToolBinding.of(name);
         Object overrides = toolRegistry.overridesSchema(name);
         String subgroup = toolRegistry.subgroupOf(name);
         try {
-            // What the model is told, so the row shows what is in force. A
-            // switched-off tool has no effective form at all, so it is shown
-            // as its source defines it — an empty row is no help to whoever
-            // came to switch it back on.
+            // A switched-off tool has no effective form, so it is shown as its
+            // source defines it.
             ToolRegistry registry = enabled ? toolRegistry : sourceRegistry;
             var resolved = registry.resolve(ref, Optional.empty());
             if (resolved.isPresent()) {

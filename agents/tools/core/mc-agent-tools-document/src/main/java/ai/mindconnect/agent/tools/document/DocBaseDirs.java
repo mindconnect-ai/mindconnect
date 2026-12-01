@@ -7,10 +7,6 @@ import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
-/**
- * Base-dir lookup for document tools. Mirrors the equivalent helper in the
- * builtin-tools module so each module remains independently deployable.
- */
 final class DocBaseDirs {
     private DocBaseDirs() {}
 

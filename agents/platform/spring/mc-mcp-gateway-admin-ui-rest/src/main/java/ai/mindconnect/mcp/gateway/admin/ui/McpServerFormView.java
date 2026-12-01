@@ -82,9 +82,8 @@ final class McpServerFormView {
                 .asEditable()
                 .hint("What this server is for."));
 
-        // Fixed after creation, like the id above and for a sharper reason:
-        // it is the head of every tool name this server contributes, and
-        // agents have bound those names (concept 23 §5).
+        // Fixed after creation: it is the head of every tool name this server
+        // contributes, and agents have bound those names.
         UiField prefix = UiField.text("toolNamePrefix", "Tool name prefix", draft.toolNamePrefix())
                 .hint(isNew
                         ? "Prefix of every tool this server contributes: 'gmail' makes its "

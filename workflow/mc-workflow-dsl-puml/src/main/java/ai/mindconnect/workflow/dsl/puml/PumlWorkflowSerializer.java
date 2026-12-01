@@ -6,34 +6,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Serializes a {@link WorkflowData} back to PlantUML activity diagram syntax.
- *
- * <p>Together with {@link PumlWorkflowParser} this class provides a round-trip:
- * <pre>
- *   WorkflowData  →  PumlWorkflowSerializer  →  String (puml)
- *   String (puml) →  PumlWorkflowParser       →  WorkflowData
- * </pre>
- *
- * <h2>Multiline values</h2>
- * When a {@code code} or {@code body} property contains newlines or semicolons,
- * it is emitted as a {@code note right ... end note} block attached to the step
- * rather than as an inline property — keeping the action block itself valid
- * PlantUML and readable.
- *
- * <h2>Input / output notation</h2>
- * Workflow params use {@code :input -> param1, param2;} before {@code start}.
- * The result variable uses {@code :output <- varName;} after {@code stop}.
- * ForEach loop config uses {@code :for -> items as item index i parallel;}.
+ * Serializes a {@link WorkflowData} back to PlantUML, the round-trip partner of
+ * {@link PumlWorkflowParser}. Values with newlines or semicolons go into a note
+ * block after the step, which keeps the action block valid PlantUML.
  */
 public class PumlWorkflowSerializer {
 
     private static final String INDENT = "  ";
 
-    // -----------------------------------------------------------------------
-    // Public API
-    // -----------------------------------------------------------------------
-
-    /** Serializes the workflow to a PlantUML string. */
     public String serialize(WorkflowData wf) {
         StringBuilder sb = new StringBuilder();
         sb.append("@startuml");
@@ -42,7 +22,6 @@ public class PumlWorkflowSerializer {
         }
         sb.append('\n');
 
-        // Input params — before start
         if (!wf.paramNames().isEmpty()) {
             sb.append(":input -> ").append(String.join(", ", wf.paramNames())).append(";\n");
         }
@@ -54,12 +33,10 @@ public class PumlWorkflowSerializer {
         serializeSteps(wf.getSteps(), sb, "");
         sb.append("\nstop\n");
 
-        // Output result — after stop
         if (wf.getResultFrom() != null) {
             sb.append(":output <- ").append(wf.getResultFrom()).append(";\n");
         }
 
-        // Sub-workflows
         for (WorkflowData sub : wf.getSubWorkflows()) {
             sb.append('\n');
             serializeSubWorkflow(sub, sb);
@@ -68,10 +45,6 @@ public class PumlWorkflowSerializer {
         sb.append("@enduml\n");
         return sb.toString();
     }
-
-    // -----------------------------------------------------------------------
-    // Step serialization
-    // -----------------------------------------------------------------------
 
     private void serializeSteps(List<StepData> steps, StringBuilder sb, String indent) {
         for (StepData step : steps) {
@@ -116,7 +89,7 @@ public class PumlWorkflowSerializer {
             serializeSteps(first.getThenBlock().getSteps(), sb, indent + INDENT);
         }
 
-        // Additional conditions as elseif (flattened to else + nested if)
+        // Further conditions become else + nested if.
         for (int i = 1; i < conditions.length; i++) {
             IfData.Condition cond = conditions[i];
             sb.append(indent).append("else (no)\n");
@@ -199,28 +172,22 @@ public class PumlWorkflowSerializer {
         serializeSteps(block.getSteps(), sb, indent);
     }
 
-    /**
-     * Generic serializer for step types without a method of their own (e.g. CodeData, HttpCallData).
-     * Uses reflection to read fields via known getter names, emitting inline properties
-     * for single-line values and a {@code note right} block for multiline values.
-     */
+    /** For step types without a method of their own (e.g. CodeData, HttpCallData). */
     private void serializeGeneric(StepData step, StringBuilder sb, String indent) {
         String type = step.getType();
         String name = step.getName();
 
-        // Collect properties via the step's type-specific accessor map
         Map<String, String> inline = new java.util.LinkedHashMap<>();
         Map<String, String> multiline = new java.util.LinkedHashMap<>();
         collectStepProps(step, inline, multiline);
 
         if (inline.isEmpty() && multiline.isEmpty()) {
-            // No properties known — emit a comment
+            // No properties known: a PlantUML comment keeps the step visible.
             sb.append(indent).append("' [").append(step.getClass().getSimpleName())
               .append(" name=").append(name).append(']');
             return;
         }
 
-        // Action header
         sb.append(indent).append(":").append(type).append(" ").append(name).append('\n');
         for (Map.Entry<String, String> e : inline.entrySet()) {
             sb.append(indent).append(INDENT).append(e.getKey()).append(" = ").append(e.getValue()).append('\n');
@@ -230,11 +197,9 @@ public class PumlWorkflowSerializer {
         }
         sb.append(indent).append(";");
 
-        // Trailing note for multiline values
         if (!multiline.isEmpty()) {
             sb.append('\n').append(indent).append("note right\n");
             for (Map.Entry<String, String> e : multiline.entrySet()) {
-                // Emit as "key:\n  line1\n  line2" style
                 sb.append(indent).append(INDENT).append(e.getKey()).append(":\n");
                 for (String line : e.getValue().split("\n", -1)) {
                     sb.append(indent).append(INDENT).append(INDENT).append(line).append('\n');
@@ -244,11 +209,7 @@ public class PumlWorkflowSerializer {
         }
     }
 
-    /**
-     * Collects the serializable properties of a step using reflection on known types.
-     * Properties with single-line values go into {@code inline}; multiline values go into
-     * {@code multiline}.
-     */
+    /** Single-line values go into {@code inline}, multiline ones into {@code multiline}. */
     private void collectStepProps(StepData step, Map<String, String> inline, Map<String, String> multiline) {
         try {
             Class<?> codeDataClass = Class.forName("ai.mindconnect.workflow.domain.CodeData");
@@ -281,7 +242,6 @@ public class PumlWorkflowSerializer {
                         0, inline);
                 putProp("statusCodeVar", invoke(step, "getStatusCodeVar"), inline, multiline);
                 putProp("responseHeadersVar", invoke(step, "getResponseHeadersVar"), inline, multiline);
-                // Headers
                 @SuppressWarnings("unchecked")
                 List<VariableAssignment> headers =
                         (List<VariableAssignment>) httpDataClass.getMethod("getHeaders").invoke(step);
@@ -295,10 +255,6 @@ public class PumlWorkflowSerializer {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------------
-
     private String invoke(Object obj, String methodName) {
         try {
             return (String) obj.getClass().getMethod(methodName).invoke(obj);
@@ -307,7 +263,6 @@ public class PumlWorkflowSerializer {
         }
     }
 
-    /** Adds a string property to the appropriate map based on whether it's multiline. */
     private void putProp(String key, String value, Map<String, String> inline, Map<String, String> multiline) {
         if (value == null) return;
         if (value.contains("\n") || value.contains(";")) {
@@ -328,10 +283,6 @@ public class PumlWorkflowSerializer {
         if (value == null || value == defaultValue) return;
         inline.put(key, value.toString());
     }
-
-    // -----------------------------------------------------------------------
-    // Sub-workflow
-    // -----------------------------------------------------------------------
 
     private void serializeSubWorkflow(WorkflowData sub, StringBuilder sb) {
         sb.append("partition ").append(sub.getName()).append(" {\n");

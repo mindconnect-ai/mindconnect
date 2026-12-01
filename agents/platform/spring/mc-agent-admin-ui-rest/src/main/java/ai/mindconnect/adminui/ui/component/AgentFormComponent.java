@@ -26,28 +26,23 @@ import ai.mindconnect.ui.model.UiStack;
 import java.util.List;
 
 /**
- * Edit form for an agent definition. Used both for "new" (null agent)
- * and "edit" (existing agent) modes — defaults switch on the null
- * check, the submit target becomes POST vs PUT.
- *
- * <p>The form pulls the LLM configs from their repository at render time
- * and is handed every agent there is, for the group names and for the
- * candidates among the sub-agents and the reviewers.
+ * Create/edit form for an agent definition ({@code null} agent for new). It is
+ * handed every agent there is, for the group names and the sub-agent and
+ * reviewer candidates.
  */
 public final class AgentFormComponent implements UiComponent {
 
     private final ManagedAgent agent;
-    /** What the runtime runs; null with {@link #agent}. */
+    /** Null with {@link #agent}. */
     private final AgentDefinition definition;
     private final LlmConfigRepository llmConfigRepository;
     private final List<ManagedAgent> all;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
-    /** What the skills picker offers; null when this host wires no skill store. */
+    /** Null when this host wires no skill store. */
     private final SkillRepository skillRepository;
 
     /**
-     * @param agent {@code null} for the new-agent form, an existing
-     *              agent for the edit form
+     * @param agent {@code null} for the new-agent form
      * @param all   every agent there is, the edited one included
      */
     public AgentFormComponent(ManagedAgent agent,
@@ -83,14 +78,8 @@ public final class AgentFormComponent implements UiComponent {
                 .map(c -> UiField.Option.of(c.name(), c.label()))
                 .toList();
 
-        // The rubrics that exist, read off the agents themselves — there is no
-        // group registry, and inventing one for a value only the list groups by
-        // would be a table to keep in sync for nothing. The seeded ones are
-        // always offered so a fresh install has somewhere to file an agent —
-        // the reviewer group among them, since the Response Reviewers hint
-        // sends people there — and the current value is offered even if this
-        // is the last agent holding it, so opening the form cannot silently
-        // refile the agent.
+        // Rubrics come from the agents; the seeded ones and the current one are always
+        // offered, so opening the form cannot silently refile the agent.
         java.util.SortedSet<String> groupNames = new java.util.TreeSet<>(
                 List.of("assistants", "sub-agents", "utilities", AgentSetting.REVIEWER_GROUP));
         all.forEach(other -> groupNames.add(AgentSetting.group(other)));
@@ -99,19 +88,13 @@ public final class AgentFormComponent implements UiComponent {
                 .map(g -> UiField.Option.of(g, ToolCatalogComponent.displayGroup(g)))
                 .toList();
 
-        // Reviewer candidates: the agents filed under the reviewer group.
-        // Sub-agent candidates: every other agent that may be called.
         List<String> reviewers = isNew ? List.of() : ResponseReviewPlugin.reviewersOf(definition);
         List<String> subAgents = isNew ? List.of() : definition.subAgents();
         List<UiField.Option> reviewerOptions = candidates(
                 other -> AgentSetting.REVIEWER_GROUP.equals(AgentSetting.group(other)), reviewers);
         List<UiField.Option> subAgentOptions = candidates(other -> AgentMetadata.callable(other.definition()), subAgents);
 
-        // Same bar as the list and the detail page. A form's title is a plain
-        // escaped string, so the icon has to come from a header-only UiList
-        // above it — and the form then goes untitled, or the name would stand
-        // twice in a row. A new agent has no icon yet, so it gets the generic
-        // one, which is what it will be drawn with until someone picks another.
+        // A form title cannot carry an icon: a header-only list does, and the form stays untitled.
         var header = UiList.of(id() + "-header",
                         isNew ? "New Agent" : "Edit Agent: " + definition.name())
                 .icon(isNew ? AgentSetting.DEFAULT_ICON : AgentSetting.icon(agent));
@@ -121,20 +104,16 @@ public final class AgentFormComponent implements UiComponent {
         var form = UiForm.of(id(), null)
                 .field(UiField.text("name", "Name", isNew ? null : definition.name())
                         .asEditable().asRequired())
-                // The version this form was opened with: a hidden input, submitted
-                // with the rest — the save is refused if the agent was saved since.
+                // The save is refused if the agent was saved since this version.
                 .field(UiField.hidden("version",
                         isNew ? "0" : Long.toString(agent.version())))
                 .field(UiField.text("description", "Description", isNew ? null : definition.description())
                         .asEditable())
-                // The rubric this agent is filed under in the list. A choice
-                // among the rubrics in use; js/group-picker.js adds the button
-                // that turns it into a field for naming a new one.
+                // js/group-picker.js adds a button for naming a new group.
                 .field(UiField.select("group", "Group",
                         isNew ? AgentSetting.DEFAULT_GROUP : AgentSetting.group(agent), groupOptions)
                         .asEditable())
-                // A Lucide name. js/icon-picker.js grows a searchable grid out
-                // of this field; typed by hand it works just the same.
+                // A Lucide name; js/icon-picker.js grows a searchable grid out of this field.
                 .field(UiField.text("icon", "Icon", isNew ? null : agent.icon().orElse(null))
                         .asEditable()
                         .placeholder("bot, telescope, wand-sparkles, …")
@@ -168,8 +147,6 @@ public final class AgentFormComponent implements UiComponent {
                                 + "(share of the context window, 0.8), \"maxMessages\" (window only), "
                                 + "\"summaryPlacement\": system_prompt or user_message. "
                                 + "Leave blank to keep the current setting"))
-                // Which skills the agent may load. The picker under the mode
-                // is shown for SPECIFIC only — the mode change swaps it in place.
                 .field(UiField.select(SKILLS_MODE, "Skills", skillsMode, List.of(
                                 UiField.Option.of("NONE", "None"),
                                 UiField.Option.of("ALL", "All skills"),
@@ -180,9 +157,7 @@ public final class AgentFormComponent implements UiComponent {
                                 + "one added later included. Specific: only the ones ticked below")
                         .onChange(UiTrigger.api("POST", skillsFieldUrl(), id())))
                 .field(skillsField(skillsMode, skillNames))
-                // The agents this one delegates to — and the only thing
-                // that gives it run_agent and list_agents, so the hint says so.
-                // A checkbox per candidate: the sub-agents are a set, their order says nothing.
+                // Not orderable: the sub-agents are a set.
                 .field(UiField.multiselect("subAgents", "Sub-agents",
                         subAgents, subAgentOptions)
                         .asCheckboxes()
@@ -195,8 +170,7 @@ public final class AgentFormComponent implements UiComponent {
                         .hint("Off for agents the host calls on its own, like a title generator "
                                 + "or a summarizer: they are not offered as a sub-agent and "
                                 + "run_agent refuses them"))
-                // Checkboxes whose ticked rows move up and down: the reviewers
-                // run in the order they stand in.
+                // Orderable: the reviewers run in the order they stand in.
                 .field(UiField.multiselect("responseReviewers", "Response Reviewers",
                         reviewers, reviewerOptions)
                         .orderable()
@@ -218,15 +192,10 @@ public final class AgentFormComponent implements UiComponent {
     }
 
     /**
-     * The options of a picker over other agents: what the agent already
-     * names, first and in its stored order (the orderable field shows the
-     * ticked rows in that order), then every other agent that is
-     * {@code eligible}, by name. An entry already named stays offered
-     * whatever its eligibility now — one moved out of the reviewer group,
-     * say — so saving the form untouched never drops it; one whose agent no
-     * longer exists is dropped. Deprecated
-     * agents are not offered, as in the chat's picker, and neither is the
-     * agent itself.
+     * What the agent already names, in stored order, then every other
+     * {@code eligible} agent by name. A named entry stays whatever its
+     * eligibility now, so saving untouched never drops it; deprecated agents
+     * and the agent itself are not offered.
      */
     private List<UiField.Option> candidates(java.util.function.Predicate<ManagedAgent> eligible,
                                             List<String> alreadyNamed) {
@@ -248,7 +217,6 @@ public final class AgentFormComponent implements UiComponent {
         return agent != null && definition.name().equals(name);
     }
 
-    /** The form field carrying the skills mode. */
     public static final String SKILLS_MODE = "skillsMode";
 
     /** The form field for the agent's page of a tool result; the tool form has a field of the stored name. */
@@ -260,16 +228,14 @@ public final class AgentFormComponent implements UiComponent {
         return AgentSetting.NONE.equals(mode) || AgentSetting.SPECIFIC.equals(mode) ? mode : AgentSetting.ALL;
     }
 
-    /** Where the mode select posts the form to get the picker re-rendered. */
     private String skillsFieldUrl() {
         return "/admin/api/agents/skills-field" + (agent == null ? "" : "?id=" + agent.id().value());
     }
 
     /**
-     * The skills picker — a checkbox per skill the catalog knows, plus the
-     * names {@code ticked} in case one of them is not in the catalog any
-     * more — hidden unless the mode is SPECIFIC, where it is the only thing
-     * that decides. Hidden, it still submits, and the config drops the names.
+     * Every skill the catalog knows plus the {@code ticked} ones it no longer
+     * does; hidden unless the mode is SPECIFIC. Hidden, it still submits, and
+     * the config drops the names.
      */
     public UiField skillsField(String mode, List<String> ticked) {
         List<String> picked = ticked == null ? List.of() : ticked;
@@ -286,9 +252,8 @@ public final class AgentFormComponent implements UiComponent {
     }
 
     /**
-     * The memory setting the agent carries, or the one an agent that
-     * carries none gets — pre-filling the field with the real current state
-     * makes the knobs discoverable instead of doc-only knowledge.
+     * Pre-filled with the effective setting, so the knobs are discoverable
+     * instead of doc-only knowledge.
      */
     private String memoryJson() {
         Object memory = definition.metadata().get(MemoryPlugin.MEMORY);

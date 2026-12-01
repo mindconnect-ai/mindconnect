@@ -32,10 +32,8 @@ import java.util.Map;
 
 /**
  * Admin UI for vector stores: the overview and the store instances created
- * from templates. Templates, indexes and stored files have controllers of
- * their own under the same path. Everything goes through the
- * {@link VectorStoreService} the REST API uses, so what the screen shows is
- * what the API and the tools do.
+ * from templates. Everything goes through the {@link VectorStoreService} the
+ * REST API uses, so what the screen shows is what the API and the tools do.
  *
  * <p>Templates and knowledge bases are shared configuration. A chat's upload
  * store is its user's alone ({@link VectorStoreAccess}): another user neither
@@ -68,7 +66,6 @@ public class VectorStoreUiController {
         return overview.page("templates");
     }
 
-    /** The header that matches a tab — fired by the tab's onClick, REPLACEs vs-header. */
     @GetMapping("/header")
     public UiPatch headerPatch(@RequestParam(required = false) String tab) {
         return UiPatch.of().patch(UiPatch.Operation.replace(VectorStoreOverviewPage.HEADER_ID,

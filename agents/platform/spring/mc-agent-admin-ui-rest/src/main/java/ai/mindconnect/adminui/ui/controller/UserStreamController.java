@@ -11,9 +11,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * The live feed the SPA attaches to from every admin page (see
- * {@code AdminLayout}): the task board as {@code patch} frames and the
- * user's own session events as {@code user} frames, on one connection.
+ * The live feed every admin page attaches to: the task board and the user's
+ * own session events on one connection.
  */
 @RestController
 public class UserStreamController {

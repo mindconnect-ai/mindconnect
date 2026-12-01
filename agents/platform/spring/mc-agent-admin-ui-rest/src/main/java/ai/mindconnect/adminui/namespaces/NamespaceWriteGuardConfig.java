@@ -25,13 +25,11 @@ import org.springframework.context.annotation.Configuration;
  * Wrapping them here keeps that knowledge in one file instead of in five
  * modules that would all have to learn what a role is.
  *
- * <p>Only where there are namespaces to have roles in: a host that embeds the
- * Admin UI without the namespace starter keeps what it had. That is decided at
- * the write, by a {@link NamespaceWriteGuard#deferred deferred} guard, and not
- * as a condition on this class: it is found by component scanning, before the
- * auto-configurations that define {@link NamespaceService} and
- * {@link ScopeSupplier}, so a {@code @ConditionalOnBean} here never matched and
- * no store was guarded.
+ * <p>Whether there are namespaces is decided at the write, by a
+ * {@link NamespaceWriteGuard#deferred deferred} guard: this class is
+ * component-scanned before the auto-configurations that define
+ * {@link NamespaceService} and {@link ScopeSupplier}, so a
+ * {@code @ConditionalOnBean} could never match.
  */
 @Configuration(proxyBeanMethods = false)
 public class NamespaceWriteGuardConfig {

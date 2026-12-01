@@ -6,15 +6,6 @@ import ai.mindconnect.agent.SessionId;
  * Identifies the agent-runtime context that issued an LLM call: which
  * session, turn, and (for sub-agents) which parent turn.
  *
- * <p>Threaded through to the {@link ai.mindconnect.llm.model.port.out.LlmCallListener}
- * the runtime attaches per call. The gateway itself knows nothing about this
- * — it only sees the raw {@link ai.mindconnect.llm.model.domain.LlmCallEvent},
- * which the runtime then combines with this context into a persisted
- * {@link LlmCallTrace}.
- *
- * <p>A trace written before also named the conversation the session was kept
- * in; that is read past.
- *
  * @param turnId        the turn that made the call
  * @param parentTurnId  null for top-level turns; set for sub-agent turns,
  *                      pointing at the parent turn that spawned this one

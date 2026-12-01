@@ -43,11 +43,6 @@ import org.slf4j.LoggerFactory;
  * too far behind loses the oldest of what waited for it. A channel nobody
  * listens to is given up after ten idle minutes.
  *
- * <p>A plugin hears every session without subscribing: a
- * {@link SessionEventListener} it contributes is told each event, of whatever
- * user and namespace, in the namespace the event happened in and before
- * anybody else is.
- *
  * <p>Events live in this object: a listener in another process hears
  * nothing.
  */

@@ -139,8 +139,6 @@ public final class TaskScheduler implements AutoCloseable {
         return Optional.ofNullable(earliest);
     }
 
-    // ── firing ──────────────────────────────────────────────────────────────
-
     private boolean fire(TaskSchedule schedule, Instant now) {
         if (!schedule.enabled() || schedule.baseline() == null) return false;
         Instant due = newestDueFiring(schedule, now);
@@ -183,8 +181,6 @@ public final class TaskScheduler implements AutoCloseable {
     private Instant nextFiring(TaskSchedule schedule, Instant from) {
         return schedule.nextFireAfter(from).orElse(null);
     }
-
-    // ── loop ────────────────────────────────────────────────────────────────
 
     private void loop() {
         while (running) {

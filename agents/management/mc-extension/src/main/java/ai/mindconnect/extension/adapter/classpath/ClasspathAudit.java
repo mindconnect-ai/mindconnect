@@ -28,9 +28,8 @@ import java.util.jar.JarFile;
  * Names what the classpath offers through {@code ServiceLoader} without a
  * manifest to answer for it. The shipped modules are exempt — they are the
  * host, not extensions of it — and so is every provider a manifest lists
- * under {@code contributes}, wherever its jar. What remains is a jar that
- * would be wired without anybody having declared what it brings: a module
- * from before manifests existed, or one that forgot.
+ * under {@code contributes}, wherever its jar. What remains is a jar whose
+ * providers no manifest declares.
  *
  * <p>Provider classes are looked at, never instantiated: the audit runs
  * before the runtime is built, and a provider that binds on construction

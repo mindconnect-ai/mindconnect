@@ -17,9 +17,8 @@ import ai.mindconnect.filerepo.FileRepo;
 
 /**
  * Conversations under {@code {base}/{namespace}/conversation-threads/{id}/conversation.json},
- * their messages beside them. Not under {@code conversations/}: there the
- * runtime kept its sessions as conversations before, and those stay as they
- * were written.
+ * their messages beside them. Not under {@code conversations/}, which belongs to
+ * the session migrations.
  */
 public final class FileConversationRepository implements ConversationRepository {
 

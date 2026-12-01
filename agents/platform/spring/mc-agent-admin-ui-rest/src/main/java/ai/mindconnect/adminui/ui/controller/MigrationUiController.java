@@ -9,9 +9,8 @@ import ai.mindconnect.ui.model.UiPatch;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Admin-UI endpoints for reviewing and applying migrations — pending imports of
- * bundled initial data ({@code classpath:initial-data/**}) that is new or
- * differs from what is stored. Backs the "Migrations" tab.
+ * The "Migrations" tab: reviewing and applying bundled initial data that is
+ * new or differs from what is stored.
  *
  * <p>The applies answer with a {@link UiPatch}, not the page: the list stays
  * where it is and only the applied item (or field) leaves it.
@@ -64,7 +63,6 @@ public class MigrationUiController {
                 .orElse(null);
     }
 
-    /** The whole list re-rendered in place — still a patch, not a page load. */
     private UiPatch refreshed() {
         var list = new MigrationListComponent(migrationService.pending());
         return UiPatch.of().patch(UiPatch.Operation.replace(list.id(), list.render()));

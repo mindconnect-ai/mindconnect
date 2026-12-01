@@ -76,7 +76,7 @@ public class BrandingProperties extends BrandingVariant {
     public static final String DEFAULT_LOGO = "/img/logo.svg";
     /** Where the brand leads: the agent list, the admin UI's home. */
     public static final String DEFAULT_LOGO_HREF = "/admin/agents";
-    /** The look the shell falls back to; one of the themes the SPA ships (see index.html). */
+    /** The look the shell falls back to; one of the themes the SPA ships. */
     public static final String DEFAULT_THEME = "amethyst";
     /** URL prefix the {@link #getAssetsDir() assets directory} is served under. */
     public static final String ASSETS_PATH = "/branding";

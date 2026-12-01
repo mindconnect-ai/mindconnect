@@ -44,7 +44,6 @@ public class AgentToolUiController {
     /** How often a change to an agent's tools is made again when another save came in between. */
     private static final int ATTEMPTS = 3;
 
-    /** The runtime's: the pages keep no way of their own to the agents. */
     private final AgentManagement agentManagement;
     private final ToolRegistry toolRegistry;
     private final ToolTestService toolTestService;
@@ -77,11 +76,7 @@ public class AgentToolUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * Expands what was picked and adds each tool as a row of its own, skipping
-     * names the agent already has — adding the email group twice must not
-     * give the model two of everything.
-     */
+    /** Skips names the agent already has: adding a group twice must not give the model two of everything. */
     @PostMapping("/{id}/tools/bundle")
     public ResponseEntity<UiPage> addToolBundle(@PathVariable("id") String idValue,
                                                 @RequestBody Map<String, Object> raw,
@@ -139,11 +134,7 @@ public class AgentToolUiController {
         return ResponseEntity.ok(new ToolFormPage(a, tool, toolRegistry, json).render());
     }
 
-    /**
-     * Opens the "Test tool" dialog as a patch over whatever is on screen —
-     * the page underneath (agent detail or tool detail) is untouched, so
-     * its state survives opening and closing the dialog.
-     */
+    /** A patch over the page, so its state survives opening and closing the dialog. */
     @GetMapping("/{id}/tools/{toolId}/test")
     public ResponseEntity<UiPatch> testToolDialog(@PathVariable("id") String idValue,
                                                   @PathVariable("toolId") String toolIdValue) {
@@ -157,11 +148,6 @@ public class AgentToolUiController {
         return ResponseEntity.ok(toolTestDialog(a, tool, null, null));
     }
 
-    /**
-     * Executes the tool with the supplied JSON arguments. Re-renders the
-     * dialog in place with the outcome underneath the form so the admin
-     * can read the result and optionally re-send with tweaked args.
-     */
     @PostMapping("/{id}/tools/{toolId}/test")
     public ResponseEntity<UiPatch> runToolTest(@PathVariable("id") String idValue,
                                                @PathVariable("toolId") String toolIdValue,
@@ -179,12 +165,6 @@ public class AgentToolUiController {
         return ResponseEntity.ok(toolTestDialog(a, tool, argsJson, result));
     }
 
-    /**
-     * The tool-test dialog as a remove+append patch on the body-level dialog
-     * host (same pattern as the workflow admin): remove is a no-op on first
-     * open and replaces the modal in place on a re-render; a null close-href
-     * just removes the overlay without navigating.
-     */
     private UiPatch toolTestDialog(ManagedAgent agent, ToolBinding tool,
                                    String previousJson,
                                    ToolTestService.Result result) {
@@ -248,11 +228,7 @@ public class AgentToolUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * Replaces the agent's tools with what {@code change} makes of the stored
-     * list — adding, editing or removing one tool without dropping a tool
-     * that was added meanwhile. {@code change} may run more than once.
-     */
+    /** Never drops a tool that was added meanwhile; {@code change} may therefore run more than once. */
     private ManagedAgent updateTools(AgentId id, UnaryOperator<List<ToolBinding>> change) {
         for (int attempt = 1; ; attempt++) {
             ManagedAgent read = agentManagement.find(id).orElseThrow(() -> DomainException.notFound("Agent", id.value()));

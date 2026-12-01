@@ -16,18 +16,11 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * Seeds the start-up namespace ({@code mindconnect.namespace}, {@code local}
- * unless configured) at start, so that it has its content before anybody
- * asks: the LLM configs, agents, skills and workflows every jar ships under
- * {@code initial-data/} — the app's own and those of every module or
- * extension on the classpath.
- *
- * <p>It is the same seeding every other namespace gets on its first use
- * ({@link NamespaceSeeding}): a record the namespace never had is installed,
- * one that is there is never touched, one an admin deleted stays deleted, and
- * an extension's content waits until the extension is on here. What differs
- * from the stored version is reviewed on Install → Migrations; this only says
- * how many such records there are.
+ * Seeds the start-up namespace ({@code mindconnect.namespace}) at start, so that
+ * it has the content every jar ships under {@code initial-data/} before anybody
+ * asks. It is the same seeding every other namespace gets on its first use
+ * ({@link NamespaceSeeding}); what differs from the stored version is reviewed
+ * on Install → Migrations, this only logs how many such records there are.
  */
 @Component
 public class InitialDataLoader implements ApplicationRunner {

@@ -113,8 +113,6 @@ public class CalDavClient {
     /** An {@code .ics} as it is on the server: where, which version, and what it says. */
     public record Resource(URI url, String etag, String body) { }
 
-    // ── internals ───────────────────────────────────────────────────────────
-
     private HttpRequest.Builder request(CalDavAccount account, URI url) {
         return HttpRequest.newBuilder(url)
                 .timeout(TIMEOUT)

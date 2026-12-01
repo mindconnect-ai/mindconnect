@@ -30,12 +30,9 @@ import java.util.Set;
  *       they decided for themselves;</li>
  *   <li><b>the manifest</b> — {@code enabledByDefault}.</li>
  * </ol>
- * The namespace repository is the namespace's — routed above this service —
- * and the brand is looked up per call, so nothing here names either.
  *
- * <p>Switching is an admin's act; whether the caller is one is settled at the
- * door (the access interceptor of the admin UI), like for every other admin
- * screen. Deciding for a brand is done from the brand's own namespace.
+ * <p>Switching is an admin's act; whether the caller is one is the caller's to
+ * check. Deciding for a brand is done from the brand's own namespace.
  */
 public interface ExtensionService {
 

@@ -29,15 +29,12 @@ import ai.mindconnect.plugin.Setting;
  * The namespaces of an installation, in the runtime they feed: the runtime
  * asks a namespace's variables for a configuration's {@code ${VAR}}, so the
  * store lives where the runtime is built, not in the host around it — a host
- * bean would need the runtime's mapper before the runtime exists. The store is
- * the {@link NamespaceRepositoryFactory} a store plugin provides, in memory
- * where none does.
+ * bean would need the runtime's mapper before the runtime exists. In memory
+ * where no store plugin says otherwise.
  *
  * <p>Installation-wide: it is the store that says which namespaces exist. A
  * namespace's variables are secrets, kept encrypted when the registry has an
- * {@link EncryptionHelper}. A deleted namespace's data goes with every
- * {@link NamespacePurge} contributed; the address behind a user id is the
- * registry's {@link UserEmails}, nobody's where none is provided.
+ * {@link EncryptionHelper}.
  */
 public final class NamespacePlugin implements Plugin {
 

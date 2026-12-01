@@ -88,7 +88,6 @@ public class SessionFilesUiController {
         this.workspaces = workspaces;
     }
 
-    /** The dialog: the session's directories as a tree. */
     @GetMapping
     public ResponseEntity<?> browse(@PathVariable("sessionId") String sessionIdValue,
                                     @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
@@ -224,7 +223,6 @@ public class SessionFilesUiController {
         response.flushBuffer();
     }
 
-    /** The session's directories, when the session exists and is the caller's. */
     private Optional<SessionFileBrowser> directoriesOfOwned(SessionId sessionId) {
         var caller = currentUsers.current().orElse(null);
         if (caller == null) return Optional.empty();

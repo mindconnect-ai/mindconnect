@@ -10,16 +10,10 @@ import java.util.function.Predicate;
 /**
  * Which chat {@code /chat} opens. The one this browser last had on screen,
  * as long as the user still has it; otherwise the most recently started one
- * that has been used — somebody wrote in it.
+ * that has been used: somebody wrote in it.
  *
- * <p>Opening the most recently started chat every time made the chat jump:
- * a user who came back through the menu, or whose page re-requested
- * {@code /chat}, landed in whatever chat had been started last — in another
- * tab, over the REST API — instead of the one they were working in.
- *
- * <p>An empty chat is passed over when nothing is on record, which is every
- * fresh sign-in: a chat somebody opened and never wrote in — a click on the
- * wrong agent, a page that started one — is not what they came back for.
+ * <p>A chat started elsewhere must not pull the user out of the one they were
+ * working in, and an empty chat is not what they came back for.
  */
 final class ChatLanding {
 

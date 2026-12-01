@@ -16,7 +16,7 @@ import java.util.Optional;
  * machine the agent runs on ({@code LocalWorkspaceFiles}) or on a workspace
  * that lives on another server.
  *
- * <p>{@link #roots()} decides which paths a tool may name, exactly as before;
+ * <p>{@link #roots()} decides which paths a tool may name;
  * every method here takes a path that {@link FileRoots#resolve} returned.
  */
 public interface WorkspaceFiles {
@@ -75,8 +75,6 @@ public interface WorkspaceFiles {
         @Override
         void close();
     }
-
-    // ---- conveniences over stat -------------------------------------------------------------
 
     /*
      * These throw instead of answering false when the workspace cannot be asked:

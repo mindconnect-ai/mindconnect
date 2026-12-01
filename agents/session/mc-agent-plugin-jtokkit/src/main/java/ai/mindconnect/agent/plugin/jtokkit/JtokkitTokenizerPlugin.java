@@ -10,13 +10,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Counts tokens with a real tokenizer instead of estimating them from a
- * text's length. Installed after the plugins, its counter is the one
- * memory and whoever shows a context's size ask.
- *
- * <p>One encoding for every model — the one the current OpenAI models use.
- * The counter is asked with a text and not with a model, so it cannot choose
- * by model; for a model of another family the count is a close estimate, and
- * closer than a length divided by a constant.
+ * text's length. One encoding for every model, because the counter is asked
+ * with a text and not with a model; for other model families it is a close estimate.
  */
 public final class JtokkitTokenizerPlugin implements Plugin {
 

@@ -30,26 +30,13 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
- * The LLM calls of a session as a plain table — one row per provider
- * roundtrip with the turn it belongs to, the agent that issued it, model,
- * duration, tokens, what it cost and how it ended. Sub-agent calls are rows like any
- * other, marked by their agent name and nesting depth.
+ * The LLM calls of a session (sub-agents' included) as one table, one row per
+ * provider roundtrip.
  *
- * <p>Search, sort and paging happen on the server: the search field, the
- * column headers and the page buttons all fetch the table again through
- * {@link SessionUiController#tracesTable} with the state in the query
- * string, and the answer replaces only the table, so the dialog around it
- * stays. The numbers are chronological over <em>all</em> calls of the
- * session (1 = the oldest) and survive any filter or sort, so "call 17"
- * means the same thing on every page.
- *
- * <p>Every row opens the same detail dialog: the number in the first
- * column is a link and the row carries a Details action, both dispatching
- * to {@link SessionUiController#getTrace} with the row id (the trace id).
- * The turn column shows the first block of the turn id — the table is
- * for telling calls apart, the dialog names the ids in full. The table is
- * built from headers, so opening it never reads a request or response
- * payload — those are loaded per dialog.
+ * <p>Search, sort and paging happen on the server and replace only the table,
+ * so the dialog around it stays. The numbers are chronological over all calls
+ * and survive any filter or sort, so "call 17" means the same on every page.
+ * Built from headers only: payloads are loaded per detail dialog.
  */
 public final class TraceTableComponent implements UiComponent {
 
@@ -64,9 +51,7 @@ public final class TraceTableComponent implements UiComponent {
             "durationMs", "promptTokens", "completionTokens", "finish", "status");
 
     /**
-     * What the viewer asked the table to show: a search text matched
-     * case-insensitively against turn, agent, model, finish, status, time
-     * and trace id, the page (1-based), and the sort column and direction.
+     * What the viewer asked the table to show; {@code page} is 1-based.
      * Anything unknown falls back to the default, so a stale or hand-typed
      * query string never breaks the table.
      */
@@ -86,7 +71,7 @@ public final class TraceTableComponent implements UiComponent {
     private final SessionId sessionId;
     private final List<? extends LlmCallTraceHeader> traces;
     private final Query query;
-    /** What each call cost, by trace id; a call without an entry had nothing to price. */
+    /** By trace id; a call without an entry had nothing to price. */
     private Map<TraceId, LlmCost> costs = Map.of();
 
     public TraceTableComponent(SessionId sessionId, List<? extends LlmCallTraceHeader> traces) {
@@ -99,7 +84,7 @@ public final class TraceTableComponent implements UiComponent {
         this.query = query == null ? Query.DEFAULT : query;
     }
 
-    /** The Cost column's values: what each call cost, by trace id; a call not in it shows "–". */
+    /** A call not in {@code costs} shows "–". */
     public TraceTableComponent costs(Map<TraceId, LlmCost> costs) {
         this.costs = costs;
         return this;
@@ -153,11 +138,7 @@ public final class TraceTableComponent implements UiComponent {
         return table;
     }
 
-    /**
-     * The search field posts its form to {@link SessionUiController#searchTraces};
-     * the hidden fields carry the sort along so a search keeps the order the
-     * viewer chose and only resets the page.
-     */
+    /** Hidden fields carry the sort along, so a search keeps the order and only resets the page. */
     private UiForm searchForm() {
         String formId = "trace-search-" + sessionId.value();
         UiForm form = UiForm.of(formId, null);
@@ -172,11 +153,9 @@ public final class TraceTableComponent implements UiComponent {
     }
 
     /**
-     * The URL the table fetches itself from. {@code page}, {@code sort} and
-     * {@code dir} may be the client's literal placeholders ({@code {page}},
-     * {@code {column}}, {@code {direction}}), which is why this is string
-     * work rather than an {@code on(...)} call: the builder would encode
-     * the braces.
+     * String work rather than an {@code on(...)} call: {@code page}, {@code sort}
+     * and {@code dir} may be the client's placeholders ({@code {page}} …), whose
+     * braces the builder would encode.
      */
     static String tableUrl(SessionId sessionId, String q, String page, String sort, String dir) {
         return "/admin/api/sessions/" + sessionId.value() + "/traces/table"
@@ -184,11 +163,7 @@ public final class TraceTableComponent implements UiComponent {
                 + (q == null ? "" : "&q=" + URLEncoder.encode(q, StandardCharsets.UTF_8));
     }
 
-    /**
-     * All rows of the session — numbered chronologically over the whole
-     * set, then filtered by the search text and sorted as asked. Paging is
-     * the caller's slice of this list.
-     */
+    /** Numbered over the whole set before filtering and sorting; paging is the caller's slice. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     static List<Map<String, Object>> rows(List<? extends LlmCallTraceHeader> traces, Query query,
                                           Map<TraceId, LlmCost> costs) {
@@ -244,11 +219,7 @@ public final class TraceTableComponent implements UiComponent {
         return row;
     }
 
-    /**
-     * The first block of a UUID. Enough to tell the turns of one session
-     * apart and to match the calls of one turn by eye; the full id is in
-     * the call's dialog.
-     */
+    /** The first block of a UUID: enough to tell the turns of one session apart by eye. */
     static String shortId(String id) {
         return id.length() > 8 ? id.substring(0, 8) : id;
     }

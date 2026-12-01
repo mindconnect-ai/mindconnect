@@ -12,14 +12,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The IMAP mailbox card, and nothing else.
- *
- * <p>The Office tools ({@code mail_…})
- * read and change every mailbox, IMAP included, through the same code the
- * mail screen uses. What stays here is what only this module can say: the
- * form a mailbox is connected with ({@link MailAccount}) and how the Test
- * button signs in to it. A provider with no tool names still declares its
- * connection, which is what puts the card on every user's profile.
+ * Declares the IMAP connection card ({@link MailAccount}) and its Test button;
+ * the {@code mail_*} tools live in mc-agent-tools-mail. A provider with no tool
+ * names still declares its connection, which puts the card on every profile.
  */
 public class MailboxConnectionProvider implements MultiToolProvider {
 

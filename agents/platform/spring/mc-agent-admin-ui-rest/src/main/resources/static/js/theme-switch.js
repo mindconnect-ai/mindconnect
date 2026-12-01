@@ -1,22 +1,13 @@
 /*
  * The theme picker in the header.
  *
- * Which theme is on is a decision about this browser, not about the account:
- * it changes no data, the server has no opinion on it, and two people sharing
- * a login should be able to disagree. So it lives entirely on the client —
- * localStorage plus a class on <html> — and nothing here talks to the server.
+ * The theme is a decision about this browser, not the account, so it lives
+ * entirely on the client (localStorage plus a class on <html>), and the control
+ * is injected rather than server-rendered. The markup is what UiMenuButton
+ * renders, so it inherits its styling and positioning.
  *
- * That is also why the control is injected rather than rendered. The header is
- * part of the server-rendered UiNode tree, and a purely client-side switch has
- * no business in it; the same escape hatch the chat's row menus use applies
- * here. The markup below is exactly what the framework's own UiMenuButton
- * renders, so it inherits the popover styling and the enhancer that positions
- * it — only the click handling is ours, because there is no request to make.
- *
- * The initial class is set by the inline script in index.html, not here: this
- * file loads after first paint, and a theme applied that late would flash the
- * previous one first. That script sets whatever it finds; this one owns the
- * list of what is real.
+ * The initial class is set by the inline script in index.html, before first
+ * paint; this file owns the list of what is real.
  */
 (function () {
     const STORAGE_KEY = "sui-theme";
@@ -34,15 +25,10 @@
     ];
 
     /**
-     * What this host may pick from, put on <html data-theme-picker> when the
-     * shell is served (mindconnect.branding.style-picker): "off" for no picker
-     * at all, a space-separated list of ids to narrow it, absent or empty for
-     * every theme below. A branded installation that does not want its look
-     * swapped says "off"; one that ships two looks names them.
-     *
-     * Ids the app does not have are dropped rather than offered, and a list
-     * that leaves fewer than two is no choice at all, so the control stays
-     * away — an empty menu is worse than no menu.
+     * What this host may pick from (<html data-theme-picker>,
+     * mindconnect.branding.style-picker): "off", a space-separated list of ids,
+     * or absent for every theme below. Fewer than two known ids is no choice,
+     * so the control stays away.
      */
     function offered() {
         const configured = document.documentElement.dataset.themePicker;
@@ -68,15 +54,9 @@
             // this page; it just will not be remembered.
         }
         if (stored && THEMES.some((t) => t.id === stored)) return stored;
-        // Nothing remembered: the page wears this installation's default, put
-        // on <html data-default-theme> when the shell is served
-        // (mindconnect.branding.theme) and applied by the inline script in
-        // index.html before this file loads. Reading the same attribute is
-        // what keeps the tick on the theme the page is actually wearing —
-        // a constant here would tick Amethyst on an installation that opens
-        // in its own look. An id this picker does not know (a theme a host
-        // app added) ticks nothing, which is better than ticking the wrong
-        // one.
+        // Nothing remembered: the installation's default (<html data-default-theme>),
+        // read from the same attribute the inline script applied, so the tick is on
+        // the theme the page wears. An unknown id ticks nothing rather than the wrong one.
         var configured = document.documentElement.dataset.defaultTheme;
         if (configured) return configured;
         return "amethyst";
@@ -127,10 +107,8 @@
     }
 
     /**
-     * Puts the control in the header: first among the header's extras, so that
-     * on a narrow screen it goes into the "⋯" menu with the task chip, the bell
-     * and the namespace switch instead of squeezing the brand to nothing. A
-     * header without extras gets it ahead of the user widget, as before.
+     * First among the header's extras, so on a narrow screen it goes into the
+     * "⋯" menu; without extras, ahead of the user widget.
      */
     function inject() {
         const offer = offered();
@@ -144,10 +122,7 @@
         into.insertBefore(build(offer), into.firstChild);
     }
 
-    // The header is re-rendered by navigations and by patches that redraw the
-    // shell, and each time it comes back without the control. One watcher on
-    // the document, coalesced into a single pass, puts it back — the same
-    // shape as the chat's row-menu decoration, and for the same reason.
+    // A re-rendered header comes back without the control; one coalesced watcher puts it back.
     let scheduled = false;
     function schedule() {
         if (scheduled) return;

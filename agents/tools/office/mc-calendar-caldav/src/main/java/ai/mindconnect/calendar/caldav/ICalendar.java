@@ -51,8 +51,6 @@ final class ICalendar {
 
     private ICalendar() { }
 
-    // ── reading ─────────────────────────────────────────────────────────────
-
     /**
      * The appointments in one {@code VCALENDAR} text.
      *
@@ -226,8 +224,6 @@ final class ICalendar {
     private static long number(String digits) {
         return digits == null ? 0 : Long.parseLong(digits);
     }
-
-    // ── writing ─────────────────────────────────────────────────────────────
 
     /** {@code draft} as a whole {@code VCALENDAR}, ready to be PUT. */
     static String write(EventDraft draft, String uid, ZoneId zone) {
@@ -498,8 +494,6 @@ final class ICalendar {
                 .append(value.replace("\\", "\\\\").replace("\n", "\\n").replace(",", "\\,").replace(";", "\\;"))
                 .append("\r\n");
     }
-
-    // ── the format's own quirks ─────────────────────────────────────────────
 
     /** Lines are folded at 75 characters and continue with a space; put them back together. */
     static String unfold(String ical) {

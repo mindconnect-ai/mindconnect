@@ -9,8 +9,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 /**
  * What a session's agent would be sent if a turn asked the model now: its
  * instructions, the summary of what came before, and of the messages said
- * which ones go along and how. For whoever wants to see what the model
- * works from — and how full its context is — without running a turn.
+ * which ones go along and how, without running a turn.
  *
  * @param instructions        as the model reads them: the template rendered
  *                            and what the plugins add to it

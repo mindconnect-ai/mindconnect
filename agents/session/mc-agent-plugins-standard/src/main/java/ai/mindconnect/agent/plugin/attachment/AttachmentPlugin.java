@@ -32,14 +32,10 @@ import ai.mindconnect.plugin.PluginRegistry;
  * Files attached to a session: the model is told what was attached and what
  * was removed, in the user's turn, where the question is.
  *
- * <p>The files stand in the session's metadata. The first user message after
- * a change records it in its own metadata — {@link #ANNOUNCED} for files
- * attached since, {@link #DETACHED} for files removed since — and carries
- * the images and PDFs among the new ones as parts. That record is never
- * rewritten; read in order it says what the model has been told, and the
- * next turn announces only the difference. The wording is made when the
- * model is asked: the stored text stays what the user typed, and a notice
- * names only what still holds.
+ * <p>The first user message after a change records it in its own metadata ({@link #ANNOUNCED},
+ * {@link #DETACHED}); that record is never rewritten, so read in order it says what the model has
+ * been told and the next turn announces only the difference. The wording is made when the model is
+ * asked, so the stored text stays what the user typed.
  */
 public final class AttachmentPlugin implements Plugin {
 

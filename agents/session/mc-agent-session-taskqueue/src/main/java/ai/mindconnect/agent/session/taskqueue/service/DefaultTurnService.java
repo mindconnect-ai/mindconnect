@@ -35,12 +35,10 @@ import ai.mindconnect.taskqueue.TaskQueue;
  * can answer for a turn another one's workers run.
  *
  * <p>The turns of one session run one after the other, in the order they
- * were submitted ({@link SessionTurnOrder}) — a message a sub-session sends
- * to its parent is such a turn and waits its turn like any other.
+ * were submitted.
  *
- * <p>A turn that has to ask comes back: its task parks, the turn reads as
- * {@link TurnStatus#INTERRUPTED} with its interruptions, and nothing
- * happens until {@link #resume} hands the answers to the tasks that wait.
+ * <p>A turn that has to ask parks and reads as {@link TurnStatus#INTERRUPTED} until
+ * {@link #resume} hands the answers to the tasks that wait.
  *
  * <p>What only this object knows is what the turns it ran said — events are
  * heard in the process whose workers published them.
@@ -186,8 +184,7 @@ public final class DefaultTurnService implements TurnService {
     public void cancel(TurnId turnId) {
         List<Turn> parked = turnTaskMapper.parkedTurns(turnId);
         queue.cancel(turnId.value());       // walks the task tree: tool calls and sub-agents with it
-        // That a turn was cancelled is told once the queue has recorded it, whether it ran or
-        // was parked (TurnStopReporter). A parked one has no worker left to close its calls.
+        // A parked turn has no worker left to close its calls.
         for (Turn turn : parked) {
             closeOpenCalls(turn);
             inbox.discardSteering(turn);

@@ -110,8 +110,6 @@ public final class AgentRuntimeBackend {
         return new AgentRuntimeBackend(registry, () -> user, fileStore, fileAttacher, assemblers, turnOf, owners);
     }
 
-    // ── The protocol surfaces, by composition ───────────────────────────────
-
     public Sessions sessions() { return sessionsApi; }
     public AgentResponses responses() { return responsesApi; }
     public Conversations conversations() { return conversationsApi; }
@@ -301,7 +299,7 @@ public final class AgentRuntimeBackend {
             ResponseAssembler assembler = ownedResponse(request.responseId()).orElseThrow(() ->
                     new RuntimeBackendException("Unknown response " + request.responseId()));
             // includeChildren: a called agent's turn is folded into the parent's
-            // items by the assembler — nothing separate to merge yet.
+            // items by the assembler, so there is nothing separate to merge.
             return assembler.subscribe(request.afterSeq(), consumer);
         }
 
@@ -472,7 +470,7 @@ public final class AgentRuntimeBackend {
                     .orElse(List.of());
         }
 
-        /** Lossy mapping from a session's messages — precise item storage is concept 9's native store. */
+        /** Lossy mapping from a session's messages: the runtime stores messages, not items. */
         private ConversationItemRecord toItem(ManagedMessage stored, com.fasterxml.jackson.databind.ObjectMapper json) {
             TurnMessage m = stored.message();
             String shown = m.metadata().get(SessionStore.COMPRESSED) instanceof String note ? note : m.text();
@@ -487,7 +485,7 @@ public final class AgentRuntimeBackend {
             return new ConversationItemRecord(stored.id(), stored.sequence(), item);
         }
 
-        /** The calls as the item has always carried them: {@code {"toolCalls":[{id, name, arguments}]}}. */
+        /** The calls in the item's shape: {@code {"toolCalls":[{id, name, arguments}]}}. */
         private String toolCallsJson(TurnMessage m, com.fasterxml.jackson.databind.ObjectMapper json) {
             List<Map<String, Object>> calls = m.toolCalls().stream().map(call -> {
                 Map<String, Object> entry = new java.util.LinkedHashMap<>();

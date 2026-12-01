@@ -17,16 +17,11 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * Sends a one-shot user message to a configured LLM and returns the
- * response. Used by the LLM-config detail page's "Test" button and
- * {@code POST /api/llm-configs/{id}/test} so an
- * admin can verify that an API key + model are wired correctly without
- * having to spin up a real agent session.
+ * Sends a one-shot message to a configured LLM, so an admin can verify that
+ * key and model are wired correctly without an agent session.
  *
- * <p>Routes through {@link DefaultLlmChatGateway} so the test exercises
- * exactly the same path as production traffic — including alias
- * resolution ({@code delegatesTo}) — by config name. The streamed chunks
- * are accumulated into a single reply for the dialog.
+ * <p>Routes through {@link DefaultLlmChatGateway} so the test exercises the
+ * same path as production traffic, alias resolution included.
  */
 @Service
 public class LlmConfigTestService {
@@ -45,12 +40,7 @@ public class LlmConfigTestService {
         this.transcriptionProvider = transcriptionProvider;
     }
 
-    /**
-     * Sends {@code message} as a single user-turn to the config (resolved
-     * by name through the chat gateway, so aliases are followed) and
-     * returns the full assistant reply. Returns an error result on any
-     * provider failure so the caller can render it in the dialog.
-     */
+    /** A provider failure comes back as an error result, so the caller can render it. */
     public Result test(LlmConfig config, String message) {
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("message must not be empty");
@@ -126,10 +116,7 @@ public class LlmConfigTestService {
     }
 
     /**
-     * Speech-to-text configs: the uploaded recording is transcribed and the
-     * result shows the transcript, so an admin hears back whether endpoint,
-     * model and key line up. A recording is what this test needs — there is
-     * no text to send.
+     * Speech-to-text configs: the uploaded recording is transcribed.
      *
      * @param filename    the upload's name; its extension tells the provider
      *                    which container the bytes are in
@@ -191,12 +178,7 @@ public class LlmConfigTestService {
                 + (root.getMessage() != null ? ": " + root.getMessage() : "") + ")";
     }
 
-    /**
-     * Either a successful response (text + token counts + duration) or a
-     * failed one (error description + duration). The UI renders both
-     * shapes via the same dialog template; consumers pattern-match on
-     * {@link #ok}.
-     */
+    /** A successful response or a failed one; consumers branch on {@link #ok}. */
     public record Result(
             boolean ok,
             String text,

@@ -14,9 +14,7 @@ import java.util.stream.Collectors;
  * Lists the processes {@code bash} started in the background for this
  * session — pid, whether it still runs, the command and its log. Read-only.
  *
- * <p>A tool of its own because a listing hidden in {@code process_kill}
- * was not found: asked for the background processes, a model ran
- * {@code ps}, or called the kill tool with a pid and ended the server.
+ * <p>A tool of its own: a listing inside {@code process_kill} was not found by models.
  */
 public class ProcessListTool implements Tool {
 

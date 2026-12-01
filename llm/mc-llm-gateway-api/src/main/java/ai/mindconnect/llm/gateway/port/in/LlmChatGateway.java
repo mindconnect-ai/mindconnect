@@ -26,14 +26,12 @@ public interface LlmChatGateway {
                        Cancellation cancellation,
                        LlmCallListener listener);
 
-    /** Convenience: no listener (NOOP). */
     default void chatStreaming(LlmChatGatewayRequest request,
                                 Consumer<LlmChatStreamChunk> handler,
                                 Cancellation cancellation) {
         chatStreaming(request, handler, cancellation, LlmCallListener.NOOP);
     }
 
-    /** Convenience: no cancellation, no listener. */
     default void chatStreaming(LlmChatGatewayRequest request, Consumer<LlmChatStreamChunk> handler) {
         chatStreaming(request, handler, Cancellation.none(), LlmCallListener.NOOP);
     }
@@ -54,7 +52,6 @@ public interface LlmChatGateway {
         return collector.response();
     }
 
-    /** Convenience: no cancellation, no listener. */
     default LlmChatResponse chat(LlmChatGatewayRequest request) {
         return chat(request, Cancellation.none(), LlmCallListener.NOOP);
     }

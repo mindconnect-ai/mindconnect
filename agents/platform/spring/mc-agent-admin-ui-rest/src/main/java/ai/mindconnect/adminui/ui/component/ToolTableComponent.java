@@ -19,10 +19,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * Tabular view of an agent's tools. Each row has View / Edit / Delete
- * actions targeting {@code /admin/api/agents/{agentId}/tools/{toolId}}
- * (the {@code {id}} placeholder is substituted by the renderer per
- * row). Header has an "Add Tool" action.
+ * The tools of an agent as a table.
  */
 public final class ToolTableComponent implements UiComponent {
 

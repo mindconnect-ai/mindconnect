@@ -26,13 +26,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * External REST API for LLM configs. Persistence goes through the
- * {@link LlmConfigRepository} the host wires — an encrypting decorator in
- * both server apps, so a plaintext {@code apiKey} in the payload is stored
- * {@code enc:}-tagged, same as a UI save. Test calls share
- * {@link LlmConfigTestService} with the admin UI's Test dialog. A config the
- * application's configuration states is listed and read like a stored one; saving
- * or deleting it answers 409 Conflict.
+ * External REST API for LLM configs. Persistence goes through the host's
+ * {@link LlmConfigRepository}, so an {@code apiKey} is stored the same way as a
+ * UI save. A config the application's configuration states is listed and read
+ * like a stored one; saving or deleting it answers 409 Conflict.
  */
 @Tag(name = "LLM Configs", description = "Provider configurations (model, base URL, API "
         + "key, limits) that agents and embeddings reference by name.")
@@ -113,11 +110,6 @@ public class LlmConfigApiController {
                 ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
-    /**
-     * Sends {@code message} as a one-shot user turn through the config
-     * (aliases followed) and returns the reply with token counts — the same
-     * check as the admin UI's Test button.
-     */
     @Operation(summary = "Test an LLM config",
             description = "Sends the message as a one-shot user turn through the config "
                     + "(aliases followed) and returns the reply with token counts — the "

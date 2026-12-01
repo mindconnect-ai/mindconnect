@@ -20,22 +20,15 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
  * The agents this chat can hand work to, as the picker behind the composer's
  * "+ &rarr; Sub-agents".
  *
- * <p>Every agent that lets itself be called by other agents, each with an
- * Off | On. On are the ones the chat's agent brought, until the chat picks
- * its own — which may include agents its agent never had. Switching the
- * first one on is all it takes to delegate: the runtime gives a chat with
- * sub-agents {@code run_agent}, {@code run_agents} and {@code list_agents}, and
- * takes them away again when the last one goes off.
- *
- * <p>Every row also has a Test, which sends one message to that agent in a
- * dialog and shows its answer — the quickest way to find out what an agent is
- * for before letting the chat call it.
+ * <p>Switching the first one on is all it takes to delegate: the runtime gives
+ * a chat with sub-agents the delegation tools and takes them away again when
+ * the last one goes off.
  */
 public final class ChatSubAgentsComponent {
 
     private ChatSubAgentsComponent() {}
 
-    /** Stable id of the picker's body, so a toggle can REPLACE it in place. */
+    /** Stable, so a toggle can REPLACE it in place. */
     public static final String BODY_ID = "chat-subagents-body";
 
     /**
@@ -83,7 +76,6 @@ public final class ChatSubAgentsComponent {
         return selected.stream().anyMatch(agent.definition().name()::equalsIgnoreCase);
     }
 
-    /** What the agent is for, or its rubric when nobody wrote it down. */
     private static String describe(ManagedAgent agent) {
         String description = agent.definition().description();
         if (description != null && !description.isBlank()) {
@@ -92,11 +84,7 @@ public final class ChatSubAgentsComponent {
         return ChatToolsPickerComponent.displayGroup(ChatAgent.group(agent));
     }
 
-    /**
-     * "Test": a dialog that sends one message straight to the agent and shows
-     * what it answers. It does not go through this chat and does not need
-     * delegation to be on — it is the agent on its own.
-     */
+    /** Sends one message straight to the agent, not through this chat, so delegation need not be on. */
     private static UiAction test(SessionId sessionId, ManagedAgent agent) {
         return UiAction.secondary("test-" + ChatToolsPickerComponent.slug(agent.definition().name()), "Test")
                 .icon("flash")

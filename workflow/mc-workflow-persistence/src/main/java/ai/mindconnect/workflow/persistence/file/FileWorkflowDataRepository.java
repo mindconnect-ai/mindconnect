@@ -23,8 +23,7 @@ import java.util.stream.Stream;
  *
  * <p>Ids are sanitised to a safe file-name charset, so an id can never point
  * outside the base directory, and writes go through a temp file and an atomic
- * rename — a crash mid-save cannot leave a half-written workflow behind. The
- * app-specific stores this consolidates each got one of those wrong.
+ * rename — a crash mid-save cannot leave a half-written workflow behind.
  */
 public class FileWorkflowDataRepository implements WorkflowDataRepository {
 

@@ -23,23 +23,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Top-level list of agents: a search field, per-row Chat / Copy / Delete
- * actions and a header "New Agent" action, with the rows filed under their
- * {@link ManagedAgent#group()} the same way the tool catalog files tools
- * under theirs.
- *
- * <p>No pagination. The list is short by design — a handful of assistants, the
- * specialists they delegate to, and the few agents the runtime calls on its
- * own — and paging cuts across the grouping: a rubric would appear on one page
- * and continue on the next, which reads as two different rubrics.
+ * The agents filed under their {@link ManagedAgent#group()}. No paging: the
+ * list is short by design, and paging would split a rubric across pages.
  */
 public final class AgentListComponent implements UiComponent {
 
-    /**
-     * The seeded rubrics, in the order they earn attention: the agents a
-     * person chats with, then the specialists those delegate to, then the ones
-     * the runtime calls on its own. Anything else follows, alphabetically.
-     */
+    /** The seeded rubrics in the order they earn attention; anything else follows alphabetically. */
     private static final List<String> GROUP_ORDER = List.of("assistants", "sub-agents", "utilities",
             AgentSetting.REVIEWER_GROUP);
 
@@ -65,7 +54,6 @@ public final class AgentListComponent implements UiComponent {
         return list();
     }
 
-    /** Compact search in the list header: typing + Enter (the field's change event) re-renders filtered. */
     private UiForm searchForm() {
         String formId = "agent-search";
         UiForm form = UiForm.of(formId, null);
@@ -98,11 +86,7 @@ public final class AgentListComponent implements UiComponent {
             for (ManagedAgent a : e.getValue()) {
                 groupList.item(row(a));
             }
-            // Closed by default, like the tool catalog: the rubrics are the
-            // map, and a page that opens as three headings tells you what is
-            // here in one glance instead of a wall of descriptions. The empty
-            // label keeps the group name from being repeated inside the
-            // section it already titles.
+            // Closed: a page that opens as a few headings reads at a glance. Empty label: the summary is the heading.
             list.item(UiList.Item.of(gid, "")
                     .content(groupList)
                     .collapsible(ToolCatalogComponent.displayGroup(e.getKey())
@@ -132,8 +116,6 @@ public final class AgentListComponent implements UiComponent {
                 .labelNode(headerNode(a))
                 .description(a.definition().description())
                 .href("/admin/agents/" + a.id().value())
-                // Straight into a conversation: starts a fresh session
-                // with this agent and lands on its chat page.
                 .action(UiAction.primary("chat", "Chat").icon("chat")
                         .onClick(trigger(on(ChatUiController.class).startSession(a.id().value(), null))))
                 .action(UiAction.secondary("copy", "Copy").icon("copy")
@@ -143,9 +125,6 @@ public final class AgentListComponent implements UiComponent {
                         .onClick(trigger(on(AgentUiController.class).delete(a.id().value()))));
     }
 
-    /**
-     * Row header: icon, name and, when set, the LLM config as a badge, on one line.
-     */
     private static UiStack headerNode(ManagedAgent a) {
         var name = UiText.of("agent-name-" + a.id().value(), a.definition().name())
                 .<UiText>withCssClass("agent-name");
@@ -153,8 +132,7 @@ public final class AgentListComponent implements UiComponent {
                 .direction(UiStack.Direction.HORIZONTAL)
                 .gap(8)
                 .<UiStack>withCssClass("agent-head")
-                // The item's own icon slot goes unrendered once a labelNode
-                // takes over the label, so the icon rides in the node itself.
+                // A labelNode hides the item's own icon slot, so the icon rides in the node.
                 .child(UiIcon.of("agent-icon-" + a.id().value(), AgentSetting.icon(a)))
                 .child(name);
         String llm = a.definition().modelSettings().model();

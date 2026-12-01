@@ -12,7 +12,6 @@ import java.util.Map;
  * not independent in practice: a container or a process speaks stdio, a
  * remote endpoint speaks HTTP. Making the combination a single type means
  * an invalid one cannot be built.
- *
  */
 public sealed interface McpTarget {
 
@@ -85,11 +84,8 @@ public sealed interface McpTarget {
     /**
      * A server somebody else runs, reached over streamable HTTP.
      *
-     * <p>{@code headers} carry whatever the endpoint wants for
-     * authentication. They are values, not references to a credential
-     * store, so a token pasted here is stored as it was typed. Which is why {@code http} is
-     * refused for a non-local host: an unencrypted hop would put it on the
-     * wire in clear.
+     * <p>Headers hold literal values, so {@code http} is refused for a non-local
+     * host: an unencrypted hop would put a token on the wire in clear.
      *
      * @param url      full endpoint URL, e.g. {@code https://mcp.example.com/mcp}
      * @param headers  sent with every request

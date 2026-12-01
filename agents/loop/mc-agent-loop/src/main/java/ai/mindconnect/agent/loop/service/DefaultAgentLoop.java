@@ -201,11 +201,8 @@ public final class DefaultAgentLoop implements AgentLoop {
                     modelRounds++;
                     if (modelRounds > maxRounds) {
                         log.info("turn {} hit the round cap of {}", turnId, maxRounds);
-                        // The calls the model just asked for are persisted and
-                        // must not stay open: a tool call without a result is a
-                        // history no provider accepts, and the forced answer
-                        // that follows would fail on it. Close each with an
-                        // error that says why — the model reads it.
+                        // Close the calls just asked for: a call without a result is a
+                        // history no provider accepts.
                         record(turn, history, refusedResults(history, maxRounds));
                         return TurnOutcome.incomplete(
                                 TurnOutcome.IncompleteReason.MAX_ROUNDS, total, modelRounds);

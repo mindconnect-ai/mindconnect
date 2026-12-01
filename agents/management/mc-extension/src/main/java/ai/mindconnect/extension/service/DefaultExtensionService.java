@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
-/** The {@link ExtensionService} of this module. */
+/** Decides an extension's state in the current namespace from the operator's list, the brand, the namespace and the manifest. */
 public class DefaultExtensionService implements ExtensionService {
 
     private final ExtensionRegistry registry;
@@ -202,7 +202,6 @@ public class DefaultExtensionService implements ExtensionService {
         return entryId != null && hiddenMenuEntries().contains(entryId);
     }
 
-    /** See {@link NamePattern}. */
     static boolean matches(String pattern, String name) {
         return NamePattern.matches(pattern, name);
     }

@@ -19,8 +19,7 @@ public final class TodoPromptVariable {
      * For a list without items {@code todo_list_md} is {@code null}, so a
      * template's {@code {% if todo_list_md %}} hides the section. Once the
      * agent has written anything, the whole list is there, done items
-     * included: hiding them is what made an agent forget its plan after the
-     * first tick.
+     * included: hiding them makes an agent forget its plan after the first tick.
      */
     public static Map<String, Object> of(TodoList list) {
         Map<String, Object> variables = new HashMap<>();

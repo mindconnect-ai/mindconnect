@@ -13,11 +13,6 @@ import ai.mindconnect.agent.tool.port.out.ToolFactory;
  * it looks like; <em>whose</em> mailbox is answered per call, from the
  * connections of whoever the call runs for.
  *
- * <p>A declaration is all the generic machinery needs: the Connections page
- * renders the card and the form from it, the sign-in check turns it into
- * "nothing connected yet", and the binding decorator turns
- * {@link #params()} into schema properties.
- *
  * @param provider     the key connections are stored under — {@code "email"},
  *                     {@code "microsoft"}. <b>Not the tool group:</b> three
  *                     bundles (mail, calendar, files) can share one Microsoft

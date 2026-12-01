@@ -123,11 +123,7 @@ public final class DefaultAgentRound implements AgentRound {
             }
         }
         for (ToolCall call : TurnHistory.runnableToolCalls(turn)) {
-            // Marker BEFORE the dispatch reaches anyone — the caller
-            // persists `added` in this order before the next round.
-            // Approval is the TOOL TASK's business (the gate): a
-            // gated call is dispatched like any other and simply
-            // takes as long as the human takes.
+            // Marker before the dispatch: the caller stores `added` in this order.
             added.add(TurnMessage.dispatched(call.callId()));
             agentRoundToolExecutor.execute(turnId, sessionId, call);
             advanced = true;

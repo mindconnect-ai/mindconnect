@@ -7,10 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 
 /**
- * An agent as a file: what a seed, an export and the REST API carry. The
- * format is the managed agent as it is stored. A file written before that —
- * the agent as the earlier runtime knew it — is read too, so an installation
- * keeps its exports and its seeds; nothing is written that way any more.
+ * An agent as a file: the stored form; the earlier flat form is read too, for
+ * old exports and seeds.
  */
 public final class AgentJson {
 

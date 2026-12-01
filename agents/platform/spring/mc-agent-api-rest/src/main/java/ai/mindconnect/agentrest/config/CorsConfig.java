@@ -14,10 +14,6 @@ import java.util.List;
  * origin may call by default ({@code mindconnect.cors.allowed-origins: *});
  * an operator narrows it to a list of origins, and then the browser may
  * also send the session cookie along, which it never does for {@code *}.
- *
- * <p>Both server apps scan this package, so both get it. The admin UI app's
- * security chains enable CORS as well, so a preflight passes the filter
- * without a login.
  */
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {

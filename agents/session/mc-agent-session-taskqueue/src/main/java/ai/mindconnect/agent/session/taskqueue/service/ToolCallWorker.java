@@ -33,9 +33,7 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * the model reads the error and the turn goes on. A call that interrupts
  * completes its task too and leaves the interruption in its state for the
  * turn to pick up. A call the tool hands to other agents keeps its task
- * open: each agent's task runs as a turn in a sub-agent session, as this
- * task's child, and their answers become this task's result — the
- * {@link DelegatedCallDispatcher}'s business.
+ * open until their answers become its result.
  */
 final class ToolCallWorker implements TaskWorker {
 

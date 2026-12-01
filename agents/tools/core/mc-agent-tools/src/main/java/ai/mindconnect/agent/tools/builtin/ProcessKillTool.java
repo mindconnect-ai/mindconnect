@@ -13,9 +13,7 @@ import java.util.stream.Collectors;
 /**
  * Ends a process {@code bash} started in the background — the whole tree,
  * so a dev server's port is free again. Only this session's processes:
- * one started elsewhere is not the model's to kill. Listing is
- * {@code process_list}; without a pid this tool still lists too, so
- * existing agents and habits keep working.
+ * one started elsewhere is not the model's to kill. Without a pid it lists.
  */
 public class ProcessKillTool implements Tool {
 
@@ -54,7 +52,6 @@ public class ProcessKillTool implements Tool {
         Object raw = arguments.get("pid");
         List<BackgroundProcesses.Entry> running = BackgroundProcesses.list(sessionId);
         if (raw == null || raw.toString().isBlank()) {
-            // Kept for agents and models that still call it this way; process_list is the tool for it.
             return ProcessListTool.listing(sessionId);
         }
         long pid;

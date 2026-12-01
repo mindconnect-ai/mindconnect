@@ -20,27 +20,15 @@ import java.util.function.Consumer;
 
 /**
  * One live {@link StreamBus} per chat session, outliving the turns that
- * publish into it. This is what lets a second client see tokens at all: a
- * bus that is created when a turn starts can only ever reach clients that
- * were already listening, and a client with nothing to listen to has no way
- * to find out that a turn began.
+ * publish into it: clients attach when they open the session, before anything
+ * runs, so a second client can learn that a turn began at all.
  *
- * <p>Clients therefore attach when they open the session — before anything
- * runs — and stay attached. A turn resolves the session's bus, publishes its
- * patches, and ends; the subscribers remain.
+ * <p><b>Only the current turn is replayed.</b> A finished turn's patches are
+ * APPENDs against a page that already contains them, so replaying them would
+ * show the messages twice.
  *
- * <p><b>Only the current turn is replayed.</b> {@link #turnStarted} raises
- * the bus's replay floor, so a client joining a quiet session replays nothing
- * and simply reads the persisted history — which is the truth. Carrying a
- * finished turn's patches across the boundary would be actively wrong:
- * they are APPEND operations against a page that already contains what they
- * would append, so the messages would show up twice.
- *
- * <p>The heartbeat is also the liveness check. An idle SSE connection is cut
- * by proxies after 30-60s, so every {@link #HEARTBEAT} each bus sends an SSE
- * comment; a write that fails drops that subscriber. A bus with no
- * subscribers left and no turn running is discarded — the next attach
- * creates a fresh one.
+ * <p>The heartbeat is also the liveness check: a failed write drops that
+ * subscriber, and a bus with no subscribers and no turn running is discarded.
  */
 @Component
 public class SessionStreams {
@@ -71,7 +59,6 @@ public class SessionStreams {
                 HEARTBEAT.toSeconds(), HEARTBEAT.toSeconds(), TimeUnit.SECONDS);
     }
 
-    /** The session's bus, created on first use. */
     public StreamBus bus(String channelId) {
         return buses.computeIfAbsent(channelId, key -> {
             log.debug("Opening session stream {}", key);
@@ -79,16 +66,11 @@ public class SessionStreams {
         });
     }
 
-    /** The session's bus if one exists — no side effect. */
     public Optional<StreamBus> find(String channelId) {
         return Optional.ofNullable(buses.get(channelId));
     }
 
-    /**
-     * A turn begins publishing: pin the bus against eviction and move its
-     * replay floor to here, so anyone joining from now on replays this turn
-     * and nothing older.
-     */
+    /** Pins the bus against eviction and raises its replay floor to here. */
     public StreamBus turnStarted(String channelId) {
         busy.add(channelId);
         catchUps.remove(channelId);
@@ -104,18 +86,10 @@ public class SessionStreams {
     }
 
     /**
-     * The patches that put a late joiner's DOM into the running turn's
-     * current state: the cards nothing persisted yet can rebuild — a thought
-     * still streaming, each as one APPEND carrying the card as it is now —
-     * then the one that puts the assistant's side on screen (the typing
-     * bubble until the first token, from then on the one that CREATES the
-     * streaming reply bubble), and the last one that filled it. Token and thinking patches carry the cumulative text
-     * and REPLACE what they fill, so these are the whole state — but a
-     * replace lands nowhere if the joiner never saw the append that made
-     * its target.
-     *
-     * <p>Rendered JSON rather than raw text on purpose: the producer has
-     * the renderer, this layer must not grow one.
+     * The patches that bring a late joiner's DOM to the running turn: live
+     * cards, the bubble patch, the last token patch. Token patches carry the
+     * cumulative text, but a REPLACE lands nowhere without the APPEND that
+     * made its target. Rendered JSON, so this layer needs no renderer.
      */
     public record CatchUp(SequencedMap<String, String> cards, String bubblePatch, String textPatch) {
 
@@ -176,10 +150,7 @@ public class SessionStreams {
         return Optional.ofNullable(catchUps.get(channelId));
     }
 
-    /**
-     * Heartbeat every attached client, then discard whatever is left with no
-     * listeners and no turn. Never lets one broken bus stop the sweep.
-     */
+    /** One broken bus must not stop the sweep. */
     private void beat() {
         for (var entry : buses.entrySet()) {
             String channelId = entry.getKey();

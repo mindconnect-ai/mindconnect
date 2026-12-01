@@ -63,7 +63,6 @@ final class SdkMcpConnection implements McpConnection {
                 if (item instanceof McpSchema.TextContent tc) {
                     textParts.add(tc.text());
                 }
-                // Image/Resource content ignored in v0 — see McpResult javadoc
             }
         }
         boolean isError = Boolean.TRUE.equals(result.isError());

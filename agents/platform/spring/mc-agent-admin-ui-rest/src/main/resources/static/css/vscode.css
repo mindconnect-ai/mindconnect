@@ -22,8 +22,6 @@
  */
 
 
-/* ══ Palettes — VS Code's built-in themes ════════════════════════════════ */
-
 :root.sui-theme-vscode-dark {
     --vscode-font-family: -apple-system, BlinkMacSystemFont, "Segoe WPC", "Segoe UI", system-ui, sans-serif;
     --vscode-font-size: 13px;
@@ -173,8 +171,6 @@
 }
 
 
-/* ══ Tokens — the framework's, from VS Code's variables ══════════════════ */
-
 :root:is(.sui-theme-vscode-dark, .sui-theme-vscode-light, .sui-theme-vscode-hc) {
     --sui-color-bg:            var(--vscode-editor-background);
     --sui-color-surface:       var(--vscode-editorWidget-background);
@@ -277,8 +273,6 @@
 }
 
 
-/* ══ What the tokens cannot reach ════════════════════════════════════════ */
-
 /* The select chevron is a data-URI with its stroke baked in; a mid grey
    reads on all three grounds. */
 :root:is(.sui-theme-vscode-dark, .sui-theme-vscode-light, .sui-theme-vscode-hc) .sui-field select:not([multiple]) {
@@ -295,8 +289,6 @@
     background: rgba(0, 0, 0, .4);
 }
 
-
-/* ══ Base ════════════════════════════════════════════════════════════════ */
 
 :root:is(.sui-theme-vscode-dark, .sui-theme-vscode-light, .sui-theme-vscode-hc) body {
     line-height: 1.45;
@@ -324,8 +316,6 @@
     font-weight: 600;
 }
 
-
-/* ══ Header & navigation — the title bar and the side bar ════════════════ */
 
 /* 35px in VS Code; the framework's 56px reads as a web app. */
 :root:is(.sui-theme-vscode-dark, .sui-theme-vscode-light, .sui-theme-vscode-hc) .sui-header {
@@ -360,8 +350,6 @@
     border-radius: var(--sui-radius-sm);
 }
 
-
-/* ══ Controls — the sizes sui.css fixes outside the scales ═══════════════ */
 
 /* Buttons as in VS Code: 13px regular, 26px high (18px line + 4px padding). */
 :root:is(.sui-theme-vscode-dark, .sui-theme-vscode-light, .sui-theme-vscode-hc) .sui-btn {
@@ -412,8 +400,6 @@
     border-color: var(--vscode-input-border);
 }
 
-
-/* ══ Scrollbars — VS Code's sliders ══════════════════════════════════════ */
 
 :root:is(.sui-theme-vscode-dark, .sui-theme-vscode-light, .sui-theme-vscode-hc) ::-webkit-scrollbar { width: 10px; height: 10px; }
 :root:is(.sui-theme-vscode-dark, .sui-theme-vscode-light, .sui-theme-vscode-hc) ::-webkit-scrollbar-track { background: transparent; }

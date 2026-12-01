@@ -41,9 +41,9 @@ import java.time.Duration;
  * a stub in a test — defines its own {@link McpGateway} bean and this one
  * backs off.
  *
- * <p>Nothing else has to change for the tools to appear: the tool provider
- * asks its {@code ToolEnvironment} for an {@code McpGateway}, and the
- * runtime's environment falls back to the host's beans by type.
+ * <p>On files both MCP stores live in the namespace's configuration folder
+ * ({@code <namespace>/system/mcp-servers}, {@code <namespace>/system/mcp-schema-cache});
+ * a {@link McpStoreFactory} bean replaces them.
  */
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "mindconnect.mcp", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -53,23 +53,14 @@ public class McpGatewayAutoConfiguration {
 
     static final String AUTH_ENABLED = "mindconnect.auth.enabled";
 
-    /**
-     * The data directory. On files both MCP stores live in the configuration
-     * folder of the namespace this process serves — {@code <namespace>/system/mcp-servers}
-     * and {@code <namespace>/system/mcp-schema-cache}, beside agents and LLM
-     * configs. Under {@code mindconnect.persistence=postgres} the Postgres
-     * starter contributes a {@link McpStoreFactory} of tables instead.
-     */
     static Path storageRoot(String dataBaseDir) {
         return Path.of(dataBaseDir);
     }
 
     /**
      * The registrations, in the namespace of the call. The default namespace is
-     * seeded with the bundled registrations here, before anything is served —
-     * the first tool lookup happens while the tool registry is being built.
-     * Existing files are never overwritten; a namespace somebody creates later
-     * starts empty. A host with its own {@link McpGateway} takes this out too.
+     * seeded here, before anything is served, because the first tool lookup happens
+     * while the tool registry is being built; existing files are never overwritten.
      */
     @Bean
     @ConditionalOnMissingBean({McpServerRepository.class, McpGateway.class})
@@ -166,17 +157,10 @@ public class McpGatewayAutoConfiguration {
     }
 
     /**
-     * Administering the in-process gateway — and only that one. A host that
-     * replaced the gateway administers it itself, so here there is simply no
-     * bean: the screen's own condition then fails and the screen stays away,
-     * which is what was always intended.
-     *
-     * <p>It used to be intended by returning {@code null}. That does not
-     * produce "no bean" — Spring files a {@code NullBean} whose declared type
-     * still satisfies the screen's {@code @ConditionalOnBean}, so the
-     * controller was built and its required constructor argument could not be
-     * resolved. The application failed to start instead of quietly doing
-     * without the screen.
+     * Administering the in-process gateway, and only that one: a host that
+     * replaced the gateway gets no bean, so the screen's own condition fails.
+     * Never return {@code null} here: Spring's {@code NullBean} would still
+     * satisfy the screen's {@code @ConditionalOnBean}.
      *
      * <p><b>Must stay below {@link #mcpGateway}.</b> Within one configuration
      * class, {@code @ConditionalOnBean} only sees the bean methods declared

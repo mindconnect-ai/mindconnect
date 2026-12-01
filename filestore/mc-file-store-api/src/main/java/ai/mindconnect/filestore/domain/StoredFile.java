@@ -10,8 +10,7 @@ import java.time.Instant;
  * and only the backend knows where the bytes live (disk, object storage, db).
  *
  * @param creator the user the file was stored for; {@code null} for a file
- *                stored on nobody's behalf — by an embedding library, or
- *                before creators were recorded
+ *                stored on nobody's behalf, by an embedding library, say
  */
 public record StoredFile(
         FileId id,
@@ -40,10 +39,8 @@ public record StoredFile(
 
     /**
      * Whether {@code user} may read the file by its id: its creator may, and
-     * so may anyone for a file without a creator. Those were stored before
-     * creators were recorded and are still referenced by id from chats and
-     * transcripts; their random ids are what kept them private so far, and
-     * locking them away would break those references for their owners.
+     * anyone may read a file without a creator, since chats and transcripts
+     * still reference such files by id.
      */
     public boolean readableBy(String user) {
         return creator == null || creator.equals(user);

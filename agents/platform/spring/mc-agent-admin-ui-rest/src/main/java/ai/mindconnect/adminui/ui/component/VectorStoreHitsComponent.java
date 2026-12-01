@@ -38,7 +38,7 @@ public final class VectorStoreHitsComponent implements UiComponent {
         if (hits.isEmpty()) {
             return UiText.of(ID, "No results (store empty, or all hits below Min Score).");
         }
-        // Metadata keys vary per chunk — collect the union for the columns.
+        // Metadata keys vary per chunk: the columns are the union.
         Set<String> metaKeys = new TreeSet<>();
         hits.forEach(h -> metaKeys.addAll(h.metadata().keySet()));
 

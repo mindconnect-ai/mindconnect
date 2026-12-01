@@ -36,12 +36,6 @@ public class LlmConfigTestUiController {
         this.testService = testService;
     }
 
-    /**
-     * Opens the "Test config" dialog as a patch over whatever is on screen —
-     * the page underneath is untouched. Empty body / no result yet; the
-     * admin types a message (chat) or a text to embed (embedding config)
-     * and submits via the form's POST.
-     */
     @GetMapping("/{id}/test")
     public ResponseEntity<UiPatch> testDialog(@PathVariable("id") String idValue) {
         LlmConfigId id = LlmConfigId.of(idValue);
@@ -50,11 +44,6 @@ public class LlmConfigTestUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * Executes the test — one user-turn for a chat config, text → vector
-     * for an embedding config — and re-renders the dialog in place with
-     * the result underneath the form so the admin can re-send.
-     */
     @PostMapping("/{id}/test")
     public ResponseEntity<UiPatch> runTest(@PathVariable("id") String idValue,
                                            @RequestBody Map<String, Object> raw) {
@@ -69,11 +58,7 @@ public class LlmConfigTestUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * Executes a speech-to-text test: the dropped recording goes to the
-     * transcription endpoint and the dialog comes back with the transcript.
-     * A separate endpoint because this one takes multipart, not a form body.
-     */
+    /** A separate endpoint because a recording comes as multipart, not a form body. */
     @PostMapping(value = "/{id}/test-audio",
             consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<UiPatch> runAudioTest(
@@ -99,12 +84,7 @@ public class LlmConfigTestUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * What a config under test really is. An alias carries no type of its
-     * own — it points at another config by name, and the test follows that
-     * name — so the type of the config behind it decides what the dialog
-     * asks for.
-     */
+    /** An alias carries no type of its own, so the config behind it decides what the dialog asks for. */
     private LlmConfigType effectiveType(LlmConfig config) {
         if (!config.isAlias()) return config.type();
         try {
@@ -112,27 +92,17 @@ public class LlmConfigTestUiController {
                     .map(LlmConfig::type)
                     .orElse(config.type());
         } catch (RuntimeException e) {
-            // A chain that is broken, circular or too deep throws. That is
-            // worth seeing — but in the dialog, where the test reports it,
-            // not as a 500 in place of the dialog.
+            // A broken, circular or too deep chain is reported in the dialog, not as a 500.
             return config.type();
         }
     }
 
-    /** Close is just "remove the overlay" — the page behind stays as-is. */
     @PostMapping("/test-dialog/close")
     public UiPatch closeTestDialog() {
         return UiPatch.of().patch(UiPatch.Operation.remove("llm-test-dialog"));
     }
 
-    /**
-     * The test dialog as a remove+append patch on the body-level dialog host
-     * (same pattern as the tool-test dialogs): remove is a no-op on first
-     * open and replaces the modal in place on a re-render; a null close-href
-     * just removes the overlay without navigating. {@code message} preserves
-     * the textarea content across a round-trip; {@code result} is the
-     * outcome of the just-completed call (null for the initial open).
-     */
+    /** {@code result} is null for the initial open. */
     private UiPatch testPatch(LlmConfig c, String message, LlmConfigTestService.Result result) {
         var component = new LlmConfigTestComponent(c, effectiveType(c), message, result);
         UiDialog dialog = UiDialog.of(component.title(), null, component.render());

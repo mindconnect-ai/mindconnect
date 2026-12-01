@@ -42,13 +42,8 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
- * The admin's view of the memory: every entry of every user in the current
- * namespace — the memory each user's agents share and each agent's own —
- * filterable by user and by memory, with a view and a delete per entry; and
- * the "Memory" tab of an agent's page, with what that agent keeps about its
- * users. For admins of the namespace only: neither {@code /admin/memories}
- * nor an agent's page is among the paths the access guard opens to plain
- * members.
+ * The admin's view of the memory of every user in the current namespace, and
+ * the "Memory" tab of an agent's page. For admins of the namespace only.
  */
 @RestController
 @RequestMapping(MemoryAdminUiController.API)
@@ -82,7 +77,6 @@ public class MemoryAdminUiController {
         return page(user, agent);
     }
 
-    /** The filter form: a change re-renders the page for the users and the memory it names. */
     @PostMapping("/search")
     public UiPage search(@RequestBody Map<String, Object> raw) {
         return page(string(raw, "q"), string(raw, "agent"));
@@ -98,10 +92,7 @@ public class MemoryAdminUiController {
                 .orElseGet(MemoryAdminUiController::notFound);
     }
 
-    /**
-     * Deletes the entry and redraws the table it was deleted from: an
-     * agent's tab when {@code agent} names the agent, else the admin page's.
-     */
+    /** Redraws the table the entry was deleted from: an agent's tab when {@code agent} names one. */
     @DeleteMapping("/{row}")
     public UiPatch delete(@PathVariable("row") String row,
                           @RequestParam(value = "agent", required = false) String agent) {
@@ -119,11 +110,9 @@ public class MemoryAdminUiController {
     }
 
     /**
-     * The "Memory" tab of an agent's page: what the agent keeps about its
-     * users in its own memory. Shown when its memory tools reach an own
-     * memory ({@code scope} {@code agent} or {@code both}) — or when entries
-     * of it are left from a time they did, so they can still be seen and
-     * deleted. The shared memory is not here: it belongs to no agent.
+     * Shown when the agent's memory tools reach an own memory — or when entries
+     * of it are left, so they can still be seen and deleted. The shared memory
+     * is not here: it belongs to no agent.
      */
     public Optional<UiNode> agentTab(AgentId agentId, List<ToolBinding> tools) {
         if (memory == null) return Optional.empty();

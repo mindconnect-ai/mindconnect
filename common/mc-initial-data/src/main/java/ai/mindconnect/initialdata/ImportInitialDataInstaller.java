@@ -4,25 +4,7 @@ import java.util.function.Predicate;
 
 /**
  * {@link InitialDataInstaller} for non-file targets (a database, a repository,
- * an in-memory store). The app supplies two callbacks:
- *
- * <ul>
- *   <li>an <b>existence check</b> — does an entry with this id already exist?</li>
- *   <li>an <b>importer</b> — parse the entry and persist it (JSON → object →
- *       {@code repository.save(...)}, say).</li>
- * </ul>
- *
- * <p>Example:
- * <pre>{@code
- * var installer = new ImportInitialDataInstaller(
- *         id -> store.load(id).isPresent(),
- *         (id, entry) -> {
- *             try (InputStream in = entry.open()) {
- *                 store.save(id, parse(in));
- *             }
- *         });
- * installer.install(InitialData.fromDirectory(Path.of("seeds/workflows")));
- * }</pre>
+ * an in-memory store): the app passes the existence check and the importer.
  */
 public class ImportInitialDataInstaller implements InitialDataInstaller {
 

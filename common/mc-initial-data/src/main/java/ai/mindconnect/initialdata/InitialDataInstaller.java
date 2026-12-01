@@ -7,16 +7,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Seeds an application from bundled entries on first run.
- *
- * <p>The shared part — skipping entries that already exist and going on past
- * one that fails — lives here as {@link #install(List)}. A concrete installer
- * only decides two things per entry: whether it already
- * {@link #exists(String) exists}, and how to {@link #install(String, InitialData)
- * install} it. That keeps the file-copy and import strategies tiny and lets
- * apps add their own (S3, JPA, …). Which entries there are is the host's
- * business: {@link InitialData} has plain-Java factories, a Spring host
- * resolves a resource pattern with mc-initial-data-spring.
+ * Seeds an application from bundled entries on first run: skips what exists and
+ * goes on past a failing entry. A concrete installer only decides whether an entry
+ * {@link #exists(String) exists} and how to {@link #install(String, InitialData) install} it.
  *
  * <p><b>id</b> is the entry's file name without its extension — e.g.
  * {@code hello.json} → {@code "hello"}.

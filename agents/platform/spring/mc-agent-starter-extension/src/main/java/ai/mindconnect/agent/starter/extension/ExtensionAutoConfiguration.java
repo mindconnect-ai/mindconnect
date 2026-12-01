@@ -33,18 +33,13 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Wires the extensions of an installation: the manifests on the classpath
- * become the {@link ExtensionRegistry}, the audit names what the classpath
- * offers without one, a namespace's decisions live in the persistence the
- * installation runs on, and the {@link ExtensionService} answers everybody
- * who asks whether an extension is on. Registry, stores and service live in
- * the runtime, as an {@link ExtensionPlugin}, because the runtime asks the
- * service while it resolves tools; the beans here hand them out.
+ * Wires the extensions of an installation. Registry, stores and
+ * {@link ExtensionService} live in the runtime as an {@link ExtensionPlugin},
+ * because the runtime asks the service while it resolves tools.
  *
- * <p>{@code mindconnect.extensions.strict} decides what a problem means:
- * {@code false} (the default) logs it
- * and starts, {@code true} refuses to start — for an installation that wants
- * nothing on its classpath it has not been told about.
+ * <p>{@code mindconnect.extensions.strict=true} refuses to start on a jar
+ * without a manifest, for an installation that wants nothing on its classpath
+ * it has not been told about; the default logs it and starts.
  */
 @AutoConfiguration(afterName = {
         "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
@@ -58,10 +53,7 @@ public class ExtensionAutoConfiguration {
     /** The service interfaces the host loads from the classpath — what the audit looks at. */
     static final List<Class<?>> CLASSPATH_SPIS = List.of(ToolFactory.class, MultiToolProvider.class, Plugin.class);
 
-    /**
-     * The extensions, installed into the runtime: the runtime asks the service while it resolves
-     * tools, so it holds the manifests and the stores. Settings: {@code mindconnect.extensions.*}.
-     */
+    /** Settings: {@code mindconnect.extensions.*}. */
     @Bean
     @ConditionalOnMissingBean(ExtensionPlugin.class)
     ExtensionPlugin extensionPlugin() {
@@ -101,10 +93,9 @@ public class ExtensionAutoConfiguration {
     }
 
     /**
-     * Holds each manifest against the classpath for the Extensions screen.
-     * The tool names come from the registry at the bottom of the stack — the
-     * one that knows everything the classpath offers, before any namespace's
-     * decision or operator's setting took something away.
+     * Holds each manifest against the classpath for the Extensions screen. The tool
+     * names come from the bottom registry, before any namespace's decision or
+     * operator's setting took something away.
      */
     @Bean
     @ConditionalOnMissingBean

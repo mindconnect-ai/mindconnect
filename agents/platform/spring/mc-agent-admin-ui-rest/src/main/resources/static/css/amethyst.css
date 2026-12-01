@@ -20,8 +20,6 @@
  */
 
 
-/* ══ Tokens ══════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-amethyst {
     /* Every neutral is violet-cast rather than grey — on a dark ground a
        truly neutral scale next to a saturated accent reads as a mistake,
@@ -103,8 +101,7 @@
 }
 
 
-/* ══ What any dark theme has to say ══════════════════════════════════════
-   Four things the token scale cannot reach. They are restated from the
+/* Four things the token scale cannot reach. They are restated from the
    framework's sui-dark.css rather than inherited, because a stylesheet
    cannot extend another one — see the note at the top of this file. */
 
@@ -133,8 +130,6 @@
 }
 
 
-/* ══ Base ════════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-amethyst body {
     line-height: 1.6;
 }
@@ -146,8 +141,7 @@
 }
 
 
-/* ══ Depth ═══════════════════════════════════════════════════════════════
-   Same move as Clody, different reason: there the shadows were too loud for
+/* Same move as Clody, different reason: there the shadows were too loud for
    the paper, here they would simply not be visible. Either way a hairline
    does the work. The chat's list and composer are excluded — a theme
    selector carries the :root class and outranks the module's own rules. */
@@ -167,8 +161,6 @@
     border-bottom: none;
 }
 
-
-/* ══ Header & navigation ═════════════════════════════════════════════════ */
 
 :root.sui-theme-amethyst .sui-header {
     border-bottom: 1px solid var(--sui-color-border);
@@ -214,8 +206,6 @@
 }
 
 
-/* ══ Lists & tables ══════════════════════════════════════════════════════ */
-
 :root.sui-theme-amethyst :is(.sui-list-header, .sui-table-header) {
     border-bottom: 1px solid var(--sui-color-border-soft);
 }
@@ -250,8 +240,6 @@
     font-weight: 500;
 }
 
-
-/* ══ Forms & buttons ═════════════════════════════════════════════════════ */
 
 :root.sui-theme-amethyst .sui-field label {
     color: var(--sui-color-text-muted);
@@ -301,8 +289,6 @@
 }
 
 
-/* ══ Tabs & things that float ════════════════════════════════════════════ */
-
 :root.sui-theme-amethyst .sui-tabs {
     border-bottom-color: var(--sui-color-border);
 }
@@ -318,17 +304,12 @@
 }
 
 
-/* ══ Progress & badges ═══════════════════════════════════════════════════ */
-
-
-/* ══ Prose & code ════════════════════════════════════════════════════════
-   The same framework bug the other themes patch: `.sui-list ul { list-style:
+/* The same framework bug the other themes patch: `.sui-list ul { list-style:
    none }` is meant for the list's own rows, and markdown nests inside a list
    too. One line in sui.css would retire all three copies. */
 
 
-/* ══ The chat ════════════════════════════════════════════════════════════
-   The user's bubble is the raised surface here, not a deeper tint: on a dark
+/* The user's bubble is the raised surface here, not a deeper tint: on a dark
    ground "closer" means lighter, so the same asymmetry the light themes get
    from a darker bubble comes from a lighter one. */
 

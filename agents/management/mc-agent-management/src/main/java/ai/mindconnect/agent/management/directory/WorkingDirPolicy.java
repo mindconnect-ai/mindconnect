@@ -142,15 +142,10 @@ public final class WorkingDirPolicy {
     }
 
     /**
-     * Same as {@link #validate(String)}, except that a directory already in
-     * {@code kept} is not held against the root again. Those are the
-     * directories a session has — its working directory, its additional
-     * ones, its own under the users' home — in the form they were recorded
-     * in. The runtime gave a session its own directory, and a root that does
-     * not contain the users' home would otherwise refuse every change to a
-     * list that merely still holds it, the removal of another directory
-     * included. A kept directory still has to exist; one that resolves to
-     * anything but a recorded path is checked like any other.
+     * Same as {@link #validate(String)}, except that a directory the session already has, in
+     * {@code kept} as it was recorded, is not held against the root again: a root that does not
+     * contain the users' home would otherwise refuse every change to a list that still holds the
+     * session's own directory.
      */
     public String validate(String workingDir, java.util.Collection<String> kept) {
         return validate(workingDir, null, kept);
@@ -199,8 +194,6 @@ public final class WorkingDirPolicy {
         return real.toString();
     }
 
-
-    /** Same as {@link #forUser(String)}, for a typed user id. */
     public WorkingDirPolicy forUser(ai.mindconnect.agent.UserId userId) {
         return forUser(userId == null ? null : userId.value());
     }

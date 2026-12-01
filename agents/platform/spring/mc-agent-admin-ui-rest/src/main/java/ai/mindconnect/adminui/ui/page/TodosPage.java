@@ -11,14 +11,7 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiSection;
 
 /**
- * Todo-list inspector page. Wraps a {@link TodoListComponent} and adds
- * a header summary (X / Y done, Z open) plus a header action that clears
- * the todo list (only when there are entries to clear). The model
- * re-publishes a plan on the next turn that references
- * {@code {{ todo_list_md }}}.
- *
- * <p>Static page: no incremental patches. After Clear the controller
- * re-renders the whole page.
+ * Todo-list inspector of a session, with a summary and a Clear action.
  */
 public final class TodosPage extends AdminPage {
 
@@ -42,8 +35,6 @@ public final class TodosPage extends AdminPage {
 
         UiList listUi = todoList.render();
 
-        // Clear list — only when there's something to clear. The model
-        // re-publishes a fresh plan on the next non-trivial turn.
         if (!list.isEmpty()) {
             UiAction clearAction = UiAction.danger("clear", "Clear list").icon("delete")
                     .confirm("Clear the entire todo list? The model will start fresh on its next turn.")

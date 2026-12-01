@@ -9,17 +9,9 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import java.util.Map;
 
 /**
- * Reads and writes a {@link WorkflowInstanceSnapshot} as JSON.
- *
- * <p><b>The contract for variables:</b> only JSON-representable values survive a
- * suspension. A workflow variable is an {@code Object} — a script may leave
- * anything in one — and there is no honest way to write a script engine's own
- * object, an open stream or a database handle to a file and read it back as the
- * same thing. Numbers, strings, booleans, lists and maps come back as
- * themselves; a POJO comes back as a map, which is what JSON can promise.
- *
- * <p>Anything that cannot be written at all is reported by name, at the moment
- * of saving, rather than at three in the morning when someone tries to resume.
+ * Reads and writes a {@link WorkflowInstanceSnapshot} as JSON. Only
+ * JSON-representable variables survive a suspension (a POJO comes back as a
+ * map); one that cannot be written is reported by name at save time, not on resume.
  */
 public class SnapshotSerializer {
 
@@ -51,12 +43,7 @@ public class SnapshotSerializer {
         }
     }
 
-    /**
-     * Names the variable that cannot be written, instead of letting Jackson fail
-     * somewhere deep with a message about the value's class. A workflow that
-     * parks a script object in a variable and then halts is a mistake worth
-     * pointing at precisely.
-     */
+    /** Names the variable that cannot be written, instead of Jackson's message about the value's class. */
     private void checkWritable(FrameSnapshot frame, String workflowName) {
         if (frame == null) return;
         for (Map.Entry<String, Object> variable : frame.getVariables().entrySet()) {

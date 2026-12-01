@@ -24,15 +24,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * External REST API for workflows — a thin shell over
- * {@link WorkflowAdminService}, which the admin UI uses too: definition CRUD,
- * synchronous and streaming runs, and resuming halted instances.
- *
- * <p>Definitions travel as <em>opaque JSON</em> ({@link JsonNode}): the
- * payload is exactly the persisted workflow document (with its {@code @class}
- * polymorphism), parsed and written with the workflow object mapper. That
- * keeps this API stable against step-type evolution — and keeps the OpenAPI
- * schema a plain object instead of the recursive step-container tree.
+ * External REST API for workflows, a thin shell over {@link WorkflowAdminService}.
+ * Definitions travel as opaque JSON ({@link JsonNode}), which keeps the API stable
+ * against step-type evolution and the OpenAPI schema a plain object.
  */
 @Tag(name = "Workflows", description = "Workflow definitions (opaque JSON documents), "
         + "synchronous and streaming runs, and halted instances that can be resumed.")
@@ -71,8 +65,6 @@ public class WorkflowApiController {
         this.workflowMapper = WorkflowObjectMapperFactory.create(json);
     }
 
-    // ── Definitions ────────────────────────────────────────────────────────
-
     @Operation(summary = "List workflows")
     @GetMapping("/api/workflows")
     public List<WorkflowAdminService.WorkflowInfo> list() {
@@ -89,7 +81,6 @@ public class WorkflowApiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** Creates or replaces the definition stored under {@code id}. */
     @Operation(summary = "Create or replace a workflow definition",
             description = "The body is the full workflow document as returned by GET; "
                     + "400 when it does not parse as a workflow.")
@@ -115,14 +106,6 @@ public class WorkflowApiController {
                                   : ResponseEntity.notFound().build();
     }
 
-    // ── Runs ───────────────────────────────────────────────────────────────
-
-    /**
-     * Runs the workflow synchronously with the given parameters. A halted run
-     * (form / halt step) persists its instance and reports {@code HALTED} with
-     * the {@code instanceId} to resume; {@code persist=true} also keeps
-     * finished runs as inspectable history.
-     */
     @Operation(summary = "Run a workflow",
             description = "Synchronous run with the given parameters. A halted run (form/"
                     + "halt step) persists its instance and reports HALTED with the "
@@ -137,13 +120,7 @@ public class WorkflowApiController {
         return ResponseEntity.ok(toResult(runContext.call(() -> service.run(wf, params, null, persist))));
     }
 
-    /**
-     * Like {@link #run}, but streams the run's progress as Server-Sent
-     * Events: one {@code step} event per executed step (name, type, state),
-     * a final {@code result} event carrying the {@link RunResult}, then the
-     * stream closes. Errors surface both as a step event with state
-     * {@code ERROR} and in the result.
-     */
+    /** Errors surface both as a step event with state {@code ERROR} and in the result. */
     @Operation(summary = "Run a workflow (SSE progress stream)",
             description = "Like run, but streams progress as Server-Sent Events: one "
                     + "'step' event per executed step (name, type, state), then a final "
@@ -173,8 +150,7 @@ public class WorkflowApiController {
                             .event().name("step").data(payload.toString(),
                                     org.springframework.http.MediaType.APPLICATION_JSON));
                 } catch (Exception ignored) {
-                    // Client gone — the run itself continues; the final state
-                    // is still recorded/persisted as usual.
+                    // Client gone; the run itself continues.
                 }
             }
             @Override public void beforeStepExecute(ai.mindconnect.workflow.execution.StepInstance<?> s) { send("RUNNING", s, null); }
@@ -182,8 +158,7 @@ public class WorkflowApiController {
             @Override public void onStepExecuteError(ai.mindconnect.workflow.execution.StepInstance<?> s, Exception e) { send("ERROR", s, e.getMessage()); }
         };
 
-        // The run is synchronous — hand it to a worker so the emitter can
-        // stream while it executes.
+        // The run is synchronous, so a worker runs it while the emitter streams.
         Thread.ofVirtual().name("wf-run-stream-" + id).start(runContext.carry(() -> {
             try {
                 WorkflowRunService.RunReport report = service.run(wf, params, progress, persist);
@@ -207,8 +182,6 @@ public class WorkflowApiController {
         return service.instancesOf(id).stream().map(WorkflowApiController::toInfo).toList();
     }
 
-    // ── Instances ──────────────────────────────────────────────────────────
-
     @Operation(summary = "Get a run instance")
     @GetMapping("/api/workflow-instances/{instanceId}")
     public ResponseEntity<InstanceInfo> instance(@PathVariable String instanceId) {
@@ -217,7 +190,6 @@ public class WorkflowApiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** Resumes a halted instance with the given parameters (form values etc.). */
     @Operation(summary = "Resume a halted instance",
             description = "Continues a HALTED run with the given parameters (form values "
                     + "etc.); the instance is overwritten in place. 409 when the instance "
@@ -241,8 +213,6 @@ public class WorkflowApiController {
         return service.deleteInstance(instanceId) ? ResponseEntity.noContent().build()
                                                   : ResponseEntity.notFound().build();
     }
-
-    // ── helpers ────────────────────────────────────────────────────────────
 
     private static RunResult toResult(WorkflowRunService.RunReport report) {
         return new RunResult(report.outcome().name(), report.instanceId(),

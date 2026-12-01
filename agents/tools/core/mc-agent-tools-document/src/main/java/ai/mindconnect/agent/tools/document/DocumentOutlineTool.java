@@ -16,14 +16,8 @@ import java.nio.file.Path;
 import java.util.Map;
 
 /**
- * Returns the structural outline of a long document so the model can decide
- * which sections to read with {@code read_document} or search with
- * {@code grep_document}, without first loading the whole file into the context
- * window.
- * <p>
- * Supports PDF (bookmarks via PDFBox) and Word .docx (heading styles via POI).
- * Plain text files have no outline; for those the tool reports total pages but
- * an empty outline.
+ * The outline of a long document, so the model can pick what to read without
+ * loading the whole file into its context.
  */
 public class DocumentOutlineTool implements Tool {
 

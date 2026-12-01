@@ -12,21 +12,8 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 
 /**
- * Body of the "Test LLM config" modal dialog.
- *
- * <p>Renders in one of three shapes:
- * <ol>
- *   <li>Empty / initial — a textarea + Send button + Close button.</li>
- *   <li>After a successful test — the response text, token counts,
- *       finish reason, duration. The form stays mounted so the admin can
- *       re-send a tweaked message.</li>
- *   <li>After a failed test — the error message highlighted in red. The
- *       form stays mounted; "Send" tries again.</li>
- * </ol>
- *
- * <p>The form posts back to {@code POST /admin/api/llm-configs/{id}/test};
- * the controller re-renders the same dialog with the supplied
- * {@link LlmConfigTestService.Result}.
+ * Body of the "Test LLM config" dialog. The controller answers the same dialog
+ * with the result, the form still mounted, so the admin can re-send a tweaked message.
  */
 public final class LlmConfigTestComponent implements UiComponent {
 
@@ -36,10 +23,8 @@ public final class LlmConfigTestComponent implements UiComponent {
     private final LlmConfigTestService.Result result;
 
     /**
-     * @param type what the config under test really is. For an alias that is
-     *             the type of the config it points at — the test routes by
-     *             name and lands there, so the dialog has to offer what that
-     *             one needs (a recording for speech, a text for the rest).
+     * @param type for an alias, the type of the config it points at: the test
+     *             lands there, so the dialog offers what that one needs
      */
     public LlmConfigTestComponent(LlmConfig config,
                                    LlmConfigType type,
@@ -71,8 +56,7 @@ public final class LlmConfigTestComponent implements UiComponent {
                                 : "Sent as a single user-turn (no system prompt, no tools)."))
                 .action(UiAction.primary("send", embedding ? "Embed" : "Send").icon("send")
                         .dispatch("POST", "/admin/api/llm-configs/" + config.id().value() + "/test", id()))
-                // Close only removes the overlay (a tiny remove-patch) — never a
-                // page reload, so the page state behind the dialog survives.
+                // Close only removes the overlay, so the page state behind it survives.
                 .action(UiAction.secondary("close", "Close").icon("close")
                         .dispatch("POST", "/admin/api/llm-configs/test-dialog/close"));
 
@@ -81,12 +65,7 @@ public final class LlmConfigTestComponent implements UiComponent {
         return stack;
     }
 
-    /**
-     * The speech-to-text shape: a drop zone instead of a textarea. Picking or
-     * dropping a recording posts it to the test endpoint as multipart, and the
-     * transcript comes back in the same dialog. There is no Send button —
-     * choosing the file is the action.
-     */
+    /** A drop zone instead of a textarea, and no Send button: choosing the file is the action. */
     private UiNode renderTranscription() {
         var upload = ai.mindconnect.ui.model.UiUpload.of(id() + "-audio", "Recording")
                 // Fixed part name — the node id carries the config's uuid.
@@ -98,12 +77,8 @@ public final class LlmConfigTestComponent implements UiComponent {
                         + "WebM, WAV, MP3, M4A, OGG and FLAC all work.")
                 .uploadTo("/admin/api/llm-configs/" + config.id().value() + "/test-audio");
 
-        // Speaking instead of uploading: the button's trigger runs in the
-        // browser (INVOKE → the handler registered in audio-recorder.js),
-        // which records, posts the recording to the same endpoint the drop
-        // zone uses, and lets the bus apply the answer. A browser without a
-        // microphone — or one that was denied it — says so in the status line
-        // and the drop zone still works.
+        // Recording runs in the browser (audio-recorder.js) and posts to the drop zone's endpoint;
+        // without a microphone the drop zone still works.
         var record = ai.mindconnect.ui.model.UiTrigger.invoke("mc-record-audio");
         record.setUrl("/admin/api/llm-configs/" + config.id().value() + "/test-audio");
 
@@ -121,11 +96,7 @@ public final class LlmConfigTestComponent implements UiComponent {
         return stack;
     }
 
-    /**
-     * The tail of the success line. A transcription reports the recording it
-     * heard rather than a finish reason, and reports token counts only when
-     * the endpoint sent them — most speech endpoints bill by the minute.
-     */
+    /** A transcription reports token counts only when sent: most speech endpoints bill by the minute. */
     private String metaTail() {
         boolean tokens = type != LlmConfigType.SPEECH_TO_TEXT
                 || result.inputTokens() > 0 || result.outputTokens() > 0;

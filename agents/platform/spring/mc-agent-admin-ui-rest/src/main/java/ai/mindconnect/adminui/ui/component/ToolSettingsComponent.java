@@ -18,14 +18,12 @@ import java.util.Set;
  * Body of the "Settings" modal for one tool: switch it off, and say what it
  * and its parameters should tell the model.
  *
- * <p>The source's own text sits beside every field, read-only. That is what
- * makes replacing safe to offer at all — an operator sees what they are
- * replacing, can copy it, and notices when the source has moved on
- * (concept 22 §4.1, §7).
+ * <p>The source's own text sits beside every field, read-only: that makes
+ * replacing safe, since an operator sees what they replace and notices when
+ * the source has moved on.
  */
 public final class ToolSettingsComponent implements UiComponent {
 
-    /** The tool this dialog edits. */
     private final String toolName;
     private final ToolSettings settings;
     /** What the tool says about itself, before any override. */
@@ -74,13 +72,7 @@ public final class ToolSettingsComponent implements UiComponent {
                 .hint("Empty means: use the text above. This is what the model reads when it "
                         + "decides whether to call the tool."));
 
-        // Every parameter with something to say: those the source offers,
-        // plus those an operator has already written for. The second half
-        // earns its place twice — a stored text stays visible (and therefore
-        // removable) when the source has dropped the parameter, and a save
-        // made while the source cannot be resolved no longer silently drops
-        // what the form could not show. Saving replaces the whole map, so
-        // whatever is not rendered here is lost.
+        // Source parameters plus stored ones: saving replaces the whole map, so what is not rendered is lost.
         Set<String> parameters = new LinkedHashSet<>(sourceParameters.keySet());
         parameters.addAll(settings.parameterDescriptions().keySet());
         parameters.forEach(parameter -> {
@@ -110,10 +102,8 @@ public final class ToolSettingsComponent implements UiComponent {
     }
 
     /**
-     * What emptying this field would mean. Three cases, and the third is the
-     * one worth naming: an override for a parameter the tool no longer has
-     * would otherwise sit in the store forever, doing nothing and explaining
-     * nothing.
+     * What emptying this field would mean. An override for a parameter the
+     * tool no longer has is named, or it would sit in the store forever unexplained.
      */
     private String hintFor(String parameter, String sourceText) {
         if (!sourceParameters.containsKey(parameter)) {

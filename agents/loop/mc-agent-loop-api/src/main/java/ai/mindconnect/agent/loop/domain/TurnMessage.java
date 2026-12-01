@@ -179,8 +179,7 @@ public record TurnMessage(
 
     /**
      * Copy that says what the model call that produced this message cost. The cached and
-     * the reasoning share are written only where they are not zero, so a message of a
-     * provider that reports neither looks as it always did.
+     * the reasoning share are written only where they are not zero.
      */
     public TurnMessage withUsage(Usage usage) {
         TurnMessage counted = with("inputTokens", usage.inputTokens()).with("outputTokens", usage.outputTokens());
@@ -192,8 +191,7 @@ public record TurnMessage(
      * What the model call that produced this message cost; empty on a
      * message no model call produced. Reads any number: a store that keeps
      * metadata as JSON gives back an {@code Integer} for a small {@code long}.
-     * A share the message does not carry — written before shares were kept, or
-     * by a provider that reports none — is zero.
+     * A share the message does not carry is zero.
      */
     public Optional<Usage> usage() {
         if (metadata.get("inputTokens") instanceof Number input
@@ -220,8 +218,7 @@ public record TurnMessage(
 
     /**
      * The model configuration the call that produced this message was routed
-     * by; empty on a message no model call produced, and on one written
-     * before the gateway named it.
+     * by; empty where the message does not name it.
      */
     public Optional<String> llmConfigName() {
         return metadata.get("llmConfigName") instanceof String name ? Optional.of(name) : Optional.empty();

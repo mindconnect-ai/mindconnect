@@ -20,20 +20,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Generic API over the {@link ActiveStreams} registry, channel-id-keyed. Any
- * feature that registers a stream in the registry shows up here automatically.
+ * The chat's streams by channel id: list, look up, cancel, and attach over SSE.
  *
- * <ul>
- *   <li>{@code GET  /chat/api/streams}                  — list all currently live streams.</li>
- *   <li>{@code GET  /chat/api/streams/{channelId}}      — single-stream lookup, 404 if not running.</li>
- *   <li>{@code DELETE /chat/api/streams/{channelId}}    — cooperatively cancel the named stream.</li>
- *   <li>{@code GET  /chat/api/streams/{channelId}/sse}  — attach to the session's stream (SSE).</li>
- * </ul>
- *
- * <p>A channel is a chat session's, and so is everything on it — the
- * reply as it streams, the right to stop it. The endpoints therefore answer
- * only for channels whose session belongs to the caller (see {@link
- * SessionOwnership}); the list shows the caller's own streams.
+ * <p>A channel is a chat session's, so the endpoints answer only for channels
+ * whose session belongs to the caller (see {@link SessionOwnership}).
  */
 @RestController
 @RequestMapping("/chat/api/streams")
@@ -72,11 +62,7 @@ public class StreamController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
-    /**
-     * Cooperatively cancels the named stream. 204 if a cancel was
-     * dispatched (the stream was running and accepted the signal),
-     * 404 if no such stream is registered.
-     */
+    /** Cooperative: 204 once the cancel is dispatched, 404 if no such stream is registered. */
     @DeleteMapping("/{channelId}")
     public ResponseEntity<Void> cancel(@PathVariable String channelId,
                                        @AuthenticationPrincipal OidcUser user) {
@@ -87,19 +73,8 @@ public class StreamController {
     }
 
     /**
-     * Reconnect endpoint. The client opens a fresh SSE GET on this URL
-     * with {@code lastSeq} set to the seq of the last event it processed
-     * (or 0 for a clean attach). The server replays every event in the
-     * channel's ring buffer with {@code seq > lastSeq} and then subscribes
-     * the emitter to the live feed.
-     *
-     * <p>Use cases:
-     * <ul>
-     *   <li>The user pressed F5 or closed/reopened a tab — their original
-     *       reader is gone, but the server-side run is still going.</li>
-     *   <li>A second tab observing the same session wants to see the
-     *       turn live.</li>
-     * </ul>
+     * Replays the buffered events after the cursor, then follows the live
+     * feed, so a reloaded page or a second tab sees the running turn.
      */
     @GetMapping(value = "/{channelId}/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> resume(
@@ -108,30 +83,21 @@ public class StreamController {
             @RequestParam(name = "from", required = false) Long from,
             @AuthenticationPrincipal OidcUser user) {
         if (!owned(channelId, user)) return ResponseEntity.notFound().build();
-        // `from` wins over `lastSeq`. The page renderer knows exactly what
-        // the page it just rendered already shows and puts that position in
-        // the resume URL; the client appends its own lastSeq=0 blindly, and
-        // honouring that would replay APPEND patches the page already has.
+        // `from` wins: the renderer knows what its page shows, while the
+        // client appends lastSeq=0 blindly and would replay APPENDs.
         long cursor = from != null ? from : lastSeq;
 
-        // No 404 when nothing is running. The stream belongs to the SESSION,
-        // and a client attaches precisely so that it is already listening
-        // when a turn starts — turning it away while the session is quiet
-        // would defeat the purpose.
+        // No 404 when nothing is running: a client attaches so that it is
+        // already listening when a turn starts.
         var bus = sessionStreams.bus(channelId);
         var handleOpt = activeStreams.findHandle(channelId);
 
-        // Long-lived: agent turns can take minutes, and the connection
-        // outlives them. Idle time is covered by the heartbeat.
+        // The connection outlives the turns; the heartbeat covers idle time.
         var emitter = new SseEmitter(0L);
 
-        // Commit the response before anything else. Spring writes the headers
-        // of an SseEmitter with its first event, and on a quiet session that
-        // is the next heartbeat — up to 25 s in which the browser's fetch()
-        // has not resolved and the SPA does not yet know it holds this
-        // connection. A second page render inside that window opened a
-        // second stream to the same session, and the first one leaked. A
-        // comment is invisible to every handler and closes the window.
+        // Commit the response now: on a quiet session the first event is the
+        // heartbeat, 25 s away, and until then the client does not know it
+        // holds this connection.
         try {
             emitter.send(SseEmitter.event().comment("attached"));
         } catch (java.io.IOException e) {
@@ -139,10 +105,9 @@ public class StreamController {
             return ResponseEntity.ok().body(emitter);
         }
 
-        // A client that arrives mid-turn has neither the streaming bubble nor
-        // the thought still running in its DOM — nothing persisted builds them —
-        // so every cumulative REPLACE would land nowhere. The catch-up frames
-        // create them, filled with what has come so far.
+        // A client arriving mid-turn has no streaming bubble or live cards in
+        // its DOM, so every cumulative REPLACE would land nowhere; the
+        // catch-up frames create them.
         var prelude = new java.util.ArrayList<ai.mindconnect.chatui.service.StreamBus.Event>();
         sessionStreams.catchUp(channelId).ifPresent(c -> {
             for (String card : c.cardPatches()) {

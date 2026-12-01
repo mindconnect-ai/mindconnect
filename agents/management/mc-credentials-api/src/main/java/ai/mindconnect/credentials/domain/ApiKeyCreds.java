@@ -3,7 +3,7 @@ package ai.mindconnect.credentials.domain;
 import java.util.Objects;
 
 /**
- * Static API key / personal access token. No refresh, no expiry.
+ * A static API key or personal access token; no refresh, no expiry.
  */
 public record ApiKeyCreds(String value) implements UserCredentials {
     public ApiKeyCreds {

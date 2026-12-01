@@ -79,10 +79,7 @@ public class WebSearchTool implements Tool {
         Object maxResultsArg = arguments.get("max_results");
         if (maxResultsArg instanceof Number n) maxResults = Math.min(n.intValue(), 10);
 
-        // Tavily already fetched and cleaned these pages. Taking its content
-        // costs one request; re-fetching the same pages ourselves costs a
-        // sub-agent session each, and fails outright on the roughly half of
-        // sites that refuse an automated GET.
+        // Tavily already fetched these pages; re-fetching fails on sites that refuse an automated GET.
         boolean includeContent = !Boolean.FALSE.equals(arguments.get("include_content"));
 
         try {
@@ -113,11 +110,7 @@ public class WebSearchTool implements Tool {
         }
     }
 
-    /**
-     * Per-result budget for page content. Five results at this size sit in the
-     * same order of magnitude as the snippet-only output this replaces, while
-     * carrying the passages that previously cost one page fetch each.
-     */
+    /** Per-result budget: five results stay about the size of five snippets. */
     private static final int CONTENT_CHARS_PER_RESULT = 1_200;
 
     private String formatResults(String json, String query) throws Exception {

@@ -42,7 +42,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
     private final Path indexesDir;
     private final ObjectMapper json;
 
-    /** @param json the runtime's mapper factory; the records keep the form they were always written in */
     public FileVectorStoreRegistry(Path root, JsonMapperFactory json) {
         this.templatesDir = root.resolve("templates");
         this.instancesDir = root.resolve("instances");
@@ -52,8 +51,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
                 .registerModule(new JavaTimeModule())
                 .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     }
-
-    // ── templates ──────────────────────────────────────────────────────────
 
     @Override
     public List<VectorStoreTemplate> templates() {
@@ -65,13 +62,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
         return read(templatesDir, name, VectorStoreTemplate.class);
     }
 
-    /**
-     * Saves the template: the version it carries is checked against the stored one
-     * and it is stored one higher, both under the file's lock ({@code null}: no check).
-     *
-     * @return the template as stored, with its new version
-     * @throws ai.mindconnect.common.StaleVersionException when it was saved by someone else meanwhile
-     */
     @Override
     public VectorStoreTemplate saveTemplate(VectorStoreTemplate template) {
         Path file = fileFor(templatesDir, template.name());
@@ -90,8 +80,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
         delete(templatesDir, name);
     }
 
-    // ── instances ──────────────────────────────────────────────────────────
-
     @Override
     public List<VectorStoreInstance> instances() {
         return list(instancesDir, VectorStoreInstance.class);
@@ -102,12 +90,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
         return read(instancesDir, name, VectorStoreInstance.class);
     }
 
-    /**
-     * Registers the instance if unknown; an existing record wins (settings own the
-     * store). Looking and writing happen under the record's lock, so of two
-     * concurrent registrations of one name exactly one is written and both callers
-     * get it back.
-     */
     @Override
     public VectorStoreInstance registerInstance(VectorStoreInstance candidate) {
         Path file = fileFor(instancesDir, candidate.name());
@@ -123,7 +105,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
         });
     }
 
-    /** Overwrites an instance record — instances may diverge from their template. */
     @Override
     public void saveInstance(VectorStoreInstance instance) {
         write(instancesDir, instance.name(), instance);
@@ -134,8 +115,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
         delete(instancesDir, name);
         delete(membersDir, name);
     }
-
-    // ── indexes ────────────────────────────────────────────────────────────
 
     @Override
     public List<IndexDefinition> indexes() {
@@ -156,8 +135,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
     public void deleteIndex(String name) {
         delete(indexesDir, name);
     }
-
-    // ── members ────────────────────────────────────────────────────────────
 
     @Override
     public List<EntityRef> members(String store) {
@@ -218,8 +195,6 @@ public final class FileVectorStoreRegistry implements VectorStoreRegistry {
             throw new UncheckedIOException("Unreadable member list " + file, e);
         }
     }
-
-    // ── file plumbing ──────────────────────────────────────────────────────
 
     private <T> List<T> list(Path dir, Class<T> type) {
         if (!Files.isDirectory(dir)) {

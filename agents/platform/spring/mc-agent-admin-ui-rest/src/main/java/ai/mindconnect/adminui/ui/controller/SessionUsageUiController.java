@@ -88,7 +88,6 @@ public class SessionUsageUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** Over whatever is on screen, like the session dialogs; re-opening replaces it. */
     private static ResponseEntity<UiPatch> dialog(UiPage inner) {
         UiDialog dialog = UiDialog.of("Usage and cost", null, inner.getNode());
         dialog.setId(AGENT_DIALOG_ID);

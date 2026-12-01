@@ -12,12 +12,9 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /**
- * Wraps the pages of extensions in the admin shell. {@link AdminLayoutAdvice}
- * knows the shipped modules by package; an extension's controller lives in
- * a package the host has never heard of, so this one goes by the request:
- * a {@link UiPage} answered on a route an extension's manifest names gets
- * the layout, whatever package served it. An API route
- * ({@code /api/<id>/**}) is not a screen: what it answers goes out as it is.
+ * Wraps the pages of extensions in the admin shell. An extension's controller
+ * lives in a package the host does not know, so this goes by the route its
+ * manifest names; an API route ({@code /api/<id>/**}) is not a screen.
  */
 @ControllerAdvice
 public class ExtensionPageAdvice implements ResponseBodyAdvice<Object> {

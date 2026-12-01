@@ -328,8 +328,6 @@ final class CalendarTools {
         return out.toString();
     }
 
-    // ── reminders ───────────────────────────────────────────────────────────
-
     /** The schema of a list of minutes. */
     static Map<String, Object> minutes(String description) {
         return Map.of("type", "array", "items", Map.of("type", "integer", "minimum", 0),

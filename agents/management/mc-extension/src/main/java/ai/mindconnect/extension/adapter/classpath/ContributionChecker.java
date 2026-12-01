@@ -20,13 +20,12 @@ import java.util.function.Supplier;
  * a provider class named under {@code contributes.tools.providers} or
  * {@code features} is either registered as a service, present but not
  * registered, or not there at all; a tool-name pattern matches so many
- * tools of the catalog, or none. The Extensions screen prints the verdict
- * beside each item, so a manifest that promises more than its jar delivers
- * is visible before anybody wonders why a tool is missing.
+ * tools of the catalog, or none — so a manifest that promises more than its
+ * jar delivers is visible.
  *
  * <p>The provider classes are read once, at start, without instantiating
- * anything — the same rule as the audit. The tool names are asked for per
- * check, because the catalog fills up after start.
+ * anything. The tool names are asked for per check, because the catalog fills
+ * up after start.
  */
 public final class ContributionChecker {
 

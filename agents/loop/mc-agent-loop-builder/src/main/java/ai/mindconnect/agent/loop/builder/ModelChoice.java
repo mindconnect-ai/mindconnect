@@ -8,13 +8,9 @@ import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 
 /**
- * Which of the three ways a builder was told its model: configs through our models, an LLM chat
- * gateway built elsewhere, or a {@link ModelGateway} of one's own. At most one may be given, since
- * two would leave open which one an agent asks — a session runtime may also have its model from a
- * plugin, so none is the builder's to refuse; {@code defaultModel} goes with the first two, where
- * it names a config, and not with a model gateway of one's own, which reads an agent's model
- * settings itself. Public because the session builder of {@code mc-agent-session-builder} decides
- * the same way; a program uses the builders, not this.
+ * Which of the three ways a builder was given its model: configs, an LLM chat gateway or a
+ * {@link ModelGateway} of one's own. At most one, since two would leave open which one an agent
+ * asks; {@code defaultModel} only with configs or a chat gateway. Public for the session builder.
  *
  * @param configs      the configs given to {@code model(LlmConfig...)}; empty when none were
  * @param chatGateway  the gateway given to {@code chatGateway(...)}, or {@code null}

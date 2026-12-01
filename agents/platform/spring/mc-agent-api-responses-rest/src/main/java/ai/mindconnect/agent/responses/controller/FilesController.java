@@ -30,8 +30,8 @@ import java.util.Map;
  * attached to a session only when a request references it.
  *
  * <p>An upload is the caller's file. Reading one by id goes through the
- * backend, which answers only the caller's files (and files stored before
- * creators were recorded); anything else is not found.
+ * backend, which answers only the caller's files (and files without a
+ * creator); anything else is not found.
  */
 @RestController
 @RequestMapping("/v1")

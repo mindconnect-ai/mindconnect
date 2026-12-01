@@ -28,24 +28,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 /**
- * Runs a shell command in the session's working directory and returns
- * what it printed. Output is drained while the command runs — a command
- * that prints more than the pipe holds used to block on a full pipe until
- * it was declared timed out — capped at {@link #MAX_OUTPUT_CHARS}, the
- * head kept (cut inside a line if need be) and the tail summarised. The
- * caller may set a timeout up to {@link #MAX_TIMEOUT_SECONDS}; a command
- * still running at the deadline is killed — the whole process tree, not
- * just the shell — and what it printed so far comes back with the error.
- * The call ends with the shell: a process it started that still holds the
- * output open gets {@link #OUTPUT_GRACE_MS}, then is killed if it can be
- * reached, and the call returns what was read either way.
- *
- * <p>A command that is not meant to return — a dev server, a watcher —
- * runs with {@code background}: it is started, its output goes to a log
- * file, and the call returns at once with the pid and the log's path. The
- * model reads the log like any file, sees what runs with
- * {@code process_list} and ends the process with {@code process_kill};
- * whatever is still running when the runtime stops is killed with it.
+ * Runs a shell command in the session's working directory and returns what it
+ * printed. A command still running at the deadline is killed with its whole
+ * process tree, so nothing it started outlives the call; a command meant to
+ * keep running goes to the background with a log file instead.
  */
 public class BashTool implements Tool {
 
@@ -212,7 +198,6 @@ public class BashTool implements Tool {
             }
             return text.isEmpty() ? "(no output)" : text;
         } catch (InterruptedException ie) {
-            // Cancel from the turn thread: re-set interrupt flag and bail out.
             Thread.currentThread().interrupt();
             log.info("bash: interrupted — terminating subprocess");
             return "Error: bash command cancelled";
@@ -357,9 +342,9 @@ public class BashTool implements Tool {
      * has exited, takes what is left in the pipe and closes it, so that a
      * process the shell left behind holds nothing; it takes the stream's
      * monitor to do so, the same one a read holds. Holding the monitor for
-     * the whole drain keeps the pipe open between reads too: without that,
-     * the shell exiting while the last chunk was being added ended the
-     * output, and the process still holding it went unnoticed.
+     * the whole drain keeps the pipe open between reads too, or the shell
+     * exiting during the last chunk would end the output while a process
+     * still holds it.
      */
     static void drain(Process process, Output output) {
         InputStream in = process.getInputStream();
@@ -557,7 +542,7 @@ public class BashTool implements Tool {
      * The command's output as it arrives: the first {@link #MAX_OUTPUT_CHARS}
      * characters kept — cut inside a line when the cap falls there — the rest
      * counted, never held. Line breaks come out as {@code \n}, and the last
-     * one is dropped, as reading line by line did.
+     * one is dropped.
      */
     static class Output {
         private final StringBuilder kept = new StringBuilder();

@@ -14,9 +14,7 @@ import java.io.InputStream;
 
 /**
  * Seeds the bundled example workflows on startup, skipping any the user
- * already has under the same id. Goes through the {@link WorkflowDataRepository}
- * the admin uses — the file directory by default, the database with
- * {@code mindconnect.persistence=postgres}.
+ * already has under the same id, through the {@link WorkflowDataRepository} the admin uses.
  */
 @Component
 public class InitialWorkflowLoader implements ApplicationRunner {

@@ -19,19 +19,10 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Exposes every persisted workflow as an agent tool named {@code workflow_<id>}. The tool's
- * parameter schema is the workflow's declared input schema ({@code WorkflowData.getParams()},
- * an {@code ai.mindconnect.schema.Schema}), so the LLM knows exactly which inputs the workflow
- * expects. Executing the tool runs the workflow synchronously on the embedded engine.
- *
- * <p>The workflows are the host's {@link WorkflowDataRepository} — the same store the workflow
- * admin writes to, whatever it is backed by. The provider never opens a store of its own: a
- * host that offers no repository offers no workflow tools, and says so by failing to bind.
- *
- * <p>Fully dynamic: {@link #toolNames()} re-lists the store on every call (the registry
- * consults it live), so a workflow created in the admin UI is a tool on the very next
- * lookup — no restart. The definition is likewise re-read per execution, so edits apply
- * immediately.
+ * Exposes every workflow of the host's {@link WorkflowDataRepository} as an agent tool named
+ * {@code workflow_<id>}. It never opens a store of its own: a host that offers no repository
+ * offers no workflow tools. {@link #toolNames()} re-lists the store on every call, so a new
+ * workflow is a tool on the very next lookup.
  */
 public final class WorkflowToolProvider implements MultiToolProvider {
 

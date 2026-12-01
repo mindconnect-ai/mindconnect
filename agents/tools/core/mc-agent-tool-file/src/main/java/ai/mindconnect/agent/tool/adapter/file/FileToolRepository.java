@@ -26,10 +26,7 @@ import java.util.Map;
  * every other store, so nothing above this class names the namespace.
  *
  * <p>One file rather than one per tool, because these are small and are read
- * together: every lookup wants the whole overlay, never a single entry. An
- * operator can read the file and see at a glance what deviates from the
- * shipped state — which is usually a handful of lines, and on a fresh
- * installation no file at all.
+ * together: every lookup wants the whole overlay, never a single entry.
  */
 public final class FileToolRepository implements ToolRepository {
 

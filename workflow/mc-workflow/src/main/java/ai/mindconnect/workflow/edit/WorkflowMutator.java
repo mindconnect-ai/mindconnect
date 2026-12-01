@@ -16,31 +16,9 @@ import java.util.Objects;
  * the diagram editor and the workflow admin share one mutation layer instead
  * of each inventing its own.
  *
- * <h2>Why names, not positions</h2>
- * A positional address ({@code "0.then0.1"}) is only valid for the snapshot it
- * was rendered from: delete one step and every address below it silently
- * shifts onto a different step. A name survives insertion, deletion and
- * reordering — and when it no longer resolves, {@link #find} returns
- * {@code null} so the caller can answer "gone" instead of editing the wrong
- * step. It is also the address the engine itself uses: {@code JumpToData.jumpTo}
- * and {@code resultFrom} both reference steps by name.
- *
- * <h2>Tree model</h2>
- * {@link WorkflowData} is a tree of step lists:
- * <ul>
- *   <li>{@code WorkflowData.steps} — the top-level sequence</li>
- *   <li>{@code BlockData.steps}, {@code ForEachData.steps} — nested sequences</li>
- *   <li>{@code IfData.conditions[].thenBlock.steps}, {@code IfData.elseBlock.steps}
- *       — decision branches</li>
- * </ul>
- * All mutation methods traverse this tree recursively, so a {@code stepRef}
- * in any nesting depth resolves correctly.
- *
- * <h2>Locator semantics</h2>
- * {@link StepLocation} is the result of finding a step: the containing list
- * and the index within that list. Returning the location (instead of just
- * the step) lets callers do positional operations like "insert after" or
- * "delete" without re-walking the tree.
+ * <p>Names, not positions: a positional address shifts onto a different step
+ * after a delete, while a name either still resolves or {@link #find} returns
+ * {@code null} so the caller can answer "gone".
  */
 public class WorkflowMutator {
 
@@ -48,9 +26,8 @@ public class WorkflowMutator {
     public record StepLocation(List<StepData> siblings, int index, StepData step) {}
 
     /**
-     * Locates a step by its unique name. Returns {@code null} if no step
-     * matches — callers should treat that as a stale UI event and return
-     * a 404 rather than crashing.
+     * Returns {@code null} if no step matches; callers treat that as a stale
+     * UI event and answer 404.
      */
     public StepLocation find(WorkflowData wf, String stepRef) {
         Objects.requireNonNull(stepRef);
@@ -58,10 +35,8 @@ public class WorkflowMutator {
     }
 
     /**
-     * Inserts {@code newStep} immediately after the step identified by
-     * {@code afterStepRef}, in the same list. The new step's name should be
-     * unique within the workflow — callers name it with
-     * {@link StepNames#uniqueName}.
+     * The new step's name must be unique within the workflow; callers name it
+     * with {@link StepNames#uniqueName}.
      *
      * @throws IllegalArgumentException if {@code afterStepRef} is not found
      */
@@ -73,26 +48,16 @@ public class WorkflowMutator {
         loc.siblings.add(loc.index + 1, newStep);
     }
 
-    /**
-     * Inserts {@code newStep} at the very beginning of the workflow's
-     * top-level steps. Used by the editor when the user clicks the plus
-     * button on the edge that connects the start marker to the first step
-     * (no "after" reference exists yet).
-     */
+    /** For the edge between the start marker and the first step, where no "after" reference exists. */
     public void insertAtStart(WorkflowData wf, StepData newStep) {
         wf.getSteps().add(0, newStep);
     }
 
-    /**
-     * Insertion position within a container's children. {@code FIRST} prepends,
-     * {@code LAST} appends.
-     */
+    /** Insertion position within a container's children. */
     public enum Position { FIRST, LAST }
 
     /**
-     * Inserts {@code newStep} into the children list of the container
-     * identified by {@code containerPath} — a tiny DSL naming a container and,
-     * for an if, which branch of it:
+     * {@code containerPath} names a container and, for an if, which branch of it:
      *
      * <ul>
      *   <li>{@code block:<stepName>} — into the steps of a {@link BlockData}</li>
@@ -172,12 +137,7 @@ public class WorkflowMutator {
         };
     }
 
-    /**
-     * Removes the step identified by {@code stepRef} from its containing
-     * list. Returns {@code true} if a step was removed, {@code false} if
-     * no such step exists (lets the controller distinguish "stale UI"
-     * from "successful delete").
-     */
+    /** Returns {@code false} if no such step exists, so the caller can tell a stale UI from a delete. */
     public boolean delete(WorkflowData wf, String stepRef) {
         StepLocation loc = find(wf, stepRef);
         if (loc == null) return false;
@@ -186,10 +146,9 @@ public class WorkflowMutator {
     }
 
     /**
-     * Renames the step identified by {@code stepRef}. The caller is responsible
-     * for ensuring {@code newName} doesn't collide — {@link StepNames#isTaken}
-     * answers that, and a duplicate name would make both this mutator and the
-     * engine's {@code jumpTo} resolve to whichever step comes first.
+     * The caller checks {@code newName} with {@link StepNames#isTaken}: a duplicate
+     * name would make this mutator and the engine's {@code jumpTo} resolve to
+     * whichever step comes first.
      *
      * @return true if a step was renamed; false if {@code stepRef} not found
      */
@@ -200,11 +159,6 @@ public class WorkflowMutator {
         return true;
     }
 
-
-    // -----------------------------------------------------------------------
-    // Recursive search
-    // -----------------------------------------------------------------------
-
     private StepLocation findInList(List<StepData> steps, String ref) {
         if (steps == null) return null;
         for (int i = 0; i < steps.size(); i++) {
@@ -212,9 +166,7 @@ public class WorkflowMutator {
             if (ref.equals(step.getName())) {
                 return new StepLocation(steps, i, step);
             }
-            // Recurse into container types. Order matters only for performance;
-            // step names are globally unique within a workflow so the first
-            // hit is the only hit.
+            // Step names are unique within a workflow, so the first hit is the only hit.
             StepLocation nested = findInside(step, ref);
             if (nested != null) return nested;
         }

@@ -20,12 +20,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The namespaces the signed-in user may work in — the open default one and
- * every one they created or were invited into — each with its people and what
- * they may do there, a form for an admin to invite somebody by e-mail address,
- * and the way to create a new, empty namespace. Data
- * for a new namespace comes from the Registry, or from the user's own
- * hands; nothing is copied.
+ * The namespaces the signed-in user may work in, each with its people and
+ * their roles, and the way to create a new, empty one: nothing is copied into it.
  */
 public final class NamespacesPage {
 
@@ -39,9 +35,8 @@ public final class NamespacesPage {
     private final List<User> users;
     private final Namespace defaultNamespace;
     /**
-     * Whether the default namespace takes every signed-in user. It does until
-     * somebody is named to shape it ({@code mindconnect.namespace-admins}); from
-     * then on it is a namespace like any other and is shown as one.
+     * Whether the default namespace takes every signed-in user: until somebody
+     * is named in {@code mindconnect.namespace-admins}.
      */
     private final boolean defaultOpen;
 
@@ -97,8 +92,7 @@ public final class NamespacesPage {
                 .column(UiTable.Column.text("user", "Member"))
                 .column(UiTable.Column.text("role", "Role"));
         if (iAmAdmin) {
-            // The server decides again on every one of these; the buttons are only
-            // here because an admin is the one who would use them.
+            // Convenience only: the server checks every one of these again.
             table.rowAction(UiAction.secondary("promote", "Make admin").icon("shield")
                             .confirm("Let this person shape the namespace — agents, LLM configs, workflows, "
                                     + "variables, and who else is in it?")
@@ -145,9 +139,8 @@ public final class NamespacesPage {
     }
 
     /**
-     * The variables of {@code ns}, for its admins: what {@code ${VAR}} placeholders in the
-     * namespace's LLM configs resolve to for everyone working here, unless a user set their
-     * own. Names only — a value is a secret and is never shown again.
+     * What {@code ${VAR}} placeholders in the namespace's LLM configs resolve to, unless a
+     * user set their own. Names only: a value is a secret and is never shown again.
      */
     public static UiTable environment(NamespaceDefinition ns) {
         String id = ns.id().value();
@@ -157,9 +150,8 @@ public final class NamespacesPage {
     }
 
     /**
-     * A table of variables by name — one per owner: a user's own on the profile page, a
-     * namespace's here. Values are never shown; {@code apiBase} takes {@code /new} (the add
-     * dialog) and {@code /{name}} (a DELETE), {@code confirm} is asked before a removal.
+     * A table of variables by name, for a user or a namespace; values are never shown.
+     * {@code apiBase} takes {@code /new} (the add dialog) and {@code /{name}} (a DELETE).
      */
     public static UiTable environmentTable(String tableId, String title, java.util.Collection<String> names,
                                            String apiBase, String confirm) {
@@ -239,12 +231,7 @@ public final class NamespacesPage {
         return row;
     }
 
-    /**
-     * How one listed entry reads: the name of the account behind it when somebody
-     * has signed in under it, the bare entry when nobody has yet — an address may
-     * be listed before its first sign-in, and saying so is more useful than
-     * hiding it.
-     */
+    /** The account's name once somebody signed in under the address, the bare address before. */
     private String label(Email entry) {
         String address = entry.value();
         if (me.matches(entry)) return address + " (you)";

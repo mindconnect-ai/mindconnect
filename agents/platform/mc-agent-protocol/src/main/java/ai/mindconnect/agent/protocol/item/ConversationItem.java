@@ -5,13 +5,9 @@ import java.util.Map;
 
 /**
  * The atom of the agent protocol: one entry of a conversation's log and of a
- * response's output. Deliberately NOT called a message — a message is one
- * KIND of item, next to function calls, their outputs, reasoning blocks and
- * approval requests. Cramming those into messages is exactly what Chat
- * Completions had to do (tool calls inside assistant messages, results as
- * {@code role: "tool"}); generalizing to items is what replaced it. The same type serves as the turn format (transcript
- * entries), the storage format (conversation store), the stream format
- * (wrapped in {@code OutputItemAdded/Done} events) and the API format.
+ * response's output. Not called a message: a message is one KIND of item,
+ * beside function calls, their outputs, reasoning blocks and approval requests.
+ * The same type serves as turn, storage, stream and API format.
  *
  * <p>Items are immutable values: what happened, said once. Where one item
  * answers another it refers back by id — a {@link FunctionCallOutput}
@@ -20,17 +16,13 @@ import java.util.Map;
  *
  * <p>What MEMORY did to an item — compacted, taken out of the window — is
  * deliberately not an item: it is a property of the entry that holds it
- * ({@code MemoryEntry}, and the message row behind it). Expressing it as
- * annotation items meant a second vocabulary that every reader had to
- * interpret before it could see the conversation.
+ * ({@code MemoryEntry}, and the message row behind it).
  *
  * <p><b>Derived openness:</b> a {@link FunctionCall} or {@link AgentCall}
  * without a matching {@link FunctionCallOutput} (same {@code callId}) is
  * <em>open</em>.
  */
 public sealed interface ConversationItem {
-
-    // ── Conversation content ────────────────────────────────────────────────
 
     /** A user, assistant or system message, composed of typed content parts. */
     record Message(Role role, List<ContentPart> content) implements ConversationItem {
@@ -52,8 +44,6 @@ public sealed interface ConversationItem {
      */
     record Reasoning(String text, String signature) implements ConversationItem {}
 
-    // ── Tool calling ────────────────────────────────────────────────────────
-
     /**
      * The model requested a tool invocation. Open until a
      * {@link FunctionCallOutput} with the same {@code callId} exists.
@@ -71,8 +61,6 @@ public sealed interface ConversationItem {
     /** Result of a tool invocation. {@code failed} lets the model react to errors. */
     record FunctionCallOutput(String callId, String output, boolean failed) implements ConversationItem {}
 
-    // ── Sub-agents ──────────────────────────────────────────────────────────
-
     /**
      * A sub-agent delegation. Spawns a child response; {@code childResponseId}
      * is recorded at spawn time so a resume finds and resumes the existing
@@ -81,8 +69,6 @@ public sealed interface ConversationItem {
      * the child's final answer.
      */
     record AgentCall(String callId, String agentName, String input, String childResponseId) implements ConversationItem {}
-
-    // ── Interaction (approval, login, input) ────────────────────────────────
 
     /**
      * The run needs something from a human before it can continue: the turn

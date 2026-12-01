@@ -13,12 +13,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
 /**
- * What this server build is, for the version label at the foot of the sidebar
- * and the About dialog behind it. Everything comes out of the jar: Spring Boot's
- * {@code META-INF/build-info.properties} (version, build time),
- * {@code git.properties} (commit, branch) and the repository's
- * {@code META-INF/CHANGELOG.md} — the admin-ui app packages all three. An IDE
- * run has none of them; then there is no label and the dialog says so.
+ * What this server build is, for the version label in the sidebar and the
+ * About dialog. Everything comes out of the jar (build-info, git.properties,
+ * CHANGELOG.md); an IDE run has none of them, so there is no label.
  */
 @Component
 public class BuildInfo {
@@ -46,10 +43,8 @@ public class BuildInfo {
     }
 
     /**
-     * The sidebar label — short, because the sidebar is: {@code v0.3.1} for
-     * a release, {@code 0.3.1-SNAPSHOT · dd8d540} for a snapshot. A branch
-     * build's branch is in the dialog; in the label it would not fit the
-     * menu's width.
+     * Short, to fit the sidebar: {@code v0.3.1} for a release,
+     * {@code 0.3.1-SNAPSHOT · dd8d540} for a snapshot; the branch only in the dialog.
      */
     public String label() {
         String version = version();
@@ -75,9 +70,8 @@ public class BuildInfo {
     }
 
     /**
-     * The changelog section that belongs to this build: {@code [<version>]}
-     * for a release, {@code [Unreleased]} for a snapshot — what the branch has
-     * changed and not released yet. Null when the jar carries no changelog.
+     * {@code [<version>]} for a release, {@code [Unreleased]} for a snapshot;
+     * null when the jar carries no changelog.
      */
     public String changelogSection() {
         return changelog == null || version() == null ? null : section(changelog, version());
@@ -97,10 +91,7 @@ public class BuildInfo {
     static String section(String changelog, String version) {
         String heading = version.endsWith("-SNAPSHOT") ? "## [Unreleased]" : "## [" + version + "]";
         String out = between(changelog, heading);
-        // The release workflow renames [Unreleased] to the version before it
-        // builds the jar, so a release normally finds its own heading. A
-        // release built by hand has not been renamed - then [Unreleased] is
-        // the section that was about to become it.
+        // A release built by hand still has [Unreleased]: the release workflow does the renaming.
         if (out.isEmpty() && !version.endsWith("-SNAPSHOT")) {
             heading = "## [Unreleased]";
             out = between(changelog, heading);

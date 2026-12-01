@@ -19,27 +19,15 @@ import java.util.regex.Pattern;
  *
  * <p>The <em>default</em> namespace ({@code local} unless configured) is
  * special in one way: it is open to every signed-in user, who is an admin
- * there, so an installation that never creates another namespace behaves
- * exactly as it did before namespaces existed. It gets a record on first use,
- * owned by nobody.
+ * there. It gets a record on first use, owned by nobody.
  *
- * <p>A namespace id is what the stores partition by — a directory name, a
- * column value, part of a URL — so it is kept simple: lower-case letters,
- * digits, {@code -} and {@code _}, at most 64 characters, and not a name the
- * installation uses for itself ({@code system} is where users, tokens and the
- * namespaces live).
+ * <p>Who may do what follows {@link NamespaceRole}; deleting stays with the
+ * creator alone. Everything here takes a {@link UserId}, because that is what
+ * a request carries, and turns it into an {@link Actor} with the e-mail from
+ * {@link UserEmails} — the namespaces themselves list people by {@link Email}.
  *
- * <p>Who may do what follows {@link NamespaceRole}: admins invite, promote,
- * rename, set the variables and shape what the namespace holds; users work in
- * it. Deleting stays with the creator alone. Everything here takes a
- * {@link UserId}, because that is what a request carries, and turns it into an
- * {@link Actor} with the e-mail from {@link UserEmails} — the namespaces
- * themselves list people by {@link Email}.
- *
- * <p>Deleting a namespace runs every {@link NamespacePurge} the service was
- * given — the stores remove what they hold for it — then drops the record and
- * evicts the namespace from every routed port. A purge that fails keeps the
- * record, so the deletion can be tried again.
+ * <p>Deleting a namespace runs every {@link NamespacePurge} first; a purge that
+ * fails keeps the record, so the deletion can be tried again.
  */
 public interface NamespaceService {
 

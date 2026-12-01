@@ -73,7 +73,6 @@ public abstract class SseStreamingChatModel implements LlmChatModel {
 
     protected abstract Stream newStream();
 
-    /** The request body. */
     protected abstract ObjectNode buildRequestNode(LlmChatModelRequest request) throws IOException;
 
     protected abstract Request httpRequest(LlmModelEndpoint endpoint, LlmChatModelRequest request, String body);

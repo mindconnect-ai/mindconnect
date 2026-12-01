@@ -9,21 +9,8 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 
 /**
- * Lazy, JVM-singleton {@link Playwright} + {@link Browser} pair.
- *
- * <p>The first call to {@link #browser()} starts Playwright and launches a
- * headless Chromium. Subsequent calls reuse the same browser; each tool
- * invocation opens its own {@link com.microsoft.playwright.BrowserContext}
- * (with isolated cookies / storage) so concurrent calls don't bleed state
- * into each other.
- *
- * <p>Cold start: ~1-2s after the Chromium download is already on disk;
- * the first-ever JVM start can pull ~150MB. We delay browser launch until
- * the first {@code web_read_browser} call rather than at module bind so
- * apps that load the tool but never use it pay nothing.
- *
- * <p>Shutdown is registered as a JVM hook — both the browser and the
- * {@link Playwright} engine get closed on normal exit.
+ * One headless Chromium per JVM ({@link Playwright} and {@link Browser}), started
+ * on first use so apps that never call the tool pay nothing.
  */
 public final class PlaywrightHolder {
 
@@ -34,10 +21,6 @@ public final class PlaywrightHolder {
     private static volatile Playwright playwright;
     private static volatile Browser browser;
 
-    /**
-     * Returns the shared headless Chromium browser, starting Playwright on
-     * the first call. Thread-safe via double-checked locking.
-     */
     public static Browser browser() {
         Browser local = browser;
         if (local != null) return local;
@@ -46,8 +29,7 @@ public final class PlaywrightHolder {
             log.info("Starting Playwright + Chromium (first use)…");
             long t0 = System.currentTimeMillis();
             playwright = Playwright.create();
-            // Headless Chromium. --disable-gpu and --no-sandbox keep the
-            // launch viable inside locked-down containers / CI images.
+            // --disable-gpu and --no-sandbox keep the launch viable inside locked-down containers.
             browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
                     .setHeadless(true)
                     .setArgs(List.of(

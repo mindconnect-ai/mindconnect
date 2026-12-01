@@ -48,12 +48,8 @@ import java.util.stream.Stream;
  * </pre>
  *
  * <p>The user and agent parts are URL-encoded, since a user id may be an
- * e-mail address; which agent an entry belongs to is its directory, not a
- * field of the file;
- * the name is already safe as a file name ({@code UserMemoryService}
- * normalises it). A file written by hand needs only {@code description} and
- * {@code type} — the name defaults to the file name, and a {@code type}
- * nested under {@code metadata:}, as Claude Code writes it, is read too.
+ * e-mail address. A file written by hand needs only {@code description} and
+ * {@code type}; the name defaults to the file name.
  */
 public class FileUserMemoryRepository implements UserMemoryRepository {
 

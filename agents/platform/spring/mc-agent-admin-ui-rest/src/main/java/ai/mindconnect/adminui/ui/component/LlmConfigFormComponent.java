@@ -21,15 +21,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Edit form for an LLM configuration. Same component for both "new"
- * (null config) and "edit" (existing config) modes — the differences
- * are confined to factory-derived defaults, form id, and the submit
- * target (POST vs PUT).
- *
- * <p>For the LM Studio provider the model field is a dropdown of what the
- * LM Studio instance at the base URL has installed, read from its REST API;
- * picking a model fills the context window and the capabilities from what
- * LM Studio reports.
+ * Create/edit form for an LLM configuration ({@code null} config for new).
+ * Its groups are swapped in place when type, provider or model change, so
+ * typed input survives.
  */
 public final class LlmConfigFormComponent implements UiComponent {
 
@@ -38,11 +32,9 @@ public final class LlmConfigFormComponent implements UiComponent {
     private final ModelChoices models;
 
     /**
-     * @param config     the config being edited, or {@code null} for the "new config" form
-     * @param allConfigs all stored configs — used to populate the "Delegates To" dropdown
-     * @param models     the model list for the config's provider — LM Studio's
-     *                   catalog, the provider's own listing, or
-     *                   {@link ModelChoices#none()} when the Model field stays text
+     * @param config     {@code null} for the "new config" form
+     * @param allConfigs the choices for delegation and fallbacks
+     * @param models     {@link ModelChoices#none()} when the Model field stays text
      */
     public LlmConfigFormComponent(LlmConfig config, List<LlmConfig> allConfigs, ModelChoices models) {
         this.config = config;
@@ -51,12 +43,10 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * The model list behind the form's Model field, from whichever catalog can
-     * answer for the config's provider: LM Studio's native one, which also
-     * reports context lengths and capabilities, or the provider's own
-     * {@code /v1/models} listing. At most one is ever set — {@link #none()} is
-     * the form for a provider nobody can ask (Azure OpenAI), for alias mode,
-     * and for a provider that has not been picked yet.
+     * The model list behind the Model field: LM Studio's native catalog (which
+     * also reports context lengths and capabilities) or the provider's
+     * {@code /v1/models} listing, at most one. {@link #none()} for a provider
+     * nobody can ask, for alias mode, and before a provider is picked.
      */
     public record ModelChoices(ModelListing<LmStudioModel> lmStudio,
                                ModelListing<ProviderModelCatalog.Model> remote) {
@@ -80,21 +70,15 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * The values the base group shows: from the submitted form when a toggle
-     * swaps the group (so typed input survives), from the stored config on
-     * first render. Each may be {@code null}.
-     *
-     * @param type     the config type's name
-     * @param provider the provider's id, {@code null} until one is picked
+     * The values the base group shows: from the submitted form on a swap (so
+     * typed input survives), from the stored config on first render. Each may be {@code null}.
      */
     public record BaseValues(String type, String provider, String model, String baseUrl, String apiKey) {
     }
 
     /**
-     * What the form fills in after a model was picked from a catalog: the
-     * context window the catalog reports for it, the capabilities its metadata
-     * vouches for, and the hint that says where the number came from.
-     * {@code null} means "nothing to prefill — show what the config has".
+     * What the form fills in after a model was picked from a catalog, with a hint
+     * saying where it came from. {@code null} means "show what the config has".
      */
     public record ModelPrefill(Integer contextWindowTokens, Set<LlmCapability> capabilities, String hint) {
 
@@ -117,11 +101,8 @@ public final class LlmConfigFormComponent implements UiComponent {
         }
 
         /**
-         * From a provider listing. Only some providers report a window
-         * (OpenRouter, Gemini); when none comes back there is nothing to
-         * prefill and the config keeps what it has. Capabilities stay
-         * untouched either way — a {@code /v1/models} listing does not say
-         * what a model reads.
+         * Only some providers report a window; capabilities stay untouched,
+         * because a {@code /v1/models} listing does not say what a model reads.
          */
         public static ModelPrefill of(ProviderModelCatalog.Model model) {
             if (model == null || model.contextWindowTokens() == null) return null;
@@ -137,17 +118,13 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * The API-key field: a PASSWORD input showing the key as stored
-     * ({@code enc:…} stays encrypted; the eye toggle reveals whatever is in
-     * the field), with a trailing Encrypt helper that turns a freshly typed
-     * plain key into its {@code enc:} form via the server. Also rebuilt by
-     * the {@code /encrypt-key} patch endpoint, hence static.
+     * The API key as stored ({@code enc:…} stays encrypted), with an Encrypt
+     * helper that turns a typed plain key into its {@code enc:} form. Static,
+     * because the {@code /encrypt-key} patch rebuilds it.
      *
-     * @param configId the config being edited, so the Encrypt round-trip can rebuild this
-     *                 same field; {@code null} on the "new config" form
-     * @param swapUrl  the field-groups endpoint, so that entering a key reloads the
-     *                 provider's model list — the list needs the key to be fetched at
-     *                 all. {@code null} for a provider whose models cannot be listed.
+     * @param configId {@code null} on the "new config" form
+     * @param swapUrl  entering a key reloads the model list, which needs the key;
+     *                 {@code null} for a provider whose models cannot be listed
      */
     public static UiField apiKeyField(String value, String formId,
                                       ai.mindconnect.llm.management.domain.LlmConfigId configId, String swapUrl) {
@@ -164,23 +141,17 @@ public final class LlmConfigFormComponent implements UiComponent {
         return swapUrl == null ? field : field.onChange(UiTrigger.api("POST", swapUrl, formId));
     }
 
-    /** The field-groups endpoint for this form — where every in-place swap goes. */
+    /** Where every in-place swap of this form goes. */
     public static String swapUrl(String formId, ai.mindconnect.llm.management.domain.LlmConfigId configId) {
         return "/admin/api/llm-configs/field-groups?form=" + formId
                 + (configId == null ? "" : "&id=" + configId.value());
     }
 
     /**
-     * The type-specific settings, swapped in place when the type select
-     * changes. Chat configs carry the sampling/retry knobs and the capability
-     * declaration; an embedding model only needs its input window; a
-     * speech-to-text model needs neither — its knobs are the provider
-     * parameters below.
+     * The type-specific settings, swapped in place when the type changes.
      *
-     * @param prefill    values picked up from LM Studio for the model just
-     *                   chosen, or {@code null} to show the config's own
-     * @param allConfigs every stored config — the choices for the fallback
-     *                   models a rate-limited call switches to
+     * @param prefill    {@code null} to show the config's own values
+     * @param allConfigs the choices for the fallback models
      */
     public static ai.mindconnect.ui.model.UiFieldGroup typeGroup(LlmConfigType type, LlmConfig config,
                                                                  ModelPrefill prefill,
@@ -195,8 +166,6 @@ public final class LlmConfigFormComponent implements UiComponent {
                 : config == null ? null : config.contextWindowTokens();
         String contextHint = prefill != null && prefill.hint() != null ? prefill.hint() : null;
         if (type == LlmConfigType.SPEECH_TO_TEXT) {
-            // Nothing of its own: language, prompt and response format are
-            // provider parameters and render in the group below.
             return group.hint("A transcription call has no sampling settings. Language, prompt "
                     + "and response format are provider parameters, in the group below.");
         }
@@ -235,16 +204,9 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * The models this config falls back to when the provider rate-limits it:
-     * every other config that ends at a chat model, in the order the admin
-     * picks them. An embedding or speech-to-text config cannot answer a chat
-     * call, and an alias counts by the config it resolves to — shown with its
-     * target, and left out when that target is the config being edited. Empty
-     * means the call fails with the rate-limit error instead of moving on, so
-     * the hint says what picking one buys — usually a second vendor, whose
-     * limit is a different limit. A stored name whose config was deleted or no
-     * longer qualifies stays in the list, marked, rather than disappearing
-     * silently on the next save.
+     * The configs this one falls back to when rate-limited: every other config
+     * that ends at a chat model, an alias counting by its target. A stored name
+     * that no longer qualifies stays, marked, rather than vanishing on the next save.
      */
     private static UiField fallbackModelsField(LlmConfig config, List<LlmConfig> allConfigs) {
         List<String> current = config == null ? List.of() : config.fallbackModels();
@@ -285,12 +247,8 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * The capability declaration — one option per {@link LlmCapability}, the
-     * config's effective set preselected: what it declares, or its provider's
-     * default when it declares nothing. Saving the form pins that set on the
-     * config; the hint says what Vision and Documents do, so an admin knows
-     * that unticking Vision turns images into placeholders. A set picked up
-     * from LM Studio's model metadata wins over both.
+     * The config's effective capabilities preselected (declared, else the
+     * provider's default; LM Studio's metadata wins over both). Saving pins the set.
      */
     private static UiField capabilitiesField(LlmConfig config, Set<LlmCapability> fromLmStudio) {
         List<UiField.Option> options = Arrays.stream(LlmCapability.values())
@@ -317,11 +275,8 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * The provider-specific additional parameters — rendered straight from the
-     * provider's {@link ai.mindconnect.llm.management.domain.AdditionalParamSpec} catalog,
-     * filtered by config type, and swapped in place when provider or type
-     * changes. An empty group (provider without extra params) keeps the id
-     * anchored for the patch but renders nothing visible.
+     * The provider-specific additional parameters for the config type. An empty
+     * group still renders, so the swap patch keeps its anchor.
      */
     public static ai.mindconnect.ui.model.UiFieldGroup providerParamsGroup(
             LlmModelProvider provider, ai.mindconnect.llm.management.domain.LlmConfigType type, LlmConfig config) {
@@ -351,9 +306,8 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * Alias mode shows exactly one thing: the delegation target. In provider
-     * mode the group is {@code hidden()} — still in the DOM (so the swap
-     * patch has its anchor and the value survives), just not visible.
+     * The delegation target. Hidden, not removed, in provider mode, so the swap
+     * patch has its anchor and the value survives.
      */
     public static ai.mindconnect.ui.model.UiFieldGroup aliasGroup(
             boolean isAlias, String delegatesTo, ai.mindconnect.llm.management.domain.LlmConfigId selfId, List<LlmConfig> allConfigs) {
@@ -369,19 +323,9 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * The provider-config fields (type, provider, model, base URL, API key) —
-     * the caller hides them entirely in alias mode, see {@link #withHiddenIf}.
-     *
-     * <p>The model is a dropdown wherever the provider can be asked what it
-     * offers — LM Studio through its native API, every other provider but
-     * Azure OpenAI through its {@code /v1/models} listing — and a text field
-     * with the reason as its hint when that fails. The base URL is prefilled
-     * with the provider's own endpoint, and changing it (or the API key the
-     * listing needs) reloads the list. LM Studio keeps its exception of having
-     * no API-key field at all: a local server takes no key.
-     *
-     * @param models the model list for this provider, or
-     *               {@link ModelChoices#none()} when there is none to show
+     * The provider-config fields, hidden in alias mode. Changing the base URL or
+     * the API key reloads the model list; LM Studio has no API-key field, a
+     * local server takes no key.
      */
     public static ai.mindconnect.ui.model.UiFieldGroup baseGroup(
             BaseValues values, String formId, ai.mindconnect.llm.management.domain.LlmConfigId configId,
@@ -396,14 +340,10 @@ public final class LlmConfigFormComponent implements UiComponent {
         boolean isLmStudio = picked == StandardLlmModelProvider.LM_STUDIO;
         baseUrl = baseUrlOrDefault(picked, baseUrl);
         LlmConfigType configType = parseType(type);
-        // A new config starts with no provider: the picker must not appear for
-        // a provider nobody chose, so the first option is a blank the admin
-        // has to move off before saving.
+        // A new config starts with a blank provider: nobody chose one yet.
         List<UiField.Option> providerOptions = new ArrayList<>();
         if (provider == null) providerOptions.add(UiField.Option.of("", "— pick a provider —"));
         Arrays.stream(StandardLlmModelProvider.values())
-                // The stored value is the enum name; the label may also carry
-                // the name the models go by (Grok, Kimi), so they are findable.
                 .map(p -> UiField.Option.of(p.name(), p.label()))
                 .forEach(providerOptions::add);
         String swapUrl = swapUrl(formId, configId);
@@ -417,12 +357,10 @@ public final class LlmConfigFormComponent implements UiComponent {
                                 + "search); speech-to-text models turn a recording into text. "
                                 + "Neither has sampling settings, and Test does the matching thing "
                                 + "instead of chatting.")
-                        // Switching swaps the type-specific settings group below.
                         .onChange(UiTrigger.api("POST", swapUrl, formId)))
                 .field(UiField.select("provider", "Provider", provider == null ? "" : provider, providerOptions)
                         .asEditable().asRequired()
-                        // Switching re-renders the provider-parameter group below;
-                        // reason=provider lets it replace the old provider's endpoint.
+                        // reason=provider lets the swap replace the old provider's endpoint.
                         .onChange(UiTrigger.api("POST", swapUrl + "&reason=provider", formId)))
                 .field(modelField(model, models, configType, swapUrl, formId));
         if (isLmStudio) {
@@ -430,14 +368,12 @@ public final class LlmConfigFormComponent implements UiComponent {
                     .asEditable()
                     .hint("The LM Studio server. Its models are read from " + baseUrl
                             + "/api/v0/models — change the URL to reload the list.")
-                    // A different server has different models.
                     .onChange(UiTrigger.api("POST", swapUrl, formId)));
         } else {
             boolean listable = ProviderModelCatalog.supports(picked);
             group.field(UiField.text("baseUrl", "Base URL", baseUrl)
                             .asEditable()
                             .hint(baseUrlHint(picked, listable))
-                            // A different endpoint serves different models.
                             .onChange(UiTrigger.api("POST", swapUrl, formId)))
                     .field(apiKeyField(apiKey, formId, configId,
                             listable && ProviderModelCatalog.needsApiKey(picked) ? swapUrl : null));
@@ -445,12 +381,7 @@ public final class LlmConfigFormComponent implements UiComponent {
         return group;
     }
 
-    /**
-     * The base URL to show: what the form or the config carries, else the
-     * provider's own endpoint. Prefilling it is the point — an admin who picks
-     * MISTRAL should not have to know that its API lives at
-     * {@code https://api.mistral.ai}.
-     */
+    /** Prefilled with the provider's endpoint, so an admin need not know where its API lives. */
     static String baseUrlOrDefault(LlmModelProvider provider, String baseUrl) {
         if (baseUrl != null && !baseUrl.isBlank()) return baseUrl;
         return provider == null ? null : provider.defaultBaseUrl();
@@ -466,15 +397,9 @@ public final class LlmConfigFormComponent implements UiComponent {
     }
 
     /**
-     * The model field: a dropdown of what the provider lists, a text field
-     * when nobody can be asked or the answer did not come.
-     *
-     * <p>Only the models that fit the config type are offered — chat models
-     * for a chat config, embedding models for an embedding config — and a
-     * stored model the provider no longer lists stays selectable, so opening
-     * the form never silently drops it. When a listing fails, the reason
-     * travels into the hint: an admin who sees "the API key is not accepted"
-     * knows what to do, where an empty dropdown would only puzzle.
+     * A dropdown of the provider's models that fit the config type, a text field
+     * when nobody can be asked. A stored model no longer listed stays selectable,
+     * and a failed listing's reason goes into the hint rather than an empty dropdown.
      */
     static UiField modelField(String model, ModelChoices models, LlmConfigType type,
                               String swapUrl, String formId) {
@@ -527,7 +452,6 @@ public final class LlmConfigFormComponent implements UiComponent {
         return UiField.select("model", "Model", hasModel ? model : "", options)
                 .asEditable()
                 .hint(hint)
-                // The pick decides the context window: re-render with reason=model.
                 .onChange(UiTrigger.api("POST", swapUrl + "&reason=model", formId));
     }
 
@@ -556,7 +480,6 @@ public final class LlmConfigFormComponent implements UiComponent {
         return UiField.select("model", "Model", hasModel ? model : "", options)
                 .asEditable()
                 .hint(hint)
-                // A pick may carry a context window and a name for the config.
                 .onChange(UiTrigger.api("POST", swapUrl + "&reason=model", formId));
     }
 
@@ -589,24 +512,20 @@ public final class LlmConfigFormComponent implements UiComponent {
         }
     }
 
-    /** Marks the group hidden in alias mode — fields stay in the DOM. */
+    /** Hidden, not removed: the fields stay in the DOM. */
     public static ai.mindconnect.ui.model.UiFieldGroup withHiddenIf(
             boolean hide, ai.mindconnect.ui.model.UiFieldGroup group) {
         return hide ? group.<ai.mindconnect.ui.model.UiFieldGroup>hidden() : group;
     }
 
-    /**
-     * The name field — also rebuilt by the field-groups patch when a model
-     * picked from LM Studio names a config that has no name yet.
-     */
+    /** Public: the swap patch rebuilds it when a picked model names a config that has no name yet. */
     public static UiField nameField(String name) {
         return UiField.text("name", "Name", name).asEditable().asRequired();
     }
 
     /**
-     * A config name suggested by a model id: the last path segment, so
-     * {@code openai/gpt-oss-120b} becomes {@code gpt-oss-120b} — config names
-     * travel in URLs and agent definitions, where a slash would get in the way.
+     * The model id's last path segment: config names travel in URLs and agent
+     * definitions, where a slash would get in the way.
      */
     public static String suggestedName(String modelId) {
         if (modelId == null || modelId.isBlank()) return null;
@@ -624,16 +543,12 @@ public final class LlmConfigFormComponent implements UiComponent {
 
         return UiForm.of(id(), isNew ? "New LLM Config" : "Edit LLM Config: " + config.name())
                 .field(nameField(isNew ? null : config.name()))
-                // The version this form was opened with — a hidden input outside the
-                // groups the alias toggle swaps. The save is refused if the config
-                // was saved since.
+                // Outside the swapped groups; the save is refused if the config was saved since.
                 .field(UiField.hidden("version",
                         isNew || config.version() == null ? "0" : config.version().toString()))
                 .field(UiField.bool("isAlias", "Is Alias", isAlias)
                         .asEditable()
                         .hint("If set, this config just points at another config by name — handy for a swappable 'default'")
-                        // Toggling swaps everything below: alias mode shows only
-                        // the delegation target, provider mode everything else.
                         .onChange(UiTrigger.api("POST", swapUrl(id(), configId), id())))
                 .content(aliasGroup(isAlias, isNew ? null : config.delegatesTo(), configId, allConfigs))
                 .content(withHiddenIf(isAlias, baseGroup(new BaseValues(
@@ -659,7 +574,6 @@ public final class LlmConfigFormComponent implements UiComponent {
                 .link(UiLink.of("back", "/admin/llm-configs", "← Back to LLM Configs"));
     }
 
-    /** Reads a string entry from additionalParams, or "" when absent. */
     private static String param(LlmConfig config, String key) {
         if (config == null || config.additionalParams() == null) return "";
         Object v = config.additionalParams().get(key);

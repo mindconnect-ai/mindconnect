@@ -33,8 +33,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * A {@link SessionRuntime} on a started plugin registry: the session and turn services are
  * what the registry's plugins provide, and closing stops the workers and closes the registry.
- * The waiting of {@link #start}, {@link #resume} and {@link #attach} lives here and not in the port, because it
- * follows the session's stream of this runtime and the stops its turn service tells.
  */
 public final class PluginSessionRuntime implements SessionRuntime {
 
@@ -128,16 +126,10 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     /**
-     * Follows the session's stream while {@code starting} sets the turn going, and returns the
-     * turn once it stands still: over, or waiting for an answer. The listener hears every event of
-     * the turn's session that is no sub-agent's, and of the sessions below the start and end of the
-     * sub-agents this turn calls. The turn service tells a stop only
-     * after it has recorded it, so a stop on the stream is what wakes the wait, and the turn
-     * asked then is the stopped one. The sessions below count only where a sub-agent asks, which
-     * leaves this turn waiting too; that one ends is no stop of this turn, and asked late it may
-     * find this turn already ended with its own events still on their way. Decided on the stream's own thread, so every event before the stop
-     * has been handed on when the wait returns. A turn that nothing sets going — a resume with no
-     * answer — may stand still already, and no stop will come: it is looked at once.
+     * Follows the session's stream while {@code starting} sets the turn going and returns it once it
+     * stands still; a stop on the stream wakes the wait, decided on the stream's thread so every
+     * event is handed on first. A turn that nothing sets going — a resume with no answer — may stand
+     * still already, and no stop will come: it is looked at once.
      */
     private Turn untilItStops(SessionId sessionId, SessionEventListener listener, boolean setsGoing,
                               Supplier<TurnId> starting) {

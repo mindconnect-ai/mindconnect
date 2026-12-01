@@ -10,7 +10,7 @@ import java.util.List;
  * catalog names, with the environment variables the server needs present but
  * empty. Nothing here has been contacted or verified — a catalog entry is a
  * claim by whoever published it, and the operator is the one who decides to
- * run it (concept 21 §9.1).
+ * run it.
  *
  * @param id           the catalog's identifier, unique within that catalog
  * @param title        name for humans

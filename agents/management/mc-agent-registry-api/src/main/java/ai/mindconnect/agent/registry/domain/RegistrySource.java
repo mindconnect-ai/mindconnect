@@ -8,16 +8,10 @@ import java.util.regex.Pattern;
  * A registry this installation knows: a GitHub project holding an index and
  * the entity files beside it.
  *
- * <p>There is no registry server. A registry is a repository — fork it, send a
- * pull request, pin a tag — and everything a hosted catalogue would need
- * (review, history, ownership) is what Git already does. Reading one is a
- * plain HTTPS GET of raw files, so a private registry needs nothing but a
- * token.
+ * <p>There is no registry server: review, history and ownership are what Git
+ * already does, and a private registry needs nothing but a token.
  *
- * @param id          stable local address of this source
  * @param name        what to call it on screen; defaults to {@code owner/repo}
- * @param owner       GitHub user or organisation
- * @param repo        repository name
  * @param ref         branch, tag or commit to read; {@code main} when omitted.
  *                    Pin a tag for a registry you do not control — a branch is
  *                    whatever its owner pushed last
@@ -28,10 +22,8 @@ import java.util.regex.Pattern;
  *                    not be able to leak one
  * @param baseUrl     raw-content host, {@code null} for github.com. Set it for a
  *                    GitHub Enterprise instance
- * @param enabled     a disabled source stays configured but is not read; {@code null} — a
- *                    source written before sources could be switched off — is enabled
- * @param version     the stored version this source was read with — optimistic
- *                    locking, see {@code ai.mindconnect.common.Versions}
+ * @param enabled     a disabled source stays configured but is not read; {@code null} reads as enabled
+ * @param version     the stored version this source was read with, for optimistic locking
  */
 public record RegistrySource(
         RegistrySourceId id,

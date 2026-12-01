@@ -19,14 +19,9 @@ import java.util.Base64;
  * per value: two equal secrets do not look equal at rest, and a stored value
  * that was changed is refused instead of decrypting to something else.
  *
- * <p>A stored value is {@code enc:v2:} followed by the Base64 of nonce and
- * ciphertext. The scheme's tag sits behind the {@code enc:} prefix rather than
- * replacing it, so everything that asks "is this encrypted?" with
- * {@link #ENC} keeps its answer, and it ends in a colon because Base64 has
- * none: a value written before the tag existed — {@code enc:} followed
- * directly by the Base64 of AES/ECB — can never be mistaken for a tagged one.
- * Those earlier values are still read, with the same key, and leave the store
- * when they are next saved.
+ * <p>A stored value is {@code enc:v2:} plus Base64(nonce + ciphertext); the tag ends
+ * in a colon, which Base64 never contains, so the untagged {@code enc:} values of the
+ * earlier AES/ECB scheme are still told apart, read, and rewritten when next saved.
  */
 @RequiredArgsConstructor
 public class EncryptionHelper {
@@ -51,11 +46,7 @@ public class EncryptionHelper {
     }
 
 
-    /**
-     * Returns the plaintext value. Accepts {@code plain:…}, {@code enc:…}, or
-     * bare plaintext (no prefix) for backwards compatibility with configs saved
-     * before encryption was introduced.
-     */
+    /** Accepts {@code plain:…}, {@code enc:…} or a bare value, which is returned as is. */
     public String resolve(String value) {
         if (value == null) return null;
         if (value.startsWith(ENC)) {
@@ -66,15 +57,15 @@ public class EncryptionHelper {
             }
         }
         if (value.startsWith(PLAIN)) return value.substring(PLAIN.length());
-        return value; // bare plaintext — no prefix
+        return value;
     }
 
     public String getUnencryptedPassword(String password) {
         try {
             if (password.startsWith("plain:")) {
-                return password.substring(PLAIN.length()); // Remove "plain:" prefix
+                return password.substring(PLAIN.length());
             } else if (password.startsWith(ENC)) {
-                String encryptedPassword = password.substring(ENC.length()); // Remove "enc:" prefix
+                String encryptedPassword = password.substring(ENC.length());
                 return decrypt(encryptedPassword);
             }
             throw new IllegalArgumentException("Password format is not recognized");
@@ -101,14 +92,9 @@ public class EncryptionHelper {
 
     /**
      * {@code plain} encrypted for storage, keeping every entry of {@code stored}
-     * that no longer decrypts and that {@code plain} does not name.
-     *
-     * <p>A value that does not decrypt is left out when a record is read (see
-     * {@link #decryptValues}), so a record saved back after any change — a
-     * login stamp, another variable — would otherwise lose it for good. With a
-     * wrong or rotated key at start-up that deleted every user's variables on
-     * their next login, and putting the right key back brought nothing back. The
-     * unreadable ciphertext stays as it was until its name is set again.
+     * that no longer decrypts and that {@code plain} does not name, so a rotated
+     * key does not delete it on the next save: reading leaves such a value out
+     * (see {@link #decryptValues}).
      */
     public Map<String, String> encryptValuesKeepingUnreadable(Map<String, String> plain, Map<String, String> stored) {
         Map<String, String> out = new LinkedHashMap<>();
@@ -153,9 +139,8 @@ public class EncryptionHelper {
     /**
      * {@code stored} in the current scheme when it is an {@code enc:} value an
      * earlier scheme wrote and this key reads; anything else as it is. For a
-     * repository that hands ciphertexts through unchanged: without this a
-     * value written before AES-GCM would stay in the store for as long as
-     * its record is only ever saved back.
+     * repository that hands ciphertexts through unchanged, so such a value does
+     * not stay in the store for good.
      */
     public String reencryptEarlierScheme(String stored) {
         if (stored == null || !stored.startsWith(ENC) || stored.startsWith(ENC + V2) || !decrypts(stored)) {

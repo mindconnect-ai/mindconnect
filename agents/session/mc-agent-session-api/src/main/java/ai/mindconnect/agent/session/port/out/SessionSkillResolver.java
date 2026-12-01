@@ -8,10 +8,8 @@ import ai.mindconnect.agent.session.domain.Session;
 
 /**
  * Where a session's skills come from: a list in code, the files of the
- * project it works in, a user's own files, a store. Contributed; the
- * {@code SkillPlugin} binds every one to the session once per turn and hands
- * the loop the skills as a {@link SkillResolver} — the same port a bare loop
- * reads its skills from.
+ * project it works in, a user's own files, a store. Contributed; bound to the
+ * session, it is the same {@link SkillResolver} a bare loop reads its skills from.
  */
 @FunctionalInterface
 public interface SessionSkillResolver {

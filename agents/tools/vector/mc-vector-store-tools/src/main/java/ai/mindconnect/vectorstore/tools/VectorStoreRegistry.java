@@ -27,8 +27,6 @@ public interface VectorStoreRegistry {
         return name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9._-]", "-");
     }
 
-    // ── templates ──────────────────────────────────────────────────────────
-
     List<VectorStoreTemplate> templates();
 
     Optional<VectorStoreTemplate> template(String name);
@@ -43,8 +41,6 @@ public interface VectorStoreRegistry {
     VectorStoreTemplate saveTemplate(VectorStoreTemplate template);
 
     void deleteTemplate(String name);
-
-    // ── instances ──────────────────────────────────────────────────────────
 
     List<VectorStoreInstance> instances();
 
@@ -71,8 +67,6 @@ public interface VectorStoreRegistry {
     /** Removes the instance and its member list; the entities' chunks stay in the index. */
     void deleteInstance(String name);
 
-    // ── indexes ────────────────────────────────────────────────────────────
-
     /** The index definitions this namespace saved — the built-in ones are the host's, not here. */
     List<IndexDefinition> indexes();
 
@@ -82,8 +76,6 @@ public interface VectorStoreRegistry {
     void saveIndex(IndexDefinition index);
 
     void deleteIndex(String name);
-
-    // ── members ────────────────────────────────────────────────────────────
 
     /** The entities the store lists, in the order they were added. Empty for an unknown store. */
     List<EntityRef> members(String store);

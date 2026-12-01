@@ -266,8 +266,7 @@ public final class AgentLoopBuilder {
         // What this loop is made of is gathered here, not in the builder's fields: a second build()
         // makes its own built-in tools and model, and neither loop closes what the other holds.
         List<AutoCloseable> closing = new ArrayList<>(owned);
-        // The tools given one by one first, as in a session: a resolver over a registry is asked only for
-        // the names nobody gave by hand, and does not report those as missing.
+        // Tools given one by one win over resolvers, as in a session.
         List<ToolResolver> every = new ArrayList<>();
         every.add(ToolResolver.of(List.copyOf(tools)));
         every.addAll(toolResolvers);

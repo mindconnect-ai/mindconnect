@@ -7,14 +7,8 @@ import java.util.regex.Pattern;
  * One registered MCP server: what it is called, how it is reached, and under
  * which prefix its tools appear.
  *
- * <p>No namespace here: like every domain object, a registration belongs to
- * the namespace of the store that holds it. There is no owner either:
- * registering is an operator's job.
- *
- * <p>Credentials are part of the target — a value in {@code env} or
- * {@code headers}, stored as entered, or a mounted directory. A
- * {@code ${NAME}} placeholder is refused; the environment of this process is
- * never a source.
+ * <p>Credentials are values in the target's {@code env} or {@code headers};
+ * {@code ${NAME}} placeholders are refused.
  *
  * @param id              stable identifier
  * @param displayName     name for humans; falls back to the id when blank
@@ -27,11 +21,9 @@ import java.util.regex.Pattern;
  * @param updatedAt       last change; may be null for a seeded record
  */
 /*
- * Checked here rather than in the UI because every path to a registration
- * passes through this constructor — the form, a hand-dropped file, a seeded
- * one. A bad prefix does not cost this tool: the name reaches the model
- * provider inside a request carrying every other tool too, and the provider
- * answers 400 for all of them.
+ * Checked here because every path to a registration passes through this
+ * constructor. A bad prefix makes the model provider answer 400 for every
+ * tool of the request, not only this one.
  */
 public record McpServerRegistration(
         McpServerId id,

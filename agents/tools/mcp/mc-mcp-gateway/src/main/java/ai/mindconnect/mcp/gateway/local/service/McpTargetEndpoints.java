@@ -103,22 +103,10 @@ final class McpTargetEndpoints {
     }
 
     /**
-     * The values of an env or header map exactly as registered.
-     *
-     * <p>A value may carry a {@code ${NAME}} placeholder — the syntax stays
-     * storable, so registrations need no rewrite later — but nothing resolves it
-     * yet. A placeholder will resolve from the calling user's own variables and
-     * from nowhere else; until users have variables, it is refused here, before
-     * anything starts.
-     *
-     * <p>Never from the environment of this process. {@code /mcp-gateway} asks
-     * for a login, not an admin role, so a header reading
-     * {@code ${MC_POSTGRES_PASSWORD}} would hand any signed-in user the database
-     * password at a URL of their choosing.
-     *
-     * <p>Values only, never keys, and only these two maps: the image, the
-     * command and the URL are literal anyway. A registration is data, not a
-     * template language — the same line {@link #expandHome} draws.
+     * Values as registered; a {@code ${NAME}} placeholder is refused, never
+     * resolved from this process's environment: registering asks only for a
+     * login, and a header reading a server secret would hand it to any
+     * signed-in user.
      *
      * @throws McpGatewayException naming the field and the variable — never the
      *         value, which may carry a secret around the placeholder

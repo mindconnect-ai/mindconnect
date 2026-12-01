@@ -15,7 +15,6 @@ public record SkillId(String value) implements EntityId {
         return new SkillId(value);
     }
 
-    /** A fresh, unique id. */
     public static SkillId random() {
         return new SkillId(EntityId.randomValue());
     }

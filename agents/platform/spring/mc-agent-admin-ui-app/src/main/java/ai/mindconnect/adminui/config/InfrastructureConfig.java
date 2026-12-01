@@ -15,10 +15,8 @@ import java.util.concurrent.TimeUnit;
 public class InfrastructureConfig {
 
     /**
-     * Shared client for SSE-streamed LLM calls — read timeout is zero so a
-     * long-running chat completion isn't aborted mid-token. The web tools
-     * build their own client internally (with bounded timeouts) so they
-     * never use this one.
+     * Shared client for SSE-streamed LLM calls; read timeout is zero so a
+     * long-running chat completion isn't aborted mid-token.
      */
     @Bean
     OkHttpClient okHttpClient() {
@@ -38,11 +36,8 @@ public class InfrastructureConfig {
     }
 
     /**
-     * The secret key encrypts stored LLM credentials. It is required and has
-     * no default on purpose: a hard-coded fallback would mean credentials are
-     * "encrypted" with a publicly known key. Provide a strong, private value
-     * via {@code mindconnect.encryption.secret-key} (env var
-     * {@code MINDCONNECT_ENCRYPTION_SECRET_KEY}).
+     * The key stored LLM credentials are encrypted with. Required, with no default
+     * on purpose: a hard-coded fallback would be a publicly known key.
      */
     @Bean
     EncryptionHelper encryptionHelper(

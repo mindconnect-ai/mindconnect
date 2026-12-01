@@ -6,9 +6,7 @@ import ai.mindconnect.agent.session.view.TurnEventView;
 
 /**
  * One frame of a turn as a client reads it on the wire: a type, and of the
- * other fields those that type uses. It is filled from the view a client
- * shows of a turn ({@link TurnEventView}): what a client sees is that view
- * in the shape clients have always read.
+ * other fields those that type uses, filled from {@link TurnEventView}.
  *
  * <p>The field names are the contract with clients; a frame that needs
  * something new reuses a field before the record grows.

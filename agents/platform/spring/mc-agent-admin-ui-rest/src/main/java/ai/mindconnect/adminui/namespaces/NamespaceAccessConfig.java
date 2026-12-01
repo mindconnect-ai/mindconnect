@@ -13,18 +13,13 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Puts {@link NamespaceAccessInterceptor} in front of every request this app
- * handles — but only where there are namespaces to have roles in. A host that
- * embeds the Admin UI without the namespace starter keeps the behaviour it had
- * before roles existed: whoever is in, shapes.
+ * handles, but only where there are namespaces to have roles in; without them
+ * whoever is in, shapes.
  *
- * <p>The routes an extension's manifest opens to users come from the
- * {@link ExtensionService}, when there is one.
- *
- * <p>Whether there are namespaces is asked at the request, not as a condition
- * on this class. This configuration is found by component scanning, which runs
- * before the auto-configurations that define {@link NamespaceService} and
- * {@link ScopeSupplier}; a {@code @ConditionalOnBean} here saw neither, so the
- * guard was never installed and a plain member reached every admin route.
+ * <p>Whether there are namespaces is asked per request: this class is
+ * component-scanned before the auto-configurations that define
+ * {@link NamespaceService} and {@link ScopeSupplier}, so a
+ * {@code @ConditionalOnBean} could never match.
  */
 @Configuration(proxyBeanMethods = false)
 public class NamespaceAccessConfig implements WebMvcConfigurer {
@@ -48,7 +43,7 @@ public class NamespaceAccessConfig implements WebMvcConfigurer {
     /**
      * The guard, built on the first request that finds both beans — by then the
      * context is complete. Without them there is nothing to guard and every
-     * request passes, as it did before namespaces existed.
+     * request passes.
      */
     final class Deferred implements HandlerInterceptor {
 

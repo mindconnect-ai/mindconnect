@@ -5,16 +5,11 @@ import java.util.Locale;
 
 /**
  * What a registry entry installs. The wire name is the hyphenated lower-case
- * form ({@code llm-config}), because a registry's index is written by hand and
- * {@code LLM_CONFIG} in JSON reads like a leaked Java constant.
+ * form ({@code llm-config}), because a registry's index is written by hand.
  *
- * <p>{@link #SKILL} is a {@code SKILL.md} rather than a JSON file: front matter
- * with name, description and tools, then the instructions as Markdown.
- *
- * <p>{@link #PACKAGE} is the odd one out: it installs nothing itself. Its file
- * is a manifest of other entries — "an assistant, the two sub-agents it calls,
- * their workflow and the LLM alias they all point at" — and the import service
- * walks it.
+ * <p>{@link #SKILL} is a {@code SKILL.md} rather than a JSON file.
+ * {@link #PACKAGE} installs nothing itself: its file is a manifest of other
+ * entries.
  */
 public enum RegistryItemType {
 

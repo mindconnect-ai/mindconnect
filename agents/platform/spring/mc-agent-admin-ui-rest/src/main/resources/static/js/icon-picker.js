@@ -1,17 +1,9 @@
 /*
  * The icon picker on the agent form.
  *
- * The stored value is a Lucide name — the id of a symbol in the framework's
- * sprite, which is what `<use href="/sui/icons.svg#name">` needs. Typing that
- * name from memory is no way to choose among two thousand icons, so the plain
- * text field grows a button that opens a searchable grid; picking writes the
- * name back into the field, which is still the thing the form submits.
- *
- * Injected rather than rendered, like the theme switch: the field is part of
- * the server-rendered UiNode tree, and a picker is a browser affordance with
- * no request behind it. Keeping the input as the source of truth also means
- * the form works unchanged when this script never loads — you can still type
- * a name.
+ * The stored value is a Lucide sprite id; nobody chooses among two thousand
+ * icons from memory, so the text field grows a searchable grid. The input stays
+ * the source of truth, so the form works when this script never loads.
  *
  * The SPA replaces the form on every navigation, so the upgrade runs from a
  * MutationObserver and marks what it has already done.

@@ -47,32 +47,17 @@ import ai.mindconnect.plugin.Setting;
  * <p>One runtime serves many namespaces: {@link ManagementRuntime#runIn} says which one a call works
  * in; a call outside it works in the namespace {@code local}.
  *
- * <p>Beside the sessions every installation keeps the traces of its model calls, each session's todo
- * list and each user's memory, shows attached files and long tool results to the model, and migrates
- * its data to the version of the library the first time a namespace is used after the build
- * ({@code migrations.enabled} turns that off).
+ * <p>On the files under the data directory a later runtime over the same directory goes on where
+ * this one stopped, a turn that waits for an approval or an answer included. The files are one
+ * process's at a time.
  *
- * <p>On the files under the data directory a later runtime over the same directory — the next
- * process of a command-line tool, say — goes on where this one stopped: the sessions and their
- * messages are there, and so is a turn that waits for an approval or an answer, with the order of
- * its session's turns, to be answered and finished there. A turn that was running when the process
- * died is failed when the next one starts; one running when the runtime was closed is handed back
- * and run again from its start. A finished turn is kept in the queue for an hour and then
- * forgotten; its messages stay with the session. The files are one process's at a time.
+ * <p>The files around a session — instruction files, skills, settings, a project's and the user's
+ * agents — are read only where a method below switches them on: a server does not read the
+ * directories its users work in unless it was told to.
  *
- * <p>The files around a session — instruction files, skills, settings, a project's and the user's agents — are read only
- * where a method below switches them on: a server does not read the directories its users work in
- * unless it was told to.
- *
- * <p>Some methods of {@link SessionRuntimeBuilder} are not here, each for a reason. The tools of an
- * installation are the tool registry's, so that tool settings, permission rules and each user's own
- * tools apply to them: there is no
- * {@code toolResolver}, {@code builtInTools(BuiltInTools)} — the built-in tools are on unless
- * {@link #userHomes} — or {@code mcpServer}. Directories of skills and agents are
- * {@link #skillFiles} and {@link #userAgents} in place of {@code skillDirectory} and
- * {@code agentDirectory}; skills and agents from elsewhere come from a {@link #plugin} that
- * contributes a {@code SessionSkillResolver} or a {@code SessionAgentResolver}, not from
- * {@code skillResolver} or {@code agentResolver}.
+ * <p>Some {@link SessionRuntimeBuilder} methods are absent: tools come from the tool registry (no
+ * {@code toolResolver}, {@code builtInTools}, {@code mcpServer}); skill and agent directories are
+ * {@link #skillFiles}/{@link #userAgents}; other skills and agents come from a {@link #plugin}.
  */
 public final class ManagementRuntimeBuilder {
 
@@ -163,12 +148,8 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Where the user's files and the data live, laid out as {@code DirectorySessionRuntimeBuilder} lays
-     * out its home: the data in {@code data/}, the user's {@code AGENTS.md}, their skills in
-     * {@code skills/}, their {@code settings.json} and their agents in {@code agents/}, and the
-     * agents of each session's project — {@link #dataDirectory}, {@link #instructionFiles},
-     * {@link #skillFiles}, {@link #settingsFiles}, {@link #userAgents} and {@link #projectAgents} at
-     * once, for a program on one person's machine.
+     * The data and the files around a session, all below one home, for a program on one person's
+     * machine.
      */
     public ManagementRuntimeBuilder home(Path home) {
         return dataDirectory(home.resolve("data"))
@@ -252,12 +233,9 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Where the installation keeps its data in place of the files under the data directory: plugins
-     * that provide the stores of sessions, agents, skills, tool settings, traces, todo lists, user
-     * memories and the migration log — and of the users and the namespaces, which are otherwise kept
-     * on files beside them. Installed where the file stores would be, in the order added. Called
-     * without a plugin: everything in memory. The turns' task queue is then in memory too, unless a
-     * plugin provides another. The {@link #dataDirectory data directory} is required all the same.
+     * Plugins that provide the installation's stores in place of the files under the data directory,
+     * installed in the order added. Called without a plugin: everything in memory. The
+     * {@link #dataDirectory data directory} is required all the same.
      */
     public ManagementRuntimeBuilder store(Plugin... store) {
         if (part.stores == null) {
@@ -268,13 +246,9 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Leaves one of the installation's own plugins out — the users on files, say, or the task queue
-     * on files ({@code FileTaskQueuePlugin}) — for a program that installs that part itself, with
-     * {@link #plugin} where its order says, or into its {@link #registry} before. As
-     * {@link SessionRuntimeBuilder#without} for a default plugin of the sessions: a program started
-     * per command leaves out {@code SessionTitleGeneratorPlugin}, whose model call in the background
-     * the end of the process would cut off. A plugin of the kind left out that the program hands
-     * over with {@link #plugin} is installed all the same, at either level.
+     * Leaves one of the installation's own plugins, or a default plugin of the sessions, out — for a
+     * program that installs that part itself. A plugin of the kind left out that the program hands
+     * over with {@link #plugin} is installed all the same.
      */
     public ManagementRuntimeBuilder without(Class<? extends Plugin> plugin) {
         part.left.add(plugin);

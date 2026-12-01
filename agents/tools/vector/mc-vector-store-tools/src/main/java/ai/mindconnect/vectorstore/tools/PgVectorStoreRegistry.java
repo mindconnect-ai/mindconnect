@@ -109,8 +109,6 @@ public final class PgVectorStoreRegistry implements VectorStoreRegistry {
         return copied;
     }
 
-    // ── templates ──────────────────────────────────────────────────────────
-
     @Override
     public List<VectorStoreTemplate> templates() {
         return templates.find("WHERE namespace = ? ORDER BY id", scope.namespace().value());
@@ -134,8 +132,6 @@ public final class PgVectorStoreRegistry implements VectorStoreRegistry {
     public void deleteTemplate(String name) {
         templates.deleteById(scope.namespace().value(), VectorStoreRegistry.key(name));
     }
-
-    // ── instances ──────────────────────────────────────────────────────────
 
     @Override
     public List<VectorStoreInstance> instances() {
@@ -179,8 +175,6 @@ public final class PgVectorStoreRegistry implements VectorStoreRegistry {
                 scope.namespace().value(), VectorStoreRegistry.key(name));
     }
 
-    // ── indexes ────────────────────────────────────────────────────────────
-
     @Override
     public List<IndexDefinition> indexes() {
         return indexes.find("WHERE namespace = ? ORDER BY id", scope.namespace().value());
@@ -200,8 +194,6 @@ public final class PgVectorStoreRegistry implements VectorStoreRegistry {
     public void deleteIndex(String name) {
         indexes.deleteById(scope.namespace().value(), name);
     }
-
-    // ── members ────────────────────────────────────────────────────────────
 
     @Override
     public List<EntityRef> members(String store) {

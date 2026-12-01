@@ -31,27 +31,20 @@ import java.util.function.Function;
 /**
  * Reads a registry as what it is: raw files in a GitHub repository.
  *
- * <p>{@code https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}} —
- * no API, no rate limit worth worrying about for a public repository, and
- * nothing to run on the registry's side. A private repository is the same URL
- * with a token, which the source names by environment variable so that the
- * store holding the source can never hold the secret.
+ * <p>Raw URLs need no API and nothing on the registry's side. A private
+ * repository's token is named by environment variable, so the store holding
+ * the source can never hold the secret.
  *
- * <p>Answers are cached for a TTL, because a screen that lists a registry and
- * then shows one of its entries would otherwise fetch the index twice for one
- * pair of clicks. The cache is dropped by {@link #refresh}, which is what the
- * screen's refresh button calls — a registry changes when its owner pushes,
- * and nothing here can know when that was.
+ * <p>Answers are cached for a TTL, so a list followed by an entry does not
+ * fetch the index twice; {@link #refresh} drops the cache.
  */
 public class GitHubRegistryClient implements RegistryClient {
 
     private static final Logger log = LoggerFactory.getLogger(GitHubRegistryClient.class);
 
     /**
-     * Cap on a single fetched file. A registry entry is a JSON document
-     * somebody wrote by hand; anything past this is not one, and reading it
-     * into memory because a URL pointed at it is how a browse turns into an
-     * outage.
+     * Cap on a single fetched file: a hand-written registry entry never comes
+     * near it, and reading more into memory could take the process down.
      */
     private static final int MAX_BYTES = 4 * 1024 * 1024;
 

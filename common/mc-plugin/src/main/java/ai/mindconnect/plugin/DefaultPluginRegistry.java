@@ -99,8 +99,6 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         required.add(type);
     }
 
-    // ── services ────────────────────────────────────────────────────────────
-
     @Override
     public <T> void provide(Class<T> type, Supplier<? extends T> factory) {
         String by = installing != null ? installing : "the host";
@@ -145,8 +143,6 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     public <T> Supplier<T> supplier(Class<T> type) {
         return () -> get(type);
     }
-
-    // ── settings ────────────────────────────────────────────────────────────
 
     @Override
     public <T> T setting(Setting<T> setting) {
@@ -247,8 +243,6 @@ public final class DefaultPluginRegistry implements PluginRegistry {
                 .filter(key -> !known.contains(key)).sorted().toList();
     }
 
-    // ── contributions ───────────────────────────────────────────────────────
-
     @Override
     public <T> void contribute(Class<T> type, T contribution, int order) {
         insert(contributions.computeIfAbsent(type, key -> new CopyOnWriteArrayList<>()), contribution, order);
@@ -272,8 +266,6 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             entries.add(at, new Entry<>(value, order));
         }
     }
-
-    // ── hooks ───────────────────────────────────────────────────────────────
 
     @Override
     public <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook, int order) {
@@ -352,8 +344,6 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         }
         return result;
     }
-
-    // ── lifecycle ───────────────────────────────────────────────────────────
 
     @Override
     public synchronized void start() {

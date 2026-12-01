@@ -14,10 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The task manager behind the header's task badge. The dialog opens and
- * closes as patches on the body-level dialog host, like About; while it is
- * open the user stream every page carries ({@code UserStream}) keeps it
- * current, so there is no refresh button and nothing to poll.
+ * The task manager behind the header's task badge. While it is open the user
+ * stream keeps it current, so there is no refresh button and nothing to poll.
  */
 @RestController
 @RequestMapping(TaskMonitorComponent.OPEN_URL)
@@ -31,7 +29,6 @@ public class TaskMonitorUiController {
         this.scope = scope;
     }
 
-    /** Opens the dialog with the board as it is right now. */
     @GetMapping
     public UiPatch open(@AuthenticationPrincipal OidcUser user) {
         UiDialog dialog = UiDialog.of("Task queue", null,
@@ -48,9 +45,8 @@ public class TaskMonitorUiController {
     }
 
     /**
-     * Cancels one task — the caller's own only. The board itself is not
-     * re-sent here: the cancel is a queue transition, and the stream delivers
-     * the resulting snapshot to every tab, this one included.
+     * The caller's own tasks only. The board is not re-sent here: the stream
+     * delivers the resulting snapshot to every tab, this one included.
      */
     @PostMapping("/{taskId}/cancel")
     public UiPatch cancel(@PathVariable String taskId, @AuthenticationPrincipal OidcUser user) {

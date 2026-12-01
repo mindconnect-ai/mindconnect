@@ -53,9 +53,8 @@ final class TurnTaskMapper {
     static final String STATUS = "turnStatus";
     private static final String OUTCOME = "outcome";
     /**
-     * State of a failed turn task: the {@link TurnFailure.Kind} of its failure, by name. Its message is
-     * the task's failure; a task failed before the kind was kept has none and reads as
-     * {@link TurnFailure.Kind#OTHER}.
+     * State of a failed turn task: the {@link TurnFailure.Kind} of its failure, by name; without it
+     * the failure reads as {@link TurnFailure.Kind#OTHER}. Its message is the task's failure.
      */
     private static final String FAILURE_KIND = "failureKind";
 
@@ -71,8 +70,6 @@ final class TurnTaskMapper {
         this.scope = scope;
         this.order = order;
     }
-
-    // ── a turn as a task ────────────────────────────────────────────────────
 
     /**
      * Puts the task that runs this turn on the queue, as whoever is current now.
@@ -182,7 +179,7 @@ final class TurnTaskMapper {
 
     /**
      * Whether a turn the queue has forgotten never ran: it stands behind the turn that began last.
-     * Without a turn that began — a line kept before that was noted — it is taken to have run.
+     * In a line that notes no turn that began, it is taken to have run.
      */
     private static boolean neverRan(TurnId forgotten, Optional<TurnId> lastBegun) {
         return lastBegun.filter(begun -> !begun.equals(forgotten)).isPresent();
@@ -229,8 +226,6 @@ final class TurnTaskMapper {
         }
         return turns;
     }
-
-    // ── a task as a turn ────────────────────────────────────────────────────
 
     /** The turn as its task stands right now; empty when no turn task has this id. */
     Optional<Turn> turn(TurnId turnId) {
@@ -372,9 +367,7 @@ final class TurnTaskMapper {
         };
     }
 
-    // ── values as data ──────────────────────────────────────────────────────
-
-    /** The status as stored; a turn stored before the status was renamed reads its old name as waiting. */
+    /** A stored {@code WAITING_FOR_TOOLS} reads as waiting. */
     private static TurnOutcome.Status outcomeStatus(String stored) {
         return "WAITING_FOR_TOOLS".equals(stored) ? TurnOutcome.Status.WAITING : TurnOutcome.Status.valueOf(stored);
     }
@@ -387,10 +380,7 @@ final class TurnTaskMapper {
                 ((Number) json.get("rounds")).intValue(), Set.of(), List.of(), answerFromJson(json));
     }
 
-    /**
-     * The stored answer message; a turn stored before the outcome kept the whole
-     * message has only its text, which reads back as an assistant message without id.
-     */
+    /** A record with only a {@code text} reads back as an assistant message without id. */
     @SuppressWarnings("unchecked")
     private static Optional<TurnMessage> answerFromJson(Map<String, Object> json) {
         if (json.get("answer") instanceof Map<?, ?> answer) {

@@ -17,8 +17,7 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
  * call, in the {@link LlmPrompt} the round puts together: the implementation
  * holds none of its own, so a capability that adds a tool or a line of
  * instructions does it in one place, and the model is named once, on the
- * agent. The session puts its hooks around this port as a wrapper of its
- * own; the loop never sees them.
+ * agent.
  */
 public interface ModelGateway {
 

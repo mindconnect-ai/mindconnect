@@ -6,11 +6,7 @@ import ai.mindconnect.agent.registry.domain.RegistrySource;
 
 /**
  * Reads a registry repository: its index, its files and its package manifests.
- *
- * <p>The port says nothing about GitHub. The default adapter fetches raw
- * files over HTTPS, a test hands back strings from a map, and an installation
- * that keeps its registry on a mounted volume can read from disk — the import
- * service never learns the difference.
+ * The port says nothing about GitHub, so a registry may live anywhere.
  */
 public interface RegistryClient {
 
@@ -35,9 +31,7 @@ public interface RegistryClient {
     /**
      * The package manifest at {@code path}.
      *
-     * <p>Parsing lives here rather than in the import service for the same
-     * reason the index does: the -api module knows the shape of a manifest,
-     * not the library that reads JSON.
+     * <p>Parsed here so the -api module needs no JSON library.
      *
      * @throws ai.mindconnect.agent.registry.domain.RegistryException when the
      *         file cannot be read or does not parse
@@ -46,9 +40,8 @@ public interface RegistryClient {
 
     /**
      * Forgets whatever is cached for this source, so the next read goes to the
-     * repository. What the "refresh" button on a registry screen calls: a
-     * registry moves when its owner pushes, not on a schedule this
-     * installation knows.
+     * repository: a registry moves when its owner pushes, not on a schedule
+     * this installation knows.
      */
     default void refresh(RegistrySource source) {
         // Adapters without a cache have nothing to forget.

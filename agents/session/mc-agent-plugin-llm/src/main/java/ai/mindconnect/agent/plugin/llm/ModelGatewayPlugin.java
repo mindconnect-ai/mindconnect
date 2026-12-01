@@ -13,11 +13,8 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * The loop's model port over the LLM gateway's chat in the registry: every provider the gateway speaks
- * to, behind the one model port. Every provider call goes to the trace listener where one is installed,
- * a file a message refers to is read by the {@link MediaReader} where one is installed, and a model an
- * agent names is resolved to its stored configuration — what it reads, how much it holds — where the
- * registry keeps configurations; without them the gateway knows the model by its name alone.
+ * The loop's model port over the LLM gateway's chat, so every provider the gateway speaks to sits behind
+ * the one model port. Without stored configurations the gateway knows a model by its name alone.
  */
 public final class ModelGatewayPlugin implements Plugin {
 

@@ -14,12 +14,9 @@ import ai.mindconnect.agent.responses.wire.CreateResponseRequest;
  * Finds the session a request belongs to, and makes it run what the request
  * asked for.
  *
- * <p>A conversation in the Responses API is a session here — the same thing
- * under two names: the durable thread a series of responses hangs off. So a
- * client that sends {@code conversation} is naming a session directly, and
- * one that sends {@code previous_response_id} is naming it indirectly, by
- * pointing at something that happened in it. Sending neither means starting
- * a new one.
+ * <p>A conversation in the Responses API is a session here: {@code conversation}
+ * names it directly, {@code previous_response_id} by something that happened
+ * in it, and neither starts a new one.
  */
 public final class SessionBinder {
 

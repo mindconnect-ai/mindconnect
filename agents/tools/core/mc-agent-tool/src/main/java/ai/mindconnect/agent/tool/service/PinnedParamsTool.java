@@ -17,7 +17,6 @@ import java.util.Map;
  */
 public final class PinnedParamsTool implements Tool {
 
-    /** {@link ToolBinding#FIXED_PARAMETERS}. */
     public static final String OVERRIDE_KEY = ToolBinding.FIXED_PARAMETERS;
 
     private final Tool delegate;

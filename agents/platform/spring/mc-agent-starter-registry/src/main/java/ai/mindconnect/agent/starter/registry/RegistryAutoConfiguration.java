@@ -27,35 +27,16 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Wires the registry into a host application: the store of configured
- * registries, the GitHub client, the installers for the entities this module
- * can see, and the service over them.
+ * Installs the registry plugins ({@link RegistryPlugin} and the store, seed and
+ * client plugins beside it) and lifts the service, the sources and the client
+ * into the context.
  *
- * <p>Off by nothing and on by default — reading a registry happens only when
- * somebody opens the screen, and an installation with no sources configured
- * reads nothing at all. {@code mindconnect.registry.enabled=false} takes the
- * whole thing away for an installation that wants no outbound calls even as a
- * possibility.
- *
- * <p>The registries an application ships with are files under
- * {@code initial-data/registries/} on its classpath, installed on start when
- * not configured yet — see {@link InitialRegistrySources}.
- * {@code mindconnect.registry.default-source} seeds one more on first start
- * ({@code owner/repo[@ref][:index-path]}) — how a deployment points a fresh
- * installation at its own catalogue without shipping a file.
- *
- * <p>Where the configured registries live follows
- * {@code mindconnect.persistence}: files under
- * {@code <mindconnect.data.base-dir>/<namespace>/system/registries/} by
- * default, rows of {@code mc_registry_source} on {@code postgres} — routed per
- * namespace, and without the file store's partition lock. A namespace's first
- * use on Postgres imports what its files held, once.
- *
- * <p>All of it is plugins of the runtime ({@link RegistryPlugin} and the store,
- * seed and client plugins beside it); this starter installs them and lifts the
- * service, the sources and the client into the context. The installers for
- * skills, LLM configurations and agents are the plugin's; an installer bean of
- * the application (the workflow installer) is added to them.
+ * <p>On by default: nothing is read until somebody opens the screen.
+ * {@code mindconnect.registry.enabled=false} takes it away for an installation
+ * that wants no outbound calls even as a possibility.
+ * {@code mindconnect.registry.default-source} ({@code owner/repo[@ref][:index-path]})
+ * seeds one source on first start, so a deployment can point a fresh installation
+ * at its own catalogue without shipping a file.
  */
 @AutoConfiguration(afterName = {
         "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",

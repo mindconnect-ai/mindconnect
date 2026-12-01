@@ -11,8 +11,8 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 /**
  * The stored form of credentials, as connection files and database documents
  * hold it: each names its kind in {@code @type} — {@code oauth2}, {@code apikey}
- * or {@code form} — so it is read back as what it was. The records know no JSON
- * library; this module says what their annotations used to.
+ * or {@code form} — so it is read back as what it was. Kept here so the records
+ * know no JSON library.
  */
 public class CredentialsJsonModule extends SimpleModule {
 

@@ -109,8 +109,6 @@ public final class ResponseAssembler {
         emit(new ResponseEvent.InProgress(responseId, ++seq));
     }
 
-    // ── what the turn reports ───────────────────────────────────────────────
-
     /** The tools through which an agent hands a task to another one. */
     private static final Set<String> DELEGATION_TOOLS = Set.of("run_agent", "run_agents");
 
@@ -168,16 +166,14 @@ public final class ResponseAssembler {
                             Boolean.TRUE.equals(message.metadata().get("failed")));
                 }
             }
-            // The answer as it stands in the session: what was streamed, or what a reviewer made of it.
             case ASSISTANT -> onAnswer(message.text());
             default -> { }
         }
     }
 
     /**
-     * The whole of an answer. It replaces what was streamed of it — a
-     * reviewer may have revised it — and a model that does not stream is
-     * heard here for the first time.
+     * The whole of an answer as it stands in the session. It replaces what was
+     * streamed of it, and a model that does not stream is heard here for the first time.
      */
     private void onAnswer(String text) {
         if (text == null || text.isEmpty() || text.contentEquals(textBuffer)) return;
@@ -239,8 +235,6 @@ public final class ResponseAssembler {
         emit(new ResponseEvent.Cancelled(responseId, ++seq));
     }
 
-    // ── Protocol views ──────────────────────────────────────────────────────
-
     /** Backend-specific extras for the extension slot ({@code mc.*} keys), e.g. the turn id. */
     public synchronized void addMetadata(String key, Object value) {
         metadata.put(key, value);
@@ -288,8 +282,6 @@ public final class ResponseAssembler {
             throw e;
         }
     }
-
-    // ── internals ───────────────────────────────────────────────────────────
 
     private void onThinking(String text) {
         if (pendingReasoningItemId == null) {

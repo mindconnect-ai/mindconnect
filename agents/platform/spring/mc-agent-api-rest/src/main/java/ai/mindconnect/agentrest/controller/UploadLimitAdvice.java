@@ -16,14 +16,10 @@ import java.util.Map;
  * What an upload above the multipart limits gets instead of a bare 413.
  * Spring throws {@link MaxUploadSizeExceededException} while it parses the
  * request, before any controller is chosen, so only a global advice can
- * answer it; this one keeps the 413 and adds a body that says what the
- * limits are — {@code spring.servlet.multipart.max-file-size} and
- * {@code max-request-size}, {@code MC_UPLOAD_MAX_FILE_SIZE} and
- * {@code MC_UPLOAD_MAX_REQUEST_SIZE} in the apps.
+ * answer it; this one keeps the 413 and adds a body that names the limits
+ * ({@code spring.servlet.multipart.max-file-size} and {@code max-request-size}).
  *
- * <p>Lowest precedence: a UI module on the same classpath (the chat UI)
- * registers an advice of its own that turns the same exception into a
- * toast for the UI routes and delegates here for the API ones.
+ * <p>Lowest precedence, so a UI module's own advice is asked first.
  */
 @RestControllerAdvice
 @Order(Ordered.LOWEST_PRECEDENCE)

@@ -12,26 +12,9 @@ import java.util.List;
 /**
  * The gateways built over one or more model bundles, as one piece: chat, embedding
  * and transcription routed by config name, the config and price services, and the
- * model bundles, which it closes when it is closed. It is what a program without
- * plugins holds, at the level of the agent loop; from the session level on, the LLM
- * plugin builds and owns the gateways instead. {@code LlmGatewayBuilder} of
- * {@code mc-llm-builder} puts it together with defaults for what the program
- * leaves out:
- *
- * <pre>{@code
- * LlmConfig config = LlmConfig.builder()
- *         .provider(StandardLlmModelProvider.OPENAI)
- *         .model("gpt-6-luna")
- *         .apiKey(System.getenv("OPENAI_API_KEY"))
- *         .build();
- * try (LlmGatewayBundle llm = new LlmGatewayBuilder().config(config).build()) {
- *     llm.chatGateway().chatStreaming(request, handler);
- * }
- * }</pre>
- *
- * <p>Closing the bundle closes the model bundles it was given, last given
- * first: their HTTP client, typically, whose threads would otherwise keep a
- * finished program alive.
+ * model bundles, which it closes when it is closed, so their HTTP client's threads do
+ * not keep a finished program alive. It is what a program without plugins holds;
+ * {@code LlmGatewayBuilder} puts it together.
  */
 public final class LlmGatewayBundle implements AutoCloseable {
 

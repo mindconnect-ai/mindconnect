@@ -9,7 +9,7 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
  * The stored form of a message's content, as the file store, Postgres and the
  * REST API hold it: each part names its kind in {@code kind} — {@code text},
  * {@code image} or {@code file} — so it is read back as what it was. The
- * records know no JSON library; this module says what their annotations used to.
+ * records know no JSON library; this module adds the type information.
  */
 public class ConversationJsonModule extends SimpleModule {
 

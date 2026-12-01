@@ -18,23 +18,12 @@ import java.util.OptionalLong;
 import static ai.mindconnect.chatui.ui.SessionUiCommons.codeBlock;
 
 /**
- * One LLM-call roundtrip: a line naming the ids it belongs to, then a
- * three-tab card, in the order the call happened:
- * <ul>
- *   <li><b>Request</b> — the verbatim provider request via the
- *       json-viewer.</li>
- *   <li><b>Response</b> — prose first, then per-tool-call args
- *       (json-viewer) followed by the matching persisted tool-result
- *       block (collapsible). Errors short-circuit to a code-fenced
- *       error body.</li>
- *   <li><b>Raw SSE</b> — the captured event stream as a markdown code
- *       block.</li>
- * </ul>
+ * One LLM-call roundtrip as Request / Response / Raw SSE tabs, each tool call
+ * shown together with its own persisted result.
  */
 public final class RoundtripCardComponent implements UiComponent {
 
-    /** Soft cap for inline tool-result rendering — anything larger gets trimmed
-     *  with a "[trimmed N chars]" marker. */
+    /** Keeps the dialog scrollable; a longer result is trimmed with a marker. */
     private static final int TOOL_RESULT_MAX_CHARS = 5_000;
 
     private final LlmCallTrace trace;
@@ -88,11 +77,7 @@ public final class RoundtripCardComponent implements UiComponent {
                 .section(id() + "-body", null, tabs);
     }
 
-    /**
-     * The ids that place the call — turn, parent turn, session, trace —
-     * in full, for matching against log lines and files on disk. The
-     * dialog title has the summary; this has what the summary leaves out.
-     */
+    /** The ids that place the call, in full, for matching against log lines and files on disk. */
     String contextLine() {
         var ctx = trace.context();
         var sb = new StringBuilder();
@@ -107,11 +92,7 @@ public final class RoundtripCardComponent implements UiComponent {
         return sb.toString().replaceAll(" · $", "");
     }
 
-    /**
-     * Indexes a session's tool results by the call they answer
-     * ({@code callId} in their metadata) so the response tab can show each tool call together with its own
-     * result block.
-     */
+    /** A session's tool results by the {@code callId} in their metadata. */
     public static Map<String, ManagedMessage> indexToolResults(List<ManagedMessage> history) {
         Map<String, ManagedMessage> out = new HashMap<>();
         if (history == null) return out;
@@ -124,12 +105,6 @@ public final class RoundtripCardComponent implements UiComponent {
         return out;
     }
 
-    /**
-     * Builds the Response tab: prose first (if any), then one folded
-     * json-viewer per tool call followed by the persisted tool-result
-     * block (with execution duration). Errors short-circuit to a
-     * markdown body.
-     */
     private UiNode buildResponseTab() {
         if (trace.errorBody() != null) {
             return UiMarkdown.of(id() + "-res-err",
@@ -174,15 +149,7 @@ public final class RoundtripCardComponent implements UiComponent {
         return stack;
     }
 
-    /**
-     * Appends a tool-result block as a collapsible section: summary
-     * "Tool result · {ms}ms[ · N chars total]" with the body holding
-     * the actual result content. Routes JSON-shaped results through
-     * the json-viewer, everything else through a markdown code-fence.
-     * Long results are trimmed to {@link #TOOL_RESULT_MAX_CHARS} with
-     * a marker so the dialog stays scrollable. Collapsed by default —
-     * operators scanning a call don't need every result body open at once.
-     */
+    /** Collapsed: someone scanning a call does not need every result body open at once. */
     private void appendToolResult(UiSection stack, String tcId, ManagedMessage resultMsg) {
         if (resultMsg == null) {
             stack.section(tcId + "-result-missing", null,
@@ -203,7 +170,6 @@ public final class RoundtripCardComponent implements UiComponent {
                 + (durationMs.isPresent() ? " · " + durationMs.getAsLong() + "ms" : "")
                 + (trimmed ? " · " + originalLength + " chars total" : "");
 
-        // Heuristic: looks-like-JSON → folded viewer, else plain text fence.
         String stripped = resultText.stripLeading();
         String firstChar = stripped.isEmpty() ? "" : stripped.substring(0, 1);
         UiNode body;

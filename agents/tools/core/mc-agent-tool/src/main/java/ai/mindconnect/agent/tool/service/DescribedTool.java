@@ -12,15 +12,10 @@ import ai.mindconnect.agent.tool.domain.ToolSettings;
 /**
  * A tool wearing the description an operator gave it.
  *
- * <p>Sits in the same chain as {@link AliasTool} and the parameter guards,
- * and does the same kind of thing: leave the tool's work alone, change what
- * the model is told about it. {@link #execute} is untouched — an override
- * that changed behaviour would be a different tool, not a better label.
- *
- * <p>Parameter descriptions are replaced inside the schema, one property at
- * a time. Types, {@code required} and enums stay exactly as the source
- * reported them: a caller who edits those builds calls the server rejects,
- * and the failure surfaces at run time rather than at the form.
+ * <p>{@link #execute} is untouched: an override that changed behaviour would be
+ * a different tool, not a better label. Parameter descriptions are replaced
+ * one property at a time; types, {@code required} and enums stay as the source
+ * reported them, because edited ones build calls the server rejects.
  */
 public final class DescribedTool implements Tool {
 

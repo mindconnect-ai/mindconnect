@@ -28,8 +28,6 @@ final class LlmConfigForm {
     }
 
     /**
-     * The config the form describes.
-     *
      * @param existing the config being edited; {@code null} for a new one
      * @param raw      the submitted form; a field it does not carry keeps the stored value
      */
@@ -63,11 +61,9 @@ final class LlmConfigForm {
     }
 
     /**
-     * The key to store: the form's, or the stored one when the form sent the
-     * mask — never the bullets themselves. LM Studio's form has no key field,
-     * and a hidden one still submits: for a config being edited the form's
-     * key is ignored there, so a config just switched to LM Studio does not
-     * carry its old provider's secret to a local server.
+     * The stored key when the form sent the mask. For LM Studio the form's key
+     * is ignored, so a config just switched to it does not carry its old
+     * provider's secret to a local server.
      */
     static String apiKey(LlmConfig existing, LlmModelProvider provider, String formKey) {
         if (existing == null) {
@@ -87,7 +83,6 @@ final class LlmConfigForm {
         }
         return LlmModelProvider.of(raw);
     }
-    /** The form's provider select, tolerant of missing/unknown values. */
     static LlmModelProvider providerFrom(FormBody body) {
         String raw = body.str("provider");
         if (raw == null || raw.isBlank()) return null;
@@ -97,7 +92,6 @@ final class LlmConfigForm {
             return null;
         }
     }
-    /** The form's type select, tolerant of missing/unknown values. */
     static LlmConfigType typeFrom(FormBody body, LlmConfigType fallback) {
         String raw = body.str("type");
         if (raw == null || raw.isBlank()) return fallback;
@@ -107,11 +101,7 @@ final class LlmConfigForm {
             return fallback;
         }
     }
-    /**
-     * Builds a {@link RetryConfig} from the flat {@code retry*} form fields.
-     * When the "Retry on rate limit" toggle is off, returns {@code null} —
-     * which means <em>no retry</em> (the gateway fails fast on 429/529).
-     */
+    /** {@code null} when the "Retry on rate limit" toggle is off, which means no retry. */
     static RetryConfig retryFrom(FormBody body) {
         if (!body.bool("retryEnabled", false)) return null;
         return new RetryConfig(
@@ -121,14 +111,9 @@ final class LlmConfigForm {
                 body.longNum("retryMaxBackoffMillis", RetryConfig.DEFAULT_MAX_BACKOFF_MILLIS));
     }
     /**
-     * Merges the {@code thinking} / {@code effort} form fields into the existing
-     * additionalParams, preserving any other provider keys. A blank/absent
-     * value removes the key (so "(default)" in the form means "omit it"). Only
-     * touches a key when its field is present in the submitted form. Keys are
-     * driven by the provider's {@link ai.mindconnect.llm.management.domain.AdditionalParamSpec}
-     * catalog; specs of OTHER providers are dropped so switching the provider
-     * never leaves stale parameters behind. Manually-added keys unknown to any
-     * catalog pass through untouched.
+     * A blank value removes the key ("(default)" means "omit it"). Specs of other
+     * providers are dropped so switching the provider leaves no stale parameters;
+     * keys unknown to any catalog pass through untouched.
      */
     static Map<String, Object> additionalParamsFrom(FormBody body, Map<String, Object> existing,
                                                             LlmModelProvider provider) {
@@ -155,25 +140,18 @@ final class LlmConfigForm {
         if (v.isBlank()) params.remove(key);
         else params.put(key, v);
     }
-    /**
-     * The capability multiselect as a set — unknown values (a stale form, a
-     * renamed constant) are dropped rather than failing the save.
-     */
+    /** Unknown values (a stale form) are dropped rather than failing the save. */
     static java.util.Set<LlmCapability> capabilitiesFrom(FormBody body) {
         java.util.Set<LlmCapability> capabilities = java.util.EnumSet.noneOf(LlmCapability.class);
         for (String raw : body.strList("capabilities")) {
             try {
                 capabilities.add(LlmCapability.valueOf(raw.trim()));
             } catch (IllegalArgumentException ignored) {
-                // not a capability we know — leave it out
             }
         }
         return capabilities;
     }
-    /**
-     * Builds a {@link RateLimitConfig} from the {@code maxConcurrentRequests}
-     * form field. A blank/absent/≤0 value means no throttling → {@code null}.
-     */
+    /** A blank or non-positive value means no throttling: {@code null}. */
     static RateLimitConfig rateLimitFrom(FormBody body) {
         Integer max = body.numOrNull("maxConcurrentRequests");
         if (max == null || max < 1) return null;

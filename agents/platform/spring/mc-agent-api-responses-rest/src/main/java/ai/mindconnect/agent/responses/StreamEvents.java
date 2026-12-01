@@ -15,35 +15,20 @@ import java.util.function.Supplier;
 /**
  * Protocol events as the frames an OpenAI client's stream parser expects.
  *
- * <p>The two models line up almost exactly, which is no coincidence — the
- * protocol's events were derived from these. What differs is spelling, and
- * three structural rules that a client's state machine relies on.
+ * <p>Beyond spelling, three rules a client's state machine relies on:
  *
- * <p><b>Lifecycle frames repeat the whole response.</b> The protocol sends a
- * status change and expects the reader to already hold the object; OpenAI
- * sends the object every time. Hence the supplier: the frame asks for the
- * current response as it is written, not before.
+ * <p><b>Lifecycle frames repeat the whole response,</b> so the frame asks a
+ * supplier for the current response as it is written.
  *
- * <p><b>{@code output_index} is a position, not a constant.</b> A client
- * resolves a delta by looking up {@code response.output[output_index]} and
- * asserting it is the kind of item the delta belongs to. Sending 0 for
- * everything breaks the moment a response starts with anything other than
- * the assistant message — a tool call, say, which is the normal case for an
- * agent. Items are therefore numbered in the order they are added, and
- * deltas cite the index of the item they belong to.
+ * <p><b>{@code output_index} is a position, not a constant:</b> a client looks
+ * up {@code response.output[output_index]} and asserts its kind, and an
+ * agent's response usually starts with a tool call.
  *
- * <p><b>Text arrives inside a content part, and the part is announced and
- * closed.</b> One protocol event can therefore be several frames: an item
- * that opens sends {@code output_item.added} and {@code content_part.added},
- * one that closes sends {@code output_text.done}, {@code content_part.done}
- * and {@code output_item.done}. Without those markers a reader cannot tell
- * that the delta stream and the text in the finished item are the same
- * content — and one that assumes they are not renders the answer twice.
+ * <p><b>Text arrives inside a content part that is announced and closed;</b>
+ * without those markers a reader may render the answer twice.
  *
- * <p>Because a protocol event maps to zero, one or several frames, the
- * {@code sequence_number} on the wire is minted here rather than copied from
- * the protocol: a client checks it for gaps, and the protocol's own numbering
- * counts events this layer never sends.
+ * <p>A protocol event maps to zero, one or several frames, so the
+ * {@code sequence_number} is minted here: a client checks it for gaps.
  *
  * <p>One instance belongs to one response; it carries that response's item
  * numbering and its frame counter.

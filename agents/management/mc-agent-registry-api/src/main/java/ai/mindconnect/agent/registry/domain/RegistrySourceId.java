@@ -3,8 +3,7 @@ package ai.mindconnect.agent.registry.domain;
 import ai.mindconnect.agent.EntityId;
 
 /**
- * Which registry — the same shape as every other id: a value and nothing
- * else. The namespace sits with the store that holds the source.
+ * Which registry, unique within its namespace.
  */
 public record RegistrySourceId(String value) implements EntityId {
 

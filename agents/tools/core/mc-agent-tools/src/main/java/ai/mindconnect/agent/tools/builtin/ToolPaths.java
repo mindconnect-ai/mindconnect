@@ -5,20 +5,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Shared helpers for path-handling tools ({@code file_read}, {@code file_write},
- * {@code file_list}, {@code glob}) — accept the kinds of slightly-off arguments
- * that LLMs love to produce and turn them into something usable, or fail with
- * a message the LLM can self-correct from.
- *
- * <p>Two concerns live here:
- * <ol>
- *   <li><b>Path normalisation</b> — expand {@code ~} / {@code $HOME}, and
- *       relativise absolute paths that point inside {@code baseDir}.</li>
- *   <li><b>Argument resolution</b> — read the canonical key first, but fall
- *       back to common misspellings ({@code filename}, {@code file_path},
- *       {@code file}) before declaring the argument missing. The fallback is
- *       reported back so the LLM sees the corrected name.</li>
- * </ol>
+ * Accepts the slightly-off path arguments models produce (misspelt keys,
+ * {@code ~}, absolute paths) and turns them into something usable, or fails
+ * with a message the model can correct itself from.
  */
 public final class ToolPaths {
 
@@ -32,11 +21,7 @@ public final class ToolPaths {
 
     private ToolPaths() {}
 
-    /**
-     * Picks the first matching key from {@code aliases} present in
-     * {@code arguments} with a non-blank string value. Returns {@code null}
-     * if none of the aliases match.
-     */
+    /** The value of the first of {@code aliases} with a non-empty value, or {@code null}. */
     public static String firstString(Map<String, Object> arguments, List<String> aliases) {
         for (String key : aliases) {
             Object v = arguments.get(key);
@@ -49,15 +34,9 @@ public final class ToolPaths {
     }
 
     /**
-     * Normalises an LLM-provided path string for use against {@code baseDir}:
-     * <ul>
-     *   <li>{@code ~} and {@code ~/...} expand to {@code System.getProperty("user.home")}</li>
-     *   <li>{@code $HOME} or {@code ${HOME}} expands to the same</li>
-     *   <li>Absolute paths inside {@code baseDir} are made relative to {@code baseDir}
-     *       so the caller's {@code baseDir.resolve(...)} still works correctly</li>
-     *   <li>Absolute paths outside {@code baseDir} are returned as-is — the
-     *       caller's sandbox check will reject them with a clean error</li>
-     * </ul>
+     * {@code ~} and {@code $HOME} expanded, an absolute path inside {@code baseDir}
+     * made relative to it; one outside is returned as-is for the caller's sandbox
+     * check to reject.
      */
     public static String normalise(String raw, Path baseDir) {
         if (raw == null) return null;
@@ -88,11 +67,7 @@ public final class ToolPaths {
         return s;
     }
 
-    /**
-     * Builds a self-correcting error string for the LLM when a required
-     * argument is missing — lists the canonical name and the keys it actually
-     * sent, so the next attempt has a chance to fix itself.
-     */
+    /** Names the accepted keys and the ones sent, so the next attempt can fix itself. */
     public static String missingArgError(String canonicalName,
                                           List<String> aliases,
                                           Map<String, Object> arguments) {

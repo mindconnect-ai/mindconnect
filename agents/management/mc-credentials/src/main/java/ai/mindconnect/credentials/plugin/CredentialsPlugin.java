@@ -29,17 +29,12 @@ import ai.mindconnect.user.port.out.UserRepository;
 
 /**
  * The credentials of an installation: the accounts users attached and the
- * OAuth apps they connect through — the {@link CredentialsRepositoryFactory} a
- * store plugin provides, in memory where none does — and what works on them:
- * the {@link ConnectionService}, the OAuth flow, and the {@link Connections}
- * the tools look an account up through, renewing a token on the way where an
- * OAuth app is registered.
+ * OAuth apps they connect through, kept where a store plugin says, in memory
+ * where none does.
  *
  * <p>Installation-wide like the users. A connection's credentials and an app's
- * client secret are secrets, kept encrypted when the registry has an
- * {@link EncryptionHelper}; what an earlier scheme wrote is rewritten on start.
- * The OAuth apps the modules on the class path bring are stored once, on start;
- * a name the installation already has is left alone.
+ * client secret are kept encrypted when the registry has an
+ * {@link EncryptionHelper}.
  */
 public final class CredentialsPlugin implements Plugin {
 
@@ -82,7 +77,6 @@ public final class CredentialsPlugin implements Plugin {
         registry.provide(OAuthFlow.class, () -> new OAuthFlow(registry.get(ObjectMapper.class)));
         registry.provide(OAuthConnections.class, () -> new OAuthConnections(registry.get(ConnectionService.class),
                 registry.get(OAuthProviderRepository.class), registry.get(OAuthFlow.class)));
-        // Renewed on the way to a tool: the one place every call passes, and exactly when it is worth it.
         registry.provide(Connections.class, () -> new RefreshingConnections(
                 new ServiceConnections(registry.get(ConnectionService.class)), registry.get(OAuthConnections.class)));
     }

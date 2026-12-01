@@ -27,13 +27,10 @@ import ai.mindconnect.taskqueue.TaskWorker;
 
 /**
  * Runs the session retention once an hour in every namespace, as a task on the turns' queue: one
- * at the start, then each sweep queues the next for the following hour. Each task carries its
- * namespace and sweeps in it alone. Its id names the namespace and the hour, so a runtime started
- * again — the next process over the same data directory — queues nothing that is already there,
- * and a queue on files runs a sweep that fell due while no process ran with the next one that does.
- * Nothing is queued where no retention holds, or where the installation was built without the
- * retention plugin. The next hour's task is queued whatever the sweep does: a task runs once, so a
- * sweep that fails would otherwise end the chain of its namespace until the next start.
+ * at the start, then each sweep queues the next for the following hour. Its id names the namespace
+ * and the hour, so a runtime started again queues nothing that is already there. The next hour's
+ * task is queued whatever the sweep does: a task runs once, so a sweep that fails would otherwise
+ * end the chain of its namespace until the next start.
  */
 final class SessionRetentionSchedule implements TaskWorker {
 

@@ -6,8 +6,7 @@ import java.time.Instant;
 /**
  * An LLM call as a list shows it: who called what, when, how long, how many
  * tokens, how it ended — without the request and response payloads that
- * make a full {@link LlmCallTrace} hundreds of kilobytes. The trace itself
- * is a header; a header is not a trace.
+ * make a full {@link LlmCallTrace} hundreds of kilobytes.
  */
 public interface LlmCallTraceHeader {
 

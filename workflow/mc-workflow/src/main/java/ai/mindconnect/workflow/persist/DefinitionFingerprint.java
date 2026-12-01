@@ -13,14 +13,9 @@ import java.util.List;
 
 /**
  * A fingerprint of a workflow's <em>shape</em>: the order, nesting, names and
- * types of its steps.
- *
- * <p>Deliberately not a hash of the whole definition. A suspended instance
- * resumes by index — "carry on at step 3 of this block" — so what must not
- * change is the arrangement of the steps. Editing the body of a code step, an
- * HTTP URL or a condition leaves every pointer valid and should not invalidate a
- * sleeping instance; inserting, deleting, reordering or renaming a step moves
- * the ground under it and must.
+ * types of its steps. Not a hash of the whole definition: a suspended instance
+ * resumes by index, so editing a step's body keeps it valid, while inserting,
+ * deleting, reordering or renaming a step must invalidate it.
  */
 public final class DefinitionFingerprint {
 

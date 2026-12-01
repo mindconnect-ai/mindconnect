@@ -11,24 +11,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Per-session multiplexing fan-out. One instance
- * lives per chat session (see {@link SessionStreams}); producers call
- * {@link #publish} and every attached {@link SseEmitter} sees a copy.
+ * Per-session fan-out to SSE emitters, one per chat session (kept by
+ * {@link SessionStreams}). Sequencing, replay buffer and fan-out belong to
+ * {@link Channel}; this class is the SSE edge.
  *
- * <p>The sequencing, the replay buffer and the fan-out belong to
- * {@link Channel} from the task queue — the same machinery the agent runtime's
- * own session channels run on. What is left here is the SSE edge: mapping
- * emitters to subscriptions, writing frames onto the wire, and keeping idle
- * connections alive.
- *
- * <p><b>Why not our own fan-out.</b> This class used to write to each
- * subscriber inline while holding the publish lock, so a subscriber whose
- * socket had stopped draining blocked the producer — and with it every other
- * subscriber. That was harmless while a stream served the one client that had
- * opened it. It stopped being harmless when several clients on one session
- * became the point. Channel gives each subscriber a bounded queue drained by
- * its own virtual thread, dropping the oldest events when one falls behind: a
- * slow reader loses history, never the turn, and never anybody else's.
+ * <p>Channel gives each subscriber a bounded queue drained by its own virtual
+ * thread: a slow reader loses history, never the turn, and never anybody
+ * else's.
  *
  * <p><b>The replay floor.</b> Patches are APPEND operations against a page
  * rendered from persisted history, so replaying a finished turn would add
@@ -39,10 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class StreamBus {
 
-    /**
-     * Replay depth, in events. A turn's token-by-token patches plus its task
-     * cards stay well under this.
-     */
+    /** Replay depth, in events. */
     public static final int BUFFER_SIZE = ChannelRegistry.DEFAULT_BUFFER;
 
     /**
@@ -74,7 +60,7 @@ public final class StreamBus {
      */
     private volatile long replayFloor;
 
-    /** Records the event and broadcasts it. Never blocks on a slow reader. */
+    /** Never blocks on a slow reader. */
     public void publish(String name, String data) {
         channel.publish(new Frame(name, data));
     }
@@ -88,10 +74,8 @@ public final class StreamBus {
     }
 
     /**
-     * Subscribes {@code emitter} to the live feed, replaying buffered events
-     * after {@code lastSeq} first. Pass {@link #lastSeq()} to skip replay
-     * entirely. The cursor is clamped to the current turn — see the class
-     * comment.
+     * Replays buffered events after {@code lastSeq}, clamped to the current
+     * turn, then follows the live feed. Pass {@link #lastSeq()} to skip replay.
      */
     public void attach(SseEmitter emitter, long lastSeq) {
         attach(emitter, lastSeq, List.of());
@@ -125,7 +109,6 @@ public final class StreamBus {
         }
     }
 
-    /** Drops an emitter from the feed. No-op if it was not attached. */
     public void detach(SseEmitter emitter) {
         Subscription subscription = subscriptions.remove(emitter);
         if (subscription != null) {
@@ -133,12 +116,10 @@ public final class StreamBus {
         }
     }
 
-    /** How many clients are currently attached. */
     public int subscriberCount() {
         return subscriptions.size();
     }
 
-    /** The newest sequence published on this bus. */
     public long lastSeq() {
         return channel.lastSeq();
     }
@@ -164,11 +145,7 @@ public final class StreamBus {
         }
     }
 
-    /**
-     * Completes every attached subscriber and clears the list — the shutdown
-     * path, so clients see a clean stream end rather than hanging on an open
-     * SSE forever.
-     */
+    /** The shutdown path: clients see a clean stream end rather than an SSE that never closes. */
     public void closeAll() {
         for (Map.Entry<SseEmitter, Subscription> entry : subscriptions.entrySet()) {
             entry.getValue().close();

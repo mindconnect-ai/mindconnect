@@ -102,17 +102,10 @@ import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
  * hands out what the application's own beans inject: each export below asks
  * the registry for a service and adds nothing.
  *
- * <p>What the runtime is made of is said once, in {@link #applicationRuntime}:
- * the stores by {@code mindconnect.persistence} ({@code file}, the default,
- * {@code postgres} or {@code memory}), the models, the tools, the files, the
- * directories, the users' channels. Every {@link Plugin} bean of the
- * application is installed after them, and its {@code Tool}, {@code @ToolMethod}, {@code PermissionRule},
- * {@code SkillDefinition} and {@code AgentDefinition} beans are handed to the builder
- * ({@link ApplicationPartReader}). The settings keep their keys:
- * {@code mindconnect.tools.*}, {@code mindconnect.agent.*},
- * {@code mindconnect.vector-store.*}, {@code mindconnect.task-queue.*}. The LLM configs stated
- * under {@code mindconnect.llm.configs.*} are read beside the stored ones and never stored; see
- * {@link LlmConfigPropertyReader}.
+ * <p>What the runtime is made of is said once, in {@link #applicationRuntime};
+ * the stores follow {@code mindconnect.persistence} ({@code file}, the default,
+ * {@code postgres} or {@code memory}), and every {@link Plugin} bean of the
+ * application is installed after the built-in ones.
  */
 @AutoConfiguration(
         afterName = {
@@ -158,18 +151,11 @@ public class SessionAutoConfiguration {
         String persistence = registry.setting(InstallationSetting.PERSISTENCE);
         String taskQueue = registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE);
 
-        // Before the runtime's own: the application's services, and the areas beside the agents — the
-        // uploads, the models, the workflows. The model plugins take the application's model bundle while
-        // they install; a Postgres installation keeps uploads in the database unless another file store
-        // is named, and the store plugin's answer is the later one.
+        // Before the runtime's own: the application's services, and the areas beside the agents.
         List.of(Plugin.of("application", into -> {
-                    // Asked only by the stores in Postgres.
                     into.provide(DataSource.class, dataSource::getObject);
-                    // The application's JSON, as its customizers say; Spring's ObjectMapper is the runtime's.
+                    // Spring's ObjectMapper is the runtime's, so the application's customizers go into it.
                     json.orderedStream().forEach(customizer -> into.contribute(JsonMapperCustomizer.class, customizer));
-                    // Made from the runtime's services: a store in the database writes its tasks with the runtime's mapper.
-                    // On files the queue is FileTaskQueuePlugin's, installed below; in the database it is the
-                    // one the Postgres stores bring (mc-agent-starter-postgres).
                     if (InstallationSetting.MEMORY.equals(taskQueue)) {
                         into.provide(TaskQueue.class, () -> taskQueue(into));
                     }
@@ -177,7 +163,6 @@ public class SessionAutoConfiguration {
                     // its conversation, its title, its attachments — stays the caller's.
                     into.provide(SubAgentInheritance.class, () -> Set.of(Session.WORKING_DIRECTORY,
                             Session.ADDITIONAL_DIRECTORIES)::contains);
-                    // The model of what the runtime does on its own account: a title, a summary.
                     Optional.ofNullable(blankToNull(environment.getProperty("mindconnect.agent.stateless.llm-config-name")))
                             .ifPresent(name -> into.provide(BackgroundModel.class,
                                     () -> BackgroundModel.named(name)));
@@ -204,10 +189,7 @@ public class SessionAutoConfiguration {
                 .without(NamespacePlugin.class).without(FileNamespacePlugin.class)
                 // The task queue is the application's, as mindconnect.task-queue.* says, whatever the persistence.
                 .without(FileTaskQueuePlugin.class);
-        // Stored agents write their instructions as Pebble templates, and JTokkit counts tokens — where
-        // the application has the libraries, as the bundle starter does.
         OptionalAdapters.addTo(builder);
-        // Where the stores keep what they keep; every area keeps it in memory where none says otherwise.
         switch (persistence) {
             case "postgres" -> builder.store(postgresStores.getIfAvailable(() -> {
                 throw new IllegalStateException("mindconnect.persistence=postgres needs mc-agent-starter-postgres "
@@ -216,8 +198,7 @@ public class SessionAutoConfiguration {
             case "memory" -> builder.store();
             default -> FilePersistence.plugins().forEach(builder::plugin);
         }
-        // The turns' tasks on files under the data directory, the way the mc command keeps them, so that
-        // both can work on one data directory and a turn that waits for an answer outlives the process.
+        // On files, so the mc command can work on the same data directory and a waiting turn outlives the process.
         if (InstallationSetting.FILE.equals(taskQueue)) {
             builder.plugin(new FileTaskQueuePlugin());
         }
@@ -235,7 +216,6 @@ public class SessionAutoConfiguration {
                     session -> new SessionDirectoryCleanup(into.get(UserHome.class)).deleted(session))));
         }
         more.orderedStream().forEach(builder::plugin);
-        // The application's tools, permission rules, skills and agents declared as beans.
         new ApplicationPartReader(context).readInto(builder);
         LlmConfigPropertyReader.defaultConfig(environment, configured).ifPresent(builder::defaultModel);
 
@@ -274,12 +254,7 @@ public class SessionAutoConfiguration {
         });
     }
 
-    /**
-     * The queue in memory, finished tasks kept for the task monitor as long as
-     * {@code mindconnect.task-queue.retention} says, an hour unless set. On files
-     * ({@code task-queue.persistence=file}) the queue is {@link FileTaskQueuePlugin}'s instead, in the
-     * database ({@code task-queue.persistence=postgres}) the one of the {@link PostgresStores}.
-     */
+    /** The queue in memory; finished tasks are kept for the task monitor as long as {@code mindconnect.task-queue.retention} says. */
     private static LocalTaskQueue taskQueue(PluginRegistry registry) {
         LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
         queue.addListener(LoggingTaskListener.failuresOnly());
@@ -329,8 +304,6 @@ public class SessionAutoConfiguration {
                         .equals(annotated.getFactoryMethodMetadata().getDeclaringClassName());
     }
 
-    // ── the runtime itself, for the application's own beans to inject ───────
-
     /** The session runtime; the application runtime closes it. */
     @Bean(destroyMethod = "")
     SessionRuntime sessionRuntime(ApplicationRuntime runtime) {
@@ -343,10 +316,7 @@ public class SessionAutoConfiguration {
         return runtime.registry();
     }
 
-    /**
-     * The runtime's services the application's own beans inject, each the registry's, by the names
-     * the application always knew them by.
-     */
+    /** The runtime's services the application's own beans inject, each the registry's. */
     static final class Exports extends RegistryExportRegistrar {
 
         @Override
@@ -371,7 +341,7 @@ public class SessionAutoConfiguration {
                     RegistryExport.of("skillRepository", SkillRepository.class),
                     RegistryExport.of("userSkillDirectory", UserSkillDirectory.class),
                     RegistryExport.of("toolRegistry", ToolRegistry.class),
-                    // The operator's tool settings — on files; a Postgres installation has none yet.
+                    // The operator's tool settings, on files only; a Postgres installation has none.
                     RegistryExport.of("toolRepository", ToolRepository.class,
                             registry -> registry.find(ToolRepository.class).orElse(null)).unlessPresent());
         }

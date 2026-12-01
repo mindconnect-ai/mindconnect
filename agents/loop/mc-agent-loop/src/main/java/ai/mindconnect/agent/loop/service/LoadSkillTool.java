@@ -13,7 +13,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 /** Gives the agent a skill's instructions when it asks for them, instead of carrying all of them in every call. */
 final class LoadSkillTool implements Tool {
 
-    /** The name agents, prompts and stored bindings have always known the tool by. */
     static final String NAME = "skill";
     private static final String SKILL_NAME = "name";
 

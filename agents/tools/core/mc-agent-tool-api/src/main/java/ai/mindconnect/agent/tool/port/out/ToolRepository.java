@@ -9,8 +9,8 @@ import ai.mindconnect.agent.tool.domain.ToolSettings;
  * themselves.
  *
  * <p>Deliberately <em>not</em> a list of tools. What exists comes from the
- * classpath and from registrations; this only records what should differ
- * (concept 22 §2). An empty repository is the shipped state, and deleting it
+ * classpath and from registrations; this only records what should differ.
+ * An empty repository is the shipped state, and deleting it
  * restores that state.
  *
  * <p>Like every store, an implementation is bound to the one namespace its

@@ -14,26 +14,12 @@ import ai.mindconnect.mcp.gateway.domain.McpTool;
  * Access to the MCP servers of this installation: which ones there are,
  * what they can do, and how to call them.
  *
- * <p>The port exists so that "the MCP machinery" can live in this JVM or on
- * a server of its own without the caller noticing. Everything it hands out
- * is data — no connections, no handles, no live objects. That is what
- * keeps an HTTP implementation possible.
+ * <p>Everything it hands out is data, no connections or live objects, so the
+ * gateway can live in this JVM or on a server of its own.
  *
- * <p>Like every store, a gateway serves the one namespace its process is
- * bound to; nothing here names it.
- *
- * <h2>Cost</h2>
- * {@link #servers()} and {@link #tools(McpServerId)} answer a catalog question
- * and are called often — an implementation caches them and does not spawn a
- * server per call. {@link #call} is the expensive one; the connection
- * behind it is pooled per session, which is why {@link #release} exists.
- *
- * <h2>Failures</h2>
- * An unreachable server must not take the catalog down: {@link #servers()}
- * lists it, {@link #tools(McpServerId)} returns an empty list, and only
- * {@link #call} fails — with {@link McpGatewayException} for transport
- * trouble, and with a normal result carrying {@link McpResult#isError()}
- * when the server itself rejected the call.
+ * <p>{@link #servers()} and {@link #tools(McpServerId)} are called often and
+ * must not spawn a server per call. An unreachable server must not take the
+ * catalog down: only {@link #call} fails.
  */
 public interface McpGateway {
 
@@ -54,11 +40,8 @@ public interface McpGateway {
      * Changes whenever the set of servers or their tools might have — a
      * saved registration, a deleted one, a dropped discovery cache.
      *
-     * <p>It exists so a caller can hold its own view of the catalog and still
-     * notice a change without asking for the whole thing: the tool registry
-     * asks its provider for names on every lookup, and comparing a long is the
-     * only thing cheap enough to do there. An implementation must answer it
-     * without contacting any MCP server.
+     * <p>So a caller can hold its own view of the catalog and notice a change
+     * cheaply; an implementation must answer without contacting any MCP server.
      */
     long catalogVersion();
 
@@ -76,11 +59,8 @@ public interface McpGateway {
      * containers. Idempotent, and safe to call for a key that never used a
      * tool.
      *
-     * <p>Reached through {@code ToolRegistry.releaseSession}: when a session
-     * is deleted, and from the tool test bench, whose sessions last one call.
-     * A session that is never deleted is never released this way, so
-     * implementations still fall back on an idle timeout, or containers
-     * outlive the chats that started them.
+     * <p>A session that is never deleted is never released this way, so
+     * implementations still need an idle timeout.
      */
     void release(McpCaller caller);
 }

@@ -12,10 +12,9 @@ import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
  * Managing registrations — the operator's side of the gateway, separate
  * from {@link McpGateway} because it has different callers, different
  * rights and a different cost profile: agents read the catalog on every
- * tool lookup, an operator writes it now and then (concept 21 §5.3).
+ * tool lookup, an operator writes it now and then.
  *
- * <p>Who may do this is not decided here — it is an operator's job, and the
- * check belongs on the {@code AccessGuard} (concept 21 §9).
+ * <p>Who may do this is not decided here; the check belongs on the {@code AccessGuard}.
  */
 public interface McpRegistryAdmin {
 

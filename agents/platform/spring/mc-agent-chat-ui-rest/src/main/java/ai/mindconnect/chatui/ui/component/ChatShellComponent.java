@@ -31,7 +31,6 @@ public final class ChatShellComponent implements UiComponent {
 
     public static final String ID = "chat-app-shell";
 
-    /** The header's burger targets the menu by id. */
     private static final String MENU_ID = "chat-menu";
 
     private final List<ManagedSession> sessions;
@@ -44,11 +43,9 @@ public final class ChatShellComponent implements UiComponent {
     private History history = History.CHAT;
 
     /**
-     * Where the history drawer leads: its title, the entry that starts a new
-     * conversation, and the link of each row. The chat's own is {@link #CHAT};
-     * a feature that hosts conversations of its own type in this page — a
-     * builder — hands in one that starts and opens conversations on its own
-     * URLs, so the drawer never leads out of the feature.
+     * Where the history drawer leads. A feature that hosts its own type of
+     * conversation in this page hands in its own, so the drawer never leads
+     * out of the feature.
      *
      * @param title    the drawer's heading
      * @param newLabel the first entry's label
@@ -57,7 +54,6 @@ public final class ChatShellComponent implements UiComponent {
      */
     public record History(String title, String newLabel, ai.mindconnect.ui.model.UiTrigger newChat,
                           java.util.function.Function<SessionId, String> href) {
-        /** The chat's own: "New chat" starts one, a row opens {@code /chat/sessions/{id}}. */
         public static final History CHAT = new History("Chats", "New chat",
                 trigger(on(ChatUiController.class).createSession(null)),
                 id -> "/chat/sessions/" + id.value());
@@ -70,7 +66,6 @@ public final class ChatShellComponent implements UiComponent {
         }
     }
 
-    /** The drawer's links, when the page is not the chat's own — see {@link History}. */
     public ChatShellComponent withHistory(History history) {
         this.history = history == null ? History.CHAT : history;
         return this;
@@ -82,11 +77,8 @@ public final class ChatShellComponent implements UiComponent {
     }
 
     /**
-     * @param agentIcons icon name per agent-definition id, so a history row
-     *                   can wear the icon of the agent whose conversation it
-     *                   is. A session whose agent is missing from the map —
-     *                   an inline session agent, a deleted definition — falls
-     *                   back to the generic one.
+     * @param agentIcons icon name per agent id; a session whose agent is
+     *                   missing from the map gets the generic one
      */
     public ChatShellComponent(List<ManagedSession> sessions, ManagedSession active,
                               String agentName, UiNode content,
@@ -99,31 +91,21 @@ public final class ChatShellComponent implements UiComponent {
     }
 
     /**
-     * Which conversations have a turn in flight on this server right now, so
-     * their rows say so instead of showing their age. That a conversation
-     * waits for an approval or an answer is its status, as the session list
-     * keeps it. The server renders the current state; the user stream keeps
-     * it current after that (see chat-ui.js).
+     * Conversations with a turn in flight on this server right now; the user
+     * stream keeps the rows current after the render (see chat-ui.js).
      */
     public ChatShellComponent withActivity(java.util.Set<SessionId> running) {
         this.running = running == null ? java.util.Set.of() : running;
         return this;
     }
 
-    /** The row badge of a chat with a tool call that waits for an approval — the words chat-ui.js keys off. */
+    /** Row badges; chat-ui.js keys off the same words. */
     public static final String BADGE_NEEDS_APPROVAL = "needs approval";
-    /** The row badge of a chat that asked the user something and waits for the answer — the words chat-ui.js keys off. */
     public static final String BADGE_NEEDS_INPUT = "needs input";
-    /** The row badge of a chat with a turn in flight. */
     public static final String BADGE_RUNNING = "running";
-    /** The row badge of a chat started elsewhere that this browser has not had on screen yet. */
     public static final String BADGE_NEW = "new";
 
-    /**
-     * Which conversations were started elsewhere — in another tab, over the
-     * REST API — since this browser began, and have not been opened here.
-     * Their rows say {@value #BADGE_NEW} until they are.
-     */
+    /** Conversations started elsewhere that this browser has not opened yet. */
     public ChatShellComponent withUnseen(java.util.Set<SessionId> unseen) {
         this.unseen = unseen == null ? java.util.Set.of() : unseen;
         return this;
@@ -136,29 +118,18 @@ public final class ChatShellComponent implements UiComponent {
 
     @Override
     public UiAppShell render() {
-        // Not fillViewport: that is min-height:100vh, which is right for a
-        // top-level shell and wrong for one that starts below the host's own
-        // header — it would push the composer exactly that far off screen.
-        // The stylesheet stretches it to its parent instead.
-        // No header. The chat used to render its own app-shell header — agent
-        // name, session title, overflow — inside the host's, so the screen
-        // carried two title bars where every other one carries a single list
-        // header. The conversation's own header does that job now, and the
-        // shell is left doing the one thing only it can: positioning the
-        // history drawer over the content.
+        // Not fillViewport (min-height:100vh): below the host's header it would
+        // push the composer off screen; the stylesheet stretches it instead.
+        // No header: the conversation's own header names the chat.
         return UiAppShell.of(ID)
                 .menu(menu())
                 .content(content);
     }
 
-    /** New chat on top, then the conversations, newest first. */
     private UiMenu menu() {
         var menu = UiMenu.of(MENU_ID, history.title());
         menu.side(UiMenu.Side.LEFT);
-        // A drawer, closed. The history is something you go and get, not
-        // something that stands beside the conversation taking a third of the
-        // width — and with it out of the flow the chat is laid out exactly
-        // like every other page: nav, content, nothing else.
+        // A closed drawer: out of the flow, the chat is laid out like every other page.
         menu.mode(UiMenu.Mode.OVERLAY);
         menu.state(UiMenu.State.HIDDEN);
         menu.toggle(true);
@@ -178,11 +149,7 @@ public final class ChatShellComponent implements UiComponent {
         return menu;
     }
 
-    /**
-     * What a row says in place of its age, most urgent first: an approval is
-     * waited for, an answer is waited for, a turn is in flight, the chat has
-     * not been opened here yet.
-     */
+    /** What a row says in place of its age, most urgent first. */
     static String badge(ManagedSession s, java.util.Set<SessionId> running, java.util.Set<SessionId> unseen) {
         SessionId id = s.id();
         if (s.status() == ManagedSession.Status.NEEDS_APPROVAL) return BADGE_NEEDS_APPROVAL;
@@ -192,7 +159,6 @@ public final class ChatShellComponent implements UiComponent {
         return ago(s.createdAt());
     }
 
-    /** The icon of the agent this conversation belongs to, or the generic one. */
     private String iconFor(ManagedSession s) {
         String icon = s.agentId().map(id -> agentIcons.get(id)).orElse(null);
         return icon == null ? ChatAgent.DEFAULT_ICON : icon;

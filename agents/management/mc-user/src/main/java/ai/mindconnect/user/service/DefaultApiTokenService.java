@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** The {@link ApiTokenService} of this module. */
+/** Issues and checks API tokens over a repository that stores only the hash of each secret. */
 public class DefaultApiTokenService implements ApiTokenService {
 
     /** {@link ApiToken#lastUsedAt()} is written at most this often per token. */

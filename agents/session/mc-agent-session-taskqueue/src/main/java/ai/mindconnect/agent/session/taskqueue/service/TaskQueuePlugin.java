@@ -40,21 +40,14 @@ import ai.mindconnect.taskqueue.TaskWorker;
 
 /**
  * The turn service on the task queue, as a plugin: provides the session and turn services and
- * background work, on the task queue the registry provides. Everything it needs beyond
- * the queue it takes from the registry — the session store and the model as
- * services, agents, tools and model settings as contributions — and this is
- * the one place of the turn service that looks anything up there.
+ * background work, on the task queue the registry provides. This is the one place of the turn
+ * service that looks anything up in the registry.
  */
 public final class TaskQueuePlugin implements Plugin {
 
     /**
-     * Whether this runtime runs the work on its queue: turns, tool calls, background work, the
-     * time limits of approvals. Off, it puts no worker on the queue, so it claims nothing — not a
-     * turn that waits in the queue, nor one an earlier runtime handed back when it closed — and
-     * nothing runs: what reads sessions, turns and open interruptions works as always, and a turn
-     * submitted waits in the queue for a runtime that runs workers. For a program that only
-     * reads, such as a command that lists sessions, started while the work belongs to another
-     * run of it.
+     * Off, this runtime puts no worker on the queue: it reads and queues, another runtime runs
+     * the work. For a program that only reads, such as a command that lists sessions.
      */
     public static final Setting<Boolean> RUN_WORKERS = Setting.flag("task-queue.run-workers",
             "whether this runtime runs turns and tool calls from its queue; false only reads and queues")

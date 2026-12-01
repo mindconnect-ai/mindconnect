@@ -5,9 +5,8 @@ package ai.mindconnect.common;
  * {@code PUT}. The entity carries the version it was read with; a store saves it
  * only if that is still the stored version, and stores it one higher.
  *
- * <p>A {@code null} version means "no check": the save overwrites whatever is
- * stored, as every save did before versions existed. Seeds, imports and API
- * clients that never read a version keep working that way.
+ * <p>A {@code null} version skips the check, for seeds, imports and API clients
+ * that never read a version.
  */
 public class Versions {
 
@@ -17,8 +16,7 @@ public class Versions {
     /**
      * The version to store.
      *
-     * @param stored   the stored entity's version; {@code null} when there is none, or
-     *                 when it was written before versions existed — both count as 0
+     * @param stored   the stored entity's version; {@code null} counts as 0
      * @param expected the version the entity being saved was read with; {@code null}: no check
      * @throws StaleVersionException when {@code expected} is not the stored version
      */

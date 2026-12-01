@@ -36,11 +36,11 @@ import java.util.Optional;
  * {@link StoredFile#creator() creator}:
  * <ul>
  *   <li>the list holds the caller's own files and nothing else;</li>
- *   <li>metadata and content by id answer the creator — and, for a file
- *       stored before creators were recorded, whoever holds its id
- *       ({@link StoredFile#readableBy}), because chats and transcripts still
- *       reference those by id; such a file is never listed;</li>
- *   <li>only the creator deletes, so a file without a creator is no longer
+ *   <li>metadata and content by id answer the creator, and for a file
+ *       without a creator whoever holds its id ({@link StoredFile#readableBy}),
+ *       because chats and transcripts reference those by id; such a file is
+ *       never listed;</li>
+ *   <li>only the creator deletes, so a file without a creator is not
  *       deleted through this API.</li>
  * </ul>
  * Anything else — someone else's file, an id that does not exist — answers

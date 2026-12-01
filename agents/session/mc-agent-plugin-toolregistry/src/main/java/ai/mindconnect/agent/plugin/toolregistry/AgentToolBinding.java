@@ -4,12 +4,9 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 
 /**
- * A tool entry as an agent's definition stores one that a person or a page
- * can edit later: besides the tool's name it carries an id of its own, by
- * which an agent's tool page addresses it, and what the agent configures for
- * the tool, empty to begin with. Every entry an agent's tool page, an
- * imported agent file or a chat's tool picker adds has this shape, so stored
- * agents keep one shape whoever added the tool.
+ * A tool entry as an agent's definition stores one that can be edited later: besides the tool's
+ * name it carries an id of its own to address it by, and the agent's configuration for the tool.
+ * Every added entry takes this shape, so stored agents keep one shape whoever added the tool.
  */
 public final class AgentToolBinding {
 

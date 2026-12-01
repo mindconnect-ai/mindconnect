@@ -23,7 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** The {@link NamespaceService} of this module. */
+/** Keeps the rules of {@link NamespaceService} over a repository, changing one namespace at a time per process. */
 public class DefaultNamespaceService implements NamespaceService {
 
     private final NamespaceRepository namespaceRepository;
@@ -75,12 +75,8 @@ public class DefaultNamespaceService implements NamespaceService {
     }
 
     /**
-     * Who shapes the default namespace. **Empty means it is open to every
-     * signed-in user, who is an admin there** — that is what a single-user
-     * installation, the dev mode and every test rely on. Naming anybody closes
-     * it: from then on the default namespace is a namespace like any other, and
-     * somebody the installation has not listed is in nothing (see
-     * {@link #role}).
+     * Who shapes the default namespace; empty means it is open to every
+     * signed-in user, who is an admin there.
      */
     public List<Email> defaultAdmins() {
         return defaultAdmins;
@@ -107,10 +103,8 @@ public class DefaultNamespaceService implements NamespaceService {
     /**
      * The default namespace's record, created on first use — with the admins the
      * installation named, if it named any. A record that already exists gets the
-     * named admins it lacks: one written while the default namespace was still
-     * open (by 0.8.2, or before {@code namespace-admins} was set) lists nobody,
-     * and closing the namespace would otherwise lock everyone out, the named
-     * admins included.
+     * named admins it lacks: a record written while it was open lists nobody,
+     * and closing the namespace would otherwise lock everyone out.
      */
     public NamespaceDefinition defaultDefinition() {
         NamespaceDefinition stored = namespaceRepository.findById(defaultNamespace).orElse(null);
@@ -352,9 +346,7 @@ public class DefaultNamespaceService implements NamespaceService {
      * Replaces the variables of {@code id} with exactly {@code environment} —
      * every name with a value; the caller has already merged an edit into the
      * full set. Admins set them: they are the namespace's shared secrets, and
-     * whoever shapes the namespace works with them anyway. Values go to the
-     * repository as given; an encrypting repository decorator makes them
-     * {@code enc:} at rest.
+     * whoever shapes the namespace works with them anyway.
      */
     public NamespaceDefinition setEnvironment(Namespace id, UserId actor, Map<String, String> environment) {
         EnvVarResolver.requireValid(environment);

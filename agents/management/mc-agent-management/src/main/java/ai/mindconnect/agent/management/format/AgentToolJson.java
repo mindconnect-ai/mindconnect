@@ -11,9 +11,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 /**
  * A tool entry of an agent, flat, as a client sends it to replace an agent's
  * tools, lenient where a hand-written list is: a missing id gets a fresh one,
- * missing flags take their defaults. Older lists carry {@code toolType},
- * {@code toolConfig}, {@code inputSchema} or an {@code agentDefinitionId};
- * they are ignored, so those lists keep loading.
+ * missing flags take their defaults. Unknown fields are ignored.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AgentToolJson(String id, String name, String description, Map<String, Object> overrides,

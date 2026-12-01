@@ -8,7 +8,6 @@ import org.jsoup.nodes.TextNode;
 public class HtmlToMarkdown {
 
     public static String convert(Document doc) {
-        // remove noise before converting
         doc.select("nav, footer, header, script, style, noscript, iframe, aside, " +
                    "form, button, input, select, textarea, figure > figcaption, svg").remove();
 
@@ -113,7 +112,6 @@ public class HtmlToMarkdown {
                         sb.append(cell.text().strip()).append(" | ");
                     }
                     sb.append("\n");
-                    // header separator after first row
                     if (!row.select("th").isEmpty()) {
                         sb.append("| ");
                         for (int i = 0; i < row.select("th").size(); i++) {
@@ -135,7 +133,6 @@ public class HtmlToMarkdown {
                 }
             }
 
-            // skip purely presentational / metadata tags
             case "head", "meta", "link", "svg", "path", "canvas",
                  "noscript", "script", "style" -> { /* ignore */ }
 

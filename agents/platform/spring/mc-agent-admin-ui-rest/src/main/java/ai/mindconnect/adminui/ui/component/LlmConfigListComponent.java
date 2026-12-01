@@ -10,10 +10,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Top-level list of all LLM configurations. Each item links to
- * its detail view; a header action opens the "new config" form, each
- * row has a Delete action — but a config of the application's
- * configuration, which is marked as such and cannot be deleted here.
+ * The list of all LLM configurations. A config of the application's
+ * configuration is marked and cannot be deleted here.
  */
 public final class LlmConfigListComponent implements UiComponent {
 

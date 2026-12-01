@@ -18,24 +18,10 @@ import java.util.Objects;
  * What somebody sees who signed in but is in no namespace of this address:
  * this installation has nothing for them yet, and somebody has to invite them.
  *
- * <p>It is a page and not a redirect to the login: they <em>are</em> signed
- * in, and sending them back to the identity provider on its own would loop —
- * it would sign them in again, and they would arrive here again. So the page
- * says what happened first, and offers the one thing that helps: signing out
- * and coming back as somebody else.
- *
- * <p>That offer is one click. It signs them out at the identity provider —
- * without which it would hand the same account straight back — and the way
- * back from there skips the login landing page and shows the provider's own
- * form. The note that says so is a cookie this page sets, good for ten minutes
- * and cleared the moment it is read
- * ({@code SecurityConfig.reloginEntryPoint}).
- *
- * <p>The page itself is {@code static/no-access.html}, served through the same
- * branding as the login page it is the sibling of: same card, same type, same
- * button, and the host's own name, mark and stylesheet. Somebody turned away
- * from a branded host should not suddenly see another name — and should not be
- * able to tell from the design that this page was an afterthought.
+ * <p>A page, not a redirect to the login, which would loop: it says what
+ * happened and offers signing out as somebody else (the cookie tells the entry
+ * point to go straight to the provider). It wears the host's branding, so
+ * somebody turned away from a branded host does not suddenly see another name.
  */
 @Controller
 public class NoAccessController {

@@ -10,25 +10,14 @@ import java.util.Objects;
  * A variable a tool source needs somebody to fill in — the IMAP host of the
  * mailbox a mail tool reads, the account it signs in as, its password.
  *
- * <p>A {@link ToolFactory} or {@link MultiToolProvider} <em>declares</em> these;
- * it does not read them here. At call time the value comes from the
- * {@link EnvVarResolver} chain as every other {@code ${VAR}} does — the
- * user's own first, then the namespace's, then the process's — so a
- * declaration says <em>what</em> a tool needs, never <em>whose</em> value it
- * gets. A host that puts the value in the process environment for everyone
- * has nothing to fill in and sees no request.
+ * <p>A {@link ToolFactory} or {@link MultiToolProvider} <em>declares</em> these
+ * and does not read them here: at call time the value comes from the
+ * {@link EnvVarResolver} chain, so a declaration says <em>what</em> a tool
+ * needs, never <em>whose</em> value it gets. It exists because a user of a
+ * shared installation cannot know which name a tool looks up.
  *
- * <p>What a declaration is for: a user signing in to a shared installation
- * cannot know that {@code MC_EMAIL_HOST} is the name the mail tool looks up.
- * Declared, the name is listed on their profile with a place to put the value,
- * a missing required one becomes a notice on their next sign-in, and one with
- * a {@link #defaultValue()} is written for them so the common case needs no
- * typing at all.
- *
- * <p><b>{@link #secret()} is about the value, not the name.</b> A secret is
- * masked in every form and never shown again once stored, which is what an
- * encrypting repository does with it anyway; a host, a port or a folder is
- * plain text and shown, because a user correcting a typo has to see it.
+ * <p>{@link #secret()} is about the value: a host or a port is shown, because
+ * a user correcting a typo has to see it.
  *
  * @param name         the variable's name, as a {@code ${VAR}} refers to it
  * @param title        a short label for a form — "IMAP host"; never null after construction

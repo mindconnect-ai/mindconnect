@@ -7,8 +7,7 @@ import java.util.List;
 import ai.mindconnect.ui.model.UiPage;
 
 /**
- * Top-level agent list — what the operator sees at {@code /admin/agents}.
- * Wraps an {@link AgentListComponent}; no incremental patches.
+ * The agent list at {@code /admin/agents}.
  */
 public final class AgentListPage extends AdminPage {
 

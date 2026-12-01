@@ -37,9 +37,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * what it calls a conversation is a session.
  *
  * <p>This class translates and delegates; it holds no agent logic. The
- * protocol surface it calls is the same one the OpenAI backend implements in
- * the other direction, which is what makes the two interchangeable. That
- * surface acts for the authenticated caller, so a response of someone else's
+ * backend acts for the authenticated caller, so a response of someone else's
  * answers exactly like one that does not exist.
  */
 @RestController

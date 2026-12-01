@@ -55,7 +55,6 @@ public class UserToolUiController {
         this.userTools = Objects.requireNonNull(userTools, "userTools");
     }
 
-    /** Step one: which tool. */
     @GetMapping("/new")
     public UiPatch pick() {
         ToolBundles bundles = userTools.bundles();
@@ -66,11 +65,7 @@ public class UserToolUiController {
         return dialog("Add tools", UserToolsComponent.pickForm(bundles, null));
     }
 
-    /**
-     * Step two: how. One single tool gets the full form, name of its own
-     * included; anything else — a set, or several picks — gets the account
-     * and the approval switch, and lands as one row per pick.
-     */
+    /** One single tool gets the full form; a set or several picks land as one row per pick. */
     @PostMapping("/new")
     public UiPatch configure(@AuthenticationPrincipal OidcUser user, @RequestBody Map<String, Object> raw) {
         UserId me = userId(user);
@@ -145,7 +140,6 @@ public class UserToolUiController {
         return ToolBundles.isSet(tool.toolName()) ? userTools.bundles().label(tool.toolName()) : tool.effectiveName();
     }
 
-    /** What is stored for a pick: a set under its key, a single tool under its name. */
     private String nameOf(String pick) {
         return ToolBundles.isSet(pick) ? pick : userTools.bundles().expand(List.of(pick)).get(0);
     }
@@ -163,13 +157,7 @@ public class UserToolUiController {
         return providers.size() == 1 ? first : Optional.empty();
     }
 
-    /**
-     * Adds it to the user's account.
-     *
-     * <p>Under {@code /add/...}, not {@code /{toolName}}: a tool name and a
-     * user-tool id are both one path segment, and Spring cannot tell
-     * {@code POST /{toolName}} from {@code POST /{id}} — every add was a 500.
-     */
+    /** Under {@code /add/...}: a tool name and a user-tool id are both one path segment. */
     @PostMapping("/add/{toolName}")
     public UiPatch add(@AuthenticationPrincipal OidcUser user, @PathVariable("toolName") String toolName,
                        @RequestBody Map<String, Object> raw) {
@@ -196,7 +184,6 @@ public class UserToolUiController {
         }
     }
 
-    /** Opens the form for one the user already has. */
     @GetMapping("/{id}/edit")
     public UiPatch edit(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -207,7 +194,6 @@ public class UserToolUiController {
                 .orElseGet(() -> UiPatch.of().toast(gone()));
     }
 
-    /** Saves the edit. */
     @PostMapping("/{id}")
     public UiPatch update(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
                           @RequestBody Map<String, Object> raw) {
@@ -236,7 +222,6 @@ public class UserToolUiController {
         }
     }
 
-    /** Switches it off, or back on. */
     @PostMapping("/{id}/toggle")
     public UiPatch toggle(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -250,7 +235,6 @@ public class UserToolUiController {
                 + (nowOn ? "offered in your chats." : "out of your chats.")).title("Changed"));
     }
 
-    /** Takes it out of the account. */
     @DeleteMapping("/{id}")
     public UiPatch remove(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -267,8 +251,6 @@ public class UserToolUiController {
     public UiPatch close() {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
     }
-
-    // ── internals ───────────────────────────────────────────────────────────
 
     /**
      * The account the form chose, as a pinned parameter. Empty means "follow my
@@ -287,7 +269,6 @@ public class UserToolUiController {
                         UserToolsComponent.table(rows(user), !userTools.catalogue().isEmpty())));
     }
 
-    /** One row per binding, with the spec and the connection it points at. */
     public List<UserToolsComponent.Row> rows(UserId user) {
         return userTools.of(user).stream().map(tool -> {
             Optional<ConnectionSpec> spec = userTools.connectionSpecOf(tool.toolName());

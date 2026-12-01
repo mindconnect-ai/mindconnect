@@ -24,15 +24,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The task manager's two faces: the badge in the header (how many tasks run
- * right now, a click opens the dialog) and the dialog body (the live task
- * tree with per-task Cancel, plus what finished recently).
- *
- * <p>Both are rendered from one {@link Snapshot} and both are addressed by
- * fixed ids, so the same {@link #livePatch} that the SSE stream sends can
- * update the badge on every page and the dialog whenever it happens to be
- * open — a REPLACE on the closed dialog's id finds no target and is dropped
- * by the client, which is exactly right.
+ * The task manager's header badge and dialog body. Both are addressed by fixed
+ * ids, so one {@link #livePatch} updates the badge on every page and the dialog
+ * when open; on a closed dialog the client drops the REPLACE.
  */
 public final class TaskMonitorComponent {
 
@@ -46,21 +40,10 @@ public final class TaskMonitorComponent {
 
     private TaskMonitorComponent() { }
 
-    // ── header badge ────────────────────────────────────────────────────────
-
     /**
-     * The header badge: an activity icon and "3 running" (or "idle"). The
-     * outer stack carries the id the live patch replaces, and a class that
-     * says whether anything is going on so the stylesheet can light it up.
-     *
-     * <p>The count is deliberately a sibling of the button, not its label.
-     * The button keeps focus after the click that opens the dialog, and the
-     * morpher leaves the children of the focused element alone (Idiomorph's
-     * {@code ignoreActiveValue}, meant for a field someone is typing in) —
-     * a count inside the button would freeze at the value it had when the
-     * dialog was opened. A span is never focused, so it always updates. The
-     * whole pill is clickable through the stack's own trigger; the button is
-     * what a keyboard reaches.
+     * The count is a sibling of the button, not its label: the button keeps
+     * focus after opening the dialog, and the morpher leaves a focused
+     * element's children alone, so a count inside would freeze.
      */
     public static UiStack badge(Counts counts) {
         String label = !counts.busy() ? "idle"
@@ -82,9 +65,6 @@ public final class TaskMonitorComponent {
         return badge(snapshot.counts());
     }
 
-    // ── dialog ──────────────────────────────────────────────────────────────
-
-    /** The dialog body for {@code userId}: live tree, recent list, Close. */
     public static UiStack body(Snapshot snapshot, String userId) {
         UiStack body = UiStack.of(BODY_ID);
         body.child(summary(snapshot));
@@ -112,12 +92,7 @@ public final class TaskMonitorComponent {
         return summary;
     }
 
-    /**
-     * Live tasks as a tree: a turn, under it the tool calls it dispatched,
-     * under a {@code run_agent} call the sub-agent's turn — the shape the
-     * queue's parent links already have. A task whose parent is not live
-     * any more (it finished first) is shown as a root.
-     */
+    /** Shaped by the queue's parent links; a task whose parent finished first is a root. */
     private static UiTree activeTree(Snapshot snapshot, String userId) {
         UiTree tree = UiTree.of("task-monitor-tree", "Running now");
         tree.withCssClass("task-monitor-tree");
@@ -150,7 +125,6 @@ public final class TaskMonitorComponent {
         return node;
     }
 
-    /** One row: name, what it does, status pill, owner, elapsed time, and Cancel when allowed. */
     private static UiStack row(TaskView view, String userId, Instant now) {
         UiStack row = UiStack.of("task-row-" + view.id())
                 .direction(UiStack.Direction.HORIZONTAL).gap(8);
@@ -202,8 +176,6 @@ public final class TaskMonitorComponent {
         return list;
     }
 
-    // ── helpers ─────────────────────────────────────────────────────────────
-
     public static String cancelUrl(String taskId) {
         return OPEN_URL + "/" + java.net.URLEncoder.encode(taskId, java.nio.charset.StandardCharsets.UTF_8) + "/cancel";
     }
@@ -236,7 +208,6 @@ public final class TaskMonitorComponent {
         return task.status() == TaskStatus.QUEUED && task.startedAt() == null ? "waiting " + text : text;
     }
 
-    /** Ids of every live task. */
     static List<String> order(Snapshot snapshot) {
         List<String> ids = new ArrayList<>();
         for (TaskView v : snapshot.active()) ids.add(v.id());

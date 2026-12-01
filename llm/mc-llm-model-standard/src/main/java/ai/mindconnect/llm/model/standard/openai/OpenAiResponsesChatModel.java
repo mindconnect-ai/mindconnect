@@ -74,9 +74,8 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
     }
 
     /**
-     * The endpoints (base URL and key) OpenAI refused a reasoning summary to — an organization
-     * that is not verified gets HTTP 400 for any request that asks for one. The summary is on
-     * by default, so without remembering that, every call of such a key failed once more.
+     * The endpoints (base URL and key) OpenAI refused a reasoning summary to (an unverified
+     * organization gets HTTP 400), so such a key is not refused again on every call.
      */
     private final Set<String> summariesRefused = ConcurrentHashMap.newKeySet();
 
@@ -201,8 +200,6 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
             }
         }
     }
-
-    // ── request ─────────────────────────────────────────────────────────────
 
     /** The {@code POST /v1/responses} body. Package-private for tests of the wire JSON. */
     ObjectNode buildRequestNode(LlmChatModelRequest request) {
@@ -332,8 +329,6 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
         }
     }
 
-    // ── stream ──────────────────────────────────────────────────────────────
-
     /** What one call's stream has told so far. Package-private for tests. */
     static final class StreamState {
         final StringBuilder text = new StringBuilder();
@@ -459,8 +454,6 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
     private static String errorMessage(JsonNode error) {
         return error.hasNonNull("message") ? error.get("message").asText() : error.toString();
     }
-
-    // ── trace ───────────────────────────────────────────────────────────────
 
     private void report(LlmCallListener listener, LlmCallEventBuilder trace, StreamState state,
                         Integer errorStatus, String errorBody) {

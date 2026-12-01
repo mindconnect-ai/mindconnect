@@ -80,11 +80,8 @@ public class LlmConfigUiController {
     }
 
     /**
-     * Backs the form's trailing "Encrypt" helper: takes the form's current
-     * field values and patches the apiKey field back with the key in its
-     * stored {@code enc:} form. Already-tagged values ({@code enc:} /
-     * {@code plain:}) and {@code ${VAR}} placeholders pass through unchanged
-     * — a placeholder must stay a placeholder.
+     * Backs the form's "Encrypt" helper. Already-tagged values ({@code enc:} /
+     * {@code plain:}) and {@code ${VAR}} placeholders pass through unchanged.
      */
     @PostMapping("/encrypt-key")
     public UiPatch encryptKey(@RequestParam("form") String formId,
@@ -113,25 +110,9 @@ public class LlmConfigUiController {
     }
 
     /**
-     * isAlias, type, provider, base URL or model switched: re-render every
-     * dependent group. Alias mode collapses the form to the delegation target;
-     * provider mode shows the base fields plus the type- and provider-specific
-     * groups. Values the admin already typed ride along in the submitted form
-     * body and win over the stored config, so toggling never loses input.
-     *
-     * <p>Picking a provider ({@code reason=provider}) fills in its endpoint —
-     * {@code https://api.mistral.ai} for Mistral, {@code https://api.groq.com/openai}
-     * for Groq — as long as the base URL is still empty or another provider's
-     * default; a URL someone typed themselves (a proxy, a local server) is never
-     * overwritten, and no other trigger replaces a URL that is there.
-     *
-     * <p>The endpoint is then asked for its models, so the Model field becomes a
-     * dropdown: LM Studio through its native API, every other provider but Azure
-     * through its {@code /v1/models} listing. When the trigger was the model pick
-     * itself ({@code reason=model}) — or the context window is still empty — the
-     * picked model's context window (and, from LM Studio, its capabilities) are
-     * written into the settings group. A pick also names a config that has no
-     * name yet, after the model.
+     * Re-renders every dependent group when a field the form hangs on switched.
+     * Values the admin already typed win over the stored config, so toggling
+     * never loses input; a base URL someone typed themselves is never overwritten.
      */
     @PostMapping("/field-groups")
     public UiPatch fieldGroups(@RequestParam("form") String formId,
@@ -214,22 +195,14 @@ public class LlmConfigUiController {
                                 LlmConfigFormComponent.providerParamsGroup(provider, type, config))));
     }
 
-    /** First non-null value — form input wins over the stored config. */
     private static String or(String formValue, String stored) {
         return formValue != null ? formValue : stored;
     }
 
     /**
-     * The base URL the form should show for this provider: what is in the form
-     * when somebody chose it, the provider's own endpoint otherwise. Right
-     * after the provider select changed, "somebody chose it" excludes another
-     * provider's default — that is what sits in the field then, and leaving it
-     * there would point Mistral at OpenAI. Any other re-render keeps a
-     * non-empty URL as it is, even one that equals some provider's default: an
-     * OpenAI-compatible config aimed at a local Ollama on
-     * {@code http://localhost:11434} means exactly that.
-     *
-     * @param providerSwitched whether the provider select triggered this render
+     * Right after the provider select changed, another provider's default in the
+     * field is replaced — leaving it would point Mistral at OpenAI. Any other
+     * re-render keeps a non-empty URL, even one that equals a provider's default.
      */
     static String baseUrlFor(LlmModelProvider provider, String baseUrl, boolean providerSwitched) {
         if (provider == null) return baseUrl;
@@ -307,11 +280,7 @@ public class LlmConfigUiController {
         return ModelChoices.ofRemote(remoteModels(config.provider(), config.baseUrl(), config.apiKey()));
     }
 
-    /**
-     * The models an endpoint offers, asked with a key as it is stored: {@code
-     * ${VAR}} expanded and {@code enc:} decrypted, exactly as before a call.
-     * For a form that has a provider, an endpoint and a key but no config yet.
-     */
+    /** Asked with the key as it is stored: {@code ${VAR}} expanded and {@code enc:} decrypted, as before a call. */
     private ModelListing<ProviderModelCatalog.Model> remoteModels(LlmModelProvider provider, String baseUrl, String apiKey) {
         LlmConfig probe = new LlmConfig(LlmConfigId.random(), "probe", provider, null, baseUrl, apiKey,
                 0, 0, Map.of(), null, false, null, null, null, LlmConfigType.CHAT, null, List.of(), null);
@@ -331,10 +300,7 @@ public class LlmConfigUiController {
         return list();
     }
 
-    /**
-     * Saves the edit form against the version it was opened with; when the config
-     * was saved since, the form stays on screen with a toast instead.
-     */
+    /** When the config was saved since the form was opened, the form stays with a toast. */
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable("id") String idValue,
                                     @RequestBody Map<String, Object> raw) {

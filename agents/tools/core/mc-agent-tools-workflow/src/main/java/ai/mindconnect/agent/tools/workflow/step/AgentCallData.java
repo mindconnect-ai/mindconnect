@@ -24,9 +24,8 @@ public class AgentCallData extends BaseStepData {
      * {@code llmConfigName}, {@code description}, and {@code tools} — a list
      * of maps with {@code name}, optional {@code tool} (alias target) and
      * {@code overrides} (config + params pins). String values anywhere in the
-     * spec are expression-resolved against the workflow scope, so e.g. a
-     * store name can flow into a pin: {@code {"params": {"store": "${store}"}}}.
-     * Upserting is idempotent per name — a ForEach reuses one definition.
+     * spec are expression-resolved against the workflow scope. Upserting is
+     * idempotent per name, so a ForEach reuses one definition.
      */
     private java.util.Map<String, Object> agentSpec;
 

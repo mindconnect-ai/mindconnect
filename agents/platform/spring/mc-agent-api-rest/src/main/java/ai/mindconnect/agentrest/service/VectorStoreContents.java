@@ -44,7 +44,7 @@ public class VectorStoreContents {
     /** The stores {@code shown} lets through, each with its index and how much it holds. */
     public List<StoreSummary> summaries(Predicate<VectorStoreInstance> shown) {
         VectorStores vs = stores.getObject();
-        // Opening the index first brings in what the namespace kept before 0.9.
+        // Opening the index first migrates older registrations.
         vs.index();
         return vs.registry().instances().stream().filter(shown).map(instance -> {
             try {

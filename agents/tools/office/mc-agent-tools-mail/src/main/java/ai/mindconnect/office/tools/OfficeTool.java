@@ -85,8 +85,6 @@ public final class OfficeTool implements Tool {
         }
     }
 
-    // ── schema ──────────────────────────────────────────────────────────────
-
     public static Map<String, Object> object(Map<String, Object> properties, String... required) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("type", "object");
@@ -122,8 +120,6 @@ public final class OfficeTool implements Tool {
     public static Map<String, Object> strings(String description) {
         return Map.of("type", "array", "items", Map.of("type", "string"), "description", description);
     }
-
-    // ── arguments ───────────────────────────────────────────────────────────
 
     public static String str(Map<String, Object> args, String name) {
         Object value = args.get(name);

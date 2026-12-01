@@ -26,18 +26,12 @@ import java.util.Optional;
 /**
  * Installs an {@code agent} entry.
  *
- * <p>Like the LLM config, the agent is re-addressed on the way in: a new agent
- * gets a fresh {@link AgentId}, a re-import keeps the local id and version so
- * that sessions, lists of sub-agents and tool bindings still point at the same
- * agent. Timestamps are this installation's — {@code createdAt} is when the
- * agent arrived here, not when its author wrote it.
+ * <p>A new agent gets a fresh {@link AgentId}; a re-import keeps the local id
+ * and version so that sessions, lists of sub-agents and tool bindings still
+ * point at the same agent.
  *
- * <p>What is <em>not</em> checked is what the agent refers to. An imported
- * agent may name an LLM config or a sub-agent this installation does not have;
- * that is what an entry's {@code requires} and a package are for, and an agent
- * whose model is missing says so plainly on its own screen. Refusing the
- * import would only make the two halves of a package impossible to install in
- * any order.
+ * <p>What the agent refers to is not checked: refusing the import would make
+ * the two halves of a package impossible to install in any order.
  */
 public class AgentDefinitionInstaller implements RegistryInstaller {
 

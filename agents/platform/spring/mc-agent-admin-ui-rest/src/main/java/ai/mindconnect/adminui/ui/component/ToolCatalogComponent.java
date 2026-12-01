@@ -16,20 +16,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Read-only catalog of every tool the runtime's {@link ai.mindconnect.agent.tool.port.out.ToolRegistry}
- * knows about — the union of built-in {@code ToolFactory} tools and
- * {@code MultiToolProvider}-contributed tools. Unlike the per-agent tool list
- * (which is editable), this is purely informational: it shows what's available
- * to wire onto an agent, with each tool's description, its parameters and
- * its declared config overrides as readable tables in a collapsible body.
+ * Read-only catalog of every tool the runtime's
+ * {@link ai.mindconnect.agent.tool.port.out.ToolRegistry} knows: what is
+ * available to wire onto an agent.
  */
 public final class ToolCatalogComponent implements UiComponent {
 
-    /**
-     * One catalog row: group (rubric), optional subgroup (the source within
-     * that rubric — an MCP server, say), name, description, parameters
-     * schema and declared overrides schema.
-     */
+    /** One catalog row; {@code subgroup} is the optional source within the group, an MCP server say. */
     public record Entry(String group, String subgroup, String name, String description,
                         Object schema, Object overridesSchema, boolean enabled) {
 
@@ -68,7 +61,6 @@ public final class ToolCatalogComponent implements UiComponent {
         return catalogList();
     }
 
-    /** Compact search in the list header: typing + Enter (the field's change event) re-renders filtered. */
     private UiForm searchForm() {
         String formId = "tool-search";
         UiForm form = UiForm.of(formId, null);
@@ -92,8 +84,6 @@ public final class ToolCatalogComponent implements UiComponent {
             return list;
         }
 
-        // One collapsible section per rubric (closed), in the
-        // (already sorted) order the entries arrive.
         Map<String, List<Entry>> byGroup = new LinkedHashMap<>();
         for (Entry e : entries) {
             byGroup.computeIfAbsent(e.group() == null ? "general" : e.group(), g -> new ArrayList<>()).add(e);
@@ -101,9 +91,7 @@ public final class ToolCatalogComponent implements UiComponent {
         byGroup.forEach((group, groupEntries) -> {
             String gid = "tool-group-" + group.toLowerCase().replaceAll("\\W+", "-");
             var groupList = UiList.of(gid + "-list", "");
-            // Within a group, tools that name a source are gathered under it —
-            // one MCP server's forty tools are a section, not a wall. Tools
-            // without a source keep their place directly in the group.
+            // Tools that name a source are gathered under it: forty tools are a section, not a wall.
             Map<String, List<Entry>> bySubgroup = new LinkedHashMap<>();
             for (Entry e : groupEntries) {
                 bySubgroup.computeIfAbsent(e.subgroup(), sg -> new ArrayList<>()).add(e);
@@ -120,8 +108,7 @@ public final class ToolCatalogComponent implements UiComponent {
                         .content(subList)
                         .collapsible(subgroup + "  (" + subEntries.size() + ")", false, sid + "-sum"));
             });
-            // Empty label: the collapse summary is the heading; a label would
-            // repeat the group name inside the open section. Starts collapsed.
+            // Empty label: the collapse summary is the heading.
             list.item(UiList.Item.of(gid, "")
                     .content(groupList)
                     .collapsible(displayGroup(group) + "  (" + groupEntries.size() + ")", false, gid + "-sum"));
@@ -150,17 +137,11 @@ public final class ToolCatalogComponent implements UiComponent {
                 .dispatch("GET", "/admin/api/tools/" + e.name() + "/settings"));
         return UiList.Item.of("tool-" + e.name(), e.name())
                 .content(content)
-                // Client-controlled collapse: starts closed, the user's
-                // toggle survives any re-render (consistent with task cards).
+                // Client-controlled: the user's toggle survives any re-render.
                 .collapsibleClient(summary(e), "tool-sum-" + e.name());
     }
 
-    /**
-     * Collapsed-state summary line: name + first line of the description.
-     * A switched-off tool says so here, because this line is the whole row
-     * an operator sees before opening it — and a row that looks like every
-     * other one would make the catalog a list of lies.
-     */
+    /** A switched-off tool says so here: this line is all one sees before opening the row. */
     private static String summary(Entry e) {
         String d = e.description() == null ? "" : e.description().strip();
         int nl = d.indexOf('\n');
@@ -170,7 +151,6 @@ public final class ToolCatalogComponent implements UiComponent {
         return d.isBlank() ? head : head + " — " + d;
     }
 
-    /** Description as markdown; parameters/overrides render as tables below. */
     private static String toolBody(Entry e) {
         if (e.description() != null && !e.description().isBlank()) {
             return e.description().strip();

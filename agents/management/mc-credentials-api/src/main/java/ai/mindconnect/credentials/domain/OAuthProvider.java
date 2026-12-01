@@ -13,8 +13,7 @@ import java.util.UUID;
  * <p>{@link #extraAuthzParams()} is appended verbatim to the authorization
  * URL (e.g. Atlassian's {@code audience}, Google's {@code access_type}).
  * {@link #additionalParams()} is a free-form bag for configuration that
- * doesn't warrant a top-level field — same idea as
- * {@code LlmConfig.additionalParams}.
+ * doesn't warrant a top-level field.
  */
 public record OAuthProvider(
         UUID id,
@@ -44,7 +43,6 @@ public record OAuthProvider(
         additionalParams = additionalParams == null ? Map.of()  : Map.copyOf(additionalParams);
     }
 
-    /** Returns a copy with a new {@code clientSecret}; everything else preserved. */
     public OAuthProvider withClientSecret(String newClientSecret) {
         return new OAuthProvider(id, name, kind, clientId, newClientSecret,
                 authzUrl, tokenUrl, defaultScopes, usePkce, extraAuthzParams, additionalParams);

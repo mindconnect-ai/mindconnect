@@ -138,8 +138,6 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return this;
     }
 
-    // ── TaskQueue ───────────────────────────────────────────────────────────
-
     @Override
     public String submit(TaskSubmission submission) {
         if (!open) throw new TaskQueueException("Queue is closed");
@@ -268,8 +266,6 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         }
     }
 
-    // ── maintenance: keep our leases, reclaim the dead ones ─────────────────
-
     /**
      * Two halves of the same contract with a leasing store: tell it we are
      * still alive for what we run, and pick up what a node that stopped
@@ -314,8 +310,6 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         }
     }
 
-    // ── dispatch ────────────────────────────────────────────────────────────
-
     private void dispatchLoop() {
         while (open) {
             boolean permitHeld = false;
@@ -331,9 +325,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                         permitHeld = false;   // released HERE — the catch must not release again
                     }
                     synchronized (wakeup) {
-                        // Sleep until the next task is due, but never longer than
-                        // the old fixed tick — that timeout still catches
-                        // submit/claim races.
+                        // Sleep until the next task is due, at most 500 ms, which also catches submit/claim races.
                         long waitMs = 500;
                         java.util.Optional<java.time.Instant> due = store.nextDueAt(workers.keySet());
                         if (due.isPresent()) {

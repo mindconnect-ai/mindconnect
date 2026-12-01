@@ -19,11 +19,7 @@ import java.util.Map;
  * keeps turns knows more about their end than the loop does.
  *
  * <p>A closed family, so a {@code switch} over it needs no {@code default}:
- * the records here and the two {@link TurnInterruptionEvent}s. What the
- * session runtime adds is its own closed family in the session API, and a
- * plugin's event is a {@link StreamEvent} of its own — see
- * {@code SessionEvent#event()} for the cases a switch over a session's
- * stream needs.
+ * the records here and the two {@link TurnInterruptionEvent}s.
  */
 public sealed interface TurnStreamEvent extends StreamEvent
         permits TurnStreamEvent.AskingLlm, TurnStreamEvent.TextDelta, TurnStreamEvent.Thinking,

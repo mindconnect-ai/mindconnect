@@ -33,22 +33,12 @@ import java.util.UUID;
  * Transcription as a job: the recording is stored, a task is queued, and the
  * caller gets an id to come back with.
  *
- * <p>Why a task and not a straight call: a long recording takes longer than a
- * caller wants to hold a connection open, the provider does fail now and
- * then, and the queue already answers both — it retries, it survives a
- * restart with the Postgres store, and it spreads over nodes. What a caller
- * gets back is a place to poll and a channel to watch; both are handed over
- * with the job, so nobody has to assemble a URL.
+ * <p>A task and not a straight call: a long recording outlasts a connection,
+ * and the queue retries and survives a restart.
  *
- * <p>The audio does not travel in the task's payload. Payloads are documents,
- * and a recording is megabytes — it goes to the {@link FileStore} and the
- * payload names it. That is also what makes a second attempt possible: it
- * reads the same file.
- *
- * <p>The recording stays in the store afterwards, and its id comes back with
- * the job. It is an upload like any other from there on: fetch it again, keep
- * it as the evidence behind a transcript, delete it when it has served its
- * purpose. Nothing here throws away what a caller may still want.
+ * <p>The audio goes to the {@link FileStore}, not into the task's payload: a
+ * recording is megabytes, and a second attempt reads the same file. The
+ * recording stays there afterwards; nothing here deletes it.
  */
 @Service
 public class TranscriptionJobService {
@@ -121,9 +111,7 @@ public class TranscriptionJobService {
         if (requester != null) payload.put("userId", requester.value());
 
         // The id is ours before the queue has it, so "queued" is on the
-        // channel before a worker can publish "running". Submitting first and
-        // announcing afterwards is a race the worker sometimes wins, and the
-        // events would then arrive out of order.
+        // channel before a worker can publish "running".
         String taskId = "task_" + UUID.randomUUID();
         channels.publish(taskId, TranscriptionEvent.status("queued"));
         queue.submit(TaskSubmission.of(TYPE, payload).withId(taskId).withMaxAttempts(MAX_ATTEMPTS));
@@ -216,14 +204,9 @@ public class TranscriptionJobService {
     }
 
     /**
-     * Waits for the job to end, at most {@code timeout}. Returns the record as
-     * it looks when the wait is over — <em>still running</em> is a valid
-     * answer, and the common one for a recording longer than the patience of
-     * the caller.
-     *
-     * <p>The queue treats a timeout as an error and throws; here it is the
-     * expected outcome, so it is caught and answered with the job as it
-     * stands. Only an id nobody knows comes back empty.
+     * Waits for the job to end, at most {@code timeout}; <em>still running</em>
+     * is a valid answer, so the queue's timeout is caught. Only an id nobody
+     * knows comes back empty.
      */
     public Optional<TaskRecord> await(String taskId, Duration timeout) {
         if (queue.get(taskId).isEmpty()) return Optional.empty();
@@ -256,8 +239,6 @@ public class TranscriptionJobService {
         Object userId = task.payload().get("userId");
         return userId == null ? Optional.empty() : Optional.of(UserId.of(String.valueOf(userId)));
     }
-
-    // ── The worker ─────────────────────────────────────────────────────────
 
     /**
      * One attempt at a job. Whatever happens is published on the job's channel
@@ -305,10 +286,7 @@ public class TranscriptionJobService {
 
         String configName = payload.get("configName") == null
                 ? DEFAULT_CONFIG_NAME : string(payload, "configName");
-        // The transcript goes onto the channel as it forms, so a watching
-        // client reads along instead of waiting for the end. A model that
-        // answers in one piece publishes one delta — same events, same code
-        // on the other side.
+        // The transcript goes onto the channel as it forms, so a watcher reads along.
         LlmTranscriptionResult result = speech.transcribe(configName, request,
                 fragment -> channels.publish(taskId, TranscriptionEvent.delta(fragment)));
 

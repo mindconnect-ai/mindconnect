@@ -19,9 +19,8 @@ import java.util.Optional;
 import java.util.Map;
 
 /**
- * Body of the "Test tool" modal for the top-level tool catalog — the same
- * shape as {@link ToolTestComponent}, but identified by tool <em>name</em>
- * (no owning agent). Dispatches to {@code /admin/api/tools/{name}/test}.
+ * Body of the "Test tool" dialog of the tool catalog: like
+ * {@link ToolTestComponent}, but by tool name, with no owning agent.
  */
 public final class ToolCatalogTestComponent implements UiComponent {
 
@@ -54,8 +53,7 @@ public final class ToolCatalogTestComponent implements UiComponent {
     public UiNode render() {
         Map<String, Object> schemaMap = resolveSchema();
         String schema = prettySchema(schemaMap);
-        // Pre-fill with an example derived from the schema, so the admin starts
-        // from a skeleton with the right fields rather than an empty object.
+        // A skeleton from the schema beats an empty object.
         String initialJson = previousJson != null && !previousJson.isBlank()
                 ? previousJson
                 : JsonSchemaSample.example(schemaMap, json);
@@ -70,8 +68,7 @@ public final class ToolCatalogTestComponent implements UiComponent {
                 .hint("A JSON object: the arguments of the tool call. Empty object = no arguments."))
             .action(UiAction.primary("send", "Send").icon("send")
                     .dispatch("POST", "/admin/api/tools/" + toolName + "/test", id()))
-            // Close only removes the overlay (a tiny remove-patch) — never a
-            // page reload, so the page state behind the dialog survives.
+            // Close only removes the overlay, so the page state behind it survives.
             .action(UiAction.secondary("close", "Close").icon("close")
                     .dispatch("POST", "/admin/api/tools/test-dialog/close"));
 
@@ -80,14 +77,13 @@ public final class ToolCatalogTestComponent implements UiComponent {
         return stack;
     }
 
-    /** Resolves the tool's parameter schema, or null if the tool can't resolve. */
+    /** Null if the tool cannot be resolved. */
     private Map<String, Object> resolveSchema() {
         var resolved = toolRegistry.resolve(
                 ToolBinding.of(toolName), Optional.empty());
         return resolved.map(t -> t.definition().parametersSchema()).orElse(null);
     }
 
-    /** Pretty-prints a schema map for the read-only display, or null. */
     private String prettySchema(Map<String, Object> schemaMap) {
         if (schemaMap == null) return null;
         try {

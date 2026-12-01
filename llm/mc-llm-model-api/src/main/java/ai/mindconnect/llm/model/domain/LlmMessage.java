@@ -12,9 +12,9 @@ import java.util.stream.Collectors;
  *
  * @param parts          the content blocks; empty for an assistant turn that
  *                       only calls tools
- * @param thinkingBlocks reasoning blocks (with signatures) that preceded the
- *        tool calls in an assistant turn. Must be replayed before {@code toolCalls} in history
- *        (see {@link ThinkingBlock}).
+ * @param thinkingBlocks reasoning blocks that preceded the tool calls in an assistant turn
+ *        (Anthropic's signed blocks, OpenAI's reasoning items); replayed before
+ *        {@code toolCalls}, see {@link ThinkingBlock}
  */
 public record LlmMessage(MessageRole role, List<LlmContent> parts, String toolCallId,
                          List<ToolCall> toolCalls, List<ThinkingBlock> thinkingBlocks) {

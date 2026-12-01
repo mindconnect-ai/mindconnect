@@ -1,17 +1,10 @@
 /*
  * "New group" on the agent form.
  *
- * The group select offers the rubrics that are already in use — read off the
- * agents themselves, because there is no group registry and a value the list
- * only groups by does not earn a table of its own. That leaves one thing the
- * select cannot do: name a rubric that does not exist yet. This adds the
- * button for it, swapping the select for a plain field and back.
- *
- * Injected rather than rendered, like the icon picker and the theme switch:
- * the form is server-rendered, and this is a browser affordance with no
- * request behind it. Exactly one control called `group` is in the DOM at any
- * moment, so the form submits the same way whichever mode it is in — and if
- * the script never loads, the select alone still works.
+ * The group select offers only rubrics in use; this button swaps it for a
+ * plain field to name a new one. Exactly one control called `group` is in the
+ * DOM at any moment, so the form submits the same way in either mode, and
+ * without this script the select alone still works.
  */
 (function () {
     const NAME = "group";

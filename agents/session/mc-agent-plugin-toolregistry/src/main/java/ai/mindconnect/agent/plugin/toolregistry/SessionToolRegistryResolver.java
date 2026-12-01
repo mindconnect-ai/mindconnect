@@ -22,16 +22,11 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
- * A session's tools from a tool registry: an agent is offered the tools of the
- * registry — the ones the {@code mc-agent-tools-*} modules on the classpath bring —
- * that its {@link ToolBinding}s name and a filter lets through, each resolved for
- * the session's user and one working directory. The filter is asked on every call,
- * by tool name, so it can follow settings that change while the program runs. A
- * name no plugin answers, or a plugin that is not available, is not offered.
- * What a tool throws is a failed result.
+ * A session's tools from a tool registry: the tools the agent's {@link ToolBinding}s name and a
+ * filter lets through, each resolved for the session's user and one working directory. The filter
+ * is asked on every call so it can follow settings that change while the program runs.
  *
- * <p>Closing the resolver closes the registry when it can be closed, as the one
- * {@link #load} makes; give the constructor only a registry it may close.
+ * <p>Closing the resolver closes the registry; give the constructor only a registry it may close.
  */
 public final class SessionToolRegistryResolver implements SessionToolResolver, AutoCloseable {
 
@@ -46,10 +41,8 @@ public final class SessionToolRegistryResolver implements SessionToolResolver, A
     }
 
     /**
-     * Every plugin on the classpath that {@code offered} lets through, working
-     * below {@code workingDirectory} — {@code List.of("bash", "web_search")::contains}
-     * for a fixed set. {@code settings} are what the plugins read by key, such as
-     * {@code tavilyApiKey} for {@code web_search}; a blank one counts as not set.
+     * Every tool on the classpath that {@code offered} lets through, working below
+     * {@code workingDirectory}. {@code settings} are what the tools read by key; a blank one counts as not set.
      */
     public static SessionToolRegistryResolver load(Path workingDirectory, Map<String, String> settings,
                                                       Predicate<String> offered) {

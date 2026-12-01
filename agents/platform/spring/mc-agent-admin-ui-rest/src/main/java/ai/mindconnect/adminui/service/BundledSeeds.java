@@ -22,16 +22,11 @@ import java.util.Optional;
 /**
  * The records the classpath ships under {@code initial-data/} — in every jar,
  * the app's own and every module or extension added to it — read into the
- * types the stores save. The start-up seeding, the per-namespace seeding and
- * the Migrations screen all read through here. Agents, skills and LLM configs
- * are read by {@link SeedReader}, which the CLI shares; workflows, which only
- * this app stores, here:
+ * types the stores save. Workflows ({@code workflows/*.json}) are named by
+ * their file name without {@code .json}: they are stored under an id, not an
+ * in-record name.
  *
- * <ul>
- *   <li>{@code workflows/*.json} — a {@link WorkflowData}, by its file name without
- *       {@code .json}: workflows are stored under an id, not an in-record name.</li>
- * </ul>
- * A file that cannot be read is logged and left out. Nothing is cached: the
+ * <p>A file that cannot be read is logged and left out. Nothing is cached: the
  * callers read seldom, and each gets fresh instances to save.
  */
 public final class BundledSeeds {
@@ -77,10 +72,7 @@ public final class BundledSeeds {
 
     private final String location;
     private final SeedReader reader;
-    /**
-     * Workflows carry {@code @class} type info and legacy shapes a plain mapper
-     * cannot read — same mapper the workflow stores use.
-     */
+    /** Workflows carry {@code @class} type info: read with the workflow stores' mapper. */
     private final ObjectMapper workflowMapper;
 
     /** The seeds of {@code initial-data/} on the classpath. */

@@ -11,7 +11,7 @@ mvn -f llm/mc-llm-gateway-app/pom.xml spring-boot:run     # port 8095, MC_LLM_GA
 ```
 
 `MC_LLM_GATEWAY_DB_URL`, `_USER` and `_PASSWORD` point it at another database;
-`mindconnect.llm.persistence=memory` runs it without one (formerly `mindconnect.llm.store`, which still works for now).
+`mindconnect.llm.persistence=memory` runs it without one.
 
 On start the namespace `default` (`mindconnect.llm.seed-namespace`) gets three OpenAI
 configs, unless one of that name is there already: `openai-chat` (`gpt-6-luna`),

@@ -5,10 +5,9 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
- * The line that tells a user where the CLI's data went. The CLI used to keep it in {@code ./data}
- * of the directory it was started in, as user {@code mcuser}; it now shares {@code ~/.mindconnect/data}
- * and the user {@code local} with the {@code mc} command. The old data is never moved, merged or
- * deleted — whoever wants it back points the CLI at it.
+ * The line that tells a user with CLI data in {@code ./data} where the CLI's data is
+ * ({@code ~/.mindconnect/data}, shared with the {@code mc} command). That data is never moved,
+ * merged or deleted; whoever wants it points the CLI at it.
  */
 final class OldDataNotice {
 

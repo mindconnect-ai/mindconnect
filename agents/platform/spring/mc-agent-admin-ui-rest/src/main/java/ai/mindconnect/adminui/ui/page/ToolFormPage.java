@@ -10,9 +10,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiPage;
 
 /**
- * Tool create/edit form for an agent. Same page for both modes — the
- * wrapped {@link ToolFormComponent} accepts {@code null} as the
- * "new tool" marker.
+ * Tool create/edit form for an agent, one page for both modes.
  */
 public final class ToolFormPage extends AdminPage {
 
@@ -22,8 +20,7 @@ public final class ToolFormPage extends AdminPage {
     private final JsonMapperFactory json;
 
     /**
-     * @param tool {@code null} for the new-tool form, a populated
-     *             {@link ToolBinding} for the edit form
+     * @param tool {@code null} for the new-tool form
      */
     public ToolFormPage(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, JsonMapperFactory json) {
         this.agent = agent;

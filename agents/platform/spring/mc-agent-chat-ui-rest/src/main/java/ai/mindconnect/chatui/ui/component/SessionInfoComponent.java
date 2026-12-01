@@ -11,12 +11,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 /**
- * The "Info" tab of a chat page — a read-only key/value list of
- * session metadata (id, agent, status, user, started-at, title) plus
- * a "Back to Agent" link.
- *
- * <p>Static by construction: the panel never updates incrementally.
- * It only exposes {@link #render()}; there are no patch operations.
+ * A read-only key/value list of a session's metadata with the host's link
+ * back to the agent.
  */
 public final class SessionInfoComponent implements UiComponent {
 
@@ -29,7 +25,6 @@ public final class SessionInfoComponent implements UiComponent {
     private ai.mindconnect.chatui.ui.ChatHostLinks hostLinks =
             ai.mindconnect.chatui.ui.ChatHostLinks.NONE;
 
-    /** Host-contributed links (the LLM-config href). Default: none. */
     public SessionInfoComponent withHostLinks(ai.mindconnect.chatui.ui.ChatHostLinks links) {
         this.hostLinks = links == null ? ai.mindconnect.chatui.ui.ChatHostLinks.NONE : links;
         return this;

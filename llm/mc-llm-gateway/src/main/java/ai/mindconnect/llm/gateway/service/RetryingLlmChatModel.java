@@ -38,17 +38,12 @@ final class RetryingLlmChatModel implements LlmChatModelCall {
                               Consumer<LlmChatStreamChunk> handler,
                               Cancellation cancellation,
                               LlmCallListener listener) {
-        // No retry policy on the config (null) → no retry at all: a single
-        // attempt, transient errors propagate immediately. Retry only happens
-        // when a config explicitly opts in with an enabled policy.
         RetryConfig policy = config.retry();
         int maxAttempts = (policy != null && policy.enabled()) ? policy.maxAttempts() : 1;
 
         int attempt = 0;
         while (true) {
             attempt++;
-            // Latch: flips the first time we forward a chunk for THIS attempt.
-            // Once any attempt has streamed content we must not retry.
             AtomicBoolean committed = new AtomicBoolean(false);
             Consumer<LlmChatStreamChunk> guarded = chunk -> {
                 committed.set(true);
@@ -57,12 +52,10 @@ final class RetryingLlmChatModel implements LlmChatModelCall {
 
             try {
                 delegate.chatStreaming(config, endpoint, request, guarded, cancellation, listener);
-                return; // completed (possibly after streaming) — done
+                return;
             } catch (LlmTransientException te) {
                 if (committed.get() || attempt >= maxAttempts || cancellation.isCancelled()) {
-                    // Out of attempts is the state an admin needs to see by
-                    // itself: it is the moment the call either falls back to
-                    // another model or fails outright.
+                    // Out of attempts is worth a warning: the call now falls back or fails.
                     if (!committed.get() && !cancellation.isCancelled() && maxAttempts > 1) {
                         log.warn("LLM {} exhausted after {} attempt(s) for config '{}' (model {}) — no attempt left",
                                 te.status() == 429 ? "rate limit (HTTP 429)" : "transient error HTTP " + te.status(),

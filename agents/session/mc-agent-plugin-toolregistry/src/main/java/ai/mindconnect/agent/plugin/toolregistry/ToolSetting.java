@@ -11,8 +11,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 
 /**
- * What the tools on the classpath read by key, each the installation's setting it always was: the
- * tools' keys ({@code tavilyApiKey}) are their own, the settings keep the installation's names
+ * What the tools on the classpath read by key, each an installation setting: the tools' keys
+ * ({@code tavilyApiKey}) are their own, the settings keep the installation's names
  * ({@code tools.tavily-api-key}). The data directory and the file store are the installation's.
  */
 final class ToolSetting {

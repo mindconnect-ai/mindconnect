@@ -15,10 +15,8 @@ import org.springframework.context.annotation.ComponentScan;
 import java.util.concurrent.TimeUnit;
 
 /**
- * The agent server. The agent runtime — repositories, LLM layer, tools, turn
- * loop — comes from {@code mc-agent-starter-session}, built from the same
- * features the embedded builder installs and configured from the
- * {@code mindconnect.*} properties; what is left here is the server's own.
+ * The agent server. The agent runtime comes from {@code mc-agent-starter-session};
+ * what is left here is the server's own.
  */
 @SpringBootApplication
 @ComponentScan(basePackages = {

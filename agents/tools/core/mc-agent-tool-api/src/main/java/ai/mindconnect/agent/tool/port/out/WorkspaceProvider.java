@@ -9,7 +9,7 @@ import java.util.Optional;
 /**
  * Decides where a session's files and commands live. Without one in the
  * {@code ToolEnvironment}, the file tools work on this machine under the
- * session's roots, as they always did. With one — a virtual environment
+ * session's roots. With one — a virtual environment
  * server, say — they work on the session's workspace there, and {@code bash}
  * runs in its container.
  *

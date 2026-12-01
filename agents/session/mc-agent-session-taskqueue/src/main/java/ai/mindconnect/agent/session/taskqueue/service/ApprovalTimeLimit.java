@@ -18,12 +18,9 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * its own, delayed by the time limit, that hands the turn which asked a rejection saying that
  * nobody answered. A call answered meanwhile has its answer, and the rejection is passed over.
  *
- * <p>Started when the turn parks on the approval ({@link TurnStopReporter}) and withdrawn when the
- * approval is answered ({@link InterruptionAnswerDispatcher}) or its turn ends, so no task waits
- * for a question nobody asks any more. A delayed task, and
- * not a timer in memory, so the limit holds across a restart. Both sides
- * in one class because they are one agreement — what {@link #watch} puts into the task is what
- * {@link #execute} reads.
+ * <p>Withdrawn when the approval is answered or its turn ends, so no task waits for a question
+ * nobody asks any more. A delayed task, and not a timer in memory, so the limit holds across a
+ * restart.
  */
 final class ApprovalTimeLimit implements TaskWorker {
 

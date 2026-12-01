@@ -18,13 +18,8 @@ import java.nio.charset.StandardCharsets;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * What a tool returned, whole, as a file. A tool card draws only the
- * beginning of a long result; the session keeps all of it, and this is where
- * the reader gets it.
- *
- * <p>Like every session-addressed chat endpoint, a session that is not the
- * caller's is answered with a 404: a tool's output is what its user had the
- * agent read.
+ * What a tool returned, whole, as a file: a tool card draws only the
+ * beginning of a long result. A session that is not the caller's answers 404.
  */
 @RestController
 public class ToolResultDownloadController {
@@ -39,7 +34,7 @@ public class ToolResultDownloadController {
         this.ownership = ownership;
     }
 
-    /** Where the result kept as this message of this session is downloaded; {@code null} for a message without an id. */
+    /** {@code null} for a message without an id. */
     public static String url(SessionId sessionId, String messageId) {
         return sessionId == null || messageId == null ? null
                 : PATH.replace("{sessionId}", sessionId.value()).replace("{messageId}", messageId);

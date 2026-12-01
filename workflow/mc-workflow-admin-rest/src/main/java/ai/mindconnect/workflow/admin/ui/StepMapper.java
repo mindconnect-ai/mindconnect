@@ -79,11 +79,7 @@ public final class StepMapper {
         };
     }
 
-    /**
-     * A form step with a one-field starter form, so it runs (and halts with
-     * something to show) straight away. Authors reshape the form via the step's
-     * "Edit as JSON" dialog — the starter doubles as the template to edit.
-     */
+    /** A form step with a one-field starter form, so it runs and halts with something to show straight away. */
     private static FormStepData newFormStep() {
         FormStepData step = new FormStepData();
         UiForm starter = UiForm.of("form", "Your input");
@@ -93,9 +89,8 @@ public final class StepMapper {
     }
 
     /**
-     * Apply the submitted form values onto {@code step}. Throws
-     * {@link StepJsonMapper.InvalidStepJsonException} before touching the step
-     * when the variable assignments are not valid JSON.
+     * Throws {@link StepJsonMapper.InvalidStepJsonException} before touching the
+     * step when the variable assignments are not valid JSON.
      */
     public static void apply(StepData step, Map<String, Object> f, StepJsonMapper json) {
         List<VariableAssignment> assignments = step instanceof AssignVariablesData
@@ -151,11 +146,9 @@ public final class StepMapper {
     }
 
     /**
-     * The comma-separated "waits for" field back into an object schema. Names
-     * already present keep whatever richer type they were given (an enum, a
-     * default) — only new names are added as plain strings, and dropped names are
-     * removed. So editing the quick field never silently flattens the types
-     * someone set via the JSON editor.
+     * The comma-separated "waits for" field back into an object schema. Existing
+     * names keep their richer type, so the quick field never flattens types set
+     * via the JSON editor; only new names are added as plain strings.
      */
     private static Schema mergeResumeParams(Schema existing, String raw) {
         Schema result = Schema.object();

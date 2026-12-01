@@ -67,8 +67,7 @@ final class SessionTurnOrder {
     }
 
     /**
-     * The turn of the line that began to run last; empty in a line where none has, or one kept before
-     * this was noted. A turn behind it in the line that is gone from the queue never ran: it was
+     * The turn of the line that began to run last; empty in a line that notes none. A turn behind it in the line that is gone from the queue never ran: it was
      * withdrawn while it stood in line, and the turns before it may still be unfinished.
      */
     Optional<TurnId> lastBegun(SessionId sessionId) {

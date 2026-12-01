@@ -23,8 +23,6 @@ import java.util.Objects;
  * belongs to the person — which of their accounts a tool runs on, what it is
  * called in their chats, and whether they want it at all.
  *
- * @param id             the binding's own id
- * @param userId         whose it is
  * @param agentId        the agent it applies to; <b>null means every agent</b>
  *                       they chat with
  * @param toolName       the registry name it refers to — what is resolved
@@ -35,11 +33,9 @@ import java.util.Objects;
  * @param description    what the model is told about it; null inherits
  * @param params         the parameters this binding fixes, by parameter name —
  *                       in practice {@code {"account": "arbeit"}}, naming one of
- *                       the user's connections. Flat: they become the
- *                       binding's fixed parameters where the binding is
- *                       built, not here.
- *                       A pinned parameter is written over whatever the model
- *                       passed and is taken out of the schema it sees
+ *                       the user's connections. A pinned parameter is written
+ *                       over whatever the model passed and is taken out of the
+ *                       schema it sees
  * @param enabled        false hides the tool from this user's chats; null and
  *                       true both mean "offered", because switching one
  *                       <em>on</em> that the installation switched off is not
@@ -47,8 +43,6 @@ import java.util.Objects;
  * @param needsApproval  true asks the user before every call. False is not
  *                       stored as a decision: an approval may be tightened by
  *                       any layer and relaxed by none
- * @param createdAt      when they added it
- * @param updatedAt      when they last changed it
  */
 public record UserTool(
         UserToolId id,

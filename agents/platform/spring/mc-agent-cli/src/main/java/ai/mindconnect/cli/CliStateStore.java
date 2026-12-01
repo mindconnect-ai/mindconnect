@@ -12,15 +12,9 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * Reads and writes {@link CliState} to {@code ~/.mindconnect-cli/state.json}.
- * <p>
- * Failure-tolerant: a missing file, malformed JSON, or any IO error returns
- * {@link CliState#empty()} and logs a warning. Writes are best-effort — if the
- * file cannot be written the CLI continues to work, the user just won't be
- * resumed on the next start.
- * <p>
- * Writes are atomic: data goes to {@code state.json.tmp} first and is then
- * moved over {@code state.json} with {@link StandardCopyOption#ATOMIC_MOVE}
- * so a crash mid-write can never leave a half-written state file.
+ * Failure-tolerant and best-effort: losing the state only means the user is not
+ * resumed. Writes go through a temporary file and an atomic move, so a crash
+ * never leaves a half-written state file.
  */
 @Component
 public class CliStateStore {

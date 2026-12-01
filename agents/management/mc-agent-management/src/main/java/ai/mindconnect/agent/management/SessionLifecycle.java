@@ -28,15 +28,12 @@ import ai.mindconnect.channel.ChannelRegistry;
 /**
  * What goes on in the sessions of an installation, as far as a list of
  * sessions is concerned: which are busy, which wait for an approval or an
- * answer, which were opened, renamed or deleted. It hears every session's
- * stream — contributed to the runtime as a listener — and tells each user of
- * their own sessions.
+ * answer, which were opened, renamed or deleted.
  *
  * <p>A session's status is found by one rule, here and nowhere else: what
- * waits for an answer in its tree, else its turn. It is found anew when
- * something in the tree begins, asks, is answered or ends, and kept in the
- * metadata of the session at the top when it changes, so a list reads it
- * without asking every session's turns.
+ * waits for an answer in its tree, else its turn. It is kept in the metadata
+ * of the session at the top, so a list reads it without asking every
+ * session's turns.
  *
  * <p>A user's listeners hear from now on, each on a thread of its own, so a
  * slow one costs the turn that reports nothing. What is told lives in this
@@ -73,7 +70,6 @@ public final class SessionLifecycle implements SessionEventListener {
         return submit.apply(request);
     }
 
-    /** The turn of the session that has not ended, if there is one. */
     Optional<Turn> unfinishedTurn(SessionId sessionId) {
         return unfinishedTurn.apply(sessionId);
     }
@@ -178,7 +174,6 @@ public final class SessionLifecycle implements SessionEventListener {
         topOf(event.sessionId()).ifPresent(this::refresh);
     }
 
-    /** The session at the top of the tree this one is in. */
     private Optional<Session> topOf(SessionId sessionId) {
         Optional<Session> session = sessionRepository.find(sessionId);
         while (session.isPresent() && session.get().parentId().isPresent()) {

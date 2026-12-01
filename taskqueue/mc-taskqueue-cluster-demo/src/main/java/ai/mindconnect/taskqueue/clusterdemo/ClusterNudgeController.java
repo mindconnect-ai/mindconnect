@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The nudge endpoints. All of them are accelerators over a truth that lives
- * in the store — every nudge answers 204 before anything is proven, and a
+ * in the store — the nudge handlers answer 204 before anything is proven, and a
  * caller that never hears back has lost nothing but latency.
  */
 @RestController

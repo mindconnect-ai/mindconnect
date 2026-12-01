@@ -18,14 +18,8 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * Full-text regex search inside a single long document. Returns each match with
- * its page number and a few lines of surrounding context, so the model can
- * locate specific clauses ("termination", "liability") without reading the
- * whole document.
- * <p>
- * Output capped at {@link #MAX_MATCHES} hits and {@link #MAX_CHARS} characters
- * total — large documents can produce thousands of matches and we want bounded
- * output.
+ * Regex search inside one long document, each match with its page and context,
+ * so the model finds a clause without reading the whole document.
  */
 public class GrepDocumentTool implements Tool {
 

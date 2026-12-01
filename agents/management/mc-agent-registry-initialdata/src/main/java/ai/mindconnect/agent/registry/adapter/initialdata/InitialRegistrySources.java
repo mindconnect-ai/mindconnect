@@ -14,17 +14,12 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * Seeds the registries an application ships with, the way it ships its seed
- * agents and MCP servers: one JSON file per registry under
- * {@code initial-data/registries/}, installed on start when no registry of that
- * id is configured yet.
+ * Seeds the registries an application ships with: one JSON file per registry
+ * under {@code initial-data/registries/}, installed on start when no registry
+ * of that id is configured yet.
  *
- * <p>The file is a stored registry — {@code owner} and {@code repo}, and
- * optionally {@code name}, {@code ref}, {@code indexPath}, {@code tokenEnvVar},
- * {@code baseUrl}, {@code enabled}. Its id is the file name, so
- * {@code mindconnect-ai-mc-registry.json} seeds the registry the screen would
- * create for {@code mindconnect-ai/mc-registry}; an {@code id} in the file is
- * ignored rather than trusted to agree with it.
+ * <p>The file is a stored registry whose id is the file name; an {@code id} in
+ * the file is ignored rather than trusted to agree with it.
  *
  * <p>A registry that is already configured is left as it is — an operator who
  * pinned a tag or disabled it keeps that. One that was deleted comes back on

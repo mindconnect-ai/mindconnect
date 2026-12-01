@@ -17,9 +17,8 @@ import java.util.function.Function;
  * queue down). Publishing never blocks, and a listener exception can not
  * break the queue — the two properties that make this safe to attach.
  *
- * <p>This is the ONE place that knows both packages; {@code taskqueue} and
- * {@code channel} stay independent, and splitting them later moves this
- * bridge along with the channel.
+ * <p>The one class that knows both packages; {@code taskqueue} and
+ * {@code channel} stay independent.
  */
 public final class TaskChannelBridge implements TaskListener {
 

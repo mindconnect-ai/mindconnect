@@ -23,22 +23,8 @@ import java.util.Map;
 /**
  * {@link McpProxy} implementation on top of {@code io.modelcontextprotocol.sdk:mcp}.
  *
- * <p>Both transports the SDK offers for talking to a server are here:
- * stdio for a process we start, streamable HTTP for one we do not. Which
- * one a call uses follows from the {@link McpEndpoint} handed in — nothing
- * else in the system has to know the difference.
- *
- * <p>Three flavours of usage are intended:
- * <ul>
- *   <li><b>One-shot</b> via {@link #callTool} / {@link #listTools}: spawn,
- *       initialize, single call, close. Convenient for ad-hoc CLI calls.</li>
- *   <li><b>Persistent</b> via {@link #connect}: caller owns the connection
- *       and is responsible for closing it. Useful for sequences of calls
- *       against the same server.</li>
- *   <li><b>Cached</b> via {@link McpSessionRegistry} on top of {@code connect()}:
- *       per-session reuse with idle eviction. This is what the agent runtime
- *       actually uses.</li>
- * </ul>
+ * <p>stdio for a process this JVM starts, streamable HTTP for one it does not;
+ * the {@link McpEndpoint} handed in decides, so nothing else has to know.
  */
 public final class SdkMcpProxy implements McpProxy {
 

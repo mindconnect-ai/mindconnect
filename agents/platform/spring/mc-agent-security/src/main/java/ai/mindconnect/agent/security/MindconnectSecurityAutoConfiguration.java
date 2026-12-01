@@ -32,13 +32,10 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import java.util.List;
 
 /**
- * The parts the apps compose their security from: the token and notification
- * services over the persistence starter's repositories — the users themselves,
- * their service and their time zones come from the runtime's users plugin,
- * which the persistence starter installs — the caller resolver
- * for the REST layer, and {@link ApiAuthentication}. Filter chains are not
- * defined here — which paths take a browser login, a bearer token or nothing
- * is each app's decision.
+ * The parts apps compose their security from: token and notification services,
+ * the caller resolver and {@link ApiAuthentication}. Filter chains are each
+ * app's, since which paths take a browser login, a bearer token or nothing is
+ * the app's decision.
  *
  * <pre>
  * mindconnect:
@@ -107,11 +104,9 @@ public class MindconnectSecurityAutoConfiguration {
     }
 
     /**
-     * The services keyed by person the screens and the API work with, each the runtime's — the users'
-     * and the credentials' plugins make them; the persistence starters lift the rest, the classes
-     * without a port among them. {@link Connections} is the port the tools look an account
-     * up through, renewing a token on the way; its bean is not called {@code toolConnections}: the
-     * Admin UI has a {@code ToolConnections} service of its own.
+     * The users' and credentials' services the screens and the API inject, each the runtime's.
+     * The {@link Connections} bean is not called {@code toolConnections}, because the Admin UI has
+     * a {@code ToolConnections} service of its own.
      */
     static final class Exports extends RegistryExportRegistrar {
 

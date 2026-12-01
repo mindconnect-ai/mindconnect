@@ -27,22 +27,15 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * The tools of an installation: every tool a module on the classpath
  * offers, less the ones the operator disabled, with the operator's settings
- * laid over them — and their way into the runtime, which resolves a tool an
- * agent binds through this registry.
- *
- * <p>A tool asks its environment for what it works with: a service of the
- * runtime, a service of the host, a setting.
- *
- * <p>A program that builds its runtime in code contributes its own tools under
- * {@link ToolFactory}: they join the classpath's, as if found there.
+ * laid over them. Tools a program contributes under {@link ToolFactory} join
+ * the classpath's, as if found there.
  */
 public final class ToolRegistryPlugin implements Plugin {
 
     /**
-     * A layer over the registry, for a plugin that has a say in which tools
-     * there are: every contributed one wraps what the ones before it in order
-     * ({@code Ordered}, else as installed) left, so the last has the last word. What an operator set for a tool is
-     * applied over all of them.
+     * A layer over the registry, for a plugin that has a say in which tools there are. Layers wrap
+     * in order ({@code Ordered}, else as installed), so the last has the last word; the operator's
+     * settings apply over all of them.
      */
     @FunctionalInterface
     public interface Layer {
@@ -110,8 +103,8 @@ public final class ToolRegistryPlugin implements Plugin {
             for (Layer layer : registry.all(Layer.class)) {
                 offered = layer.over(offered);
             }
-            // The operator's settings outermost: whoever shows them unwraps this one registry to see
-            // the tools they were made for, the ones switched off included.
+            // The operator's settings outermost, so unwrapping this one registry shows the tools they
+            // were made for, the ones switched off included.
             ToolRegistry source = offered;
             ToolRegistry effective = registry.find(ToolRepository.class)
                     .<ToolRegistry>map(operator -> new OverlayToolRegistry(source, operator))

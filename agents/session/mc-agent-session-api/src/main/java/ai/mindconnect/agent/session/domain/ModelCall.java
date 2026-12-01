@@ -20,11 +20,8 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
  *                 the name of the plugin that asks ({@code session-title}, {@code memory},
  *                 {@code response-review}). A hook that shapes the agent's conversation looks at
  *                 turn calls only; one that keeps data from the model looks at all
- * @param listener where the pieces of the answer go while the model writes it — on to the turn's
- *                 listener, which streams them to whoever follows the turn. An {@code around} hook
- *                 that changes the answer changes what is streamed the same way, through
- *                 {@link #with(Consumer)}. A plain consumer and not the loop's listener port: a
- *                 domain type names no port
+ * @param listener where the pieces of the answer go while the model writes it; see
+ *                 {@link #with(Consumer)}. A plain consumer, since a domain type names no port
  */
 public record ModelCall(AgentContext context, LlmPrompt prompt, String purpose, Consumer<TurnStreamEvent> listener) {
 

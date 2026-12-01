@@ -15,10 +15,8 @@ import ai.mindconnect.agent.session.service.SessionFork;
 
 /**
  * A fork of a managed session: the session level's {@link SessionFork}, and what makes the copy a
- * managed session besides. Owner, agent, directories and attached files are in the metadata and go
- * along with it; the title is marked; the status kept for the source stays behind, so the copy is
- * found idle until a turn of its own begins; the summary goes along only where the messages it sums up
- * were copied; a copy at the top of its tree is told to its user as opened.
+ * managed session besides. The status kept for the source stays behind, so the copy is found idle
+ * until a turn of its own begins; the summary goes along only where the messages it sums up were copied.
  */
 final class ManagedSessionFork {
 

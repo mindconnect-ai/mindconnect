@@ -5,8 +5,6 @@ spring:
 
 mindconnect:
   # The data the mc command works on too: ~/.mindconnect/data, or <MC_HOME>/data.
-  # An earlier CLI kept it in ./data as user mcuser; that is left where it is
-  # (start with --mindconnect.data.base-dir=./data --mindconnect.user.id=mcuser to use it).
   data:
     base-dir: ${MC_HOME:${user.home}/.mindconnect}/data
   # The namespace the stores are bound to: data under <base-dir>/<namespace>.
@@ -24,7 +22,7 @@ mindconnect:
     # What holds for a tool no permission rule covers (MINDCONNECT_AGENT_TOOLS_UNRULED).
     # Unset: a tool that changes something — bash, file_write, mail_send, an MCP
     # tool — waits for the user's approval, every other runs. ALLOW runs every
-    # un-ruled tool unasked, changing ones included (how it was before); ASK asks
+    # un-ruled tool unasked, changing ones included; ASK asks
     # for every tool; DENY offers none.
     # tools:
     #   unruled: ALLOW
@@ -33,9 +31,7 @@ mindconnect:
     # Default base directory for bash, file_list, file_read, file_write when a
     # session has no working directory of its own (defaults to user home).
     base-dir: ${user.home}
-    # A session's working directory — where the CLI was launched, or /cd — may
-    # be anywhere: one user, their own machine. A server keeps this under
-    # its tools base-dir.
+    # A session's working directory may be anywhere: one user, their own machine.
     working-dir-root: /
 
   logging:

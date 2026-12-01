@@ -22,14 +22,8 @@ import java.util.function.Function;
 
 /**
  * {@link LlmCallTraceRepository} on Postgres: one row of {@code mc_llm_call_trace}
- * per LLM call, keyed by {@code (namespace, id)}, with the four ids a trace is
- * looked up by and the start time everything is ordered by. Every statement
- * matches the namespace the scope names for the current call.
- *
- * <p>Retention is the file store's rule: after each save, a session keeps
- * its newest {@code maxTracesPerSession} traces and the rest are dropped;
- * zero or less keeps everything. A table made before still has the column
- * {@code conversation_id}; nothing writes it any more.
+ * per LLM call, keyed by {@code (namespace, id)}. After each save a session keeps
+ * its newest {@code maxTracesPerSession} traces; zero or less keeps everything.
  *
  * <p>{@link #findDescendants} walks the parent-turn links in the database
  * with a recursive query, so a deep sub-agent tree costs one round trip; the

@@ -51,22 +51,9 @@ public final class FrontMatter {
     }
 
     /**
-     * The {@code key: value} lines of a header block, keys lower-cased.
-     *
-     * <p>A value may also arrive as an indented block sequence, which is what
-     * anyone writing YAML reaches for:
-     *
-     * <pre>
-     * tools:
-     *   - file_read
-     *   - grep
-     * </pre>
-     *
-     * Those items are joined into the comma form, so the flow list and the
-     * block list mean the same thing. They have to: reading the block form
-     * as an empty value would turn a file naming two tools into one naming
-     * none. For the same reason a blank line between the key and its items,
-     * or between two items, does not end the list.
+     * The {@code key: value} lines, keys lower-cased; an indented block list is
+     * joined into the comma form, blank lines inside it included, so both list
+     * forms mean the same.
      */
     private static Map<String, String> fields(String block) {
         Map<String, String> head = new LinkedHashMap<>();

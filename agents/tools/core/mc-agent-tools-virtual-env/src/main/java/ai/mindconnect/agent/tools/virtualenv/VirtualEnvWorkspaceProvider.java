@@ -26,20 +26,12 @@ import java.util.stream.Stream;
 /**
  * Puts a session's files and commands on a virtual environment server.
  *
- * <p>The workspace is keyed by the template — the binding's {@code environment}
- * override, else the configured default — and the root session, so sub-agents
- * work in the files of the chat they serve. Files a user attached to the chat
- * live in the session's directory on this machine; before a tool works on the
- * workspace, new ones under {@code uploads/} are copied to {@code /workspace/uploads/}.
- *
- * <p>What the provider remembers per workspace — the running environment's id and
- * which uploads it copied — is dropped once the workspace has not been used for
- * the idle timeout (two hours by default); nothing tells the provider when a chat
- * is over. Dropping it costs nothing but a fresh acquire and one more copy of the
- * uploads. Stopping the environment is the server's business: it stops one that
- * is idle for its template's idle stop and deletes the workspace after the
- * template's retention. The timeout has to stay below that retention, or the
- * provider would take uploads for copied that went with the deleted workspace.
+ * <p>The workspace is keyed by template and root session, so sub-agents work in
+ * the files of the chat they serve; new uploads of the chat are copied in before
+ * a tool works on it. What the provider remembers per workspace is dropped after
+ * the idle timeout, since nothing says when a chat is over; the timeout must stay
+ * below the server's retention, or uploads would count as copied into a deleted
+ * workspace.
  */
 public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
 

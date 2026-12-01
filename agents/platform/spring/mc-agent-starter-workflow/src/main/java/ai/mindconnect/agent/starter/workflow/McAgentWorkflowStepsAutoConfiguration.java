@@ -26,12 +26,10 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Publishes the {@link AgentInvoker} that lets agent-call workflow steps run a
- * full chat turn in-process, the {@link ToolInvoker} tool-call steps use, and
- * the plugin that offers a project's workflows ({@link ProjectWorkflowPlugin}).
- * Steps are instantiated by the ServiceLoader-driven workflow context factory
- * (no Spring access), so the invokers are handed over through the static
- * {@link AgentInvokers} and {@link ToolInvokers} holders.
+ * Publishes the {@link AgentInvoker} and {@link ToolInvoker} the workflow steps call,
+ * and the {@link ProjectWorkflowPlugin}. Steps are made by ServiceLoader without
+ * Spring access, so the invokers go through the static {@link AgentInvokers} and
+ * {@link ToolInvokers} holders.
  */
 @AutoConfiguration
 @ConditionalOnBean(ToolRegistry.class)

@@ -18,14 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The extensions the host found, one collapsible item each: name, version
- * and vendor in the heading; unfolded, two tables — <b>About</b> (what the
- * extension is and how it stands in this namespace) and <b>Brings</b> (what
- * its manifest contributes, each item with the classpath's verdict: found,
- * or not). Then the switch for the namespace at hand. Below the list, what
- * the start-up audit had to say — manifests that could not be read, jars
- * that bring providers without one — so an admin sees the classpath as the
- * host sees it.
+ * The extensions the host found, with what each manifest contributes and the
+ * classpath's verdict on it, and the start-up audit's findings, so an admin
+ * sees the classpath as the host sees it.
  */
 public final class ExtensionListComponent implements UiComponent {
 
@@ -139,7 +134,6 @@ public final class ExtensionListComponent implements UiComponent {
         return item;
     }
 
-    /** Two tables: what the extension is, and what it brings. */
     private static UiStack details(ExtensionService.Status status, ContributionChecker.Report report) {
         String id = status.id().value();
         UiStack stack = UiStack.of("extension-" + id + "-details");

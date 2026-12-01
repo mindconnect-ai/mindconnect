@@ -1,11 +1,7 @@
 // "Copy" beside a field: puts the field's value on the clipboard.
 //
-// semantic-ui has no clipboard behaviour, so the server gives the field a
-// trailing action with UiTrigger.invoke("mc-copy-field") and this handler does
-// the rest in the browser. It copies the input of the field the clicked button
-// belongs to — no id to pass — and selects the text as well, so the value is
-// still at hand where the clipboard API is not available (plain http on a
-// host other than localhost).
+// semantic-ui has no clipboard behaviour. The text is selected as well, so the
+// value is at hand where the clipboard API is unavailable (plain http off localhost).
 
 /** Registers the "mc-copy-field" client handler on the event bus. */
 export function installCopyField(bus) {

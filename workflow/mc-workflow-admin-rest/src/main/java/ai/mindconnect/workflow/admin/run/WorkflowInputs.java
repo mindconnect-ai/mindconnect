@@ -11,14 +11,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A workflow's inputs as a caller outside the admin screen hands them over —
- * the scheduler, a quick action in the mail composer — made ready for the
- * engine, which takes its params as they come: no defaults, no check.
- *
- * <p>Each value its param types is coerced ({@link ParamCoercion}); a param
- * left out gets its declared default; and a required param that is still
- * missing is named before the run starts, rather than failing somewhere in
- * the middle of it.
+ * Makes a caller's inputs ready for the engine, which takes params as they come:
+ * values are coerced ({@link ParamCoercion}), missing ones get their default, and a
+ * still-missing required param is named before the run starts, not mid-run.
  */
 public final class WorkflowInputs {
 
@@ -30,12 +25,9 @@ public final class WorkflowInputs {
     }
 
     /**
-     * @param workflow     the workflow to be run
      * @param submitted    what the caller has; may be null
-     * @param declaredOnly keep only the params the workflow declares — for a
-     *                     caller that offers a fixed set of values (the mail's
-     *                     text, subject, recipients) to every workflow alike
-     * @return the params to run with
+     * @param declaredOnly keep only the params the workflow declares, for a caller
+     *                     that offers the same fixed set of values to every workflow
      * @throws IllegalArgumentException naming the required params that have no value
      */
     public Map<String, Object> prepare(WorkflowData workflow, Map<String, Object> submitted,

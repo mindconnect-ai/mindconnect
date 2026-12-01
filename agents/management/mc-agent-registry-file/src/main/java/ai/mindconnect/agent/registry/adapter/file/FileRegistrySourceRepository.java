@@ -41,7 +41,7 @@ public class FileRegistrySourceRepository implements RegistrySourceRepository {
                 .build(() -> FileRepo.open(storageDir, scope.namespace().value()), objectMapper);
     }
 
-    /** Where the files of the namespace the current call works in are — what an initial-data installer seeds into. */
+    /** Where the files of the namespace the current call works in are. */
     public Path directory() {
         return FileRepo.open(storageDir, scope.namespace().value()).resolve(DIR);
     }

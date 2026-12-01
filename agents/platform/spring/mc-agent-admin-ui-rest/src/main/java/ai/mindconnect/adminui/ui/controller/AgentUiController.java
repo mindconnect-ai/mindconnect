@@ -36,9 +36,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 @RequestMapping("/admin/api/agents")
 public class AgentUiController {
 
-    /** The runtime's: the pages keep no way of their own to the agents. */
     private final AgentManagement agentManagement;
-    /** The runtime's too: an agent's sessions are listed and deleted where every session is. */
     private final SessionManagement sessionManagement;
     private final LlmConfigRepository llmConfigRepository;
     private final ObjectMapper objectMapper;
@@ -66,13 +64,11 @@ public class AgentUiController {
         return new AgentListPage(filterAgents(agentManagement.list(), q), q).render();
     }
 
-    /** The search field posts its form here; the response is the filtered list. */
     @PostMapping("/search")
     public UiPage search(@RequestBody Map<String, Object> raw) {
         return list(new FormBody(raw).str("q"));
     }
 
-    /** Case-insensitive contains on name and description. */
     private static List<ManagedAgent> filterAgents(List<ManagedAgent> all, String q) {
         if (q == null || q.isBlank()) return all;
         String needle = q.toLowerCase();
@@ -146,10 +142,7 @@ public class AgentUiController {
         return detail(created.id().value(), null, null, user);
     }
 
-    /**
-     * Saves the edit form against the version it was opened with; when the agent
-     * was saved since, the form stays on screen with a toast instead.
-     */
+    /** When the agent was saved since the form was opened, the form stays with a toast. */
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable("id") String idValue,
                                     @RequestBody Map<String, Object> raw,
@@ -180,11 +173,7 @@ public class AgentUiController {
         }
     }
 
-    /**
-     * The skills mode changed: re-render the skills picker under it, shown
-     * only for SPECIFIC. The names the admin already ticked ride along in
-     * the submitted form body, so switching away and back loses nothing.
-     */
+    /** The names already ticked ride along in the form body, so switching away and back loses nothing. */
     @PostMapping("/skills-field")
     public UiPatch skillsField(@RequestParam(value = "id", required = false) String idValue,
                                @RequestBody Map<String, Object> raw) {
@@ -197,7 +186,6 @@ public class AgentUiController {
                         body.strList("skills"))));
     }
 
-    /** The skill store this host wires, or null when it wires none. */
     private SkillRepository skills() {
         return skillCatalog.getIfAvailable();
     }

@@ -1,10 +1,8 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
 /**
- * Process-wide holder for the {@link ToolInvoker} — same pattern and reasoning
- * as {@link AgentInvokers}: the workflow's step instances are built via
- * ServiceLoader, so the host app's auto-configuration publishes the invoker
- * here at startup.
+ * Process-wide holder for the {@link ToolInvoker}: steps built by the
+ * ServiceLoader have no other way to reach the host's invoker.
  */
 public final class ToolInvokers {
 
@@ -12,7 +10,6 @@ public final class ToolInvokers {
 
     private ToolInvokers() {}
 
-    /** Publishes the invoker; called by the host's auto-configuration. */
     public static void set(ToolInvoker value) {
         invoker = value;
     }

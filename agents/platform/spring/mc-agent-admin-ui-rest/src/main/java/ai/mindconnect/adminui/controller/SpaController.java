@@ -38,13 +38,7 @@ public class SpaController {
         return "forward:/index.html";
     }
 
-    /**
-     * Serves the static login landing page. Spring won't auto-map
-     * extensionless paths to {@code .html} files in {@code static/}, so
-     * we forward {@code /login} to {@code /login.html} explicitly.
-     * Keeps the user-facing URL clean ({@code /login}, no {@code .html}
-     * suffix) without committing to a Thymeleaf / view-resolver setup.
-     */
+    /** Spring does not map an extensionless path to a static .html file. */
     @RequestMapping("/login")
     public String loginPage() {
         return "forward:/login.html";

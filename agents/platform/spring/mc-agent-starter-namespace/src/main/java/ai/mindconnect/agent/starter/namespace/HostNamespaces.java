@@ -8,25 +8,12 @@ import java.util.Set;
 /**
  * The namespace a host name stands for, when a host stands for one.
  *
- * <p>An installation that serves several brands from one process
- * ({@code mindconnect.branding.switch}) can give a brand a namespace of its
- * own. Where it does, <strong>the address bar decides where the work
- * happens</strong>: everything under that host is that namespace, and somebody
- * who is not in it does not get in — not with a header, not with a namespace
- * they chose earlier, not because they happen to be in some other one. A brand
- * that is only a name and a logo binds nothing, and there the user's own choice
- * decides as it always did.
- *
- * <p>The rule has two sides, and both matter the moment two brands share a
- * process. Under the address that names a namespace, that namespace is the
- * one. And <strong>away from that address it does not exist</strong>: it is
- * not offered in the switcher, a choice made earlier does not carry it over,
- * and a request naming it is refused — otherwise the work of one brand would
- * show up under the other brand's name.
- *
- * <p>Branding lives in the Admin UI, namespaces in this starter, and neither
- * knows the other: the Admin UI answers this question, and the scope binding
- * asks it.
+ * <p>A brand ({@code mindconnect.branding.switch}) may have a namespace of its
+ * own; then <strong>the address bar decides where the work happens</strong>:
+ * everything under that host is that namespace, and <strong>away from that
+ * address it does not exist</strong>, otherwise the work of one brand would
+ * show up under another brand's name. A brand that is only a name and a logo
+ * binds nothing, and there the user's own choice decides.
  */
 @FunctionalInterface
 public interface HostNamespaces {

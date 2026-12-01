@@ -13,9 +13,6 @@ import java.util.Locale;
  * it carries them from the {@code TurnJournal} to the {@code ModelGateway},
  * which renders each for its model or replaces it with a placeholder when
  * the model cannot read that kind.
- *
- * <p>The same shape as the agent protocol's content parts, so the API edge
- * maps one to one; this module cannot depend on that vocabulary.
  */
 public sealed interface ContentPart {
 

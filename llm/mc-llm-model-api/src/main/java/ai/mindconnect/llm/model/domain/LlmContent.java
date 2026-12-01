@@ -6,10 +6,8 @@ package ai.mindconnect.llm.model.domain;
  * is the last stop before the wire, so this is where bytes belong; the
  * conversation records upstream carry references only.
  *
- * <p>Text-only messages are one {@link Text}; the chat models render those as a
- * plain string, exactly as before content blocks existed, so a provider that
- * never learned arrays (a local server behind an OpenAI-compatible endpoint)
- * sees the same request it always did.
+ * <p>Text-only messages are one {@link Text}, which the chat models send as the
+ * plain string every endpoint understands.
  */
 public sealed interface LlmContent {
 

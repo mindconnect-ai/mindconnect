@@ -24,22 +24,14 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * What agents remember about users across chats, as a table with a view and
- * a delete per entry, and one entry in full — shared by the profile's
- * "Memory" tab (a user's own entries) and the admin's page (everybody's in
- * the namespace). An entry is addressed by user, agent and name; the three
- * travel as one opaque row id so a row action can name them in one path
- * segment ({@link Row}).
+ * What agents remember about users across chats, shared by the profile's
+ * Memory tab, the admin's page and an agent's page.
  */
 public final class UserMemoryComponent {
 
-    /** The profile tab's table. */
     public static final String PROFILE_TABLE_ID = "profile-memory-table";
-    /** The admin page's table. */
     public static final String ADMIN_TABLE_ID = "admin-memory-table";
-    /** The table on an agent's page: what that agent keeps about its users. */
     public static final String AGENT_TABLE_ID = "agent-memory-table";
-    /** The dialog an entry opens in. */
     public static final String DIALOG_ID = "memory-entry-dialog";
 
     /** How the memory column names the user's own memory, which every agent shares. */
@@ -51,20 +43,15 @@ public final class UserMemoryComponent {
     private UserMemoryComponent() {}
 
     /**
-     * The entries as a table. {@code api} is the controller the row actions
-     * go to ({@code GET <api>/{id}} opens an entry, {@code DELETE} removes
-     * it); {@code withUser} adds the user column the admin's page needs.
+     * {@code GET <api>/{id}} opens an entry, {@code DELETE} removes it;
+     * {@code withUser} adds the user column the admin's page needs.
      */
     public static UiTable table(String id, String api, List<MemoryEntry> entries,
                                 Function<AgentId, String> agentName, boolean withUser) {
         return table(id, api, entries, agentName, withUser, "");
     }
 
-    /**
-     * The same, with {@code actionQuery} (e.g. {@code "?agent=…"}) appended to
-     * the row actions' URLs — so the controller knows which table a delete
-     * redraws.
-     */
+    /** {@code actionQuery} tells the controller which table a delete redraws. */
     public static UiTable table(String id, String api, List<MemoryEntry> entries,
                                 Function<AgentId, String> agentName, boolean withUser, String actionQuery) {
         String query = actionQuery == null ? "" : actionQuery;
@@ -93,7 +80,6 @@ public final class UserMemoryComponent {
         return table;
     }
 
-    /** What the profile tab says above the table. */
     public static UiText profileHelp() {
         return UiText.of("profile-memory-help",
                 "What agents have remembered about you across chats: facts about you, how you like things "
@@ -118,11 +104,7 @@ public final class UserMemoryComponent {
                 .child(UiMarkdown.of("memory-entry-content", hardBreaks(entry.content())));
     }
 
-    /**
-     * An entry is written like a note — "Why:" and "How to apply:" on lines
-     * of their own — and Markdown would run single line breaks together, so
-     * every one becomes a hard break; blank lines stay paragraph breaks.
-     */
+    /** Entries are written like notes, and Markdown would run single line breaks together. */
     static String hardBreaks(String text) {
         return text == null ? "" : text.replaceAll("(?<!\n)\n(?!\n)", "  \n");
     }
@@ -138,10 +120,8 @@ public final class UserMemoryComponent {
     }
 
     /**
-     * An entry's address — user, agent ({@code null} for the shared memory)
-     * and name — as one URL-safe token: a user id may be an e-mail address
-     * and an agent id carries hyphens, so no separator character is safe,
-     * and Base64url of the three lines is.
+     * An entry's address as one URL-safe row id ({@code agentId} null for the
+     * shared memory): no separator character is safe in the parts, Base64url is.
      */
     public record Row(UserId userId, AgentId agentId, String name) {
 

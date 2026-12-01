@@ -9,22 +9,8 @@ import ai.mindconnect.agent.SessionId;
 import java.util.Map;
 
 /**
- * Read-only view of the session's current todo list.
- *
- * <p>The {@code todo_write} tool is the only way to <em>mutate</em> the
- * list, but agents need a no-side-effect read path for two reasons:
- * <ul>
- *   <li>Long deep-research flows may run many turns where the system
- *       prompt re-render has already happened — the agent needs an
- *       on-demand check of "what's still open" without rewriting state
- *       (and risking accidentally dropping items).</li>
- *   <li>It splits the read-modify-write cycle cleanly: the agent can
- *       call {@code todo_read}, decide what changed, and call
- *       {@code todo_write} with the new full list.</li>
- * </ul>
- *
- * <p>Mirrors the formatting of {@link TodoFormatter} so the agent sees
- * the same shape it gets in the system prompt.
+ * The session's todo list without changing it, in the {@link TodoFormatter}
+ * shape the instructions show it in.
  */
 public class TodoReadTool implements Tool {
 
@@ -39,7 +25,6 @@ public class TodoReadTool implements Tool {
     }
 
     private Map<String, Object> parametersSchema() {
-        // No arguments — the session is implicit.
         return Map.of("type", "object", "properties", Map.of());
     }
 

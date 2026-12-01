@@ -28,26 +28,19 @@ public final class LlmConfigResolver implements SecretResolver {
     }
 
     /**
-     * Returns a copy with all {@code ${VAR_NAME}} / {@code ${VAR_NAME:default}}
-     * placeholders expanded across every string field ({@code name},
-     * {@code model}, {@code baseUrl}, {@code apiKey}), from the process
-     * environment alone — the library and desktop case. Not at save time, so
-     * the raw placeholder is preserved in storage.
+     * A copy with the {@code ${VAR}} placeholders of its string fields expanded from the
+     * process environment alone, the library and desktop case. Not at save time, so the
+     * raw placeholder is preserved in storage.
      */
     public static LlmConfig resolved(LlmConfig config) {
         return resolved(config, EnvVarResolver.system());
     }
 
     /**
-     * The same, resolved against {@code env} — on a server the chain of the
-     * user's, the namespace's and the process's variables, in that order.
-     * The {@code apiKey} takes the first source that has it, the user's own
-     * included; {@code name}, {@code model} and {@code baseUrl} resolve from
-     * {@link EnvVarResolver#shared()} — the same chain without anybody's
-     * personal variables — so a user brings their own key, never their own
-     * endpoint for a config that may still carry the installation's key. A
-     * placeholder's own {@code :default} is the last word. Each variable is
-     * read once, however often the fields refer to it.
+     * The same, resolved against {@code env}. The {@code apiKey} may come from the user's
+     * own variables; {@code name}, {@code model} and {@code baseUrl} resolve from
+     * {@link EnvVarResolver#shared()} only, so a user brings their own key, never their own
+     * endpoint for a config that may still carry the installation's key.
      */
     public static LlmConfig resolved(LlmConfig config, EnvVarResolver env) {
         EnvVarResolver secretEnv = env.memoized();
@@ -74,11 +67,8 @@ public final class LlmConfigResolver implements SecretResolver {
     }
 
     /**
-     * The model a call through this config asks for: {@code model} with its
-     * {@code ${VAR}} / {@code ${VAR:default}} placeholders expanded from
-     * {@code env}'s {@linkplain EnvVarResolver#shared() shared} sources — the
-     * expansion {@link #resolved(LlmConfig, EnvVarResolver)} does, on its own, for a
-     * caller that needs the model but not the key (the price dialog).
+     * The model a call through this config asks for, expanded from {@code env}'s shared
+     * sources, for a caller that needs the model but not the key.
      *
      * @throws IllegalStateException if a placeholder has no default and no source has the variable
      */
@@ -86,17 +76,11 @@ public final class LlmConfigResolver implements SecretResolver {
         return env.shared().resolve(config.model());
     }
 
-    /**
-     * Convenience: resolves placeholders from the process environment, then
-     * decrypts the API key via the given {@link EncryptionHelper}.
-     */
     public static LlmConfig resolved(LlmConfig config, EncryptionHelper encryption) {
         return resolved(config, EnvVarResolver.system(), encryption);
     }
 
-    /**
-     * Resolves against {@code env}, then decrypts the API key.
-     */
+    /** Resolves against {@code env}, then decrypts the API key. */
     public static LlmConfig resolved(LlmConfig config, EnvVarResolver env, EncryptionHelper encryption) {
         LlmConfig r = resolved(config, env);
         return r.withApiKey(encryption.resolve(r.apiKey()));

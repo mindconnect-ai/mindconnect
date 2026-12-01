@@ -4,12 +4,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * What a registry repository advertises: its {@code registry.json}.
- *
- * <p>One file, read in one request, listing everything the repository offers.
- * A registry with a thousand entries would want paging; a registry is a Git
- * repository somebody curates by hand, and those do not have a thousand
- * entries.
+ * What a registry repository advertises: its {@code registry.json}, read in
+ * one request.
  *
  * @param schemaVersion the index format — {@link #SCHEMA_VERSION} is what this
  *                      code reads. A higher one is read anyway, on the

@@ -8,9 +8,8 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 
 /**
  * What an installation says about the directories of its sessions: which
- * ones a user may name, and which one a session was given. The session
- * management asks it when a session is opened and when its directories
- * change; a server answers from its configuration, a tool on the user's own machine leaves it
+ * ones a user may name, and which one a session was given. A server answers
+ * from its configuration, a tool on the user's own machine leaves it
  * {@link #unrestricted()}.
  */
 public interface SessionDirectoryPolicy {

@@ -21,29 +21,13 @@ import java.nio.charset.StandardCharsets;
  * browser tab, the start theme and any branding stylesheet follow
  * {@code mindconnect.branding} the same way the header does.
  *
- * <p>It maps the resources' own URLs ({@code /index.html}, {@code /login.html}),
- * which is what every route into the SPA already forwards to — the SPA
- * controller, the same-URL filter, Spring Security's login page. A controller
- * mapping is consulted before the static resource handler, so nothing else has
- * to know that these two files are no longer served straight off the
- * classpath.
- *
- * <p>The branding is resolved per request from the host in the address bar
- * (see {@code mindconnect.branding.switch}), which is why the shell cannot be
- * rendered once at startup: two hosts served by this process get two shells.
- *
- * <p>The file is read per request rather than cached: it is a few kilobytes,
- * asked for once per full page load (the SPA navigates without it), and
- * keeping it uncached means an edited shell shows up on reload the way it did
- * when the resource handler served it.
+ * <p>The branding is resolved per request from the host in the address bar,
+ * which is why the shell cannot be rendered once at startup: two hosts served
+ * by this process get two shells.
  *
  * <p>The SPA shell also gets the stylesheets of semantic-ui's asset registry
- * written into its head — ahead of the branding links. The browser module
- * ({@code installAll} from {@code /sui/assets.js}) would link them as well,
- * but at the end of the head, after the branding stylesheets, and an
- * extension's default rule would then win a tie that branding is meant to
- * win. Links already in the page carry {@code data-sui-asset}, so the module
- * leaves them alone.
+ * written into its head ahead of the branding links, so branding wins a tie
+ * with an extension's default rule.
  */
 @Controller
 public class BrandingShellController {
@@ -66,7 +50,6 @@ public class BrandingShellController {
         this.assets = assets;
     }
 
-    /** The SPA shell. */
     @GetMapping(value = "/index.html", produces = HTML)
     @ResponseBody
     public ResponseEntity<String> index(HttpServletRequest request) {
@@ -83,11 +66,7 @@ public class BrandingShellController {
         return shell("static/login.html", resolved, "Sign in \u2014 " + resolved.title());
     }
 
-    /**
-     * The same shell for a page somebody else serves — the "you are in no
-     * namespace" page, which needs its own status code and a cookie, and comes
-     * through {@code NoAccessController} rather than through a mapping here.
-     */
+    /** The same shell for a page that needs its own status code or cookie and so is served elsewhere. */
     public String render(String classpathLocation, Branding resolved, String documentTitle) {
         ResponseEntity<String> answer = shell(classpathLocation, resolved, documentTitle);
         return answer.getBody();
@@ -97,7 +76,6 @@ public class BrandingShellController {
         return shell(classpathLocation, resolved, documentTitle, "");
     }
 
-    /** The registry's stylesheet links, or nothing when there is no registry. */
     private String assetLinks(String contextPath) {
         SuiAssetRegistry registry = assets == null ? null : assets.getIfAvailable();
         return registry == null ? "" : registry.headTags(contextPath == null ? "" : contextPath);

@@ -15,13 +15,6 @@ import java.util.ServiceLoader;
 
 public final class WebReadToolFactory implements ToolFactory {
 
-    /**
-     * Module-owned client with bounded timeouts (see
-     * {@link WebToolsHttpClient}). We deliberately do NOT take an
-     * {@link OkHttpClient} from the {@link ToolEnvironment}: the host's
-     * primary client is tuned for SSE streams (read-timeout=0) and would
-     * let a hanging fetch stall the whole agent.
-     */
     private final OkHttpClient httpClient = WebToolsHttpClient.get();
 
     /** Turns what a URL answers with into Markdown; HTML and text only until {@link #bind}. */

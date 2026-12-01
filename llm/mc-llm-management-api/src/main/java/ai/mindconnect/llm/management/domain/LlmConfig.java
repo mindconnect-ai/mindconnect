@@ -28,63 +28,37 @@ public record LlmConfig(
         /** Maximum context window in tokens. Null means unknown. */
         Integer contextWindowTokens,
         /**
-         * When {@code true} this config carries no provider settings of its own and
-         * simply points at another config by name via {@link #delegatesTo}. Useful as
-         * a stable indirection (e.g. a "default" alias) whose target can be swapped
-         * without touching every caller.
+         * An alias carries no provider settings of its own and points at another config
+         * by name via {@link #delegatesTo}, so its target can be swapped without touching callers.
          */
         boolean isAlias,
-        /** Name of the config this alias delegates to. Only meaningful when {@link #isAlias} is true. */
+        /** Only meaningful when {@link #isAlias} is true. */
         String delegatesTo,
-        /**
-         * Per-config policy for retrying transient provider errors (429/529).
-         * {@code null} (the default when a config omits it) means <em>no
-         * retry</em> — the call fails fast on the first transient error. Retry
-         * happens only when a config explicitly supplies an enabled policy.
-         */
+        /** Retry of transient provider errors (429/529); {@code null} means no retry, the call fails fast. */
         RetryConfig retry,
-        /**
-         * Per-config concurrency limit for in-flight LLM requests. {@code null}
-         * (the default) means <em>no limit</em>. Enforced by
-         * the chat gateway. Use it to stay
-         * under a provider's rate limit when {@code run_agents} fans out many
-         * parallel calls.
-         */
+        /** Concurrency limit for in-flight requests of this config; {@code null} means no limit. */
         RateLimitConfig rateLimit,
         /**
-         * What the model does — {@link LlmConfigType#CHAT} (default),
-         * {@link LlmConfigType#EMBEDDING} or
-         * {@link LlmConfigType#SPEECH_TO_TEXT}. Only chat models have sampling
-         * settings; temperature, output tokens, thinking etc. don't apply to
-         * the others, and each type is reached through its own port.
+         * {@link LlmConfigType#CHAT} by default. Only chat models have sampling settings,
+         * and each type is reached through its own port.
          */
         LlmConfigType type,
         /**
-         * What the model can take in and do — see {@link LlmCapability}. The
-         * runtime reads it: {@code VISION} and {@code DOCUMENTS} decide whether
-         * an image or PDF sent with a message reaches the model as content or
-         * as a placeholder line. {@code null} means <em>not declared</em> — a
-         * config written before the field existed, or one that leaves the
-         * decision to the provider — and then {@link LlmModelProvider#defaultCapabilities()}
-         * applies; see {@link #effectiveCapabilities()}. A declared set, the
+         * What the model can take in and do. {@code null} means not declared, and
+         * {@link LlmModelProvider#defaultCapabilities()} applies; a declared set, the
          * empty set included, always wins over that default.
          */
         Set<LlmCapability> capabilities,
         /**
          * Other configs, by name, to try in order when the provider still answers
-         * HTTP 429 or 529 after this config's own {@link #retry} policy; empty means
-         * the transient error propagates. A fallback may be an alias or another
-         * provider entirely, which is the point: a second vendor is not affected by
-         * the first one's limit. Lists are not chained, only the config the request
-         * routed to is consulted, and a fallback is taken only while nothing has
-         * streamed yet, since switching models mid-answer would duplicate a partial reply.
+         * HTTP 429 or 529 after {@link #retry}; a second vendor is not affected by the
+         * first one's limit. Lists are not chained, and a fallback is taken only while
+         * nothing has streamed yet, since switching models mid-answer would duplicate a partial reply.
          */
         List<String> fallbackModels,
         /**
-         * The stored version this config was read with — optimistic locking for
-         * edits made as a whole (the admin form, a REST save). A store saves it only
-         * if it is still the stored version and stores it one higher; {@code null}
-         * saves without that check. See {@code ai.mindconnect.common.Versions}.
+         * The stored version this config was read with, for optimistic locking of edits
+         * made as a whole; {@code null} saves without that check.
          */
         Long version
 ) {
@@ -154,12 +128,10 @@ public record LlmConfig(
         return effectiveCapabilities().contains(capability);
     }
 
-    /** Convenience: is this an embedding model? */
     public boolean isEmbedding() {
         return type == LlmConfigType.EMBEDDING;
     }
 
-    /** Convenience: is this a speech-to-text model? */
     public boolean isSpeechToText() {
         return type == LlmConfigType.SPEECH_TO_TEXT;
     }
@@ -202,11 +174,7 @@ public record LlmConfig(
         return detail.isEmpty() ? name : name + " (" + String.join(" / ", detail) + ")";
     }
 
-    /**
-     * Creates an alias config that delegates to another config by name. Aliases
-     * carry no provider settings of their own — the routing layer follows
-     * {@link #delegatesTo} to the target config at call time.
-     */
+    /** The routing layer follows {@link #delegatesTo} to the target config at call time. */
     public static LlmConfig alias(String name, String delegatesTo) {
         return new LlmConfig(LlmConfigId.random(), name, null, null, null, null,
                 0.0, 0, Map.of(), null, true, delegatesTo, null, null, null, null, List.of(), null);

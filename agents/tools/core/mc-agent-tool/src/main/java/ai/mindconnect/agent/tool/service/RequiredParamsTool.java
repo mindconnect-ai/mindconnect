@@ -17,19 +17,11 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
  * Makes {@link ToolBinding#requiredParameters()} required in the schema and
  * refuses a call that omits one before the tool runs.
  *
- * <p>The counterpart to {@link PinnedParamsTool}: pinning takes a decision away
- * from the model, requiring insists the model make it. Both are agent-level, so
- * one binding can tighten a tool without changing it for everyone.
- *
- * <p>It exists because prose does not carry far enough. A tool description
- * saying "always pass {@code query}" is followed by a large model and ignored by
- * a small one perhaps half the time — and each omission costs the very context
- * the parameter was meant to save. The schema is the one instruction every model
- * reads the same way.
+ * <p>A description saying "always pass {@code query}" is ignored by small
+ * models; the schema is the one instruction every model reads the same way.
  */
 public final class RequiredParamsTool implements Tool {
 
-    /** {@link ToolBinding#REQUIRED_PARAMETERS}. */
     public static final String OVERRIDE_KEY = ToolBinding.REQUIRED_PARAMETERS;
 
     private final Tool delegate;

@@ -1,11 +1,8 @@
 package ai.mindconnect.agent.session.domain;
 
 /**
- * Where a turn stands. Kept by name with a finished turn (a turn task's state, {@code turnStatus})
- * and sent with its end ({@code done} and {@code error} events), so the names stay as they are.
- * {@link Turn#waitsForAnswer()} is the reader for {@link #INTERRUPTED}; how the loop's outcome,
- * this status, {@link SessionStatus} and management's session status map onto each other is told
- * on {@code TurnOutcome.Status}.
+ * Where a turn stands. Kept by name with a finished turn and sent with its end, so the names stay
+ * as they are. {@link Turn#waitsForAnswer()} is the reader for {@link #INTERRUPTED}.
  */
 public enum TurnStatus {
 

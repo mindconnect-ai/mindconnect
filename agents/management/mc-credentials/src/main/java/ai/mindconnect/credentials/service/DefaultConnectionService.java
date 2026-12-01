@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** The {@link ConnectionService} of this module. */
+/** Keeps the rules of {@link ConnectionService} over a repository, changing a user's connections under a lock per user. */
 public class DefaultConnectionService implements ConnectionService {
 
     private final ConnectionRepository connectionRepository;
@@ -35,8 +35,6 @@ public class DefaultConnectionService implements ConnectionService {
         this.connectionRepository = Objects.requireNonNull(connectionRepository, "connectionRepository");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
-
-    // ── reading ─────────────────────────────────────────────────────────────
 
     @Override
     public List<Connection> of(UserId userId, String provider) {
@@ -69,8 +67,6 @@ public class DefaultConnectionService implements ConnectionService {
     public Optional<Connection> find(UserId userId, ConnectionId id) {
         return connectionRepository.findById(id).filter(c -> c.userId().equals(userId));
     }
-
-    // ── writing ─────────────────────────────────────────────────────────────
 
     @Override
     public Connection add(UserId userId, String provider, String label,
@@ -204,8 +200,6 @@ public class DefaultConnectionService implements ConnectionService {
             }
         });
     }
-
-    // ── internals ───────────────────────────────────────────────────────────
 
     /** The split of one form into the readable half and the secret half. */
     private record Split(Map<String, String> settings, UserCredentials credentials) {

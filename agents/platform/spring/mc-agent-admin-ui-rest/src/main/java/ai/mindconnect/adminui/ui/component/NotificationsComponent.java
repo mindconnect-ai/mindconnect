@@ -13,15 +13,9 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * The notification centre's two faces: the bell in the header (how many
- * notices are waiting, a click opens the panel) and the panel itself.
- *
- * <p>Shaped like {@link TaskMonitorComponent} and for the same reason — both
- * are addressed by fixed ids, so the same ids can be replaced in place after
- * a dismiss without rendering the page again. The difference is what they are
- * about: the task badge says what the server is doing right now and is live;
- * the bell says what is waiting for <em>this user</em> and changes only when
- * they act, so it is rendered per page rather than streamed.
+ * The notification bell in the header and its panel. Shaped like
+ * {@link TaskMonitorComponent}: fixed ids, replaced in place. Rendered per page,
+ * not streamed, because it changes only when the user acts.
  */
 public final class NotificationsComponent {
 
@@ -33,16 +27,11 @@ public final class NotificationsComponent {
 
     private NotificationsComponent() { }
 
-    // ── header bell ─────────────────────────────────────────────────────────
-
     /**
-     * The bell. The count is a sibling of the button rather than its label,
-     * for the reason {@link TaskMonitorComponent#badge} gives: the button
-     * keeps focus after opening the panel and the morpher then leaves its
-     * children alone, so a count inside it would freeze.
+     * The count is a sibling of the button, for the reason
+     * {@link TaskMonitorComponent#badge} gives.
      *
-     * @param unread         how many notices the user has not seen
-     * @param actionRequired whether one of them is waiting for them to do something
+     * @param actionRequired whether one of them is waiting for the user to do something
      */
     public static UiStack badge(long unread, boolean actionRequired) {
         UiAction open = UiAction.link(BADGE_ID + "-link", "Notifications").icon("bell")
@@ -68,9 +57,7 @@ public final class NotificationsComponent {
         return text;
     }
 
-    // ── panel ───────────────────────────────────────────────────────────────
-
-    /** The panel: every notice still on the user's list, newest first, with the way to clear it. */
+    /** Every notice still on the user's list, newest first. */
     public static UiStack body(List<Notification> notifications, Instant now) {
         UiStack body = UiStack.of(BODY_ID).gap(12);
         if (notifications.isEmpty()) {
@@ -93,7 +80,6 @@ public final class NotificationsComponent {
         return body;
     }
 
-    /** One notice: what it is about, since when, what to do about it, and how to put it away. */
     static UiStack entry(Notification notification, Instant now) {
         String id = "notification-" + notification.id().value();
         UiStack entry = UiStack.of(id).gap(4);

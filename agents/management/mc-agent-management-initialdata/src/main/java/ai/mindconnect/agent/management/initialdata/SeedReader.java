@@ -20,10 +20,7 @@ import java.util.function.Function;
 /**
  * The bundled agents, skills and LLM configs, read into the types the stores
  * save. The one place that knows their folders under {@code initial-data/}
- * and how each is parsed; where the entries come from is the host's business:
- * it turns a pattern relative to the seed root, e.g. {@code llm-configs/*.json},
- * into entries (a Spring host with {@code InitialDataPatternResolver}, from
- * every jar of the classpath).
+ * and how each is parsed; where the entries come from is the host's business.
  *
  * <ul>
  *   <li>{@code llm-configs/*.json} — an {@link LlmConfig}, identified by its {@code name};</li>

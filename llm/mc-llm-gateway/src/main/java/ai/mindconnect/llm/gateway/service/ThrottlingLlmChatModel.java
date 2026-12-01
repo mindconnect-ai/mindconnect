@@ -46,7 +46,6 @@ final class ThrottlingLlmChatModel implements LlmChatModelCall {
                               LlmCallListener listener) {
         Semaphore semaphore = semaphoreFor(config);
         if (semaphore == null) {
-            // No rate limit configured → pass straight through.
             delegate.chatStreaming(config, endpoint, request, handler, cancellation, listener);
             return;
         }

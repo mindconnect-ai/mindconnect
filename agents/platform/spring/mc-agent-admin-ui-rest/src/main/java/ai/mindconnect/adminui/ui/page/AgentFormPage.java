@@ -7,14 +7,7 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.ui.model.UiPage;
 
 /**
- * Agent create/edit form. Same page for both modes — the wrapped
- * {@link AgentFormComponent} accepts {@code null} as the "new agent"
- * marker and switches its defaults and submit target accordingly.
- *
- * <p>The URL embedded in the {@link UiPage} reflects the mode:
- * {@code /admin/agents/new}, {@code /admin/agents/{id}/edit}, or the
- * copy variant ({@code /admin/agents/{copyId}/edit}) when an agent has
- * just been duplicated.
+ * Agent create/edit form, one page for both modes.
  */
 public final class AgentFormPage extends AdminPage {
 
@@ -25,9 +18,7 @@ public final class AgentFormPage extends AdminPage {
     private final ai.mindconnect.agent.skill.port.out.SkillRepository skillRepository;
 
     /**
-     * @param agent {@code null} for the new-agent form, a populated
-     *              agent for the edit form
-     *              (including the copy-then-edit flow)
+     * @param agent {@code null} for the new-agent form
      */
     public AgentFormPage(ManagedAgent agent,
                           LlmConfigRepository llmConfigRepository,

@@ -114,8 +114,6 @@ public record FolderWindow(Location location, List<MailMessage> heads, long tota
         return text != null && text.toLowerCase(Locale.ROOT).contains(word.strip().toLowerCase(Locale.ROOT));
     }
 
-    // ── changing it ─────────────────────────────────────────────────────────
-
     /**
      * The provider's newest {@code fetched} laid over the window: a head the
      * provider still lists is replaced (flags move), one it lists for the

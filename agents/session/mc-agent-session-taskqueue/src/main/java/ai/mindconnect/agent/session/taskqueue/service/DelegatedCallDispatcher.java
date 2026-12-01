@@ -29,21 +29,16 @@ import ai.mindconnect.taskqueue.TaskStatus;
 
 /**
  * Runs a tool call that a tool handed to other agents, as the call's task:
- * each agent's task becomes a turn in a sub-agent session — one the
- * {@link ChildSessionFactory} opens, or the caller's sub-agent session the
- * task names to continue —
+ * each agent's task becomes a turn in a new or continued sub-agent session,
  * as a child of the call's task, and their answers become the call's result.
  *
  * <p>A task for a sub-agent session whose turn is still running is steered
- * into that turn, the same rule as {@code SessionRuntime.steer}: the call
- * does not wait for it, its result comes with the call that started that
- * turn. Waiting would hold the turn agent's turn on a turn that may itself
- * wait for the turn agent.
+ * into that turn and not waited for: waiting would hold the turn agent's turn
+ * on a turn that may itself wait for the turn agent.
  *
  * <p>A task handed on in the background is a turn of its own in its sub-agent
- * session, lined up there like any other and no child of the call: the call
- * is over at once, the turn agent goes on, and the {@link BackgroundTurnReporter}
- * says the answer into the caller's session once the turn has ended.
+ * session and no child of the call: the call is over at once and the answer
+ * is said into the caller's session once the turn has ended.
  *
  * <p>What the result needs after a restart is in the task's state: the agents,
  * their sessions and which tasks were steered, each in the order of the tasks.

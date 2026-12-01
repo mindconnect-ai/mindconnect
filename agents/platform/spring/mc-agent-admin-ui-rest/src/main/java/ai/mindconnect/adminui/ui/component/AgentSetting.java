@@ -13,9 +13,7 @@ import java.util.Set;
 
 /**
  * What the agent pages show and set of a managed agent beyond its plain
- * fields: the rubric and symbol it falls back to, and what the capabilities
- * read from the definition's metadata under their own keys. In one place,
- * so that no page reads a map by a key it spelled itself.
+ * fields, in one place so that no page reads metadata by a key it spelled itself.
  */
 public final class AgentSetting {
 
@@ -28,11 +26,7 @@ public final class AgentSetting {
     /** The symbol of an agent that names none. */
     public static final String DEFAULT_ICON = "bot";
 
-    /**
-     * Tools the runtime gives an agent by itself — the delegation tools with
-     * the sub-agents it may call, the search with the deferred tools, the loader with the
-     * skills — and that no agent lists.
-     */
+    /** Tools the runtime gives an agent by itself, and that no agent lists. */
     public static final Set<String> DERIVED_TOOLS = Set.of(
             "run_agent", "run_agents", "list_agents", "tool_search", "skill");
 
@@ -53,10 +47,8 @@ public final class AgentSetting {
     }
 
     /**
-     * A rubric or a symbol as it is kept: trimmed, lower-cased, blank read
-     * as absent. Both are machine names typed by hand — "Assistants" would
-     * otherwise open a second rubric under the same heading, and "Telescope"
-     * would look up a symbol that does not exist.
+     * Trimmed, lower-cased, blank read as absent: typed by hand, "Assistants"
+     * would otherwise open a second rubric under the same heading.
      */
     public static String machineName(String typed) {
         if (typed == null) return null;

@@ -18,10 +18,7 @@ public class WorkflowContextFactory {
     private JsonMapper jsonMapper;
     private WorkflowDefinitionRegistry workflowDefinitionRegistry;
 
-    /**
-     * Shared script engine registry used by code steps and inline script expressions.
-     * Language modules register their {@link javax.script.ScriptEngineFactory} here.
-     */
+    /** The script engines code steps and script expressions share; language modules register theirs here. */
     private ScriptExecutor scriptExecutor;
 
     private Writer scriptOutputWriter;

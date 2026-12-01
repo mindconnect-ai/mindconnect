@@ -10,10 +10,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Renders a tool's JSON-Schema parameters as a readable table — one row per
- * parameter with its type (enums and array item types spelled out), whether
- * it is required, and its description — instead of dumping the raw schema
- * JSON into a textarea. Used by the tool detail and edit views.
+ * A tool's JSON-Schema parameters as a readable table rather than raw schema JSON.
  */
 final class ToolSchemaTable {
 

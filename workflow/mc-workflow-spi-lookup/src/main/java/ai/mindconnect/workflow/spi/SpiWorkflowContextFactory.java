@@ -13,18 +13,11 @@ import java.util.ServiceLoader;
 /**
  * Creates a {@link WorkflowContextFactory} pre-configured by all
  * {@link WorkflowConfigurer} implementations found on the classpath via
- * {@link ServiceLoader}.
+ * {@link ServiceLoader}, so adding a module to the classpath is all the wiring
+ * needed. The JSON support ({@link JsonWorkflowConfigurer}) is applied after them
+ * with the caller's {@link JsonMapperFactory}, which the loader could not hand it.
  *
- * <p>Each module that ships a
- * {@code META-INF/services/ai.mindconnect.workflow.execution.WorkflowConfigurer}
- * file is discovered and applied automatically.  No explicit wiring code is
- * needed — adding a module to the classpath is sufficient. The JSON support
- * ({@link JsonWorkflowConfigurer}) is applied after them with the caller's
- * {@link JsonMapperFactory}: the loader could not hand it one.
- *
- * <p>Usage:
  * <pre>{@code
- * // All step types and resolvers present on the classpath are registered:
  * WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
  * WorkflowExecutorService service = new WorkflowExecutorService(factory);
  * }</pre>
@@ -34,24 +27,17 @@ public final class SpiWorkflowContextFactory {
     private SpiWorkflowContextFactory() {}
 
     /**
-     * Creates a {@link WorkflowContextFactory} and applies every
-     * {@link WorkflowConfigurer} discoverable from the current thread's
-     * context classloader.
+     * Discovers the configurers from the current thread's context classloader.
      *
      * @param json the installation's mapper factory, for the JSON support
-     * @return a fully configured factory ready for use
      */
     public static WorkflowContextFactory create(JsonMapperFactory json) {
         return create(Thread.currentThread().getContextClassLoader(), json);
     }
 
     /**
-     * Creates a {@link WorkflowContextFactory} and applies every
-     * {@link WorkflowConfigurer} discoverable from {@code classLoader}.
-     *
      * @param classLoader the classloader to use for service discovery
      * @param json        the installation's mapper factory, for the JSON support
-     * @return a fully configured factory ready for use
      */
     public static WorkflowContextFactory create(ClassLoader classLoader, JsonMapperFactory json) {
         WorkflowContextFactory factory = new DefaultWorkflowContextFactory();
@@ -63,19 +49,11 @@ public final class SpiWorkflowContextFactory {
         return factory;
     }
 
-    /**
-     * Returns the list of all {@link WorkflowConfigurer} instances that would
-     * be found for {@link #create(JsonMapperFactory)}, without actually creating a factory.
-     * Useful for diagnostics and testing.
-     */
+    /** The configurers {@link #create(JsonMapperFactory)} would find, for diagnostics and tests. */
     public static List<WorkflowConfigurer> discoverConfigurers() {
         return discoverConfigurers(Thread.currentThread().getContextClassLoader());
     }
 
-    /**
-     * Returns the list of all {@link WorkflowConfigurer} instances discoverable
-     * from {@code classLoader}.
-     */
     public static List<WorkflowConfigurer> discoverConfigurers(ClassLoader classLoader) {
         List<WorkflowConfigurer> found = new ArrayList<>();
         ServiceLoader.load(WorkflowConfigurer.class, classLoader).forEach(found::add);

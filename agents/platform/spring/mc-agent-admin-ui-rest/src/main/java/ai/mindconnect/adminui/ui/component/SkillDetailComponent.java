@@ -20,10 +20,8 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
  * instructions it gets when it loads it. Edit and Delete only for a stored
  * skill — one read off disk is edited in its file.
  *
- * <p>The instructions are rendered as the Markdown they are, in a card of
- * their own below the fields. As a detail field they arrive as one run-on
- * paragraph — headings, numbered steps and code spans flattened — which is
- * unreadable at exactly the length that makes a skill worth writing.
+ * <p>Instructions render as Markdown in their own card: a detail field would
+ * flatten them into one run-on paragraph.
  */
 public final class SkillDetailComponent implements UiComponent {
 
@@ -68,7 +66,6 @@ public final class SkillDetailComponent implements UiComponent {
         return detail.link(UiLink.of("back", "/admin/skills", "← Back to Skills"));
     }
 
-    /** The instructions themselves, rendered. */
     private UiNode instructions() {
         return UiStack.of(id() + "-instructions")
                 .child(UiMarkdown.of(id() + "-instructions-md",

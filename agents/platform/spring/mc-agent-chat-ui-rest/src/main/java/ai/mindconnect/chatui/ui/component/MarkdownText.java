@@ -8,26 +8,19 @@ import java.util.regex.Pattern;
  * tool's output, what the user typed — made safe to hand to the markdown
  * renderer.
  *
- * <p>The renderer passes raw HTML straight through, which is right for copy a
- * page author wrote and wrong for everything a conversation carries. A reply
- * that quotes {@code <div className="card">} outside a code block became a real,
- * unclosed {@code <div>} that swallowed the rest of the conversation and broke
- * the layout; a reply with {@code <img onerror=…>} would run script. So every
- * {@code <} that could open a tag is written as {@code &lt;}: the reader sees
- * the text exactly as it was sent, and the DOM gets no element from it.
+ * <p>The renderer passes raw HTML straight through: an unclosed {@code <div>}
+ * in a reply would swallow the rest of the conversation, and
+ * {@code <img onerror=…>} would run script. So every {@code <} that could open
+ * a tag is written as {@code &lt;}, and the DOM gets no element from it.
  *
- * <p>Code is left alone — inside a fenced block or an inline code span the
- * renderer escapes by itself, and an {@code &lt;} there would show up
- * literally. Backticks pair across the lines of a paragraph, as marked pairs
- * them: a code span may run over a line break, and pairing line by line took
- * a stretch for code that marked renders as markdown. Where the escaper's
- * idea of a paragraph and marked's could still part — a code span over a
- * line break, or one with a {@code |} that a table would split into cells —
- * the span's {@code <} is escaped anyway: at worst it shows as {@code &lt;}.
- * Autolinks ({@code <https://…>}) keep working. Not recognised: the
- * indented (four-space) code block, which models rarely write and which cannot
- * be told from a nested list paragraph without parsing the whole document; a
- * {@code <} in one shows as {@code &lt;}.
+ * <p>Code is left alone, since the renderer escapes it by itself. Backticks
+ * pair across the lines of a paragraph, as marked pairs them. Where the
+ * escaper's idea of a paragraph and marked's could still part (a code span
+ * over a line break, or one with a {@code |} a table would split) the span's
+ * {@code <} is escaped anyway: at worst it shows as {@code &lt;}. Autolinks
+ * keep working. Not recognised: the indented (four-space) code block, which
+ * cannot be told from a nested list paragraph without parsing the whole
+ * document.
  */
 public final class MarkdownText {
 
@@ -36,8 +29,7 @@ public final class MarkdownText {
     /**
      * An opening code fence as marked reads one: at most three spaces of indent, then three
      * or more backticks or tildes. A deeper indent is an indented code block to marked, not
-     * a fence — taking it for one stopped the escaping while marked rendered the lines after
-     * it as HTML.
+     * a fence.
      */
     private static final Pattern FENCE_OPEN = Pattern.compile("^ {0,3}(`{3,}|~{3,})(.*)$");
 
@@ -119,14 +111,12 @@ public final class MarkdownText {
         return out.toString();
     }
 
-    /** Escapes the paragraph read so far into {@code out} and starts the next one. */
     private static void flush(StringBuilder paragraph, StringBuilder out) {
         if (paragraph.isEmpty()) return;
         out.append(escapeInline(paragraph.toString()));
         paragraph.setLength(0);
     }
 
-    /** Takes the last line, with its line break, off {@code paragraph}. */
     private static String lastLine(StringBuilder paragraph) {
         int from = paragraph.lastIndexOf("\n", paragraph.length() - 2) + 1;
         String line = paragraph.substring(from);
@@ -152,9 +142,8 @@ public final class MarkdownText {
 
     /**
      * What closes a fence opened with {@code fence}, by marked's rule: up to three spaces, the
-     * opening run itself, any further backticks or tildes, then only spaces — so {@code ```~}
-     * closes a {@code ```} fence, which a "same character, nothing else" rule missed and kept
-     * the rest of the reply unescaped.
+     * opening run itself, any further backticks or tildes, then only spaces, so {@code ```~}
+     * closes a {@code ```} fence.
      */
     private static Pattern closingFence(String fence) {
         return Pattern.compile("^ {0,3}" + Pattern.quote(fence) + "[~`]* *$");
@@ -192,8 +181,7 @@ public final class MarkdownText {
         while (i < text.length()) {
             char c = text.charAt(i);
             if (c == '\\' && i + 1 < text.length() && text.charAt(i + 1) == '`') {
-                // An escaped backtick is a plain character, not the start of a code
-                // span — taking it for one left the tags "inside" it unescaped.
+                // An escaped backtick is a plain character, not the start of a code span.
                 out.append(text, i, i + 2);
                 i += 2;
             } else if (c == '`') {

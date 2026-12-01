@@ -41,14 +41,12 @@ public class SessionUiController {
 
     private static final Logger log = LoggerFactory.getLogger(SessionUiController.class);
 
-    /** The runtime's: the dialogs keep no way of their own to the sessions. */
     private final PluginRegistry registry;
     private final SessionManagement sessionManagement;
     private final TodoListService todoListService;
     /** Optional — null in setups where trace persistence is disabled. */
     private final LlmCallTraceRepository traceRepository;
     private final ObjectMapper json;
-    /** Prices the calls in the traces table. */
     private final SessionCostService sessionCostService;
     /** Whether the caller may look into a session: its owner or an admin of its namespace. */
     private final CallerSessionAccess sessionAccess;
@@ -67,26 +65,19 @@ public class SessionUiController {
         this.json = registry.get(ObjectMapper.class);
     }
 
-    /**
-     * The session, if the caller may look into it; any other — someone else's
-     * in a namespace the caller does not administer — is answered like a
-     * missing one.
-     */
+    /** A session the caller may not look into is answered like a missing one. */
     private Optional<ManagedSession> accessible(SessionId sessionId) {
         return sessionAccess.ownedOrAdministered(sessionId);
     }
 
-    /** The agent the session runs as, for a dialog's heading; a session without one is still shown. */
+    /** A session without an agent is still shown. */
     private String agentNameOf(ManagedSession session) {
         return sessionManagement.agentOf(session.id()).map(AgentDefinition::name).orElse("(no agent)");
     }
 
     /**
-     * Wraps a session tool page (memory / traces / todos / files) in a
-     * wide dialog over whatever is on screen — a remove+append patch on the
-     * body-level dialog host (same pattern as the tool-test dialogs). The
-     * chat page underneath is never re-rendered, so scroll position and
-     * stream state survive; × and backdrop close client-side.
+     * A dialog over whatever is on screen: the chat page underneath is never
+     * re-rendered, so scroll position and stream state survive.
      */
     static ResponseEntity<UiPatch> sessionDialog(SessionId sessionId, String title, UiPage inner) {
         var dlg = ai.mindconnect.ui.model.UiDialog.of(title, null, inner.getNode());
@@ -107,11 +98,7 @@ public class SessionUiController {
         }
     }
 
-    /**
-     * Working-memory debug page. Without {@code seq}: full master-detail page
-     * with the system prompt pre-selected. With {@code seq}: a UiPatch that
-     * replaces only the detail pane (clicked from the master list).
-     */
+    /** Without {@code seq} the whole page; with it a patch of only the detail pane. */
     @GetMapping("/sessions/{sessionId}/memory")
     public ResponseEntity<?> getMemory(@PathVariable("sessionId") String sessionIdValue,
                                         @RequestParam(value = "seq", required = false) Integer seq,
@@ -129,12 +116,7 @@ public class SessionUiController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * Summarises what no summary covers yet and re-renders the
-     * working-memory page, so the operator immediately sees the effect —
-     * fewer tokens, a summary row. Returns a full UiPage so the front-end's
-     * existing data-action handler swaps the page in place.
-     */
+    /** Answers the re-rendered page, so the operator sees the effect at once. */
     @PostMapping("/sessions/{sessionId}/memory/compress")
     public ResponseEntity<?> compressMemory(@PathVariable("sessionId") String sessionIdValue) {
         SessionId sessionId = SessionId.of(sessionIdValue);
@@ -153,11 +135,7 @@ public class SessionUiController {
         return ResponseEntity.ok(new MemoryPage(sessionId, agentNameOf(session.get()), memory, json).render());
     }
 
-    /**
-     * The LLM calls of the session and its sub-agents as a table — headers
-     * only, the payloads are loaded per row by {@link #getTrace}. Search,
-     * sort and paging re-fetch just the table via {@link #tracesTable}.
-     */
+    /** Headers only: the payloads are loaded per row by {@link #getTrace}. */
     @GetMapping("/sessions/{sessionId}/traces")
     public ResponseEntity<?> getTraces(@PathVariable("sessionId") String sessionIdValue,
                                         @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
@@ -175,14 +153,7 @@ public class SessionUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * The traces table alone, for the search field, the sortable column
-     * headers and the page buttons: a patch that replaces the table in
-     * place, so the dialog it sits in stays open. The page buttons and
-     * sort headers put {@code page}, {@code sort} and {@code dir} in the
-     * query string themselves; the search field posts its form to
-     * {@link #searchTraces} instead.
-     */
+    /** A patch of the table alone, so the dialog it sits in stays open. */
     @GetMapping("/sessions/{sessionId}/traces/table")
     public ResponseEntity<?> tracesTable(@PathVariable("sessionId") String sessionIdValue,
                                          @RequestParam(value = "q", required = false) String q,
@@ -201,7 +172,7 @@ public class SessionUiController {
                 .patch(UiPatch.Operation.replace(TraceTableComponent.tableId(sessionId), table)));
     }
 
-    /** The search field posts its form here; a new search starts on page 1 and keeps the sort. */
+    /** A new search starts on page 1 and keeps the sort. */
     @PostMapping("/sessions/{sessionId}/traces/search")
     public ResponseEntity<?> searchTraces(@PathVariable("sessionId") String sessionIdValue,
                                           @RequestBody java.util.Map<String, Object> raw) {
@@ -210,10 +181,8 @@ public class SessionUiController {
     }
 
     /**
-     * Walks the session tree: the session and every sub-agent session
-     * (transitively) it spawned. Each session says which conversation its
-     * traces are filed under, so the headers are read straight from there —
-     * no scanning every conversation directory on disk.
+     * Each session says which conversation its traces are filed under, so no
+     * conversation directory on disk is scanned.
      */
     private List<LlmCallTraceHeader> loadTraceHeaders(SessionId sessionId) {
         List<LlmCallTraceHeader> traces = new java.util.ArrayList<>();
@@ -228,11 +197,8 @@ public class SessionUiController {
     }
 
     /**
-     * One LLM call in a dialog over the traces table: request, response
-     * and raw event stream. The tool results shown next to the call's tool
-     * calls come from the history of the session that issued the call —
-     * for a sub-agent's call that is the sub-agent's session, not the one
-     * in the path.
+     * The tool results come from the history of the session that issued the
+     * call — for a sub-agent's call that is not the session in the path.
      */
     @GetMapping("/sessions/{sessionId}/traces/{traceId}")
     public ResponseEntity<?> getTrace(@PathVariable("sessionId") String sessionIdValue,
@@ -268,12 +234,7 @@ public class SessionUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // ── todos page ─────────────────────────────────────────────────────────
-
-    /**
-     * Todo-list inspector page. Shows the same checklist the LLM is being fed
-     * via {@code todo_list_md} in its prompt context.
-     */
+    /** The checklist the LLM is fed via {@code todo_list_md}. */
     @GetMapping("/sessions/{sessionId}/todos")
     public ResponseEntity<?> getTodos(@PathVariable("sessionId") String sessionIdValue,
                                       @RequestParam(value = "dialog", defaultValue = "false") boolean dialog) {
@@ -288,10 +249,6 @@ public class SessionUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * Resets the session's todo list. Returns the re-rendered todos page so
-     * the operator sees the empty state immediately.
-     */
     @DeleteMapping("/sessions/{sessionId}/todos")
     public ResponseEntity<?> clearTodos(@PathVariable("sessionId") String sessionIdValue) {
         SessionId sessionId = SessionId.of(sessionIdValue);
@@ -300,11 +257,7 @@ public class SessionUiController {
         return getTodos(sessionIdValue, false);
     }
 
-    /**
-     * Walks the parent/child session tree rooted at {@code rootSessionId}
-     * and returns every session id encountered (root first, then BFS through
-     * sub-agents).
-     */
+    /** Root first, then breadth-first through the sub-agents. */
     private List<SessionId> collectSessionTree(SessionId rootSessionId) {
         List<SessionId> ordered = new java.util.ArrayList<>();
         java.util.ArrayDeque<SessionId> frontier = new java.util.ArrayDeque<>();

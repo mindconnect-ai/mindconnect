@@ -10,14 +10,9 @@ import java.time.format.DateTimeFormatter;
 import ai.mindconnect.agent.SessionId;
 
 /**
- * The agent's checklist for the current session — same items the LLM
- * sees in its prompt context via {@code {{ todo_list_md }}}. Each item
- * renders with its status glyph (pending / in-progress / completed)
- * and a textual status description.
- *
- * <p>List is read-only from the UI side; the agent is what mutates it.
- * The "Clear" header action lives on the containing page rather than
- * inside this component because it's an out-of-band operator override.
+ * The agent's checklist for the session, the items the LLM sees as
+ * {@code {{ todo_list_md }}}. Read-only: the agent mutates it; Clear lives on
+ * the page, as an out-of-band operator override.
  */
 public final class TodoListComponent implements UiComponent {
 

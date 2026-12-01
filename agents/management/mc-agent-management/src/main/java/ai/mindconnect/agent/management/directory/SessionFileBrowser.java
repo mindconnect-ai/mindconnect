@@ -263,8 +263,7 @@ public class SessionFileBrowser {
 
     /**
      * Whether a workspace path lies in the environment's own folders — the folder
-     * itself or anything below it. Every way into a workspace asks this: listing,
-     * opening, previewing, saving, deleting and zipping.
+     * itself or anything below it. Every way into a workspace asks this.
      */
     private static boolean internal(String rel) {
         int slash = rel.indexOf('/');

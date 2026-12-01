@@ -52,7 +52,6 @@ public class ConnectionUiController {
         this.connections = Objects.requireNonNull(connections, "connections");
     }
 
-    /** Opens the form for a new account of this provider. */
     @GetMapping("/{provider}/new")
     public UiPatch newConnection(@PathVariable("provider") String provider) {
         return connections.spec(provider)
@@ -61,7 +60,6 @@ public class ConnectionUiController {
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(provider)));
     }
 
-    /** Opens the form for an account the user already has. */
     @GetMapping("/{id}/edit")
     public UiPatch edit(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -73,10 +71,7 @@ public class ConnectionUiController {
                 .orElseGet(() -> UiPatch.of().toast(gone()));
     }
 
-    /** Attaches a new account. */
-    // Under /add/..., not /{provider}: a provider and a connection id are
-    // both one path segment, and Spring cannot tell POST /{provider} from
-    // POST /{id} — every save was a 500. AdminUiRoutesTest guards this.
+    // Under /add/…: a provider and a connection id are both one path segment.
     @PostMapping("/add/{provider}")
     public UiPatch add(@AuthenticationPrincipal OidcUser user, @PathVariable("provider") String provider,
                        @RequestBody Map<String, Object> raw) {
@@ -143,7 +138,6 @@ public class ConnectionUiController {
         }
     }
 
-    /** Tries it out, and writes the verdict into the Status column. */
     @PostMapping("/{id}/test")
     public UiPatch test(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -176,7 +170,7 @@ public class ConnectionUiController {
                 .title("Default set"));
     }
 
-    /** Detaches it; the next one takes over as default. */
+    /** The next one takes over as default. */
     @DeleteMapping("/{id}")
     public UiPatch remove(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
         UserId me = userId(user);
@@ -196,9 +190,6 @@ public class ConnectionUiController {
         return UiPatch.of().patch(UiPatch.Operation.remove(DIALOG_ID));
     }
 
-    // ── internals ───────────────────────────────────────────────────────────
-
-    /** The provider's table as it is now, and the dialog closed. */
     private UiPatch refreshed(UserId user, ConnectionSpec spec) {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(DIALOG_ID))
@@ -209,11 +200,7 @@ public class ConnectionUiController {
                                 connections.tester(spec.provider()).isPresent()))));
     }
 
-    /**
-     * The toast after a save: the plain one when the provider offers no test,
-     * the verdict when it does — a save that fails its test is worth more
-     * than "Saved."
-     */
+    /** The test's verdict when the provider offers one: a save that fails its test is worth more than "Saved." */
     private UiToast tested(Connection saved, String message, String title) {
         return connections.test(saved)
                 .map(result -> verdict(saved, result))
@@ -247,11 +234,7 @@ public class ConnectionUiController {
         return values;
     }
 
-    /**
-     * The schema's required fields the form left blank. The store does not
-     * know the schema, so this is the one place the requirement is enforced —
-     * without it an empty body once produced a mailbox with no host.
-     */
+    /** The store does not know the schema, so this is the one place the requirement is enforced. */
     private static List<String> missing(ConnectionSpec spec, Map<String, String> values, Set<String> allowedBlank) {
         Schema schema = spec.form().map(Acquisition.Form::schema).orElse(null);
         if (schema == null || schema.getRequired() == null) return List.of();

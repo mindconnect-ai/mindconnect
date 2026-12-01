@@ -63,36 +63,32 @@ import java.util.function.Consumer;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.SessionService;
 
+/** The chat's pages, dialogs and streaming turns under {@code /chat/api}. */
 @RestController
 @RequestMapping("/chat/api")
 public class ChatUiController {
 
     private static final Logger log = LoggerFactory.getLogger(ChatUiController.class);
 
-    /** Whether this installation lets a user choose a chat's directories. */
     private final ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy;
-    /** The chat on the runtime on the plugin kernel, behind the calls this page has always made. */
+    /** Starts, cancels and answers turns of a chat. */
     private final ai.mindconnect.agentrest.service.SessionTurns sessionTurns;
     private final SessionService sessionService;
     private final ai.mindconnect.agentrest.service.ChatOpening chatOpener;
     private final AgentManagement agentManagement;
-    /** What is done with sessions beside running turns in them: where the list of chats comes from. */
     private final SessionManagement sessionManagement;
-    /** Asked for what the chat shows of the runtime beyond sessions and turns: how full the context is. */
     private final PluginRegistry registry;
     private final TodoListService todoListService;
     private final ObjectMapper objectMapper;
-    /** Optional — null in setups where trace persistence is disabled. */
     private final LlmCallTraceRepository traceRepository;
     private final ai.mindconnect.chatui.service.ActiveStreams activeStreams;
     private final ai.mindconnect.chatui.service.SessionStreams sessionStreams;
 
     private final ai.mindconnect.agentrest.service.SessionFileService sessionFileService;
-    /** What the embedding app adds to the chat — none in a standalone chat app. */
+    /** {@link ai.mindconnect.chatui.ui.ChatHostLinks#NONE} in a standalone chat app. */
     private final ai.mindconnect.chatui.ui.ChatHostLinks hostLinks;
     private final ai.mindconnect.llm.management.port.out.LlmConfigRepository llmConfigRepository;
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
-    /** The server's tree a user may pick a working directory from. */
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
 
     public ChatUiController(ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
@@ -131,26 +127,22 @@ public class ChatUiController {
     }
 
     /**
-     * The chat: the most recent conversation, or the empty state when the user
-     * has none. Never a form — a chat starts on the default model with the
-     * default tools and is reconfigured from inside, not before.
+     * The chat ({@link ChatLanding}), or the empty state when the user has
+     * none. Never a form: a chat is reconfigured from inside, not before.
      */
     @GetMapping({"", "/"})
     public ResponseEntity<UiPage> home(@AuthenticationPrincipal OidcUser user) {
-        // Headers for the sidebar; only the chat being shown is loaded whole.
         var sessions = chats(userId(user));
         var latest = ChatLanding.pick(sessions, lastShownChat(), this::written)
                 .flatMap(id -> sessionManagement.find(id));
         if (latest.isEmpty()) {
-            // A GET does not create anything: a prefetch, a link preview or two
-            // tabs opening at once would each leave an empty chat behind. The
-            // empty state offers the same button the sidebar does.
+            // A GET creates nothing: a prefetch or two tabs at once would each leave an empty chat behind.
             return ResponseEntity.ok(emptyShell());
         }
         return ResponseEntity.ok(shell(latest.get(), sessions));
     }
 
-    /** Whether somebody wrote in {@code chat}; a store that cannot say counts it as written. */
+    /** A store that cannot say counts the chat as written. */
     private boolean written(ManagedSession chat) {
         try {
             return !sessionManagement.messages(chat.id()).isEmpty();
@@ -160,7 +152,6 @@ public class ChatUiController {
         }
     }
 
-    /** What the chat looks like before there is anything to look at. */
     private UiPage emptyShell() {
         var invitation = ai.mindconnect.ui.model.UiList.of("chat-empty", null);
         invitation.item(ai.mindconnect.ui.model.UiList.Item
@@ -174,7 +165,6 @@ public class ChatUiController {
         return UiPage.of("/chat", appShell);
     }
 
-    /** Starts a chat on the defaults and opens it. */
     @PostMapping("/sessions")
     public ResponseEntity<UiPage> createSession(@AuthenticationPrincipal OidcUser user) {
         String userId = userId(user);
@@ -184,7 +174,6 @@ public class ChatUiController {
                 shell(session, chats(userId)));
     }
 
-    /** The agent, the model and the prompt of this chat, as a dialog over the conversation. */
     @GetMapping("/sessions/{sessionId}/settings")
     public ResponseEntity<UiPatch> settingsDialog(@PathVariable("sessionId") String sessionIdValue,
                                                   @AuthenticationPrincipal OidcUser user) {
@@ -204,11 +193,8 @@ public class ChatUiController {
     }
 
     /**
-     * The agent picker changed: the form is drawn again with the model and
-     * the prompt that go with the pick ({@link
-     * ai.mindconnect.chatui.ui.component.ChatSettingsComponent#valuesFor}), so
-     * the dialog shows what Apply will do instead of the previous agent's
-     * prompt. Nothing is saved.
+     * Redraws the form with the model and prompt that go with the pick, so the
+     * dialog shows what Apply will do. Nothing is saved.
      */
     @PostMapping("/sessions/{sessionId}/settings/agent")
     public ResponseEntity<UiPatch> settingsAgentPicked(@PathVariable("sessionId") String sessionIdValue,
@@ -237,15 +223,10 @@ public class ChatUiController {
     }
 
     /**
-     * Applies the dialog: either an agent takes over, or the model and the
-     * prompt below it do.
-     *
-     * <p>Tools are not on this form and are therefore never written from it.
-     * They are switched in the "+" menu's pickers, and a chat that goes to
-     * this dialog to change its model must not lose what it switched on there
-     * — so whatever the chat carries is carried over, and only switching to a
-     * DIFFERENT agent drops it, because that agent's own tools are the point
-     * of switching.
+     * Either an agent takes over, or the model and the prompt below it do.
+     * Tools are never written from here: a chat changing its model must not
+     * lose what it switched on, and only a different agent drops them, since
+     * its own tools are the point of switching.
      */
     @PostMapping("/sessions/{sessionId}/settings")
     public ResponseEntity<UiPage> applySettings(@PathVariable("sessionId") String sessionIdValue,
@@ -281,7 +262,6 @@ public class ChatUiController {
                 shell(saved, chats(userId)));
     }
 
-    /** The agent the chat's next turn runs on. */
     private ManagedAgent effective(ManagedSession chat) {
         return ChatAgent.effective(sessionManagement, agentManagement, chat);
     }
@@ -289,22 +269,15 @@ public class ChatUiController {
     /** The chat runs on this definition from now on, and on no stored agent's. */
     private void own(ManagedSession chat, ManagedAgent effective,
                      ai.mindconnect.agent.loop.domain.AgentDefinition changed) {
-        // Written without the copy of what the earlier runtime wrote: it describes the definition before.
         sessionManagement.changeAgent(chat.id(), effective.id() == null ? changed
                 : ChatAgent.identified(effective.withDefinition(changed)).definition());
     }
 
-    /** The submitted value, or what the chat already had when nothing was submitted. */
     private static String orKeep(String submitted, String current) {
         return submitted == null || submitted.isBlank() ? current : submitted;
     }
 
-    /**
-     * The directory dialog: a folder chooser over the server's tree, opened
-     * at the chat's working directory — at the root when it has none or
-     * the directory cannot be listed any more (a directory that vanished
-     * must not take the dialog down with it).
-     */
+    /** Opened at the chat's working directory. */
     @GetMapping("/sessions/{sessionId}/dirs-dialog")
     public ResponseEntity<UiPatch> dirDialog(@PathVariable SessionId sessionId,
                                              @AuthenticationPrincipal OidcUser user) {
@@ -316,7 +289,7 @@ public class ChatUiController {
                 pickerForm(session, session.directories().working().map(String::valueOf).orElse(null))));
     }
 
-    /** The chooser's form at {@code path}, or at the root when there is none or it cannot be listed. */
+    /** At the root when {@code path} is none or cannot be listed: a vanished directory must not take the dialog down. */
     private ai.mindconnect.ui.model.UiForm pickerForm(ManagedSession session, String path) {
         ai.mindconnect.agent.management.directory.WorkingDirBrowser.Listing listing;
         try {
@@ -327,7 +300,6 @@ public class ChatUiController {
         return ai.mindconnect.chatui.ui.component.DirectoryPickerComponent.form(SessionOwnership.idOf(session), session, listing);
     }
 
-    /** One step down or up in the chooser — the form alone is redrawn, at {@code path}. */
     @GetMapping("/sessions/{sessionId}/dirs")
     public ResponseEntity<UiPatch> browseDirs(@PathVariable SessionId sessionId,
                                               @RequestParam(required = false) String path,
@@ -338,7 +310,6 @@ public class ChatUiController {
         return ResponseEntity.ok(redrawnPicker(sessionOpt.get(), listing));
     }
 
-    /** The path typed into the field, opened below it — a path that is no directory is an error toast. */
     @PostMapping("/sessions/{sessionId}/dirs/go")
     public ResponseEntity<UiPatch> goDir(@PathVariable SessionId sessionId,
                                          @RequestBody Map<String, Object> raw,
@@ -346,11 +317,7 @@ public class ChatUiController {
         return browseDirs(sessionId, pathOf(raw), user);
     }
 
-    /**
-     * Makes the field's path the working directory — empty for the server's
-     * default — and closes the dialog. The composer redraws, since its
-     * directory button names the folder.
-     */
+    /** The composer redraws, since its directory button names the folder. */
     @PostMapping("/sessions/{sessionId}/dirs/use")
     public ResponseEntity<UiPatch> useDir(@PathVariable SessionId sessionId,
                                           @RequestBody Map<String, Object> raw,
@@ -368,7 +335,6 @@ public class ChatUiController {
                         : "Working in the server's default directory.").title("Working directory")));
     }
 
-    /** Creates the named folder in the directory shown and steps into it — the chooser's New folder. */
     @PostMapping("/sessions/{sessionId}/dirs/create")
     public ResponseEntity<UiPatch> createDir(@PathVariable SessionId sessionId,
                                              @RequestBody Map<String, Object> raw,
@@ -383,7 +349,6 @@ public class ChatUiController {
                 .toast(ai.mindconnect.ui.model.UiToast.success("Created " + created).title("New folder")));
     }
 
-    /** Adds the field's path to the additional directories; the dialog stays open and shows it. */
     @PostMapping("/sessions/{sessionId}/dirs/add")
     public ResponseEntity<UiPatch> addDir(@PathVariable SessionId sessionId,
                                           @RequestBody Map<String, Object> raw,
@@ -401,7 +366,6 @@ public class ChatUiController {
                 .toast(ai.mindconnect.ui.model.UiToast.success("Added " + path).title("Additional directories")));
     }
 
-    /** Removes one additional directory; the dialog stays open. */
     @PostMapping("/sessions/{sessionId}/dirs/remove")
     public ResponseEntity<UiPatch> removeDir(@PathVariable SessionId sessionId,
                                              @RequestParam String path,
@@ -462,7 +426,6 @@ public class ChatUiController {
                 subSession.value().getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
-    /** The chooser's form redrawn in place. */
     private UiPatch redrawnPicker(ManagedSession session,
                                   ai.mindconnect.agent.management.directory.WorkingDirBrowser.Listing listing) {
         return UiPatch.of().patch(UiPatch.Operation.replace(
@@ -470,7 +433,7 @@ public class ChatUiController {
                 ai.mindconnect.chatui.ui.component.DirectoryPickerComponent.form(SessionOwnership.idOf(session), session, listing)));
     }
 
-    /** The chooser's path field, trimmed; {@code null} when empty. */
+    /** {@code null} when empty. */
     private static String pathOf(Map<String, Object> raw) {
         String path = raw == null ? null
                 : new FormBody(raw).str(ai.mindconnect.chatui.ui.component.DirectoryPickerComponent.PATH_FIELD);
@@ -478,13 +441,9 @@ public class ChatUiController {
     }
 
     /**
-     * The composer drawn afresh from the saved session — its directory button
-     * names the working directory, and the menu behind its "+" carries the
-     * file and tool counts. Rebuilt whole rather than patched in pieces, so
-     * the three can never disagree with each other.
-     *
-     * <p>It keeps the state the composer is in: a tool switched on mid-turn
-     * must not swap the Stop button for a Send button.
+     * Rebuilt whole rather than patched in pieces, so directory, file and tool
+     * counts never disagree. Keeps the composer's state: a tool switched on
+     * mid-turn must not swap Stop for Send.
      */
     private UiPatch.Operation composerRefresh(ManagedSession session) {
         var agent = effective(session);
@@ -501,7 +460,6 @@ public class ChatUiController {
         return UiPatch.Operation.replace(form.id(), form.render());
     }
 
-    /** The rename dialog for one chat. */
     @GetMapping("/sessions/{sessionId}/rename")
     public ResponseEntity<UiPatch> renameDialog(@PathVariable("sessionId") String sessionIdValue,
                                                 @AuthenticationPrincipal OidcUser user) {
@@ -522,7 +480,7 @@ public class ChatUiController {
         return ResponseEntity.ok(openDialog("Rename chat", form));
     }
 
-    /** Applies a new title and redraws — the sidebar entry changes with it. */
+    /** Redraws the whole shell: the sidebar entry changes with it. */
     @PostMapping("/sessions/{sessionId}/rename")
     public ResponseEntity<UiPage> rename(@PathVariable("sessionId") String sessionIdValue,
                                          @RequestBody Map<String, Object> raw,
@@ -540,10 +498,7 @@ public class ChatUiController {
         return ResponseEntity.ok(shell(current, sessions));
     }
 
-    /**
-     * Deletes a chat and opens the next one — or a fresh chat when that was
-     * the last. The conversation goes with it; there is nothing left to show.
-     */
+    /** Opens the newest remaining chat, or a fresh one when that was the last. */
     @PostMapping("/sessions/{sessionId}/delete")
     public ResponseEntity<UiPage> deleteSession(@PathVariable("sessionId") String sessionIdValue,
                                                 @AuthenticationPrincipal OidcUser user) {
@@ -566,12 +521,7 @@ public class ChatUiController {
         return ResponseEntity.ok(shell(newest.get(), sessions));
     }
 
-    /**
-     * The session, but only for the user it belongs to. Every endpoint that
-     * addresses a session by id goes through here: the id is the only thing
-     * standing between one user's chat and another's, and an id is not a
-     * secret — it travels in URLs, links and logs.
-     */
+    /** Every endpoint that addresses a session by id goes through here: an id is not a secret. */
     private java.util.Optional<ManagedSession> ownedSession(
             SessionId sessionId, OidcUser user) {
         return sessionManagement.find(sessionId)
@@ -584,15 +534,11 @@ public class ChatUiController {
         return ResponseEntity.ok(UiPatch.of().patch(UiPatch.Operation.remove("chat-dialog")));
     }
 
-    // ── Building the shell ──────────────────────────────────────────────────
-
-    /** The browser session's note of the chat it last had on screen. */
     static final String LAST_SHOWN_CHAT = "mc.chat.lastShown";
 
     /**
-     * The chat this browser session last had on screen, or {@code null}.
-     * Kept in the HTTP session rather than on the chat: it is where this
-     * browser was, not something about the conversation.
+     * {@code null} when none. Kept in the HTTP session rather than on the
+     * chat: it is where this browser was, not something about the conversation.
      */
     private static SessionId lastShownChat() {
         var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
@@ -601,13 +547,11 @@ public class ChatUiController {
         return value instanceof String id ? SessionId.of(id) : null;
     }
 
-    /** The browser session's record of the chats it has had on screen, and since when. */
     static final String SEEN_CHATS = "mc.chat.seen";
 
     /**
-     * Notes the chat about to be shown — so coming back to the chat lands on
-     * it again, and so it no longer counts as new — and returns what this
-     * browser session has now seen, for marking the chats started elsewhere.
+     * Notes the chat about to be shown, so coming back lands on it again and
+     * it no longer counts as new.
      */
     private static SeenChats rememberShown(SessionId sessionId) {
         var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
@@ -621,10 +565,7 @@ public class ChatUiController {
         return seen;
     }
 
-    /**
-     * The user's chats for the history drawer, newest first — from the
-     * management API, which lists what the runtime and the chat both keep.
-     */
+    /** Newest first. */
     private List<ManagedSession> chats(String userId) {
         return sessionManagement.list(UserId.of(userId)).stream()
                 .filter(session -> ManagedSession.CHAT.equals(session.type()))
@@ -656,11 +597,7 @@ public class ChatUiController {
         return page;
     }
 
-    /**
-     * A dialog value the runtime refuses — a working directory that does
-     * not exist, an agent id nobody has — comes back as an error toast over
-     * the dialog that is still open, not as the client's bare "HTTP 400".
-     */
+    /** A refused dialog value comes back as an error toast over the open dialog, not as a bare "HTTP 400". */
     @org.springframework.web.bind.annotation.ExceptionHandler({IllegalArgumentException.class, TurnRefusedException.class})
     public ResponseEntity<UiPatch> rejected(RuntimeException e) {
         return ResponseEntity.ok(UiPatch.of().toast(
@@ -669,14 +606,9 @@ public class ChatUiController {
     }
 
     /**
-     * Opens a chat that nobody started from an agent page.
-     *
-     * <p>It runs on the seeded {@code default-chat} agent where the installation
-     * has one, so its prompt, its model, its tools and the sub-agents it
-     * may delegate to are configuration like every other agent's — changed in the
-     * admin UI rather than compiled in here. That is the point: the defaults
-     * of the chat everyone lands in should not be the one thing you cannot
-     * edit. Where none is installed it runs on the built-in fallback agent.
+     * Opens a chat on the seeded {@code default-chat} agent, so the defaults
+     * everyone lands in are editable configuration, or on the built-in
+     * fallback agent where none is installed.
      */
     private ManagedSession openDefaultChat(String userId) {
         return agentManagement.findByName(ManagedAgent.DEFAULT_CHAT_AGENT)
@@ -684,18 +616,12 @@ public class ChatUiController {
                 .orElseGet(() -> sessionManagement.open(SessionSpec.of(UserId.of(userId), fallbackChatAgent())));
     }
 
-    /**
-     * What a chat can do before anyone switches anything on. It used to live
-     * on the settings component, next to the tool multiselect that read it;
-     * the multiselect is gone (tools are switched in the "+" menu now) and
-     * the default belongs to whoever opens a chat.
-     */
+    /** What a chat can do before anyone switches anything on. */
     private static final List<String> DEFAULT_TOOLS = List.of("todo_read", "todo_write");
 
-    /** How many rounds a turn of the fallback chat agent may take. */
     private static final int FALLBACK_MAX_ROUNDS = 10;
 
-    /** The fallback chat agent: the standard model, the standard tools, nobody to delegate to. */
+    /** The standard model, the standard tools, nobody to delegate to. */
     private ai.mindconnect.agent.loop.domain.AgentDefinition fallbackChatAgent() {
         var known = allToolNames();
         String model = defaultLlmConfigName();
@@ -711,7 +637,6 @@ public class ChatUiController {
                 .withSubAgents(List.of());
     }
 
-    /** The default prompt of a chat that has no agent behind it. */
     private static final String CHAT_SYSTEM_PROMPT = """
             You are a helpful assistant. Be concise and practical.
 
@@ -721,7 +646,7 @@ public class ChatUiController {
             several steps.
             """;
 
-    /** The submitted value when it says something other than the agent's own. */
+    /** {@code null} when the submitted value says nothing other than the agent's own. */
     private static String differing(String submitted, String agentsOwn) {
         if (submitted == null || submitted.isBlank()) {
             return null;
@@ -730,21 +655,15 @@ public class ChatUiController {
     }
 
     /**
-     * The chat's tool selection as bindings, reusing the agent's own binding
-     * for every name it already has.
-     *
-     * <p>Rebuilding them from bare names would quietly drop what the binding
-     * carries beyond the name — {@code needsApproval} on bash and
-     * {@code code_execute}, the {@code mountDir} that gives the sandbox its
-     * host directory, a deferred flag.
+     * Reuses the agent's own binding for every name it already has: bare names
+     * would drop what a binding carries beyond the name (approval, mount dir).
      */
     private List<ToolBinding> pickTools(ManagedAgent def, java.util.Map<String, Boolean> chosen) {
         var byName = def.definition().tools().stream().collect(java.util.stream.Collectors.toMap(
                 ToolBinding::name, t -> t, (a, b) -> a));
         var known = allToolNames();
         var picked = new java.util.LinkedHashMap<String, ToolBinding>();
-        // Whatever the dialog could not show stays: the chat did not drop it,
-        // it was never asked about.
+        // A binding the registry cannot show here stays: it was never asked about.
         for (var t : def.definition().tools()) {
             if (!known.contains(t.name())) {
                 picked.put(t.name(), t);
@@ -758,41 +677,31 @@ public class ChatUiController {
             if (bound == null) {
                 bound = AgentToolBinding.of(n);
             }
-            // The same binding, offered up front or left to search.
             picked.put(n, bound.deferred() == deferred ? bound : new ToolBinding(bound.name(), deferred, bound.metadata()));
         });
         return List.copyOf(picked.values());
     }
 
-    /** A definition's tools as the pickers edit them: name &rarr; deferred, in order. */
+    /** Name &rarr; deferred, in order. */
     private static java.util.LinkedHashMap<String, Boolean> selection(ManagedAgent def) {
         var out = new java.util.LinkedHashMap<String, Boolean>();
         def.definition().tools().forEach(t -> out.putIfAbsent(t.name(), t.deferred()));
         return out;
     }
     /**
-     * Does the chat run on a definition of its own that was taken from a
-     * stored agent? Whatever it changed — the prompt, the model, one tool —
-     * it no longer follows that agent, and the header must not claim it does.
+     * A definition of its own taken from a stored agent no longer follows that
+     * agent, and the header must not claim it does.
      */
     private static boolean ownSettings(ManagedSession session) {
         return session.agent().orElse(null) instanceof SessionAgent.Own own && own.origin() != null;
     }
 
-    /**
-     * The stored agent this chat refers to, or {@code null} for a chat that
-     * runs on a definition of its own — also one that was taken from a
-     * stored agent and changed since.
-     */
+    /** {@code null} for a chat that runs on a definition of its own. */
     private AgentId boundAgentId(ManagedSession session) {
         return session.agent().orElse(null) instanceof SessionAgent.Ref ref ? ref.id() : null;
     }
 
-    /**
-     * Icon name per agent-definition id, for the history drawer. Read from the
-     * registry in one go: a row only needs the icon, and resolving every
-     * session's agent separately would be one lookup per conversation.
-     */
+    /** Read in one go rather than one lookup per conversation. */
     private java.util.Map<AgentId, String> agentIcons() {
         var icons = new java.util.HashMap<AgentId, String>();
         for (ManagedAgent a : agentManagement.list()) {
@@ -802,15 +711,9 @@ public class ChatUiController {
     }
 
     /**
-     * The agents a person may pick for a chat: the ones filed under
-     * {@code assistants}. The others are not for chatting with — a sub-agent
-     * expects a self-contained brief from an orchestrator and has no memory of
-     * a conversation, and a utility like the title generator answers in the one
-     * shape the runtime calls it for.
-     *
-     * <p>The chat's current agent stays in the list even when it is not an
-     * assistant, so opening the dialog on such a chat and pressing Apply does
-     * not silently reassign it.
+     * The ones filed under {@code assistants}: a sub-agent expects a
+     * self-contained brief, and a utility answers in one fixed shape. The
+     * current agent stays, so Apply does not silently reassign the chat.
      */
     private List<ManagedAgent> selectableAgents(AgentId currentAgentId) {
         return agentManagement.list().stream()
@@ -819,21 +722,15 @@ public class ChatUiController {
                 .toList();
     }
 
-    /** The one rubric whose agents a person opens a chat with. */
     private static final String CHAT_GROUP = "assistants";
 
-    /** Every tool a chat can be given: the registry's. */
     private List<String> allToolNames() {
         var names = new java.util.TreeSet<String>();
         toolRegistry.toolNamesByGroup().values().forEach(names::addAll);
         return List.copyOf(names);
     }
 
-    /**
-     * The model a chat starts on: the {@code agent-default} config when there
-     * is one — it exists precisely as a swappable pointer at "the default" —
-     * otherwise the first configured model.
-     */
+    /** {@code agent-default}, a swappable pointer at the default, else the first configured model. */
     private String defaultLlmConfigName() {
         var names = llmConfigRepository.findAll().stream()
                 .map(ai.mindconnect.llm.management.domain.LlmConfig::name)
@@ -854,21 +751,16 @@ public class ChatUiController {
     }
 
     /**
-     * Starts a session of {@code type} with the agent and shows it in the chat —
-     * for a feature that hosts its own conversations in the chat's page, such
-     * as a builder. A type other than {@link ManagedSession#CHAT} keeps the
-     * session out of the chat's history and out of what {@code /chat} opens.
+     * For a feature that hosts its own conversations in the chat's page. A type
+     * other than {@link ManagedSession#CHAT} keeps the session out of the
+     * chat's history.
      */
     public ResponseEntity<UiPage> startSession(String agentIdValue, OidcUser user, String type) {
         return startSession(agentIdValue, user, type,
                 ai.mindconnect.chatui.ui.component.ChatShellComponent.History.CHAT);
     }
 
-    /**
-     * As {@link #startSession(String, OidcUser, String)}, with the history
-     * drawer leading where the feature says — its own URLs for a new
-     * conversation and for each row, so the drawer never leaves the feature.
-     */
+    /** With the history drawer on the feature's own URLs, so it never leaves the feature. */
     public ResponseEntity<UiPage> startSession(String agentIdValue, OidcUser user, String type,
                                                ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         AgentId agentId = AgentId.of(agentIdValue);
@@ -881,12 +773,7 @@ public class ChatUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * The conversations the drawer lists beside this one: the chat's own for a
-     * chat; for a session of another type, the user's conversations of that
-     * type with the same agent — a builder's drawer shows that builder's
-     * conversations, not the chats and not the other builder's.
-     */
+    /** For a session of another type: the user's conversations of that type with the same agent. */
     private List<ManagedSession> historyOf(UserId userId, ManagedSession session) {
         if (ManagedSession.CHAT.equals(session.type())) {
             return chats(userId.value());
@@ -900,14 +787,12 @@ public class ChatUiController {
 
     /** {@code kind=images} narrows the attach dialog to pictures. */
     public static final String ATTACH_IMAGES = "images";
-    /** {@code kind=files} — the attach dialog as it always was, anything goes. */
+    /** {@code kind=files}: every file kind. */
     public static final String ATTACH_FILES = "files";
 
     /**
-     * The attach dialog the chat form's "+" opens: the drop-zone in a modal,
-     * patched over the untouched chat page. Uploads patch the page's
-     * chat-attachments panel behind the dialog, so the chips are current
-     * the moment it closes.
+     * What is already attached plus the drop zone; uploads patch the list in
+     * place, so it stays current while files arrive.
      */
     @GetMapping("/sessions/{sessionId}/attach-dialog")
     public ResponseEntity<UiPatch> attachDialog(@PathVariable("sessionId") String sessionIdValue,
@@ -918,15 +803,7 @@ public class ChatUiController {
             return ResponseEntity.notFound().build();
         }
         boolean imagesOnly = ATTACH_IMAGES.equals(kind);
-        // The dialog carries both halves: what is already attached, and the
-        // drop zone to add more. Uploads patch the list in place, so it stays
-        // open and current while files arrive.
-        //
-        // Pictures and documents are kept apart, as in the "+" menu: each
-        // dialog lists only its own kind. The endpoint is the same, and so
-        // is the record behind both lists — two panels over one set of
-        // files, each under its own id, which the upload and remove patches
-        // both refresh.
+        // Each dialog lists only its own kind: two panels over one set of files.
         var listed = imagesOnly
                 ? ai.mindconnect.chatui.ui.component.ChatAttachmentsComponent.Kind.IMAGES
                 : ai.mindconnect.chatui.ui.component.ChatAttachmentsComponent.Kind.DOCUMENTS;
@@ -938,14 +815,11 @@ public class ChatUiController {
         return ResponseEntity.ok(openDialog(imagesOnly ? "Add images" : "Attached files", body));
     }
 
-    // ── The "+" menu's pickers ─────────────────────────────────────────
-    //
-    // The chat's agent is a template. Both pickers offer everything there is,
-    // start from what the agent brought, and write the chat's own choice once
-    // something is switched — which may well include tools and agents the
-    // agent never had.
-
-    /** Every tool the registry can hand out, with this chat's switched on. */
+    /**
+     * The chat's agent is a template: the pickers offer everything there is,
+     * start from what the agent brought, and write the chat's own choice once
+     * something is switched.
+     */
     @GetMapping("/sessions/{sessionId}/tools-dialog")
     public ResponseEntity<UiPatch> toolsDialog(@PathVariable("sessionId") String sessionIdValue,
                                                @AuthenticationPrincipal OidcUser user) {
@@ -955,7 +829,6 @@ public class ChatUiController {
         return ResponseEntity.ok(openDialog("Tools", toolsPicker(sessionOpt.get())));
     }
 
-    /** The picker's body for the session as it stands right now. */
     private ai.mindconnect.ui.model.UiNode toolsPicker(ManagedSession session) {
         var effective = effective(session);
         var byGroup = offeredToolsByGroup();
@@ -968,16 +841,13 @@ public class ChatUiController {
                 ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.states(effective), subgroups);
     }
 
-    /** Every tool the picker has a row for — what the composer's tool badge counts over. */
     private java.util.Set<String> offeredToolNames() {
         return ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.offered(offeredToolsByGroup());
     }
 
     /**
-     * The registry's tools by group, without the ones the runtime derives:
-     * the delegation tools follow the sub-agent picker, {@code tool_search}
-     * follows whatever is set to Search. A row for either would be a switch
-     * that argues with another one.
+     * Without the tools the runtime derives: a row for them would be a switch
+     * that argues with the sub-agent picker or with Search.
      */
     private java.util.TreeMap<String, java.util.Set<String>> offeredToolsByGroup() {
         var byGroup = new java.util.TreeMap<String, java.util.Set<String>>();
@@ -989,7 +859,6 @@ public class ChatUiController {
         return byGroup;
     }
 
-    /** One tool off, on, or left for tool search to find. The picker stays open. */
     @PostMapping("/sessions/{sessionId}/tools")
     public ResponseEntity<UiPatch> setTool(@PathVariable("sessionId") String sessionIdValue,
                                            @RequestParam String tool,
@@ -1007,10 +876,7 @@ public class ChatUiController {
                 toolsPicker(saved)));
     }
 
-    /**
-     * Every tool of a group set at once. It sets the tools the group holds
-     * now; one that joins the group later is not switched on by this.
-     */
+    /** Sets the tools the group holds now; one that joins later is not switched by this. */
     @PostMapping("/sessions/{sessionId}/tools/group")
     public ResponseEntity<UiPatch> setToolGroup(@PathVariable("sessionId") String sessionIdValue,
                                                 @RequestParam String group,
@@ -1037,7 +903,6 @@ public class ChatUiController {
         }
     }
 
-    /** Every agent this chat could hand work to, with the ones it may switched on. */
     @GetMapping("/sessions/{sessionId}/subagents-dialog")
     public ResponseEntity<UiPatch> subAgentsDialog(@PathVariable("sessionId") String sessionIdValue,
                                                    @AuthenticationPrincipal OidcUser user) {
@@ -1047,7 +912,6 @@ public class ChatUiController {
         return ResponseEntity.ok(openDialog("Sub-agents", subAgentsPicker(sessionOpt.get())));
     }
 
-    /** The sub-agent picker's body for the session as it stands right now. */
     private ai.mindconnect.ui.model.UiNode subAgentsPicker(ManagedSession session) {
         var effective = effective(session);
         return ai.mindconnect.chatui.ui.component.ChatSubAgentsComponent.node(
@@ -1055,11 +919,7 @@ public class ChatUiController {
                 java.util.Set.copyOf(ChatAgent.subAgents(effective)));
     }
 
-    /**
-     * One agent on or off. The sub-agents are the chat's from here on; the
-     * delegation tools come and go with it in the runtime, so there is
-     * nothing else to write.
-     */
+    /** The delegation tools come and go with the sub-agents in the runtime: nothing else to write. */
     @PostMapping("/sessions/{sessionId}/subagents")
     public ResponseEntity<UiPatch> setSubAgent(@PathVariable("sessionId") String sessionIdValue,
                                                @RequestParam String agent,
@@ -1081,11 +941,7 @@ public class ChatUiController {
                 subAgentsPicker(saved)));
     }
 
-    /**
-     * The agents a chat may be given: every one that lets itself be called
-     * by other agents, except the chat's own and the deprecated ones — a
-     * picker is a list of things you can pick.
-     */
+    /** Every callable agent except the chat's own and the deprecated ones. */
     private List<ManagedAgent> delegatableAgents(ManagedAgent effective) {
         return agentManagement.list().stream()
                 .filter(a -> a.status() != ManagedAgent.Status.DEPRECATED)
@@ -1094,10 +950,8 @@ public class ChatUiController {
                 .toList();
     }
 
-    /** How long the Test dialog waits for an agent's answer before giving up. */
     private static final java.time.Duration SUBAGENT_TEST_TIMEOUT = java.time.Duration.ofMinutes(3);
 
-    /** Test on a sub-agent: a dialog that sends it one message. */
     @GetMapping("/sessions/{sessionId}/subagents/test-dialog")
     public ResponseEntity<UiPatch> subAgentTestDialog(@PathVariable("sessionId") String sessionIdValue,
                                                       @RequestParam String agent,
@@ -1113,15 +967,10 @@ public class ChatUiController {
     }
 
     /**
-     * Sends the message to the agent and waits for its answer, which the
-     * dialog then shows under the form.
-     *
-     * <p>The agent runs in a session of its own under this chat, the way a
-     * sub-agent does — so it works in the chat's directories and stays out
-     * of the chat history — and that session is deleted once the answer is
-     * back, together with any sub-agents it started. A tool that needs
-     * approval asks in the chat behind the dialog; an answer that has not
-     * come within {@link #SUBAGENT_TEST_TIMEOUT} is given up on.
+     * The agent runs in a child session of this chat, as a sub-agent does, so
+     * it works in the chat's directories and stays out of the chat history;
+     * the session is deleted once the answer is back. A tool that needs
+     * approval asks in the chat behind the dialog.
      */
     @PostMapping("/sessions/{sessionId}/subagents/test")
     public ResponseEntity<UiPatch> testSubAgent(@PathVariable("sessionId") String sessionIdValue,
@@ -1159,8 +1008,7 @@ public class ChatUiController {
                 spec = spec.inDirectory(chat.directories().working().get());
             }
             test = sessionManagement.open(spec);
-            // A title of its own spares the title generator a call for a
-            // session that is gone again in a minute.
+            // Spares the title generator a call for a session that is gone in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
             String answer = startTurn(SessionOwnership.idOf(test), List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)),
                     event -> { })
@@ -1191,7 +1039,7 @@ public class ChatUiController {
         }
     }
 
-    /** A session and every session it started, deepest first; best effort. */
+    /** Deepest first; best effort. */
     private void deleteWithSubSessions(SessionId sessionId) {
         for (ManagedSession child : sessionManagement.children(sessionId)) {
             deleteWithSubSessions(SessionOwnership.idOf(child));
@@ -1203,11 +1051,7 @@ public class ChatUiController {
         }
     }
 
-    /**
-     * What every tool change answers with: the picker redrawn from the saved
-     * session, and the composer too — its "+" carries the tool count, which
-     * would otherwise keep stating what was true before the click.
-     */
+    /** The composer is redrawn too: its "+" carries the tool count. */
     private UiPatch afterToolChange(ManagedSession saved, String bodyId,
                                     ai.mindconnect.ui.model.UiNode body) {
         return UiPatch.of()
@@ -1216,10 +1060,8 @@ public class ChatUiController {
     }
 
     /**
-     * This chat's tools replaced — and the sub-agents it may call, when they are passed.
-     * Everything else the chat chose (its model, its prompt, the agent behind
-     * it) is carried over untouched, which is why this cannot just call the
-     * settings dialog's handler: that one also decides who the chat's agent is.
+     * Everything else the chat chose is carried over untouched, unlike the
+     * settings handler, which also decides who the chat's agent is.
      *
      * @param chosen tool name &rarr; deferred, the tools the chat carries
      * @param subAgents the agents this chat may call, an empty list nobody; {@code null} keeps them as they are
@@ -1227,25 +1069,18 @@ public class ChatUiController {
     private ManagedSession replaceTools(ManagedSession session, java.util.Map<String, Boolean> chosen,
                                       List<String> subAgents) {
         var effective = effective(session);
-        // pickTools against the effective definition: it carries what this chat chose before, so a
-        // binding's approval flag or mount directory survives the next click.
         var changed = ChatAgent.withTools(effective.definition(), pickTools(effective, chosen));
         if (subAgents != null) {
             changed = changed.withSubAgents(subAgents);
         }
-        // Switching a tool on and straight back off writes nothing: a chat that refers to its agent
-        // keeps referring to it until something really differs.
+        // A chat that refers to its agent keeps referring to it until something really differs.
         if (!changed.equals(effective.definition())) {
             own(session, effective, changed);
         }
         return sessionManagement.find(session.id()).orElseThrow();
     }
 
-    /**
-     * A dialog over the untouched conversation. One dialog id, so opening a
-     * second picker replaces the first instead of stacking two modals nobody
-     * can close in order.
-     */
+    /** One dialog id, so a second picker replaces the first instead of stacking modals. */
     private static UiPatch openDialog(String title, ai.mindconnect.ui.model.UiNode body) {
         return openDialog(title, null, body);
     }
@@ -1266,12 +1101,7 @@ public class ChatUiController {
         return getSession(sessionIdValue, user, ai.mindconnect.chatui.ui.component.ChatShellComponent.History.CHAT);
     }
 
-    /**
-     * Shows a session with the history drawer leading where the feature says
-     * — for a feature that hosts conversations of its own type in this page,
-     * such as a builder. The drawer lists the user's conversations of the
-     * session's type with the same agent.
-     */
+    /** For a feature that hosts conversations of its own type in this page. */
     public ResponseEntity<UiPage> getSession(String sessionIdValue, OidcUser user,
                                              ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         SessionId sessionId = SessionId.of(sessionIdValue);
@@ -1281,18 +1111,12 @@ public class ChatUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * Loads the current history + memory snapshot for the session and
-     * wraps them in a {@link ChatPage} bound to the given agent.
-     */
+    /** The chat page for the session as it is stored now. */
     private ChatPage buildChatPage(ManagedSession session,
                                    ManagedAgent agent) {
         var history = sessionManagement.messages(session.id());
         var memory  = safeMemorySnapshot(SessionOwnership.idOf(session));
-        // Source-of-truth for "is this turn currently streaming?" is the
-        // registry — not page-local state. Lets a navigate-back during a
-        // live turn render the form in Stop-mode without any client-side
-        // reconciliation.
+        // The registry decides whether a turn streams, so a page rendered mid-turn shows Stop.
         String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(SessionOwnership.idOf(session));
         var handleOpt = activeStreams.findHandle(channelId);
         var page = new ChatPage(session, agent, history, memory, handleOpt.isPresent(),
@@ -1307,24 +1131,14 @@ public class ChatUiController {
                 .withOfferedTools(offeredToolNames());
         page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));
         page.withDirChoice(workingDirPolicy.allowsChoice());
-        // Every render hands the SPA this session's stream — whether or not
-        // a turn is running. That is the whole point: a client with nothing
-        // to listen to cannot find out that someone else started a turn, so
-        // it attaches while the session is quiet and stays attached.
-        //
-        // The cursor matters. This page already renders everything the
-        // stream has published so far, and the patches are APPENDs, so a
-        // replay from 0 would add the user message and the task cards a
-        // second time. Asking for what comes AFTER the current position is
-        // the only correct request; a client joining mid-turn is brought up
-        // to date by the catch-up frames instead (see StreamController).
+        // Every render hands the client this session's stream, running turn or
+        // not: a client with nothing to listen to cannot learn that a turn began.
+        // The cursor is the current position: the page already shows what was
+        // published, and the patches are APPENDs.
         long from = sessionStreams.find(channelId)
                 .map(ai.mindconnect.chatui.service.StreamBus::lastSeq).orElse(0L);
         String agentLabel = agent.definition().name() != null ? agent.definition().name() : "Agent";
-        // What to call this page on a surface that links back to it. The
-        // framework must not guess: it has no idea it is streaming a chat.
-        // The session's own title first, the agent's name while the chat is
-        // still untitled.
+        // What a surface linking back calls this page: the framework cannot know it is a chat.
         String returnLabel = session.title().filter(title -> !title.isBlank()).orElse(agentLabel);
         page.withActiveStreams(java.util.List.of(
                 ai.mindconnect.ui.model.UiPage.ActiveStream.of(
@@ -1348,22 +1162,19 @@ public class ChatUiController {
     }
 
     /**
-     * The cards for this session's open approval questions, its own and
-     * those of the sub-agents under it — read from the turn that waits for
-     * them (a question exists = card shows; answered or cancelled = gone).
+     * The session's open approval questions, its own and its sub-agents', read
+     * from the turn that waits for them: answered or cancelled means gone.
      */
     private List<ai.mindconnect.ui.model.UiList.Item> bubbledApprovalCards(SessionId sessionId) {
         return openApprovals(sessionId).stream().map(open -> approvalCard(sessionId, open)).toList();
     }
 
-    /** The tool calls the session's turn waits for an approval of. */
     private List<Interruption> openApprovals(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
                 .filter(open -> open.toolApproval().isPresent())
                 .toList();
     }
 
-    /** The card that asks for the approval of one tool call. */
     private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, Interruption interruption) {
         return approvalCard(sessionId, interruption.call().callId(), interruption.call().toolName(),
                 interruption.call().arguments(), interruption.sessionId());
@@ -1387,10 +1198,7 @@ public class ChatUiController {
                 askingSessionName(sessionId, askingSessionId));
     }
 
-    /**
-     * The name the chat's agent knows a sub-agent session by ({@code operator-1}), for the card that
-     * session asks with — its id when it has no name; {@code null} when the chat's own agent asks.
-     */
+    /** The sub-agent session's name ({@code operator-1}), else its id; {@code null} when the chat's own agent asks. */
     private String askingSessionName(SessionId chat, String askingSessionId) {
         if (askingSessionId == null || askingSessionId.equals(chat.value())) {
             return null;
@@ -1401,20 +1209,10 @@ public class ChatUiController {
     }
 
     /**
-     * Rebuilds the nested sub-agent card tree for a single parent
-     * {@code toolCallId} on a full page render.
-     *
-     * <p>Finds every sub-session that {@code parentSessionId} spawned via
-     * that exact tool call (matched on {@code parentToolCallId} — works for
-     * parallel {@code run_agents} batches, where several sessions share one
-     * tool-call id), loads each one's history, and builds a
-     * {@link TaskCardComponent} whose body is that sub-agent's own
-     * (recursively-built) task tree plus its final answer. Recursion bottoms
-     * out naturally when a sub-session spawned no further sub-agents.
-     *
-     * <p>{@code running} is supplied by the caller and reflects whether the
-     * parent has a persisted TOOL_RESULT for this call yet. When done, "failed" is inferred from
-     * the sub-agent having produced no final assistant text.
+     * Rebuilds the nested sub-agent card tree for one parent tool call on a
+     * full page render. Several sessions share one call id in a parallel
+     * {@code run_agents} batch. A finished sub-agent without a final answer
+     * counts as failed.
      */
     private List<TaskCardComponent> buildSubAgentCards(SessionId parentSessionId, String toolCallId,
                                                        boolean running, String inputJson, String resultText) {
@@ -1439,11 +1237,7 @@ public class ChatUiController {
                 String agentName = childAgent != null ? childAgent.definition().name() : "sub-agent";
                 var childHistory = sessionManagement.messages(child.id());
 
-                // A throwaway component reuses all the historic-card grouping
-                // logic for the sub-session, recursing through the same
-                // provider scoped to THIS child's id. A nested sub-agent's
-                // running state likewise follows its own parent-result
-                // presence, computed inside that recursive call.
+                // A throwaway component reuses the historic-card grouping, recursing for this child.
                 var childComp = new ai.mindconnect.chatui.ui.component.MessageListComponent(
                         SessionOwnership.idOf(child), childAgent, childHistory, null,
                         (tcId, r, in, out) -> buildSubAgentCards(SessionOwnership.idOf(child), tcId, r, in, out),
@@ -1453,30 +1247,21 @@ public class ChatUiController {
                 for (TaskCardComponent t : childComp.allHistoricTaskCards()) {
                     childList.item(((UiList) t.render()).getItems().get(0));
                 }
-                // The thought behind the sub-agent's answer, where the live
-                // stream put it: after its tools, ahead of the answer.
+                // The thought goes after the tools, ahead of the answer, as the live stream put it.
                 if (!running) {
                     childComp.lastAssistantThinkingCard().ifPresent(card ->
                             childList.item(((UiList) card.render()).getItems().get(0)));
                 }
 
-                // Per-child Input: the sub-agent's own first user message (the
-                // task it was given) reads better than the shared parent args,
-                // especially for run_agents batches. Fall back to the parent's
-                // call args when the child has no user message yet.
+                // The child's own task reads better than the shared parent args of a batch.
                 String childInput = firstUserText(childHistory);
                 if (childInput == null || childInput.isBlank()) childInput = inputJson;
 
-                // While still running, hold back the answer block — it isn't
-                // final yet (the live done patch appends it on completion).
+                // While running, the live done patch appends the answer later.
                 String finalText = running ? null : childComp.lastAssistantText();
                 boolean failed = !running && (finalText == null || finalText.isBlank());
-                // The sub-agent's answer: prefer the persisted CHAT text (rendered as
-                // a chat bubble); fall back to the raw tool-result string.
                 String answer = (finalText != null && !finalText.isBlank()) ? finalText : resultText;
-                // Node id MUST match the live stream's id (task-sub-{sessionId})
-                // so a reload mid-run produces the same <li> and the run's
-                // continuing live patches keep landing on it.
+                // Must match the live stream's id, so a reload mid-run keeps receiving its patches.
                 String nodeId = "task-sub-" + SessionOwnership.idOf(child).value();
                 cards.add(TaskCardComponent.historicSubAgent(
                         new TaskCardComponent.SubAgentCall(nodeId, agentName,
@@ -1491,7 +1276,7 @@ public class ChatUiController {
         return cards;
     }
 
-    /** The first USER CHAT message in a (sub-)session — the task it was given. */
+    /** The task a (sub-)session was given. */
     private static String firstUserText(List<ai.mindconnect.agent.management.domain.ManagedMessage> history) {
         return history.stream()
                 .filter(m -> m.message().type() == ai.mindconnect.agent.loop.domain.TurnMessage.Type.USER)
@@ -1525,12 +1310,7 @@ public class ChatUiController {
         return ResponseEntity.ok(buildChatPage(sessionOpt.get(), agent).chatTurnComplete());
     }
 
-    /**
-     * Cooperatively cancels a running chat turn. Returns 204 if a live turn
-     * was signalled, 404 if no chat is currently running or the session is
-     * not the caller's. The stream completes via the normal {@code Done} flow
-     * once the loop reaches its next cancel-check point.
-     */
+    /** Cooperative: 204 once a live turn is signalled, 404 when none runs or the session is not the caller's. */
     @DeleteMapping("/sessions/{sessionId}/chat")
     public ResponseEntity<Void> cancelChat(@PathVariable("sessionId") String sessionIdValue,
                                            @AuthenticationPrincipal OidcUser user) {
@@ -1542,12 +1322,9 @@ public class ChatUiController {
     }
 
     /**
-     * Deletes a range of messages by sequenceNum ({@code fromSeq}..{@code toSeq}
-     * inclusive). The UI's "delete from here" button passes
-     * {@code toSeq=Integer.MAX_VALUE} to drop this message and everything after
-     * it. Returns a UI patch that refreshes the conversation list (with the
-     * updated header tokens) so the deleted items disappear. Sub-agent sessions
-     * spawned by the removed turns are not cleaned up.
+     * Only deleting to the end is supported: {@code toSeq} must be
+     * {@code Integer.MAX_VALUE}. Sub-agent sessions of the removed turns are
+     * not cleaned up.
      */
     @DeleteMapping("/sessions/{sessionId}/messages")
     public ResponseEntity<UiPatch> deleteMessages(@PathVariable("sessionId") String sessionIdValue,
@@ -1593,17 +1370,12 @@ public class ChatUiController {
     }
 
     /**
-     * The answer to ANY approval card. The callId is the whole identity —
-     * tool name and origin live in the turn's open interruptions. No new
-     * stream: the turn never ended (it is suspended on the parked tool task)
-     * and its original stream carries the continuation; this delivers the
-     * decision and removes the card. A STALE card (no store entry any more)
-     * delivers nothing — the removal alone drops it.
+     * The answer to any approval card; the call id is the whole identity. No
+     * new stream: the suspended turn's own stream carries the continuation. A
+     * stale card delivers nothing and is just removed.
      *
-     * <p>Only the card goes, never the whole list: the woken tool task streams
-     * its card into the page at once, and a list rebuilt from history — slower
-     * than that, and blind to a tool whose result is not saved yet — would
-     * land on top of it and wipe the running tool from the chat.
+     * <p>Only the card goes, never the whole list: a list rebuilt from history
+     * would land on top of the woken tool's live card and wipe it.
      */
     @PostMapping("/sessions/{sessionId}/approval")
     public ResponseEntity<UiPatch> approvalAnswered(@PathVariable("sessionId") String sessionIdValue,
@@ -1622,13 +1394,9 @@ public class ChatUiController {
     }
 
     /**
-     * Regenerates the assistant response for a user message: deletes that
-     * message and everything after it, then re-runs the turn (streaming) with
-     * the same user text. The new user message and reply are persisted fresh.
-     *
-     * <p>Only meaningful on USER messages — the UI exposes the button there.
-     * Sub-agent sessions spawned by the discarded turns are intentionally
-     * left in place (not cleaned up).
+     * Deletes the user message and everything after it, then runs the turn
+     * again with the same parts. Sub-agent sessions of the discarded turns
+     * are left in place.
      */
     @PostMapping(value = "/sessions/{sessionId}/messages/{seq}/regenerate")
     public ResponseEntity<ai.mindconnect.ui.model.UiPatch> regenerate(@PathVariable("sessionId") String sessionIdValue,
@@ -1644,8 +1412,7 @@ public class ChatUiController {
             return ResponseEntity.badRequest().build();
         }
 
-        // Capture the user message at `seq` before we delete it — its parts,
-        // so an image sent with it is sent again.
+        // Its parts, so an image sent with it is sent again.
         java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> parts = sessionManagement.messages(sessionId).stream()
                 .filter(m -> m.sequence() == seq)
                 .filter(m -> m.message().type() == ai.mindconnect.agent.loop.domain.TurnMessage.Type.USER)
@@ -1659,27 +1426,20 @@ public class ChatUiController {
             return ResponseEntity.badRequest().build();
         }
 
-        // Drop this message and everything after it; the turn below re-adds
-        // the user message fresh, so deleting from `seq` inclusive avoids a
-        // duplicate. toSeq = MAX_VALUE → delete to the end.
+        // Inclusive: the turn below adds the user message again.
         sessionManagement.deleteFrom(sessionId, seq);
         log.info("Regenerate session={} from seq={} (deleted to end, re-running turn)", sessionId, seq);
 
-        // initialRefresh=true: push the trimmed conversation to the client
-        // before streaming, so the now-deleted messages disappear from the
-        // DOM instead of lingering until the end-of-turn refresh.
+        // initialRefresh: the deleted messages leave the DOM before the turn streams.
         var session = sessionOpt.get();
         return runTurnStream(session, agentOpt.get(), parts, true,
                 handler -> startTurn(SessionOwnership.idOf(session), parts, handler));
     }
 
     /**
-     * The user bubble a turn shows the moment it is sent, as the message will
-     * be stored: the attachments added or removed since the last turn are
-     * announced with it, and a fresh image or PDF rides along as a part — the
-     * same rules the runtime applies when it writes the message, read off the
-     * same session and history, so the picture is there before the answer
-     * rather than after the turn.
+     * The user bubble as the message will be stored, by the same rules the
+     * runtime applies, so attachments show before the answer rather than after
+     * the turn.
      */
     private String userBubble(ManagedSession session, java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> parts) {
         var id = session.id();
@@ -1692,16 +1452,7 @@ public class ChatUiController {
                         attached, history, parts, Map.of()));
     }
 
-    /**
-     * Shared SSE streaming core for a chat turn: sets up the per-channel bus,
-     * registers the active stream, submits {@code text} as a turn, and emits
-     * UiPatch frames as tokens / task-cards / sub-agent trees arrive. Used by
-     * both {@link #chatStream} and {@link #regenerate}.
-     *
-     * @param initialRefresh when true, a full message-list refresh is pushed
-     *                       before the turn starts — used by regenerate so the
-     *                       just-deleted messages leave the DOM immediately.
-     */
+    /** @param initialRefresh push a full message-list refresh before the turn starts */
     private ResponseEntity<ai.mindconnect.ui.model.UiPatch> runChatStream(ManagedSession session,
                                                                           ManagedAgent agent,
                                                                           String text, boolean initialRefresh) {
@@ -1710,9 +1461,9 @@ public class ChatUiController {
     }
 
     /**
-     * The streaming core, parameterised over WHAT starts the turn: a typed
-     * message ({@code userParts} echoed as a user bubble) or an approval answer
-     * ({@code userParts == null} — the card click is the input, nothing to echo).
+     * Publishes a turn's patches on the session's bus.
+     *
+     * @param userParts echoed as a user bubble; {@code null} for an approval answer, which has nothing to echo
      */
     private ResponseEntity<ai.mindconnect.ui.model.UiPatch> runTurnStream(ManagedSession session,
                                                                           ManagedAgent agent,
@@ -1720,43 +1471,24 @@ public class ChatUiController {
                                                                           boolean initialRefresh,
                                                                           java.util.function.Function<SessionEventListener, java.util.concurrent.CompletableFuture<String>> turnStarter) {
         SessionId sessionId = SessionOwnership.idOf(session);
-        // Channel id == the id of the message-list container the patches
-        // target. This way the client's {@code findStreamTarget} lookup
-        // naturally detects "chat page mounted", and both the submitter and
-        // any observer resolve the same stream.
+        // Channel id == the message list's id, so every client resolves the same stream.
         String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(sessionId);
         String returnHref = "/chat/sessions/" + sessionId.value();
         String streamLabel = agent.definition().name() != null ? agent.definition().name() : "Agent";
-        // Every node this turn puts on the page carries an id no earlier turn
-        // used. A turn that fails or is cancelled leaves its live nodes where
-        // they are — there is no rebuild to swap them for history — and the
-        // next turn's patches, aimed at a reused id, landed in the first
-        // element with it: the old turn's card or reply bubble, while the new
-        // one sat empty below.
+        // Never reused: a failed or cancelled turn's nodes stay on the page.
         String turnKey = liveNodeKey();
         String pendingId  = "bot-pending-"  + sessionId.value() + "-" + turnKey;
         String typingId   = "bot-typing-"   + sessionId.value() + "-" + turnKey;
 
-        // The streaming-time page is built once with the pre-turn history;
-        // it owns the form / message-list / task-card patch shapes the
-        // event handler emits. The final refresh after the turn rebuilds
-        // a fresh page from the post-turn history so the rendered list
-        // reflects what's actually been persisted.
+        // Built once from the pre-turn history; the final refresh rebuilds from what was persisted.
         ChatPage liveView = buildChatPage(session, agent);
 
-        // The turn does not stream back to whoever submitted it. It
-        // publishes into the SESSION's stream, which every client of this
-        // session is already attached to — the submitter included. One path
-        // for everyone is what makes a second client see the same tokens at
-        // the same time, and it means this request can return as soon as the
-        // turn is queued.
+        // The turn publishes into the session's stream, which every client is
+        // attached to, the submitter included: one path for everyone, and this
+        // request returns as soon as the turn is queued.
         var bus = sessionStreams.turnStarted(channelId);
 
-        // Register the stream so the chat-page renderer (and the generic
-        // /chat/api/streams endpoint) can see "this session is streaming".
-        // Cancellation goes through the same path
-        // the legacy DELETE /sessions/{id}/chat endpoint uses — no separate
-        // mechanism to keep in sync.
+        // So the page renderer and /chat/api/streams see that the session streams.
         activeStreams.register(new ai.mindconnect.chatui.service.ActiveStreams.Handle(
                 channelId,
                 streamLabel,
@@ -1765,49 +1497,32 @@ public class ChatUiController {
                 () -> sessionTurns.cancel(sessionId),
                 bus));
 
-        // 0. Regenerate only: replace the message list with the trimmed
-        //    (post-delete) history so the discarded messages vanish before the
-        //    new user message + reply stream in.
         if (initialRefresh) {
             publishPatch(bus, liveView.headerOnly());
         }
 
-        // 1. Append user message (a typed turn) and the typing bubble, or
-        //    just swap the form to streaming (an approval resume).
         if (userParts != null) {
             publishPatch(bus, liveView.streamStart(userBubble(session, userParts), typingId));
-            // The catch-up frame until the first token replaces it: a client
-            // that opens the page now gets the bubble too — nothing it renders
-            // from history has one.
+            // The catch-up frame until the first token: nothing rendered from history has the bubble.
             sessionStreams.rememberBubble(channelId, json(liveView.streamTyping(typingId)));
         } else {
             publishPatch(bus, liveView.streamResume());
         }
 
-        // 2. Stream tokens + per-task cards.
         StringBuilder cumulativeText = new StringBuilder();
-        /** Tracks whether the bot-pending item has been appended yet. */
         final boolean[] pendingAppended = new boolean[]{false};
-        // The model's reasoning, one card per stretch of thinking and per
-        // scope (the top-level agent, each running sub-agent): opened by the
-        // first Thinking delta, closed by whatever the thought led to — the
-        // first token, a tool call, an approval question, the end of the
-        // turn. A later stretch — thinking again after a tool result — gets a
-        // card of its own.
+        // One thinking card per stretch of reasoning and per scope (the
+        // top-level agent, each running sub-agent), closed by whatever the
+        // thought led to.
         java.util.Map<String, LiveThinking> thinkings = new java.util.HashMap<>();
 
-        // The tool and sub-agent cards of this turn.
         LiveTurn live = new LiveTurn(liveView, bus);
-        // One event at a time. Parallel sub-agents (run_agents) deliver their events from
-        // several task-queue workers at once, and the live state above — the thinking
-        // cards, the open tasks, the reply so far — lives in plain maps and fields: a
-        // lost entry left a card running for good, and iterating while another thread
-        // wrote threw inside the handler.
+        // One event at a time: parallel sub-agents deliver events from several
+        // workers at once, and the live state lives in plain maps and fields.
         final Object liveLock = new Object();
         Consumer<StreamEvent> onEvent = event -> {
             synchronized (liveLock) {
-                // A thought ends with whatever it led to: anything that is not
-                // more thinking closes the open card of this scope.
+                // Anything that is not more thinking closes the open card of this scope.
                 LiveThinking thinking = thinkingFor(thinkings, sessionId, null);
                 if (!(event instanceof TurnStreamEvent.Thinking)) {
                     closeThinking(thinking, liveView, bus, event instanceof TurnStreamEvent.TextDelta);
@@ -1818,30 +1533,22 @@ public class ChatUiController {
                     case TurnStreamEvent.TextDelta text -> {
                         cumulativeText.append(text.text());
                         if (!pendingAppended[0]) {
-                            // First token: drop the typing bubble and append
-                            // the streaming bot-reply placeholder BELOW any task
-                            // cards that arrived during the thinking phase.
-                            // Kept as the catch-up frame: a client that opens the
-                            // page mid-turn has no bubble, and every token after
-                            // it is a REPLACE that would land nowhere.
+                            // Kept as the catch-up frame: every later token is a
+                            // REPLACE that would land nowhere without the bubble.
                             sessionStreams.rememberBubble(channelId,
                                     publishPatch(bus, liveView.streamFirstToken(pendingId, typingId)));
                             pendingAppended[0] = true;
                         }
-                        // Token patches carry the CUMULATIVE text, so the newest
-                        // one alone restores the full reply so far.
+                        // Cumulative, so the newest patch alone restores the reply so far.
                         sessionStreams.rememberText(channelId,
                                 publishPatch(bus, liveView.streamToken(pendingId, cumulativeText.toString())));
                     }
-                    // A message of the user's that entered the running turn: shown as the user's bubble.
                     case SessionStreamEvent.Steered steered -> publishPatch(bus, liveView.steered(
                             MessageComponent.userBubble(SessionOwnership.idOf(session), TurnMessage.user(steered.text()))));
                     case TurnStreamEvent.MessageWritten appended -> {
                         if (appended.message().type() == TurnMessage.Type.TOOL_CALL) {
-                            // The model's round is on the record now: the message that carries
-                            // this call carries the thought before it too — also one that led to
-                            // text first. History renders that thought, so a joiner must not get
-                            // the live card on top of it.
+                            // The message carrying this call carries the thought before it too,
+                            // and history renders it: a joiner must not get the live card as well.
                             sessionStreams.forgetCardsStartingWith(channelId,
                                     "task-think-" + sessionId.value() + "-");
                         }
@@ -1851,7 +1558,6 @@ public class ChatUiController {
                 }
             }
         };
-        // A sub-agent's session began a turn: its card, under the sub-agent that called it.
         java.util.function.BiConsumer<SessionId, String> onSubAgentStarted = (subSession, agentName) -> {
             synchronized (liveLock) {
                 java.util.UUID taskId = taskOf(subSession);
@@ -1877,8 +1583,7 @@ public class ChatUiController {
                     return;
                 }
                 String agentName = card.name;
-                // The sub-agent's own reasoning, in its nested list — same rule as
-                // at the top level: anything but more thinking closes its card.
+                // Same rule as at the top level, in the sub-agent's nested list.
                 String scope = scopeOf(taskId, live.taskToSession);
                 LiveThinking thinking = thinkingFor(thinkings, sessionId, scope);
                 if (!(event instanceof TurnStreamEvent.Thinking)) {
@@ -1897,8 +1602,6 @@ public class ChatUiController {
                 }
             }
         };
-        // Reviewers run after the answer is on screen. Without a card the chat
-        // just sits there, which makes a finished-looking turn feel stuck.
         List<TaskCardComponent> reviewerVerdicts = new ArrayList<>();
         Consumer<SessionEvent> onReview = notice -> {
             String reviewer = String.valueOf(notice.details().get(ResponseReviewPlugin.REVIEWER));
@@ -1910,8 +1613,7 @@ public class ChatUiController {
                     var verdict = TaskCardComponent.doneReviewer(node, reviewer,
                             String.valueOf(notice.details().get(ResponseReviewPlugin.VERDICT)), null);
                     publishPatch(bus, liveView.streamTaskUpdate(verdict));
-                    // Kept for after the turn: the list is rebuilt from the
-                    // stored history then, and a review is not part of it.
+                    // Kept for after the turn: a review is not part of the stored history.
                     reviewerVerdicts.add(verdict);
                 }
             }
@@ -1919,8 +1621,7 @@ public class ChatUiController {
         Consumer<TurnInterruptionEvent.ApprovalRequested> asked = approval -> {
             synchronized (liveLock) {
                 closeThinking(thinkingFor(thinkings, sessionId, null), liveView, bus, false);
-                // Durable already; this is the live mirror: push the card of the
-                // tool call that waits for an approval into the open stream.
+                // Durable already; this is the live mirror.
                 publishPatch(bus, liveView.appendApprovalCard(approvalCard(sessionId, approval.interruptionId(),
                         approval.toolName(), approval.arguments(), approval.originSessionId())));
             }
@@ -1949,8 +1650,6 @@ public class ChatUiController {
             }
         });
 
-        // 3. When the turn completes, replace placeholders with persisted
-        //    final bot message + collapsed activity, then send the done event.
         answer.whenComplete((response, error) -> {
             if (error != null) {
                 Throwable cause = (error.getCause() != null) ? error.getCause() : error;
@@ -1965,8 +1664,7 @@ public class ChatUiController {
                 // frame on the session stream.
                 String message = cause.getMessage() != null ? cause.getMessage() : cause.toString();
                 try {
-                    // A thought, tool or sub-agent the failure cut short must not keep
-                    // running on screen: no result event comes for it any more.
+                    // No result event comes any more for what the failure cut short.
                     synchronized (liveLock) {
                         for (LiveThinking open : thinkings.values()) closeThinking(open, liveView, bus, false);
                         failOpenTasks(live,
@@ -1984,27 +1682,20 @@ public class ChatUiController {
                     } catch (Exception ignored) {}
                 }
                 try {
-                    // "done" says the TURN is over, not that it succeeded. A
-                    // failed turn is over too, and a subscriber that never
-                    // hears so stays in streaming state for good — the stream
-                    // outlives the turn now, so nothing else ends it.
+                    // "done" says the turn is over, not that it succeeded; the
+                    // stream outlives the turn, so nothing else would end it.
                     bus.publish("done", "");
                 } catch (Exception ignored) {}
-                // The stream stays open — it belongs to the session, not to
-                // this turn. Only the "a turn is running" entry goes, so the
-                // next page render shows Send instead of Stop.
+                // The stream stays open: it belongs to the session. Only the
+                // running-turn entry goes, so the next render shows Send.
                 activeStreams.deregister(channelId);
                 sessionStreams.turnEnded(channelId);
                 return;
             }
             try {
-                // Build a fresh page from the post-turn history so the
-                // streamDone() patch reflects what's actually been persisted
-                // (assistant message, historic task cards, updated tokens).
                 ChatPage finalView = buildChatPage(session, agent);
                 publishPatch(bus, finalView.streamDone(typingId));
-                // After the rebuild, or it would wipe them. They sit below
-                // the answer, which is also when they ran.
+                // After the rebuild, or it would wipe them.
                 synchronized (liveLock) {
                     for (TaskCardComponent verdict : reviewerVerdicts) {
                         publishPatch(bus, finalView.streamTaskStart(verdict));
@@ -2013,39 +1704,27 @@ public class ChatUiController {
             } catch (Exception e) {
                 log.error("SSE chat finalize error", e);
             } finally {
-                // "done" ends the TURN, not the stream: subscribers stay
-                // attached and are still there when the next turn — possibly
-                // started by another client — begins. Sent even when the
-                // final page could not be built (the session deleted
-                // meanwhile, a render error): without it a subscriber stays
-                // in streaming state for good.
+                // "done" ends the turn, not the stream. Sent even when the final
+                // page could not be built: without it a subscriber stays streaming.
                 try {
                     bus.publish("done", "");
                 } catch (Exception e) {
                     log.debug("SSE chat done not delivered: {}", e.getMessage());
                 }
-                // Drop the "a turn is running" entry so subsequent page
-                // renders show Send instead of Stop. Subscribers saw the
-                // final patch and the done event before this fires.
                 activeStreams.deregister(channelId);
                 sessionStreams.turnEnded(channelId);
             }
         });
 
-        // Nothing to hand back: the turn's output travels on the session
-        // stream this client is already reading.
+        // The output travels on the session stream this client already reads.
         return ResponseEntity.ok(ai.mindconnect.ui.model.UiPatch.of());
     }
 
     /**
-     * The thinking card of the current stretch of reasoning in one scope
-     * (the top-level agent, or one running sub-agent), while a turn streams.
-     *
-     * <p>A thought is long and arrives a few characters at a time, and the
-     * body patch carries the cumulative text — so publishing one patch per
-     * delta would send the text over and over. Deltas are folded and the
-     * body goes out at most every {@link #PUBLISH_INTERVAL_MS}; the reader
-     * cannot tell, and the closing patch always carries the whole thought.
+     * The thinking card of the current stretch of reasoning in one scope.
+     * The body patch carries the cumulative text, so deltas are folded and go
+     * out at most every {@link #PUBLISH_INTERVAL_MS}; the closing patch
+     * always carries the whole thought.
      */
     private static final class LiveThinking {
         private static final long PUBLISH_INTERVAL_MS = 120;
@@ -2087,8 +1766,7 @@ public class ChatUiController {
 
         /** Opens a new card; returns its node id. */
         String start() {
-            // Never reused: a count per turn restarted at 0 and collided with
-            // the card a cancelled turn left on the page.
+            // Never reused: a cancelled turn's card stays on the page.
             nodeId = "task-think-" + scopeKey + "-" + liveNodeKey();
             startedAt = System.currentTimeMillis();
             lastPublishedAt = startedAt;
@@ -2105,7 +1783,7 @@ public class ChatUiController {
             return true;
         }
 
-        /** The finished card, and the slot is free for the next stretch. */
+        /** Frees the slot for the next stretch. */
         TaskCardComponent close() {
             var card = TaskCardComponent.doneThinking(nodeId, text.toString(),
                     System.currentTimeMillis() - startedAt);
@@ -2114,7 +1792,7 @@ public class ChatUiController {
         }
     }
 
-    /** The live thinking of one scope — {@code null} for the top-level agent, else the sub-session id. */
+    /** @param scope {@code null} for the top-level agent, else the sub-session id */
     private static LiveThinking thinkingFor(java.util.Map<String, LiveThinking> thinkings,
                                             SessionId sessionId, String scope) {
         String key = scope == null ? sessionId.value() : scope;
@@ -2123,12 +1801,9 @@ public class ChatUiController {
     }
 
     /**
-     * A reasoning delta: opens the scope's card on the first one, grows its body afterwards.
-     *
-     * <p>Nothing persisted holds a thought until what it led to is saved, so a
-     * client that attaches meanwhile — back from another page — gets the card
-     * from the catch-up frames, as it is now; the body REPLACEs that follow
-     * would land nowhere without it.
+     * Opens the scope's card on the first delta, grows its body afterwards.
+     * Nothing persisted holds a thought yet, so a client attaching meanwhile
+     * gets the card from the catch-up frames.
      */
     private void onThinking(LiveThinking thinking, String scope, String text, ChatPage liveView,
                             ai.mindconnect.chatui.service.StreamBus bus) {
@@ -2147,13 +1822,9 @@ public class ChatUiController {
     }
 
     /**
-     * Ends the open thinking card, if any: header flips from running to "thought for".
-     *
-     * @param keepForJoiners the thought led to the streaming answer, which is
-     *                       saved — with the thought — only when the turn ends,
-     *                       so a joiner still needs the finished card; a thought
-     *                       that led to a tool call is saved with that call and
-     *                       rendered from history, so the catch-up drops it
+     * @param keepForJoiners the thought led to the streaming answer, saved only
+     *                       when the turn ends, so a joiner still needs the card;
+     *                       a thought that led to a tool call is saved with it
      */
     private void closeThinking(LiveThinking thinking, ChatPage liveView,
                                ai.mindconnect.chatui.service.StreamBus bus, boolean keepForJoiners) {
@@ -2168,12 +1839,11 @@ public class ChatUiController {
         }
     }
 
-    /** Per-task state held while a turn is streaming. */
     private static final class LiveTask {
         final String nodeId;
         final String name;
         final boolean isSubAgent;
-        /** For tasks nested inside a sub-agent: the immediate parent sub-agent's taskId. {@code null} for top-level tasks. */
+        /** The immediate parent sub-agent's task id; {@code null} for top-level tasks. */
         final java.util.UUID parentTaskId;
         java.util.Map<String, Object> input;   // may be null for sub-agents (no args at start)
         String output;
@@ -2198,22 +1868,14 @@ public class ChatUiController {
     private static final class LiveTurn {
         final ChatPage view;
         final ai.mindconnect.chatui.service.StreamBus bus;
-        /**
-         * Per-task state, keyed by tool-call id (regular tools) or sub-agent
-         * taskId (run_agent). Insertion order = render order in the chat.
-         */
+        /** Insertion order is render order. */
         final java.util.LinkedHashMap<String, LiveTask> tasks = new java.util.LinkedHashMap<>();
         /**
-         * Maps an ephemeral run taskId → the durable sub-session id. All
-         * sub-agent card/list ids are keyed on the session id, so a page
-         * reload mid-run rebuilds the same nodes from persisted state and the
-         * run's continuing live patches still land. Child tool events are
-         * correlated only by taskId, so this is how we resolve their
-         * container's session-keyed id.
+         * Card and list ids are keyed on the durable sub-session id, so a
+         * reload mid-run rebuilds the same nodes and later patches still land.
          */
         final java.util.Map<java.util.UUID, SessionId> taskToSession =
                 new java.util.concurrent.ConcurrentHashMap<>();
-        /** The id of the currently-open card so it can be collapsed when a new one starts. */
         String openTaskNodeId;
 
         LiveTurn(ChatPage view, ai.mindconnect.chatui.service.StreamBus bus) {
@@ -2222,7 +1884,7 @@ public class ChatUiController {
         }
     }
 
-    /** A tool call or its result on the record, as its live card; any other message draws nothing. */
+    /** Any message other than a tool call or result draws nothing. */
     private void drawToolMessage(TurnMessage message, java.util.UUID parentTaskId, LiveTurn live) {
         switch (message.type()) {
             // One card per call; a message with several calls announces the first,
@@ -2235,7 +1897,6 @@ public class ChatUiController {
                 String toolName = String.valueOf(message.metadata().getOrDefault("toolName", "tool"));
                 boolean failed = Boolean.TRUE.equals(message.metadata().get("failed"));
                 log.info("tool {}: {}", failed ? "failed" : "done", toolName);
-                // The session the result is kept in: the sub-agent's for one of its calls, else the chat's.
                 SessionId keptIn = parentTaskId == null ? live.view.sessionId() : live.taskToSession.get(parentTaskId);
                 long durationMs = message.metadata().get("durationMs") instanceof Number measured
                         ? measured.longValue() : 0;
@@ -2246,33 +1907,18 @@ public class ChatUiController {
         }
     }
 
-    // ── Live card helpers ───────────────────────────────────────────────────
-    //
-    // Card and list ids are keyed on the DURABLE sub-session id (resolved
-    // from the ephemeral run taskId via {@code taskToSession}), so a reload
-    // mid-run rebuilds the same nodes from persisted state. A card appends
-    // into its parent sub-agent's nested child list when it has a parent,
-    // otherwise into the top-level conversation. REPLACE (done/failed) needs
-    // no target id — the card's own <li> id is morphed wherever it lives.
-
-    /** The session-keyed nesting scope for a parent sub-agent run, or {@code null} at top level. */
+    /** {@code null} at top level. */
     private static String scopeOf(java.util.UUID parentTaskId,
                                   java.util.Map<java.util.UUID, SessionId> taskToSession) {
         if (parentTaskId == null) return null;
         SessionId sid = taskToSession.get(parentTaskId);
-        // Fall back to the taskId itself if the mapping is somehow missing —
-        // still consistent within this live stream.
         return sid != null ? sid.value() : parentTaskId.toString();
     }
 
-    /**
-     * Seeds the keys of live nodes. Started from the clock so a server that
-     * restarts does not hand out the ids of the nodes a page still shows.
-     */
+    /** Started from the clock, so a restarted server does not reuse ids a page still shows. */
     private static final java.util.concurrent.atomic.AtomicLong LIVE_NODE_SEQ =
             new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
 
-    /** A short key no other live node in this JVM — this turn or an earlier one — has had. */
     private static String liveNodeKey() {
         return Long.toString(LIVE_NODE_SEQ.incrementAndGet(), 36);
     }
@@ -2280,8 +1926,7 @@ public class ChatUiController {
     private void startToolCard(LiveTurn live, java.util.UUID parentTaskId, String toolName,
                                java.util.Map<String, Object> arguments) {
         String scope = scopeOf(parentTaskId, live.taskToSession);
-        // A key of its own rather than the count of this turn's tools, which
-        // restarted at 0 and collided with a card a cancelled turn left behind.
+        // Never reused: a cancelled turn's card stays on the page.
         String key  = "tool-" + (scope == null ? "top" : scope) + "-" + liveNodeKey() + "-" + toolName;
         String node = "task-" + key;
         live.tasks.put(key, new LiveTask(node, toolName, false, arguments, parentTaskId));
@@ -2305,10 +1950,9 @@ public class ChatUiController {
     }
 
     /**
-     * Flips every card of the turn still showing "running" to failed, innermost
-     * first. Called when the turn itself fails or is cancelled: the tool's own
-     * result event never comes then — the cancel stub is written to the store,
-     * not to the stream — and the card would spin until the page is reloaded.
+     * Innermost first. When the turn fails or is cancelled the tool's own
+     * result event never comes (the cancel stub goes to the store, not the
+     * stream), so the card would spin until a reload.
      */
     private void failOpenTasks(LiveTurn live, String reason) {
         var open = new java.util.ArrayList<>(live.tasks.entrySet());
@@ -2335,20 +1979,17 @@ public class ChatUiController {
         }
     }
 
-    /** The card of a sub-agent whose session began a turn, keyed on that session. */
+    /** Keyed on the sub-session, so a reload rebuilds the identical node. */
     private void startSubAgentCard(LiveTurn live, java.util.UUID parentTaskId, SessionId subSession,
                                    String agentName) {
         java.util.UUID taskId = taskOf(subSession);
-        // Key the card on the durable session id so a reload rebuilds the
-        // identical node and continuing patches still target it.
         String cardKey = subSession.value();
         live.taskToSession.put(taskId, subSession);
         String scope = scopeOf(parentTaskId, live.taskToSession);
         String node  = "task-sub-" + cardKey;
         live.tasks.put("sub-" + taskId, new LiveTask(node, agentName, true, null, parentTaskId));
         live.openTaskNodeId = null;
-        // The open-session link uses the durable session id. No Input block:
-        // SubAgentStarted does not carry the run_agent task message.
+        // No Input block: SubAgentStarted does not carry the task message.
         var card = TaskCardComponent.runningSubAgent(
                 new TaskCardComponent.SubAgentCall(node, agentName, cardKey, ""));
         publishPatch(live.bus, appendCard(live.view, scope, card));
@@ -2359,10 +2000,7 @@ public class ChatUiController {
         LiveTask lt = live.tasks.get("sub-" + taskId);
         if (lt == null) return;
         lt.done = true;
-        // Don't REPLACE the whole sub-agent card — that would morph its
-        // nested child <ul> back to empty and wipe the children already
-        // streamed into it. Instead flip the summary marker (visible while
-        // collapsed) in place and append the answer beneath the nested tree.
+        // Not a REPLACE of the card, which would wipe the streamed children.
         SessionId subSession = live.taskToSession.get(taskId);
         String tid = subSession != null ? subSession.value() : taskId.toString();
         var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, lt.durationMs);
@@ -2371,11 +2009,7 @@ public class ChatUiController {
         if (lt.nodeId.equals(live.openTaskNodeId)) live.openTaskNodeId = null;
     }
 
-    /**
-     * Chooses the APPEND target for a freshly-started card: the top-level
-     * conversation when {@code scope} is null, otherwise the parent
-     * sub-agent's (session-keyed) nested child list.
-     */
+    /** @param scope {@code null} for the top-level conversation, else the parent sub-agent's session id */
     private UiPatch appendCard(ChatPage liveView, String scope, TaskCardComponent card) {
         if (scope == null) {
             return liveView.streamTaskStart(card);
@@ -2383,11 +2017,7 @@ public class ChatUiController {
         return liveView.streamTaskStartInto(TaskCardComponent.childListId(scope), card);
     }
 
-    /**
-     * Finds the live tool task that hasn't completed yet for the given tool
-     * name within the given parent scope. Last matching (most recently
-     * inserted) wins when several are running.
-     */
+    /** The most recently started one wins when several are running. */
     private static LiveTask findOpenTool(java.util.LinkedHashMap<String, LiveTask> live,
                                           String toolName, java.util.UUID parentTaskId) {
         LiveTask candidate = null;
@@ -2396,7 +2026,7 @@ public class ChatUiController {
             if (lt.isSubAgent || lt.done) continue;
             if (!lt.name.equals(toolName)) continue;
             if (!java.util.Objects.equals(lt.parentTaskId, parentTaskId)) continue;
-            candidate = lt; // keep iterating — last matching wins (most recent)
+            candidate = lt;
         }
         return candidate;
     }
@@ -2410,7 +2040,7 @@ public class ChatUiController {
         }
     }
 
-    /** The patch as the stream would carry it, without publishing it; {@code null} if it does not serialise. */
+    /** Without publishing it; {@code null} if it does not serialise. */
     private String json(UiPatch patch) {
         try {
             return objectMapper.writeValueAsString(patch);
@@ -2420,11 +2050,7 @@ public class ChatUiController {
         }
     }
 
-    /**
-     * Publishes a {@code patch} event onto the session's bus, and returns its
-     * JSON for the catch-up. Every attached subscriber sees it; the ring
-     * buffer keeps the last N for late joiners.
-     */
+    /** Returns the JSON for the catch-up. */
     private String publishPatch(ai.mindconnect.chatui.service.StreamBus bus, UiPatch patch) {
         try {
             String json = objectMapper.writeValueAsString(patch);
@@ -2436,11 +2062,7 @@ public class ChatUiController {
         }
     }
 
-    /**
-     * Best-effort working-memory snapshot. Returns {@code null} on any error
-     * so the UI can still render without the token bar — never lets a stats
-     * failure tear down the page.
-     */
+    /** {@code null} on any error: a stats failure must not tear down the page. */
     private WorkingMemory safeMemorySnapshot(SessionId sessionId) {
         try {
             return registry.get(MemoryInspection.class)

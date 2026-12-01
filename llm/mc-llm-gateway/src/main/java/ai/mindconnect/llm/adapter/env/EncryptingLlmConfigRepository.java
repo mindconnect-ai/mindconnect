@@ -65,9 +65,7 @@ public class EncryptingLlmConfigRepository implements LlmConfigRepository {
             return apiKey;
         }
         if (EnvVarResolver.containsPlaceholder(apiKey)) {
-            // ${VAR} reference — store verbatim. It is resolved per call by the
-            // SecretResolver and the resolved value may itself carry an
-            // enc:/plain: tag. Encrypting it here would destroy the placeholder.
+            // Stored verbatim and resolved per call by the SecretResolver; encrypting it would destroy it.
             return apiKey;
         }
         try {

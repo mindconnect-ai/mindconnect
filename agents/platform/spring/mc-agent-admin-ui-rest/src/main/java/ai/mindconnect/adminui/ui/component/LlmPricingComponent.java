@@ -18,23 +18,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The "Pricing" section under an LLM config: its price periods as a small
- * table grouped by model — a Model column, the periods of one model together
- * and oldest first — each with Edit and Remove, and "Add price…" above it.
- * Its own form and its own endpoints, because a price is an entity of its own
- * and not a field of the config.
+ * The "Pricing" section under an LLM config, with its own form and endpoints
+ * because a price is an entity of its own, not a field of the config.
  *
- * <p>A price is for one model of the config: the config's model changes over
- * time, and a call is priced only by a price of the model that served it.
- * The dialog therefore asks for the model, prefilled with the one the config
- * serves now.
- *
- * <p>An alias has no prices — its calls are served, and paid for, by the
- * config it points at — so its section is one sentence saying which.
+ * <p>A price is for one model: the config's model changes over time, and a
+ * call is priced only by a price of the model that served it. An alias has no
+ * prices; its calls are paid by the config it points at.
  */
 public final class LlmPricingComponent {
 
-    /** The whole section — what a change replaces in place. */
+    /** Replaced in place after every change. */
     public static final String ID = "llm-pricing";
     public static final String TABLE_ID = ID + "-table";
     public static final String FORM_ID = "llm-price-form";

@@ -23,11 +23,8 @@ import ai.mindconnect.plugin.Setting;
  * provides the {@link WorkspaceProvider} the tools find in their environment. Without it the
  * plugin provides nothing and the tools stay on this machine.
  *
- * <p>A host without Spring installs the plugin and gives the settings to its builder; a Spring
- * host reads the same keys through {@code mc-agent-starter-virtual-env}. A host that signs
- * on-behalf tokens ({@link #ISSUER}) publishes {@link OnBehalfTokens#jwks()}, which this plugin
- * provides too, where the server fetches it; the starter serves it at
- * {@code /.well-known/mc-virtual-env/jwks.json}.
+ * <p>A host that signs on-behalf tokens ({@link #ISSUER}) has to publish
+ * {@link OnBehalfTokens#jwks()}, which this plugin provides too, where the server fetches it.
  */
 public final class VirtualEnvPlugin implements Plugin {
 

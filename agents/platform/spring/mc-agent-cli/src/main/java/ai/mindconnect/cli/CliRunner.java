@@ -66,7 +66,6 @@ public class CliRunner implements CommandLineRunner {
     @Override
     public void run(String... args) {
         Scanner scanner = new Scanner(System.in);
-        // The typed user id for this run; the field keeps the configured string.
         UserId userId = UserId.of(this.userId);
 
         printBanner();
@@ -80,8 +79,6 @@ public class CliRunner implements CommandLineRunner {
             return answer.equalsIgnoreCase("y");
         });
 
-        // Resume "where the user was" from the persisted CLI state. Falls back gracefully
-        // if the stored agent or session no longer exists (e.g. deleted between runs).
         Resume resume = resolveResume(stateStore.load(), userId, client);
 
         while (true) {
@@ -103,7 +100,6 @@ public class CliRunner implements CommandLineRunner {
                     continue;
                 }
             }
-            // Resume hint consumed — subsequent loop iterations behave normally.
             resume = Resume.none();
             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
 
@@ -420,12 +416,9 @@ public class CliRunner implements CommandLineRunner {
     }
 
     /**
-     * Renders the CHAT-only view of a conversation. Tool-call clusters between an
-     * agent CHAT and the next message are summarised as a one-line hint.
-     * <p>
-     * If {@code pairLimit} is non-null, only the last {@code pairLimit} CHAT pairs
-     * (user + agent) are shown. The full message list is still passed in so that
-     * tool-call counts attached to a kept agent message are computed correctly.
+     * Renders the CHAT-only view of a conversation, tool calls after an agent message
+     * summarised as a one-line hint. The full list is passed even with a
+     * {@code pairLimit}, so the tool-call counts of a kept message stay correct.
      */
     private void renderHistory(ManagedSession session, AgentClient client,
                                 List<ManagedMessage> history, Integer pairLimit) {
@@ -440,7 +433,6 @@ public class CliRunner implements CommandLineRunner {
             return;
         }
 
-        // If a pair limit is set, find the sequence number from which onwards we render.
         long minSeqToShow = Long.MIN_VALUE;
         if (pairLimit != null) {
             // Walk backwards over CHAT messages, count user→agent pairs.
@@ -588,11 +580,8 @@ public class CliRunner implements CommandLineRunner {
         boolean[] inStatus = {false};       // true while a status line is being shown
         boolean[] textActive = {false};     // true while we are currently printing tokens on a line
         int[] toolCallCount = {0};
-        // Tracks how many lines of plain agent text we have already emitted.
         int[] streamedLines = {0};
         StringBuilder[] streamed = {new StringBuilder()};
-        // Polled cancel watcher: while the stream runs, watch stdin for 'q\n'.
-        // Lives only for the duration of this turn; stops itself when streamDone is set.
         AtomicBoolean streamDone = new AtomicBoolean(false);
         AtomicBoolean cancelSent = new AtomicBoolean(false);
         AtomicReference<TurnId> following = new AtomicReference<>();
@@ -610,7 +599,6 @@ public class CliRunner implements CommandLineRunner {
                 switch (event) {
                     case TurnEventView.TextDelta t -> {
                         if (inStatus[0]) {
-                            // clear the status line and start normal text output
                             System.out.print("\r\033[K");
                             inStatus[0] = false;
                         }
@@ -618,7 +606,6 @@ public class CliRunner implements CommandLineRunner {
                         System.out.flush();
                         streamed[0].append(t.text());
                         textActive[0] = !t.text().endsWith("\n");
-                        // Track newlines so we can later move the cursor up to clear them.
                         for (int i = 0; i < t.text().length(); i++) {
                             if (t.text().charAt(i) == '\n') streamedLines[0]++;
                         }
@@ -651,9 +638,7 @@ public class CliRunner implements CommandLineRunner {
                         System.out.flush();
                         inStatus[0] = true;
                     }
-                    // The turn's token counts. Nothing is printed for them:
-                    // the REPL has no per-turn footer, and adding one changes
-                    // every answer's shape. /memory remains the place to look.
+                    // Not printed: the REPL has no per-turn footer; /memory shows the counts.
                     case TurnEventView.TurnUsage u -> { }
                     case TurnEventView.Done d -> endOfTurn(inStatus, textActive, streamedLines);
                     case TurnEventView.Failed f -> endOfTurn(inStatus, textActive, streamedLines);
@@ -719,15 +704,9 @@ public class CliRunner implements CommandLineRunner {
     }
 
     /**
-     * Spawns a daemon thread that polls {@code System.in.available()} and
-     * watches for a {@code q} character followed by a newline. On match, it
-     * cancels the turn being followed and sets {@code cancelSent}.
-     * The thread exits as soon as {@code streamDone} flips to true (or it is
-     * interrupted), discarding any non-{@code q} characters it consumed.
-     * <p>
-     * Polling avoids the classic problem that {@code System.in.read()} blocks
-     * uninterruptibly — we never block on stdin, so the next user prompt after
-     * the stream finishes still works as before.
+     * A daemon thread that cancels the followed turn on {@code q} + enter, until
+     * {@code streamDone}. It polls {@code System.in.available()} because
+     * {@code System.in.read()} blocks uninterruptibly and would eat the next prompt.
      */
     private Thread startCancelWatcher(AgentClient client, AtomicReference<TurnId> following,
                                        AtomicBoolean streamDone, AtomicBoolean cancelSent) {
@@ -811,20 +790,14 @@ public class CliRunner implements CommandLineRunner {
     }
 
     /**
-     * Renders a sub-agent event as one or more permanent lines (never as a
-     * transient status line — sub-agent activity has to coexist with the
-     * parent's own status updates without flicker). Recursively unwraps
-     * nested {@link TurnEventView.SubAgentEvent}s, increasing the indent each
-     * level. Sub-agent {@code TextDelta} / {@code Done} events are
-     * intentionally suppressed: the sub-agent's draft answer reaches the
-     * parent as a {@code tool_call_result}, so the user sees it once.
+     * Renders a sub-agent event as a permanent line, indented per nesting level; a
+     * transient status line would flicker against the parent's. Sub-agent text is
+     * suppressed: its answer reaches the parent as a tool result, so the user sees it once.
      *
      * @return number of lines emitted
      */
     private int renderSubEvent(TurnEventView.SubAgentEvent wrapper, int depth) {
         TurnEventView inner = wrapper.inner();
-        // Unwrap nested SubAgentEvents — at depth 2+ the inner is itself a
-        // SubAgentEvent. Each level adds indent.
         while (inner instanceof TurnEventView.SubAgentEvent next) {
             inner = next.inner();
             depth++;
@@ -875,9 +848,6 @@ public class CliRunner implements CommandLineRunner {
      *   <li>{@code last}           — only the very last message</li>
      * </ul>
      * Returns {@code null} when the input cannot be parsed.
-     * <p>
-     * For aliases that need to know the highest existing sequence number, the
-     * session's current history is loaded once via {@code client.loadHistory}.
      */
     private int[] parseDeleteMessageRange(String arg,
                                            ManagedSession session,
@@ -885,7 +855,6 @@ public class CliRunner implements CommandLineRunner {
         if (arg == null || arg.isBlank()) return null;
         String s = arg.trim();
 
-        // Helpers ---------------------------------------------------------
         // We resolve `last` lazily so we don't always pay a loadHistory call.
         int[] cachedLast = {Integer.MIN_VALUE};
         java.util.function.IntSupplier lastSeq = () -> {
@@ -1033,12 +1002,9 @@ public class CliRunner implements CommandLineRunner {
             return;
         }
 
-        // Decide how many to show.
         java.util.List<Entry> shown;
         String title;
         if (arg == null || arg.isEmpty()) {
-            // Default: tool calls executed for the current turn — i.e. since the
-            // last USER chat message. If there's no user message yet, show all.
             long lastUserSeq = history.stream()
                     .filter(CliRunner::isFromUser)
                     .mapToLong(ManagedMessage::sequence)
@@ -1217,7 +1183,6 @@ public class CliRunner implements CommandLineRunner {
 
         System.out.println("\n══ MEMORY / FULL CONTEXT ══════════════════");
 
-        // System prompt
         System.out.println("\n── [SYSTEM PROMPT]  ~" + memory.instructionTokens() + "t ────────────────────────────────");
         System.out.println(memory.instructions());
 
@@ -1309,7 +1274,6 @@ public class CliRunner implements CommandLineRunner {
         try {
             System.out.println("\n── message seq=" + sequenceNum + " ──────────────────────────────────────");
 
-            // Metadata header as pretty JSON (no content fields here)
             java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
             meta.put("id",             msg.id());
             meta.put("turnId",         msg.message().turnId());
@@ -1326,8 +1290,6 @@ public class CliRunner implements CommandLineRunner {
             }
             System.out.println(prettyMapper.writeValueAsString(meta));
 
-            // Content — printed raw so \n renders as real newlines.
-            // If it parses as JSON, pretty-print the JSON; otherwise print the string as-is.
             System.out.println("\n── content ──");
             printFieldValue(msg.message().text());
 
@@ -1343,21 +1305,14 @@ public class CliRunner implements CommandLineRunner {
     }
 
     /**
-     * Prints a field value.
-     * <ul>
-     *   <li>If the value is a JSON object containing a {@code "result"} key (TOOL_RESULT payload),
-     *       the envelope is printed as pretty JSON and then the result string is printed separately
-     *       so that {@code \n} sequences render as real newlines.</li>
-     *   <li>Otherwise, if the value is valid JSON it is pretty-printed.</li>
-     *   <li>Otherwise the raw string is printed, which also renders {@code \n} as real newlines.</li>
-     * </ul>
+     * Prints JSON pretty, anything else raw so {@code \n} renders as real newlines; a
+     * {@code "result"} field is printed apart, raw, for the same reason.
      */
     @SuppressWarnings("unchecked")
     private void printFieldValue(String value) {
         try {
             Object parsed = prettyMapper.readValue(value, Object.class);
             if (parsed instanceof java.util.Map<?, ?> map && map.containsKey("result")) {
-                // TOOL_RESULT envelope — print without the result field, then result separately
                 java.util.Map<String, Object> envelope = new java.util.LinkedHashMap<>((java.util.Map<String, Object>) map);
                 String result = (String) envelope.remove("result");
                 if (!envelope.isEmpty()) {
@@ -1369,7 +1324,6 @@ public class CliRunner implements CommandLineRunner {
                 System.out.println(prettyMapper.writeValueAsString(parsed));
             }
         } catch (Exception ignored) {
-            // Plain string — print as-is so \n renders as real newlines
             System.out.println(value);
         }
     }
@@ -1404,10 +1358,8 @@ public class CliRunner implements CommandLineRunner {
     }
 
     /**
-     * Pre-selected entry point computed from the persisted CLI state.
-     * If {@link #session} is non-null the main loop drops the user straight into chat.
-     * If only {@link #agent} is set the user lands in the session picker for that agent.
-     * Both null = normal start at the agent list.
+     * Where the main loop starts, from the persisted CLI state: a session drops the user
+     * straight into chat, an agent alone into its session picker, both null at the agent list.
      */
     private record Resume(ManagedAgent agent, ManagedSession session) {
         static Resume none() { return new Resume(null, null); }
@@ -1419,7 +1371,6 @@ public class CliRunner implements CommandLineRunner {
         }
         Optional<ManagedAgent> agentOpt = client.findAgent(AgentId.of(state.lastAgentId()));
         if (agentOpt.isEmpty()) {
-            // Stale agent — reset and fall back to the main menu.
             stateStore.save(CliState.agentList());
             return Resume.none();
         }
@@ -1433,7 +1384,7 @@ public class CliRunner implements CommandLineRunner {
                 .findFirst()
                 .orElse(null);
         if (session == null) {
-            // Stale session — per spec, fall back to the main menu (not the session list).
+            // To the agent list, not the session list.
             stateStore.save(CliState.agentList());
             return Resume.none();
         }

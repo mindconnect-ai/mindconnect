@@ -11,16 +11,12 @@ import java.util.Optional;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * The one question every session-addressed chat endpoint has to ask before
- * it does anything: is this the caller's chat? A session id is not a secret
- * — it travels in URLs, links, logs and the DOM — so the id alone must not
- * open a chat. The owner is the user who started it ({@link
- * ManagedSession#userId()}), and a session that is not the caller's is
- * reported as not existing, which is all a stranger gets to learn.
+ * Answers whether a session is the caller's chat. A session id travels in
+ * URLs, logs and the DOM, so the id alone must not open a chat; a session that
+ * is not the caller's is reported as not existing.
  *
- * <p>Streams are addressed by channel, and the chat's channel is derived
- * from its session ({@code msg-list-<sessionId>}), so a channel is owned
- * exactly when the session it names is.
+ * <p>A channel ({@code msg-list-<sessionId>}) is owned exactly when the
+ * session it names is.
  */
 @Component
 public class SessionOwnership {
@@ -37,19 +33,16 @@ public class SessionOwnership {
         this.registry = registry;
     }
 
-    /** The session, if it exists and belongs to the caller. */
     public Optional<ManagedSession> owned(SessionId sessionId, OidcUser user) {
         return registry.get(SessionManagement.class)
                 .find(sessionId)
                 .filter(session -> owns(session, user));
     }
 
-    /** The session behind a chat stream channel, if it exists and belongs to the caller. */
     public Optional<ManagedSession> ownedByChannel(String channelId, OidcUser user) {
         return sessionIdOf(channelId).flatMap(id -> owned(id, user));
     }
 
-    /** Whether the caller is the user who started the session. */
     public static boolean owns(ManagedSession session, OidcUser user) {
         String caller = userIdOf(user);
         return caller != null && !caller.isBlank() && session.isOwnedBy(UserId.of(caller));
@@ -60,12 +53,10 @@ public class SessionOwnership {
         return user == null ? ANONYMOUS_USER : user.getPreferredUsername();
     }
 
-    /** The session's id as the chat's links, forms and channels carry it. */
     public static SessionId idOf(ManagedSession session) {
         return session.id();
     }
 
-    /** The channel the chat page streams a session's turns on. */
     public static String channelOf(SessionId sessionId) {
         return CHANNEL_PREFIX + sessionId.value();
     }

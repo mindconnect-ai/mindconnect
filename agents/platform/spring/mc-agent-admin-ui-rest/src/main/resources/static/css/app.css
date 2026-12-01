@@ -1,14 +1,4 @@
-/*
- * Admin-UI-specific styles. Everything generic to semantic-ui is in
- * /sui/sui.css (mc-semantic-ui-core). This file owns:
- *
- *   - Page chrome (header, top nav, user info, loading bar/spinner)
- *   - Layout containers (#main)
- *   - App-specific overlays on top of sui-* classes
- *     (.memory-page, .chat-container, .chat-form, .user-message, …)
- */
-
-/* ── Page chrome ────────────────────────────────────────────────────────── */
+/* Admin-UI-specific styles; everything generic to semantic-ui is in /sui/sui.css. */
 
 body {
     display: flex;
@@ -16,39 +6,21 @@ body {
     min-height: 100vh;
 }
 
-/* ── App shell (see AdminLayout: UiAppShell = header + menu + content) ─── */
-
-/* The loading overlay is drawn by SuiRenderer on top of <main>; the
-   styles live in /sui/sui.css. No app-side spinner needed. */
-
-/* Layout, burger and collapse behaviour all come from the framework's
-   .sui-shell* rules. Our only jobs: let the shell span the viewport, and
-   centre page content at a comfortable reading width inside the (framework-
-   scrolled) content pane. */
+/* Layout, burger and collapse come from the framework's .sui-shell* rules; this
+   only lets the shell span the viewport and centres page content. */
 #main {
     flex: 1;
     display: flex;
     flex-direction: column;
     width: 100%;
 }
-/* The shell fills #main. Its height is the framework's business now.
-
-   `.sui-shell` states `min-height: 100dvh` *and* `max-height: 100dvh` since
-   semantic-ui 0.2.1 — the cap is what makes its own `.sui-shell-body
-   { overflow: hidden }` and `.sui-shell-content { overflow: auto }` engage, so
-   the content pane scrolls instead of the window and the header and the
-   sidebar stay put. This file used to cap it here because the framework did
-   not; keeping that now would only shadow the rule that fixed it. */
+/* The shell fills #main; its height cap is the framework's, which makes the
+   content pane scroll instead of the window. Capping it here would shadow that. */
 #main > .sui-shell {
     flex: 1 1 auto;
 }
 
-/* ── Page column ────────────────────────────────────────────────────────── */
-
-/* Content sits in one centred column next to the sidebar, the way GitHub
-   lays out its repository pages. It used to be anchored to the sidebar with
-   a 1400px cap, which on a wide monitor left a strip of bare ground on the
-   right that read as a layout bug rather than as breathing room.
+/* Content sits in one centred column next to the sidebar.
 
    The column is made with a start margin instead of `margin-inline: auto`:
    the content pane is a flex column, and an auto cross-axis margin eats the
@@ -74,8 +46,7 @@ body {
         padding: 16px;
     }
 
-    /* ── Lists on a phone: a row becomes a column ──────────────────────────
-       A list row is a row — text on the left, buttons on the right, and the
+    /* A list row is a row — text on the left, buttons on the right, and the
        buttons never shrink (.sui-list-item-actions is flex: 0 0 auto). On a
        phone that is the wrong shape: the name is squeezed into two or three
        characters per line beside a wall of buttons, or the row scrolls
@@ -160,8 +131,6 @@ body {
 }
 
 
-/* ── Chat input: send button floats into the textarea's corner ─────────── */
-
 .chat-form { position: relative; padding: 12px; }
 .chat-form .sui-field { margin-bottom: 0; }
 .chat-form .sui-field label { display: none; }
@@ -195,8 +164,6 @@ body {
    message can be typed while the reply is written. Only the footer differs
    (Stop and a disabled Send); the chat module's chat-ui.css lays it out. The
    typing bubble in the conversation is styled there too. */
-
-/* ── Working-memory + traces: master-detail grid ───────────────────────── */
 
 /*
  * The two-column layout is applied to the inner <div class="sui-panels"> the
@@ -289,24 +256,16 @@ body {
 .sui-table.trace-table .sui-sort-btn { padding: 4px 6px; font-size: 13px; }
 .sui-table.trace-table td[data-label="Turn"] { font-family: var(--sui-font-mono, monospace); font-size: 12px; }
 
-/* ── Embedded API explorer (Swagger UI in a UiIFrame) ──────────────────── */
-
-/* The shell is capped for every page now (see #main > .sui-shell); the frame
-   only has to claim what is left between the header and the pane edges. */
+/* The shell is capped (see #main > .sui-shell); the frame only claims what is left. */
 .sui-shell-content:has(.app-fill-frame) { display: flex; flex-direction: column; }
 .sui-shell-content > .app-fill-frame { max-width: none; }
-
-/* ── Chat thread ────────────────────────────────────────────────────────── */
 
 /* Classic chat layout: the page fills the content pane, the conversation
    takes all space between the page header and the composer, and scrolls
    inside itself. The chain of section/panel wrappers between the pane and
    the .chat-container must each become growing flex columns — :has() walks
    exactly that chain and nothing else (the Info tab and every other page
-   keep the default flow). */
-/* The shell is capped for every page now (see #main > .sui-shell), which is
-   what keeps the composer above the fold however long the history grows and
-   leaves the conversation list as the scrollpane. */
+   keep the default flow). The shell's cap keeps the composer above the fold. */
 .sui-shell-content:has(.chat-container) {
     display: flex;
     flex-direction: column;
@@ -346,10 +305,8 @@ body {
     margin: 4px 0;
 }
 .user-message {
-    /* The bubble's tint is the chat module's variable (chat-ui.css), so a
-       theme retunes it in one place; the value here is what it was before
-       that variable existed and is what a host without the chat module
-       still gets. */
+    /* The tint is the chat module's variable, so a theme retunes it in one
+       place; the fallback is for a host without the chat module. */
     background: var(--chat-user-bubble, #dcfce7);
     color: var(--sui-color-text, #14532d);
     margin-left: auto;
@@ -396,14 +353,10 @@ body {
     color: var(--sui-color-danger);
 }
 
-/* ── Legacy activity-log block (still used by some tool messages) ──────── */
-
 .activity-log { font-size: var(--sui-text-xs, 12px); color: var(--sui-color-text-muted); line-height: 1.5; }
 .activity-log p, .activity-log li { margin: 0 0 .15em; }
 .activity-log ul { margin: 0; padding-left: 1.2em; list-style: none; }
 .activity-log li::before { content: ""; }
-
-/* ── Task cards (tool calls + sub-agent calls) ─────────────────────────── */
 
 .task-card-body {
     font-size: var(--sui-text-sm, 13px);
@@ -447,12 +400,8 @@ body {
     margin-top: 4px;
 }
 
-/* ── Sub-agent tree ─────────────────────────────────────────────────────
- * A sub-agent card's body holds a nested list of its own task cards (the
- * tool calls it made), then a status line and its final answer. The nesting
- * is structural (a real <ul> inside the card), so indentation comes from a
- * left rule on the nested list rather than per-level margin hacks.
- */
+/* A sub-agent card nests a real <ul> of its own task cards, so indentation
+   comes from a left rule on the nested list, not per-level margins. */
 .sub-agent-children {
     margin: 6px 0 0;
     border-left: 2px solid var(--sui-color-border-strong);
@@ -481,8 +430,6 @@ body {
     font-size: var(--sui-text-xs, 12px);
     font-weight: 600;
 }
-
-/* ── Agent list: name + LLM-config badge in the row header ────────────── */
 
 .agent-name {
     font-weight: 600;
@@ -547,8 +494,6 @@ body {
     white-space: nowrap;
 }
 
-/* ── LLM-config test dialog: response box ─────────────────────────────── */
-
 /*
  * Rendered underneath the form when a test has just returned. The meta
  * line ("✓ OK · 920 ms · 14 in / 38 out tokens") is small and muted;
@@ -579,11 +524,8 @@ body {
 }
 .llm-test-result--err .llm-test-body { color: var(--sui-color-danger); }
 
-/* ── Collapsible summaries ─────────────────────────────────────────────────
-   The framework styles a collapsible's summary as a quiet detail toggle (12px,
-   subtle gray, meant for background activity). In this app the summary is
-   nearly always what you read — a catalog's group heading, a migration row, a
-   trace card — so every one reads at body size in the theme's own ink. */
+/* Collapsible summaries: here they are nearly always what you read (a group
+   heading, a migration row), so body size in the theme's ink, not a quiet toggle. */
 .sui-activity-summary {
     font-size: var(--sui-text-md, 14px);
     font-weight: 500;
@@ -591,8 +533,7 @@ body {
     padding: 6px 0;
 }
 
-/* ── Grouped catalogs: tools, agents, registry entries ─────────────────────
-   The nested per-group list needs no header block of its own. */
+/* Grouped catalogs: the nested per-group list needs no header block of its own. */
 .tool-catalog .sui-activity-body .sui-list-header,
 #agent-list .sui-activity-body .sui-list-header,
 .registry-catalog .sui-activity-body .sui-list-header { display: none; }
@@ -674,12 +615,8 @@ body {
     color: var(--sui-color-text-subtle);
 }
 
-/* ── Theme picker ─────────────────────────────────────────────────────────
-   Injected into the header by js/theme-switch.js in the framework's own
-   menu-button markup, so it needs no styling of its own beyond the second
-   line each item carries and the check on the active one. In app.css rather
-   than in a theme: the control has to read correctly under every theme,
-   including none. */
+/* Theme picker (js/theme-switch.js): in app.css rather than a theme, because it
+   has to read correctly under every theme, including none. */
 
 .sui-theme-switch .sui-menu-button-item {
     display: flex;
@@ -704,10 +641,7 @@ body {
     font-weight: 500;
 }
 
-/* ── Icon picker (js/icon-picker.js) ───────────────────────────────────────
-   The agent form's icon field grows a button that opens a searchable grid of
-   the framework's sprite. The input stays the control the form submits; the
-   button is a preview and a way in. */
+/* Icon picker (js/icon-picker.js). */
 .icon-picker { position: relative; display: flex; align-items: center; gap: 8px; }
 .icon-picker > input { flex: 1 1 auto; min-width: 0; }
 
@@ -765,8 +699,7 @@ body {
     color: var(--sui-color-text-muted);
 }
 
-/* ── Group picker (js/group-picker.js) ─────────────────────────────────────
-   The select and the button that swaps it for a field to name a new rubric. */
+/* Group picker (js/group-picker.js). */
 .group-picker { display: flex; align-items: center; gap: 8px; }
 .group-picker > select,
 .group-picker > input { flex: 1 1 auto; min-width: 0; }
@@ -782,8 +715,6 @@ body {
     cursor: pointer;
 }
 .group-picker-toggle:hover { border-color: var(--sui-color-border-strong); }
-
-/* ── Sidebar foot: the build's version ─────────────────────────────────── */
 
 /* The version is the menu's last entry, pushed to the very bottom: the list
    takes the sidebar's spare height and the entry sits on its far end. Small
@@ -804,8 +735,6 @@ body {
     text-overflow: clip;
     line-height: 1.4;
 }
-
-/* ── Task manager: header badge + dialog ──────────────────────────────── */
 
 /* The badge is a header link whose text is the live count ("3 running").
    Idle it reads as a muted label; busy it gets the accent colour and a dot
@@ -906,19 +835,8 @@ body {
 .session-files-image img { display: block; max-width: 100%; max-height: 65vh; margin: 0 auto; object-fit: contain; }
 .session-files-editor textarea { min-height: 55vh; width: 100%; font-family: var(--sui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); font-size: 13px; white-space: pre; tab-size: 4; }
 
-/* ── Row buttons on a stacked table (workaround, semantic-ui ≤ 0.4.2) ─────────
-   Under 640px a table with stackOnMobile becomes one card per row, and
-   semantic-ui keeps the row's buttons on one right-aligned, unwrapping line
-   (.sui-table-row-actions: white-space nowrap, justify-content flex-end). Four
-   buttons on a connection card (Edit, Test, Make default, Remove) ran out of
-   the card on the left, the first ones cut off. Here they wrap, right-aligned,
-   with a gap instead of each button's left margin so a wrapped line starts at
-   the edge. Remove once semantic-ui wraps them itself.
-
-   The same at any width: between a phone and a desktop the table is not
-   stacked yet, and one line of four buttons made it wider than its card
-   (712px in 696px at 760px wide) — the last button cut off. Allowed to
-   wrap, the cell takes what the other columns leave. */
+/* Row buttons wrap (workaround, semantic-ui ≤ 0.4.2 keeps them on one line, which
+   overflows a card or a narrow table). Remove once semantic-ui wraps them itself. */
 .sui-table-row-actions { white-space: normal; }
 .sui-table-row-actions > * { margin-block: 3px; }
 @media (max-width: 640px) {

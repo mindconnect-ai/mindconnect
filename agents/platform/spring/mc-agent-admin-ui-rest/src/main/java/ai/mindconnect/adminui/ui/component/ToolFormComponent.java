@@ -29,17 +29,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Edit form for an agent's tool. Selectable {@code builtinName}
- * dropdown is populated from the {@link ToolRegistry} so both built-in
- * tools (ServiceLoader-discovered) and MCP-backed tools (registered by
- * other modules) appear. A {@code (custom name)} option lets the user
- * type an arbitrary name in the name field below — useful for tools
- * that aren't yet on the classpath.
- *
- * <p>For an existing tool the resolved input schema is rendered as a
- * readable parameters table below the form (pinned params are already
- * stripped there, so it shows exactly what the LLM will be offered);
- * for new tools it stays hidden because there's nothing to show yet.
+ * Create/edit form for an agent's tool binding, offering the names the
+ * {@link ToolRegistry} knows. A {@code (custom name)} option allows a tool not
+ * yet on the classpath.
  */
 public final class ToolFormComponent implements UiComponent {
 
@@ -65,23 +57,15 @@ public final class ToolFormComponent implements UiComponent {
     public UiNode render() {
         boolean isNew = tool == null;
 
-        // Inline tools (run_agent / run_agents) are brought by the sub-agent plugin,
-        // not the ToolRegistry. They are no longer bound by hand — naming
-        // sub-agents brings them — but a schema lookup for an old row still finds them.
+        // run_agent / run_agents come from the sub-agent plugin, not the registry.
         Map<String, ToolDefinition> inlineDefs = new LinkedHashMap<>();
         for (var def : SubAgentPlugin.catalogued()) {
             inlineDefs.put(def.name(), def);
         }
 
-        // Grouped by rubric (sorted groups, sorted names) with the group as a
-        // label prefix — the registry view is live, so dynamic providers
-        // (workflows) are current. If the user is editing an existing tool
-        // whose name was renamed or removed from the classpath we still
-        // surface it so the row stays editable.
+        // A stored name the registry no longer knows is still offered, so the row stays editable.
         java.util.SortedMap<String, java.util.SortedSet<String>> byGroup = new java.util.TreeMap<>();
-        // Without the tools the runtime derives: naming sub-agents brings
-        // the delegation tools, a deferred tool brings tool_search. A definition
-        // drops them on the way in, so a row for one would never save.
+        // Without the derived tools: a definition drops them on the way in, so a row for one would never save.
         toolRegistry.toolNamesByGroup().forEach((g, names) -> names.stream()
                 .filter(n -> !AgentSetting.DERIVED_TOOLS.contains(n))
                 .forEach(n -> byGroup.computeIfAbsent(g, k -> new java.util.TreeSet<>()).add(n)));
@@ -115,7 +99,6 @@ public final class ToolFormComponent implements UiComponent {
                 schema = resolved.get().definition().parametersSchema();
                 asksByDefault = resolved.get().needsApproval();
             } else if (inlineDefs.containsKey(tool.name())) {
-                // run_agent / run_agents: the schema is the sub-agent plugin's.
                 schema = inlineDefs.get(tool.name()).parametersSchema();
             }
         }
@@ -175,9 +158,7 @@ public final class ToolFormComponent implements UiComponent {
                         .dispatch("GET", backHref))
                 .link(UiLink.of("back", backHref, "← Back to Agent"));
 
-        // The form keeps the component id — the Save trigger collects its
-        // payload from that node; the parameters and config-overrides tables
-        // sit beside it so the Overrides JSON field is self-documenting.
+        // The form keeps the component id: the Save trigger collects its payload from that node.
         UiNode schemaTable = ToolSchemaTable.render(id() + "-schema", schema);
         UiNode overridesTable = isNew ? null : ToolSchemaTable.render(id() + "-ov-schema",
                 toolRegistry.overridesSchema(tool.name()), "Config Overrides");

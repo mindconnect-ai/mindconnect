@@ -9,18 +9,9 @@ import java.util.Map;
 
 /**
  * Turns the strings a form submits into the types their {@link Schema} declares,
- * at the boundary between the UI and the engine.
- *
- * <p>An HTML form only ever hands back strings. But a parameter declared as an
- * array, a number or a boolean should reach the workflow as that — a for-each
- * over an {@code array} param wants a real list, not the text {@code
- * "[\"a\"]"}. The schema already says what each param is; this reads that and
- * coerces the value once, here, so the engine receives properly-typed inputs and
- * nothing downstream has to guess or re-parse.
- *
- * <p>A value that will not parse is left as the string it came in as — the run
- * then fails with the engine's own, specific error rather than a vague one
- * thrown here.
+ * once at the boundary between the UI and the engine, so nothing downstream has
+ * to re-parse. A value that will not parse stays a string, so the run fails with
+ * the engine's own, specific error.
  */
 public final class ParamCoercion {
 

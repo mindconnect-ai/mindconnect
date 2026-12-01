@@ -16,8 +16,7 @@ import ai.mindconnect.plugin.Setting;
  * kept on files or in Postgres are the users' data, which an installation may have to keep or to
  * delete by rules of its own: they are never deleted unless the retention is set. Sessions in memory
  * end with the process anyway; there a day without activity is enough, so that a process that runs
- * for long does not fill up with them. Which of the two holds where nothing is set, the installation
- * says as it installs the plugin.
+ * for long does not fill up with them.
  */
 public final class SessionRetentionPlugin implements Plugin {
 

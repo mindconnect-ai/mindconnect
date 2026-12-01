@@ -1,25 +1,12 @@
 /*
  * The JSON viewer takes its colours from the active theme.
  *
- * <andypf-json-viewer> paints itself from a base16 palette that it writes
- * into a <style> inside its own shadow root, as `.container{--base00: …}`.
- * That is a declaration on the very element the colours apply to, so nothing
- * in app.css can reach it: a --base00 set on the host is only inherited, and
- * an inherited value loses to the element's own rule. The palette has to be
- * handed to the component; it cannot be styled around it.
+ * <andypf-json-viewer> declares its base16 palette inside its own shadow root,
+ * where app.css cannot reach it, so the palette is handed over as its `theme`
+ * attribute. Colours are read off <html>, so a new theme needs no entry here.
  *
- * So this file translates the theme into base16 and hands it over as the
- * component's `theme` attribute, which takes a JSON palette as readily as a
- * theme name. The colours are read off <html> rather than kept in a table
- * per theme: a new theme then needs no entry here, and one that retunes its
- * tokens is followed without a second edit. The server no longer names a
- * theme at all — it cannot, the choice lives in this browser's localStorage.
- *
- * An attribute rather than the .theme property on purpose: the component is
- * loaded lazily from a CDN, so elements exist before their definition does,
- * and a property set on a not-yet-upgraded element would shadow the setter
- * that upgrade installs. An attribute is replayed into the component when
- * the definition lands.
+ * An attribute, not the .theme property: the component loads lazily, and a
+ * property set before upgrade would shadow the setter; an attribute is replayed.
  */
 (function () {
     const TAG = "andypf-json-viewer";
@@ -80,11 +67,9 @@
     }
 
     /*
-     * Two things to watch: the theme class on <html>, which the picker swaps,
-     * and viewers arriving in a re-render, which come back with whatever
-     * theme the server rendered. Dressing them straight from the observer
-     * callback — rather than on a timeout, as the picker does — keeps the
-     * default light slab from being painted for a frame first.
+     * Watches the theme class on <html> and viewers arriving in a re-render.
+     * Straight from the observer callback, not a timeout, so the default
+     * light slab is never painted for a frame.
      */
     new MutationObserver(function (records) {
         for (const record of records) {

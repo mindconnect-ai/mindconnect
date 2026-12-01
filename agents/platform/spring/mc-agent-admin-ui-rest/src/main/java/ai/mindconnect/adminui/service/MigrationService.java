@@ -31,11 +31,9 @@ import java.util.Optional;
  * ({@code initial-data/**} in every jar on the classpath) against what is
  * currently stored.
  *
- * <p>Where {@code ai.mindconnect.adminui.InitialDataLoader} imports new
- * records at startup, this service surfaces every
- * pending change (new <em>and</em> changed) so an admin can review the diff in
- * the Migrations tab and apply or ignore each one individually — as a whole, or
- * one field at a time (see {@link #applyField}).
+ * <p>Where the seeding installs only what a namespace never had, this lists
+ * every pending change, new and changed, to apply or ignore, whole or one
+ * field at a time ({@link #applyField}).
  *
  * <p>An LLM config's {@code apiKey} is compared by what it resolves to, not by
  * its stored form: the store encrypts keys ({@code enc:…}) and seeds carry
@@ -46,10 +44,6 @@ import java.util.Optional;
  * their own house, and the shipped wording has no claim on it, so it is never
  * compared. Listing a missing one is what brings a deleted skill back — the
  * seeding does not, it installs only what a namespace never had.
- *
- * <p>What is bundled is read through {@link BundledSeeds}, like the start-up
- * and per-namespace seeding read it; the field diff and an agent's fields are
- * {@link FieldChange} and {@link AgentFieldMapper}, which the CLI shares.
  *
  * <p>A pending migration is identified by a stable {@link PendingMigration#id()}
  * derived from its entity type and name, so the UI can round-trip an "apply"
@@ -63,7 +57,7 @@ public class MigrationService {
     /** Whether a stored record is absent (NEW) or present-but-different (CHANGED). */
     public enum Status { NEW, CHANGED }
 
-    /** Supported entity types — also used as the id prefix and UI grouping label. */
+    /** The slug is also the id prefix. */
     public enum EntityType {
         LLM_CONFIG("llm-config", "LLM Configs"),
         AGENT("agent", "Agents"),
@@ -133,9 +127,6 @@ public class MigrationService {
         this.workflowMapper = WorkflowObjectMapperFactory.create(json);
     }
 
-    // ── Read: pending list ──────────────────────────────────────────────────────
-
-    /** All pending migrations across every supported entity type. */
     public List<PendingMigration> pending() {
         List<PendingMigration> all = new ArrayList<>();
         all.addAll(pendingLlmConfigs());
@@ -206,8 +197,6 @@ public class MigrationService {
         return Optional.of(new PendingMigration(type, name, Status.CHANGED, diffs));
     }
 
-    // ── Write: apply one ────────────────────────────────────────────────────────
-
     /**
      * Applies the pending migration with the given {@link PendingMigration#id()}
      * by saving the bundled (classpath) version over the stored one.
@@ -228,7 +217,7 @@ public class MigrationService {
         };
     }
 
-    /** Applies every currently-pending migration. Returns the number applied. */
+    /** Returns the number applied. */
     public int applyAll() {
         int applied = 0;
         for (PendingMigration p : pending()) {
@@ -277,8 +266,6 @@ public class MigrationService {
         log.info("Applied migration for workflow '{}'", id);
         return true;
     }
-
-    // ── Write: apply one field ──────────────────────────────────────────────────
 
     /**
      * Applies a single top-level field of a pending migration: the bundled value
@@ -342,8 +329,6 @@ public class MigrationService {
         }
     }
 
-    // ── Read: bundled records ───────────────────────────────────────────────────
-
     private Optional<LlmConfig> bundledLlmConfig(String name) {
         return seeds.llmConfig(name);
     }
@@ -355,8 +340,6 @@ public class MigrationService {
     private Optional<WorkflowData> bundledWorkflow(String id) {
         return seeds.workflow(id);
     }
-
-    // ── helpers ─────────────────────────────────────────────────────────────────
 
     /**
      * The bundled config carrying the stored key when both keys resolve to the

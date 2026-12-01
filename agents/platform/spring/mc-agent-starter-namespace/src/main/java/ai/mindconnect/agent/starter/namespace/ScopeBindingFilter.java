@@ -27,21 +27,14 @@ import java.util.Optional;
  * calling what" into the {@link Scope} every store asks for.
  *
  * <p>The namespace comes, in this order, from the {@code /ns/{namespace}/}
- * prefix ({@link NamespacePathFilter}), the {@code X-Mindconnect-Namespace}
- * header, and otherwise — for the Admin UI only — the browser session's
- * selection ({@link NamespaceSelection}) or the namespace the user last chose
- * (kept on their {@code User} record, so the choice outlives the session and
- * a restart), and finally the installation's default namespace. A call to
- * the REST API or the Responses API ({@link #API_PREFIXES}) never looks at
- * the session or the remembered choice: it works where it says, else in the
- * default namespace. A namespace named on the
- * request that the caller may not work in is a {@code 403}; a stale session
- * selection is dropped and the default used. A request without a signed-in
- * user — the login page, a static resource — works in the default namespace.
+ * prefix, the {@code X-Mindconnect-Namespace} header, for the Admin UI only the
+ * session's selection or the choice kept on the user's record, and finally the
+ * default namespace. An API call ({@link #API_PREFIXES}) never looks at the
+ * session or the remembered choice. A named namespace the caller may not work
+ * in is a {@code 403}; a stale selection is dropped.
  *
- * <p>Runs after Spring Security, so the authentication is known; a
- * {@link ScopeSupplier} that is not thread-bound (an embedder's fixed one)
- * has nothing to bind and the filter passes the request through.
+ * <p>A {@link ScopeSupplier} that is not thread-bound has nothing to bind and
+ * the filter passes the request through.
  */
 public class ScopeBindingFilter extends OncePerRequestFilter {
 
@@ -79,10 +72,8 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     /**
      * What has to work for somebody who is in no namespace here: the page that
      * tells them so, the way out, the way back in, and what those pages are made
-     * of. None of it touches a namespace's data, so it runs in the default one
-     * like any request without a user — refusing it would answer the question
-     * "why can I not get in" with a blank error page, which is how this list
-     * came to exist.
+     * of. None of it touches a namespace's data, so it runs in the default one;
+     * refusing it would answer "why can I not get in" with a blank error page.
      */
     static final java.util.List<String> WITHOUT_A_NAMESPACE = java.util.List.of(
             "/no-access", "/admin/logout", "/logout", "/login", "/login.html", "/error",
@@ -130,14 +121,8 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     static final String SCOPE_ATTRIBUTE = ScopeBindingFilter.class.getName() + ".scope";
 
     /**
-     * An async request — an SSE stream ending, a {@code DeferredResult} set —
-     * comes back through the servlet once more to be finished, on another
-     * thread, and the interceptors run again there. Skipped here, that thread
-     * had no scope: {@code NamespaceAccessInterceptor} threw "No scope is
-     * bound", Tomcat aborted a response that was nearly done, and a chat that
-     * had answered showed "The connection broke off". The async dispatch binds
-     * the scope the request was answered in, unchanged — nothing is decided
-     * again once the response is under way.
+     * The async dispatch binds the scope the request was answered in, unchanged;
+     * unbound, its interceptors fail on a nearly finished response.
      */
     @Override
     protected boolean shouldNotFilterAsyncDispatch() {
@@ -169,9 +154,6 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, e.getMessage());
             return;
         }
-        // The brand this address belongs to, if it belongs to one. Everything
-        // reachable here belongs to it as well: its own namespace, and the
-        // namespaces the people working under it created.
         Namespace brand = hosts.namespaceOf(request.getServerName()).orElse(null);
         Namespace fallback = brand != null ? brand : namespaceService.defaultNamespace();
         Namespace namespace;
@@ -194,11 +176,8 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             }
         } else {
             namespace = isApi(request) ? fallback : chosen(request, user, brand).orElse(fallback);
-            // An installation that named the admins of its default namespace
-            // closed that one too, and a brand's namespace was never open.
-            // Falling into either unchecked would let somebody this
-            // installation lists nowhere work there — through the API, which
-            // sees no onboarding and no error page.
+            // The fallback may be closed too (named default admins, a brand's namespace);
+            // unchecked, the API, which sees no onboarding, would let anybody work there.
             if (!namespaceService.canAccess(user, namespace) && !worksWithoutANamespace(request)) {
                 log.debug("{} is in no namespace this address serves", user.value());
                 response.sendError(HttpServletResponse.SC_FORBIDDEN,
@@ -228,10 +207,8 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     }
 
     /**
-     * The namespace the user chose: the session's selection when it is still
-     * theirs to use, else the choice kept on their record — put into the
-     * session too when there is one, so the record is read once per session,
-     * not once per request. A choice they may no longer use is dropped.
+     * The session's selection, else the choice kept on the user's record, copied
+     * into the session so the record is read once per session, not per request.
      */
     private Optional<Namespace> chosen(HttpServletRequest request, UserId user, Namespace brand) {
         Optional<Namespace> selected = NamespaceSelection.selected(request);
@@ -258,14 +235,9 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Whether this address serves {@code namespace} at all.
-     *
-     * <p>Three answers, in this order. The namespace this address <em>is</em>
-     * is always served here, whatever its record says — a record written before
-     * brands existed must not leave a brand's own namespace unreachable at its
-     * own address. A namespace some other address stands for is never served
-     * here. Everything else is served where its brand is, and a namespace of no
-     * brand where there is no brand.
+     * Whether this address serves {@code namespace} at all. The namespace this
+     * address stands for is always served, whatever its record says, so an older
+     * record cannot make it unreachable at its own address.
      */
     private boolean servedHere(Namespace namespace, Namespace brand) {
         if (namespace.equals(brand)) return true;

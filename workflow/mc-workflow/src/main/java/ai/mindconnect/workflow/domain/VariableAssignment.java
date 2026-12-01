@@ -12,6 +12,6 @@ public class VariableAssignment {
 
     private String varName;
 
-    /** Either a literal value, a variable name, or an expression (e.g. spel:...). */
+    /** Either a literal value, a variable name, or an expression (e.g. mini:...). */
     private String expressionOrVarName;
 }

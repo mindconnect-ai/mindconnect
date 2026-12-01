@@ -31,10 +31,7 @@ import java.util.Optional;
  */
 public final class PgFileStore implements FileStore {
 
-    /**
-     * The {@code creator} column came later; the {@code ALTER} adds it to a
-     * table created before, whose rows then have no creator.
-     */
+    /** The {@code ALTER} adds {@code creator} to a table created without it; such rows have no creator. */
     private static final String DDL = """
             CREATE TABLE IF NOT EXISTS mc_file (
                 namespace    TEXT NOT NULL,

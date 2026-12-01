@@ -107,8 +107,6 @@ public final class PgViewStore implements ViewStore {
         return out;
     }
 
-    // ── the one-time import ─────────────────────────────────────────────────
-
     /**
      * Copies the user's views from the import source when this is the first
      * time the table sees them. The marker row is inserted first, in the same
@@ -132,8 +130,6 @@ public final class PgViewStore implements ViewStore {
         });
         imported.add(who);
     }
-
-    // ── tables ──────────────────────────────────────────────────────────────
 
     private String namespace() {
         return namespace.get().value();

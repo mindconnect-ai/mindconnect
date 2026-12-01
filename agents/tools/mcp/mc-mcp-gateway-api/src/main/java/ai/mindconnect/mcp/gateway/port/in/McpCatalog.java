@@ -8,12 +8,8 @@ import ai.mindconnect.mcp.gateway.domain.McpCatalogEntry;
  * A directory of MCP servers somebody else maintains — a place to look
  * before writing a registration by hand.
  *
- * <p>Strictly a source of suggestions. Nothing a catalog returns is
- * registered, started or trusted by being listed: an entry becomes real
- * only when an operator saves it through {@link McpRegistryAdmin}, and the
- * warnings of concept 21 §9.1 apply in full — a catalog makes running
- * somebody else's container a two-click affair, which is convenient and
- * exactly why the operator has to be the one clicking.
+ * <p>Entries are suggestions; only an operator's save through
+ * {@link McpRegistryAdmin} registers one.
  */
 public interface McpCatalog {
 

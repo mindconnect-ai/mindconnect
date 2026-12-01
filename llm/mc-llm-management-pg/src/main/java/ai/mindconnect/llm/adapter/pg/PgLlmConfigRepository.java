@@ -17,12 +17,9 @@ import java.util.Optional;
  * and the name beside it because that is what the gateway looks configs up by.
  * Every statement matches the namespace the scope names for the current call.
  *
- * <p>Two configs with the same name are not refused — the file store never
- * did either, and {@link #findByName} returns the first, as it always has.
+ * <p>Two configs with the same name are not refused; {@link #findByName} returns the first.
  *
- * <p>The API key is stored as it arrives. Wrap this repository in
- * {@code EncryptingLlmConfigRepository} exactly as the file store is wrapped;
- * encryption is that decorator's job, not the store's.
+ * <p>The API key is stored as it arrives; encryption is {@code EncryptingLlmConfigRepository}'s job.
  */
 public final class PgLlmConfigRepository implements LlmConfigRepository {
 

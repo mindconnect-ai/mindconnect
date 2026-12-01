@@ -142,8 +142,7 @@ public final class LlmChatModelGateway implements ModelGateway {
     /**
      * What a failed call is thrown as: a failure whose kind the gateway can tell — a rate limit, a
      * provider that cannot serve for now, a model nobody configured — as a {@link TurnFailedException}
-     * with the gateway's own message, so the turn keeps the error it always kept and its caller
-     * learns what to do; anything else as it was thrown.
+     * with the gateway's own message, so the caller learns what to do; anything else as it was thrown.
      */
     private static RuntimeException failed(RuntimeException thrown) {
         return switch (thrown) {
@@ -170,8 +169,6 @@ public final class LlmChatModelGateway implements ModelGateway {
             cancellation.cancel();
         }
     }
-
-    // ── request ─────────────────────────────────────────────────────────────
 
     private Optional<LlmConfig> configuration(ModelSettings settings) {
         String model = settings.model() != null ? settings.model() : defaultConfig;
@@ -225,8 +222,6 @@ public final class LlmChatModelGateway implements ModelGateway {
                         block.get("data"), block.get("signature")))
                 .toList();
     }
-
-    // ── answer ──────────────────────────────────────────────────────────────
 
     /** One call's stream, put together chunk by chunk. */
     private final class StreamedAnswer {

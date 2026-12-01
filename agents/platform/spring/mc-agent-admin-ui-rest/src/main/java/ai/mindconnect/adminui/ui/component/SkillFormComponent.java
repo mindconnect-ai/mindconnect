@@ -15,12 +15,9 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
- * Create/edit form for a stored skill. Used for both modes — {@code null}
- * is the new-skill marker, as in the agent form.
- *
- * <p>The description field carries the weight here, and its hint says so:
- * it is the one line the model sees before it decides whether to load the
- * skill, so it has to say WHEN to use it, not what the instructions contain.
+ * Create/edit form for a stored skill ({@code null} for new). The description
+ * is the one line the model sees before loading the skill, so its hint asks
+ * for WHEN to use it.
  */
 public final class SkillFormComponent implements UiComponent {
 
@@ -49,8 +46,7 @@ public final class SkillFormComponent implements UiComponent {
                         .placeholder("weekly-report")
                         .hint("What the model names in the skill tool: lower-case letters, "
                                 + "digits and dashes"))
-                // The version this form was opened with: a hidden input, submitted
-                // with the rest — the save is refused if the skill was saved since.
+                // The save is refused if the skill was saved since this version.
                 .field(UiField.hidden("version",
                         isNew || skill.version() == null ? "0" : skill.version().toString()))
                 .field(UiField.text("group", "Group", isNew ? null : skill.group())

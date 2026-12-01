@@ -18,10 +18,8 @@ import java.util.Map;
 /**
  * Translation between the protocol's vocabulary and OpenAI's wire format.
  *
- * <p>Little is invented here. The protocol was modelled on the Responses API
- * to begin with — {@code Response} even carries an {@code output_text} for
- * the same reason OpenAI does — so most of this is renaming, and the places
- * that are not are commented.
+ * <p>The protocol follows the Responses API, so most of this is renaming; the
+ * places that are not are commented.
  */
 public final class ResponsesMapper {
 

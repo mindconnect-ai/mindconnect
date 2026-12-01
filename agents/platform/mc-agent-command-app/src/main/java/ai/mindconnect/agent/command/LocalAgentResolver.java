@@ -40,9 +40,8 @@ final class LocalAgentResolver {
     static final String SOURCE_METADATA = "agentSource";
 
     /**
-     * The tools of a coding harness; what cannot be taken back by reading again asks first
-     * ({@link RuntimeOpener}). The sub-agent tools and the skill tool need no naming: they are offered
-     * once there is a project's or the home's agent to hand a task to, or a skill to load.
+     * The tools of a coding harness; sub-agent and skill tools need no naming, the runtime offers
+     * them once there is something to hand over.
      */
     private static final AgentDefinition BUILT_IN = new AgentDefinition(DEFAULT_AGENT,
             "A coding assistant working in the project directory.",

@@ -26,8 +26,6 @@ public interface PluginRegistry extends AutoCloseable {
     /** Declares a plugin the host must not run without; {@link #start()} fails if it is missing. */
     void require(Class<? extends Plugin> type);
 
-    // ── services: exactly one answer per type ──────────────────────────────
-
     /**
      * Offers a service as a lazy singleton; providing a type again replaces it. A service has no
      * {@linkplain Ordered order}: the later provide wins, whatever the factory or service states.
@@ -57,8 +55,6 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <T> Supplier<T> supplier(Class<T> type);
 
-    // ── settings: named values of the installation ─────────────────────────
-
     /**
      * The value of a setting: what the {@link SettingSource} holds under its
      * key, else under the keys it is shared with, else its default.
@@ -86,8 +82,6 @@ public interface PluginRegistry extends AutoCloseable {
     /** Every setting a plugin declared or read, in the order they came up — what there is to set. */
     List<Setting<?>> settings();
 
-    // ── contributions: every plugin's is kept ──────────────────────────────
-
     /**
      * Adds one of many under a type, at the order it states if it is {@link Ordered}, else at
      * {@link Ordered#DEFAULT}.
@@ -104,8 +98,6 @@ public interface PluginRegistry extends AutoCloseable {
      * order the first contributed first; empty when nothing was.
      */
     <T> List<T> all(Class<T> type);
-
-    // ── hooks: any number may take part, in their order ────────────────────
 
     /**
      * Before the work: may change what goes in, or stop the run. A failing hook fails the run. A hook
@@ -156,8 +148,6 @@ public interface PluginRegistry extends AutoCloseable {
      * </ol>
      */
     <C, R> R run(HookPoint<C, R> point, C context, Function<C, R> work);
-
-    // ── lifecycle ──────────────────────────────────────────────────────────
 
     /** Checks that every required plugin, service and setting is there, then starts the plugins. */
     void start();

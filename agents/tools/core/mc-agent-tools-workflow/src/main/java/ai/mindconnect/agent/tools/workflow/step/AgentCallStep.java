@@ -24,8 +24,6 @@ public class AgentCallStep extends BaseStepInstance<AgentCallData> {
                     + "': a project workflow cannot define an agent inline");
         }
         if (cfg.getAgentSpec() != null && !cfg.getAgentSpec().isEmpty()) {
-            // Inline agent: resolve ${...} in every string of the spec, then
-            // upsert by name — idempotent, a ForEach reuses one definition.
             Object resolved = resolveDeep(cfg.getAgentSpec());
             @SuppressWarnings("unchecked")
             java.util.Map<String, Object> spec = (java.util.Map<String, Object>) resolved;

@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>One connection rather than one per source because a browser allows six
  * per host, shared by all its tabs: every stream a page holds is a slot a
- * second tab cannot have. The task badge used to be a stream of its own.
+ * second tab cannot have.
  *
  * <p>Live only. The page that attaches already shows the current board and
  * the current session list; what it needs is what changes from here on.
@@ -51,8 +51,7 @@ public class UserStream {
     /**
      * The stream's channel id AND the DOM id of the header element the SPA
      * looks for: it keeps a stream attached only while an element with the
-     * channel's id is mounted. {@code AdminLayout} renders that element on
-     * every page, so the stream survives navigation and is opened once.
+     * channel's id is mounted.
      */
     public static final String CHANNEL_ID = "user-stream";
     public static final String STREAM_URL = "/admin/api/stream";

@@ -69,15 +69,9 @@ public final class PgRegistrySourceRepository implements RegistrySourceRepositor
     }
 
     /**
-     * Imports the registries a file store kept in {@code directory} — one
-     * {@code <id>.json} each, as {@code FileRegistrySourceRepository} writes
-     * them — when this namespace has no row yet. Once: after the first import,
-     * or once anything was saved here, the files are not looked at again. They
-     * stay where they are; going back to files finds them as they were.
-     *
-     * <p>A file that is not a registry is skipped with a warning rather than
-     * holding up the start. A file without an {@code id} gets its file name,
-     * as a shipped registry does.
+     * Imports the registries a file store kept in {@code directory} when this
+     * namespace has no row yet; the files stay where they are. A file that is
+     * not a registry is skipped with a warning rather than holding up the start.
      *
      * @return how many registries were imported
      */

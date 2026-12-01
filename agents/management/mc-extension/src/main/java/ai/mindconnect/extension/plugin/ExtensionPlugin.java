@@ -34,17 +34,14 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * The extensions of an installation, in the runtime they feed: the manifests
- * on the classpath, a namespace's decisions and the {@link ExtensionService}
- * over both, and the layer that lets those decisions reach the tool registry,
- * so a switched-off extension's tools are gone for that namespace. The stores
- * live where the runtime is built, because the runtime asks the service while
- * it resolves tools: the {@link ExtensionRepositoryFactory} a store plugin
- * provides, in memory where none does.
+ * The extensions of an installation: the manifests on the classpath, a
+ * namespace's decisions and the {@link ExtensionService} over both, so a
+ * switched-off extension's tools are gone for that namespace. The stores live
+ * where the runtime is built, because the runtime asks the service while it
+ * resolves tools.
  *
  * <p>{@code strict} decides what a problem with a manifest means: {@code false}
- * logs it, {@code true} refuses to start — for an installation that wants
- * nothing on its classpath it has not been told about.
+ * logs it, {@code true} refuses to start.
  */
 public final class ExtensionPlugin implements Plugin {
 

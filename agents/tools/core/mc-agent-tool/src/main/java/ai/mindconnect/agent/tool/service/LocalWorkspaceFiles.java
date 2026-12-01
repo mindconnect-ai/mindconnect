@@ -20,10 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
-/**
- * {@link WorkspaceFiles} on this machine's file system: what the file tools
- * always did, moved behind the interface.
- */
+/** {@link WorkspaceFiles} on this machine's file system. */
 public class LocalWorkspaceFiles implements WorkspaceFiles {
 
     private final FileRoots roots;

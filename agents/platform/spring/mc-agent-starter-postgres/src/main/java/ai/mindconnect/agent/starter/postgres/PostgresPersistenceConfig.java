@@ -46,16 +46,11 @@ import javax.sql.DataSource;
  * Every repository port on Postgres, switched on by
  * {@code mindconnect.persistence=postgres}. The file stores carry the
  * matching {@code =file} condition, so exactly one set of beans exists.
- * Registered as a Spring Boot auto-configuration: having this module on the
- * classpath is enough, no {@code @Import} in the application.
  *
  * <p>One pooled {@link DataSource}; the runtime builds the one {@link Sql}
- * around its mapper from it — so a document in the database is the same JSON
- * the file store would have written — and every store creates its own tables
- * on start ({@code CREATE TABLE IF NOT EXISTS}; no migration tool).
- *
- * <p>Every store is one adapter whose statements match the namespace the
- * scope of the call names, when the namespace starter binds one.
+ * around its mapper from it, so a document in the database is the same JSON
+ * the file store would have written. Every store creates its own tables on
+ * start (no migration tool).
  *
  * <pre>
  * mindconnect:
@@ -94,12 +89,10 @@ public class PostgresPersistenceConfig {
         return PostgresPersistence.stores(environment);
     }
 
-    // ── users ───────────────────────────────────────────────────────────────
-
     /**
-     * The users, their API tokens, tools, notices and preferences as tables, installed
-     * into the runtime: the runtime asks a user's zone and own variables, so it holds the
-     * stores. Installation-wide, not per namespace: a user is the same person in every namespace.
+     * The users, their API tokens, tools, notices and preferences, installed into the
+     * runtime: the runtime asks a user's zone and own variables, so it holds the stores.
+     * Installation-wide, not per namespace: a user is the same person in every namespace.
      */
     @Bean
     @ConditionalOnMissingBean(UserPlugin.class)
@@ -136,14 +129,9 @@ public class PostgresPersistenceConfig {
         return new CredentialsJsonPlugin();
     }
 
-    // ── MCP gateway ─────────────────────────────────────────────────────────
-
     /**
-     * The in-process MCP gateway's registrations ({@code mc_mcp_server}) and
-     * discovery cache ({@code mc_mcp_schema_cache}), per namespace. A
-     * namespace's registration files under {@code <mindconnect.data.base-dir>}
-     * are imported the first time it is used, and kept. Without this bean the
-     * gateway keeps both in files.
+     * The in-process MCP gateway's registrations and discovery cache, per namespace.
+     * A namespace's registration files are imported the first time it is used, and kept.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "ai.mindconnect.mcp.gateway.adapter.pg.PgMcpStoreFactory")
@@ -172,13 +160,11 @@ public class PostgresPersistenceConfig {
                     RegistryExport.of("notificationRepository", NotificationRepository.class),
                     RegistryExport.of("preferenceRepository", PreferenceRepository.class),
                     RegistryExport.of("userService", UserService.class),
-                    // The zone each user lives in, for the profile page as for the runtime's prompt and tools.
                     RegistryExport.of("timeZones", UserTimeZone.class),
                     RegistryExport.of("connectionRepository", ConnectionRepository.class),
                     RegistryExport.of("oAuthProviderRepository", OAuthProviderRepository.class),
                     // What each user's screens remember; a service without a port.
                     RegistryExport.of("preferenceService", PreferenceService.class).unlessPresent(),
-                    // The OAuth flow the screens drive, and the app registrations the class path brought.
                     RegistryExport.of("oAuthProviderContributions", OAuthProviderContributions.class).unlessPresent(),
                     RegistryExport.of("oAuthFlow", OAuthFlow.class).unlessPresent(),
                     RegistryExport.of("oAuthConnections", OAuthConnections.class).unlessPresent());

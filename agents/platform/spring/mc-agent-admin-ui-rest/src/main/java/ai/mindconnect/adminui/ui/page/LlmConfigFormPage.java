@@ -11,8 +11,7 @@ import ai.mindconnect.ui.model.UiStack;
 import java.util.List;
 
 /**
- * LLM configuration create/edit form. {@code null} config = new
- * config, populated config = edit existing.
+ * LLM configuration create/edit form; a {@code null} config is a new one.
  */
 public final class LlmConfigFormPage extends AdminPage {
 

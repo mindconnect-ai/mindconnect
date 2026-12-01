@@ -6,23 +6,8 @@ import ai.mindconnect.workflow.scripting.ScriptExecutor;
 import org.python.jsr223.PyScriptEngineFactory;
 
 /**
- * Registers the Jython (Python 2.7) engine with the shared {@link ScriptExecutor}.
- *
- * <p>After this configurer runs, {@link ai.mindconnect.workflow.execution.CodeStep}
- * and {@link ai.mindconnect.workflow.scripting.ScriptExpressionResolver} resolve
- * Python/Jython code using the aliases {@code "python"} and {@code "jython"}.
- *
- * <p>Example step data:
- * <pre>{@code
- * CodeData step = new CodeData();
- * step.setLanguage("python");
- * step.setCode("[x.upper() for x in items]");
- * }</pre>
- *
- * <p>Example inline expression:
- * <pre>{@code
- * assignVariables.add(new VariableAssignment("result", "python: x * 2"));
- * }</pre>
+ * Registers the Jython (Python 2.7) engine under {@code "python"} and
+ * {@code "jython"} with the shared {@link ScriptExecutor}.
  */
 public final class JythonWorkflowConfigurer implements WorkflowConfigurer {
 

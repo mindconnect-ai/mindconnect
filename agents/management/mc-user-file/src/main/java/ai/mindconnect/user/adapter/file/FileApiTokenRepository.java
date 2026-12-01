@@ -16,7 +16,7 @@ import java.util.Optional;
  * {@link ApiTokenRepository} on the file system: one JSON document per token
  * under {@code <storageDir>/system/api-tokens/<id>.json} — installation-wide, beside the namespaces. A lookup
  * by hash reads the directory — an installation has a handful of tokens per
- * user, not millions, and the Postgres adapter indexes the hash.
+ * user, not millions.
  *
  * <p>Writes go through one lock, so that recording a use and revoking the
  * same token cannot interleave into a revoked token written back.

@@ -23,27 +23,13 @@ import java.util.List;
  *       more specific one has the last word.</li>
  * </ul>
  *
- * <p>The user directory is a template, because one machine and one server
- * want different things. On a desktop the default {@code ~/.mindconnect}
- * is right: one person, one home, beside what the launcher keeps there. On
- * a server that would be the service account's file for everybody, so put
- * {@code {user}} in the template and each user gets their own directory,
- * e.g. {@code /srv/mindconnect/users/{user}}. The template is
- * {@code mindconnect.agent.instructions.user-dir}; {@code off} turns the
- * user scope off altogether.
+ * <p>The user directory is a template: on a server the default would be the service account's
+ * file for everybody, so {@code {user}} in it gives each user their own directory.
  *
- * <p>The file name is {@code AGENTS.md} first: an open specification since
- * 2025, stewarded by the Linux Foundation's Agentic AI Foundation and read
- * by a couple of dozen coding tools, so a repository that already has one
- * needs nothing new here. {@code PROMPT.md} is for a project that wants a
- * file of its own, and {@code CLAUDE.md} comes last so a repository set up
- * for Claude Code is not left silent. The first that exists wins; they are
- * not concatenated, because two of them usually say the same thing twice.
+ * <p>{@code AGENTS.md}, then {@code PROMPT.md}, then {@code CLAUDE.md}: the first that exists
+ * wins; they are not concatenated, because two of them usually say the same thing twice.
  *
- * <p>For the project scope only the working directory itself is searched,
- * not its parents. That directory is the one the user picked with the
- * chat's folder button, so reading from it is something they asked for;
- * walking up would reach into directories they never chose.
+ * <p>Only the working directory itself is read, never its parents: they were not chosen.
  */
 public final class InstructionFileReader {
 
@@ -108,11 +94,7 @@ public final class InstructionFileReader {
                 found);
     }
 
-    /**
-     * The instructions of the project in that working directory, or an empty
-     * string when there is none or the directory holds no
-     * such file.
-     */
+    /** The project's instructions, or an empty string when there is no working directory or no such file. */
     public String projectSection(String workingDir) {
         if (workingDir == null || workingDir.isBlank()) return "";
         Found found = firstIn(pathOf(workingDir));
@@ -124,11 +106,7 @@ public final class InstructionFileReader {
                 found);
     }
 
-    /**
-     * The directory that user's instructions live in, or
-     * {@code null} when the scope is off or the user id cannot safely fill
-     * the placeholder.
-     */
+    /** {@code null} when the user scope is off or the user id cannot safely fill the placeholder. */
     public Path userDir(String userId) {
         if (userDirTemplate == null) return null;
         if (!userDirTemplate.contains(USER_PLACEHOLDER)) return pathOf(userDirTemplate);

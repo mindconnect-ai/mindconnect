@@ -13,23 +13,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 
 /**
- * Detail pane of the working-memory inspector — two tabs:
- * <ul>
- *   <li><b>Raw</b> — the underlying record JSON via the json-viewer.</li>
- *   <li><b>LLM View</b> — what the model actually sees: compressed
- *       stub if compression has run on the message, otherwise the
- *       original content. A tool call's calls (JSON) route through the
- *       json-viewer too; everything else renders in a fenced markdown
- *       code block.</li>
- * </ul>
+ * Detail pane of the working-memory inspector: the raw record, and what the
+ * model actually sees (the compressed stub once compression has run).
  *
- * <p>The {@code seq} parameter selects the entry. {@link
- * MemoryMasterListComponent#SYS_PROMPT_SEQ} picks the system prompt,
- * {@link MemoryMasterListComponent#SUMMARY_SEQ} the summary; any other
- * value the message at that place in the session, counted from one.
- *
- * <p>DOM ids stay stable across replacements so the JS tab handler
- * keeps working after detail-pane swaps.
+ * <p>{@code seq}: {@link MemoryMasterListComponent#SYS_PROMPT_SEQ} is the system
+ * prompt, {@link MemoryMasterListComponent#SUMMARY_SEQ} the summary, any other
+ * value the message at that place, counted from one. DOM ids stay stable so the
+ * JS tab handler survives detail-pane swaps.
  */
 public final class MemoryDetailSectionComponent implements UiComponent {
 
@@ -60,8 +50,6 @@ public final class MemoryDetailSectionComponent implements UiComponent {
         String title;
 
         if (seq == MemoryMasterListComponent.SYS_PROMPT_SEQ) {
-            // Raw view is the record-shape JSON; LLM view is the literal
-            // text the model will see at the top.
             rawJson = json(new SystemPromptView(memory.instructions(), memory.instructionTokens()));
             llmText = memory.instructions();
             llmJsonContent = null;
@@ -114,6 +102,5 @@ public final class MemoryDetailSectionComponent implements UiComponent {
 
     private static String nullSafe(String s) { return s == null ? "" : s; }
 
-    /** Minimal carrier for serialising the system-prompt row's raw view. */
     private record SystemPromptView(String content, int tokens) {}
 }

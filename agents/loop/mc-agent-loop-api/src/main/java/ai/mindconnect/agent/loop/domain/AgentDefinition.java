@@ -18,21 +18,16 @@ import java.util.Optional;
  *                      reads to decide whether to hand it a task
  * @param modelSettings the agent's layer of the model settings; a request or
  *                      a session may override any of it
- * @param tools         the tools the agent may use, resolved by name through
- *                      a {@code SessionToolResolver}; each says whether it is
- *                      offered at once or only after a search
+ * @param tools         the tools the agent may use, resolved by name where the
+ *                      agent runs; each says whether it is offered at once or
+ *                      only after a search
  * @param maxRounds     the model rounds one turn may take
- * @param metadata      whatever else belongs to the agent and is not the
- *                      runtime's business: a capability's settings for it
- *                      or what a user interface shows. The runtime carries
- *                      it and never reads it; whoever puts something here
- *                      names the key after itself, and keeps to values that
- *                      survive being stored — strings, numbers, booleans,
- *                      lists and maps. The agent's {@linkplain #subAgents()
- *                      sub-agents} and {@linkplain #skills() skills} are
- *                      kept here too, under keys of their own, so a stored
- *                      agent keeps the shape it has always had; they are
- *                      read and set with their own methods, never by key
+ * @param metadata      what belongs to the agent and not to the runtime, under
+ *                      keys named after their owner, in storable values
+ *                      (strings, numbers, booleans, lists and maps); the
+ *                      {@linkplain #subAgents() sub-agents} and
+ *                      {@linkplain #skills() skills} are kept here too and
+ *                      read with their own methods, never by key
  */
 public record AgentDefinition(
         String name,

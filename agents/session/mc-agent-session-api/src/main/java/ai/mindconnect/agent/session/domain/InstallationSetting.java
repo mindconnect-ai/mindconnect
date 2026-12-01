@@ -30,8 +30,7 @@ public final class InstallationSetting {
     /**
      * Where the turns' task queue keeps its tasks: {@code memory}, {@code file} under the data directory or
      * {@code postgres}. Unlike the other stores it does not follow {@link #PERSISTENCE}: a queue that keeps
-     * its tasks is chosen on purpose, since a waiting turn that outlives the process is what it is for and
-     * it is not yet tested as widely as the queue in memory.
+     * its tasks is chosen on purpose, since a waiting turn that outlives the process is what it is for.
      */
     public static final Setting<String> TASK_QUEUE_PERSISTENCE = Setting.of("task-queue.persistence",
             "where the turns' task queue keeps its tasks: memory, file or postgres; memory unless set, "
@@ -42,8 +41,7 @@ public final class InstallationSetting {
      * How long the record of a finished task tree — a turn with its tool calls and sub-agents — stays in the
      * task queue before it is forgotten; zero or negative keeps it forever. Its messages stay with the session:
      * the record only answers "how did this turn end" while somebody may still ask, and a queue that keeps
-     * every record grows by every turn and reads them all on every look. Read by every queue the runtime
-     * makes, in memory, on files and in Postgres.
+     * every record grows by every turn and reads them all on every look.
      */
     public static final Setting<Duration> TASK_QUEUE_RETENTION = Setting.duration("task-queue.retention",
             "how long a finished turn's task records stay in the task queue, e.g. 1h; 0 keeps them forever")

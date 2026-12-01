@@ -13,16 +13,12 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 /**
- * An upload above the multipart limits, as the UI shows it: a toast that
- * names the limits, in place of the client's generic "The request failed
- * (HTTP 413)". The semantic-ui client applies a {@link UiPatch} only from a
- * 2xx response and ignores the body of any other, so the UI routes answer
- * 200 with the toast; the API routes ({@code /api/**}) keep their 413 with
- * the JSON body of {@link UploadLimitAdvice}.
+ * An upload above the multipart limits, as the UI shows it: a toast that names
+ * the limits. The client applies a {@link UiPatch} only from a 2xx response, so
+ * UI routes answer 200; the API routes ({@code /api/**}) keep their 413.
  *
- * <p>Highest precedence, so on a classpath that carries both advices this
- * one is asked first — the exception is thrown before any controller is
- * chosen, and a package-restricted advice would not apply to it.
+ * <p>Highest precedence: the exception is thrown before any controller is
+ * chosen, so a package-restricted advice would not apply to it.
  */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -43,7 +39,6 @@ public class UploadLimitUiAdvice {
                 UiToast.error(UploadLimitAdvice.message(multipart)).title("Upload failed").sticky()));
     }
 
-    /** The REST API lives under {@code /api/}; everything else on the classpath is a UI route. */
     static boolean isApiRoute(HttpServletRequest request) {
         String path = request.getRequestURI();
         String context = request.getContextPath();

@@ -43,12 +43,7 @@ public final class ProjectWorkflowFiles {
     /** The tool an agent runs a project workflow with. */
     public static final String TOOL = "run_workflow";
 
-    /**
-     * The tool binding's overrides: the caller's tools, each as the binding
-     * it has them with ({@link #callerTool}), handed to the tool the way
-     * {@code tool_search} gets its search space, so the factory needs no
-     * definition lookup.
-     */
+    /** The caller's tools as bindings ({@link #callerTool}), so the factory needs no definition lookup. */
     public static final String CALLER_TOOLS = "callerTools";
     /** The agents the caller may call. */
     public static final String CALLER_AGENTS = "callerAgents";
@@ -56,11 +51,9 @@ public final class ProjectWorkflowFiles {
     private ProjectWorkflowFiles() {}
 
     /**
-     * One of the caller's tools as the {@link #CALLER_TOOLS} list carries it:
-     * a plain map, since overrides are data — its name and everything its
-     * binding says (pins, an alias, container settings, whether it asks for an
-     * approval, its result cap). {@link #fromCallerTool} makes it a binding
-     * again.
+     * One of the caller's tools as the {@link #CALLER_TOOLS} list carries it: a
+     * plain map, since overrides are data. {@link #fromCallerTool} makes it a
+     * binding again.
      */
     public static Map<String, Object> callerTool(ToolBinding tool) {
         Map<String, Object> map = new LinkedHashMap<>();

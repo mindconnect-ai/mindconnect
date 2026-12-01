@@ -34,16 +34,9 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Memory: keeps what the model is sent within its context. It works on the
- * request of one model call and never on the session — the session keeps
- * every message, so nothing is lost and a different strategy can be tried
- * on the same history.
- *
- * <p>Which strategy an agent gets it says in its metadata, see
- * {@link MemoryConfig}: everything, only the turn underway, or what fits.
- * For what fits, in order: old tool results are shown as a note — when, the
- * agent chooses ({@link MemoryConfig.ToolResultPruning}) — then the oldest
- * turns are left out — summarised first, if the agent asks for that. Turns are left out whole, so a tool call never
- * loses its result.
+ * request of one model call and never on the session, so nothing is lost and a
+ * different strategy ({@link MemoryConfig}) can be tried on the same history.
+ * Turns are left out whole, so a tool call never loses its result.
  */
 public final class MemoryPlugin implements Plugin {
 
@@ -59,9 +52,8 @@ public final class MemoryPlugin implements Plugin {
     private Supplier<SummaryStore> summaries;
 
     /**
-     * For whoever lets a person edit an agent's memory setting: refuses a
-     * setting no turn could run with, at the time it is saved instead of in
-     * the agent's next turn.
+     * Refuses a memory setting no turn could run with, so it fails when it is saved
+     * instead of in the agent's next turn.
      *
      * @throws IllegalArgumentException for a strategy, a pruning or a summary placement there is
      *         none of, and for a key that is no memory setting
@@ -208,8 +200,7 @@ public final class MemoryPlugin implements Plugin {
         }
         TokenCounter counter = registry.get(TokenCounter.class);
         ModelGateway model = registry.get(ModelGateway.class);
-        // As the turn service makes them for a model call: the template with what the providers know, then what
-        // the plugins add. No turn is underway, so the context names none.
+        // As a turn renders them for a model call; no turn is underway, so the context names none.
         InstructionRenderer renderer = new InstructionRenderer(registry.get(PromptRenderer.class),
                 () -> registry.all(PromptVariableProvider.class));
         String instructions = registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, agent, null),

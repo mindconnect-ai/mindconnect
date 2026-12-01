@@ -29,8 +29,7 @@ public record SessionUsage(Usage total, List<ModelUsage> byModel) {
      * What the calls of one model on one day used.
      *
      * @param llmConfigName the model configuration the calls were routed by; {@code null} where the
-     *                      messages do not say — written before they named their model, or by a
-     *                      model gateway that names none
+     *                      messages do not name it
      * @param modelName     the model the provider was asked for; {@code null} where not named
      * @param day           the UTC day the messages were stored; {@code null} for a store that notes
      *                      no time

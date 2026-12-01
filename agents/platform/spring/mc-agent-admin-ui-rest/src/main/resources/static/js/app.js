@@ -1,78 +1,48 @@
-// Renderer + event bus + BFF helpers ship with the mc-semantic-ui-* JARs
-// (Spring Boot serves the JAR contents at /sui/*). The JAR is the single
-// source of truth: a framework-side bugfix lands in every app via a version
-// bump instead of per-app copy-paste.
+// Renderer, event bus and BFF helpers come from the mc-semantic-ui JARs (served at /sui/*),
+// so a framework fix lands in every app by a version bump.
 import { SuiRenderer, installDefaultHandlers } from "/sui/renderer.js";
 import { SuiEventBus }                         from "/sui/eventbus.js";
 import { bffFetch }                            from "/sui/bff.js";
-// Every extension on the classpath — semantic-ui's own and any module's or
-// plugin's — declares its stylesheets and scripts in META-INF/sui/assets.json;
-// the server resolves them into this one module (see SuiAssetRegistry).
+// Every extension on the classpath declares its assets in META-INF/sui/assets.json;
+// the server resolves them into this one module.
 import { installAll }                   from "/sui/assets.js";
 import { installMarkdownSafety }       from "/js/markdown-safety.js";
 import { watchConnectionBudget }        from "/js/connection-budget.js";
 import { installAudioRecorder }         from "/js/audio-recorder.js";
 import { installCopyField }             from "/js/copy-field.js";
 
-// ── Renderer ─────────────────────────────────────────────────────────────────
-
 const main = document.getElementById("main");
 
 const renderer = installDefaultHandlers(new SuiRenderer(main));
 
-// The header (brand, nav, user widget, optional logout) is part of the
-// server-rendered UiNode tree now (see AdminLayout). Nav links and the logout
-// link live inside #main, so the EventBus handles their clicks automatically —
-// no manual wiring or /me fetch needed here.
-
-// ── App-specific config ──────────────────────────────────────────────────────
-
-// UI paths ARE API paths: every admin section answers JSON on the very URL
-// the browser navigates to (content negotiation; the AdminSameUrlFilter
-// forwards legacy /admin/<section> JSON GETs to /admin/api/<section> on the
-// server side). No client-side rewriting.
+// The shell is server-rendered (AdminLayout) inside #main, so the bus handles its links.
+// UI paths are API paths: every admin section answers JSON on the URL the browser shows.
 
 /**
- * 401 handler: navigate the browser to the {@code /login} landing
- * page. That page is plain HTML served by Spring with a single
- * "Sign in with Keycloak" button — no automatic redirect, no JS.
- * If anything in the OAuth flow fails, the user lands back on
- * {@code /login?error=…} with an explanation and can retry by
- * clicking the button. No loops are possible.
+ * The /login page signs in only on a click, never by redirect, so a failing
+ * OAuth flow cannot loop.
  */
 function handle401() {
     window.location.href = "/login";
     return true;
 }
 
-// ── Event bus wiring ─────────────────────────────────────────────────────────
-
 const bus = new SuiEventBus(renderer, main);
 bus.setFetcher(bffFetch)
    .setOnUnauthenticated(handle401)
    // App-defined SSE event: chat errors come over the same stream as patches.
    .onStreamEvent("error", (msg) => showStreamError(msg))
-   // The user's own feed, on every page: a session opened or titled, a turn
-   // started or finished, a tool waiting for an answer. The bus only carries
-   // it; the chat's history (chat-ui.js) is what reacts, so it is re-raised
-   // as a DOM event for whoever owns the elements it concerns.
+   // The user's own feed, on every page: re-raised as a DOM event for whoever
+   // owns the elements it concerns (chat-ui.js).
    .onStreamEvent("user", (data) => {
        let event;
        try { event = JSON.parse(data); } catch { return; }
        document.dispatchEvent(new CustomEvent("mc-user-event", { detail: event }));
    })
-   // The framework tells us when a stream's state changes; what to do about
-   // a lost one is our call.
    .onStreamStateChange(noticeLostStream);
 
-// ── Extensions ───────────────────────────────────────────────────────────────
-
 // Before anything renders, and after the bus exists: an extension may fire
-// triggers through it (the calendar's navigation, say). installAll links the
-// stylesheets, installs the extensions in their declared order, and logs and
-// skips one that fails rather than taking the others down with it — jsonviewer,
-// markdown and diagram from semantic-ui, and whatever a module on the
-// classpath brings (mc-commercial's calendar and charts, a plugin's widgets).
+// triggers through it. One that fails is logged and skipped.
 await installAll(renderer, bus);
 // After the markdown extension has loaded marked, before anything renders: raw
 // HTML in markdown is shown as text (see markdown-safety.js).
@@ -82,18 +52,12 @@ await installMarkdownSafety();
 // site. The tabs count each other and warn before the seventh stalls them all.
 watchConnectionBudget(bus);
 
-// The microphone behind the "Record" button of a speech-to-text config's test
-// dialog. Browser-only: the handler records and posts, the server never knows
-// it was not an upload.
 installAudioRecorder(bus);
 
-// "Copy" beside a field, e.g. a new API token's secret on the profile page.
 installCopyField(bus);
 
-// Console hook. `mc.streams()` lists the server-sent streams this tab holds
-// (a chat page should show `user-stream` and one `msg-list-…`, nothing
-// else); `mc.bus` is the event bus itself. The bus lives in this module's
-// scope, so without this nothing of it is reachable from DevTools.
+// Console hook: the bus lives in this module's scope, so without this nothing
+// of it is reachable from DevTools.
 let heldStreams = [];
 bus.onStreamStateChange((list) => { heldStreams = list; });
 window.mc = {
@@ -103,31 +67,17 @@ window.mc = {
     })),
 };
 
-// ── "Connection lost" notice ─────────────────────────────────────────────────
-
 /**
- * A session's stream never ends on its own while its page is mounted — it
- * belongs to the session, not to a turn. So a stream that reaches "completed"
- * or "errored" with its page still attached did not finish: the server went
- * away (a restart, a crash) and took the running turn with it. The client
- * registers that internally and would otherwise say nothing, leaving the
- * typing bubble up and the composer on Stop for good, and a half-streamed
- * reply frozen.
- *
- * This is a notice, deliberately not an automatic re-fetch of the page. A
- * re-fetch would re-attach the stream, and a connection that keeps dropping —
- * a proxy cutting idle connections, say — would then re-fetch the page in a
- * loop. A person clicking Reload cannot loop.
+ * A session's stream never ends on its own while its page is mounted, so one
+ * that reaches "completed" or "errored" with its page attached means the server
+ * may have gone away; without a notice the composer would stay on Stop for good.
  */
 function noticeLostStream(streams) {
     const suspect = streams.some(s => s.pageAttached
             && (s.state === "completed" || s.state === "errored"));
     if (!suspect || document.getElementById("stream-lost-banner") || noticeLostStream._probing) return;
-    // "completed" is not proof. The framework also uses it for a turn that
-    // finished while the page was away, and the handle keeps that state for a
-    // few seconds after the page comes back — long enough to look exactly
-    // like a lost connection. So ask the server before claiming it is gone:
-    // a reachable server means nothing was lost; a dead one cannot answer.
+    // "completed" is not proof: it also marks a turn that finished while the page
+    // was away. Ask the server before claiming it is gone.
     noticeLostStream._probing = true;
     probeServer()
         .then(alive => { if (!alive) connectionLost(); })
@@ -142,15 +92,9 @@ function probeServer() {
 }
 
 /**
- * The server is gone. Show the notice, then keep asking with a growing
- * interval until it answers again — and when it does, re-request the current
- * page once. That renders the composer from what the server actually knows
- * (a turn that died with it is no longer "running") and re-attaches the
- * session stream, so the tab heals without anybody clicking.
- *
- * The earlier worry about re-fetch loops was about re-fetching on every
- * stream end. This re-fetches once per recovery, only after a real outage,
- * and the backoff bounds the rate under a server that keeps flapping.
+ * Shows the notice, polls with backoff until the server answers, then
+ * re-requests the page once, so the tab heals without a click. Once per
+ * recovery, not per stream end, so a flapping connection cannot loop.
  */
 function connectionLost() {
     if (connectionLost._polling) return;
@@ -205,8 +149,6 @@ function showLostStreamBanner() {
     document.body.appendChild(banner);
 }
 
-// ── Transient error banner used by the streaming chat ───────────────────────
-
 function showStreamError(message) {
     let banner = document.getElementById("stream-error-banner");
     if (!banner) {
@@ -221,7 +163,7 @@ function showStreamError(message) {
     showStreamError._t = setTimeout(() => banner.remove(), 10000);
 }
 
-// ── Embedded workflow admin: click a diagram node to open its step dialog ───
+// Embedded workflow admin: a click on a diagram node opens its step dialog.
 
 main.addEventListener("sui-diagram-node-selected", async (event) => {
     const stepRef = event.detail && event.detail.stepRef;
@@ -239,9 +181,7 @@ function workflowFromUrl() {
     return segments[0] === "workflow-admin" ? segments[1] : null;
 }
 
-// ── Initial load (bus wires popstate itself) ────────────────────────────────
-// Keep the query string: a reload or deep link on e.g. /admin/agents?page=2&q=x
-// must land on that page, not silently reset to the defaults.
+// Keep the query string: a reload or deep link must land on that page, not the defaults.
 
 bus.start(window.location.pathname === "/"
     ? "/admin/agents"

@@ -37,7 +37,6 @@ public final class FileStorePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         // The filesystem store is built here, not found by the SPI: it writes with the runtime's mapper factory.
-        // The store in the database is the Postgres plugin's answer, which comes later.
         registry.provide(FileStore.class, () -> {
             String backend = InstallationSetting.fileStorePersistence(registry);
             Path dataDirectory = registry.setting(InstallationSetting.DATA_DIRECTORY);

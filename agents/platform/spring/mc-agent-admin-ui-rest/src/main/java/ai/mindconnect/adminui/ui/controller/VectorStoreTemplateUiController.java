@@ -62,10 +62,9 @@ public class VectorStoreTemplateUiController {
     }
 
     /**
-     * Saves the template form against the version it was opened with. A new
-     * template's form carries 0, so it does not overwrite one that exists under the
-     * same name; an edit that renamed the template finds nothing under the new name
-     * and saves it as a new template, as before.
+     * A new template's form carries version 0, so it does not overwrite one that
+     * exists under the same name; an edit that renamed the template saves it as a
+     * new one.
      */
     @PostMapping
     public Object saveTemplate(@RequestBody Map<String, Object> raw) {

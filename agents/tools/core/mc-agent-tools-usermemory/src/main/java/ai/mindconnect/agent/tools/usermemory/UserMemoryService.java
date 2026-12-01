@@ -13,21 +13,12 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The one way into the users' memory — for the tools, the profile's and the
- * admin's pages and the REST API. Keeps the entries small enough to live in
- * a system prompt: a name that is also a file name, a one-line description,
- * a bounded content and a bounded number of entries per user.
+ * The one way into the users' memory; keeps the entries small enough to live in
+ * a system prompt.
  *
- * <p>A user's memory has two kinds of entries: their own, which every agent
- * with the memory tools shares ({@code agentId} {@code null}), and what one
- * agent keeps about them ({@code agentId} that agent's). Which ones a tool
- * works on is the binding's {@link MemoryReach}.
- *
- * <p>Thread-safe. Writes and deletes of one user run one at a time: a model
- * may call {@code memory_delete} and {@code memory_write} on the same name in
- * one round, and the tools run in parallel — without the lock a write could
- * report "updated" for an entry the delete removed a moment later, or bring
- * it back. The lock is per process; it does not order writers on two nodes.
+ * <p>Writes and deletes of one user are serialised per process: the model may
+ * call {@code memory_delete} and {@code memory_write} on one name in parallel.
+ * The lock does not order writers on two nodes.
  */
 public class UserMemoryService {
 
@@ -89,11 +80,8 @@ public class UserMemoryService {
             Comparator.comparing(MemoryEntry::updatedAt).reversed().thenComparing(MemoryEntry::name);
 
     /**
-     * Creates the entry, or replaces the one of the same name — keeping when
-     * it was first written. Without content, the description is the content. Throws {@link IllegalArgumentException} with a
-     * message the model can act on when a field is out of bounds. The entry
-     * goes into the memory {@code memory.agentId()} names — {@code null} for
-     * the user's own.
+     * Creates or replaces the entry, keeping its first creation time; throws
+     * {@link IllegalArgumentException} with a message the model can act on.
      */
     public Written write(NewMemory memory) {
         UserId userId = memory.userId();

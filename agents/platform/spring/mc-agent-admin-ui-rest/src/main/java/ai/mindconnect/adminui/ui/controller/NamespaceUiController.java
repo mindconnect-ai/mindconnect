@@ -36,10 +36,9 @@ import java.net.URI;
 import java.util.Map;
 
 /**
- * The namespaces screen and the header switcher's endpoints: switch, create,
- * invite (by e-mail address, in a role), promote, demote, remove. Everything acts as the signed-in user — what they may
- * switch to, invite into or change is the {@link NamespaceService}'s answer,
- * not a permission of the screen.
+ * The namespaces screen and the header switcher's endpoints. What the signed-in
+ * user may switch to, invite into or change is the {@link NamespaceService}'s
+ * answer, not a permission of the screen.
  *
  * <p>Switching and creating end in a redirect to the agents list rather than
  * a patch: the whole shell has to be rendered again in the new namespace,
@@ -93,7 +92,6 @@ public class NamespaceUiController {
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
     }
 
-    /** Opens the "New namespace" dialog. */
     @GetMapping("/new")
     public UiPatch newNamespace() {
         return dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(null));
@@ -133,11 +131,7 @@ public class NamespaceUiController {
                         .title("Not yours to configure")));
     }
 
-    /**
-     * Adds the variable — or replaces the value of one with that name — closes the dialog
-     * and re-renders the namespace's variables table. A refused name keeps the dialog open
-     * with the reason.
-     */
+    /** Replaces the value of a variable with that name; a refused name keeps the dialog open with the reason. */
     @PostMapping("/{id}/environment")
     public UiPatch addVariable(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
                                @RequestBody Map<String, Object> raw) {
@@ -252,7 +246,7 @@ public class NamespaceUiController {
                 UiToast.success("You are no longer a member of '" + id + "'.").title("Left"));
     }
 
-    /** Deletes {@code id} with everything in it; only its creator may. */
+    /** Only its creator may delete a namespace. */
     @DeleteMapping("/{id}")
     public ResponseEntity<Object> delete(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id,
                                          HttpServletRequest request) {
@@ -291,7 +285,6 @@ public class NamespaceUiController {
         return UserId.of(SessionOwnership.userIdOf(user));
     }
 
-    /** A dialog as a remove+append patch on the body-level dialog host, so a re-render replaces it in place. */
     private static UiPatch dialog(String id, String title, UiNode body) {
         UiDialog dialog = UiDialog.of(title, null, body);
         dialog.setId(id);

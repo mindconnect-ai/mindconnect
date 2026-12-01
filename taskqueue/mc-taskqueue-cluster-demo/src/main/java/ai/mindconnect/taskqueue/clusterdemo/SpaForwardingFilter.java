@@ -33,8 +33,7 @@ public class SpaForwardingFilter extends OncePerRequestFilter {
             // The SPA shell shares its URL with the page JSON the bus fetches —
             // without these headers the browser's HTTP cache happily answers
             // the JSON fetch with this cached HTML (same URL, no Vary), and the
-            // board silently renders nothing. Devtools masked this in dev by
-            // disabling caching; a packaged jar has no such mercy.
+            // board silently renders nothing.
             res.setHeader("Vary", "Accept");
             res.setHeader("Cache-Control", "no-store");
             req.getRequestDispatcher("/index.html").forward(req, res);

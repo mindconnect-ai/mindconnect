@@ -42,16 +42,11 @@ public interface SessionManagement {
 
     /**
      * Opens a session that runs on the spec's agent: a definition of its own, or, for a spec made by
-     * {@link #specOn}, the stored agent as it stands when a turn begins. What the spec says beside — its user, the session it is opened under,
-     * its directories, other metadata such as {@link ManagedSession#TYPE} —
-     * is the session's. Under a parent, the new session may work where the
-     * parent works without the policy being asked again.
+     * {@link #specOn}, the stored agent as it stands when a turn begins.
      *
-     * <p>Its directories ({@link SessionSpec#inDirectory},
-     * {@link SessionSpec#withAdditionalDirectories}) each have to pass the
-     * installation's {@link SessionDirectoryPolicy}; without a working
-     * directory the session gets the one the policy assigns. Without a
-     * {@link ManagedSession#TYPE} it is a {@link ManagedSession#CHAT}.
+     * <p>Its directories each have to pass the installation's {@link SessionDirectoryPolicy}, except
+     * where a parent already works; without a working directory the session gets the one the policy
+     * assigns. Without a {@link ManagedSession#TYPE} it is a {@link ManagedSession#CHAT}.
      *
      * @throws IllegalArgumentException for a directory the policy refuses
      */
@@ -69,14 +64,10 @@ public interface SessionManagement {
 
     /**
      * A new session that starts where this one stands: with everything said so far, and from then on
-     * on its own — what is said in either is not seen in the other. It is the same kind of session as
-     * its source, under the same parent: the same owner, the same agent (a stored agent stays referred
-     * to), the same directories and attached files, and the source's title marked as a fork.
+     * on its own, under the same parent, with the same owner, agent, directories and attached files.
      *
-     * <p>A turn of the source still under way is not taken along, and a conversation that ends in the
-     * middle of a tool call cannot be continued: the fork starts after the last turn that is whole.
-     * What waits for the source — steering messages, follow-ups — stays with it; its summary goes
-     * along only where the fork has the messages it sums up.
+     * <p>A conversation that ends in the middle of a tool call cannot be continued: the fork starts
+     * after the last turn that is whole.
      *
      * <p>Whoever may read the source may fork it: the caller checks that, as for {@link #find}.
      *
@@ -145,12 +136,8 @@ public interface SessionManagement {
     Optional<AgentDefinition> agentOf(SessionId sessionId);
 
     /**
-     * Starts a turn in the session on the agent it runs on now ({@link #agentOf}): a session that
-     * refers to a stored agent runs on that agent as last edited, not as it was when the session
-     * was opened or last ran. Every turn of a managed session does — {@code TurnService.submit} and
-     * {@code SessionRuntime.start} as well; this is {@code TurnService.submit} that refuses a session
-     * without an agent with an {@link IllegalStateException}, and a convenience for callers that hold
-     * the management API.
+     * {@code TurnService.submit} on the agent the session runs on now ({@link #agentOf}); refuses a
+     * session without an agent.
      *
      * @return the turn, to follow or wait for through the {@code TurnService}
      * @throws IllegalArgumentException if there is no such session

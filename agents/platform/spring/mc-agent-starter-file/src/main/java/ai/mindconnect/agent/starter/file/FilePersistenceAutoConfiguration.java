@@ -34,17 +34,11 @@ import org.springframework.context.annotation.Bean;
  * File persistence for the agent runtime, the default
  * ({@code mindconnect.persistence=file}, or nothing at all): everything under
  * {@code mindconnect.data.base-dir} (default {@code data}), one directory
- * per namespace. The runtime's stores are built by the session starter from
- * {@code mindconnect.persistence}; this starter adds what is
- * installation-wide — the users and their API tokens, as a plugin of the
- * runtime, and the credentials users attached.
+ * per namespace. This starter adds what is installation-wide: the users with
+ * their API tokens and the credentials users attached.
  *
- * <p>It declares no scope: an application works in one namespace unless it also
- * has {@code mc-agent-starter-namespace}, which binds a scope per request and
- * owns the {@code ThreadBoundScopeSupplier} bean. A host without it — the CLI, an
- * embedded server — gets a runtime fixed to {@code mindconnect.namespace},
- * which is what a single-namespace application wants and what its own start-up
- * threads can work with.
+ * <p>It declares no scope, so a host without a per-request scope works in
+ * {@code mindconnect.namespace}, which its start-up threads can work with too.
  */
 @AutoConfiguration
 @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)
@@ -105,13 +99,11 @@ public class FilePersistenceAutoConfiguration {
                     RegistryExport.of("notificationRepository", NotificationRepository.class),
                     RegistryExport.of("preferenceRepository", PreferenceRepository.class),
                     RegistryExport.of("userService", UserService.class),
-                    // The zone each user lives in, for the profile page as for the runtime's prompt and tools.
                     RegistryExport.of("timeZones", UserTimeZone.class),
                     RegistryExport.of("connectionRepository", ConnectionRepository.class),
                     RegistryExport.of("oAuthProviderRepository", OAuthProviderRepository.class),
                     // What each user's screens remember; a service without a port.
                     RegistryExport.of("preferenceService", PreferenceService.class).unlessPresent(),
-                    // The OAuth flow the screens drive, and the app registrations the class path brought.
                     RegistryExport.of("oAuthProviderContributions", OAuthProviderContributions.class).unlessPresent(),
                     RegistryExport.of("oAuthFlow", OAuthFlow.class).unlessPresent(),
                     RegistryExport.of("oAuthConnections", OAuthConnections.class).unlessPresent());

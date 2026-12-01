@@ -1,21 +1,13 @@
 // Raw HTML in markdown is shown as text, not built into the page.
 //
-// The markdown extension hands its source to marked as trusted, and marked
-// passes raw HTML straight through into innerHTML. Most markdown here is not
-// trusted: an agent's answer, its thoughts, a tool's output, a file name. A
-// reply quoting <img src=x onerror=…> outside a code block ran script; one
-// quoting an unclosed <div> swallowed the rest of the conversation.
+// marked passes raw HTML straight into innerHTML, and most markdown here is not
+// trusted (an agent's answer, a tool's output, a file name): it could run script.
+// Only marked knows for sure what it treats as HTML, so marked itself renders every
+// raw HTML token as escaped text. The one exception is the exact markup of a
+// sprite icon, which carries nothing but a sprite id.
 //
-// The server escapes what it can (MarkdownText), but only marked knows for
-// sure what it will treat as HTML — an escaper that guesses where code starts
-// and ends is one parser disagreement away from a hole. So marked itself is
-// told: every raw HTML token renders as its escaped text. The one exception is
-// the exact markup of a sprite icon, which the chat writes into markdown
-// itself (MessageComponent#icon) and which carries nothing but a sprite id.
-//
-// It is the same module instance the extension renders with: an ES module is
-// loaded once per URL, and this is the extension's URL. Install it after the
-// extension and before anything renders.
+// Same module instance the extension renders with (one ES module per URL):
+// install after the extension and before anything renders.
 
 const MARKED_ESM_URL = "https://cdn.jsdelivr.net/npm/marked@12/lib/marked.esm.js";
 

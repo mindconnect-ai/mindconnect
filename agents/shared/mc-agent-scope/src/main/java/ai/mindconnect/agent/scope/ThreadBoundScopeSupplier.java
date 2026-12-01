@@ -17,8 +17,8 @@ import java.util.function.Supplier;
  * asks {@link #get()}.
  *
  * <p>A thread started <em>while bound</em> inherits the binding — the
- * ThreadLocal is inheritable, so the virtual threads a turn fans out to and
- * a run the workflow admin streams work where their parent did. What does not inherit is a
+ * ThreadLocal is inheritable, so the virtual threads a turn fans out to work
+ * where their parent did. What does not inherit is a
  * thread created elsewhere: a pooled platform thread from start-up, the
  * queue's task threads (the task advisor binds those from the task's
  * payload). A pool that grows <em>during</em> a bound request would keep
@@ -26,9 +26,8 @@ import java.util.function.Supplier;
  * hand work to them through {@link #wrap}.
  *
  * <p>Unbound is an error: a server that forgot to bind would otherwise write
- * into a namespace nobody chose. A <em>fallback</em> can be given for the
- * transition while not every entry point binds yet; a host that has all
- * its entry points covered runs {@linkplain #strict() strict}.
+ * into a namespace nobody chose. {@link #withFallback} answers unbound threads
+ * with a fallback scope; {@linkplain #strict() strict} fails them.
  *
  * <p>Whoever has to know when work enters a namespace — to prepare it once,
  * the first time it is used after start (see {@link NamespaceFirstUse}) —
@@ -45,12 +44,12 @@ public class ThreadBoundScopeSupplier implements ScopeSupplier {
         this.fallback = fallback;
     }
 
-    /** Unbound threads fail. The end state of every server. */
+    /** Unbound threads fail. */
     public static ThreadBoundScopeSupplier strict() {
         return new ThreadBoundScopeSupplier(null);
     }
 
-    /** Unbound threads work in {@code fallback}. For hosts whose entry points do not all bind yet. */
+    /** Unbound threads work in {@code fallback}. */
     public static ThreadBoundScopeSupplier withFallback(Scope fallback) {
         if (fallback == null) throw new IllegalArgumentException("fallback must not be null");
         return new ThreadBoundScopeSupplier(fallback);

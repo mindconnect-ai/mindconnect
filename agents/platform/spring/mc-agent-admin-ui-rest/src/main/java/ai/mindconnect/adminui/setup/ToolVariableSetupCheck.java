@@ -51,7 +51,6 @@ public class ToolVariableSetupCheck implements SetupCheck {
         return variables.missingRequired(user).stream().map(ToolVariableSetupCheck::draft).toList();
     }
 
-    /** The notice for one missing variable. */
     static Notification.Draft draft(ToolVariable variable) {
         String source = variable.declaredBy() == null ? "A tool" : "The " + variable.declaredBy() + " tools";
         StringBuilder body = new StringBuilder(source)

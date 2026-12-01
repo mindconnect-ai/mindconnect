@@ -19,8 +19,7 @@ public record ToolDefinition(String name, String description, Map<String, Object
 
     /**
      * A definition whose arguments are stated as a {@link Schema} — {@code Schema.object().prop("zone",
-     * Schema.string()).require("zone")} — instead of the JSON schema written out as maps. What is kept
-     * is the same map either way, so stored and sent definitions do not change.
+     * Schema.string()).require("zone")} — instead of the JSON schema written out as maps.
      */
     public static ToolDefinition of(String name, String description, Schema parameter) {
         return new ToolDefinition(name, description, parameter.toMap());

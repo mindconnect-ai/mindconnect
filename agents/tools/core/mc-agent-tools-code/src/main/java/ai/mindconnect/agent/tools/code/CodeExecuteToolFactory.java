@@ -18,27 +18,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Wires {@code code_execute} into the runtime. The tool is only offered when a
- * container binary (podman or docker, see {@link ContainerCli#detect}) answers
- * at bind time — no runtime installed simply means no tool, not a broken one.
- *
- * <p>Configuration (all optional, via ToolEnvironment strings):
- * <ul>
- *   <li>{@code codeExecRuntime} — {@code auto} (default) | {@code docker} |
- *       {@code podman} | path to a docker-CLI-compatible binary</li>
- *   <li>{@code codeExecLanguages} — image overrides / extra languages, see
- *       {@link CodeLanguages#parse}</li>
- *   <li>{@code codeExecNetwork} — default container network mode, {@code none}
- *       (default) or {@code bridge}; agents may override per tool via the
- *       {@code network} entry in {@link ToolBinding#overrides()}</li>
- *   <li>{@code codeExecMemory} / {@code codeExecCpus} — per-container limits
- *       (default 512m / 1)</li>
- *   <li>{@code codeExecTimeoutSeconds} — per-execution wall clock (default 60)</li>
- *   <li>{@code codeExecIdleSeconds} — session container idle reaping (default 600)</li>
- *   <li>{@code codeExecMountDir} — host directory mounted when the binding names
- *       no {@code mountDir} of its own</li>
- *   <li>{@code dataBaseDir} — scratch dirs live under {@code <dataBaseDir>/code-exec}</li>
- * </ul>
+ * Offers {@code code_execute} only when a container binary answers at bind
+ * ({@link ContainerCli#detect}): no runtime installed means no tool, not a broken one.
  */
 public final class CodeExecuteToolFactory implements ToolFactory {
 
@@ -140,9 +121,6 @@ public final class CodeExecuteToolFactory implements ToolFactory {
         if (service == null) {
             throw new IllegalStateException("code_execute has no container runtime and no workspace provider for this call");
         }
-        // Per-agent opt-in to network access via the agent-tool override
-        // {"network": "bridge"} — the runtime default stays authoritative
-        // for everything unlisted or invalid.
         String network = binding == null ? defaultNetwork
                 : networkOrDefault(String.valueOf(binding.overrides().getOrDefault("network", "")), defaultNetwork);
         return new CodeExecuteTool(service, languages, sessionKey(caller), network, mount(binding),

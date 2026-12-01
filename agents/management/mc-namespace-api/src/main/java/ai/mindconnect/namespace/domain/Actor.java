@@ -43,11 +43,8 @@ public record Actor(UserId id, Email email) {
     }
 
     /**
-     * Whether this actor is listed under {@code entry}. An entry without an
-     * {@code @} is a user id: records written before namespaces listed people
-     * by address (0.8.2 and older) name them that way, and they must keep
-     * their namespaces after an upgrade. A bare name can no longer be written
-     * ({@link Email#qualified} adds a domain), so this matches old entries only.
+     * Whether this actor is listed under {@code entry}. An entry without
+     * {@code @} is a user id, as old records name people.
      */
     public boolean matches(Email entry) {
         if (entry == null) return false;

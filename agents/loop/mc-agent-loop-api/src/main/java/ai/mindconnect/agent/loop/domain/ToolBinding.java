@@ -13,14 +13,13 @@ import java.util.OptionalInt;
  * One tool an agent may use, and how this agent uses it. It is what a tool
  * factory is asked to make a tool for, so the readers below are the ones a
  * factory needs; they read {@link #metadata()} under the keys an agent's
- * definition stores, so a stored agent reads the same as before they existed.
+ * definition stores.
  *
  * @param deferred whether the tool is held back until the agent searches for
  *                 it. An agent with many tools would otherwise carry every
  *                 definition in every model call; what it can find stays
- *                 exactly what its definition names. A session holds it back
- *                 (its tool search, {@code ToolSearchPlugin}); a bare loop has
- *                 no search and offers it like any other tool
+ *                 exactly what its definition names. A bare loop has no
+ *                 search and offers it like any other tool
  * @param metadata what this agent sets for the tool and the runtime does not
  *                 read: parameters fixed in advance, a description of its
  *                 own, whether a call has to be approved. Whoever resolves

@@ -620,9 +620,8 @@ public final class Mailbox implements AutoCloseable {
     }
 
     /**
-     * An IMAP id as written: {@code <uidvalidity>-<uid>}, or a bare UID as
-     * ids were written before they carried the validity — which is then
-     * taken on trust, as it always was.
+     * An IMAP id as written: {@code <uidvalidity>-<uid>}, or a bare UID,
+     * taken on trust.
      *
      * @param validity the folder's UIDVALIDITY when the id was handed out; -1 when the id does not say
      */

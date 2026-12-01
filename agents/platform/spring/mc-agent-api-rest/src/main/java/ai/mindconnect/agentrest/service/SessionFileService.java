@@ -37,15 +37,10 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Attaches a stored file to a chat session — the one code path shared by the
- * external REST endpoint and the chat UI: ensure the {@code chat-uploads}
- * template, open the session's SESSION-scoped store, put a copy of the
- * content from the {@link FileStore} (backend-agnostic) into the session's
- * own directory — where the file tools read it — run the template's
- * ingestion workflow in the session's scope, and activate
- * {@code vector_search}, {@code file_read} and {@code file_list} for the
- * session — persisted on the session, so the agent keeps the tools across
- * restarts. Without a users' home the copy goes under the tools base dir.
+ * Attaches stored files to a chat session, for the REST API and the chat UI
+ * alike: a copy from the {@link FileStore} into the session's own directory,
+ * where the file tools read it, ingestion into the session's store, and the
+ * tools to reach both activated on the session, so they survive restarts.
  *
  * <p>Vector stores and the workflow engine are optional in a host
  * application; attach reports a failed {@link AttachResult} (and the other
@@ -157,19 +152,15 @@ public class SessionFileService {
                 || directories.additional().stream().anyMatch(dir::startsWith);
     }
 
-    /**
-     * The files attached to the session, in attach order — the session's own
-     * record, images included. {@link #listAttachments} adds the searchable
-     * chunks each ingested file produced.
-     */
+    /** In attach order, images included. */
     public List<SessionAttachment> attachments(SessionId sessionId) {
         return sessions().find(sessionId).map(ManagedSession::attachments).orElse(List.of());
     }
 
     /**
      * The session's indexed files: the attached file's id → its searchable
-     * chunks. Files attached before 0.9 were indexed as documents named by
-     * their path; they are matched to the attached file by name. Empty when
+     * chunks. Older attachments were indexed as documents named by their
+     * path; they are matched to the attached file by name. Empty when
      * nothing is indexed.
      */
     public Map<String, Long> listAttachments(SessionId sessionId) {
@@ -195,7 +186,7 @@ public class SessionFileService {
         return Map.of();
     }
 
-    /** The attached file an entry of the session's store stands for: by id, or — from before 0.9 — by name. */
+    /** The attached file an entry of the session's store stands for: by id, or for an older entry by name. */
     private static java.util.Optional<SessionAttachment> attachedFileOf(EntityRef ref, List<SessionAttachment> attached) {
         return attached.stream()
                 .filter(f -> ref.type().equals(EntityType.FILE)
@@ -205,12 +196,8 @@ public class SessionFileService {
     }
 
     /**
-     * Detaches a file from the chat, named by its file id or its file name. It
-     * leaves the session's vector store — the chunks of a stored file stay in
-     * the index for the other chats and stores that list it — and the copy in
-     * the session's directory goes with it; an image, never indexed, loses that
-     * copy and its entry on the session. The original in the file store is
-     * untouched.
+     * The chunks of a stored file stay in the index for the other chats and
+     * stores that list it; the original in the file store is untouched.
      */
     public void deleteAttachment(SessionId sessionId, String fileIdOrName) {
         List<SessionAttachment> attached = attachments(sessionId);
@@ -225,9 +212,9 @@ public class SessionFileService {
                         || attachedFileOf(ref, attached).map(f -> f.name().equals(fileName)).orElse(false);
                 if (!match) continue;
                 store.remove(ref);
-                // A copy spooled under the tools base dir before 0.9 carries its
+                // An older copy spooled under the tools base dir carries its
                 // directory in the id; a bare name is a copy in the session's
-                // directory, removed below — never a file of that name in the base dir.
+                // directory, removed below, never a file of that name in the base dir.
                 Path spooled = spoolBase.resolve(ref.id()).normalize();
                 if (ref.id().startsWith("vector-store-uploads/") && spooled.startsWith(spoolBase)) {
                     try {
@@ -262,11 +249,8 @@ public class SessionFileService {
     }
 
     /**
-     * The copy on disk is only reachable if the agent has the tools to reach
-     * it. An agent that finds its tools by searching would have to search
-     * first, while {@code vector_search} sits right in front of it from the
-     * ingest — so an upload activates the two file tools with it, and the
-     * prompt's "open it by that path" is advice the agent can follow.
+     * The copy on disk is only reachable with the file tools, so the prompt's
+     * "open it by that path" is advice the agent can follow.
      */
     private void activateFileTools(SessionId sessionId) {
         ToolActivation toolActivation = activationsProvider.getIfAvailable();
@@ -298,12 +282,8 @@ public class SessionFileService {
         }
         var session = sessionOpt.get();
         if (attached.isImage()) {
-            // An image is not text to index: it goes to the model with the
-            // next message as an image part — or as that part's placeholder
-            // when the model does not read images. It is still a file the
-            // user put in this chat, so it is copied into the session's
-            // uploads directory like any other: the file tools list it, and
-            // an agent that writes code can point at it by path. A failed
+            // Not indexed: it goes to the model with the next message. It is
+            // still copied, so the file tools can reach it by path; a failed
             // copy costs the path, not the attachment.
             java.util.Optional<Path> copy = java.util.Optional.empty();
             try {
@@ -347,8 +327,6 @@ public class SessionFileService {
         boolean copiedBefore = uploadsDir(session).map(dir -> Files.exists(dir.resolve(stored.name()))).orElse(false);
         java.util.Optional<Path> copy = java.util.Optional.empty();
         try {
-            // A copy in the session's own directory: the file tools read it
-            // there, and the ingestion workflow below runs against it.
             copy = copyIntoUploads(session, stored);
             if (copy.isPresent()) {
                 attached = attached.withPath(copy.get().toString());
@@ -356,8 +334,6 @@ public class SessionFileService {
             if (store.indexed(ref)) {
                 store.add(ref);
             } else if (instance.ingestionWorkflow() == null || instance.ingestionWorkflow().isBlank()) {
-                // No workflow on the template: the built-in default ingestion —
-                // OpenAI-style 800/400-token chunking straight from the stream.
                 String text;
                 try (InputStream content = fileStore.content(stored.id())) {
                     text = new String(content.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -377,11 +353,9 @@ public class SessionFileService {
                         pluginRegistry.get(JsonMapperFactory.class)))
                         .withEnvironment(environment.shared()::asMap);
                 WorkflowResult result;
-                // The workflow's tool steps run on behalf of this chat's user and
-                // session — the calls its upload store accepts — and resolve their
-                // paths in the session's own directory, the file as uploads/<name>. That
-                // is the same file here and in a workspace on an environment server,
-                // where the tools read the uploads copied to /workspace/uploads.
+                // The tool steps run on behalf of this chat's user and session, the
+                // calls its upload store accepts, with paths relative to the session's
+                // directory, so uploads/<name> also holds on an environment server.
                 if (copy.isPresent()) {
                     Path sessionDir = copy.get().getParent().getParent();
                     String file = sessionDir.relativize(copy.get()).toString().replace('\\', '/');
@@ -408,18 +382,14 @@ public class SessionFileService {
                             stored.name() + ": ingestion failed — " + result.failureMessage());
                 }
             }
-            // The agent gets vector_search in this session from the next round
-            // on (persisted on the session), defaulting to exactly this store.
             ToolActivation toolActivation = activationsProvider.getIfAvailable();
             if (toolActivation != null) {
                 toolActivation.activate(sessionId, List.of("vector_search"));
             }
             if (copy.isPresent()) activateFileTools(sessionId);
             if (attached.isPdf()) activateViewer(sessionId);
-            // Announce the file in the system prompt (rendered fresh each
-            // round) so the model reaches for it at all — and give the session
-            // its own directory (the uploads' parent) as an additional one, so
-            // the path the prompt names is a path the file tools may open.
+            // The prompt announces the file, so the session's directory becomes an
+            // additional one: the path the prompt names must be one the tools may open.
             record(sessionId, attached, copy);
             return new AttachResult(stored, storeName, true,
                     stored.name() + " attached — the agent can now search it.");

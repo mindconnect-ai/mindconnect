@@ -41,7 +41,6 @@ public class RemoteProcessKillTool implements Tool {
         Object raw = arguments.get("pid");
         String script;
         if (raw == null || raw.toString().isBlank()) {
-            // Kept for agents and models that still call it this way; process_list is the tool for it.
             return RemoteProcessListTool.listing(runner);
         } else {
             long pid;

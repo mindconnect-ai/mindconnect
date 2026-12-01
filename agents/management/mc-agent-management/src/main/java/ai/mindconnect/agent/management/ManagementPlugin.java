@@ -21,11 +21,9 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * The agents and sessions of an installation, kept in the repositories the
- * runtime is given: the management API over them, the runtime's session
- * store on the same sessions, the stored agents as the agents another
- * agent finds by name, and what a user is told about their sessions. The
- * agents are kept where a store plugin says, in memory where none does.
+ * The agents and sessions of an installation: the management API over the
+ * repositories the runtime is given. The agents are kept where a store plugin
+ * says, in memory where none does.
  */
 public final class ManagementPlugin implements Plugin {
 

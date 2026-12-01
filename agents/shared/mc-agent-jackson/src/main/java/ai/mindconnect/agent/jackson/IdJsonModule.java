@@ -29,9 +29,8 @@ import com.fasterxml.jackson.databind.ser.std.StdSerializer;
  * module a mapper writes a one-field record as {@code {"value": "…"}}.
  *
  * <p>Read back from a string, as Jackson reads a {@code String}. An
- * {@link AgentId} is also read from {@code {"value": "…"}}, which the stores of
- * the first builds on the new runtime wrote for it; the other ids never were,
- * and stay refused in that form. A value an id refuses fails as Jackson fails a
+ * {@link AgentId} is also read from {@code {"value": "…"}}, a form older stores
+ * hold; the other ids stay refused in that form. A value an id refuses fails as Jackson fails a
  * creator that throws.
  */
 public class IdJsonModule extends SimpleModule {

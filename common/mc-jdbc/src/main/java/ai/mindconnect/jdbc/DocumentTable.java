@@ -82,8 +82,6 @@ public final class DocumentTable<T> {
         return new Builder<>(type);
     }
 
-    // ── schema ──────────────────────────────────────────────────────────────
-
     /** The DDL {@link #createSchema()} runs, for reading or for a migration script. */
     public String ddl() {
         StringBuilder out = new StringBuilder();
@@ -124,8 +122,6 @@ public final class DocumentTable<T> {
     public void createSchema() {
         sql.execute(ddl());
     }
-
-    // ── reading ─────────────────────────────────────────────────────────────
 
     public Optional<T> findById(Object idValue) {
         requireNoPartition("findById");
@@ -186,8 +182,6 @@ public final class DocumentTable<T> {
         names.add("updated_at");
         return String.join(", ", names);
     }
-
-    // ── writing ─────────────────────────────────────────────────────────────
 
     /** Insert or, if a row with this id exists, replace its columns and document. */
     public T save(T entity) {
@@ -328,8 +322,6 @@ public final class DocumentTable<T> {
         return sql.update("DELETE FROM " + table);
     }
 
-    // ── SQL ─────────────────────────────────────────────────────────────────
-
     public String table() {
         return table;
     }
@@ -393,8 +385,6 @@ public final class DocumentTable<T> {
     public String insertSql() {
         return insert;
     }
-
-    // ── builder ─────────────────────────────────────────────────────────────
 
     public static final class Builder<T> {
 

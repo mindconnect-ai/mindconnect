@@ -33,11 +33,8 @@ import java.util.Optional;
 /**
  * The skills screens. Ids in paths are their plain values.
  *
- * <p>The list shows every stored skill — a switched-off one too, since this
- * is where it is switched back on — and the {@code SKILL.md} files in the
- * signed-in user's own skills directory. A
- * project's skills belong to a session's working directory and show up in
- * the chat that works there, not on this screen.
+ * <p>A project's skills belong to a session's working directory and show up
+ * in the chat that works there, not on this screen.
  *
  * <p>Only stored skills are writable here. A file is edited where it lies,
  * and this UI has no business writing into somebody's repository or home
@@ -50,11 +47,7 @@ public class SkillUiController {
     private final ObjectProvider<SkillRepository> repositoryProvider;
     private final UserSkillDirectory userSkillDirectory;
 
-    /**
-     * The store is optional, as the MCP gateway is on the tools screen: a
-     * host that wires none still gets the screen, reading whatever files
-     * there are and saying plainly that it cannot store one.
-     */
+    /** A host that wires no store still gets the screen, reading whatever files there are. */
     public SkillUiController(ObjectProvider<SkillRepository> repository, UserSkillDirectory userSkillDirectory) {
         this.repositoryProvider = repository;
         this.userSkillDirectory = userSkillDirectory;
@@ -66,7 +59,6 @@ public class SkillUiController {
         return stored == null ? SkillRepository.empty() : stored;
     }
 
-    /** Whether this installation can store a skill at all. */
     private boolean canStore() {
         return repositoryProvider.getIfAvailable() != null;
     }
@@ -76,7 +68,6 @@ public class SkillUiController {
         return new SkillListPage(visible(user)).render();
     }
 
-    /** The search field posts its form here; the response is the filtered list. */
     @PostMapping("/search")
     public UiPage search(@RequestBody Map<String, Object> raw,
                          @AuthenticationPrincipal OidcUser user) {
@@ -104,10 +95,7 @@ public class SkillUiController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * The skill as a {@code SKILL.md} — the form it moves in: put it under a
-     * project's {@code .mindconnect/skills/} and it travels with the code.
-     */
+    /** Put under a project's {@code .mindconnect/skills/}, a {@code SKILL.md} travels with the code. */
     @GetMapping(value = "/{id}/markdown", produces = "text/markdown")
     public ResponseEntity<String> markdown(@PathVariable("id") String idValue,
                                            @AuthenticationPrincipal OidcUser user) {
@@ -137,10 +125,7 @@ public class SkillUiController {
         return detail(saved.id().value(), user);
     }
 
-    /**
-     * Saves the edit form against the version it was opened with; when the
-     * skill was saved since, the form stays on screen with a toast instead.
-     */
+    /** When the skill was saved since the form was opened, the form stays with a toast. */
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable("id") String idValue,
                                     @RequestBody Map<String, Object> raw,
@@ -185,11 +170,7 @@ public class SkillUiController {
                         .findFirst());
     }
 
-    /**
-     * What this user can see: every stored skill — switched off or hidden
-     * behind a file of the same name included, since this is where it is
-     * switched back on or deleted — then their own files.
-     */
+    /** Switched-off and file-shadowed stored skills included: this is where they are switched back on or deleted. */
     private List<Skill> visible(OidcUser user) {
         List<Skill> skills = new java.util.ArrayList<>(repository().findAll());
         UserId owner = userIdOf(user);
@@ -220,7 +201,6 @@ public class SkillUiController {
                 .toList();
     }
 
-    /** Case-insensitive contains on name and description. */
     private static List<Skill> filter(List<Skill> all, String q) {
         if (q == null || q.isBlank()) return all;
         String needle = q.toLowerCase();

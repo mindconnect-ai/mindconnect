@@ -79,8 +79,7 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
                 .map(message -> message.type().name().toLowerCase(Locale.ROOT) + ": " + message.text())
                 .collect(Collectors.joining("\n\n", "The conversation starts like this:\n\n", ""));
         LlmPrompt prompt = new LlmPrompt(
-                // Without a background model, the model the turn ran on: the agent's settings over the
-                // resolvers' layers, where the runtime's default config is the weakest.
+                // Without a background model, the model the turn ran on.
                 background.get().map(BackgroundModel::settings).orElseGet(() -> ModelSettingsResolver.effective(
                         session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings(), session,
                         registry.all(ModelSettingsResolver.class))),

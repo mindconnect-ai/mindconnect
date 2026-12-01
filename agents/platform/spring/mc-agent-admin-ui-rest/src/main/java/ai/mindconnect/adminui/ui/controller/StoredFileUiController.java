@@ -65,10 +65,8 @@ public class StoredFileUiController {
     }
 
     /**
-     * The files tab's Download button. The Files API takes bearer tokens only,
-     * so the browser downloads here, with its session — and gets what the Files
-     * API would give the signed-in user: their own files and those stored
-     * before creators were recorded; anything else is 404.
+     * The Files API takes bearer tokens only, so the browser downloads here, with
+     * its session, and gets what the Files API would give the signed-in user.
      */
     @GetMapping("/{id}/content")
     public ResponseEntity<InputStreamResource> downloadStoredFile(@PathVariable String id) throws IOException {

@@ -20,11 +20,9 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 
 /**
  * Deletes the session trees of the current namespace that nobody has used for longer than the
- * retention: a session at the top whose own last activity and that of every session under it — a
- * sub-agent's, a fork taken as a child — lies further back. The activity is what the stores keep
- * already: when a session was opened and when its last message was stored. A tree that still works,
- * or waits for an answer, is kept however old it is. Deleting goes the one way every deletion goes,
- * so whatever is kept per session goes with it; a session under another is never deleted alone.
+ * retention: a session at the top whose own last activity and that of every session under it lies
+ * further back. A tree that still works, or waits for an answer, is kept however old it is; a session
+ * under another is never deleted alone.
  */
 public final class SessionRetentionSweep {
 

@@ -36,8 +36,7 @@ import java.util.stream.Stream;
  *
  * <p><b>Reading</b> takes no lock and never sees a half-written file. A missing
  * document is {@code Optional.empty()}; an unreadable one throws — it never
- * passes for "no document", which is how a store once rewrote a list it had
- * failed to read as empty.
+ * passes for "no document".
  *
  * <p><b>Writing</b> holds the file's {@link PathLocks write lock} for the length
  * of one small write, so writers of the same document take turns and writers
@@ -76,8 +75,6 @@ public class Documents<K, V> {
         return repo.get().resolve(path.apply(key));
     }
 
-    // ── reading ─────────────────────────────────────────────────────────────
-
     public Optional<V> find(K key) {
         return read(pathOf(key));
     }
@@ -115,8 +112,6 @@ public class Documents<K, V> {
         }
         return found;
     }
-
-    // ── writing ─────────────────────────────────────────────────────────────
 
     /**
      * Stores a new document.
@@ -219,8 +214,6 @@ public class Documents<K, V> {
         return locked(file, () -> Files.deleteIfExists(file));
     }
 
-    // ── files ───────────────────────────────────────────────────────────────
-
     private Optional<V> read(Path file) {
         V value;
         try (InputStream in = Files.newInputStream(file)) {
@@ -257,8 +250,6 @@ public class Documents<K, V> {
             throw new FileRepoException("Cannot list " + dir, e);
         }
     }
-
-    // ── builder ─────────────────────────────────────────────────────────────
 
     public static class Builder<K, V> {
 

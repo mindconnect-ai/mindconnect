@@ -11,21 +11,9 @@ import javax.script.ScriptEngineManager;
 import java.util.Locale;
 
 /**
- * A {@link WorkflowContextFactory} with all members pre-initialised to
- * sensible defaults.
- *
- * <ul>
- *   <li>{@link StringVariableReplacer} — pre-loaded with {@code MapPathAccessor},
- *       {@code BeanPathAccessor} and {@code RecordPathAccessor}</li>
- *   <li>{@link StepInstanceFactory} — all built-in step types registered</li>
- * </ul>
- *
- * All other fields ({@code expressionResolver}, {@code scriptExecutor},
- * {@code jsonMapper}, {@code workflowDefinitionRegistry}, {@code baseDir})
- * start as {@code null} and must be set explicitly when needed.
- *
- * <p>Use this class as the starting point whenever creating a factory from
- * scratch — in tests, in application code, and in configurer chains:
+ * A {@link WorkflowContextFactory} with the built-in steps, the MiniScript engine
+ * and every JSR-223 engine on the classpath registered; {@code jsonMapper} and
+ * {@code workflowDefinitionRegistry} stay {@code null} until set.
  * <pre>{@code
  * WorkflowContextFactory factory = new DefaultWorkflowContextFactory();
  * new JavaScriptWorkflowConfigurer().configure(factory);
@@ -39,12 +27,10 @@ public class DefaultWorkflowContextFactory extends WorkflowContextFactory {
         setStepInstanceFactory(new StepInstanceFactory());
         setScriptExecutor(new ScriptExecutor());
 
-        // Always register the built-in MiniScript engine
         getScriptExecutor().register("mini", new MiniScriptEngineFactory());
 
-        // Auto-register all JSR-223 engines discovered on the classpath via SPI.
-        // Each engine is registered under its primary name so it appears in
-        // ScriptExecutor.getRegisteredLanguages() and therefore in the UI dropdown.
+        // Registered under the primary name so each engine appears in
+        // getRegisteredLanguages() and therefore in the UI dropdown.
         ScriptEngineManager mgr = new ScriptEngineManager();
         for (ScriptEngineFactory factory : mgr.getEngineFactories()) {
             String primary = factory.getLanguageName().toLowerCase(Locale.ROOT);

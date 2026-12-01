@@ -10,27 +10,16 @@ import java.util.List;
 /**
  * The tools a user keeps in their own account, laid over what an agent lists.
  *
- * <p>The chain of who may say what about a tool ran Source → Installation →
- * Namespace → Agent and stopped there. This is the step below it: the person.
- * Two things they can do, and one record does both — a binding for a tool the
- * agent does not list <em>adds</em> it, a binding for one it does
- * <em>overrides</em> it.
+ * <p>The person's layer below the agent's list: a binding for a tool the agent
+ * does not list <em>adds</em> it, a binding for one it does <em>overrides</em> it.
  *
- * <h2>Where it applies, and where it deliberately does not</h2>
- * Only to the agent a user is chatting with. A sub-agent keeps the tools its
- * definition gives it: somebody curated that list for a narrow job, and a
- * research helper that silently gained the ability to send mail would be a
- * surprise nobody asked for.
+ * <p>Applies only to the agent a user is chatting with. A sub-agent keeps the
+ * tools its definition gives it: somebody curated that list for a narrow job.
+ * The user's connections do follow it, because {@link ToolCallScope#userId()}
+ * is the same all the way down the chain.
  *
- * <p>The <em>connections</em> are a different matter and follow the user
- * everywhere: a sub-agent whose own definition has a mail tool runs it on that
- * user's mailbox, because {@link ToolCallScope#userId()} is the same all the
- * way down the chain.
- *
- * <h2>What a user may not do</h2>
- * Switch on what the installation switched off — that is not enforced here but
- * below, by the registry: a disabled tool does not resolve, whoever asks for
- * it. And loosen an approval: {@code needsApproval} may be tightened by any
+ * <p>A user cannot switch on what the installation switched off (a disabled
+ * tool does not resolve), and {@code needsApproval} may be tightened by any
  * layer and relaxed by none.
  */
 public interface UserToolSource {
@@ -48,7 +37,7 @@ public interface UserToolSource {
      */
     List<ToolBinding> apply(UserId userId, AgentId agentId, List<ToolBinding> agentRefs);
 
-    /** Nobody keeps tools of their own — the behaviour before this layer existed. */
+    /** Nobody keeps tools of their own. */
     static UserToolSource none() {
         return (userId, agentId, agentRefs) -> agentRefs;
     }

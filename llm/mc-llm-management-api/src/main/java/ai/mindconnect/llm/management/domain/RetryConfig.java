@@ -3,9 +3,7 @@ package ai.mindconnect.llm.management.domain;
 
 /**
  * Per-config retry policy for transient provider errors (HTTP 429 rate-limit /
- * 529 overloaded), followed by {@code RetryingLlmChatModel}.
- * Attached to an {@link LlmConfig} so different models and providers can be
- * tuned independently; a config without one is not retried at all.
+ * 529 overloaded), followed by the chat gateway; a config without one is not retried at all.
  *
  * <p>Backoff is exponential: attempt <i>n</i> waits
  * {@code min(maxBackoffMillis, baseBackoffMillis * 2^(n-1))}, unless the
@@ -34,11 +32,7 @@ public record RetryConfig(
         if (maxBackoffMillis < baseBackoffMillis) maxBackoffMillis = baseBackoffMillis;
     }
 
-    /**
-     * The entry point of the stored form. Every field is optional so older
-     * persisted configs (and configs that omit {@code retry} entirely) read
-     * back with sensible defaults rather than failing.
-     */
+    /** The stored form's entry point: every field is optional and takes its default when missing. */
     public static RetryConfig fromJson(Boolean enabled, Integer maxAttempts, Long baseBackoffMillis,
                                        Long maxBackoffMillis) {
         return new RetryConfig(

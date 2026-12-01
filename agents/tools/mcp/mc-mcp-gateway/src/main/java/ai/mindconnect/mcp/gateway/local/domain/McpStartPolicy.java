@@ -3,13 +3,10 @@ package ai.mindconnect.mcp.gateway.local.domain;
 /**
  * Which kinds of MCP server this installation starts on its own machine.
  *
- * <p>A {@code process} target runs a command with the rights of this server;
- * a {@code docker} target runs a container through its container runtime,
- * which — with a flag like {@code --privileged} or a mount of {@code /} — is
- * the same thing. Registering asks for a login, not an admin role, so whoever
- * can sign in could run anything. Whether these targets start is therefore a
- * decision of the installation, not of a registration. An {@code http}
- * target starts nothing here and needs no permission.
+ * <p>A {@code process} or {@code docker} target can run anything with the
+ * rights of this server, and registering asks only for a login, so whether
+ * they start is the installation's decision. An {@code http} target needs no
+ * permission.
  *
  * @param allowProcess whether {@code process} targets start
  * @param allowDocker  whether {@code docker} targets start

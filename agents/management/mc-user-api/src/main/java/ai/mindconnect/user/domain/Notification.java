@@ -21,17 +21,12 @@ import java.util.Objects;
  * whoever raised it {@code resolve}s the key and the entry disappears without
  * the user having to tidy up after it.
  *
- * @param id           the entry's own id
- * @param userId       whose notification it is
  * @param key          the condition it stands for, stable across raisings
  *                     ({@code setup.variable.MC_EMAIL_HOST}); null for a
  *                     one-off that should pile up rather than collapse
- * @param level        how much attention it asks for
- * @param title        one line, the whole point of it
  * @param body         the detail; null when the title is the whole story
  * @param actionLabel  what the button says — "Set it up"; null for nothing to click
  * @param actionHref   where the button leads; null with no label
- * @param createdAt    when it was raised
  * @param readAt       when the user last saw it in the panel; null while unread
  * @param dismissedAt  when the user put it away. A dismissed entry is kept, not
  *                     deleted: it is how the service knows not to raise the same

@@ -44,7 +44,6 @@ public class DocumentReader {
     private static final Logger log = LoggerFactory.getLogger(DocumentReader.class);
     /** Pseudo-page size when synthesising pages for non-paged formats (Word, text). */
     private static final int CHARS_PER_SYNTHETIC_PAGE = 12_000;
-    /** Hard cap on cache entries; drops oldest first. */
     private static final int MAX_CACHE_ENTRIES = 16;
 
     private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
@@ -88,8 +87,6 @@ public class DocumentReader {
             return parseText(rel, file);
         }
     }
-
-    // ── PDF ──────────────────────────────────────────────────────────────────
 
     private DocumentModel parsePdf(String rel, Path file) throws IOException {
         long start = System.currentTimeMillis();
@@ -151,14 +148,12 @@ public class DocumentReader {
         return sb.toString().strip();
     }
 
-    /** Extract bookmarks. Returns empty list if the PDF has none. */
     private List<DocumentModel.OutlineEntry> pdfOutline(PDDocument pdf, int totalPages) {
         List<DocumentModel.OutlineEntry> out = new ArrayList<>();
         var doc = pdf.getDocumentCatalog().getDocumentOutline();
         if (doc == null) return out;
-        // First pass: collect (level, title, startPage) by walking the outline tree.
         collectOutline(doc, 1, pdf, out);
-        // Second pass: derive endPage for each entry from the next entry at same-or-lower level.
+        // An entry ends before the next one at the same or a shallower level.
         for (int i = 0; i < out.size(); i++) {
             DocumentModel.OutlineEntry e = out.get(i);
             int end = totalPages;
@@ -195,24 +190,15 @@ public class DocumentReader {
         }
     }
 
-    // ── DOCX ─────────────────────────────────────────────────────────────────
-
     /**
-     * Word has no real "pages" in the source XML — the page count depends on
-     * rendering. We synthesise pseudo-pages from heading-bound chunks of
-     * roughly {@link #CHARS_PER_SYNTHETIC_PAGE} characters each.
-     * <p>
-     * We iterate {@link XWPFDocument#getBodyElements()} rather than
-     * {@code getParagraphs()} so that text inside tables is captured too —
-     * many CVs and contracts use tables for layout, and the simpler API would
-     * miss the bulk of their content.
+     * Word has no pages: pseudo-pages of about {@link #CHARS_PER_SYNTHETIC_PAGE}
+     * characters, counted over the body elements so that table text, which many
+     * CVs and contracts use for layout, counts too.
      */
     private DocumentModel parseDocx(String rel, Path file) throws IOException {
         long start = System.currentTimeMillis();
         try (InputStream in = Files.newInputStream(file);
              XWPFDocument doc = new XWPFDocument(in)) {
-            // Collect (text, headingLevel) pairs in document order — paragraphs
-            // and tables interleaved.
             List<Block> blocks = new ArrayList<>();
             collectDocxBlocks(doc.getBodyElements(), blocks);
             // Documents without a single style-based heading fall back to the
@@ -220,8 +206,6 @@ public class DocumentReader {
             if (blocks.stream().noneMatch(b -> b.headingLevel() > 0)) {
                 blocks = applyHeadingHeuristic(blocks, defaultFontSizePt(doc));
             }
-            // Build pseudo-pages by grouping blocks until we hit the size threshold.
-            // Track (block-index → page) so we can compute outline page numbers.
             List<DocumentModel.Page> pages = new ArrayList<>();
             int[] blockToPage = new int[blocks.size()];
             StringBuilder current = new StringBuilder();
@@ -241,7 +225,6 @@ public class DocumentReader {
             if (current.length() > 0) {
                 pages.add(new DocumentModel.Page(pageNum, current.toString()));
             }
-            // Outline = headings.
             List<DocumentModel.OutlineEntry> outline = new ArrayList<>();
             for (int i = 0; i < blocks.size(); i++) {
                 Block b = blocks.get(i);
@@ -250,7 +233,6 @@ public class DocumentReader {
                             b.headingLevel(), b.text().trim(), blockToPage[i], blockToPage[i]));
                 }
             }
-            // Derive endPage for each outline entry from the next same-or-shallower one.
             int total = pages.size();
             for (int i = 0; i < outline.size(); i++) {
                 DocumentModel.OutlineEntry e = outline.get(i);
@@ -308,11 +290,7 @@ public class DocumentReader {
         return sections;
     }
 
-    /**
-     * Walks the document body elements in order. Plain paragraphs become a single
-     * Block; tables are flattened by joining cell text row-by-row, then emitted
-     * as a single block (with heading level 0). Recurses into nested tables.
-     */
+    /** A table becomes one block, its cell text joined row by row, nested tables included. */
     private static void collectDocxBlocks(List<IBodyElement> elements, List<Block> out) {
         for (IBodyElement el : elements) {
             if (el instanceof XWPFParagraph p) {
@@ -327,14 +305,13 @@ public class DocumentReader {
                 for (XWPFTableRow row : t.getRows()) {
                     StringBuilder line = new StringBuilder();
                     for (XWPFTableCell cell : row.getTableCells()) {
-                        // Recurse — cells can contain paragraphs and nested tables.
                         List<Block> cellBlocks = new ArrayList<>();
                         collectDocxBlocks(cell.getBodyElements(), cellBlocks);
                         for (int i = 0; i < cellBlocks.size(); i++) {
                             if (i > 0) line.append(' ');
                             line.append(cellBlocks.get(i).text());
                         }
-                        line.append('\t');  // tab-separate cells
+                        line.append('\t');
                     }
                     if (line.length() > 0) {
                         tableText.append(line.toString().stripTrailing()).append('\n');
@@ -561,11 +538,8 @@ public class DocumentReader {
                 && text.length() <= 150;
     }
 
-    // ── plain text ───────────────────────────────────────────────────────────
-
     private DocumentModel parseText(String rel, Path file) throws IOException {
         String content = Files.readString(file);
-        // Synthesise pseudo-pages by splitting on chunk size.
         List<DocumentModel.Page> pages = new ArrayList<>();
         int n = content.length();
         int pageNum = 1;
@@ -608,11 +582,8 @@ public class DocumentReader {
         return sections;
     }
 
-    // ── cache eviction ───────────────────────────────────────────────────────
-
     private void evictIfFull() {
         if (cache.size() <= MAX_CACHE_ENTRIES) return;
-        // Remove least-recently-accessed entry.
         cache.entrySet().stream()
                 .min((a, b) -> Long.compare(a.getValue().lastAccess, b.getValue().lastAccess))
                 .ifPresent(e -> cache.remove(e.getKey()));

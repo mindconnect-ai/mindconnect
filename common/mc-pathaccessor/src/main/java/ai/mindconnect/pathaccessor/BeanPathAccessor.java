@@ -45,10 +45,6 @@ public class BeanPathAccessor implements PathAccessor {
         return current;
     }
 
-    // -----------------------------------------------------------------------
-    // Getter resolution
-    // -----------------------------------------------------------------------
-
     private Object readProperty(Object target, String name) {
         Class<?> cls = target.getClass();
 

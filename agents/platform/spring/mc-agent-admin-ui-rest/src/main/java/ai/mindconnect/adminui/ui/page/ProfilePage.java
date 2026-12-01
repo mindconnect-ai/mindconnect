@@ -32,19 +32,12 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The signed-in user's own page at {@code /admin/profile}, reached from the
- * avatar in the header: who they are signed in as, and the personal API
- * tokens they issued — the way a program calls the REST API as them — and
- * the namespaces they may work in. When the user administers one of them,
- * the rows offer an invite action.
+ * The signed-in user's own page at {@code /admin/profile}: account, API
+ * tokens, namespaces, variables and tool setup.
  *
- * <p>A token's secret never appears here. It is shown once, in the dialog
- * that follows its creation ({@link #secretView}); the list knows only the
- * start of it, enough to tell two tokens apart.
- *
- * <p>On an installation without authentication the API answers everyone as
- * the dev user, token or not. The page says so, because a token that seems to
- * work there proves nothing about the installation it is meant for.
+ * <p>A token's secret is shown once, in {@link #secretView}; the list knows
+ * only its start. Without authentication the page says so, because a token
+ * that seems to work there proves nothing about the installation it is meant for.
  */
 public class ProfilePage extends AdminPage {
 
@@ -58,7 +51,7 @@ public class ProfilePage extends AdminPage {
     static final String ENVIRONMENT_FORM_ID = "profile-environment-form";
     /** The table of what the installed tools ask for — replaced beside the user's own after every change. */
     public static final String TOOL_VARIABLES_ID = "profile-tool-variables";
-    /** The namespace variables tab's content — replaced when a namespace the user created comes or goes. */
+    /** The namespace variables tab's content — replaced when a namespace the user administers comes or goes. */
     public static final String NAMESPACE_ENVIRONMENT_ID = "profile-namespace-variables";
     /** The time zone form — replaced in place after it is saved. */
     public static final String TIME_ZONE_FORM_ID = "profile-time-zone";
@@ -83,23 +76,17 @@ public class ProfilePage extends AdminPage {
     private final boolean authEnabled;
     private final List<NamespaceDefinition> namespaces;
     private final Namespace defaultNamespace;
-    /** Whether the default namespace still takes every signed-in user; see {@code NamespacesPage}. */
     private final boolean defaultOpen;
     private final Namespace active;
-    /** What the installed tools declare they need from this user; empty on a host that has no tools. */
     private final List<ToolVariableRow> toolVariables;
-    /** What the installed tools ask this user to connect, with what they have attached. */
     private final List<ConnectionsComponent.Card> connections;
-    /** False on a host that keeps no connections at all — then the tab says so. */
     private final boolean connectionStore;
-    /** What this user keeps in their own tool account, and what they could add. */
     private final List<UserToolsComponent.Row> userTools;
     private final Map<String, java.util.Set<String>> toolCatalogue;
-    /** False on a host that keeps no per-user tools — then the tab says so. */
     private final boolean userToolStore;
-    /** The zone the user's agents work in — theirs, or the installation's; null leaves the form out. */
+    /** Null leaves the time zone form out. */
     private ZoneId timeZone;
-    /** The "Memory" tab, when the runtime keeps a memory. */
+    /** Null leaves the tab out. */
     private UiNode memoryTab;
 
     /**
@@ -118,9 +105,8 @@ public class ProfilePage extends AdminPage {
     /**
      * Where the user may work.
      *
-     * @param all              the namespaces the user may work in, the default one first
-     * @param defaultOpen      whether the default namespace still takes every signed-in user
-     * @param active           the namespace the user is in right now
+     * @param all         the default namespace first
+     * @param defaultOpen whether the default namespace still takes every signed-in user
      */
     public record NamespaceChoice(List<NamespaceDefinition> all, Namespace defaultNamespace, boolean defaultOpen,
                                   Namespace active) { }
@@ -129,11 +115,8 @@ public class ProfilePage extends AdminPage {
      * What the installed tools ask of this user and what the user keeps for them. Empty lists
      * and {@code false} on a host that has no tools, keeps no connections or no per-user tools.
      *
-     * @param variables       what the tools declare they need from this user
-     * @param connections     what they ask this user to connect, with what is attached
-     * @param connectionStore whether the host keeps connections at all
-     * @param userTools       what this user keeps in their own tool account, and what they could add
-     * @param userToolStore   whether the host keeps per-user tools at all
+     * @param connectionStore false on a host that keeps no connections; the tab says so
+     * @param userToolStore   false on a host that keeps no per-user tools; the tab says so
      */
     public record ToolSetup(List<ToolVariableRow> variables, List<ConnectionsComponent.Card> connections,
                             boolean connectionStore, List<UserToolsComponent.Row> userTools,
@@ -159,7 +142,7 @@ public class ProfilePage extends AdminPage {
         this.userToolStore = toolSetup.userToolStore();
     }
 
-    /** The "Memory" tab's content — what agents remember about the user; {@code null} leaves the tab out. */
+    /** What agents remember about the user; {@code null} leaves the tab out. */
     public ProfilePage memoryTab(UiNode memory) {
         this.memoryTab = memory;
         return this;
@@ -193,10 +176,8 @@ public class ProfilePage extends AdminPage {
         if (timeZone != null) {
             account.child(timeZoneForm(user == null ? null : user.timeZone(), timeZone, null));
         }
-        // One tab per concern: the page had grown into a scroll through five
-        // unrelated blocks. The tab ids differ from the ids of the tables inside
-        // them, because a tab id becomes its panel's DOM id and the tables are
-        // replaced in place by id.
+        // Tab ids differ from the table ids inside: a tab id becomes its panel's
+        // DOM id, and tables are replaced in place by id.
         UiSection page = UiSection.of("profile", null)
                 .section("profile-tab-account", "Account", account)
                 .section("profile-tab-namespaces", "Namespaces",
@@ -219,11 +200,9 @@ public class ProfilePage extends AdminPage {
     }
 
     /**
-     * The variables of every namespace the user shapes, one table each — the ones
-     * they set for everyone working there. Only a namespace's admins set them, so a
-     * namespace they are merely a user of is not listed, and the open default
-     * namespace has none of its own. The tables are the namespaces screen's, so adding or removing a
-     * variable here goes through the same endpoints and lands on the same ids.
+     * The variables of every namespace the user administers, one table each; the open
+     * default namespace has none of its own. The tables are the namespaces screen's, so
+     * changes go through the same endpoints and land on the same ids.
      */
     public static UiNode namespaceVariables(Actor me, List<NamespaceDefinition> namespaces, Namespace defaultNamespace) {
         UiStack stack = UiStack.of(NAMESPACE_ENVIRONMENT_ID).gap(16);
@@ -278,17 +257,9 @@ public class ProfilePage extends AdminPage {
     }
 
     /**
-     * The user's namespaces: where they may work, with a way to switch there and,
-     * on every row, leave and delete — the controller answers each with the deed
-     * where the user may and with the reason where not.
-     *
-     * <p><strong>Inviting is offered only to somebody who shapes one of them.</strong>
-     * A row action is on every row or on none, so a user of every namespace they
-     * are in gets no invite button at all rather than one that always answers
-     * "only an admin may".
-     *
-     * <p>The default namespace is listed like the others; while nobody has been
-     * named to shape it, it is the one everybody is in and nobody is invited to.
+     * The user's namespaces with switch, leave and delete on every row; the controller
+     * answers each with the deed or the reason. Invite is offered only to an admin of
+     * one of them: a row action is on every row or on none.
      */
     public static UiNode namespaces(Actor me, List<NamespaceDefinition> namespaces, Namespace defaultNamespace,
                                     boolean defaultOpen, Namespace active) {
@@ -335,9 +306,8 @@ public class ProfilePage extends AdminPage {
     }
 
     /**
-     * The user's own variables: what {@code ${VAR}} placeholders in LLM configs — an API key —
-     * resolve to for them, before the namespace's and the server's values. Names only; a
-     * value is a secret and is never shown again.
+     * What {@code ${VAR}} placeholders in LLM configs resolve to for this user, before the
+     * namespace's and the server's values. Names only: a value is never shown again.
      */
     public static UiNode environment(Map<String, String> environment) {
         return NamespacesPage.environmentTable(ENVIRONMENT_ID, "Your variables", environment.keySet(),
@@ -346,14 +316,11 @@ public class ProfilePage extends AdminPage {
     }
 
     /**
-     * One declared variable as this user stands to it: what the tools call it,
-     * and whether anybody has a value for it.
+     * One declared variable as this user stands to it.
      *
-     * @param variable     the declaration, as the tool source wrote it
-     * @param setByUser    true when the user has a variable of that name of their own
-     * @param fromElsewhere true when the namespace or the server answers it — then
-     *                      there is nothing for the user to do, and saying so is the
-     *                      difference between "not set" and "not yours to set"
+     * @param setByUser     true when the user has a variable of that name of their own
+     * @param fromElsewhere true when the namespace or the server answers it: "not yours
+     *                      to set" rather than "not set"
      */
     public record ToolVariableRow(ToolVariable variable, boolean setByUser, boolean fromElsewhere) {
 
@@ -363,16 +330,7 @@ public class ProfilePage extends AdminPage {
         }
     }
 
-    /**
-     * What the installed tools ask for. It is the answer to a question nobody
-     * can answer alone: a user cannot know that the mail tools look up
-     * {@code MC_EMAIL_HOST}, and a list of names with an empty column beside
-     * them is exactly that knowledge.
-     *
-     * <p>A variable with a sensible default is already in the table above by
-     * the time this is rendered — it was written on sign-in. What is left here
-     * is what nobody could have guessed: an address, an account, a password.
-     */
+    /** What the installed tools need from this user: knowledge nobody has alone. */
     public static UiNode toolVariables(List<ToolVariableRow> rows) {
         UiStack stack = UiStack.of(TOOL_VARIABLES_ID).gap(12);
         if (rows.isEmpty()) {
@@ -413,9 +371,8 @@ public class ProfilePage extends AdminPage {
     }
 
     /**
-     * The add-a-variable form with a declared variable already named, so the
-     * user only has to bring the value. The name stays editable: a form that
-     * cannot be corrected is worse than one that can be got wrong.
+     * The add-a-variable form with a declared variable already named. The name
+     * stays editable: a form that cannot be corrected is worse than one that can be got wrong.
      */
     public static UiForm environmentForm(ToolVariable variable, String error) {
         UiForm form = UiForm.of(ENVIRONMENT_FORM_ID, null)
@@ -451,10 +408,8 @@ public class ProfilePage extends AdminPage {
     }
 
     /**
-     * The zone the user lives in: what a time without an offset means to
-     * their agents' tools ("16:16" in a calendar entry) and what the system
-     * prompt states the time in. A select of the region ids this JVM knows;
-     * the current zone is among them even when it is none of those.
+     * The zone that gives a time without an offset its meaning for the user's
+     * agents. The current zone is offered even when it is no region id.
      *
      * @param chosen    what the user record holds — chosen here or taken from the browser; null when neither
      * @param effective the zone in force, the installation's when {@code chosen} is null
@@ -517,16 +472,10 @@ public class ProfilePage extends AdminPage {
         return form;
     }
 
-    /**
-     * The one view of a new token's secret: the value to copy, and a request
-     * that uses it against this installation — with the warning that the
-     * request proves nothing while authentication is off.
-     */
+    /** The one view of a new token's secret, with a request that uses it. */
     public static UiNode secretView(String secret, String baseUrl, boolean authEnabled) {
-        // An input rather than text, so the value can be selected and copied by
-        // hand; the Copy button beside it puts it on the clipboard in one click
-        // (the browser-side "mc-copy-field" handler — semantic-ui has no
-        // clipboard behaviour of its own).
+        // An input, so the value can be selected by hand; semantic-ui has no clipboard
+        // behaviour, so Copy uses the browser-side "mc-copy-field" handler.
         UiForm form = UiForm.of("api-token-secret", null)
                 .field(UiField.text("secret", "Your new token", secret).asEditable()
                         .trailing(UiAction.secondary("copy-secret", "Copy").icon("copy")

@@ -20,9 +20,7 @@ import java.util.Optional;
  * renew/release demand it back. Without one, a holder whose lease expired
  * while it was paused would happily release the lock a second holder now
  * owns — the classic way a distributed lock hands the same work to two nodes.
- * The token does not stop a zombie from writing to the protected resource; if
- * that matters, the resource itself has to reject stale writers, which needs
- * a fencing number this port could hand out later.
+ * The token does not stop a zombie from writing to the protected resource.
  *
  * <p>Acquiring never blocks: it either gets the lock now or does not. Waiting
  * is a policy for the caller — retry, {@code runAfter} a delay, or give up —

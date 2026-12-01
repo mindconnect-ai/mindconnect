@@ -18,8 +18,8 @@ import java.util.Objects;
  * bound by a filter. By the time a request reaches the dispatcher every filter
  * has run, so this is the first place where the question has a full answer.
  *
- * <p>Once per session, remembered on the session — the same way namespace
- * onboarding does it, because this application has no login event either. A
+ * <p>Once per session, remembered on the session, because this application
+ * has no login event. A
  * request without a session (an API token, a bearer JWT) runs the checks and
  * remembers nothing: there is nowhere to remember it, and a program calling
  * the API is not reading notifications anyway.

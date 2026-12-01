@@ -35,12 +35,8 @@ public class ResponsesApiConfiguration {
 
     /**
      * The backend, acting for the authenticated caller of each request
-     * ({@link CurrentUsers}): sessions, responses and files are the caller's
-     * own. With file support when the host has a file store and the chat's
-     * attach service: an {@code input_file} or {@code input_image} part lands
-     * in the store and on the session the way a chat upload does — a document
-     * is ingested for {@code vector_search}, an image or PDF goes to the model
-     * with the message.
+     * ({@link CurrentUsers}). With a file store and the chat's attach service,
+     * a file part lands on the session the way a chat upload does.
      */
     @Bean
     @ConditionalOnMissingBean

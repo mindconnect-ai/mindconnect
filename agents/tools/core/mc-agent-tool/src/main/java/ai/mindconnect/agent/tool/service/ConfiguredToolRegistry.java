@@ -21,13 +21,9 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  * deployment switches off ({@code mindconnect.tools.disabled}) does not exist
  * here. It leaves every catalog and never resolves.
  *
- * <p>It sits beneath the operator's {@link OverlayToolRegistry}, not above
- * it. What an installation does not offer, tool settings cannot switch back
- * on, and an agent definition that names it goes without — the way it goes
- * without a provider that is not on the classpath. That is the difference
- * between a decision taken in the admin UI and one taken where the server is
- * deployed: a shared server turns off {@code bash}, which nothing confines to
- * a chat's directory, and no admin can undo that from a browser.
+ * <p>It sits beneath the operator's {@link OverlayToolRegistry}, so tool
+ * settings cannot switch back on what the deployment switched off: a shared
+ * server turns off {@code bash}, and no admin can undo that from a browser.
  */
 public final class ConfiguredToolRegistry implements ToolRegistry {
 

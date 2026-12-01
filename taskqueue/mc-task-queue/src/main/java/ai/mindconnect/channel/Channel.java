@@ -16,10 +16,10 @@ import java.util.function.Predicate;
 /**
  * One id-keyed live stream: publish events, fan them out to 0..n subscribers,
  * replay the recent past from a ring buffer. Deliberately EPHEMERAL — the
- * channel is delivery, never storage (concept 12): durability lives in domain
+ * channel is delivery, never storage: durability lives in domain
  * records, and a channel can always be rebuilt from them.
  *
- * <p>Two guarantees, both from concept 2:
+ * <p>Two guarantees:
  * <ul>
  *   <li><b>The publisher never blocks.</b> Each subscriber has its own
  *       bounded queue drained by a virtual thread; a slow or broken consumer

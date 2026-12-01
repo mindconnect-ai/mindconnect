@@ -24,13 +24,8 @@ public interface LlmTranscriptionModel {
     /**
      * The same call, with the transcript handed over as it forms.
      * {@code onDelta} receives fragments in order; concatenated they are the
-     * returned text, which is always the authority.
-     *
-     * <p>Whether anything actually arrives piecewise is the model's business.
-     * A provider or model that answers in one piece calls the consumer once
-     * at the end, so a caller's handling is the same either way — the default
-     * implementation here does exactly that for a model that cannot stream
-     * at all.
+     * returned text, which is always the authority. A model that answers in one
+     * piece calls the consumer once at the end, so a caller's handling is the same either way.
      */
     default LlmTranscriptionResult transcribe(LlmModelEndpoint endpoint, LlmTranscriptionModelRequest request,
                                               Consumer<String> onDelta) {

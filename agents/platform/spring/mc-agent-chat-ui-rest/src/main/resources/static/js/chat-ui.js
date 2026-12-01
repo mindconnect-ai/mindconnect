@@ -1,15 +1,10 @@
 /*
  * Two states for the chat's history, not three.
  *
- * The semantic-ui menu renderer cycles expanded → rail → hidden, and in
- * responsive mode a wide screen only ever flips expanded ⇄ rail — the sidebar
- * never fully goes away. For a chat that is wrong: either you are picking a
- * conversation, or you want the width for the one you are in. A rail of
- * icons serves neither.
- *
- * So the chat's own toggle is handled here, in the capture phase, before the
- * framework's click handler sees it. Everything else about the menu — the
- * markup, the classes, the transitions — stays the framework's.
+ * The menu renderer cycles expanded → rail → hidden; for a chat a rail of
+ * icons serves neither picking a conversation nor reading one. So the chat's
+ * toggle is handled here, in the capture phase, before the framework's click
+ * handler sees it; everything else about the menu stays the framework's.
  */
 (function () {
     const MENU_ID = "chat-menu";
@@ -24,13 +19,10 @@
         if (header) header.setAttribute("aria-expanded", String(state !== "hidden"));
     }
 
-    /* ── Per-chat actions in the history ──────────────────────────────────
-     * The menu renderer has no slot for row actions: an item with children
-     * becomes a <details> expander, which is not what a "rename / delete"
-     * affordance should feel like. So the row gets a real UiMenuButton built
-     * here, in exactly the markup the framework renders server-side — a
-     * native <details> whose entries carry data-trigger, so the event bus
-     * dispatches them like any other action and no bespoke fetching happens.
+    /*
+     * The menu renderer has no slot for row actions, so each row gets a
+     * UiMenuButton built here in the framework's own markup; its entries carry
+     * data-trigger, so the event bus dispatches them like any other action.
      */
     const MORE_SVG =
         '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">' +
@@ -63,12 +55,10 @@
         return el;
     }
 
-    /* ── The drawer's close button ────────────────────────────────────────
-     * UiAppShell switches a menu's own toggle off when it wires the menu to
-     * a header's burger, and the chat has no header any more — so the drawer
-     * renders without one. The button belongs to the drawer, not to the
-     * server's idea of the page, so it is built here, in the framework's own
-     * icon-button markup, and re-added whenever the menu is re-rendered.
+    /*
+     * The drawer's close button: UiAppShell renders the drawer without its
+     * own toggle, so it is built here in the framework's icon-button markup
+     * and re-added whenever the menu is re-rendered.
      */
     function addDrawerClose() {
         const menu = document.getElementById(MENU_ID);
@@ -79,9 +69,7 @@
         button.type = "button";
         button.className = "sui-icon-btn sui-icon-btn--secondary chat-drawer-close";
         button.setAttribute("aria-label", "Close");
-        // Lucide panel-left-close — the mirror twin of the panel-left-open
-        // that opened the drawer. Referenced from the sprite so it stays in
-        // step with the open button's rendering.
+        // The mirror twin of the panel-left-open that opened the drawer.
         button.innerHTML =
             '<svg class="sui-icon" width="18" height="18" aria-hidden="true">' +
             '<use href="/sui/icons.svg#panel-left-close"></use></svg>';
@@ -93,12 +81,10 @@
         head.appendChild(button);
     }
 
-    /* ── What the rows say about their chats ──────────────────────────────
-     * The server renders a busy chat's row with "running", "needs approval" or "needs input"
-     * in place of its age (see ChatShellComponent); the user stream carries
-     * the changes after that. The menu renderer has no slot for a class on
-     * the row, so the state is read off the badge and turned into one here
-     * — that is what the stylesheet colours.
+    /*
+     * The badge words match ChatShellComponent. The menu renderer has no slot
+     * for a class on the row, so the state is read off the badge and turned
+     * into one here for the stylesheet.
      */
     const BADGE_RUNNING = "running";
     const BADGE_NEEDS_APPROVAL = "needs approval";
@@ -131,11 +117,8 @@
     }
 
     /*
-     * A chat started elsewhere — another tab, the REST API — has no row until
-     * the page is rendered again, so the user would not know it exists. It
-     * gets one now, cloned from a row the server rendered so the markup is
-     * the framework's, and marked new until it is opened (the server stops
-     * marking it once it has been on screen).
+     * A chat started elsewhere has no row until the next render; it gets one
+     * now, cloned from a server-rendered row so the markup is the framework's.
      */
     function addNewRow(sessionId) {
         const menu = document.getElementById(MENU_ID);
@@ -169,16 +152,13 @@
         if (!event || !event.sessionId) return;
         const row = document.getElementById("chat-" + event.sessionId);
         if (!row) {
-            // Only a chat belongs in the chat's history; a session a feature
-            // opened for itself (the Office composer's, say) has a type of its own.
+            // A session a feature opened for itself has a type of its own.
             if (event.type === "session_started"
                 && (!event.sessionType || event.sessionType === "chat")) addNewRow(event.sessionId);
             return;
         }
         switch (event.type) {
             case "session_status":
-                // What goes on in the session and those beneath it now: something waits for an
-                // approval or an answer, a turn runs, or none does.
                 if (event.status === "NEEDS_APPROVAL") setBadge(row, BADGE_NEEDS_APPROVAL);
                 else if (event.status === "NEEDS_INPUT") setBadge(row, BADGE_NEEDS_INPUT);
                 else if (event.status === "BUSY") setBadge(row, BADGE_RUNNING);
@@ -215,12 +195,9 @@
         });
     }
 
-    /* ── The composer's placeholder ───────────────────────────────────────
-     * UiField carries a placeholder and the server sets one, but the
-     * framework's field template only writes the attribute for the input
-     * branches — the textarea branch drops it. So the value is read back out
-     * of the form's own node JSON, where the server already put it, and set
-     * on the element.
+    /*
+     * The framework's field template drops the placeholder on a textarea, so
+     * it is read back out of the form's node JSON and set on the element.
      *
      * Delete this the day field.hbs renders placeholder on <textarea>: the
      * server side needs no change, the attribute simply arrives on its own.
@@ -241,19 +218,15 @@
     }
 
     /*
-     * The rows are decorated after every render, coalesced into one pass.
-     * Watching only the menu is not enough: the SPA replaces the whole
-     * page inside its mount, menu and all, so the observer has to sit above
-     * it. The flag is what keeps this cheap — a streaming turn patches
-     * the message list many times a second, and this runs at most once per
-     * pass, over one querySelectorAll scoped to the menu.
+     * The rows are decorated after every render, a burst of mutations
+     * coalesced into one pass by the flag: a streaming turn patches the
+     * message list many times a second.
      */
     let scheduled = false;
     function schedule() {
         if (scheduled) return;
         scheduled = true;
-        // A timeout, not requestAnimationFrame: rAF does not run in a hidden
-        // tab. The flag still collapses a burst of mutations into one pass.
+        // A timeout, not requestAnimationFrame: rAF does not run in a hidden tab.
         setTimeout(function () {
             scheduled = false;
             applyPlaceholder();
@@ -262,10 +235,8 @@
         }, 0);
     }
 
-    // Deliberately the document: the SPA re-renders the page inside its mount
-    // and the mount element itself is not guaranteed to survive, so an
-    // observer anchored below the root goes deaf after the first navigation.
-    // The flag above is what makes the wide scope affordable.
+    // The document: the SPA re-renders inside its mount, and the mount itself
+    // need not survive, so an observer anchored lower goes deaf.
     new MutationObserver(schedule).observe(document.documentElement, {
         childList: true,
         subtree: true,
@@ -277,14 +248,8 @@
     document.addEventListener(
         "click",
         function (event) {
-            // Two ways to open it: the framework's own toggle inside the
-            // drawer, and the button in the conversation's header — which is
-            // a plain action, because whether a drawer is open is client
-            // state and there is nothing to ask the server.
-            // By id, not by class: UiAction's icon appearance does not carry
-            // a cssClass through to the button, so a class selector here
-            // matched nothing and the button did nothing. The id it is given
-            // server-side does arrive.
+            // The framework's toggle and the header button; whether a drawer
+            // is open is client state. By id: an icon action carries no cssClass.
             const button = event.target.closest(
                 '[data-menu-toggle="' + MENU_ID + '"], #chat-history');
             if (!button) return;
@@ -298,22 +263,11 @@
         true
     );
 
-    /* ── The composer empties itself when it sends ─────────────────────────
-     * The textarea stays open while a turn runs (see ChatFormComponent), so
-     * the server can no longer clear it by swapping it out. Nor by
-     * re-rendering it: the renderer keeps the value of the control that has
-     * focus, and after Enter that is the very textarea the text came from.
-     * So the composer clears itself on send.
-     *
-     * This must not happen before the message has been read, and it does
-     * not: the event bus listens on the page's root, below the document,
-     * and collects the form's values synchronously while handling the
-     * event — by the time the event bubbles up to here the text is already
-     * in the request.
-     *
-     * Only a real send clears. While a turn runs Send is disabled and Enter
-     * fires nothing, and what the user types then is kept for after the
-     * turn.
+    /*
+     * The composer clears itself on send: the server cannot, since the
+     * renderer keeps the value of the focused control. The event bus listens
+     * below the document and reads the form synchronously, so the text is in
+     * the request before the event bubbles up here. Only a real send clears.
      */
     function clearComposer(form) {
         if (!form || form.classList.contains("chat-form--streaming")) return;

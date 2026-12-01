@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.Objects;
 import java.util.Optional;
 
-/** The {@link UserService} of this module. */
+/** Keeps the user records over a repository, one change at a time per user. */
 public class DefaultUserService implements UserService {
 
     private final UserRepository userRepository;
@@ -112,9 +112,7 @@ public class DefaultUserService implements UserService {
     /**
      * Replaces the variables {@code id} keeps for themselves with exactly
      * {@code environment} — every name with a value. A user the installation
-     * has not seen sign in yet gets a record for it. Values go to the
-     * repository in plain; an encrypting repository decorator makes them
-     * {@code enc:} at rest.
+     * has not seen sign in yet gets a record for it.
      */
     public User setEnvironment(UserId id, Map<String, String> environment) {
         Objects.requireNonNull(id, "id");

@@ -88,8 +88,6 @@ public final class MailIndex {
     /** Matches in the window, newest first, with the coverage they rest on. */
     public record Found(List<MailMessage> matches, Coverage coverage) { }
 
-    // ── reading ─────────────────────────────────────────────────────────────
-
     /**
      * The folder's window, filled or freshened as needed. {@code force}
      * compares with the provider whatever the age — the refresh button.
@@ -177,8 +175,6 @@ public final class MailIndex {
         return store.load(user, at).isPresent();
     }
 
-    // ── writing through ─────────────────────────────────────────────────────
-
     /** These are gone from the folder — deleted, or moved away. */
     public void removed(UserId user, Location at, Collection<String> ids) {
         if (ids == null || ids.isEmpty()) return;
@@ -190,7 +186,6 @@ public final class MailIndex {
         store.update(user, to, w -> w.with(head));
     }
 
-    /** Its read flag changed. */
     public void seen(UserId user, Location at, String id, boolean seen) {
         store.update(user, at, w -> {
             MailMessage head = w.head(id);
@@ -202,8 +197,6 @@ public final class MailIndex {
     public void forget(UserId user, Location at) {
         store.delete(user, at);
     }
-
-    // ── the fill ────────────────────────────────────────────────────────────
 
     /** The newest {@link #window} heads, a provider page at a time, newest first. */
     private FolderWindow fill(MailStore mail, Location at, Instant now) {

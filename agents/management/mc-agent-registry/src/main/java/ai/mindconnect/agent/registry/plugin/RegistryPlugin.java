@@ -32,13 +32,9 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 
 /**
- * The agent registries of an installation: where their sources are kept — the
- * {@link RegistrySourceRepository} a store plugin provides, in memory where none
- * does — and the {@link RegistryService} that browses them through the
- * registry's {@link RegistryClient} and installs what they offer. It installs
- * skills, LLM configurations and agents where the runtime keeps them, and with
- * every {@link RegistryInstaller} contributed or a {@link RegistryInstallerSource}
- * names.
+ * The agent registries of an installation: where their sources are kept, in
+ * memory where no store plugin says, and the {@link RegistryService} that
+ * browses them and installs what they offer.
  *
  * <p>Each namespace's sources are seeded the first time the namespace is used,
  * by every {@link RegistrySourceSeed} contributed, in order, and then with the

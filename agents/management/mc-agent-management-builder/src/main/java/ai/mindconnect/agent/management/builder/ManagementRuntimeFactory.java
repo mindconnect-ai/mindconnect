@@ -54,7 +54,6 @@ final class ManagementRuntimeFactory {
         part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
         InstallationPlugins.of(sessionRuntimeBuilder, registry, part).forEach(sessionRuntimeBuilder::plugin);
         if (part.stores == null && !part.left.contains(FileNamespacePlugin.class)) {
-            // Deleting a namespace removes its folder below the data directory, everything of it.
             registry.contribute(NamespacePurge.class, new FileNamespacePurge(part.dataDirectory));
         }
         part.plugins.forEach(sessionRuntimeBuilder::plugin);

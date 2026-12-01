@@ -32,8 +32,6 @@
  */
 
 
-/* ══ Tokens ══════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-sorbet {
     /* The ground is tinted, not white. A pastel palette on a pure white page
        looks like decoration applied to something else; on a page that is
@@ -124,8 +122,6 @@
 }
 
 
-/* ══ Base ════════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-sorbet body {
     line-height: 1.6;
 }
@@ -137,8 +133,7 @@
 }
 
 
-/* ══ Depth ═══════════════════════════════════════════════════════════════
-   The others switch the card shadow off; this one keeps it and drops the
+/* The others switch the card shadow off; this one keeps it and drops the
    border instead. The tokens above already made it plum, so nothing here
    does more than say which of the two mechanisms is in charge.
 
@@ -165,8 +160,6 @@
     border-bottom: none;
 }
 
-
-/* ══ Header & navigation ═════════════════════════════════════════════════ */
 
 :root.sui-theme-sorbet .sui-header {
     border-bottom: 1px solid var(--sui-color-border);
@@ -215,8 +208,6 @@
 }
 
 
-/* ══ Lists & tables ══════════════════════════════════════════════════════ */
-
 :root.sui-theme-sorbet :is(.sui-list-header, .sui-table-header) {
     border-bottom: 1px solid var(--sui-color-border-soft);
 }
@@ -251,8 +242,6 @@
     font-weight: 500;
 }
 
-
-/* ══ Forms & buttons ═════════════════════════════════════════════════════ */
 
 :root.sui-theme-sorbet .sui-field label {
     color: var(--sui-color-text-muted);
@@ -300,8 +289,6 @@
 }
 
 
-/* ══ Tabs & things that float ════════════════════════════════════════════ */
-
 :root.sui-theme-sorbet .sui-tabs {
     border-bottom-color: var(--sui-color-border);
 }
@@ -336,13 +323,9 @@
 :root.sui-theme-sorbet .sui-toast--error   { --sui-toast-bg: var(--sui-color-danger-bg);    --sui-toast-ring: var(--sui-color-danger-border); --sui-toast-fg: var(--sui-color-danger); }
 
 
-/* ══ Progress & badges ═══════════════════════════════════════════════════ */
-
-
-/* ══ Prose & code ════════════════════════════════════════════════════════
-   The same framework bug the other themes patch: `.sui-list ul { list-style:
+/* The same framework bug the other themes patch: `.sui-list ul { list-style:
    none }` is meant for the list's own rows, and markdown nests inside a list
-   too. One line in sui.css would retire all four copies by now. */
+   too. One line in sui.css would retire every copy. */
 
 :root.sui-theme-sorbet .sui-markdown :not(pre) > code {
     background: var(--sui-color-primary-soft);
@@ -353,8 +336,6 @@
     font-size: .9em;
 }
 
-
-/* ══ The chat ════════════════════════════════════════════════════════════ */
 
 :root.sui-theme-sorbet #chat-app-shell {
     --chat-user-bubble: var(--sui-color-primary-soft);

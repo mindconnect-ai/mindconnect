@@ -10,17 +10,12 @@ import ai.mindconnect.agent.registry.domain.RegistryItemType;
  * registry from knowing what an agent or a workflow is.
  *
  * <p>One installer per {@link RegistryItemType}, contributed by a module
- * that knows the entity; an
- * installation that has no workflow engine simply has no workflow installer —
- * its registry then lists workflows it cannot import, and says so, rather
- * than dragging the engine in as a dependency.
- *
- * <p>{@link RegistryItemType#PACKAGE} has no installer: a package is walked by
- * the import service, not installed.
+ * that knows the entity, so the registry drags no engine in as a dependency.
+ * {@link RegistryItemType#PACKAGE} has no installer: a package is walked, not
+ * installed.
  */
 public interface RegistryInstaller {
 
-    /** What this installer installs. */
     RegistryItemType type();
 
     /**
@@ -51,11 +46,8 @@ public interface RegistryInstaller {
     ImportedItem install(RegistryEntry entry, String content, ImportMode mode) throws Exception;
 
     /**
-     * Deletes the entity of the entry's name from this installation — how a
-     * package is removed again. Whatever else points at it (an agent naming a
-     * deleted LLM config, a workflow calling a deleted agent) is not this
-     * method's to know; the person chose what to remove on the package's
-     * Contents tab.
+     * Deletes the entity of the entry's name from this installation. Whatever
+     * else points at it is not this method's to know.
      *
      * <p>The default removes nothing and says so.
      *
@@ -71,9 +63,8 @@ public interface RegistryInstaller {
 
     /**
      * The names of this installer's stored entities that point at the entity
-     * of that kind and name — the agents running on an LLM config, the
-     * workflows calling an agent. Asked before a package is removed, so that
-     * what something else still needs is not ticked for deletion.
+     * of that kind and name. Asked before a package is removed, so that what
+     * something else still needs is not ticked for deletion.
      *
      * <p>The default knows of no references; an entity it cannot see into is
      * then not protected.

@@ -13,12 +13,9 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Thin wrapper around a docker-CLI-compatible container binary. Podman is
- * deliberately CLI-compatible with docker for everything this module uses
- * ({@code run}, {@code exec}, {@code rm}, {@code ps}, flags, labels), so the
- * backend is just "whichever binary answered {@code --version}" — docker,
- * podman, nerdctl, or an explicit path from configuration. Talking to the CLI
- * instead of the Docker Engine API is what keeps the backend swappable.
+ * Thin wrapper around a docker-CLI-compatible container binary: talking to the
+ * CLI instead of the Docker Engine API keeps the backend swappable between
+ * docker, podman and nerdctl.
  */
 public final class ContainerCli {
 

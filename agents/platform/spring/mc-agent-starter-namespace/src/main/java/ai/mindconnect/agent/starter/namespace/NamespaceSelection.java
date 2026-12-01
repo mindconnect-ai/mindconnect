@@ -7,15 +7,12 @@ import jakarta.servlet.http.HttpSession;
 import java.util.Optional;
 
 /**
- * The namespace a browser user chose to work in, kept in the HTTP session:
- * chosen once from the header switcher, honoured by every page and every
- * call the UI makes until the user picks another or the session ends. API
- * clients do not have it — they name the namespace on the request
- * (see {@link NamespacePathFilter} and {@link ScopeBindingFilter}).
+ * The namespace a browser user chose to work in, kept in the HTTP session until
+ * the user picks another or the session ends; API clients name the namespace on
+ * the request instead.
  */
 public final class NamespaceSelection {
 
-    /** The session attribute. */
     public static final String SESSION_KEY = "mindconnect.namespace";
 
     private NamespaceSelection() {

@@ -1,19 +1,12 @@
 /**
  * Speaking instead of typing, wherever a button asks for it.
  *
- * Two screens use this: the LLM-config test dialog of a speech-to-text config,
- * and the chat composer's microphone. Both carry a button whose trigger is
- * `INVOKE` with the handler registered here, and both name the URL the
- * recording goes to. The first click asks the browser for the microphone and
- * starts recording; the second stops it and posts the recording to that URL as
- * multipart/form-data under the part name `audio`, together with whatever the
- * trigger's payload node holds — the composer's draft text rides along that
- * way. The response is a UiPatch, returned from the handler so the bus applies
- * it: the dialog grows a transcript, the composer's textarea fills with one.
+ * The first click starts recording, the second posts it to the trigger's URL
+ * as the part `audio`, with whatever the payload node holds; the UiPatch
+ * response is returned so the bus applies it.
  *
- * The microphone needs a secure context: this works on localhost and over
- * HTTPS, and nowhere else. Recording holds the microphone until it is stopped,
- * so every exit path releases the tracks.
+ * The microphone needs a secure context (localhost or HTTPS). Recording holds
+ * it until stopped, so every exit path releases the tracks.
  */
 
 /** Container formats a browser may hand us, and the file extension each needs. */

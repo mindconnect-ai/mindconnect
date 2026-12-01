@@ -18,9 +18,7 @@ import ai.mindconnect.agent.session.port.out.SessionCleanup;
  * inside are removed, not followed.
  *
  * <p>Not installed by any plugin: deleting a chat must not take files
- * with it unless the host decided so. A server that wants it contributes
- * one as a {@link SessionCleanup}; the Spring starter does on
- * {@code mindconnect.sessions.delete-directory=true}.
+ * with it unless the host decided so.
  */
 public final class SessionDirectoryCleanup implements SessionCleanup {
 

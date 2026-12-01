@@ -14,17 +14,9 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * Mutable scratchpad threaded through the recursive build. Owns id counters,
- * the duplicate-name guard, and a stack of "current containers" — the latter
- * tracks which node any newly-added child should be hung under so the builder
- * can stay focused on dispatch and not on tree-management plumbing.
- *
- * <p>Layout strategy: naïve vertical stack within whatever container is
- * active. Top-level (no active container) lays children out along
- * {@link #TRUNK_X} starting at {@code y = 40}; inside a container the
- * cursor resets to {@code (CONTAINER_PADDING, label gutter)} so children's
- * positions are relative to the container's top-left corner. Container size
- * is computed after the body runs by measuring the children's extents.
+ * Mutable state threaded through the recursive build: id counters, the
+ * duplicate-name guard and the stack of containers new children hang under, so
+ * the builder stays focused on dispatch. Layout is a vertical stack per container.
  */
 class BuildContext {
 
@@ -40,17 +32,11 @@ class BuildContext {
     /** Extra top space inside a container for its own label / title. */
     static final double CONTAINER_LABEL_GUTTER = 20;
 
-    /**
-     * One frame on the container stack — captures everything needed to lay
-     * children out in the active container's local coordinate system. Top
-     * of the stack is the active container.
-     */
+    /** One container on the stack, in that container's local coordinates. */
     private static final class Frame {
-        /** Where children get appended. {@code null} means top-level (diagram.nodes). */
+        /** {@code null} means top-level (diagram.nodes). */
         final UiDiagramNode container;
-        /** x to use for the next child added at this level. */
         final double trunkX;
-        /** y cursor for the next child at this level. */
         double cursorY;
         Frame(UiDiagramNode container, double trunkX, double cursorY) {
             this.container = container;
@@ -62,16 +48,12 @@ class BuildContext {
     private final UiDiagram diagram;
     private final Set<String> seenStepNames = new HashSet<>();
     private final Deque<Frame> frames = new ArrayDeque<>();
-    /** nodeId -> parentNodeId; null = top-level. Maintained by {@link #attach}.
-     *  Used by {@link #lcaOf} to pick the container that "owns" each edge. */
+    /** nodeId -> parentNodeId; null = top-level. */
     private final java.util.Map<String, String> parentOf = new java.util.HashMap<>();
     private int nodeIdSeq = 0;
     private int edgeIdSeq = 0;
     private int autoStepSeq = 0;
-    /**
-     * Extra tail nodes that should be wired into the next leaf step's head.
-     * The list is consumed (cleared) by the next leaf append.
-     */
+    /** Extra tails for the next leaf step's head; consumed by that append. */
     private final java.util.List<PendingEdge> extraIncomingEdges = new java.util.ArrayList<>();
 
     /** One pending incoming edge: from a tail, optionally labelled. */
@@ -79,16 +61,12 @@ class BuildContext {
 
     BuildContext(UiDiagram diagram) {
         this.diagram = diagram;
-        // Root frame — children go straight into diagram.nodes, trunk-column
-        // layout starting at (TRUNK_X, 40).
         frames.push(new Frame(null, TRUNK_X, 40));
     }
 
     UiDiagram diagram() {
         return diagram;
     }
-
-    // ── ID allocation ──────────────────────────────────────────────────────
 
     String nextNodeId() {
         return "n" + (++nodeIdSeq);
@@ -99,30 +77,17 @@ class BuildContext {
     }
 
     /**
-     * Ensures the supplied step name is non-blank and unique within the
-     * workflow. Returns the (possibly auto-generated) name; the caller is
-     * expected to write it back into the StepData.
-     *
-     * <p>Auto-generated names follow the {@code step_N} pattern, where {@code N}
-     * is chosen to be larger than any {@code step_*} name already seen in the
-     * workflow. That matters because builds are stateless: every build starts
-     * from scratch, walks the steps left-to-right, and assigns names as it
-     * goes. Without the "step past existing" logic, the very first
-     * still-blank step would get {@code step_1} again — which collides with
-     * the {@code step_1} that an earlier build's auto-naming committed back
-     * into the workflow.
+     * Returns a non-blank name unique in the workflow, minting step_N above any
+     * existing step_N; throws on a user duplicate.
      */
     String reserveStepName(String existing) {
         if (existing != null && !existing.isBlank()) {
             if (!seenStepNames.add(existing)) {
                 throw new DuplicateStepNameException(existing);
             }
-            // Keep the auto-seq watermark above any user-or-previously-auto-named
-            // step_N we encounter, so subsequent auto-names don't collide.
             bumpAutoSeqToMatch(existing);
             return existing;
         }
-        // Probe upward until we land on a name nobody's taken yet.
         String name;
         do {
             name = "step_" + (++autoStepSeq);
@@ -130,11 +95,7 @@ class BuildContext {
         return name;
     }
 
-    /**
-     * If {@code name} matches the {@code step_N} pattern, advances the
-     * auto-sequence counter so it won't re-emit that number. Silently no-ops
-     * for any other name. The counter only ever moves forward.
-     */
+    /** Moves the step_N counter past {@code name}; only ever forward. */
     private void bumpAutoSeqToMatch(String name) {
         if (!name.startsWith("step_")) return;
         try {
@@ -146,14 +107,8 @@ class BuildContext {
     }
 
     /**
-     * Pre-seeds the name counter from every non-blank name already present
-     * in the workflow. After this call, {@link #reserveStepName} will never
-     * generate a name that collides with an existing one — auto-generated
-     * names start strictly above the highest existing {@code step_N}.
-     *
-     * <p>Note this does <em>not</em> add the names to {@link #seenStepNames};
-     * that's still {@link #reserveStepName}'s job, so it can detect genuine
-     * user-supplied duplicates and raise {@link DuplicateStepNameException}.
+     * Raises the step_N watermark without claiming the names, so
+     * {@link #reserveStepName} still detects user duplicates.
      */
     void seedAutoSeqFrom(java.util.Collection<String> existingNames) {
         for (String n : existingNames) {
@@ -163,8 +118,6 @@ class BuildContext {
         }
     }
 
-    // ── Layout cursor (active frame) ───────────────────────────────────────
-
     double cursorY() {
         return frames.peek().cursorY;
     }
@@ -173,31 +126,19 @@ class BuildContext {
         frames.peek().cursorY += dy;
     }
 
-    /** Resets the active frame's cursor to {@code y} — used when laying out
-     *  parallel branches that should start at the same vertical position. */
+    /** For parallel branches that start at the same vertical position. */
     void setCursorY(double y) {
         frames.peek().cursorY = y;
     }
 
-    /** x-coordinate to use for nodes on the active container's trunk. */
     double trunkX() {
         return frames.peek().trunkX;
     }
 
-    /**
-     * Sum of the active frame-stack's container positions — i.e. how far
-     * we currently are from the diagram's absolute (0, 0). Useful for
-     * post-processing routes (waypoints, etc.) where the edge model wants
-     * absolute coordinates but the local nodes were positioned in their
-     * container's local frame.
-     */
+    /** The active frame's offset from the diagram's absolute origin, for routes that want absolute coordinates. */
     double[] activeFrameAbsoluteOrigin() {
         double ax = 0, ay = 0;
-        // Frame.container.position is itself in the *parent* container's
-        // local coords, so we have to walk the whole stack.
-        // We iterate bottom-to-top so each container's position gets added
-        // against the running ancestor offset. The top-level frame has
-        // container == null and contributes nothing.
+        // Each container's position is relative to its parent, so the whole stack is summed.
         var stack = new java.util.ArrayList<>(frames);
         java.util.Collections.reverse(stack);  // bottom (root) first
         for (Frame f : stack) {
@@ -210,14 +151,7 @@ class BuildContext {
         return new double[] { ax, ay };
     }
 
-    // ── Node + edge emission ───────────────────────────────────────────────
-
-    /**
-     * Adds a synthetic node (no backing step) at the active frame's trunk
-     * column. Position is interpreted in the active container's local
-     * coordinate system (or absolute for top-level frames). The shape
-     * decorator picks the workflow role.
-     */
+    /** A node with no backing step, at the active frame's trunk column in the container's local frame. */
     UiDiagramNode addSyntheticNode(Consumer<UiDiagramNode> shapeDecorator, String label) {
         var n = new UiDiagramNode();
         n.setId(nextNodeId());
@@ -243,12 +177,7 @@ class BuildContext {
         return n;
     }
 
-    /**
-     * Attaches a node to the active container, or to the diagram if we're at
-     * top level. Edges always live at top level so they can cross container
-     * boundaries — that's a property of the wire format and {@link #addFlowEdge}
-     * / {@link #addStructuralEdge} just write into {@code diagram.getEdges()}.
-     */
+    /** Edges, unlike nodes, always live at top level, so they can cross container boundaries. */
     private void attach(UiDiagramNode n) {
         Frame frame = frames.peek();
         if (frame.container == null) {
@@ -274,11 +203,7 @@ class BuildContext {
         return e;
     }
 
-    /**
-     * Lowest common ancestor of {@code a} and {@code b} in the container
-     * tree, by node id. {@code null} means the LCA is the diagram itself
-     * (a top-level frame). Used to pick the SVG group that owns an edge.
-     */
+    /** The container that owns an edge between {@code a} and {@code b}; {@code null} is the diagram itself. */
     private String lcaOf(String a, String b) {
         var ancestorsOfA = new java.util.HashSet<String>();
         String cur = a;
@@ -287,13 +212,6 @@ class BuildContext {
         cur = b;
         while (cur != null) {
             if (ancestorsOfA.contains(cur)) {
-                // The edge's owner is a *container* that holds both
-                // endpoints. If a == b's parent (or vice versa) we still
-                // want the parent — i.e. don't return a or b themselves
-                // unless one of them IS a container holding the other.
-                // For our use-case (edges connect siblings or cross
-                // boundaries), the first matching ancestor walked from
-                // b is always the LCA-as-container.
                 return cur;
             }
             cur = parentOf.get(cur);
@@ -301,24 +219,11 @@ class BuildContext {
         return null;   // both ended up at top-level
     }
 
-    /**
-     * Queues an extra incoming edge to attach to the <em>next</em> step
-     * appended on this trunk.
-     *
-     * <p>{@link #takePendingIncoming} drains and returns the queue; the
-     * builder calls it from each {@code append…} helper before wiring its
-     * "main" incoming edge.
-     */
+    /** An extra incoming edge for the <em>next</em> step appended on this trunk. */
     void queueIncomingEdge(UiDiagramNode from, String label) {
         extraIncomingEdges.add(new PendingEdge(from, label));
     }
 
-    /**
-     * Returns and clears the list of pending incoming edges queued by
-     * earlier. Each entry will be drawn
-     * by the next leaf-step append in addition to its normal {@code prev}
-     * edge.
-     */
     java.util.List<PendingEdge> takePendingIncoming() {
         if (extraIncomingEdges.isEmpty()) return java.util.List.of();
         var snapshot = new java.util.ArrayList<>(extraIncomingEdges);
@@ -330,16 +235,9 @@ class BuildContext {
         return !extraIncomingEdges.isEmpty();
     }
 
-    // ── Container layout ───────────────────────────────────────────────────
-
     /**
-     * Creates a container at the active frame's trunk column, runs {@code body}
-     * with the container pushed onto the frame stack (so any nodes the body
-     * adds become its children at relative positions), then measures the
-     * children's bounding box to size the container.
-     *
-     * <p>After the body returns, the active frame's cursor is advanced past
-     * the container so subsequent siblings stack below the whole sub-tree.
+     * Runs {@code body} with a new container on the frame stack, so the nodes it
+     * adds become the container's children, then sizes the container to them.
      */
     UiDiagramNode runInContainer(Consumer<UiDiagramNode> shapeDecorator,
                                  String label,
@@ -349,10 +247,7 @@ class BuildContext {
         return runInContainerAt(shapeDecorator, label, stepRef, stepType, 0, body);
     }
 
-    /**
-     * Variant of {@link #runInContainer} that horizontally offsets the
-     * container from the active frame's trunk x, for side-by-side If branches.
-     */
+    /** Offset horizontally from the trunk, for side-by-side If branches. */
     UiDiagramNode runInContainerAt(Consumer<UiDiagramNode> shapeDecorator,
                                    String label,
                                    String stepRef,
@@ -375,20 +270,14 @@ class BuildContext {
         shapeDecorator.accept(container);
         attach(container);
 
-        // Push a new frame. Inside the container, children's positions are
-        // relative to the container's own top-left, so the trunk x and y
-        // start near the container's interior origin.
+        // Children's positions are relative to the container's top-left.
         frames.push(new Frame(container, CONTAINER_PADDING, CONTAINER_LABEL_GUTTER + CONTAINER_PADDING));
         body.run();
         Frame inner = frames.pop();
 
-        // If any child has a local X (or Y) past the padding line on the
-        // negative side — typically a nested If whose left branch fanned
-        // out before the trunk column — the container has to grow that way
-        // too. We shift the container's own position by the overflow and
-        // compensate every child by the same delta so nothing moves
-        // visually; the result is a wider container that fully envelops
-        // its contents.
+        // A child past the padding on the negative side (a nested If's left
+        // branch) grows the container that way: container and children shift
+        // by opposite deltas, so nothing moves on screen.
         double minLeft = CONTAINER_PADDING, minTop = CONTAINER_LABEL_GUTTER + CONTAINER_PADDING;
         if (container.getChildren() != null) {
             for (UiDiagramNode child : container.getChildren()) {
@@ -400,9 +289,6 @@ class BuildContext {
         double shiftX = CONTAINER_PADDING - minLeft;
         double shiftY = (CONTAINER_LABEL_GUTTER + CONTAINER_PADDING) - minTop;
         if (shiftX > 0 || shiftY > 0) {
-            // Move the container itself the opposite direction so children
-            // stay in place on screen. Container.position is in the parent
-            // container's local coords, so this is a parent-frame shift.
             container.setPosition(Position.of(
                 container.getPosition().getX() - shiftX,
                 container.getPosition().getY() - shiftY));
@@ -414,9 +300,7 @@ class BuildContext {
                         child.getPosition().getY() + shiftY));
                 }
             }
-            // Edges owned by this container have waypoints in this
-            // container's local frame, so they need the same shift —
-            // otherwise the route ends up "behind" the moved children.
+            // Waypoints of edges this container owns are in its local frame and shift too.
             String containerId = container.getId();
             for (UiDiagramEdge edge : diagram.getEdges()) {
                 if (!containerId.equals(edge.getOwnerNodeId())) continue;
@@ -428,7 +312,6 @@ class BuildContext {
             }
         }
 
-        // Size the container to fit its (possibly shifted) children.
         double maxRight = CONTAINER_PADDING + 160;   // sensible minimum
         double maxBottom = CONTAINER_LABEL_GUTTER + CONTAINER_PADDING + 40;
         if (container.getChildren() != null) {
@@ -443,11 +326,8 @@ class BuildContext {
         container.setWidth((int)  Math.round(maxRight + CONTAINER_PADDING));
         container.setHeight((int) Math.round(maxBottom + CONTAINER_PADDING));
 
-        // Advance the active frame's cursor past the freshly-laid-out container.
         advanceCursor(container.getHeight() + 20);
 
-        // (inner is discarded — only the container itself and its tree of
-        // children matter from here on.)
         return container;
     }
 }

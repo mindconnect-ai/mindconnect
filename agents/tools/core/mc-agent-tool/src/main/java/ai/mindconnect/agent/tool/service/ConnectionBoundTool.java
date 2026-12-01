@@ -22,25 +22,10 @@ import java.util.Optional;
 /**
  * Puts a {@link ConnectedTool} on the accounts of whoever this call runs for.
  *
- * <p>Sits in the same chain as {@link AliasTool}, {@link DescribedTool} and
- * {@link PinnedParamsTool} and does the one thing none of them do: it turns
- * "this tool needs a mailbox" into "this tool runs on <em>your</em> mailbox,
- * and here are the ones you have".
- *
- * <h2>What the model is offered</h2>
- * A parameter per {@link ConnectionSpec#params()} — but only when there is
- * something to choose. With a single end and at most one connection there is
- * nothing to decide, so the parameter is left out entirely and the account is
- * implied: a user with one mailbox never sees the word "account". With two
- * connections it becomes an enum of exactly their keys, the default first, so
- * the model cannot name an account that does not exist.
- *
- * <h2>What happens before the tool runs</h2>
- * The connection parameters are taken back out of the arguments — the tool
- * never sees them — and resolved. A call that cannot be pointed at a usable
- * account is answered here, with the sentence that says what to do about it,
- * and the tool is never entered. That sentence is written once instead of in
- * every tool.
+ * <p>A parameter per {@link ConnectionSpec#params()} is offered only when there
+ * is something to choose, as an enum of the user's keys so the model cannot
+ * name an account that does not exist. A call without a usable account is
+ * answered here, so that sentence is written once instead of in every tool.
  */
 public final class ConnectionBoundTool implements Tool {
 
@@ -122,8 +107,6 @@ public final class ConnectionBoundTool implements Tool {
         }
         return delegate.execute(new ToolCall(call.callId(), call.toolName(), rest), new BoundConnections(bound));
     }
-
-    // ── what to offer ───────────────────────────────────────────────────────
 
     private List<ToolConnection> available(ConnectionParam param) {
         return userId == null ? List.of() : connections.of(userId, param.provider());

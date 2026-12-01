@@ -34,15 +34,8 @@ import java.util.Optional;
 /**
  * Turning a recording into text, as a job.
  *
- * <p>Three moves: post the audio and get an id, poll the id for the
- * transcript, or attach to the job's stream and be told. The submit answer
- * carries both URLs, so a client picks whichever fits without building a URL
- * itself.
- *
- * <p>Why a job and not a straight answer: a long recording outlasts a
- * comfortable request, providers do fail now and then, and the queue behind
- * this already retries and survives a restart. The shape mirrors what
- * transcription services do for the same reason.
+ * <p>A job and not a straight answer: a long recording outlasts a comfortable
+ * request, and the queue behind this retries and survives a restart.
  */
 @RestController
 @RequestMapping("/api/transcriptions")

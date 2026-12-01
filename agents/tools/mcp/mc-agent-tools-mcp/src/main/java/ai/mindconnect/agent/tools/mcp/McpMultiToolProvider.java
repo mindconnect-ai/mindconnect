@@ -33,18 +33,12 @@ import java.util.concurrent.ConcurrentHashMap;
  * registered with prefix {@code gmail} turns its {@code search_emails} into
  * {@code gmail_search_emails}.
  *
- * <p>{@link #toolNames()} is asked on every single tool lookup, so it must
- * not rediscover anything; it compares {@link McpGateway#catalogVersion()}
- * and rebuilds only when that moved. A server registered while the
- * application runs therefore shows up on the next lookup, without a restart
- * and without a container start per keystroke.
+ * <p>{@link #toolNames()} is asked on every tool lookup, so it rebuilds only
+ * when {@link McpGateway#catalogVersion()} moved.
  *
- * <p><b>How long a connection lives.</b> In a session the gateway keeps a
- * server's connection for that session, until {@link #releaseSession}. A tool
- * made for nobody in particular — in a bare agent loop — runs on this
- * provider's own connection key instead, so its connections live as long as
- * the provider: until {@link #close}, which the tool registry calls when it
- * is closed. A caller without a session keeps the refusal it always had.
+ * <p>In a session a server's connection lives until {@link #releaseSession}. A
+ * tool made for nobody in particular runs on this provider's own connection
+ * key, living until {@link #close}. A caller outside any session is refused.
  */
 public final class McpMultiToolProvider implements MultiToolProvider, AutoCloseable {
 

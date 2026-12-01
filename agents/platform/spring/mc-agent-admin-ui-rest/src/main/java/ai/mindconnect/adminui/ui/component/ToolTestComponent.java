@@ -24,16 +24,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
 
 /**
- * Body of the "Test tool" modal dialog. Mirrors {@link LlmConfigTestComponent}
- * in shape:
- *
- * <ol>
- *   <li>read-only Input Schema (so the admin knows what to type),</li>
- *   <li>textarea for the JSON {@code arguments} payload,</li>
- *   <li>Send / Close actions,</li>
- *   <li>result block underneath once a test has run (green for OK, red
- *       for failure — same CSS classes as the LLM-config dialog).</li>
- * </ol>
+ * Body of the "Test tool" dialog, shaped like {@link LlmConfigTestComponent},
+ * with the input schema shown so the admin knows what to type.
  */
 public final class ToolTestComponent implements UiComponent {
 
@@ -81,8 +73,7 @@ public final class ToolTestComponent implements UiComponent {
             .action(UiAction.primary("send", "Send").icon("send")
                     .onClick(trigger(on(AgentToolUiController.class).runToolTest(agent.id().value(), ToolBindingId.ofOrRandom(tool).value(), null),
                             id())))
-            // Close only removes the overlay (a tiny remove-patch) — never a
-            // page reload, so the page state behind the dialog survives.
+            // Close only removes the overlay, so the page state behind it survives.
             .action(UiAction.secondary("close", "Close").icon("close")
                     .onClick(trigger(on(ToolCatalogUiController.class).closeTestDialog())));
 
@@ -91,12 +82,7 @@ public final class ToolTestComponent implements UiComponent {
         return stack;
     }
 
-    /**
-     * Pretty-prints the tool's input-schema for display. Returns
-     * {@code null} when the registry can't resolve the tool (typically
-     * because a factory is missing) — the dialog still works, the admin
-     * just won't see the schema box.
-     */
+    /** Null when the registry cannot resolve the tool; the dialog then works without the schema box. */
     private String renderSchema() {
         var resolved = toolRegistry.resolve(tool, Optional.empty());
         if (resolved.isEmpty()) return null;

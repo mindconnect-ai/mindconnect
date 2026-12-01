@@ -20,17 +20,13 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 /**
  * The turns' tasks on files under the data directory, in place of the queue in memory: a turn
  * that waits for an approval, or is queued behind another, is still there after a restart, and
- * so is the order of a session's turns. Installed beside {@code FileSessionRepositoryPlugin}, it
- * makes a runtime on files durable as a whole.
+ * so is the order of a session's turns.
  *
- * <p>On disk: {@code <data.base-dir>/task-queue/tasks/<task id>.json} and
- * {@code <data.base-dir>/task-queue/shared-state/<id>.json}, each directory held by its
- * {@code .lock} — one process per data directory. A turn that was mid model call when the
- * process stopped is failed when the next one starts (see {@link FileTaskStore}).
+ * <p>Each directory under {@code <data.base-dir>/task-queue} is held by its {@code .lock}: one
+ * process per data directory.
  *
- * <p>A finished task tree is removed {@link InstallationSetting#TASK_QUEUE_RETENTION} after it ended,
- * an hour unless set: the store reads every task file when it opens, so a program started per command
- * would otherwise get slower with its history.
+ * <p>Finished task trees are purged after {@link InstallationSetting#TASK_QUEUE_RETENTION}, also
+ * once at start: the store reads every task file when it opens.
  */
 public final class FileTaskQueuePlugin implements Plugin {
 

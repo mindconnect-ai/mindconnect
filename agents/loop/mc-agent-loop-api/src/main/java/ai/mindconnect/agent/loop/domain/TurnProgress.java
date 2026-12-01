@@ -4,14 +4,9 @@ import java.util.List;
 
 /**
  * How far a turn has come: the model rounds it has turned and what they
- * cost. Nothing here is stored on its own — every message a model call
- * produced carries that call's usage ({@link TurnMessage#usage()}), and this
- * type counts them. That is what lets a turn that waited for a tool go on
- * without anyone having kept a counter: a counter kept next to the messages
- * could disagree with them after a crash, a count taken from them cannot.
- *
- * <p>Feed it {@link TurnHistory#currentTurn(List)}, as the tool-call reading:
- * the rounds of earlier turns are not this turn's.
+ * cost. Counted from the usage every model-call message carries
+ * ({@link TurnMessage#usage()}), so no counter can disagree with the messages
+ * after a crash. Feed it {@link TurnHistory#currentTurn(List)}.
  */
 public record TurnProgress(int modelRounds, Usage usage) {
 

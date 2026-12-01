@@ -36,8 +36,6 @@
  */
 
 
-/* ══ Tokens ══════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-clody {
     /* Surfaces & text — bone, clay, ink. */
     --sui-color-bg:            #faf9f6;
@@ -111,15 +109,12 @@
     --sui-header-nav-bg-hover: #f0ece4;
     --sui-header-radius:       0;
     --sui-header-shadow:       none;
-    /* The logos stroke dark and the band is light now, so the invert that
-       makes them readable on the default navy band has to go. */
+    /* The logos stroke dark and the band is light: no invert. */
     --sui-header-logo-filter:  none;
 
     color-scheme: light;
 }
 
-
-/* ══ Base ════════════════════════════════════════════════════════════════ */
 
 /* line-height is hard-coded on body in the default sheet rather than being a
    variable, so it takes a rule. 1.6 is the difference between text you read
@@ -137,8 +132,7 @@
 }
 
 
-/* ══ Depth ═══════════════════════════════════════════════════════════════
-   The framework itself keeps the flow flat now (no card shadows, no hover
+/* The framework keeps the flow flat (no card shadows, no hover
    lift); what Clody adds is its own separator — a hairline around each
    container, because bone-on-white is too faint a surface step to carry
    the job alone. */
@@ -167,8 +161,7 @@
 }
 
 
-/* ══ Header ══════════════════════════════════════════════════════════════
-   A band, not a floating bar: full width, square, and separated from the
+/* A band, not a floating bar: full width, square, and separated from the
    page by a hairline instead of by a shadow. */
 
 :root.sui-theme-clody .sui-header {
@@ -188,8 +181,7 @@
 }
 
 
-/* ══ Navigation ══════════════════════════════════════════════════════════
-   The sidebar is a place you look, not a panel you work in: no frame, and
+/* The sidebar is a place you look, not a panel you work in: no frame, and
    the current page marked by a tint rather than by coloured text. Coloured
    text on a nav item reads as "link you have not visited"; a tint reads as
    "you are here". */
@@ -230,8 +222,6 @@
     color: var(--sui-color-primary);
 }
 
-
-/* ══ Lists & tables ══════════════════════════════════════════════════════ */
 
 :root.sui-theme-clody :is(.sui-list-header, .sui-table-header) {
     border-bottom: 1px solid var(--sui-color-border-soft);
@@ -288,8 +278,6 @@
 }
 
 
-/* ══ Forms ═══════════════════════════════════════════════════════════════ */
-
 :root.sui-theme-clody .sui-field label {
     color: var(--sui-color-text-muted);
     font-size: 13px;
@@ -311,8 +299,7 @@
 }
 
 
-/* ══ Buttons ═════════════════════════════════════════════════════════════
-   The default sheet draws the secondary button's outline with an inset
+/* The default sheet draws the secondary button's outline with an inset
    shadow, which survives --sui-shadow-card being switched off but reads a
    shade heavier than everything else here. It becomes a real hairline. */
 
@@ -345,8 +332,7 @@
 }
 
 
-/* ══ Tabs ════════════════════════════════════════════════════════════════
-   The active tab is marked by its own weight and a rule under it, in the
+/* The active tab is marked by its own weight and a rule under it, in the
    accent — the one place a coloured underline is worth the ink. */
 
 :root.sui-theme-clody .sui-tabs {
@@ -365,8 +351,7 @@
 }
 
 
-/* ══ Things that float ═══════════════════════════════════════════════════
-   Dialogs, popovers and toasts are the exception to rule 2: they sit above
+/* Dialogs, popovers and toasts are the exception to rule 2: they sit above
    the page and have to say so. They keep a shadow — a warm one, and softer
    than the default's cool drop. */
 
@@ -399,11 +384,7 @@
    whatever it happens to be sitting on. */
 
 
-/* ══ Progress & badges ═══════════════════════════════════════════════════ */
-
-
-/* ══ Prose & code ════════════════════════════════════════════════════════
-   `.sui-list ul { list-style: none }` is meant for the list's own rows, but
+/* `.sui-list ul { list-style: none }` is meant for the list's own rows, but
    markdown lists nest inside a list too — which is why bullets go missing in
    any markdown rendered into a list. The framework fix is to scope that rule
    to the list's own `> ul`; until then the markers are put back here, for

@@ -146,10 +146,6 @@ final class YamlWorkflowReader {
         return new Read(wf, description);
     }
 
-    // -----------------------------------------------------------------------
-    // Inputs
-    // -----------------------------------------------------------------------
-
     /**
      * {@code name: type} or {@code name: {type, description, default, …}}. An
      * input is required unless it has a default or says {@code required: false}.
@@ -182,10 +178,6 @@ final class YamlWorkflowReader {
         if (!required.isEmpty()) schema.put("required", required);
         return Schema.fromMap(schema);
     }
-
-    // -----------------------------------------------------------------------
-    // Steps
-    // -----------------------------------------------------------------------
 
     private List<StepData> steps(String where, Object raw) {
         if (raw == null) return new ArrayList<>();
@@ -390,10 +382,6 @@ final class YamlWorkflowReader {
         block.setSteps(steps(where, raw));
         return block;
     }
-
-    // -----------------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------------
 
     /**
      * Rejects {@code javascript: …} and its kind where an expression is meant.

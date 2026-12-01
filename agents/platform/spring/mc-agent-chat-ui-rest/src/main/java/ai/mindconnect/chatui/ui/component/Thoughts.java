@@ -10,9 +10,8 @@ import java.util.Optional;
 /**
  * The reasoning a persisted assistant message carries, for showing. The
  * runtime writes it as {@code metadata.thinking} with {@code thinkingMs}
- * beside it, on the answer and on a tool-call message alike; a tool-call
- * message written before that convention has readable text only inside its
- * thinking blocks, which are read as the fallback.
+ * beside it; a tool-call message without it has readable text only inside
+ * its thinking blocks, which are read as the fallback.
  */
 final class Thoughts {
 

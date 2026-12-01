@@ -30,12 +30,9 @@ import java.util.Set;
  * the namespace is used after start, once per namespace and process.
  *
  * <p>The seam is the {@link ThreadBoundScopeSupplier}: every entry point binds the
- * namespace it works in there (the request filter, for admins and plain users
- * alike; the task advisor; the start-up routines), and this registers a
- * {@link NamespaceFirstUse} with it once every bean exists. The first binding
- * of a namespace runs the {@link NamespaceSeeder} in it before the work that
- * bound it; every later one costs a set lookup. The start-up namespace goes
- * through the same path, from {@code InitialDataLoader} at start.
+ * namespace it works in there, so the first binding of a namespace runs the
+ * {@link NamespaceSeeder} in it before the work that bound it; every later one
+ * costs a set lookup.
  *
  * <p>A switch on the Extensions screen can make content due that was not:
  * {@link #extensionsChanged()} runs the seeder in the namespace at hand right

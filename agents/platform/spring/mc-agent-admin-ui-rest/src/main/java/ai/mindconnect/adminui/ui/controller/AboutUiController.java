@@ -15,10 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The About dialog behind the version label at the foot of the sidebar: what build this is
- * and what it changes. Opened and closed as patches on the body-level dialog
- * host, the same way the tool-test dialog works — the page underneath is
- * left alone.
+ * The About dialog behind the version label at the foot of the sidebar: what
+ * build this is and what it changes.
  */
 @RestController
 @RequestMapping("/admin/api/about")
@@ -62,8 +60,6 @@ public class AboutUiController {
         stack.child(section != null
                 ? UiMarkdown.of("about-changelog", section)
                 : UiText.of("This build carries no changelog."));
-        // Close at the very end, after the changelog — the natural exit once
-        // one has read down to it; the dialog's own X covers the impatient.
         stack.child(UiAction.secondary("about-close", "Close").icon("close")
                 .dispatch("POST", "/admin/api/about/close"));
         return stack;

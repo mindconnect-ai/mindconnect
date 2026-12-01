@@ -6,13 +6,7 @@ import lombok.Data;
 import java.util.*;
 import java.util.function.Supplier;
 
-/**
- * Primary entry point for executing workflows.
- *
- * <p>Obtain an instance via {@link WorkflowExecutorService#WorkflowExecutorService(WorkflowContextFactory)}
- * or let a serialization module (e.g. mc-workflow-jackson) provide a
- * pre-configured factory via its own builder.
- */
+/** Primary entry point for executing and resuming workflows. */
 @Data
 public class WorkflowExecutorService {
 
@@ -43,10 +37,6 @@ public class WorkflowExecutorService {
         return env;
     }
 
-    // -----------------------------------------------------------------------
-    // Listener management
-    // -----------------------------------------------------------------------
-
     public void addEventListener(WorkflowEventListener listener) {
         eventListeners.add(listener);
     }
@@ -55,16 +45,10 @@ public class WorkflowExecutorService {
         return eventListeners.remove(listener);
     }
 
-    // -----------------------------------------------------------------------
-    // Execution
-    // -----------------------------------------------------------------------
-
     /**
      * Executes a workflow to completion (or until halted).
      *
-     * @param workflowData the workflow definition
      * @param params       initial input variables; may be null or empty
-     * @return a {@link WorkflowResult} describing the outcome
      */
     public WorkflowResult executeWorkflow(WorkflowData workflowData, Map<String, Object> params) {
         return executeWorkflow(workflowData, params, Map.of());
@@ -85,7 +69,6 @@ public class WorkflowExecutorService {
         }
         WorkflowInstance instance = new WorkflowInstance();
         instance.init(workflowData, null, context);
-        // Add all environment vars to scope
         Map<String, String> env = new LinkedHashMap<>(environment.get());
         instance.getVariableScope().assignValue("env", env, null);
         instance.assignParams(params);
@@ -96,9 +79,7 @@ public class WorkflowExecutorService {
     /**
      * Resumes a previously halted workflow.
      *
-     * @param instance the halted instance returned by a prior call
      * @param params   additional variables to inject before resuming
-     * @return an updated {@link WorkflowResult}
      */
     public WorkflowResult continueWorkflow(WorkflowInstance instance, Map<String, Object> params) {
         if (instance.getWorkflowContext() == null) {
@@ -110,23 +91,8 @@ public class WorkflowExecutorService {
         return run(instance);
     }
 
-    // -----------------------------------------------------------------------
-    // Internal helpers
-    // -----------------------------------------------------------------------
-
-    /**
-     * Injects built-in variables that are always available in every workflow:
-     * <ul>
-     *   <li>{@code env} — the environment (see
-     *       {@link #withEnvironment}; the process environment by default), so that
-     *       expressions like {@code ${env.HOSTNAME}} or {@code env.MY_SECRET} work
-     *       out of the box without the caller having to pass them as params.</li>
-     * </ul>
-     * Existing variables with the same name are NOT overwritten so that callers
-     * can still override built-ins via explicit params if necessary.
-     */
+    /** Injects {@code env} only when missing, so an explicit param can override it. */
     private void injectBuiltins(WorkflowInstance instance) {
-        // Only inject if not already provided by the caller
         if (instance.getVariableScope().getVariable("env") == null) {
             instance.assignParam("env", Collections.unmodifiableMap(environment.get()));
         }

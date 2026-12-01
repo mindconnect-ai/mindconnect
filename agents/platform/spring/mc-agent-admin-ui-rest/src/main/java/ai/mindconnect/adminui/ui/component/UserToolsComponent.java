@@ -22,11 +22,9 @@ import java.util.Optional;
  * The tools a user keeps in their own account: what they added, and the way to
  * add another.
  *
- * <p>The point of the screen is the second column of the table. A tool can
- * appear twice — once per account — and the table says which of the user's
- * mailboxes each row runs on. That is the thing an operator could only do by
- * hand in a shared agent definition, and this is where a person does it for
- * themselves.
+ * <p>A tool can appear once per account, and the table says which account
+ * each row runs on: what an operator could otherwise only do by hand in a
+ * shared agent definition.
  */
 public final class UserToolsComponent {
 
@@ -59,7 +57,7 @@ public final class UserToolsComponent {
     /**
      * One of the user's bindings, with what is needed to describe it.
      *
-     * @param label what the Name cell says — the tool's name, or a set's label
+     * @param label the tool's name, or a set's label
      */
     public record Row(UserTool tool, Optional<ConnectionSpec> spec, Optional<Connection> account, String label,
                       String tools) {
@@ -141,9 +139,8 @@ public final class UserToolsComponent {
     }
 
     /**
-     * Step two for several picks at once: the account, when they all run on
-     * the same kind, and whether to ask first. Each pick becomes one row — a
-     * set stays a set. No alias: a name of one's own is a one-tool affair.
+     * Step two for several picks at once; each pick becomes one row. No alias:
+     * a name of one's own is a one-tool affair.
      */
     public static UiForm bundleForm(List<String> picks, ToolBundles bundles, Optional<ConnectionSpec> spec,
                                     List<Connection> connections, String error) {
@@ -168,11 +165,7 @@ public final class UserToolsComponent {
         return form;
     }
 
-    /**
-     * The second dialog: what to call it, which account it runs on, whether it
-     * should ask first. The account select lists exactly this user's
-     * connections for the tool's provider — it cannot name one they do not have.
-     */
+    /** Step two for one pick; the account select lists only this user's connections for the provider. */
     public static UiForm form(String toolName, Optional<ConnectionSpec> spec, List<Connection> connections,
                               UserTool editing, String error) {
         return form(toolName, spec, connections, editing, error, null);
@@ -219,11 +212,7 @@ public final class UserToolsComponent {
         return form;
     }
 
-    /**
-     * Two checkbox groups over the tools of the picked sets: which are in, and
-     * which ask first. Set as one row and applied per tool by the
-     * {@code UserToolSource}.
-     */
+    /** Which tools of the picked sets are in, and which ask first; stored as one row. */
     static void memberFields(UiForm form, List<String> setKeys, ToolBundles bundles, UserTool editing) {
         List<UiField.Option> options = new ArrayList<>();
         List<String> in = new ArrayList<>();

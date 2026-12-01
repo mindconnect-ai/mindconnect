@@ -6,32 +6,11 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * An {@link ExpressionResolver} that parses a JSON string literal.
+ * Parses a {@code json:} literal, so structured inputs need no scripting engine.
  *
- * <p>Expressions are recognised by the {@code json:} prefix:
- * <pre>
- *   json: {"name":"David","age":40}    → LinkedHashMap
- *   json: [1, 2, 3]                    → ArrayList
- *   json: "hello"                      → String
- *   json: 42                           → Integer / Long
- *   json: true                         → Boolean
- * </pre>
- *
- * <p>This is useful for supplying structured objects as workflow input
- * parameters from the UI or command-line without needing a scripting engine.
- * For example, passing an input parameter value of
- * {@code json: {"items":["a","b"]}} will parse and inject the map directly
- * into the workflow variable scope.
- *
- * <p>Variable substitution ({@code ${var}}) is applied to the JSON string
- * <em>before</em> parsing so dynamic values can be embedded:
- * <pre>
- *   json: {"user":"${username}", "count": ${count}}
- * </pre>
- * A value is written as JSON, never pasted: inside a string it is escaped, elsewhere it is the
- * value's JSON (a number, a boolean, a list, an object, or a quoted string). A value that came from
- * a model or a user can therefore never close the string it stands in and add keys or change the
- * ones beside it.
+ * <p>A {@code ${var}} in the literal is written as JSON, never pasted: inside a
+ * string it is escaped, elsewhere it is the value's JSON. A value from a model or
+ * a user can therefore never close the string it stands in and add keys.
  */
 public class JsonExpressionResolver implements ExpressionResolver {
 
@@ -42,10 +21,6 @@ public class JsonExpressionResolver implements ExpressionResolver {
     public JsonExpressionResolver(ObjectMapper mapper) {
         this.mapper = mapper;
     }
-
-    // -----------------------------------------------------------------------
-    // ExpressionResolver
-    // -----------------------------------------------------------------------
 
     @Override
     public boolean containsExpression(Object value) {
@@ -63,8 +38,6 @@ public class JsonExpressionResolver implements ExpressionResolver {
     public Object eval(VariableScope variableScope, String expressionString) {
         String json = extractExpression(expressionString);
 
-        // Substitute ${var} placeholders before parsing so callers can embed
-        // dynamic values, e.g.  json: {"name":"${firstName}"}
         if (variableScope != null) {
             json = replaceVars(json, variableScope, mapper);
         }
@@ -77,10 +50,6 @@ public class JsonExpressionResolver implements ExpressionResolver {
                     + "\n  Input was: " + json, e);
         }
     }
-
-    // -----------------------------------------------------------------------
-    // Helpers
-    // -----------------------------------------------------------------------
 
     /**
      * Replaces each {@code ${varName}} of the template, read once from left to right: what a value
@@ -119,8 +88,8 @@ public class JsonExpressionResolver implements ExpressionResolver {
     }
 
     /**
-     * The value as JSON. A text that is a JSON number or boolean stays one, as a pasted value did;
-     * any other text is a string, so it cannot add structure.
+     * The value as JSON. A text that is a JSON number or boolean stays one; any other text is a
+     * string, so it cannot add structure.
      */
     private static String literal(Object val, ObjectMapper mapper) {
         if (val instanceof String text && text.strip().matches("-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?|true|false|null")) {

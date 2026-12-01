@@ -13,19 +13,8 @@ import ai.mindconnect.ui.model.UiSection;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Working-memory inspector page. Master-detail layout:
- * <ul>
- *   <li>Master ({@link MemoryMasterListComponent}) — clickable list of
- *       the system prompt + every windowed message.</li>
- *   <li>Detail ({@link MemoryDetailSectionComponent}) — Raw / LLM View
- *       tabs for the selected entry. The first render selects the
- *       system prompt; subsequent row clicks issue a patch that
- *       replaces just the detail pane.</li>
- * </ul>
- *
- * <p>The "Compress" header action POSTs to the compression endpoint;
- * the controller re-renders the whole page with the post-compression
- * snapshot, so the operator immediately sees the smaller window.
+ * Working-memory inspector: the system prompt and every windowed message as a
+ * master list, the selected entry in a detail pane that row clicks replace.
  */
 public final class MemoryPage extends AdminPage {
 
@@ -52,14 +41,11 @@ public final class MemoryPage extends AdminPage {
         var detail = new MemoryDetailSectionComponent(
                 memory, MemoryMasterListComponent.SYS_PROMPT_SEQ, json).render();
 
-        // CSS class on the wrapper targets a two-column grid layout in
-        // app.css so master + detail sit side by side.
+        // The two-column grid that puts master and detail side by side is in app.css.
         var inner = UiSection.of("memory-page-" + sessionId, null)
                 .section("master", null, masterUi)
                 .section("detail", null, detail)
                 .withCssClass("memory-page");
-
-        // Header actions on the master list (top of the visible content).
 
         UiAction compressAction = UiAction.primary("compress", "Compress").icon("collapse")
                 .confirm("Compress unsummarized messages now? This summarises older "
@@ -75,11 +61,7 @@ public final class MemoryPage extends AdminPage {
         return UiPage.of("/admin/sessions/" + sessionId + "/memory", section);
     }
 
-    /**
-     * Patch for clicking a master-list row — replaces just the detail
-     * pane with the selected entry's content. {@code seq} == {@link
-     * MemoryMasterListComponent#SYS_PROMPT_SEQ} renders the system prompt.
-     */
+    /** {@link MemoryMasterListComponent#SYS_PROMPT_SEQ} selects the system prompt. */
     public UiPatch selectEntry(int seq) {
         var detail = new MemoryDetailSectionComponent(memory, seq, json);
         return patch(UiPatch.Operation.replace(MemoryDetailSectionComponent.DETAIL_ID, detail.render()));

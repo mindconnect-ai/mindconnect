@@ -46,7 +46,7 @@ public record Turn(
 
     /**
      * Whether the turn stands still until someone answers what it asked; its interruption list says
-     * what. The one reader for this case, as {@code TurnOutcome#waitsForAnswer()} is in the loop.
+     * what.
      */
     public boolean waitsForAnswer() {
         return status == TurnStatus.INTERRUPTED;

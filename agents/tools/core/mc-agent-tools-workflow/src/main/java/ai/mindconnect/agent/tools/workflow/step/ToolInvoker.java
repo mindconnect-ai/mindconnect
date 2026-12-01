@@ -7,10 +7,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The seam between the workflow engine and the runtime's tool registry:
- * executes one tool by name. Implemented by the host application
- * (mc-agent-starter-workflow); steps reach it through {@link ToolInvokers}
- * because step instances are created outside any Spring context.
+ * The seam between the workflow engine and the runtime's tool registry,
+ * implemented by the host; steps reach it through {@link ToolInvokers}.
  */
 public interface ToolInvoker {
 

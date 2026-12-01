@@ -48,10 +48,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  *   <li><b>Delivery.</b> Snapshots go onto a {@link Channel}; every
  *       browser tab is a subscriber with its own bounded queue — a slow tab
  *       never slows the queue, and the listener callback itself only flips
- *       a flag. The wire side — the SSE connection, rendering each snapshot
- *       for the user who is looking — is {@link UserStream}'s: the board
- *       shares the user's stream instead of holding a connection of its
- *       own.</li>
+ *       a flag.</li>
  *   <li><b>Ownership.</b> A task belongs to whoever owns the session it runs
  *       for ({@code payload.sessionId} → {@link ManagedSession#userId()}); a
  *       sub-agent's session inherits its parent's user, so a whole task tree
@@ -166,8 +163,6 @@ public class TaskMonitor implements TaskListener {
         scheduler.shutdownNow();
     }
 
-    // ── observation ─────────────────────────────────────────────────────────
-
     @Override public void onSubmitted(TaskRecord task) { touch(); }
     @Override public void onStarted(TaskRecord task) { touch(); }
     @Override public void onStateChanged(TaskRecord task) { touch(); }
@@ -199,8 +194,6 @@ public class TaskMonitor implements TaskListener {
             log.warn("Task monitor snapshot failed: {}", e.toString());
         }
     }
-
-    // ── the board ───────────────────────────────────────────────────────────
 
     /** The badge's numbers right now, for the page render. */
     public Counts counts() {
@@ -350,8 +343,6 @@ public class TaskMonitor implements TaskListener {
         }
     }
 
-    // ── cancel ──────────────────────────────────────────────────────────────
-
     /** Whether {@code userId} may cancel this task: their own, and not finished yet. */
     public static boolean mayCancel(TaskView view, String userId) {
         return view.active() && !view.task().cancelRequested()
@@ -372,8 +363,6 @@ public class TaskMonitor implements TaskListener {
         if (record.get().status().terminal()) return CancelResult.ALREADY_FINISHED;
         return queue.cancel(taskId) ? CancelResult.CANCELLED : CancelResult.ALREADY_FINISHED;
     }
-
-    // ── delivery ────────────────────────────────────────────────────────────
 
     /**
      * Every snapshot from now on, live only: whoever subscribes already

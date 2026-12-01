@@ -21,18 +21,12 @@ import java.util.function.Supplier;
 /**
  * Lays what a user keeps in their own account over what the agent lists.
  *
- * <p>Nothing new is invented here. A user binding becomes an ordinary
- * {@link ToolBinding} with the overrides the runtime already understands — an
- * {@link AliasTool} target so the same tool can appear twice under two names,
- * and {@link PinnedParamsTool} values so each of those names runs on a
- * different account. That is exactly what an operator can write into an agent
- * definition by hand; the difference is that this is derived from
- * <em>their</em> connections instead of typed into a definition several people
- * share.
+ * <p>Nothing new is invented here: a user binding becomes an ordinary
+ * {@link ToolBinding} with the overrides the runtime already understands
+ * ({@link AliasTool}, {@link PinnedParamsTool}).
  *
- * <p>Order of the result is the agent's list first, then whatever the user
- * added — so the tools an agent was built around stay in front of the ones a
- * person brought along.
+ * <p>The agent's list comes first, so the tools an agent was built around stay
+ * in front of the ones a person brought along.
  */
 public class StoredUserToolSource implements UserToolSource {
 

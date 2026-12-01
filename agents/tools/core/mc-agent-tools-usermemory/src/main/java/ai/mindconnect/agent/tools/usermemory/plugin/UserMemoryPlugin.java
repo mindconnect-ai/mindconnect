@@ -21,12 +21,9 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * What agents remember of a user, in the runtime: whoever shows or edits it
- * asks the runtime for the {@link UserMemoryService}, and an agent that has
- * a memory tool reads the index of its entries in its instructions —
- * read-write with {@code memory_write}, read-only with {@code memory_read}
- * alone, and no section at all with neither. The memories are kept where a
- * store plugin says, in memory where none does.
+ * Provides the {@link UserMemoryService} and puts the memory index into the
+ * instructions of agents that have a memory tool; read-only with
+ * {@code memory_read} alone.
  */
 public final class UserMemoryPlugin implements Plugin {
 

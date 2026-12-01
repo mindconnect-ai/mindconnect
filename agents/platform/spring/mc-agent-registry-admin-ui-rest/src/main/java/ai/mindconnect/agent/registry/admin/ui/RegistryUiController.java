@@ -46,8 +46,6 @@ public class RegistryUiController {
         this.registry = registry;
     }
 
-    // ----------------------------------------------------------- the registries
-
     @GetMapping
     public UiPage page() {
         return list();
@@ -92,8 +90,6 @@ public class RegistryUiController {
         sourceId(id).ifPresent(registry::deleteSource);
         return list();
     }
-
-    // --------------------------------------------------------------- browsing
 
     @GetMapping("/{id}")
     public UiPage browsePage(@PathVariable String id) {
@@ -221,8 +217,6 @@ public class RegistryUiController {
                         outcome).render());
     }
 
-    // --------------------------------------------------------------- one entry
-
     @GetMapping("/api/{id}/entry/{entryId}")
     public UiPage entry(@PathVariable String id, @PathVariable String entryId) {
         // Nobody has chosen yet: the view unticks what something else still uses.
@@ -310,8 +304,6 @@ public class RegistryUiController {
                 new RegistryEntryView(source, index, entry.get(), registry::status,
                         contents, contentsError, excluded, report, error).render());
     }
-
-    // ----------------------------------------------------------------- helpers
 
     private Optional<RegistrySource> source(String id) {
         return sourceId(id).flatMap(registry::findSource);

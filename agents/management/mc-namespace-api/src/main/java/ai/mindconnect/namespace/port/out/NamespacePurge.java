@@ -8,9 +8,7 @@ import ai.mindconnect.agent.scope.Namespace;
  *
  * <p>Deleting a namespace is the one operation that reaches across every
  * store at once, so it is a port each store implements for itself rather
- * than a method on the stores' own interfaces. The namespace service calls
- * every purge it was given, then drops the namespace's record; a purge that
- * fails keeps the record, so the deletion can be tried again.
+ * than a method on the stores' own interfaces.
  */
 @FunctionalInterface
 public interface NamespacePurge {

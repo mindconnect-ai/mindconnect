@@ -67,8 +67,7 @@ public final class VectorStoreEntriesComponent implements UiComponent {
                 .rowAction(UiAction.danger("delete-file", "Remove").icon("delete")
                         .confirm("Take this entry off the store? A document goes with it; a stored file "
                                 + "stays searchable in the other stores and chats that list it.")
-                        // Ids may contain slashes (paths of documents from before 0.9) — they
-                        // travel URL-encoded in the query, never in the path.
+                        // Ids may contain slashes: they travel encoded in the query, never in the path.
                         .dispatch("DELETE", BASE + "/stores/" + enc + "/files?file={id}"));
         for (NamedEntry named : found.items()) {
             table.row(Map.of(

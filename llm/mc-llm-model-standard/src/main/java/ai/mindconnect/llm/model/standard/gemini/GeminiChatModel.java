@@ -157,12 +157,10 @@ public class GeminiChatModel extends SseStreamingChatModel {
     protected ObjectNode buildRequestNode(LlmChatModelRequest request) throws IOException {
         ObjectNode root = objectMapper.createObjectNode();
 
-        // Generation config
         ObjectNode genConfig = root.putObject("generationConfig");
         genConfig.put("temperature", request.temperature());
         genConfig.put("maxOutputTokens", request.maxOutputTokens());
 
-        // Extract system message
         List<LlmMessage> nonSystemMessages = new ArrayList<>();
         for (LlmMessage msg : request.messages()) {
             if (msg.role() == MessageRole.SYSTEM) {
@@ -182,7 +180,6 @@ public class GeminiChatModel extends SseStreamingChatModel {
             ObjectNode turn = contents.addObject();
 
             if (msg.role() == MessageRole.TOOL) {
-                // Tool result → user turn with functionResponse part
                 turn.put("role", "user");
                 ArrayNode parts = turn.putArray("parts");
                 ObjectNode part = parts.addObject();
@@ -191,7 +188,6 @@ public class GeminiChatModel extends SseStreamingChatModel {
                 funcResp.putObject("response").put("content", msg.content() != null ? msg.content() : "");
             } else if (msg.role() == MessageRole.ASSISTANT
                     && msg.toolCalls() != null && !msg.toolCalls().isEmpty()) {
-                // Assistant tool calls → model turn with functionCall parts
                 turn.put("role", "model");
                 ArrayNode parts = turn.putArray("parts");
                 for (ToolCall tc : msg.toolCalls()) {

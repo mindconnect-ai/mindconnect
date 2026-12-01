@@ -66,7 +66,7 @@ public final class ChatAgent {
         return agent.withDefinition(agent.definition().withMetadata(AgentDefinition.AGENT_ID, agent.id().value()));
     }
 
-    /** The agent's id as the chat's links and forms carry it; {@code null} for an agent without one. */
+    /** {@code null} for an agent without one. */
     public static AgentId id(ManagedAgent agent) {
         return agent == null ? null : agent.id();
     }
@@ -87,14 +87,12 @@ public final class ChatAgent {
         return agent.definition().modelSettings().model();
     }
 
-    /** The agents this one may hand work to, empty when it may call nobody. */
     public static List<String> subAgents(ManagedAgent agent) {
         return agent.definition().subAgents();
     }
 
-    /** The definition on another prompt and another model, everything else as it is. */
+    /** Keeps the rest of the model settings: a temperature is not the model's. */
     public static AgentDefinition withPromptAndModel(AgentDefinition definition, String prompt, String model) {
-        // Another model keeps what else the settings say: a temperature is not the model's.
         return definition.withInstructions(prompt).withModel(model);
     }
 

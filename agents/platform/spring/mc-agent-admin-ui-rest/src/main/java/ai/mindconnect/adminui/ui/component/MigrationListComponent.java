@@ -20,17 +20,11 @@ import java.util.Map;
 
 /**
  * Lists pending migrations (bundled initial-data that is new or differs from
- * what is stored), grouped into one collapsible section per entity type — the
- * same layout the tool catalog uses. Each changed record shows its field-level
- * differences as a Before/After table; each item has an Apply action, each
- * diff row an Apply of its own (that one field only, the rest of the stored
- * record — an API key, say — is kept), and a header "Apply all" applies every
- * pending change at once.
+ * what is stored) by entity type, with Apply per item, per field and for all.
+ * Applying a single field keeps the rest of the stored record, an API key say.
  *
- * <p>An apply answers with a patch rather than the whole page (see
- * {@link #afterApply}): the applied item leaves the list, the counts follow,
- * and the rest of the screen — which sections are open, the scroll position —
- * stays as it was.
+ * <p>An apply answers with a patch ({@link #afterApply}), so open sections and
+ * the scroll position stay as they were.
  */
 public final class MigrationListComponent implements UiComponent {
 
@@ -57,8 +51,6 @@ public final class MigrationListComponent implements UiComponent {
 
         list.action(applyAll(pending.size()));
 
-        // One collapsible section per entity type (closed), in the
-        // order the service emits them.
         Map<EntityType, List<PendingMigration>> byType = new LinkedHashMap<>();
         for (PendingMigration p : pending) {
             byType.computeIfAbsent(p.entityType(), t -> new ArrayList<>()).add(p);
@@ -69,8 +61,7 @@ public final class MigrationListComponent implements UiComponent {
             for (PendingMigration p : typePending) {
                 groupList.item(migrationItem(p));
             }
-            // Empty label: the collapse summary is the heading; a label would
-            // render the type name a second time inside the open section.
+            // Empty label: the collapse summary is the heading.
             list.item(UiList.Item.of(gid, "")
                     .content(groupList)
                     .collapsible(groupSummary(type, typePending.size()), false, gid + "-sum"));
@@ -79,13 +70,8 @@ public final class MigrationListComponent implements UiComponent {
     }
 
     /**
-     * What the screen needs after {@code applied} (one whole migration, or one
-     * field of it) was applied, given what is still pending now. The item is
-     * swapped for its remaining diff, or leaves the list when nothing of it is
-     * pending any more — taking its section with it when that was the last of
-     * its type — and the section count and "Apply all" follow. Once nothing at
-     * all is pending the list is rendered afresh, which is the "up to date"
-     * message.
+     * The item shrinks to its remaining diff or leaves the list (with its section,
+     * if it was the last); once nothing is pending the list is rendered afresh.
      */
     public UiPatch afterApply(PendingMigration applied, String message) {
         var patch = UiPatch.of().toast(UiToast.success(message));
@@ -94,7 +80,6 @@ public final class MigrationListComponent implements UiComponent {
         }
         var stillPending = pending.stream().filter(p -> p.id().equals(applied.id())).findFirst();
         if (stillPending.isPresent() && !stillPending.get().diffs().isEmpty()) {
-            // Only part of it was applied: the diff table loses those rows.
             PendingMigration p = stillPending.get();
             patch.patch(UiPatch.Operation.replace(diffTableId(p), diffTable(p)));
             patch.patch(UiPatch.Operation.replace(itemSummaryId(p), UiText.of(itemSummaryId(p), itemSummary(p))));
@@ -132,8 +117,7 @@ public final class MigrationListComponent implements UiComponent {
     private static UiList.Item migrationItem(PendingMigration p) {
         String badge = p.status() == Status.NEW ? "[NEW]" : "[CHANGED]";
         boolean hasDiff = !p.diffs().isEmpty();
-        // Collapsible items are represented by their summary line alone (badge,
-        // name, field count) — a label would repeat it as a second heading.
+        // A collapsible item is its summary line alone; a label would repeat it.
         var item = UiList.Item.of(p.id(), hasDiff ? "" : badge + " " + p.name())
                 .action(UiAction.primary("apply", "Apply").icon("check")
                         .confirm("Apply migration for '" + p.name() + "'?")
@@ -163,11 +147,7 @@ public final class MigrationListComponent implements UiComponent {
         return "migration-diff-" + p.id();
     }
 
-    /**
-     * Field-level differences as a Before (stored) / After (bundled) table.
-     * Every row carries its own Apply: the client fills {@code {id}} with the
-     * row id, which is the (URL-encoded) field name.
-     */
+    /** Before (stored) / After (bundled); a row's id is the URL-encoded field name. */
     private static UiTable diffTable(PendingMigration p) {
         var table = UiTable.of(diffTableId(p), null).stackOnMobile(true)
                 .column(UiColumn.text("field", "Field"))

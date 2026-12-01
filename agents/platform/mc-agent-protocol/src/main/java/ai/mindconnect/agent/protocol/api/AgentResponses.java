@@ -8,7 +8,7 @@ import java.util.function.Consumer;
 
 /**
  * The response side of the protocol — the ONLY inbound command surface
- * (concept 4: observation is a broadcast, command is a queue). Every
+ * (observation is a broadcast, command is a queue). Every
  * transport is a thin adapter onto these four methods:
  *
  * <pre>

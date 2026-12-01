@@ -25,19 +25,11 @@ import java.util.function.Supplier;
 
 /**
  * The views as one JSON file per user, under
- * {@code <dataDir>/<namespace>/mail-views/<user>.json} — the same shape as
- * the built-in todo list keeps its book.
+ * {@code <dataDir>/<namespace>/mail-views/<user>.json}.
  *
- * <p>Written to a temporary file and moved over the real one, so a crash
- * mid-write leaves the old file whole. A user's views are dozens, not
- * thousands; one file read per request is nothing beside the mail behind it.
- *
- * <p>All of a user's views are one file, so every save and delete is a read,
- * a change and a write of all of them — held under that file's lock from the
- * read to the move, and written through a temporary file of its own. Two
- * saves at once (the agent adding to its list while the person ticks a row)
- * used to share one {@code .tmp} and each write the file as it had read it,
- * so one of the two changes was lost.
+ * <p>Every save and delete rewrites the user's file under the file's lock,
+ * through a temporary file of its own, so a crash leaves the old file whole
+ * and two concurrent saves cannot lose one.
  */
 public final class FileViewStore implements ViewStore {
 

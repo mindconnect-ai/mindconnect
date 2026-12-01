@@ -18,12 +18,10 @@ public record SessionDirectories(Optional<Path> working, List<Path> additional) 
         additional = List.copyOf(additional);
     }
 
-    /** These directories with another working directory; the additional ones stay. */
     public SessionDirectories withWorking(Optional<Path> changed) {
         return new SessionDirectories(changed, additional);
     }
 
-    /** These directories with other additional ones; the working directory stays. */
     public SessionDirectories withAdditional(List<Path> changed) {
         return new SessionDirectories(working, changed);
     }

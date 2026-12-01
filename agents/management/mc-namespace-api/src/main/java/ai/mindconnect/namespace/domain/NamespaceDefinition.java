@@ -14,37 +14,22 @@ import java.util.Set;
  * A namespace as the installation knows it: the partition everything else
  * lives in, and who may work there in which role.
  *
- * <p>The id is the {@link Namespace} every adapter is bound to — the
- * directory name on disk, the partition column in Postgres. Membership is the
- * n:m side of "a user can work in several namespaces": the record lists its
- * people, and a user's namespaces are the records that list them.
- *
- * <p><strong>People are listed by e-mail</strong>, in one of two lists.
- * {@link #admins()} shape the namespace, {@link #users()} work in it — see
- * {@link NamespaceRole}. An e-mail exists before an account does, so a
- * namespace can be prepared for people who have never signed in; nothing has
- * to be pending, and nothing has to be sent. Addresses are lower-cased and
- * kept as {@link Email} values, so a list in JSON is plain addresses.
+ * <p>The record lists its people, and a user's namespaces are the records that
+ * list them. People are listed by e-mail, because an e-mail exists before an
+ * account does: a namespace can be prepared for people who have never signed in.
  *
  * <p>The creator is one entry among the admins, and the only one that cannot
  * be taken out: a namespace without an admin would be nobody's to clean up.
- * Deleting stays theirs alone — an admin they promoted shapes the namespace,
- * but does not get to throw away everyone's work.
  *
- * @param id          the namespace, as the stores know it
  * @param displayName what to show; null falls back to the id
  * @param createdBy   who created it, as an entry; null for the installation's default namespace
- * @param createdAt   when it was created
  * @param admins      who shapes it, the creator included; never null
  * @param users       who works in it; never null, and never anyone who is also an admin
  * @param environment the namespace's variables — an API key everyone working here shares, say —
  *                    which {@code ${VAR}} placeholders resolve from after the user's own and
  *                    before the process's; values are stored encrypted, {@code enc:} prefixed
- * @param brand       the brand this namespace belongs to, as that brand's own namespace id:
- *                    a brand's namespace carries its own id, a namespace created by somebody
- *                    working under that brand carries it too, and null means it belongs to no
- *                    brand. It is what decides where a namespace is offered at all — under the
- *                    addresses of its brand, and nowhere else
+ * @param brand       the brand this namespace belongs to, as that brand's own namespace id; null
+ *                    for none. A namespace is offered under the addresses of its brand only
  */
 public record NamespaceDefinition(
         Namespace id,

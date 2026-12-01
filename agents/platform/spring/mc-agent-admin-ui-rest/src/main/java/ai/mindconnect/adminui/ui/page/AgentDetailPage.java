@@ -11,14 +11,9 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 
 /**
- * Agent detail page with the Details / Tools / Sessions tabs. Holds
- * the full-render and the two patch entry points the controller
- * targets after Delete-Session and Delete-Tool — those are the only
- * incremental updates the page supports.
- *
- * <p>The {@code initialSection} / {@code selectedRowId} let the
- * controller deep-link the user back to a specific tab+row after an
- * add/edit/copy round-trip.
+ * Agent detail page with the Details / Tools / Sessions tabs. The
+ * {@code initialSection} / {@code selectedRowId} deep-link the user back to a
+ * tab and row after an add/edit/copy round-trip.
  */
 public final class AgentDetailPage extends AdminPage {
 
@@ -67,20 +62,13 @@ public final class AgentDetailPage extends AdminPage {
         return UiPage.of("/admin/agents/" + agent.id().value(), detail.render());
     }
 
-    /**
-     * REPLACE patch for the Sessions table — called after a session
-     * delete so the row disappears without re-fetching the whole
-     * detail page.
-     */
+    /** After a session delete, so the row disappears without re-fetching the whole page. */
     public UiPatch refreshSessions() {
         var table = new SessionTableComponent(agent.id(), userId,
                 sessionManagement);
         return patch(UiPatch.Operation.replace(table.id(), table.render()));
     }
 
-    /**
-     * REPLACE patch for the Tools table — called after a tool delete.
-     */
     public UiPatch refreshTools() {
         var table = new ToolTableComponent(agent, json).asksByDefault(asksByDefault);
         return patch(UiPatch.Operation.replace(table.id(), table.render()));

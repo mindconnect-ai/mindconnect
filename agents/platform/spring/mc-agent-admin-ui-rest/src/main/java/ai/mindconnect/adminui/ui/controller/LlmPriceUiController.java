@@ -41,17 +41,6 @@ import java.util.Optional;
  * The "Pricing" section of an LLM config: add, edit and remove its price
  * periods. Its own endpoints under the config's, because a price is its own
  * entity — the config form never carries it.
- *
- * <p>Add and edit open a dialog; a save that breaks a rule (overlapping
- * periods, a price for an alias, a malformed number) keeps the dialog open
- * with the reason. Every change answers with the section's table replaced
- * in place.
- *
- * <p>A price is for one model of the config. The dialog's Model field is
- * prefilled with the model the config serves now — a
- * {@code ${OPENAI_MODEL:gpt-6-luna}} placeholder resolved the way the
- * gateways resolve it ({@link LlmConfig#resolvedModel}), from the same
- * {@link EnvVarResolver} — and any other name may be typed.
  */
 @RestController
 @RequestMapping("/admin/api/llm-configs")
@@ -95,7 +84,6 @@ public class LlmPriceUiController {
         return currentModel(config, environment);
     }
 
-    /** The section on its own — what the detail and edit pages embed. */
     @GetMapping("/{id}/prices")
     public ResponseEntity<UiNode> section(@PathVariable("id") String configId) {
         return config(configId)
@@ -162,8 +150,6 @@ public class LlmPriceUiController {
     public UiPatch close() {
         return UiPatch.of().patch(UiPatch.Operation.remove(LlmPricingComponent.DIALOG_ID));
     }
-
-    // ── internals ───────────────────────────────────────────────────────────
 
     private UiPatch save(LlmConfig config, LlmPriceId id, Map<String, Object> raw, boolean isNew) {
         FormBody body = new FormBody(raw);

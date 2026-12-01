@@ -20,32 +20,15 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * The windows in Postgres, a row per mail: {@code mc_mail_window} holds one
- * row per namespace, user, account and folder with what the window knows
- * beside its heads (total, when it was synced, the size it was filled to);
- * {@code mc_mail_head} one row per head in it, the head as the document, its
- * date beside it for the order, and an {@code embedding} column that a
- * semantic search is to fill — nothing writes it yet.
+ * The windows in Postgres: one {@code mc_mail_window} row per namespace, user,
+ * account and folder, and one {@code mc_mail_head} row per head, keyed by
+ * {@code (namespace, id)} with the id URL-encoded as the file adapter names its
+ * path segments. The {@code embedding} column is unused so far and needs
+ * pgvector; without the extension the table has no such column.
  *
- * <p>Keys are {@code (namespace, id)}; the id is user, account and folder —
- * and for a head its message id — each URL-encoded as the file adapter names
- * its path segments ({@code <user>/<account>/<folder>[/<message>]}).
- *
- * <p>{@link #save} writes the window row and brings the heads in line in one
- * transaction: a head still in the window has its document replaced — only
- * its document, so its embedding stays — and a head that left the window
- * leaves the table with its embedding. The window row is written first, so
- * two saves of one window take turns. {@link #load} reads both in one
- * statement, newest first as the window orders them.
- *
- * <p>The embedding column needs pgvector. Where the extension cannot be had,
- * the table is made without the column, and the first start that finds the
- * extension adds it.
- *
- * <p>The namespace is asked per call, like the file adapter's: one store
- * serves every namespace, and every statement matches the one of the moment.
- * A cache, like the files: nothing is imported from them, a window missing
- * here is filled again from the provider.
+ * <p>{@link #save} replaces a head's document only, so its embedding stays; the
+ * window row is written first, so two saves of one window take turns. A cache:
+ * a window missing here is filled again from the provider.
  */
 public final class PgMailIndexStore implements MailIndexStore {
 

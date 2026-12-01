@@ -8,14 +8,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
- * Renders one step as JSON and reads an edited step back. Uses the same mapper
- * as the workflow store, so what the raw editor shows is byte-for-byte the
- * subtree as it sits in the workflow file — including the {@code @class}
- * discriminator that selects the step type on the way back in.
- *
- * <p>The raw editor is the escape hatch for everything the typed forms don't
- * cover yet (if-conditions, HTTP headers, call-workflow params): a container's
- * JSON carries its children, so editing it edits the whole subtree at once.
+ * Renders one step as JSON and reads an edited step back, with the workflow
+ * store's mapper, so the raw editor shows the subtree exactly as it sits in the
+ * workflow file, {@code @class} included.
  */
 public final class StepJsonMapper {
 
@@ -27,10 +22,8 @@ public final class StepJsonMapper {
     }
 
     /**
-     * The step's properties as an ordered map — what the details dialog walks
-     * to show every populated field without a per-type view. Children and the
-     * {@code @class} discriminator are in the map too; the caller skips what
-     * it renders elsewhere.
+     * The step's properties as an ordered map, children and {@code @class} included,
+     * so the details dialog needs no per-type view.
      */
     public java.util.Map<String, Object> toMap(StepData step) {
         return mapper.convertValue(step,
@@ -56,9 +49,8 @@ public final class StepJsonMapper {
     }
 
     /**
-     * Parses an edited step. Throws {@link InvalidStepJsonException} with a
-     * message fit to show the user — malformed JSON is expected input here,
-     * not a server fault.
+     * Throws {@link InvalidStepJsonException} with a message fit to show the user:
+     * malformed JSON is expected input here, not a server fault.
      */
     public StepData fromJson(String json) {
         if (json == null || json.isBlank()) {

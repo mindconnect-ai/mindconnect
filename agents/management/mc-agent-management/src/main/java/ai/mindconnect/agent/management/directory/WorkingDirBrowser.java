@@ -114,12 +114,10 @@ public final class WorkingDirBrowser {
         return new Listing(root == null ? null : root.toString(), current, parentOrNull, List.copyOf(subdirs), truncated);
     }
 
-    /** {@link #create(String, String, String)} for a typed user id. */
     public Path create(ai.mindconnect.agent.UserId userId, String parent, String name) {
         return create(userId == null ? null : userId.value(), parent, name);
     }
 
-    /** Same as {@link #list(String, String)}, for a typed user id. */
     public Listing list(ai.mindconnect.agent.UserId userId, String path) {
         return list(userId == null ? null : userId.value(), path);
     }

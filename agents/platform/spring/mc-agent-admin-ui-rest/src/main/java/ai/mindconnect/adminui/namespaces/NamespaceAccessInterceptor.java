@@ -24,10 +24,8 @@ import java.util.function.Predicate;
  * to whoever asks. The price is that a screen meant for users has to be named
  * here, and a test says so out loud.
  *
- * <p>This is a second line, not the authority. What a role may do is decided
- * where it is done ({@code NamespaceService}), and the navigation simply does
- * not offer what a user cannot reach ({@code AdminLayout.chatOnly}). This
- * catches the controller somebody adds without asking either.
+ * <p>This is a second line, not the authority: what a role may do is decided
+ * where it is done. This catches the controller somebody adds without asking.
  *
  * <p>Beside the list, an extension's manifest can open a route to users
  * ({@code "roles": ["USER"]}): a member of the namespace passes there while

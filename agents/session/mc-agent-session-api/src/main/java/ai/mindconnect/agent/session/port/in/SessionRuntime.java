@@ -35,17 +35,11 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 
 /**
  * Sessions and their turns as one piece a program holds: open a session, say something in it
- * and wait for the answer, and close what runs the turns when done. {@code SessionRuntimeBuilder}
- * of {@code mc-agent-session-builder} puts one together in the process.
+ * and wait for the answer, and close what runs the turns when done.
  *
- * <p>Two ways to run a turn, kept apart on purpose. {@link #start}, {@link #ask}, {@link #resume} and
- * {@link #attach} block: they return the {@link Turn} once it has ended or stops to ask, which is the
- * implementation's business — how it learns that a turn stands still depends on what runs the turns.
- * {@link TurnService#submit} and {@link #followUp} return at once, and the turn runs in the
- * background, followed with {@link TurnService#subscribe} or {@link #attach}. Everything else here
- * only connects the two services. A session or a turn is named by its id, as the services name
- * them; what comes back is the object as it stands. The parameters stand in one order: the
- * target — session or turn — then the input, then the listener.
+ * <p>{@link #start}, {@link #ask}, {@link #resume} and {@link #attach} block until the turn stands
+ * still; {@link #followUp} and {@link TurnService#submit} return at once. The parameters stand in
+ * one order: the target — session or turn — then the input, then the listener.
  */
 public interface SessionRuntime extends AutoCloseable {
 
@@ -210,13 +204,10 @@ public interface SessionRuntime extends AutoCloseable {
      * {@linkplain Turn#waitsForAnswer() waits for an answer} lists what it asks in its
      * interruptions, for {@link #resume}.
      *
-     * <p>{@code listener} hears what happens to the turn, on the session's stream, in the order it
-     * happened: what the loop reports ({@code TurnStreamEvent}: text, tool calls, messages, the
-     * approvals and questions it asks), what the runtime adds of it ({@code SessionStreamEvent}:
-     * {@code Steered}, {@code ApprovalResolved}, {@code Waiting}, {@code Resumed}, the start and end of
-     * the sub-agents it calls, and its own {@code Done}, {@code Failed} or {@code Cancelled}) and the events plugins
-     * tell in its session. What the sub-agents say in their own sessions it does not hear. Every
-     * event it hears has been handed to it before this method returns. {@link SessionEvent#event()}
+     * <p>{@code listener} hears what happens to the turn on the session's stream, in the order it
+     * happened: what the loop reports, what the runtime adds and what plugins tell in its session;
+     * not what the sub-agents say in their own sessions. Every event it hears has been handed to it
+     * before this method returns. {@link SessionEvent#event()}
      * gives an event's typed form, {@link SessionEvent#as} a plugin's.
      *
      * @throws TurnRefusedException if a guard refuses the message; no turn exists then

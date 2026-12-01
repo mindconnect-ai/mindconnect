@@ -23,20 +23,12 @@ import java.util.stream.Collectors;
 
 /**
  * A {@link ToolRegistry} that leaves out the tools of extensions switched
- * off in the namespace at hand. Wraps the bean the tools feature registers —
- * the operator's tool settings already laid over the classpath's offer — so
- * it is the outermost layer: a namespace that turned an extension off has
- * said something about the whole extension, and no tool setting and no
- * agent definition brings one of its tools back.
+ * off in the namespace at hand. It is the outermost layer: a namespace that
+ * turned an extension off has said something about the whole extension, and
+ * no tool setting and no agent definition brings one of its tools back.
  *
- * <p>Which tools belong to which extension is what the manifests declare
- * under {@code contributes.tools.names} — patterns like {@code acme_*}. A
- * tool no manifest claims is nobody's to hide.
- *
- * <p>The decision is the namespace's, so it is asked per call through the
- * service, whose stores are routed by the current scope — once per call,
- * whatever the number of names. Off a bound scope — a warm-up, a start-up
- * routine — there is no namespace to have decided, and nothing is hidden.
+ * <p>A tool no manifest claims is nobody's to hide. Off a bound scope there is
+ * no namespace to have decided, and nothing is hidden.
  */
 public final class ExtensionToolRegistry implements ToolRegistry {
 

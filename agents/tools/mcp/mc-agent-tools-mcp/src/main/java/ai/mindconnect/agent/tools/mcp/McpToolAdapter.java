@@ -18,17 +18,9 @@ import java.util.Map;
  * description and schema all come from the server's own {@code tools/list} —
  * there is no hand-written wrapper per sub-tool, and none should be added.
  *
- * <p>Built without demanding a caller: the tool catalog resolves a tool
- * with no user and no session just to read its description and schema, and
- * a metadata question must not require the means to make a call. The
- * provider hands over the {@link McpCaller} the calls go out as, or none when
- * there is nothing to call through.
- *
- * <p>Every failure comes back as text starting with {@code Error:}. That is
- * the prefix the tool-call worker, the chat's call history and the workflow
- * tool step read a failure by; any other wording counts as a result, so the
- * chat would show the call as successful and a workflow step would carry on
- * with the complaint as its output.
+ * <p>Built without demanding a {@link McpCaller}: the tool catalog resolves a
+ * tool with no user and no session just to read its description and schema.
+ * Failures start with {@code Error:}, the prefix callers read a failure by.
  */
 final class McpToolAdapter implements Tool {
 

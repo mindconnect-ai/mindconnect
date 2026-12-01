@@ -6,20 +6,8 @@ import ai.mindconnect.workflow.domain.VariableAssignment;
 import java.util.Map;
 
 /**
- * Builds {@link AssignVariablesData} from DSL property lines.
- *
- * <p>Every property key becomes a variable name and every value becomes
- * the expression or literal assigned to it.
- *
- * <p>The reserved key {@code result} sets {@code assignResultToVar}.
- *
- * <p>Example:
- * <pre>
- *   :assign computeSum
- *     sum = spel: a + b
- *     result = sum
- *   ;
- * </pre>
+ * Builds {@link AssignVariablesData}: every property becomes an assignment,
+ * except the reserved key {@code result}, which sets {@code assignResultToVar}.
  */
 public class AssignDslStepBuilder implements DslStepBuilder {
 

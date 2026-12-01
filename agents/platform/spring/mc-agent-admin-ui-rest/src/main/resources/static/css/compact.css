@@ -7,13 +7,8 @@
  * type, tighter rows, less padding everywhere, so more fits on a screen and
  * the eye travels less between related things.
  *
- * This file used to be 190 lines. It had to name every component one by one
- * — list row, table cell, field, button, menu link, dialog, toast — because
- * sui.css wrote its padding as literals and there was nothing to override
- * but the rules themselves. Since the framework put its spacing on a scale,
- * a density theme is what it should always have been: the same scale, one
- * step down. What is left below the token block is only the handful of
- * sizes that are deliberately not spacing.
+ * The framework's spacing is a scale, so a density theme is the same scale one
+ * step down; below the token block are only the sizes that are not spacing.
  *
  * The steps keep their proportions to each other rather than each being
  * chosen again — this is the framework's rhythm at about three quarters,
@@ -54,8 +49,7 @@
 }
 
 
-/* ── What the scale does not reach ────────────────────────────────────────
-   Three sizes that are not spacing, and so were deliberately left as
+/* Three sizes that are not spacing, and so were deliberately left as
    literals in sui.css. They have to be named here, and this short list is
    the honest measure of how far the tokens got: everything else above is
    the scale doing the work. */
@@ -80,8 +74,7 @@
 }
 
 
-/* ── The chat ────────────────────────────────────────────────────────────
-   Through the two variables the chat module offers, rather than by reaching
+/* Through the two variables the chat module offers, rather than by reaching
    into its rules: turns sit closer together, and the column narrows a little
    because a shorter line suits a smaller face. The measure stays wide enough
    to read — density is about the space between things, not about cramming

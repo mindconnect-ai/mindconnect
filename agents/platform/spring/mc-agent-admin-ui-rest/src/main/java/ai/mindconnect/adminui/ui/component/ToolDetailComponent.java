@@ -23,12 +23,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Optional;
 
 /**
- * Read-only detail view of one agent's tool. Shows the tool's name,
- * description, overrides (as pretty-printed JSON) and — when the
- * {@link ToolRegistry} can resolve the tool — its parameters as a
- * readable table. Header has
- * an Edit action and a Back link that returns to the agent's Tools
- * tab with this row pre-selected.
+ * Read-only detail view of one agent's tool binding, with its parameters when
+ * the {@link ToolRegistry} can resolve the tool.
  */
 public final class ToolDetailComponent implements UiComponent {
 
@@ -57,8 +53,7 @@ public final class ToolDetailComponent implements UiComponent {
             catch (JsonProcessingException ignored) {}
         }
 
-        // Schema comes from the registry, or — for inline tools (run_agent /
-        // run_agents, brought by the sub-agent plugin) — from its definitions.
+        // run_agent / run_agents come from the sub-agent plugin, not the registry.
         Object schema = null;
         var resolved = toolRegistry.resolve(tool, Optional.empty());
         if (resolved.isPresent()) {
@@ -81,9 +76,7 @@ public final class ToolDetailComponent implements UiComponent {
                         "/admin/agents/" + agent.id().value() + "?section=tools&row=" + ToolBindingId.ofOrRandom(tool).value(),
                         "← Back to Agent"));
 
-        // The parameters the LLM will actually be offered (pinned params are
-        // already stripped by the resolve path), plus the config overrides the
-        // tool declares — both as readable tables.
+        // Pinned params are already stripped: these are the parameters the LLM is offered.
         UiNode schemaTable = ToolSchemaTable.render(id() + "-schema", schema);
         UiNode overridesTable = ToolSchemaTable.render(id() + "-ov-schema",
                 toolRegistry.overridesSchema(tool.name()), "Config Overrides");

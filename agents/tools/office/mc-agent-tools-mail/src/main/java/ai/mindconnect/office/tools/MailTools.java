@@ -101,8 +101,6 @@ final class MailTools {
                 : "Which mailbox, as provider.key. Optional when there is only one.");
     }
 
-    // ── reading ─────────────────────────────────────────────────────────────
-
     private Tool folders(UserId user, Accounts<ConnectedMailbox> accounts) {
         return new OfficeTool(FOLDERS,
                 "List the folders of the user's mailboxes, with their ids and unread counts where the "
@@ -339,8 +337,6 @@ final class MailTools {
                 });
     }
 
-    // ── changing ────────────────────────────────────────────────────────────
-
     private Tool markRead(UserId user, Accounts<ConnectedMailbox> accounts) {
         return new OfficeTool(MARK_READ,
                 "Mark messages as read or unread.",
@@ -438,21 +434,15 @@ final class MailTools {
                 });
     }
 
-    // ── writing through ─────────────────────────────────────────────────────
-
     /**
      * What a move or a delete did, into the window index: the messages that
      * left {@code at} (or were not there any more) are taken out of its
      * window, and a moved one goes into the window of {@code to} under the
      * id it has there.
      *
-     * <p>Without this the window kept listing them. Its comparison with the
-     * provider only reaches the newest page, so an older message that was
-     * deleted stayed in {@code mail_list} for good. A move whose new id the
-     * provider did not say (IMAP without UIDPLUS), or whose head the source
-     * window did not hold, cannot be put into the target's window; that
-     * window is forgotten instead, and filled again the next time somebody
-     * looks.
+     * <p>The window's comparison with the provider only reaches the newest
+     * page, so it would keep listing an older message. A move without a known
+     * new id forgets the target window instead.
      */
     private void gone(UserId user, Location at, Location to, List<Outcome> outcomes) {
         if (index == null) return;
@@ -501,13 +491,9 @@ final class MailTools {
         }
     }
 
-    // ── the parts ───────────────────────────────────────────────────────────
-
     /**
-     * The words one call looks for. "This is not a query language" is the
-     * whole point: a model that writes Gmail's {@code a OR b} had it searched
-     * for as one string by IMAP and Graph, which find nothing — so the words
-     * are split here and each is a search of its own.
+     * The words one call looks for, each a search of its own: IMAP and Graph
+     * would search Gmail's {@code a OR b} as one string and find nothing.
      */
     static List<String> terms(String text) {
         if (text == null || text.isBlank()) return java.util.Collections.singletonList(null);

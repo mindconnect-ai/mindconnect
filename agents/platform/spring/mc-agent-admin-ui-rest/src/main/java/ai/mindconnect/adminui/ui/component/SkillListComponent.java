@@ -18,10 +18,8 @@ import java.util.List;
  * The skills this installation can offer, stored ones first and the files a
  * user or a project keeps after them.
  *
- * <p>A file-borne skill has no actions: it is edited where it lies, in the
- * repository or the home directory it came from, and a Delete button on this
- * screen would promise something the admin UI must not do. Its row says
- * where it came from instead.
+ * <p>A file-borne skill has no actions: it is edited where it lies, and a
+ * Delete button would promise something the admin UI must not do.
  */
 public final class SkillListComponent implements UiComponent {
 
@@ -87,7 +85,6 @@ public final class SkillListComponent implements UiComponent {
         return where == null ? skill.description() : skill.description() + " · " + where;
     }
 
-    /** Compact search in the list header: typing + Enter re-renders the list filtered. */
     private UiForm searchForm() {
         String formId = "skill-search";
         UiForm form = UiForm.of(formId, null);

@@ -10,18 +10,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Step names, treated as what they actually are: the identity of a step.
- *
- * <p>A workflow already depends on names being unique — {@code JumpToData.jumpTo}
- * and {@code resultFrom} resolve a step by name, and would silently take the
- * first match if two steps shared one. {@link WorkflowMutator} addresses steps
- * the same way. This class is where that assumption is made true instead of
- * merely hoped for: an editor calls {@link #ensureUnique} after loading and
- * {@link #uniqueName} before inserting.
- *
- * <p>The engine also auto-names unnamed steps, but with a UUID — fine for
- * {@code jumpTo}, useless in a UI. The names minted here are readable
- * ({@code code_1}, {@code if_2}) because a user has to see and type them.
+ * Keeps step names unique, since {@code jumpTo}, {@code resultFrom} and
+ * {@link WorkflowMutator} address steps by name and would silently take the
+ * first match. The names minted here are readable ({@code code_1}) because a
+ * user has to see and type them.
  */
 public final class StepNames {
 
@@ -34,7 +26,6 @@ public final class StepNames {
         return names;
     }
 
-    /** Whether {@code name} is already used by some step in {@code wf}. */
     public static boolean isTaken(WorkflowData wf, String name) {
         return allNames(wf).contains(name);
     }
@@ -57,10 +48,8 @@ public final class StepNames {
     }
 
     /**
-     * Gives every unnamed step a readable, unique name, and disambiguates any
-     * duplicates a hand-edited file may carry — the second {@code greet} becomes
-     * {@code greet_2}. Idempotent: a workflow that is already well-named comes
-     * back untouched.
+     * Names unnamed steps and disambiguates duplicates a hand-edited file may
+     * carry; idempotent.
      *
      * @return true if anything was renamed, i.e. the workflow needs saving
      */
@@ -74,8 +63,6 @@ public final class StepNames {
         boolean changed = false;
         for (StepData step : steps) {
             String name = step.getName();
-            // Unnamed, or a name someone else already holds — either way it
-            // cannot serve as an address, so mint a fresh one.
             if (name == null || name.isBlank() || taken.contains(name)) {
                 String base = (name == null || name.isBlank()) ? step.getType() : name;
                 step.setName(uniqueName(taken, base));
@@ -87,8 +74,6 @@ public final class StepNames {
         return changed;
     }
 
-    // -----------------------------------------------------------------------
-
     private static void collect(List<StepData> steps, Set<String> names) {
         if (steps == null) return;
         for (StepData step : steps) {
@@ -99,10 +84,7 @@ public final class StepNames {
         }
     }
 
-    /**
-     * The steps nested inside {@code step}, flattened across an if's branches.
-     * Only used to walk names, so the branch a step sits in does not matter.
-     */
+    /** Flattened across an if's branches: only used to walk names, so the branch does not matter. */
     private static List<StepData> childrenOf(StepData step) {
         if (step instanceof IfData ifData) {
             List<StepData> nested = new java.util.ArrayList<>();

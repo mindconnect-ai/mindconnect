@@ -7,10 +7,7 @@ import ai.mindconnect.agent.tool.domain.ToolConnection;
 /**
  * One kind of mailbox: IMAP here, Microsoft Graph and Gmail elsewhere.
  *
- * <p>The seam between what is open and what is not. {@code MailAccounts} (mc-mail) asks
- * every provider it finds — through {@code ServiceLoader}, or handed in by a
- * host that builds them itself — so a mail client built on this port reads
- * whatever mailboxes the classpath can open, and a new kind of mailbox is a
+ * <p>Found by {@code ServiceLoader} or handed in, so a new kind of mailbox is a
  * module rather than a branch in a switch.
  *
  * <p>A provider owns a connection's {@code provider} name: the same name its

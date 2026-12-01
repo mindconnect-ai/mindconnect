@@ -8,11 +8,8 @@ import ai.mindconnect.agent.UserId;
  * connections the call opens. Carried into every tool call so the gateway can
  * pick the right credentials, pool connections and write a useful audit trail.
  *
- * <p>Deliberately not a security token: in the in-process gateway the
- * caller and the gateway are the same JVM, so identity is a fact rather
- * than a claim. A remote gateway needs a token proving both the calling
- * runtime and this user — that is the trust boundary described in concept
- * 21 §5.5, and it does not exist yet.
+ * <p>Not a security token: in-process, caller and gateway share a JVM, so
+ * identity is a fact rather than a claim.
  *
  * @param userId         the end user the call is made for; null when nobody is signed in
  * @param connectionKey  what the gateway pools connections by, until {@link

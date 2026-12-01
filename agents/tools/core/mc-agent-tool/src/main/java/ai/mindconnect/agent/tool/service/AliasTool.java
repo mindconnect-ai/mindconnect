@@ -15,7 +15,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
  */
 public final class AliasTool implements Tool {
 
-    /** The metadata key naming the registry tool to resolve instead of the binding's name: {@link ToolBinding#TOOL}. */
     public static final String OVERRIDE_KEY = ToolBinding.TOOL;
 
     private final Tool delegate;

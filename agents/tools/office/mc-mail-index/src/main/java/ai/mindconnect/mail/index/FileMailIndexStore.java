@@ -28,11 +28,8 @@ import java.util.stream.Stream;
  * namespace, like every file adapter; the router above picks the one for
  * the request.
  *
- * <p>Every write has a temporary file of its own, and a change of a window
- * ({@link #update}) holds that window's lock from the read to the move: two
- * writers sharing one {@code .tmp} wrote into each other's file, and two
- * changes that each read the window before the other saved lost one of
- * them.
+ * <p>Every write has a temporary file of its own, and {@link #update} holds the
+ * window's lock from read to move, so two concurrent changes cannot lose one.
  */
 public final class FileMailIndexStore implements MailIndexStore {
 

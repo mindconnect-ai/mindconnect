@@ -3,24 +3,9 @@ package ai.mindconnect.agent.tools.todo;
 import ai.mindconnect.agent.tool.port.out.ToolAdvisor;
 
 /**
- * The soft progress hint ({@link #hint}) for a successful tool result while
- * the session still has open todos. The agent's next planning step sees
- * something like:
- *
- * <pre>
- *   [original tool result]
- *
- *   _Open todos: 2 · Next: Find Sepultura tour dates_
- * </pre>
- *
- * <p>The phrasing is intentionally informational, not imperative: it
- * reminds the LLM where it is in the plan without nagging it to do
- * anything. Strong models ignore it when the next step is obvious;
- * weaker models pick up the hint and keep moving.
- *
- * <p>Skipped on failed tool calls (no point reminding while something
- * already broke) and on the {@code todo_write} / {@code todo_read} tools
- * themselves (their own output already shows the list).
+ * The soft progress hint ({@link #hint}) after a successful tool result while
+ * the session still has open todos. Informational, not imperative: strong
+ * models ignore it when the next step is obvious, weaker ones keep moving.
  */
 public class TodoContinuationAdvisor implements ToolAdvisor {
 
@@ -41,8 +26,7 @@ public class TodoContinuationAdvisor implements ToolAdvisor {
     @Override
     public boolean applies(Invocation inv) {
         if (inv.scope().sessionId().isEmpty()) return false;
-        // todo_write / todo_read already print the list; appending a hint
-        // would be visual noise + LLM-confusing duplication.
+        // todo_write / todo_read already print the list.
         String name = inv.toolName();
         return !"todo_write".equals(name) && !"todo_read".equals(name);
     }

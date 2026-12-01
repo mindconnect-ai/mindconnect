@@ -39,9 +39,7 @@ public final class LlmConfigDetailComponent implements UiComponent {
                 .field(UiField.text("provider", "Provider",
                         config.provider() != null ? config.provider().id() : null))
                 .field(UiField.text("type", "Type", typeLabel(config)));
-        // Capabilities and the sampling knobs belong to a chat model; a
-        // transcription call has neither, so its detail view does not pretend
-        // to carry them.
+        // A transcription call has no capabilities or sampling knobs.
         boolean speech = config.isSpeechToText();
         if (!speech) {
             detail.field(UiField.text("capabilities", "Capabilities", capabilitiesSummary(config)));
@@ -76,8 +74,6 @@ public final class LlmConfigDetailComponent implements UiComponent {
                     .dispatch("DELETE", "/admin/api/llm-configs/" + config.id().value()));
         }
         detail.link(UiLink.of("back", "/admin/llm-configs", "← Back to LLM Configs"));
-        // Provider parameters straight from the catalog — the detail view
-        // shows exactly the fields the selected provider understands.
         if (config.provider() != null) {
             for (var spec : config.provider().additionalParams(config.type())) {
                 detail.field(UiField.text(spec.key(), spec.label(),
@@ -87,14 +83,12 @@ public final class LlmConfigDetailComponent implements UiComponent {
         return detail;
     }
 
-    /** Reads a provider param from additionalParams, or "—" when unset. */
     private static String paramOrDash(LlmConfig config, String key) {
         if (config.additionalParams() == null) return "—";
         Object v = config.additionalParams().get(key);
         return v == null || v.toString().isBlank() ? "—" : v.toString();
     }
 
-    /** The config type in words, for the detail view. */
     private static String typeLabel(LlmConfig config) {
         return switch (config.type()) {
             case EMBEDDING -> "Embedding";

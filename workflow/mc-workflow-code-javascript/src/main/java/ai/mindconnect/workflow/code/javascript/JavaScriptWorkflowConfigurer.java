@@ -6,24 +6,8 @@ import ai.mindconnect.workflow.scripting.ScriptExecutor;
 import com.oracle.truffle.js.scriptengine.GraalJSEngineFactory;
 
 /**
- * Registers the GraalJS (JavaScript) engine with the shared {@link ScriptExecutor}.
- *
- * <p>After this configurer runs, {@link ai.mindconnect.workflow.execution.CodeStep}
- * and {@link ai.mindconnect.workflow.scripting.ScriptExpressionResolver} resolve
- * JavaScript code using any of the aliases: {@code "javascript"}, {@code "js"},
- * {@code "graal.js"}.
- *
- * <p>Example step data:
- * <pre>{@code
- * CodeData step = new CodeData();
- * step.setLanguage("javascript");
- * step.setCode("price * quantity");
- * }</pre>
- *
- * <p>Example inline expression:
- * <pre>{@code
- * assignVariables.add(new VariableAssignment("total", "javascript: price * quantity"));
- * }</pre>
+ * Registers the GraalJS engine under {@code "javascript"}, {@code "js"} and
+ * {@code "graal.js"} with the shared {@link ScriptExecutor}.
  */
 public final class JavaScriptWorkflowConfigurer implements WorkflowConfigurer {
 

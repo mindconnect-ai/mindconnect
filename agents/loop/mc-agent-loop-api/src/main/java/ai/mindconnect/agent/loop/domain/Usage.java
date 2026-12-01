@@ -2,8 +2,6 @@ package ai.mindconnect.agent.loop.domain;
 
 /**
  * Token usage of one model call; the turn sums its rounds with {@link #plus}.
- * Runtime-owned on purpose — the protocol module has its own Usage for the
- * wire, mapped at the API edge (concept 16).
  *
  * <p>The totals are what the provider bills as input and output. The two shares lie inside
  * them and are zero where the provider does not report them: they say how much of the input

@@ -20,23 +20,13 @@ import java.util.concurrent.TimeUnit;
 /**
  * Session-scoped container execution: the first call for a (session, language)
  * pair starts a long-lived idle container, every further call is a plain
- * {@code exec} into it — warm-start latency without a container pool. State
- * persists per session the way the Anthropic code-execution tool's
- * {@code container.id} does: files under {@code /workspace} and installed
- * packages survive between calls; a fresh interpreter process runs each time.
+ * {@code exec} into it, for warm-start latency without a container pool; files
+ * and installed packages survive between calls.
  *
  * <p>Isolation per container: network {@code none} unless the binding opts into
- * {@code bridge}, memory/cpu limits, and bind mounts of
- * the chat's own directories only ({@link SessionDirs}) — its working directory
- * as {@code /workspace} and every directory under its host path, so what the
- * code writes lands where the file tools and the user find it. A session
- * without a working directory gets a private scratch directory as
- * {@code /workspace} instead. Nothing else of the host is visible unless an
- * operator mounts a further directory
- * (see {@link HostMount}) — which is a deliberate hole in the isolation, opened
- * per agent binding and read-only by default.
- * Idle containers are reaped after a timeout; everything carries a label so
- * containers from a crashed previous run are cleaned up at startup.
+ * {@code bridge}, memory/cpu limits, and mounts of the chat's own directories
+ * ({@link SessionDirs}) plus at most an operator's {@link HostMount}. Every
+ * container carries a label so ones left by a crashed run are removed at startup.
  */
 public final class CodeExecutionService implements AutoCloseable {
 

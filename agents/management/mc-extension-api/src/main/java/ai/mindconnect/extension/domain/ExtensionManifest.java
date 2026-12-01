@@ -15,9 +15,8 @@ import java.util.Objects;
  * a manifest written for a newer host still loads on an older one; what the
  * older host cannot honour it simply does not see.
  *
- * <p>The shape follows concept 43. Only the parts step 0 acts on are typed
- * here; the rest of {@code contributes} is kept as declared data for the
- * screen and the steps that follow.
+ * <p>Only what the host acts on is typed; the rest of {@code contributes} is
+ * kept as declared data.
  */
 public record ExtensionManifest(
         ExtensionId id,
@@ -170,14 +169,9 @@ public record ExtensionManifest(
 
         /**
          * A sidebar entry the extension contributes. With {@code label} and
-         * {@code href} the host renders it — into the group {@code group}
-         * names (a shipped one like {@code nav-group-tools}, or a new one
-         * called {@code groupLabel}, with the icon {@code groupIcon}), for
-         * admins of the namespace and, when {@code roles} names {@code USER},
-         * for its plain users too. Without them it only declares the id of an
-         * entry the jar's own {@code AdminMenuContribution} registers. Either
-         * way, an entry whose id a switched-off extension declares is left out
-         * of the menu.
+         * {@code href} the host renders it; without them it only declares the
+         * id of an entry the jar registers itself. Either way, an entry of a
+         * switched-off extension is left out of the menu.
          */
         public record MenuEntry(String id, String label, String href, String icon, String group, String groupLabel,
                                 String groupIcon, List<String> roles) {
@@ -255,10 +249,8 @@ public record ExtensionManifest(
 
             /**
              * Whether the route is a REST API rather than a screen: it lies
-             * under {@code /api/}. Such a route answers JSON to scripts, so
-             * the host never hands a browser the SPA shell there and never
-             * wraps what it answers in the admin layout. Roles and the 404 of
-             * a switched-off extension apply to it all the same.
+             * under {@code /api/}, so it answers JSON and is never wrapped in the
+             * admin layout.
              */
             public boolean isApi() {
                 String prefix = prefix();
