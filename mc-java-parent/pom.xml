@@ -58,6 +58,8 @@
         <spring-boot.version>3.5.13</spring-boot.version>
         <!-- ArchUnit for the per-area arch-tests modules (common/mc-arch-rules). -->
         <archunit.version>1.5.1</archunit.version>
+        <!-- Error Prone: build-time only, runs inside javac (see maven-compiler-plugin). -->
+        <errorprone.version>2.53.0</errorprone.version>
     </properties>
 
     <dependencyManagement>
@@ -118,7 +120,21 @@
                                 <artifactId>lombok</artifactId>
                                 <version>${lombok.version}</version>
                             </path>
+                            <path>
+                                <groupId>com.google.errorprone</groupId>
+                                <artifactId>error_prone_core</artifactId>
+                                <version>${errorprone.version}</version>
+                            </path>
                         </annotationProcessorPaths>
+                        <!-- Error Prone with every check off except the ones that catch comparisons
+                             of types that can never be equal, e.g. TurnId.equals(Optional<TurnId>).
+                             javac needs the JDK-internal exports for it: see .mvn/jvm.config. -->
+                        <compilerArgs>
+                            <arg>-XDcompilePolicy=simple</arg>
+                            <arg>--should-stop=ifError=FLOW</arg>
+                            <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+                            <arg>-Xplugin:ErrorProne -XepDisableAllChecks -Xep:EqualsIncompatibleType:ERROR -Xep:CollectionIncompatibleType:ERROR -Xep:JUnitIncompatibleType:ERROR -Xep:AssertSameIncompatible:ERROR</arg>
+                        </compilerArgs>
                     </configuration>
                 </plugin>
                 <plugin>
