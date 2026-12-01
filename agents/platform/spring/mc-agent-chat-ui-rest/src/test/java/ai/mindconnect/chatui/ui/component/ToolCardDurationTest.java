@@ -41,6 +41,19 @@ class ToolCardDurationTest {
         assertThat(page).contains(TaskCardComponent.doneToolHeader("bash", 2032));
     }
 
+    /** A stored sub-agent run has no measured duration; its card shows none rather than "(0 ms)". */
+    @Test
+    void theCardOfAStoredSubAgentRunClaimsNoDuration() throws Exception {
+        var card = TaskCardComponent.historicSubAgent(
+                new TaskCardComponent.SubAgentCall("task-sub-s-2", "web-researcher", "s-2", null),
+                TaskCardComponent.subAgentChildList("s-2"),
+                new TaskCardComponent.ToolOutcome("Paris.", 0L, false, null));
+
+        String rendered = JSON.writeValueAsString(card.render());
+
+        assertThat(rendered).contains("web-researcher").doesNotContain("0 ms");
+    }
+
     @Test
     void aMessageWithoutAMeasuredDurationHasNone() {
         assertThat(stored(1, TurnMessage.assistant("HI")).durationMillis()).isEmpty();

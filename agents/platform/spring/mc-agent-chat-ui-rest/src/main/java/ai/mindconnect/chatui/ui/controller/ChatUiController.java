@@ -1855,7 +1855,6 @@ public class ChatUiController {
         final java.util.UUID parentTaskId;
         java.util.Map<String, Object> input;   // may be null for sub-agents (no args at start)
         String output;
-        long durationMs;
         boolean done;
         final long startedAt = System.currentTimeMillis();
 
@@ -1949,7 +1948,6 @@ public class ChatUiController {
         LiveTask lt = findOpenTool(live.tasks, toolName, parentTaskId);
         if (lt == null) return;
         lt.output = outcome.output();
-        lt.durationMs = outcome.durationMs();
         lt.done = true;
         var card = TaskCardComponent.finishedTool(lt.nodeId, toolName,
                 TaskCardComponent.prettyJson(lt.input, objectMapper), outcome);
@@ -2011,7 +2009,8 @@ public class ChatUiController {
         // Not a REPLACE of the card, which would wipe the streamed children.
         SessionId subSession = live.taskToSession.get(taskId);
         String tid = subSession != null ? subSession.value() : taskId.toString();
-        var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, lt.durationMs);
+        // No event carries a sub-agent's duration: the card measures from its own start.
+        var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, System.currentTimeMillis() - lt.startedAt);
         var answer = TaskCardComponent.subAgentAnswer(tid, text);
         publishPatch(live.bus, live.view.streamSubAgentDone(summary, TaskCardComponent.stackId(tid), answer));
         if (lt.nodeId.equals(live.openTaskNodeId)) live.openTaskNodeId = null;
