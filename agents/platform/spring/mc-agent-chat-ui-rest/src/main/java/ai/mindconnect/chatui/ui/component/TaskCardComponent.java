@@ -138,8 +138,7 @@ public final class TaskCardComponent implements UiComponent {
     public static TaskCardComponent finishedTool(String nodeId, String toolName, String inputJson,
                                                  ToolOutcome outcome) {
         return new TaskCardComponent(nodeId,
-                outcome.failed()
-                        ? failedToolHeader(toolName, outcome.durationMs())
+                outcome.failed() ? failedToolHeader(toolName, outcome.durationMs(), outcome.output())
                         : doneToolHeader(toolName, outcome.durationMs()),
                 taskCardBody(inputJson, outcome.output(), outcome.fullResultUrl()),
                 false);
@@ -318,6 +317,27 @@ public final class TaskCardComponent implements UiComponent {
 
     public static String failedToolHeader(String toolName, long durationMs) {
         return "✗ " + toolName + "  (" + durationMs + " ms)";
+    }
+
+    /** A call the user did not approve never ran: no failure mark, no duration. */
+    public static String failedToolHeader(String toolName, long durationMs, String output) {
+        return isRefusal(output) ? "⊘ " + toolName + "  (not approved)" : failedToolHeader(toolName, durationMs);
+    }
+
+    /**
+     * Whether a failed call's output is the refusal of its approval — the user's own, or the automatic one
+     * of the same call asked again in the turn. Read from the refusal's own wording, so the two cannot drift.
+     */
+    static boolean isRefusal(String output) {
+        return output != null && output.startsWith(REFUSAL_START);
+    }
+
+    private static final String REFUSAL_START = refusalStart();
+
+    private static String refusalStart() {
+        String refusal = ai.mindconnect.agent.loop.domain.InterruptionAnswer.reject("refusal", "").refusal();
+        int end = refusal.indexOf('.');
+        return end > 0 ? refusal.substring(0, end) : refusal;
     }
 
     public static String runningSubAgentHeader(String agentName) {

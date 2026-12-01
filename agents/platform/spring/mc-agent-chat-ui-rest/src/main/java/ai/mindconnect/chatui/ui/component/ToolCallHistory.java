@@ -97,7 +97,7 @@ public final class ToolCallHistory {
                 } else {
                     displayName = toolName;
                     header = failed
-                            ? TaskCardComponent.failedToolHeader(displayName, duration)
+                            ? TaskCardComponent.failedToolHeader(displayName, duration, result)
                             : TaskCardComponent.doneToolHeader(displayName, duration);
                 }
 
