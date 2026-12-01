@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.starter.namespace;
 
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 
 import java.util.Optional;
 import java.util.Set;
@@ -32,6 +33,22 @@ public interface HostNamespaces {
      */
     default Set<Namespace> bound() {
         return Set.of();
+    }
+
+    /**
+     * Whether {@code host} serves {@code namespace} at all: the namespace it stands for, whatever
+     * that one's record says, so an older record cannot make it unreachable at its own address;
+     * else one of the same brand's, and never one another host stands for.
+     *
+     * @param host the host name of the request; null off a request
+     */
+    default boolean serves(String host, Namespace namespace, NamespaceService namespaces) {
+        Namespace brand = namespaceOf(host).orElse(null);
+        if (namespace.equals(brand)) return true;
+        if (bound().contains(namespace)) return false;
+        return namespaces.find(namespace)
+                .map(definition -> definition.belongsTo(brand))
+                .orElseGet(() -> brand == null);
     }
 
     /** No host binds a namespace: what an installation without brands does. */

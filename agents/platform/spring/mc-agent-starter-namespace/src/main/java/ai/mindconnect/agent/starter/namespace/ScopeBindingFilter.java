@@ -153,7 +153,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             namespace = fallback;
         } else if (named.isPresent()) {
             namespace = named.get();
-            if (!servedHere(namespace, brand)) {
+            if (!hosts.serves(request.getServerName(), namespace, namespaceService)) {
                 log.debug("{} asked for namespace '{}', which this address does not serve",
                         user.value(), namespace.value());
                 response.sendError(HttpServletResponse.SC_FORBIDDEN,
@@ -167,7 +167,7 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
                 return;
             }
         } else {
-            namespace = isApi(request) ? fallback : chosen(request, user, brand).orElse(fallback);
+            namespace = isApi(request) ? fallback : chosen(request, user).orElse(fallback);
             // The fallback may be closed too (named default admins, a brand's namespace);
             // unchecked, the API, which sees no onboarding, would let anybody work there.
             if (!namespaceService.canAccess(user, namespace) && !worksWithoutANamespace(request)) {
@@ -202,15 +202,15 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
      * The session's selection, else the choice kept on the user's record, copied
      * into the session so the record is read once per session, not per request.
      */
-    private Optional<Namespace> chosen(HttpServletRequest request, UserId user, Namespace brand) {
+    private Optional<Namespace> chosen(HttpServletRequest request, UserId user) {
         Optional<Namespace> selected = NamespaceSelection.selected(request);
         if (selected.isPresent()) {
-            if (reachableHere(user, selected.get(), brand)) return selected;
+            if (reachableHere(request, user, selected.get())) return selected;
             NamespaceSelection.clear(request);
         }
         if (userService == null) return Optional.empty();
         Optional<Namespace> remembered = userService.activeNamespace(user);
-        if (remembered.isPresent() && reachableHere(user, remembered.get(), brand)) {
+        if (remembered.isPresent() && reachableHere(request, user, remembered.get())) {
             NamespaceSelection.rememberIfSession(request, remembered.get());
             return remembered;
         }
@@ -222,21 +222,9 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
      * to belong to this address's brand, so a choice made under another brand's
      * address does not carry over to this one.
      */
-    private boolean reachableHere(UserId user, Namespace namespace, Namespace brand) {
-        return servedHere(namespace, brand) && namespaceService.canAccess(user, namespace);
-    }
-
-    /**
-     * Whether this address serves {@code namespace} at all. The namespace this
-     * address stands for is always served, whatever its record says, so an older
-     * record cannot make it unreachable at its own address.
-     */
-    private boolean servedHere(Namespace namespace, Namespace brand) {
-        if (namespace.equals(brand)) return true;
-        if (hosts.bound().contains(namespace)) return false;
-        return namespaceService.find(namespace)
-                .map(definition -> definition.belongsTo(brand))
-                .orElseGet(() -> brand == null);
+    private boolean reachableHere(HttpServletRequest request, UserId user, Namespace namespace) {
+        return hosts.serves(request.getServerName(), namespace, namespaceService)
+                && namespaceService.canAccess(user, namespace);
     }
 
     /** The namespace the request itself names: the path prefix, else the header. */

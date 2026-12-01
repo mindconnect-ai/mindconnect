@@ -6,6 +6,7 @@ import ai.mindconnect.adminui.ui.component.EnvironmentVariables;
 import ai.mindconnect.adminui.ui.page.NamespacesPage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.starter.namespace.HostNamespaces;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -57,14 +58,16 @@ public class NamespaceUiController {
     private final UserService userService;
     private final NamespaceMembers members;
     private final ScopeSupplier scope;
+    private final HostNamespaces hosts;
 
     public NamespaceUiController(NamespaceService namespaceService, UserRepository userRepository, UserService userService,
-                                 NamespaceMembers members, ScopeSupplier scope) {
+                                 NamespaceMembers members, ScopeSupplier scope, HostNamespaces hosts) {
         this.namespaceService = namespaceService;
         this.userRepository = userRepository;
         this.userService = userService;
         this.members = members;
         this.scope = scope;
+        this.hosts = hosts;
     }
 
     @GetMapping
@@ -72,7 +75,11 @@ public class NamespaceUiController {
         return pageFor(me);
     }
 
-    /** Enters {@code id} for the rest of the browser session — a POST: it changes what the user works in. */
+    /**
+     * Enters {@code id} for the rest of the browser session — a POST: it changes what the user works in.
+     * A namespace this address does not serve is refused: entered, the next request would drop it
+     * and work in the address's own namespace without a word.
+     */
     @PostMapping("/switch/{id}")
     public ResponseEntity<Void> switchTo(@CurrentUser UserId me, @PathVariable("id") String id,
                                          HttpServletRequest request) {
@@ -82,7 +89,8 @@ public class NamespaceUiController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         }
-        if (!namespaceService.canAccess(me, target)) {
+        if (!namespaceService.canAccess(me, target)
+                || !hosts.serves(request.getServerName(), target, namespaceService)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         enter(request, me, target);
@@ -94,14 +102,18 @@ public class NamespaceUiController {
         return dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(null));
     }
 
-    /** Creates the namespace, makes it the session's, and lands on its (empty) agents list. */
+    /**
+     * Creates the namespace as one of this address's brand, makes it the session's, and lands on its
+     * (empty) agents list.
+     */
     @PostMapping
     public ResponseEntity<Object> create(@CurrentUser UserId user, @RequestBody Map<String, Object> raw,
                                          HttpServletRequest request) {
         FormBody body = new FormBody(raw);
         NamespaceDefinition created;
         try {
-            created = namespaceService.create(body.str("id"), body.str("displayName"), user);
+            created = namespaceService.create(body.str("id"), body.str("displayName"), user,
+                    hosts.namespaceOf(request.getServerName()).orElse(null));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.ok(dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(e.getMessage())));
         }

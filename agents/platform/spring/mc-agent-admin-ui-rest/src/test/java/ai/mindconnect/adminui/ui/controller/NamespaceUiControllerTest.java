@@ -3,6 +3,7 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.adminui.service.NamespaceMembers;
+import ai.mindconnect.adminui.ui.page.NamespacesPage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
@@ -37,7 +38,7 @@ class NamespaceUiControllerTest {
     private final UserService users = new DefaultUserService(userStore);
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     private final NamespaceUiController controller = new NamespaceUiController(namespaces, userStore, users,
-            new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)), ScopeSupplier.fixed(Namespace.DEFAULT));
+            new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)), ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none());
 
     @Test
     void aMemberSwitchesAndTheChoiceIsRememberedOnSessionAndUser() {
@@ -136,6 +137,79 @@ class NamespaceUiControllerTest {
         assertThat(json(controller.removeVariable(user("alice"), "acme", "OPENAI_API_KEY"))).contains("Variable removed");
         assertThat(namespaces.find(ACME)).get().extracting(NamespaceDefinition::environment).isEqualTo(Map.of());
         assertThat(json(controller.removeVariable(user("alice"), "acme", "OPENAI_API_KEY"))).contains("Nothing removed");
+    }
+
+    /** A brand's host, standing for the namespace "brand", as the Admin UI's branding answers it. */
+    private static final ai.mindconnect.agent.starter.namespace.HostNamespaces BRAND_HOST =
+            new ai.mindconnect.agent.starter.namespace.HostNamespaces() {
+                @Override public java.util.Optional<Namespace> namespaceOf(String host) {
+                    return "brand.example.test".equals(host) ? java.util.Optional.of(BRAND) : java.util.Optional.empty();
+                }
+
+                @Override public java.util.Set<Namespace> bound() {
+                    return java.util.Set.of(BRAND);
+                }
+            };
+    private static final Namespace BRAND = new Namespace("brand");
+
+    private NamespaceUiController underBrand() {
+        return new NamespaceUiController(namespaces, userStore, users,
+                new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
+                ScopeSupplier.fixed(BRAND), BRAND_HOST);
+    }
+
+    private static MockHttpServletRequest atBrandHost(String method, String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.setServerName("brand.example.test");
+        return request;
+    }
+
+    /**
+     * Created at a brand's address, a namespace is one of that brand's: otherwise the next request
+     * drops the selection and works in the brand's namespace without a word.
+     */
+    @Test
+    void a_namespace_created_at_a_brand_host_is_where_the_next_request_works() throws Exception {
+        namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
+        MockHttpServletRequest create = atBrandHost("POST", NamespacesPage.API);
+        underBrand().create(user("alice"), Map.of("id", "team"), create);
+
+        var bound = ai.mindconnect.agent.scope.ThreadBoundScopeSupplier.strict();
+        var filter = new ai.mindconnect.agent.starter.namespace.ScopeBindingFilter(bound, namespaces, users, BRAND_HOST);
+        MockHttpServletRequest next = atBrandHost("GET", "/chat");
+        next.setSession(create.getSession());
+        java.util.concurrent.atomic.AtomicReference<Namespace> seen = new java.util.concurrent.atomic.AtomicReference<>();
+        signIn("alice");
+        try {
+            filter.doFilter(next, new org.springframework.mock.web.MockHttpServletResponse(),
+                    (request, response) -> seen.set(bound.get().namespace()));
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+
+        assertThat(seen.get()).isEqualTo(new Namespace("team"));
+    }
+
+    @Test
+    void a_namespace_this_address_does_not_serve_is_refused_rather_than_entered() {
+        namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
+        namespaces.create("elsewhere", null, UserId.of("alice"));
+        MockHttpServletRequest request = atBrandHost("POST", NamespacesPage.API + "/switch/elsewhere");
+
+        assertThat(underBrand().switchTo(user("alice"), "elsewhere", request).getStatusCode().value()).isEqualTo(403);
+        assertThat(NamespaceSelection.selected(request)).isEmpty();
+        assertThat(underBrand().switchTo(user("alice"), "brand", request).getStatusCode().value()).isEqualTo(303);
+    }
+
+    private static void signIn(String user) {
+        var token = org.springframework.security.oauth2.core.oidc.OidcIdToken.withTokenValue("t")
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).subject(user)
+                .claim(org.springframework.security.oauth2.core.oidc.StandardClaimNames.PREFERRED_USERNAME, user).build();
+        var principal = new org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser(
+                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")), token);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+                        principal, null, principal.getAuthorities()));
     }
 
     private static ai.mindconnect.agent.UserId user(String name) {
