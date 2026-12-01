@@ -39,5 +39,4 @@ component "mc-agent-plugin-toolregistry"
 ' "mc-agent-plugin-toolregistry" x=1233 y=105
 ' viewport x=1235 y=226 zoom=0.93
 ' @layout:end
-' @diagram "mc-agent-session" mc-agent-session.puml
 @enduml
