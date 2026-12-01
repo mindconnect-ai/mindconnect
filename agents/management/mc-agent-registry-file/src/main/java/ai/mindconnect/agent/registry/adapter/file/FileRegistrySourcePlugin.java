@@ -17,11 +17,6 @@ import ai.mindconnect.plugin.Setting;
  */
 public final class FileRegistrySourcePlugin implements Plugin {
 
-
-    /** The namespace start-up works in. */
-    public static final Setting<String> STARTUP_NAMESPACE = Setting.text("namespace",
-            "the installation's own namespace, which start-up works in").defaultsTo("local");
-
     @Override
     public String name() {
         return "registry-sources-file";

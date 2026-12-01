@@ -30,6 +30,7 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.SharedSetting;
 
 /**
  * The agent registries of an installation: where their sources are kept, in
@@ -47,10 +48,6 @@ public final class RegistryPlugin implements Plugin {
     /** A registry added to a namespace without any, such as {@code owner/repo}; blank for none. */
     public static final Setting<String> DEFAULT_SOURCE = Setting.text("registry.default-source",
             "a registry added to a namespace without any, such as owner/repo; blank for none").defaultsTo("");
-
-    /** The namespace start-up works in. */
-    public static final Setting<String> STARTUP_NAMESPACE = Setting.text("namespace",
-            "the installation's own namespace, which start-up works in").defaultsTo("local");
 
     private PluginRegistry installedIn;
 
@@ -71,7 +68,7 @@ public final class RegistryPlugin implements Plugin {
         registry.provideDefault(RegistryInstallerSource.class, () -> List::of);
         // Built in the start-up scope: the service counts the sources as it starts, in a namespace.
         registry.provide(RegistryService.class, () -> StartupScope.call(registry.get(ScopeSupplier.class),
-                new Namespace(registry.setting(STARTUP_NAMESPACE)),
+                new Namespace(registry.setting(SharedSetting.NAMESPACE)),
                 () -> new DefaultRegistryService(registry.get(RegistrySourceRepository.class),
                         registry.get(RegistryClient.class), installers(registry))));
     }
@@ -89,7 +86,7 @@ public final class RegistryPlugin implements Plugin {
         if (scope instanceof ThreadBoundScopeSupplier bound) {
             bound.onBind(new NamespaceFirstUse("Registry sources", prepare));
         } else {
-            Namespace startup = new Namespace(installedIn.setting(STARTUP_NAMESPACE));
+            Namespace startup = new Namespace(installedIn.setting(SharedSetting.NAMESPACE));
             StartupScope.run(scope, startup, () -> prepare.accept(startup));
         }
     }

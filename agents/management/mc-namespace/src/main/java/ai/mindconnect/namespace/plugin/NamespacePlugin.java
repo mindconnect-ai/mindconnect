@@ -40,10 +40,6 @@ public final class NamespacePlugin implements Plugin {
 
     private static final Logger log = LoggerFactory.getLogger(NamespacePlugin.class);
 
-    /** The installation's own namespace, which nobody deletes. */
-    public static final Setting<String> DEFAULT_NAMESPACE = Setting.text("namespace",
-            "the installation's own namespace, which nobody deletes").defaultsTo("local");
-
     /** What a bare name becomes an address with. */
     public static final Setting<String> EMAIL_DOMAIN = Setting.text("email-domain",
             "what a bare name becomes an address with").defaultsTo("");
@@ -65,7 +61,7 @@ public final class NamespacePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DEFAULT_NAMESPACE, EMAIL_DOMAIN, DEFAULT_ADMINS);
+        return List.of(SharedSetting.NAMESPACE, EMAIL_DOMAIN, DEFAULT_ADMINS);
     }
 
     @Override
@@ -83,7 +79,7 @@ public final class NamespacePlugin implements Plugin {
         registry.provide(NamespaceService.class, () -> {
             String emailDomain = registry.setting(EMAIL_DOMAIN);
             return new DefaultNamespaceService(registry.get(NamespaceRepository.class),
-                    new Namespace(registry.setting(DEFAULT_NAMESPACE)), Clock.systemUTC(), List.of(every),
+                    new Namespace(registry.setting(SharedSetting.NAMESPACE)), Clock.systemUTC(), List.of(every),
                     registry.get(UserEmails.class), emailDomain, admins(registry.setting(DEFAULT_ADMINS), emailDomain));
         });
         registry.contribute(EnvVarSource.class, new EnvVarSource(() -> new NamespaceEnvVarResolver(

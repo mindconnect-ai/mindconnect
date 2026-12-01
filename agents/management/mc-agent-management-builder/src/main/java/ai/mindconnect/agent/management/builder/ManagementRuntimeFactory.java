@@ -14,9 +14,9 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
-import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.SharedSetting;
 
 /**
  * Makes the installation from what the program said: the session runtime with the installation's
@@ -57,7 +57,7 @@ final class ManagementRuntimeFactory {
                 .forEach(sessionRuntimeBuilder::without);
         // Start-up work — the first look at the stores — runs in the installation's own namespace;
         // a strict scope would otherwise refuse the unbound thread.
-        Namespace startup = new Namespace(registry.setting(NamespacePlugin.DEFAULT_NAMESPACE));
+        Namespace startup = new Namespace(registry.setting(SharedSetting.NAMESPACE));
         SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::build);
         StartupMigrations.prepare(registry, scope, startup);
         // Asked of the builder, not the registry: finding the sweep there would open the session store now.
