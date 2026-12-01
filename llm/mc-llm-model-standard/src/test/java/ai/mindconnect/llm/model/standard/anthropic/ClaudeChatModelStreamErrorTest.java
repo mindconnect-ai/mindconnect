@@ -52,10 +52,11 @@ class ClaudeChatModelStreamErrorTest {
     }
 
     @Test
-    void any_other_error_mid_stream_fails_the_call_plainly() {
+    void any_other_error_mid_stream_fails_the_call_as_an_error_of_the_provider() {
         assertThatThrownBy(() -> RecordedStream.play(chatModel, "claude-sonnet-4-6",
                 brokenOffWith("{\"type\": \"error\", \"error\": {\"type\": \"api_error\", \"message\": \"Internal\"}}")))
                 .isNotInstanceOf(LlmTransientException.class)
+                .isInstanceOf(ai.mindconnect.llm.model.domain.LlmProviderException.class)
                 .hasMessageContaining("api_error");
     }
 }

@@ -38,7 +38,9 @@ import java.util.function.Function;
  * may name is the operator's {@link RegistryAccess}.
  *
  * <p>Answers are cached for a TTL, so a list followed by an entry does not
- * fetch the index twice; {@link #refresh} drops the cache.
+ * fetch the index twice; {@link #refresh} drops the cache. An answer is cached
+ * under its URL and the token variable it was read with: one namespace's source
+ * without a token must not be served what another's read with one.
  */
 public class GitHubRegistryClient implements RegistryClient {
 
@@ -63,7 +65,7 @@ public class GitHubRegistryClient implements RegistryClient {
     /** Token variables a stored source names without being listed, warned about once each. */
     private final Set<String> unlistedTokenVariables = ConcurrentHashMap.newKeySet();
 
-    private final Map<String, CacheEntry> cache = new ConcurrentHashMap<>();
+    private final Map<CacheKey, CacheEntry> cache = new ConcurrentHashMap<>();
 
     public GitHubRegistryClient(JsonMapperFactory json) {
         this(Duration.ofMinutes(10), Duration.ofSeconds(20), System::getenv, RegistryAccess.defaults(), json);
@@ -109,19 +111,20 @@ public class GitHubRegistryClient implements RegistryClient {
     @Override
     public String fetchText(RegistrySource source, String path) {
         String url = rawUrl(source, path);
-        CacheEntry cached = cache.get(url);
+        CacheKey key = new CacheKey(url, source.tokenEnvVar());
+        CacheEntry cached = cache.get(key);
         if (cached != null && cached.isFresh(ttl)) {
             return cached.body();
         }
         String body = get(source, url);
-        cache.put(url, new CacheEntry(body, Instant.now()));
+        cache.put(key, new CacheEntry(body, Instant.now()));
         return body;
     }
 
     @Override
     public void refresh(RegistrySource source) {
         String prefix = rawUrl(source, "");
-        cache.keySet().removeIf(url -> url.startsWith(prefix));
+        cache.keySet().removeIf(key -> key.url().startsWith(prefix));
         log.debug("Dropped the cached files of {}", source.coordinates());
     }
 
@@ -214,7 +217,8 @@ public class GitHubRegistryClient implements RegistryClient {
         return url.toString();
     }
 
-    private String get(RegistrySource source, String url) {
+    /** One file over HTTP, redirects followed; package-private so a test can stand in for the network. */
+    String get(RegistrySource source, String url) {
         String token = token(source);
         URI target = uri(url);
         HttpResponse<byte[]> response = send(source, target, token);
@@ -330,6 +334,9 @@ public class GitHubRegistryClient implements RegistryClient {
     /** Path segments are encoded, but a space becomes {@code %20}, not {@code +}. */
     private static String encode(String segment) {
         return URLEncoder.encode(segment, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private record CacheKey(String url, String tokenEnvVar) {
     }
 
     private record CacheEntry(String body, Instant fetchedAt) {

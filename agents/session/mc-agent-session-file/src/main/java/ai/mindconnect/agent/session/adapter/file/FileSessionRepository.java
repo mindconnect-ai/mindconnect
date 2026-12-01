@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.session.adapter.file;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.DirectoryNotEmptyException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
@@ -32,8 +36,12 @@ public final class FileSessionRepository implements SessionRepository {
     private final Documents<SessionId, Session> sessions;
     /** Beside the session's file, so a turn that takes its steering messages locks this file and not the session's. */
     private final Documents<SessionId, SessionSteering> steering;
+    private final Path base;
+    private final ScopeSupplier scope;
 
     public FileSessionRepository(Path base, ObjectMapper json, ScopeSupplier scope) {
+        this.base = base;
+        this.scope = scope;
         this.sessions = Documents.of(Session.class)
                 .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + FILE_NAME)
                 // The partition of the namespace the current call works in.
@@ -69,12 +77,27 @@ public final class FileSessionRepository implements SessionRepository {
                 .toList();
     }
 
-    /** The session's file only: what else lies in its folder belongs to whoever put it there. */
+    /**
+     * The session's file only: what else lies in its folder belongs to whoever put it there. The
+     * folder goes too once nothing is left in it.
+     */
     @Override
     public boolean delete(SessionId id) {
         // What waited for the session goes with it.
         steering.delete(id);
-        return sessions.delete(id);
+        boolean deleted = sessions.delete(id);
+        deleteFolderIfEmpty(FileRepo.open(base, scope.namespace().value()).resolve(SESSIONS + "/" + id.value()));
+        return deleted;
+    }
+
+    private static void deleteFolderIfEmpty(Path folder) {
+        try {
+            Files.deleteIfExists(folder);
+        } catch (DirectoryNotEmptyException kept) {
+            // Somebody else's files are still in it; whoever deletes the last one takes the folder.
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @Override

@@ -55,6 +55,7 @@ public final class CalDavCalendarStore implements CalendarStore {
 
     private final CalDavClient dav;
     private final CalDavAccount account;
+    /** The reader's zone: a time without one is read in it, and an all-day entry sorted by it. */
     private final ZoneId zone;
 
     /** Calendars are asked for once per store; the screens ask several times per request. */
@@ -118,7 +119,7 @@ public final class CalDavCalendarStore implements CalendarStore {
                 CalDavClient.Bodies.eventsBetween(STAMP.format(from), STAMP.format(to)));
         List<CalendarEvent> events = new ArrayList<>();
         for (Map.Entry<String, String> response : CalDavClient.responses(xml, "calendar-data").entrySet()) {
-            events.addAll(ICalendar.events(response.getValue(), calendar.toString(), response.getKey()));
+            events.addAll(ICalendar.events(response.getValue(), calendar.toString(), response.getKey(), zone));
         }
         events.sort(Comparator.comparing(e -> e.when().startsIn(zone)));
         return limit > 0 && events.size() > limit ? List.copyOf(events.subList(0, limit)) : List.copyOf(events);
@@ -128,7 +129,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     public CalendarEvent read(String calendarId, String eventId) {
         URI calendar = calendar(calendarId);
         CalDavClient.Resource file = locate(calendar, eventId);
-        CalendarEvent found = ICalendar.master(file.body(), calendar.toString(), eventId);
+        CalendarEvent found = ICalendar.master(file.body(), calendar.toString(), eventId, zone);
         if (found == null) throw missing(eventId);
         return found;
     }
@@ -158,7 +159,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     public void update(String calendarId, String eventId, EventDraft draft) {
         URI calendar = calendar(calendarId);
         CalDavClient.Resource file = locate(calendar, eventId);
-        dav.put(account, file.url(), ICalendar.patch(file.body(), draft), file.etag());
+        dav.put(account, file.url(), ICalendar.patch(file.body(), draft, zone), file.etag());
         read.remove(key(calendar, eventId));
     }
 
@@ -268,7 +269,7 @@ public final class CalDavCalendarStore implements CalendarStore {
     }
 
     private static boolean holds(String ical, String eventId) {
-        return ICalendar.events(ical, "", eventId).stream().anyMatch(e -> e.id().equals(eventId));
+        return ICalendar.events(ical, "", eventId, ZoneOffset.UTC).stream().anyMatch(e -> e.id().equals(eventId));
     }
 
     private static String key(URI calendar, String eventId) {

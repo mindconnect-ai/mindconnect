@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -132,10 +133,10 @@ public class SessionFilesUiController {
         headers.set("X-Content-Type-Options", "nosniff");
         if (viewAs == null) {
             headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-            headers.setContentDisposition(ContentDisposition.attachment().filename(name).build());
+            headers.setContentDisposition(ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build());
         } else {
             headers.setContentType(MediaType.parseMediaType(viewAs));
-            headers.setContentDisposition(ContentDisposition.inline().filename(name).build());
+            headers.setContentDisposition(ContentDisposition.inline().filename(name, StandardCharsets.UTF_8).build());
         }
         return ResponseEntity.ok().headers(headers).body(new InputStreamResource(file.get().stream()));
     }
@@ -220,7 +221,7 @@ public class SessionFilesUiController {
         response.setContentType("application/zip");
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader(HttpHeaders.CONTENT_DISPOSITION,
-                ContentDisposition.attachment().filename(archive.get().name()).build().toString());
+                ContentDisposition.attachment().filename(archive.get().name(), StandardCharsets.UTF_8).build().toString());
         archive.get().writeTo(response.getOutputStream());
         response.flushBuffer();
     }

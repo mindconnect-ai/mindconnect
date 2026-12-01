@@ -1656,7 +1656,9 @@ public class ChatUiController {
                 if (cancelled) {
                     log.info("SSE chat turn cancelled in session {}", chat.value());
                 } else {
-                    log.error("SSE chat error", cause);
+                    // The failure came as the turn's event, its words only: the cause and its stack
+                    // stay where the turn ran, which logs a fault with it.
+                    log.warn("SSE chat turn failed in session {}: {}", chat.value(), cause.getMessage());
                 }
                 // A failed turn reaches every client as an error frame and a done
                 // frame on the session stream.

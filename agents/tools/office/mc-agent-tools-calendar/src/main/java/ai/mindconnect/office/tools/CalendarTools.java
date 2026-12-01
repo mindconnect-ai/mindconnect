@@ -97,7 +97,7 @@ final class CalendarTools {
                     StringBuilder out = new StringBuilder();
                     for (ConnectedCalendar account : accounts.pick(args, true)) {
                         out.append("Calendars of ").append(account.id()).append(" (").append(account.describe()).append("):\n");
-                        try (CalendarStore store = calendars.open(user, account.id())) {
+                        try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                             for (UserCalendar c : store.calendars()) {
                                 out.append("- ").append(c.id()).append(" — ").append(c.name())
                                         .append(c.primary() ? " (main)" : "")
@@ -133,7 +133,7 @@ final class CalendarTools {
                     List<Row> rows = new ArrayList<>();
                     List<String> silent = new ArrayList<>();
                     for (ConnectedCalendar account : accounts.pick(args, true)) {
-                        try (CalendarStore store = calendars.open(user, account.id())) {
+                        try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                             for (UserCalendar c : store.calendars()) {
                                 if (only != null && !c.id().equals(only)) continue;
                                 for (CalendarEvent e : store.events(c.id(), from, to, limit)) {
@@ -164,7 +164,7 @@ final class CalendarTools {
                         "id", string("The appointment id from " + EVENTS + ".")), "calendar", "id"),
                 args -> {
                     ConnectedCalendar account = accounts.one(args);
-                    try (CalendarStore store = calendars.open(user, account.id())) {
+                    try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                         CalendarEvent e = store.read(required(args, "calendar"), required(args, "id"));
                         StringBuilder out = new StringBuilder(line(new Row(account.id(), e.calendarId(), e),
                                 userTimeZone.zoneOf(user)));
@@ -215,7 +215,7 @@ final class CalendarTools {
                         when = EventTime.at(begins, ends);
                     }
                     List<Integer> asked = reminders(args);
-                    try (CalendarStore store = calendars.open(user, account.id())) {
+                    try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                         if (!store.canCreate()) throw new Refused(account.id() + " cannot create appointments.");
                         String calendar = Optional.ofNullable(str(args, "calendar")).orElseGet(() ->
                                 store.calendars().stream().filter(c -> c.primary() && c.writable()).findFirst()
@@ -259,7 +259,7 @@ final class CalendarTools {
                     ConnectedCalendar account = accounts.one(args);
                     String calendar = required(args, "calendar");
                     List<Integer> asked = reminders(args);
-                    try (CalendarStore store = calendars.open(user, account.id())) {
+                    try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                         Fitted reminderFit = fit(account, store, asked);
                         CalendarEvent was = store.read(calendar, required(args, "id"));
                         EventTime when = was.when();
@@ -303,7 +303,7 @@ final class CalendarTools {
                         "id", string("The appointment id from " + EVENTS + ".")), "calendar", "id"),
                 args -> {
                     ConnectedCalendar account = accounts.one(args);
-                    try (CalendarStore store = calendars.open(user, account.id())) {
+                    try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
                         CalendarEvent was = store.read(required(args, "calendar"), required(args, "id"));
                         store.delete(required(args, "calendar"), was.id());
                         return "Deleted \"" + was.title() + "\".";

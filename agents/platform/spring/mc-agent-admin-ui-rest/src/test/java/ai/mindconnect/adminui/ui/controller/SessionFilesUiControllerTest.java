@@ -100,6 +100,22 @@ class SessionFilesUiControllerTest {
     }
 
     @Test
+    void aNameWithUmlautsArrivesWhole_inTheFileAndInTheZipDownload() throws Exception {
+        Files.createDirectories(Path.of(root, "Übersicht"));
+        Files.writeString(Path.of(root, "Übersicht/Bericht für März.csv"), "total\n60\n");
+        actAs("alice");
+
+        String file = controller.content(session.id().value(), root, "Übersicht/Bericht für März.csv", true)
+                .getHeaders().getFirst("Content-Disposition");
+        var zip = new MockHttpServletResponse();
+        controller.zip(session.id().value(), root, "Übersicht", zip);
+
+        // Header values travel as ISO-8859-1; only the RFC 5987 form carries the name as UTF-8.
+        assertThat(file).contains("filename*=UTF-8''Bericht%20f%C3%BCr%20M%C3%A4rz.csv").doesNotContain("ü");
+        assertThat(zip.getHeader("Content-Disposition")).contains("filename*=UTF-8''%C3%9Cbersicht.zip");
+    }
+
+    @Test
     void htmlIsViewedAsItsSource() throws Exception {
         actAs("alice");
 

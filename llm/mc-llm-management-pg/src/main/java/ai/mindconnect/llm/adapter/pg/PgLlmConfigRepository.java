@@ -18,7 +18,8 @@ import ai.mindconnect.common.Versions;
  * and the name beside it because that is what the gateway looks configs up by.
  * Every statement matches the namespace the scope names for the current call.
  *
- * <p>Two configs with the same name are not refused; {@link #findByName} returns the first.
+ * <p>Two configs with the same name are not refused; {@link #findByName} returns the first of
+ * {@link #findAll}, by id, so that saving one of them does not change which one an agent gets.
  *
  * <p>The API key is stored as it arrives; encryption is {@code EncryptingLlmConfigRepository}'s job.
  */
@@ -61,12 +62,12 @@ public final class PgLlmConfigRepository implements LlmConfigRepository {
 
     @Override
     public Optional<LlmConfig> findByName(String name) {
-        return configs.findOne("WHERE namespace = ? AND name = ? ORDER BY updated_at LIMIT 1", scope.namespace(), name);
+        return configs.findOne("WHERE namespace = ? AND name = ? ORDER BY id LIMIT 1", scope.namespace(), name);
     }
 
     @Override
     public List<LlmConfig> findAll() {
-        return configs.find("WHERE namespace = ? ORDER BY name", scope.namespace());
+        return configs.find("WHERE namespace = ? ORDER BY name, id", scope.namespace());
     }
 
     @Override

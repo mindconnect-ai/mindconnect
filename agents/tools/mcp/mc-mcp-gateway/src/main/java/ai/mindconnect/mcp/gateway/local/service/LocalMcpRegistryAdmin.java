@@ -93,12 +93,15 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
      *
      * <p>Usually the innermost one, since the outer layers of a failed start say
      * nothing; but a {@link McpGatewayException} carries a sentence written for
-     * this screen and wins. A root without a message (an unknown host) yields to
-     * the outermost layer that says something, with the root's name after it.
+     * this screen and wins, at whatever layer it sits. A root without a message (an
+     * unknown host) yields to the outermost layer that says something, with the
+     * root's name after it.
      */
     static String rootMessage(Throwable e) {
-        if (e instanceof McpGatewayException && hasMessage(e)) {
-            return e.getMessage();
+        for (Throwable layer = e; layer != null; layer = layer.getCause() == layer ? null : layer.getCause()) {
+            if (layer instanceof McpGatewayException && hasMessage(layer)) {
+                return layer.getMessage();
+            }
         }
         Throwable root = e;
         Throwable spoken = hasMessage(e) ? e : null;

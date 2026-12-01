@@ -8,6 +8,7 @@ import ai.mindconnect.llm.model.standard.SseBlockReader;
 import ai.mindconnect.llm.model.standard.SseStreamingChatModel;
 import ai.mindconnect.llm.model.standard.ToolCallBuilder;
 import ai.mindconnect.llm.model.domain.FinishReason;
+import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.domain.LlmContent;
 import ai.mindconnect.llm.model.domain.LlmMessage;
@@ -438,9 +439,9 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
                         response.path("incomplete_details").path("reason").asText(null));
                 state.terminal = true;
             }
-            case "response.failed" -> throw new RuntimeException("LLM stream reported an error: "
+            case "response.failed" -> throw new LlmProviderException(0, "LLM stream reported an error: "
                     + errorMessage(event.path("response").path("error")));
-            case "error" -> throw new RuntimeException("LLM stream reported an error: "
+            case "error" -> throw new LlmProviderException(0, "LLM stream reported an error: "
                     + errorMessage(event.has("error") ? event.path("error") : event));
             default -> { }
         }

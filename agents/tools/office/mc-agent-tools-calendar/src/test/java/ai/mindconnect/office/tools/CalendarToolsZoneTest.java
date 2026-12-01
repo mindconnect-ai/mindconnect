@@ -42,9 +42,14 @@ class CalendarToolsZoneTest {
 
         final Map<String, CalendarEvent> events = new HashMap<>();
         final List<EventDraft> written = new ArrayList<>();
+        final List<ZoneId> openedFor = new ArrayList<>();
 
         @Override public String provider() { return "caldav"; }
         @Override public CalendarStore open(ToolConnection connection) { return this; }
+        @Override public CalendarStore open(ToolConnection connection, ZoneId zone) {
+            openedFor.add(zone);
+            return this;
+        }
         @Override public List<UserCalendar> calendars() {
             return List.of(new UserCalendar("main", "Main", null, true, true));
         }
@@ -115,6 +120,13 @@ class CalendarToolsZoneTest {
 
     private static Map<String, Object> at(String start) {
         return Map.of("title", "Train", "start", start);
+    }
+
+    @Test
+    void theAccountIsOpenedForTheCallersZone_whereAStoredTimeWithoutOneIsRead() {
+        answer(tool(provider(), "calendar_create", BOB), at("2026-09-25T16:16"));
+
+        assertThat(calendar.openedFor).containsOnly(ZoneId.of("America/New_York"));
     }
 
     @Test

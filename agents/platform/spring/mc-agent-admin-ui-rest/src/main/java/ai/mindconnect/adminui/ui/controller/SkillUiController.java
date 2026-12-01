@@ -9,6 +9,7 @@ import ai.mindconnect.agent.skill.domain.SkillId;
 import ai.mindconnect.agent.skill.domain.SkillSource;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agentrest.service.SkillNameRule;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.common.StaleVersionException;
@@ -16,8 +17,6 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,13 +65,13 @@ public class SkillUiController {
     }
 
     @GetMapping
-    public UiPage list(@AuthenticationPrincipal OidcUser user) {
+    public UiPage list(@CurrentUser UserId user) {
         return new SkillListPage(visible(user)).render();
     }
 
     @PostMapping("/search")
     public UiPage search(@RequestBody Map<String, Object> raw,
-                         @AuthenticationPrincipal OidcUser user) {
+                         @CurrentUser UserId user) {
         String q = new FormBody(raw).str("q");
         return new SkillListPage(filter(visible(user), q), q).render();
     }
@@ -84,7 +83,7 @@ public class SkillUiController {
 
     @GetMapping("/{id}")
     public ResponseEntity<UiPage> detail(@PathVariable("id") String idValue,
-                                         @AuthenticationPrincipal OidcUser user) {
+                                         @CurrentUser UserId user) {
         return find(idValue, user)
                 .map(skill -> ResponseEntity.ok(new SkillDetailPage(skill).render()))
                 .orElse(ResponseEntity.notFound().build());
@@ -100,7 +99,7 @@ public class SkillUiController {
     /** Put under a project's {@code .mindconnect/skills/}, a {@code SKILL.md} travels with the code. */
     @GetMapping(value = "/{id}/markdown", produces = "text/markdown")
     public ResponseEntity<String> markdown(@PathVariable("id") String idValue,
-                                           @AuthenticationPrincipal OidcUser user) {
+                                           @CurrentUser UserId user) {
         return find(idValue, user)
                 .map(skill -> ResponseEntity.ok(skill.toMarkdown()))
                 .orElse(ResponseEntity.notFound().build());
@@ -108,7 +107,7 @@ public class SkillUiController {
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody Map<String, Object> raw,
-                                    @AuthenticationPrincipal OidcUser user) {
+                                    @CurrentUser UserId user) {
         if (!canStore()) return ResponseEntity.ok(VersionedForms.noStore());
         var body = new FormBody(raw);
         Skill skill = Skill.create(body.str("name"), body.str("group"), body.str("description"),
@@ -127,7 +126,7 @@ public class SkillUiController {
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable("id") String idValue,
                                     @RequestBody Map<String, Object> raw,
-                                    @AuthenticationPrincipal OidcUser user) {
+                                    @CurrentUser UserId user) {
         if (!canStore()) return ResponseEntity.ok(VersionedForms.noStore());
         var body = new FormBody(raw);
         Skill existing = repository().findById(SkillId.of(idValue)).orElse(null);
@@ -149,7 +148,7 @@ public class SkillUiController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<UiPage> delete(@PathVariable("id") String idValue,
-                                         @AuthenticationPrincipal OidcUser user) {
+                                         @CurrentUser UserId user) {
         SkillId id = SkillId.of(idValue);
         if (repository().findById(id).isEmpty()) return ResponseEntity.notFound().build();
         repository().deleteById(id);
@@ -157,7 +156,7 @@ public class SkillUiController {
     }
 
     /** Stored and looked up by id, or one of the files, which are keyed by name. */
-    private Optional<Skill> find(String idValue, OidcUser user) {
+    private Optional<Skill> find(String idValue, UserId user) {
         return repository().findById(SkillId.of(idValue))
                 .or(() -> visible(user).stream()
                         .filter(skill -> skill.id().value().equals(idValue))
@@ -165,10 +164,9 @@ public class SkillUiController {
     }
 
     /** Switched-off and file-shadowed stored skills included: this is where they are switched back on or deleted. */
-    private List<Skill> visible(OidcUser user) {
+    private List<Skill> visible(UserId user) {
         List<Skill> skills = new java.util.ArrayList<>(repository().findAll());
-        UserId owner = userIdOf(user);
-        userSkillDirectory.skillResolver(owner == null ? null : owner.value()).all()
+        userSkillDirectory.skillResolver(user.value()).all()
                 .forEach(file -> skills.add(Skill.of(file, null, SkillSource.USER)));
         return List.copyOf(skills);
     }
@@ -179,12 +177,6 @@ public class SkillUiController {
             case UNUSABLE -> VersionedForms.unusableName("Skill", skill.name());
             case TAKEN -> VersionedForms.nameTaken("Skill", skill.name());
         }).orElse(null);
-    }
-
-    /** The signed-in user as an id, or {@code null} when there is none to read. */
-    private static UserId userIdOf(OidcUser user) {
-        String name = user == null ? null : user.getPreferredUsername();
-        return name == null || name.isBlank() ? null : UserId.of(name);
     }
 
     /** The comma-separated tools field as a list; empty when it says nothing. */

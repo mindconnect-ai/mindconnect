@@ -71,6 +71,26 @@ class FileSessionStoreContractTest extends SessionStoreContract {
     }
 
     @Test
+    void a_deleted_session_leaves_no_folder_behind_unless_something_else_is_still_in_it() throws Exception {
+        SessionStore store = store();
+        for (String name : List.of("s1", "s2")) {
+            SessionId id = SessionId.of(name);
+            store.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-29T10:00:00Z")));
+            store.append(id, List.of(ai.mindconnect.agent.loop.domain.TurnMessage.user("Hello")));
+        }
+        Path folder = directory.resolve("test").resolve("sessions");
+        java.nio.file.Files.writeString(folder.resolve("s2").resolve("todos.json"), "{}");
+
+        for (String name : List.of("s1", "s2")) {
+            store.deleteMessages(SessionId.of(name));
+            sessions.delete(SessionId.of(name));
+        }
+
+        assertThat(folder.resolve("s1")).doesNotExist();
+        assertThat(folder.resolve("s2")).isDirectory();
+    }
+
+    @Test
     void a_steering_message_is_still_there_for_a_store_opened_again_on_the_same_directory() {
         SessionStore before = store();
         SessionId id = SessionId.of("s1");

@@ -3,7 +3,12 @@ package ai.mindconnect.agent.session.taskqueue.service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -50,6 +55,8 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * again on every wake, so a turn can go on wherever a worker picks it up.
  */
 final class TurnWorker implements TaskWorker {
+
+    private static final Logger log = LoggerFactory.getLogger(TurnWorker.class);
 
     private static final String KIND = "kind";
     /** A notification from the caller: an answer to an interruption. */
@@ -158,6 +165,13 @@ final class TurnWorker implements TaskWorker {
             if (taskContext.cancelRequested()) {
                 ended(agentContext, turn, TurnStatus.CANCELLED, Optional.empty(), Optional.empty());
                 throw e;
+            }
+            // A failure something under the turn could name (a rejected key, a rate limit) is
+            // expected and the queue's one line says it; anything else is a fault, logged here
+            // with its stack, since no one further up sees more than its message.
+            if (Stream.iterate((Throwable) e, Objects::nonNull, Throwable::getCause)
+                    .noneMatch(TurnFailedException.class::isInstance)) {
+                log.error("Turn {} of session {} failed", turnId.value(), turn.sessionId().value(), e);
             }
             // The queue records the message as the turn's error; the kind is kept beside it.
             TurnFailure failure = new TurnFailure(TurnFailedException.failureOf(e).kind(), e.getMessage());

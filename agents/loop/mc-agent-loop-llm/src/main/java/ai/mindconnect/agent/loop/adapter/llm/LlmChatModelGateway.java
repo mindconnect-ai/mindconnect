@@ -30,7 +30,7 @@ import ai.mindconnect.llm.model.domain.Cancellation;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmCallEvent;
 import ai.mindconnect.llm.model.domain.LlmMessage;
-import ai.mindconnect.llm.model.domain.LlmTransientException;
+import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
@@ -141,16 +141,20 @@ public final class LlmChatModelGateway implements ModelGateway {
     /**
      * What a failed call is thrown as: a failure whose kind the gateway can tell — a rate limit, a
      * provider that cannot serve for now, a model nobody configured — as a {@link TurnFailedException}
-     * with the gateway's own message, so the caller learns what to do; anything else as it was thrown.
+     * with the gateway's own message, so the caller learns what to do; any other error the provider
+     * answered, a rejected key among them, as one of no particular kind, so the caller can tell it
+     * from a fault; anything else as it was thrown.
      */
     private static RuntimeException failed(RuntimeException thrown) {
         return switch (thrown) {
-            case LlmTransientException limited when limited.status() == 429 -> new TurnFailedException(
+            case LlmProviderException limited when limited.retryable() && limited.status() == 429 -> new TurnFailedException(
                     new TurnFailure(TurnFailure.Kind.RATE_LIMITED, limited.getMessage()), limited);
-            case LlmTransientException unavailable -> new TurnFailedException(
+            case LlmProviderException unavailable when unavailable.retryable() -> new TurnFailedException(
                     new TurnFailure(TurnFailure.Kind.MODEL_UNAVAILABLE, unavailable.getMessage()), unavailable);
             case UnknownLlmConfigException unknown -> new TurnFailedException(
                     new TurnFailure(TurnFailure.Kind.MODEL_NOT_CONFIGURED, unknown.getMessage()), unknown);
+            case LlmProviderException refused -> new TurnFailedException(
+                    new TurnFailure(TurnFailure.Kind.OTHER, refused.getMessage()), refused);
             default -> thrown;
         };
     }

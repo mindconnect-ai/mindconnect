@@ -21,6 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SkillUiControllerTest {
 
+    private static final ai.mindconnect.agent.UserId ALICE = ai.mindconnect.agent.UserId.of("alice");
+
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
     private final SkillUiController controller = controller(repository);
 
@@ -41,7 +43,7 @@ class SkillUiControllerTest {
         repository.save(stored("release", true));
         repository.save(stored("hotfix", false));
 
-        String list = json(controller.list(null));
+        String list = json(controller.list(ALICE));
 
         assertThat(list).contains("release").contains("hotfix (off)");
     }
@@ -52,11 +54,11 @@ class SkillUiControllerTest {
         Skill hotfix = repository.save(stored("hotfix", true));
 
         String created = json(controller.create(Map.of("name", "Release", "description", "d",
-                "instructions", "i"), null).getBody());
+                "instructions", "i"), ALICE).getBody());
         assertThat(created).contains("already a skill named 'release'");
 
         String renamed = json(controller.update(hotfix.id().value(), Map.of("name", "release",
-                "description", "d", "instructions", "i"), null).getBody());
+                "description", "d", "instructions", "i"), ALICE).getBody());
         assertThat(renamed).contains("already a skill named 'release'");
 
         assertThat(repository.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
@@ -65,7 +67,7 @@ class SkillUiControllerTest {
     @Test
     void aNameNoModelCouldTypeIsRefused() throws Exception {
         String created = json(controller.create(Map.of("name", "weekly report", "description", "d",
-                "instructions", "i"), null).getBody());
+                "instructions", "i"), ALICE).getBody());
 
         assertThat(created).contains("'weekly report' cannot be used as a name here");
         assertThat(repository.findAll()).isEmpty();
