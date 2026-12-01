@@ -19,7 +19,6 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -66,7 +65,6 @@ public class AdminLayoutFactory {
     /** Present when this host knows its extensions; entries of extensions switched off here are left out. */
     private final ObjectProvider<ExtensionService> extensions;
 
-    @Autowired
     public AdminLayoutFactory(@Value("${mindconnect.auth.enabled:false}") boolean authEnabled,
                               BuildInfo buildInfo,
                               Optional<TaskMonitor> taskMonitor,
@@ -91,16 +89,6 @@ public class AdminLayoutFactory {
         this.registryService = registryService;
         this.namespaceService = namespaceService;
         this.scope = scope;
-    }
-
-    /** A host without namespaces and without branding: no switcher, the shipped name in the header. */
-    public AdminLayoutFactory(boolean authEnabled,
-                              BuildInfo buildInfo,
-                              Optional<TaskMonitor> taskMonitor,
-                              ObjectProvider<McpRegistryAdmin> mcpRegistryAdmin,
-                              ObjectProvider<RegistryService> registryService) {
-        this(authEnabled, buildInfo, taskMonitor, mcpRegistryAdmin, registryService, none(), none(),
-                new BrandingProperties(), none(), none(), none(), none());
     }
 
     /**
@@ -274,13 +262,5 @@ public class AdminLayoutFactory {
             return Optional.of(UserId.of(user.getPreferredUsername()));
         }
         return Optional.empty();
-    }
-
-    private static <T> ObjectProvider<T> none() {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return null; }
-            @Override public java.util.stream.Stream<T> stream() { return java.util.stream.Stream.empty(); }
-            @Override public java.util.stream.Stream<T> orderedStream() { return java.util.stream.Stream.empty(); }
-        };
     }
 }

@@ -32,7 +32,7 @@ class ScopeBindingFilterTest {
 
     private final ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-    private final ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces);
+    private final ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces, null, null);
     private final AtomicReference<Scope> seen = new AtomicReference<>();
     private final MockFilterChain chain = freshChain();
 
@@ -163,7 +163,7 @@ class ScopeBindingFilterTest {
         ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("david"), ACME);
-        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users);
+        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null);
         signIn("david");
 
         for (String path : new String[]{"/api/v1/sessions", "/v1/responses"}) {
@@ -185,7 +185,7 @@ class ScopeBindingFilterTest {
         ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("david"), ACME);
-        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users);
+        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null);
         signIn("david");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/api/agents");
         request.getSession(true);                          // a session that holds no selection yet
@@ -202,7 +202,7 @@ class ScopeBindingFilterTest {
         ai.mindconnect.user.port.in.UserService users = new ai.mindconnect.user.service.DefaultUserService(
                 new ai.mindconnect.user.adapter.memory.InMemoryUserRepository());
         users.selectNamespace(UserId.of("alice"), ACME);   // acme does not even exist
-        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users);
+        ScopeBindingFilter remembering = new ScopeBindingFilter(bound, namespaces, users, null);
         signIn("alice");
 
         remembering.doFilter(new MockHttpServletRequest("GET", "/admin/api/agents"), new MockHttpServletResponse(), chain);
@@ -215,7 +215,7 @@ class ScopeBindingFilterTest {
         NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "local",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
-        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed);
+        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null);
         signIn("stranger");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/agents");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -231,7 +231,7 @@ class ScopeBindingFilterTest {
         NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "example.com",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
-        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed);
+        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null);
         signIn("chief");
 
         guarded.doFilter(new MockHttpServletRequest("GET", "/api/agents"), new MockHttpServletResponse(), chain);
@@ -355,7 +355,7 @@ class ScopeBindingFilterTest {
         NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
                 java.time.Clock.systemUTC(), List.of(), id -> java.util.Optional.empty(), "local",
                 List.of(ai.mindconnect.namespace.domain.Email.of("chief@example.com")));
-        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed);
+        ScopeBindingFilter guarded = new ScopeBindingFilter(bound, closed, null, null);
         signIn("stranger");
 
         // The point of this test: it did not. The filter refused the error page

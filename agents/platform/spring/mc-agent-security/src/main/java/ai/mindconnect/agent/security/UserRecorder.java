@@ -32,10 +32,6 @@ public class UserRecorder {
     /** Users known to have a time zone — the browser's report is not looked at again for them in this process. */
     private final Set<UserId> zoned = ConcurrentHashMap.newKeySet();
 
-    public UserRecorder(UserService userService) {
-        this(userService, Clock.systemUTC());
-    }
-
     public UserRecorder(UserService userService, Clock clock) {
         this.userService = Objects.requireNonNull(userService, "userService");
         this.clock = Objects.requireNonNull(clock, "clock");

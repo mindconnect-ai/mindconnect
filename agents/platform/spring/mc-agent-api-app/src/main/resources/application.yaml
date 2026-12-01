@@ -44,7 +44,6 @@ mindconnect:
     username: ${MC_POSTGRES_USER:}
     password: ${MC_POSTGRES_PASSWORD:}
   agent:
-    storage-dir: data/agents
     # What holds for a tool no permission rule covers (MINDCONNECT_AGENT_TOOLS_UNRULED).
     # Unset: a tool that changes something — bash, file_write, mail_send, an MCP
     # tool — waits for the user's approval, every other runs. ALLOW runs every
@@ -52,20 +51,11 @@ mindconnect:
     # for every tool; DENY offers none.
     # tools:
     #   unruled: ALLOW
-  workspace:
-    base-dir: data/workspaces
   tools:
     # Tavily API key for web_search tool (leave empty to disable)
     tavily-api-key: ${TAVILY_API_KEY:}
     # Working directory for bash, file_list, file_read, file_write (defaults to user home)
     base-dir: ${user.home}
-  eventbus:
-    # Set to remote event bus URL to use SSE mode, leave empty for in-memory
-    url: http://localhost:8081
-  message:
-    storage-dir: data/messages
-  memory:
-    storage-dir: data/memory
 
 springdoc:
   # The REST API only: the workflow admin's UI routes return recursive UiNode

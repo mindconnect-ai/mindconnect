@@ -47,7 +47,7 @@ class NamespaceAccessInterceptorTest {
             Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
             id -> Optional.of(Email.of(id.value() + "@acme.example")), "acme.example", List.of());
     private final NamespaceAccessInterceptor interceptor =
-            new NamespaceAccessInterceptor(namespaces, ScopeSupplier.fixed(Scope.of(ACME, DAVID)));
+            new NamespaceAccessInterceptor(namespaces, ScopeSupplier.fixed(Scope.of(ACME, DAVID)), path -> false);
 
     NamespaceAccessInterceptorTest() {
         namespaces.create("acme", "ACME", DAVID);
@@ -104,11 +104,20 @@ class NamespaceAccessInterceptorTest {
     }
 
     @Test
+    void anOpenPathOpensOnlyItselfAndWhatLiesBelowIt() throws Exception {
+        signedIn(ALICE);
+
+        for (String path : List.of("/chatx", "/admin/profilex", "/loginx", "/admin/api/chat", "/admin/api/messages/42")) {
+            assertThat(call(path).getStatus()).as(path).isEqualTo(403);
+        }
+    }
+
+    @Test
     void whatAUserIsHereForStaysOpen() throws Exception {
         signedIn(ALICE);
 
         for (String path : List.of("/", "/index.html", "/chat", "/chat/abc",
-                "/admin/api/chat/sessions", "/admin/api/sessions", "/admin/api/messages/42",
+                "/admin/api/sessions",
                 "/admin/profile", "/admin/api/profile/environment", "/admin/namespaces",
                 "/admin/api/namespaces/switch/acme", "/admin/api/about",
                 "/admin/logout", "/no-access", "/css/app.css", "/js/app.js", "/sui/sui.css",

@@ -14,10 +14,6 @@ public final class LlmConfigDetailPage extends AdminPage {
     private final UiNode pricing;
     private final boolean fromConfiguration;
 
-    public LlmConfigDetailPage(LlmConfig config) {
-        this(config, null, false);
-    }
-
     /**
      * @param pricing           the config's Pricing section, or null where the host keeps no prices
      * @param fromConfiguration whether the application's configuration states the config, which is then

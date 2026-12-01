@@ -65,31 +65,13 @@ public final class AdminLayout {
     /**
      * @param authEnabled  the logout link is shown only then; with auth off the user is a fixed dev user
      * @param versionLabel null when this is not a packaged build
+     * @param taskBadge    null when the host has no task monitor
+     * @param taskStream   the user's live feed, put on every page so the SPA
+     *                     attaches once and keeps it across navigation
+     * @param mcpGateway   whether a gateway bean serves the MCP screen: a nav
+     *                     item to a route nobody serves is a 404 with a label
+     * @param registry     whether this host can browse registries, for the same reason
      */
-    public AdminLayout(String userName, boolean authEnabled, String versionLabel) {
-        this(userName, authEnabled, versionLabel, null, null, false);
-    }
-
-    /**
-     * @param taskBadge  null when the host has no task monitor
-     * @param taskStream the user's live feed, put on every page so the SPA
-     *                   attaches once and keeps it across navigation
-     */
-    public AdminLayout(String userName, boolean authEnabled, String versionLabel,
-                       UiNode taskBadge, UiPage.ActiveStream taskStream) {
-        this(userName, authEnabled, versionLabel, taskBadge, taskStream, false);
-    }
-
-    /**
-     * @param mcpGateway whether a gateway bean serves the MCP screen: a nav
-     *                   item to a route nobody serves is a 404 with a label
-     */
-    public AdminLayout(String userName, boolean authEnabled, String versionLabel,
-                       UiNode taskBadge, UiPage.ActiveStream taskStream, boolean mcpGateway) {
-        this(userName, authEnabled, versionLabel, taskBadge, taskStream, mcpGateway, false);
-    }
-
-    /** @param registry whether this host can browse registries, for the same reason as {@code mcpGateway} */
     public AdminLayout(String userName, boolean authEnabled, String versionLabel,
                        UiNode taskBadge, UiPage.ActiveStream taskStream, boolean mcpGateway,
                        boolean registry) {

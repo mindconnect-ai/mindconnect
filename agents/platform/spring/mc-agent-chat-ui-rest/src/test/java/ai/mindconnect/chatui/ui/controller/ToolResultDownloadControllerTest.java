@@ -81,8 +81,8 @@ class ToolResultDownloadControllerTest {
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(new String(response.getBody(), StandardCharsets.UTF_8)).isEqualTo(LONG);
-        assertThat(response.getHeaders().getFirst("Content-Disposition"))
-                .startsWith("attachment; filename=\"bash-result-").endsWith(".txt\"");
+        assertThat(response.getHeaders().getContentDisposition().isAttachment()).isTrue();
+        assertThat(response.getHeaders().getContentDisposition().getFilename()).startsWith("bash-result-").endsWith(".txt");
     }
 
     @Test

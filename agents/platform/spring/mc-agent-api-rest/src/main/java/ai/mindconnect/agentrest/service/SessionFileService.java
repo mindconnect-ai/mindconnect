@@ -152,6 +152,44 @@ public class SessionFileService {
                 || directories.additional().stream().anyMatch(dir::startsWith);
     }
 
+    /**
+     * What a deleted session's attachments left behind: its vector store (a stored file's chunks stay
+     * while another store lists it), the copies in its uploads directory and in the spool, and its
+     * directory once that is empty. The originals in the file store stay: other chats and the Files
+     * API may refer to them.
+     */
+    public void deleted(SessionId sessionId, ai.mindconnect.agent.UserId userId) {
+        String storeName = "session-" + sessionId.value();
+        VectorStores stores = storesProvider.getIfAvailable();
+        if (stores != null && stores.registry().instance(storeName).isPresent()) {
+            VectorStore store = stores.store(storeName);
+            store.members().forEach(store::remove);
+            stores.registry().deleteInstance(storeName);
+        }
+        deleteTree(spoolBase.resolve("vector-store-uploads").resolve(storeName));
+        userHome.existingSessionDirOf(userId == null ? null : userId.value(), sessionId.value()).ifPresent(dir -> {
+            deleteTree(dir.resolve("uploads"));
+            try {
+                Files.deleteIfExists(dir);
+            } catch (java.nio.file.DirectoryNotEmptyException kept) {
+                // The session's directory holds more than its uploads; that stays.
+            } catch (java.io.IOException e) {
+                log.warn("Removing the empty directory {} of a deleted session failed: {}", dir, e.getMessage());
+            }
+        });
+    }
+
+    private static void deleteTree(Path root) {
+        if (!Files.isDirectory(root, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return;
+        try (var paths = Files.walk(root)) {
+            for (Path path : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(path);
+            }
+        } catch (java.io.IOException e) {
+            log.warn("Removing {} of a deleted session failed: {}", root, e.getMessage());
+        }
+    }
+
     /** In attach order, images included. */
     public List<SessionAttachment> attachments(SessionId sessionId) {
         return sessions().find(sessionId).map(ManagedSession::attachments).orElse(List.of());

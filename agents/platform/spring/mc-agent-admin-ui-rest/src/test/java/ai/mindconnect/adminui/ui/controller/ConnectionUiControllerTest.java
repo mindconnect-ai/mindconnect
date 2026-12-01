@@ -47,13 +47,13 @@ class ConnectionUiControllerTest {
 
     private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
     private final ConnectionUiController controller = new ConnectionUiController(
-            new ToolConnections(provider(registry(EMAIL)), provider(service)));
+            new ToolConnections(provider(registry(EMAIL)), provider(service), null));
 
     @Test
     void the_edit_form_of_a_signed_in_connection_offers_the_name_only() throws Exception {
         Connection signedIn = signedIn();
 
-        String json = json(controller.edit(null, signedIn.id().value()));
+        String json = json(controller.edit(ME, signedIn.id().value()));
 
         assertThat(json).contains("\"label\"").contains("Signed in at the provider")
                 .doesNotContain("\"host\"").doesNotContain("\"password\"");
@@ -64,7 +64,7 @@ class ConnectionUiControllerTest {
         Connection signedIn = signedIn();
 
         // Even a body that carries the schema's fields changes the name only.
-        controller.update(null, signedIn.id().value(),
+        controller.update(ME, signedIn.id().value(),
                 Map.of("label", "Work", "host", "imap.example.com", "password", ""));
 
         Connection saved = service.find(ME, signedIn.id()).orElseThrow();
@@ -79,7 +79,7 @@ class ConnectionUiControllerTest {
         Connection typed = service.add(ME, "email", "Privat",
                 Map.of("host", "imap.example.com", "password", "s3cret"), Set.of("password"));
 
-        String json = json(controller.edit(null, typed.id().value()));
+        String json = json(controller.edit(ME, typed.id().value()));
 
         assertThat(json).contains("\"host\"").contains("\"password\"").doesNotContain("Signed in at the provider");
     }

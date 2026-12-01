@@ -36,7 +36,7 @@ class ExtensionListActionUrlsTest {
     private static String json(ExtensionService.Status status, List<ExtensionRegistry.Problem> problems,
                                List<ClasspathAudit.UnmanagedJar> unmanaged) throws Exception {
         return new ObjectMapper().writeValueAsString(
-                new ExtensionListComponent(List.of(status), problems, unmanaged).render());
+                new ExtensionListComponent(List.of(status), problems, unmanaged, Map.of(), false).render());
     }
 
     @Test
@@ -60,7 +60,7 @@ class ExtensionListActionUrlsTest {
                 List.of(new ContributionChecker.Check("acme_*", true, "3 tools")));
         String json = new ObjectMapper().writeValueAsString(new ExtensionListComponent(
                 List.of(new ExtensionService.Status(ACME, true, Optional.empty())), List.of(), List.of(),
-                Map.of("acme-crm", report)).render());
+                Map.of("acme-crm", report), false).render());
 
         assertThat(json).contains("acme_* ✓ 3 tools").contains("ai.acme.CrmTools ✗ not on the classpath")
                 .contains("not everything declared was found");

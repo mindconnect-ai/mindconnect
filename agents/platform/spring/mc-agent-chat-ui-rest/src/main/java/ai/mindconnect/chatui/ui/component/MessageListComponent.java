@@ -62,11 +62,6 @@ public final class MessageListComponent implements UiComponent {
     private ai.mindconnect.ui.model.UiMenuButton overflow;
 
     public MessageListComponent(SessionId sessionId, ManagedAgent agent,
-                                List<ManagedMessage> history, WorkingMemory memory, ObjectMapper json) {
-        this(sessionId, agent, history, memory, SubAgentTreeProvider.NONE, json);
-    }
-
-    public MessageListComponent(SessionId sessionId, ManagedAgent agent,
                                 List<ManagedMessage> history, WorkingMemory memory,
                                 SubAgentTreeProvider subAgentTree, ObjectMapper json) {
         this.sessionId = sessionId;

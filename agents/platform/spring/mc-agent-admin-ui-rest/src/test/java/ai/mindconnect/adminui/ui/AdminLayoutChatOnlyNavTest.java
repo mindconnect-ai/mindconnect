@@ -47,7 +47,7 @@ class AdminLayoutChatOnlyNavTest {
 
     @Test
     void the_header_and_the_namespace_switcher_stay_either_way() throws Exception {
-        AdminLayout layout = new AdminLayout("alice", true, "0.8.3").chatOnly(true)
+        AdminLayout layout = new AdminLayout("alice", true, "0.8.3", null, null, false, false).chatOnly(true)
                 .namespaces(new AdminLayout.NamespaceSwitch("acme", "ACME",
                         java.util.List.of(new AdminLayout.NamespaceSwitch.Entry("acme", "ACME"),
                                 new AdminLayout.NamespaceSwitch.Entry("alice", "alice"))));

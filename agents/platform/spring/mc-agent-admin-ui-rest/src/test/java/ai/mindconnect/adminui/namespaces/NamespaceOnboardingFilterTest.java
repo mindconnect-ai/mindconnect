@@ -52,7 +52,7 @@ class NamespaceOnboardingFilterTest {
             id -> users.find(id).map(User::email).flatMap(Email::parse),
             "erni.example", List.of(Email.of("chief@erni.example")));
     private final NamespaceOnboardingFilter filter =
-            new NamespaceOnboardingFilter(new NamespaceOnboarding(namespaces, users, branding()));
+            new NamespaceOnboardingFilter(new NamespaceOnboarding(namespaces, users, branding(), null));
 
     private static BrandingProperties branding() {
         BrandingProperties properties = new BrandingProperties();
@@ -150,6 +150,18 @@ class NamespaceOnboardingFilterTest {
             filter.doFilter(get(path, new MockHttpSession()), response, chain);
             assertThat(chain.getRequest()).as(path + " must work without a namespace").isNotNull();
             assertThat(response.getRedirectedUrl()).as(path).isNull();
+        }
+    }
+
+    @Test
+    void anOpenPathOpensOnlyItselfAndWhatLiesBelowIt() throws Exception {
+        signedIn("stranger", "stranger@example.com");
+
+        for (String path : List.of("/loginx", "/errors", "/admin/logoutall", "/no-access-please")) {
+            MockFilterChain chain = new MockFilterChain();
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            filter.doFilter(get(path, new MockHttpSession()), response, chain);
+            assertThat(chain.getRequest()).as(path + " is not an open path").isNull();
         }
     }
 

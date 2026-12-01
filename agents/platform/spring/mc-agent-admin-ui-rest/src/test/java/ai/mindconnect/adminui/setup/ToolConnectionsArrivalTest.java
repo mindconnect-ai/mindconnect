@@ -88,7 +88,7 @@ class ToolConnectionsArrivalTest {
                 return "microsoft".equals(provider) ? Optional.ofNullable(tester) : Optional.empty();
             }
         };
-        return new ToolConnections(provider(registry), provider(service));
+        return new ToolConnections(provider(registry), provider(service), null);
     }
 
     private static <T> ObjectProvider<T> provider(T value) {

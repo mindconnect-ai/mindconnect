@@ -4,6 +4,7 @@ import ai.mindconnect.adminui.service.BundledSeeds;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,7 @@ class BundledSeedsOnTheClassPathTest {
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new LlmJsonModule())
             .registerModule(new JavaTimeModule())
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
-    private final BundledSeeds seeds = new BundledSeeds(mapper, new JsonMapperFactory(List.of(new LlmJsonModule())));
+    private final BundledSeeds seeds = new BundledSeeds(mapper, BundledSeeds.CLASSPATH, new JsonMapperFactory(List.of(new LlmJsonModule())));
 
     @Test
     void the_app_finds_its_own_seeds_and_the_common_ones() {
@@ -52,6 +53,17 @@ class BundledSeedsOnTheClassPathTest {
 
         assertThat(files).contains("agent-definitions/default-chat.json", "mcp-servers/gmail.json")
                 .doesNotHaveDuplicates();
+    }
+
+    @Test
+    void the_default_chat_prompt_names_none_of_its_callable_agents() throws IOException {
+        Resource file = new PathMatchingResourcePatternResolver()
+                .getResource("classpath:initial-data/agent-definitions/default-chat.json");
+        JsonNode agent = mapper.readTree(file.getInputStream());
+        String prompt = agent.path("systemPrompt").asText();
+
+        assertThat(agent.path("callableAgents")).isNotEmpty();
+        agent.path("callableAgents").forEach(name -> assertThat(prompt).doesNotContain(name.asText()));
     }
 
     /** The part after {@code initial-data/}, the same for a file in a folder and in a jar. */

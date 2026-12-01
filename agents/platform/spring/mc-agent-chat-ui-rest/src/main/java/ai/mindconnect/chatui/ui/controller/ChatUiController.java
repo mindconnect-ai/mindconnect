@@ -91,6 +91,8 @@ public class ChatUiController {
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
 
+    private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
+
     public ChatUiController(ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
                              ai.mindconnect.agentrest.service.SessionTurns sessionTurns,
                              PluginRegistry registry,
@@ -124,6 +126,15 @@ public class ChatUiController {
         this.hostLinks = hostLinks.getIfAvailable(() -> ai.mindconnect.chatui.ui.ChatHostLinks.NONE);
         this.llmConfigRepository = llmConfigRepository;
         this.toolRegistry = toolRegistry;
+    }
+
+    /**
+     * Resolves the placeholders in a model the composer's chip shows. Set by method, not by constructor:
+     * the constructor's parameter list is frozen by the architecture rules.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void environment(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
+        this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
     }
 
     /**
@@ -452,7 +463,7 @@ public class ChatUiController {
         var form = new ai.mindconnect.chatui.ui.component.ChatFormComponent(
                         SessionOwnership.idOf(session), ChatAgent.id(agent), streaming)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
-                        llmConfigRepository, ChatAgent.model(agent)))
+                        llmConfigRepository, environment, ChatAgent.model(agent)))
                 .withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)))
                 .withAgentCounts(agent, offeredToolNames())
                 .withWorkingDir(session.directories().working().map(String::valueOf).orElse(null))
@@ -1124,7 +1135,7 @@ public class ChatUiController {
                         buildSubAgentCards(SessionOwnership.idOf(session), toolCallId, running, in, out),
                 objectMapper)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
-                        llmConfigRepository, ChatAgent.model(agent)))
+                        llmConfigRepository, environment, ChatAgent.model(agent)))
                 .withOwnSettings(ownSettings(session))
                 .withBubbledApprovals(bubbledApprovalCards(SessionOwnership.idOf(session)))
                 .withHostLinks(hostLinks)

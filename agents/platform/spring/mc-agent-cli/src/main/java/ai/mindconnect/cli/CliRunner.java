@@ -52,9 +52,9 @@ public class CliRunner implements CommandLineRunner {
     public CliRunner(AgentClient client,
                      InitialDataLoader initialDataLoader,
                      CliStateStore stateStore,
-                     @Value("${mindconnect.user.id:${user.name}}") String userId,
+                     @Value("${mindconnect.user.id}") String userId,
                      ObjectMapper prettyMapper,
-                     @Value("${mindconnect.data.base-dir:data}") String dataDirectory) {
+                     @Value("${mindconnect.data.base-dir}") String dataDirectory) {
         this.client = client;
         this.initialDataLoader = initialDataLoader;
         this.stateStore = stateStore;

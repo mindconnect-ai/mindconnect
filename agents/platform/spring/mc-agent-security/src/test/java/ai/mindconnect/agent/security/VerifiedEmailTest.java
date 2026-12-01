@@ -94,7 +94,7 @@ class VerifiedEmailTest {
 
     /** A fresh recorder each time: the real one records a user at most once a while. */
     private UserRecorder recorder() {
-        return new UserRecorder(service);
+        return new UserRecorder(service, java.time.Clock.systemUTC());
     }
 
     private void signInWithJwt(String email, Boolean verified) {

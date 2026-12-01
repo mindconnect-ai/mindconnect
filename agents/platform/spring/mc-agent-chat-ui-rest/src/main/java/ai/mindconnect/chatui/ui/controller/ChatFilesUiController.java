@@ -46,6 +46,7 @@ public class ChatFilesUiController {
     private final ai.mindconnect.agent.tool.port.out.ToolRegistry toolRegistry;
     private final org.springframework.beans.factory.ObjectProvider<
             ai.mindconnect.llm.management.port.out.LlmConfigRepository> llmConfigs;
+    private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
 
     public ChatFilesUiController(FileStore fileStore, SessionFileService sessionFileService,
                                  ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
@@ -68,6 +69,15 @@ public class ChatFilesUiController {
     }
 
     /**
+     * Resolves the placeholders in a model the composer's chip shows. Set by method, not by constructor:
+     * the constructor's parameter list is frozen by the architecture rules.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void environment(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
+        this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
+    }
+
+    /**
      * For the image a message bubble shows inline. Served only for a file the
      * caller's session references; any other id is not found, whether or not
      * the store has it.
@@ -82,16 +92,7 @@ public class ChatFilesUiController {
         }
         StoredFile file = fileStore.find(FileId.of(fileId)).orElse(null);
         if (file == null) return org.springframework.http.ResponseEntity.notFound().build();
-        MediaType type = MediaType.APPLICATION_OCTET_STREAM;
-        try {
-            if (file.contentType() != null) type = MediaType.parseMediaType(file.contentType());
-        } catch (org.springframework.http.InvalidMediaTypeException ignored) {
-            // an odd content type from the upload — served as bytes
-        }
-        return org.springframework.http.ResponseEntity.ok()
-                .contentType(type)
-                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
-                        "inline; filename=\"" + file.name().replace("\"", "") + "\"")
+        return ai.mindconnect.agentrest.controller.StoredFileResponse.ok(file.name(), file.contentType(), true)
                 .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
                 .body(new org.springframework.core.io.InputStreamResource(fileStore.content(FileId.of(fileId))));
     }
@@ -175,7 +176,7 @@ public class ChatFilesUiController {
         var form = new ai.mindconnect.chatui.ui.component.ChatFormComponent(
                         sessionId, ai.mindconnect.chatui.ui.component.ChatAgent.id(agent), streaming)
                 .withModelLabel(agent == null ? null : ai.mindconnect.chatui.ui.component.ModelLabel.of(
-                        llmConfigs == null ? null : llmConfigs.getIfAvailable(),
+                        llmConfigs == null ? null : llmConfigs.getIfAvailable(), environment,
                         ai.mindconnect.chatui.ui.component.ChatAgent.model(agent)))
                 .withAttachments(sessionFileService.attachments(sessionId))
                 .withAgentCounts(agent, ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent

@@ -71,7 +71,7 @@ public class NamespaceSeeding implements SmartInitializingSingleton {
                             InstalledSeedRepository installedSeedRepository, ExtensionService extensionService,
                             ObjectMapper objectMapper, ObjectProvider<ScopeSupplier> scope,
                             ObjectProvider<NamespaceService> namespaces, JsonMapperFactory json) {
-        this(new NamespaceSeeder(new BundledSeeds(objectMapper, json), llmConfigRepository, agentManagement, skillRepository, workflowDataRepository,
+        this(new NamespaceSeeder(new BundledSeeds(objectMapper, BundledSeeds.CLASSPATH, json), llmConfigRepository, agentManagement, skillRepository, workflowDataRepository,
                 installedSeedRepository, extensionService), scope, namespaces);
     }
 

@@ -40,7 +40,7 @@ class RegistryViewsTest {
 
     @Test
     void the_registry_lists_its_entries_under_one_rubric_per_kind_in_a_fixed_order() throws Exception {
-        String json = json(new RegistryBrowseView(SOURCE, INDEX, INDEX.entries(), null, null, e -> NEW)
+        String json = json(new RegistryBrowseView(SOURCE, INDEX, INDEX.entries(), null, null, e -> NEW, null)
                 .render());
 
         assertThat(json).containsSubsequence("Agents  (2)", "LLM configs  (1)", "Workflows  (1)", "Packages  (1)");
@@ -50,7 +50,7 @@ class RegistryViewsTest {
 
     @Test
     void a_kind_with_nothing_in_it_gets_no_rubric() throws Exception {
-        String json = json(new RegistryBrowseView(SOURCE, INDEX, List.of(AGENT), "res", null, e -> NEW)
+        String json = json(new RegistryBrowseView(SOURCE, INDEX, List.of(AGENT), "res", null, e -> NEW, null)
                 .render());
 
         assertThat(json).contains("Agents  (1)").doesNotContain("Workflows").doesNotContain("Packages");
@@ -149,7 +149,7 @@ class RegistryViewsTest {
     @Test
     void a_registry_row_offers_import_for_what_is_new_and_overwrite_for_what_is_here() throws Exception {
         String json = json(new RegistryBrowseView(SOURCE, INDEX, List.of(AGENT, CONFIG), null, null,
-                e -> e == AGENT ? HERE : NEW).render());
+                e -> e == AGENT ? HERE : NEW, null).render());
 
         assertThat(json).contains("\"overwrite-researcher\"").contains("\"Overwrite\"")
                 .contains("\"import-default-llm\"").doesNotContain("Re-import");
@@ -160,7 +160,7 @@ class RegistryViewsTest {
         String base = "/registry/api/" + SOURCE.id().value();
 
         String json = json(new RegistryBrowseView(SOURCE, INDEX, List.of(AGENT, CONFIG), "res",
-                RegistryItemType.AGENT, e -> e == AGENT ? HERE : NEW).render());
+                RegistryItemType.AGENT, e -> e == AGENT ? HERE : NEW, null).render());
 
         // The import runs from the row, not after a detour via the entry page.
         assertThat(json).contains(base + "/install/default-llm?mode=SKIP_EXISTING")
@@ -177,7 +177,7 @@ class RegistryViewsTest {
         RegistryService.EntryStatus foreign = new RegistryService.EntryStatus(false, false);
 
         String json = json(new RegistryBrowseView(SOURCE, INDEX, List.of(AGENT, CONFIG, WORKFLOW), null, null,
-                e -> e == AGENT ? HERE : e == WORKFLOW ? foreign : NEW).render());
+                e -> e == AGENT ? HERE : e == WORKFLOW ? foreign : NEW, null).render());
 
         assertThat(json).contains("\"Already here\"").contains("registry-entry-badge--present")
                 .contains("\"Not installable here\"").contains("registry-entry-badge--unavailable");
@@ -205,7 +205,7 @@ class RegistryViewsTest {
                 List.of(ImportedItem.imported(WORKFLOW, "greeting")));
 
         JsonNode plain = new ObjectMapper().valueToTree(new RegistryBrowseView(SOURCE, INDEX,
-                INDEX.entries(), null, null, e -> NEW).render());
+                INDEX.entries(), null, null, e -> NEW, null).render());
         JsonNode after = new ObjectMapper().valueToTree(new RegistryBrowseView(SOURCE, INDEX,
                 INDEX.entries(), null, null, e -> NEW, outcome(report)).render());
 
@@ -227,7 +227,7 @@ class RegistryViewsTest {
     void a_rubric_offers_to_import_what_is_missing_in_it_and_says_how_many() throws Exception {
         // One agent here, one not; every LLM config here.
         String json = json(new RegistryBrowseView(SOURCE, INDEX, INDEX.entries(), null, null,
-                e -> e == AGENT || e.type() == RegistryItemType.LLM_CONFIG ? HERE : NEW).render());
+                e -> e == AGENT || e.type() == RegistryItemType.LLM_CONFIG ? HERE : NEW, null).render());
 
         assertThat(json).contains("\"Import missing (1)\"")
                 .contains("/install-group/agent")
@@ -243,7 +243,7 @@ class RegistryViewsTest {
         RegistryService.EntryStatus foreign = new RegistryService.EntryStatus(false, false);
 
         String json = json(new RegistryBrowseView(SOURCE, INDEX, INDEX.entries(), null, null,
-                e -> e == AGENT ? foreign : NEW).render());
+                e -> e == AGENT ? foreign : NEW, null).render());
 
         // The rubric holds two agents; one of them this installation has no
         // installer for, so the button offers the one it can actually install.

@@ -71,7 +71,7 @@ class AdminLayoutRegistryNavTest {
 
     @Test
     void the_older_constructor_leaves_the_entry_away() throws Exception {
-        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.2", null, null, true);
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.2", null, null, true, false);
         UiPage page = UiPage.of("/admin/agents", UiStack.of("body"));
 
         assertThat(new ObjectMapper().writeValueAsString(layout.withLayout(page)))

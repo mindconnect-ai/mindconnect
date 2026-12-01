@@ -122,7 +122,7 @@ public class MigrationService {
         this.workflowDataRepository = workflowDataRepository;
         this.objectMapper = objectMapper;
         this.encryption = encryption.orElseGet(EncryptionHelper::noEncryption);
-        this.seeds = new BundledSeeds(objectMapper, json);
+        this.seeds = new BundledSeeds(objectMapper, BundledSeeds.CLASSPATH, json);
         this.agentFieldMapper = new AgentFieldMapper(objectMapper);
         this.workflowMapper = WorkflowObjectMapperFactory.create(json);
     }

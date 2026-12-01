@@ -51,13 +51,14 @@ class SessionFileServiceWorkingDirTest {
     private UserHome home;
     private StubFileStore files;
     private SessionFileService service;
+    private VectorStores stores;
 
     @BeforeEach
     void setUp() {
         sessions = new ai.mindconnect.agentrest.SessionFixture();
         home = UserHome.of(temp.resolve("home").resolve("{user}").toString());
         files = new StubFileStore();
-        VectorStores stores = VectorStores.fromEnvironment(new ToolEnvironment() {
+        stores = VectorStores.fromEnvironment(new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
             public <T> Optional<T> get(Class<T> type) {
                 if (type == JsonMapperFactory.class) return Optional.of((T) new JsonMapperFactory(List.of(new IdJsonModule())));
@@ -100,6 +101,36 @@ class SessionFileServiceWorkingDirTest {
                 new ByteArrayInputStream(new byte[0])));
         assertThat(sessions.management().find(session.id()).orElseThrow().directories().additional())
                 .as("added once").containsExactly(own);
+    }
+
+    @Test
+    void aDeletedSessionTakesItsUploadsItsStoreAndItsEmptyDirectoryWithIt() throws Exception {
+        ManagedSession session = sessions.open("dave", null);
+        var result = service.attach(id(session), files.save("report.md", "text/markdown",
+                new ByteArrayInputStream(new byte[0])));
+        assertThat(result.success()).as(result.message()).isTrue();
+        Path own = home.sessionDirOf("dave", session.id().value()).orElseThrow();
+        assertThat(own.resolve("uploads").resolve("report.md")).exists();
+        String store = "session-" + session.id().value();
+        assertThat(stores.registry().instance(store)).isPresent();
+
+        service.deleted(id(session), session.userId());
+
+        assertThat(own).doesNotExist();
+        assertThat(stores.registry().instance(store)).isEmpty();
+    }
+
+    @Test
+    void aDeletedSessionsDirectoryWithMoreThanUploadsStays() throws Exception {
+        ManagedSession session = sessions.open("erin", null);
+        service.attach(id(session), files.save("report.md", "text/markdown", new ByteArrayInputStream(new byte[0])));
+        Path own = home.sessionDirOf("erin", session.id().value()).orElseThrow();
+        Files.writeString(own.resolve("notes.txt"), "mine");
+
+        service.deleted(id(session), session.userId());
+
+        assertThat(own.resolve("uploads")).doesNotExist();
+        assertThat(own.resolve("notes.txt")).exists();
     }
 
     @Test

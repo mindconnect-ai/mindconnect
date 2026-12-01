@@ -26,7 +26,7 @@ class NoAccessControllerTest {
     }
 
     private static NoAccessController controller(BrandingProperties branding) {
-        return new NoAccessController(branding, new BrandingShellController(branding));
+        return new NoAccessController(branding, new BrandingShellController(branding, null));
     }
 
     private static BrandingProperties erni() {

@@ -5,7 +5,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.chatui.service.SessionOwnership;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -53,9 +52,8 @@ public class ToolResultDownloadController {
                 .map(ManagedMessage::message)
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .findFirst()
-                .map(result -> ResponseEntity.ok()
-                        .contentType(new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8))
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName(result) + "\"")
+                .map(result -> ai.mindconnect.agentrest.controller.StoredFileResponse.ok(fileName(result),
+                                new MediaType(MediaType.TEXT_PLAIN, StandardCharsets.UTF_8).toString(), false)
                         .body(result.text().getBytes(StandardCharsets.UTF_8)))
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

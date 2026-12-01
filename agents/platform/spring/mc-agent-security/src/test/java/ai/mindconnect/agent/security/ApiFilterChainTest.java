@@ -194,7 +194,7 @@ class ApiFilterChainTest {
 
         @Bean
         UserRecorder userRecorder() {
-            return new UserRecorder(new DefaultUserService(new InMemoryUserRepository()));
+            return new UserRecorder(new DefaultUserService(new InMemoryUserRepository()), java.time.Clock.systemUTC());
         }
 
         @Bean

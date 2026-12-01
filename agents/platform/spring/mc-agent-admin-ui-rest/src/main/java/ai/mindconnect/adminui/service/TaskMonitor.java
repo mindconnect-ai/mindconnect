@@ -134,27 +134,15 @@ public class TaskMonitor implements TaskListener {
      */
     private final NamespaceService namespaceService;
 
-    /** A host without namespaces — lookups run wherever the repositories are bound. */
-    public TaskMonitor(LocalTaskQueue queue, PluginRegistry registry) {
-        this(queue, registry, (ScopeSupplier) null, (NamespaceService) null);
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
+    /** Without a scope or a namespace service (a host without namespaces) lookups run wherever the repositories are bound. */
     public TaskMonitor(LocalTaskQueue queue,
                        PluginRegistry registry,
                        org.springframework.beans.factory.ObjectProvider<ScopeSupplier> scope,
                        org.springframework.beans.factory.ObjectProvider<NamespaceService> namespaces) {
-        this(queue, registry, scope.getIfAvailable(), namespaces.getIfAvailable());
-    }
-
-    TaskMonitor(LocalTaskQueue queue,
-                PluginRegistry registry,
-                ScopeSupplier scope,
-                NamespaceService namespaceService) {
         this.queue = queue;
         this.registry = registry;
-        this.scope = scope;
-        this.namespaceService = namespaceService;
+        this.scope = scope.getIfAvailable();
+        this.namespaceService = namespaces.getIfAvailable();
         queue.addListener(this);
     }
 

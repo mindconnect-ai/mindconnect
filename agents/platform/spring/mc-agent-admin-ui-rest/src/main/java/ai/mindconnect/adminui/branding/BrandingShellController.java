@@ -3,7 +3,6 @@ package ai.mindconnect.adminui.branding;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -40,11 +39,6 @@ public class BrandingShellController {
     private final BrandingProperties branding;
     private final ObjectProvider<SuiAssetRegistry> assets;
 
-    public BrandingShellController(BrandingProperties branding) {
-        this(branding, null);
-    }
-
-    @Autowired
     public BrandingShellController(BrandingProperties branding, ObjectProvider<SuiAssetRegistry> assets) {
         this.branding = branding;
         this.assets = assets;

@@ -40,18 +40,6 @@ public final class ChatPage {
     private final ChatFormComponent    chatForm;
     private final ObjectMapper json;
 
-    public ChatPage(ManagedSession session, ManagedAgent agent,
-                    List<ManagedMessage> history, WorkingMemory memory, ObjectMapper json) {
-        this(session, agent, history, memory, false, json);
-    }
-
-    public ChatPage(ManagedSession session, ManagedAgent agent,
-                    List<ManagedMessage> history, WorkingMemory memory,
-                    boolean streaming, ObjectMapper json) {
-        this(session, agent, history, memory, streaming,
-                MessageListComponent.SubAgentTreeProvider.NONE, json);
-    }
-
     /**
      * @param streaming    whether the agent is mid-turn: the composer then shows Stop
      * @param subAgentTree {@link MessageListComponent.SubAgentTreeProvider#NONE}

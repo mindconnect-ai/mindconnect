@@ -100,10 +100,7 @@ public class NamespaceOnboardingFilter extends OncePerRequestFilter {
             path = path.substring(request.getContextPath().length());
         }
         if (path.equals("/") || path.equals("/index.html")) return false;
-        for (String open : OPEN) {
-            if (path.equals(open) || path.startsWith(open)) return true;
-        }
-        return false;
+        return OpenPaths.matches(path, OPEN);
     }
 
     /** A browser is shown the page; everything else is told 403 and nothing more. */

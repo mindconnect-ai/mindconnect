@@ -50,14 +50,6 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
     /** Which host stands for which namespace; never null, empty for an installation without brands. */
     private final HostNamespaces hosts;
 
-    public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService) {
-        this(scope, namespaceService, null);
-    }
-
-    public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService, UserService userService) {
-        this(scope, namespaceService, userService, HostNamespaces.none());
-    }
-
     public ScopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService, UserService userService,
                               HostNamespaces hosts) {
         this.scope = Objects.requireNonNull(scope, "scope");

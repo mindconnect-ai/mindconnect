@@ -37,19 +37,6 @@ public final class ExtensionListComponent implements UiComponent {
 
     public ExtensionListComponent(List<ExtensionService.Status> extensions,
                                   List<ExtensionRegistry.Problem> problems,
-                                  List<ClasspathAudit.UnmanagedJar> unmanaged) {
-        this(extensions, problems, unmanaged, Map.of());
-    }
-
-    public ExtensionListComponent(List<ExtensionService.Status> extensions,
-                                  List<ExtensionRegistry.Problem> problems,
-                                  List<ClasspathAudit.UnmanagedJar> unmanaged,
-                                  Map<String, ContributionChecker.Report> reports) {
-        this(extensions, problems, unmanaged, reports, false);
-    }
-
-    public ExtensionListComponent(List<ExtensionService.Status> extensions,
-                                  List<ExtensionRegistry.Problem> problems,
                                   List<ClasspathAudit.UnmanagedJar> unmanaged,
                                   Map<String, ContributionChecker.Report> reports,
                                   boolean inBrandNamespace) {

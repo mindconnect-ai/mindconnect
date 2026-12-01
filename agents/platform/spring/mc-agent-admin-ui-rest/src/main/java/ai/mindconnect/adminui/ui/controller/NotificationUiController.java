@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.adminui.ui.component.NotificationsComponent;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.ui.model.UiDialog;
@@ -8,10 +9,7 @@ import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.domain.NotificationId;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,8 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * The notification panel behind the header's bell. Everything here acts on
@@ -41,36 +37,21 @@ import java.util.function.Supplier;
 @RequestMapping(NotificationsComponent.API)
 public class NotificationUiController {
 
-    private final Supplier<NotificationService> notifications;
-    private final Clock clock;
+    private final ObjectProvider<NotificationService> notifications;
+    private final Clock clock = Clock.systemUTC();
 
-    @Autowired
     public NotificationUiController(ObjectProvider<NotificationService> notifications) {
-        this(notifications::getIfAvailable, Clock.systemUTC());
-    }
-
-    NotificationUiController(NotificationService notificationService, Clock clock) {
-        this(always(Objects.requireNonNull(notificationService, "notificationService")), clock);
-    }
-
-    private static Supplier<NotificationService> always(NotificationService notificationService) {
-        return () -> notificationService;
-    }
-
-    private NotificationUiController(Supplier<NotificationService> notifications, Clock clock) {
         this.notifications = notifications;
-        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     private NotificationService notifications() {
-        NotificationService service = notifications.get();
+        NotificationService service = notifications.getIfAvailable();
         if (service == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No notifications here");
         return service;
     }
 
     @GetMapping
-    public UiPatch open(@AuthenticationPrincipal OidcUser user) {
-        UserId id = userId(user);
+    public UiPatch open(@CurrentUser UserId id) {
         var list = notifications().open(id);
         notifications().markAllRead(id);
         UiDialog dialog = UiDialog.of("Notifications", null,
@@ -88,8 +69,7 @@ public class NotificationUiController {
     }
 
     @PostMapping("/{id}/dismiss")
-    public UiPatch dismiss(@AuthenticationPrincipal OidcUser user, @PathVariable("id") String id) {
-        UserId me = userId(user);
+    public UiPatch dismiss(@CurrentUser UserId me, @PathVariable("id") String id) {
         boolean dismissed = notifications().dismiss(me, NotificationId.of(id));
         UiPatch patch = redraw(me);
         return dismissed ? patch
@@ -97,8 +77,7 @@ public class NotificationUiController {
     }
 
     @PostMapping("/dismiss-all")
-    public UiPatch dismissAll(@AuthenticationPrincipal OidcUser user) {
-        UserId me = userId(user);
+    public UiPatch dismissAll(@CurrentUser UserId me) {
         int count = notifications().dismissAll(me);
         return redraw(me).toast(count == 0
                 ? UiToast.info("There was nothing on the list.").title("Nothing to dismiss")
@@ -121,7 +100,4 @@ public class NotificationUiController {
         return NotificationsComponent.badge(notifications().unreadCount(user), notifications().hasActionRequired(user));
     }
 
-    private static UserId userId(OidcUser user) {
-        return UserId.of(user == null ? "mc_user" : user.getPreferredUsername());
-    }
 }

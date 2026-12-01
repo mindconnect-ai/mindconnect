@@ -29,6 +29,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
+import java.time.Clock;
 import java.util.List;
 
 /**
@@ -56,7 +57,7 @@ public class MindconnectSecurityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     UserRecorder userRecorder(UserService userService) {
-        return new UserRecorder(userService);
+        return new UserRecorder(userService, Clock.systemUTC());
     }
 
     @Bean

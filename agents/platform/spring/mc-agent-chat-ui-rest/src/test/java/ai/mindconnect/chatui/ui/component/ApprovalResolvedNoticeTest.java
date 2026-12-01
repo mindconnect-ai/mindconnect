@@ -22,7 +22,7 @@ class ApprovalResolvedNoticeTest {
     @Test
     void anApprovalThatTimedOutIsAppendedAsAPlainNote() throws Exception {
         MessageListComponent messages = new MessageListComponent(new SessionId("s-1"), AGENT, List.of(), null,
-                new JsonMapperFactory(List.of()).create());
+                MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create());
 
         String notice = JSON.writeValueAsString(messages.appendApprovalTimedOutNotice("b1"));
 

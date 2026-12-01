@@ -23,7 +23,7 @@ class AdminLayoutContributedNavTest {
 
     private static String menuJson(boolean chatOnly, String navigate, List<AdminMenuContribution.Entry> entries)
             throws Exception {
-        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, false)
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, false, false)
                 .chatOnly(chatOnly)
                 .contributions(entries);
         UiPage page = UiPage.of(navigate, UiStack.of("body"));

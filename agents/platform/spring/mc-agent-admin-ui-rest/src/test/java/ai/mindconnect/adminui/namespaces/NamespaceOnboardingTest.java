@@ -179,7 +179,7 @@ class NamespaceOnboardingTest {
     void anOpenDefaultNamespaceIsNotAMembership_soASingleUserInstallationStaysOneNamespace() {
         InMemoryNamespaceRepository open = new InMemoryNamespaceRepository();
         NamespaceService service = new DefaultNamespaceService(open, Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC));
-        NamespaceOnboarding local = new NamespaceOnboarding(service, users, new BrandingProperties());
+        NamespaceOnboarding local = new NamespaceOnboarding(service, users, new BrandingProperties(), null);
         UserId dev = signIn("mc_user", null);
 
         assertThat(local.onboard(dev, "localhost")).isEqualTo(NamespaceOnboarding.Outcome.ALLOWED);

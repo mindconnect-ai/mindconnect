@@ -76,7 +76,8 @@ class UserStreamTest {
             return TaskOutcome.done("ok");
         });
         monitor = new TaskMonitor(queue, TaskMonitorTest.runtimeWithAlicesSession(ALICE_SESSION,
-                ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test"))));
+                ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test"))),
+                TaskMonitorTest.provider(null), TaskMonitorTest.provider(null));
         var stored = new InMemorySessionRepository(ScopeSupplier.local());
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.local(), java.time.Clock.systemUTC());
         sessions = new ai.mindconnect.agent.management.RepositorySessionManagement(stored,

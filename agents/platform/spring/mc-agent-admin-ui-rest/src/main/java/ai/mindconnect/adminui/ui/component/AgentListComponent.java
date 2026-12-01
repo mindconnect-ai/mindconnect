@@ -35,10 +35,6 @@ public final class AgentListComponent implements UiComponent {
     private final List<ManagedAgent> agents;
     private final String query;
 
-    public AgentListComponent(List<ManagedAgent> agents) {
-        this(agents, null);
-    }
-
     public AgentListComponent(List<ManagedAgent> agents, String query) {
         this.agents = agents;
         this.query = query;

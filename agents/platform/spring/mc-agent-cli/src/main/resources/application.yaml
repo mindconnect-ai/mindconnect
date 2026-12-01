@@ -17,8 +17,6 @@ mindconnect:
   task-queue:
     persistence: file
   agent:
-    tool-result:
-      summarizer: llm
     # What holds for a tool no permission rule covers (MINDCONNECT_AGENT_TOOLS_UNRULED).
     # Unset: a tool that changes something — bash, file_write, mail_send, an MCP
     # tool — waits for the user's approval, every other runs. ALLOW runs every
@@ -33,7 +31,3 @@ mindconnect:
     base-dir: ${user.home}
     # A session's working directory may be anywhere: one user, their own machine.
     working-dir-root: /
-
-  logging:
-    level:
-      ai.mindconnect: INFO

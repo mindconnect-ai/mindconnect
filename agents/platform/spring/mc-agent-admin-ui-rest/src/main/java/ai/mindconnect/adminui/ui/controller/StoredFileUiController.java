@@ -10,9 +10,6 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import org.springframework.core.io.InputStreamResource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 /**
@@ -76,16 +72,7 @@ public class StoredFileUiController {
         if (file == null) {
             return ResponseEntity.notFound().build();
         }
-        MediaType type = MediaType.APPLICATION_OCTET_STREAM;
-        try {
-            if (file.contentType() != null) type = MediaType.parseMediaType(file.contentType());
-        } catch (InvalidMediaTypeException ignored) {
-            // an odd content type from the upload — served as bytes
-        }
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(file.name(), StandardCharsets.UTF_8).build().toString())
-                .contentType(type)
+        return ai.mindconnect.agentrest.controller.StoredFileResponse.ok(file.name(), file.contentType(), false)
                 .body(new InputStreamResource(fileStore.content(file.id())));
     }
 

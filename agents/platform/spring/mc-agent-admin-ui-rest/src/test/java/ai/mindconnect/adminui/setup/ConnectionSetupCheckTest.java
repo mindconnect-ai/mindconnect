@@ -80,7 +80,7 @@ class ConnectionSetupCheckTest {
     @Test
     void a_host_that_keeps_no_connections_asks_for_none() {
         // Nowhere to attach one: a notice would be a request nobody can fulfil.
-        ToolConnections without = new ToolConnections(provider(registry(EMAIL)), provider((ConnectionService) null));
+        ToolConnections without = new ToolConnections(provider(registry(EMAIL)), provider((ConnectionService) null), null);
         UserSetup setup = new UserSetup(provider(List.of(new ConnectionSetupCheck(without))),
                 provider(notifications));
 
@@ -97,7 +97,7 @@ class ConnectionSetupCheckTest {
     // ── fixtures ────────────────────────────────────────────────────────────
 
     private UserSetup setup(ConnectionSpec... specs) {
-        ToolConnections connections = new ToolConnections(provider(registry(specs)), provider(service));
+        ToolConnections connections = new ToolConnections(provider(registry(specs)), provider(service), null);
         return new UserSetup(provider(List.of(new ConnectionSetupCheck(connections))), provider(notifications));
     }
 

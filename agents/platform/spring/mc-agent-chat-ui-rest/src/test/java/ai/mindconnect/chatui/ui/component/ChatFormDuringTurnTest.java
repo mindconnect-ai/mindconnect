@@ -75,7 +75,7 @@ class ChatFormDuringTurnTest {
      */
     @Test
     void bothSwitchesLeaveTheTypedTextAlone() {
-        var form = new ChatFormComponent(SESSION, AGENT);
+        var form = new ChatFormComponent(SESSION, AGENT, false);
 
         for (var op : new Object[]{form.toStreaming(new JsonMapperFactory(List.of()).create()), form.toIdle(new JsonMapperFactory(List.of()).create())}) {
             JsonNode patch = tree(op);
@@ -109,7 +109,7 @@ class ChatFormDuringTurnTest {
     /** The one switch that is meant to empty the field: after a non-streaming send. */
     @Test
     void resetStillEmptiesTheField() {
-        JsonNode patch = tree(new ChatFormComponent(SESSION, AGENT).reset());
+        JsonNode patch = tree(new ChatFormComponent(SESSION, AGENT, false).reset());
 
         assertThat(patch.path("op").asText()).isEqualTo("REPLACE");
         assertThat(patch.path("node").path("fields").get(0).has("value")).isFalse();

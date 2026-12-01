@@ -25,7 +25,8 @@ class ChatPageTypingBubbleTest {
 
     private final ai.mindconnect.agent.management.domain.ManagedSession session =
             ai.mindconnect.chatui.ChatFixture.session("u", AGENT, null, List.of());
-    private final ChatPage page = new ChatPage(session, AGENT, List.of(), null, new JsonMapperFactory(List.of()).create());
+    private final ChatPage page = new ChatPage(session, AGENT, List.of(), null, false,
+            ai.mindconnect.chatui.ui.component.MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create());
 
     private List<JsonNode> ops(Object patch) {
         var out = new ArrayList<JsonNode>();

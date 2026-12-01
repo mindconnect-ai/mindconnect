@@ -4,6 +4,9 @@ import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import java.io.ByteArrayInputStream;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -66,36 +69,44 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  */
 public final class AgentRuntimeBackend {
 
+    /** How long a response stays retrievable once its turn has ended. */
+    static final Duration KEPT_FOR = Duration.ofHours(1);
+
     private final PluginRegistry registry;
     private final Supplier<UserId> caller;
     private final FileStore fileStore;
     private final FileAttacher fileAttacher;
+    private final Clock clock;
     /** What all views of one backend share: the responses there are, their turns and whose they are. */
-    private final Map<String, ResponseAssembler> assemblers;
-    private final Map<String, TurnId> turnOf;
-    private final Map<String, UserId> owners;
+    private final Map<String, Kept> responses;
+
+    /** A response as this backend keeps it. */
+    private record Kept(ResponseAssembler assembler, TurnId turnId, UserId owner, Instant createdAt) {
+    }
 
     private AgentRuntimeBackend(PluginRegistry registry, Supplier<UserId> caller, FileStore fileStore,
-                                FileAttacher fileAttacher, Map<String, ResponseAssembler> assemblers,
-                                Map<String, TurnId> turnOf, Map<String, UserId> owners) {
+                                FileAttacher fileAttacher, Clock clock, Map<String, Kept> responses) {
         this.registry = registry;
         this.caller = caller;
         this.fileStore = fileStore;
         this.fileAttacher = fileAttacher;
-        this.assemblers = assemblers;
-        this.turnOf = turnOf;
-        this.owners = owners;
+        this.clock = clock;
+        this.responses = responses;
     }
 
     /** @param caller who is calling right now; asked with every call */
     public static AgentRuntimeBackend on(PluginRegistry registry, Supplier<UserId> caller) {
-        return new AgentRuntimeBackend(registry, caller, null, null,
-                new ConcurrentHashMap<>(), new ConcurrentHashMap<>(), new ConcurrentHashMap<>());
+        return new AgentRuntimeBackend(registry, caller, null, null, Clock.systemUTC(), new ConcurrentHashMap<>());
     }
 
     /** With file support: where an upload is stored, and how a stored file gets to a session. */
     public AgentRuntimeBackend withFiles(FileStore fileStore, FileAttacher fileAttacher) {
-        return new AgentRuntimeBackend(registry, caller, fileStore, fileAttacher, assemblers, turnOf, owners);
+        return new AgentRuntimeBackend(registry, caller, fileStore, fileAttacher, clock, responses);
+    }
+
+    /** The same backend on another clock, for a test of how long responses are kept. */
+    AgentRuntimeBackend withClock(Clock other) {
+        return new AgentRuntimeBackend(registry, caller, fileStore, fileAttacher, other, responses);
     }
 
     public UserId currentUser() {
@@ -107,7 +118,7 @@ public final class AgentRuntimeBackend {
      * work that outlives the request it began in, such as a stream.
      */
     public AgentRuntimeBackend actingFor(UserId user) {
-        return new AgentRuntimeBackend(registry, () -> user, fileStore, fileAttacher, assemblers, turnOf, owners);
+        return new AgentRuntimeBackend(registry, () -> user, fileStore, fileAttacher, clock, responses);
     }
 
     public Sessions sessions() { return sessionsApi; }
@@ -136,12 +147,23 @@ public final class AgentRuntimeBackend {
         }
     }
 
+    /**
+     * Drops the responses created before {@code cutoff} whose turn has ended, so the backend does not
+     * keep every response of its lifetime in memory. A turn still running keeps its response.
+     */
+    private void forgetEndedBefore(Instant cutoff) {
+        TurnService turnService = registry.get(TurnService.class);
+        responses.entrySet().removeIf(entry -> entry.getValue().createdAt().isBefore(cutoff)
+                && turnService.find(entry.getValue().turnId()).map(turn -> turn.status().isFinal()).orElse(true));
+    }
+
     private Optional<ResponseAssembler> ownedResponse(String responseId) {
         UserId user = caller.get();
-        if (responseId == null || !user.equals(owners.get(responseId))) {
+        Kept kept = responseId == null ? null : responses.get(responseId);
+        if (kept == null || !user.equals(kept.owner())) {
             return Optional.empty();
         }
-        return Optional.ofNullable(assemblers.get(responseId));
+        return Optional.of(kept.assembler());
     }
 
     private String agentNameOf(ManagedSession session) {
@@ -220,9 +242,8 @@ public final class AgentRuntimeBackend {
                 settled.complete(null);
                 throw e;
             }
-            owners.put(responseId, caller.get());
-            assemblers.put(responseId, assembler);
-            turnOf.put(responseId, turnId);
+            forgetEndedBefore(clock.instant().minus(KEPT_FOR));
+            responses.put(responseId, new Kept(assembler, turnId, caller.get(), clock.instant()));
             assembler.addMetadata("mc.turnId", turnId.value());
             turn.complete(turnId);
 
@@ -285,7 +306,7 @@ public final class AgentRuntimeBackend {
             if (ownedResponse(responseId).isEmpty()) {
                 return false;
             }
-            TurnId turnId = turnOf.get(responseId);
+            TurnId turnId = responses.get(responseId).turnId();
             Optional<Turn> turn = turnId == null ? Optional.empty() : registry.get(TurnService.class).find(turnId);
             if (turn.isEmpty() || turn.get().status().isFinal()) {
                 return false;

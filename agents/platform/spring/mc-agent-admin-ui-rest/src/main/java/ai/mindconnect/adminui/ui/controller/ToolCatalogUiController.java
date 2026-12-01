@@ -256,8 +256,8 @@ public class ToolCatalogUiController {
 
     private ToolCatalogComponent.Entry entryFromDefinition(
             ai.mindconnect.agent.loop.domain.ToolDefinition def) {
-        return new ToolCatalogComponent.Entry("agents", def.name(), def.description(),
-                def.parametersSchema(), null);
+        return new ToolCatalogComponent.Entry("agents", null, def.name(), def.description(),
+                def.parametersSchema(), null, true);
     }
 
     /** A tool that cannot resolve (its dependencies are unavailable) still gets a row, without schema details. */

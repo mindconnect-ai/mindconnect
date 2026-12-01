@@ -42,11 +42,6 @@ public final class AgentDetailComponent implements UiComponent {
     private UiNode memoryTab;
 
     public AgentDetailComponent(ManagedAgent agent, String userId,
-                                 SessionManagement sessionManagement, JsonMapperFactory json) {
-        this(agent, userId, sessionManagement, null, null, json);
-    }
-
-    public AgentDetailComponent(ManagedAgent agent, String userId,
                                  SessionManagement sessionManagement,
                                  String initialSection, String selectedRowId, JsonMapperFactory json) {
         this.agent = agent;
