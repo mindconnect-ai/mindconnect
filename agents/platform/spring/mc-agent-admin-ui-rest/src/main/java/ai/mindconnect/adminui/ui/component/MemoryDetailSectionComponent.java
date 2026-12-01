@@ -96,7 +96,8 @@ public final class MemoryDetailSectionComponent implements UiComponent {
         try {
             return json.writerWithDefaultPrettyPrinter().writeValueAsString(value);
         } catch (Exception e) {
-            return "{\"error\":\"" + e.getMessage() + "\"}";
+            // Built as a tree: the message may hold quotes or line breaks.
+            return json.createObjectNode().put("error", String.valueOf(e.getMessage())).toString();
         }
     }
 
