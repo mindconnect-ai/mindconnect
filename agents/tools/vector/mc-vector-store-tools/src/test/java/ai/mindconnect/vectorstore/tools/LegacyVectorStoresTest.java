@@ -68,6 +68,8 @@ class LegacyVectorStoresTest {
         DataSource db = TestDb.requirePostgres();
         TestDb.forget(db, NS);
         Sql sql = Sql.of(db);
+        // An installation that kept such a table had the extension; a brand-new database does not yet.
+        sql.execute("CREATE EXTENSION IF NOT EXISTS vector");
         sql.execute("CREATE TABLE vs_legacy_vs__kb (chunk_id text PRIMARY KEY, file_id text NOT NULL, ordinal int NOT NULL,"
                 + " content text NOT NULL, metadata jsonb NOT NULL DEFAULT '{}', embedding vector(3) NOT NULL)");
         sql.update("INSERT INTO vs_legacy_vs__kb VALUES ('doc1:0', 'doc1', 0, 'podman is a container engine',"
