@@ -22,7 +22,13 @@ public sealed interface TaskOutcome {
      * Save your continuation cursor via {@link TaskContext#updateState}
      * BEFORE returning this.
      */
-    record Suspend(Set<String> awaitedTaskIds, boolean awaitChildren) implements TaskOutcome { }
+    record Suspend(Set<String> awaitedTaskIds, boolean awaitChildren) implements TaskOutcome {
+
+        /** Waits for mail alone; not the same as an empty wait on children, which requeues. */
+        public boolean notificationOnly() {
+            return awaitedTaskIds.isEmpty() && !awaitChildren;
+        }
+    }
 
     static TaskOutcome done(String result) {
         return new Completed(result);

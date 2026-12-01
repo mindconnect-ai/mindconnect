@@ -3,14 +3,12 @@ package ai.mindconnect.channel.jdbc;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.jdbc.Sql;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import javax.sql.DataSource;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -43,18 +41,8 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
 
     /** Runs the idempotent DDL ({@code CREATE TABLE IF NOT EXISTS …}). */
     public JdbcChannelStore<E> initSchema() {
-        try (InputStream in = JdbcChannelStore.class.getResourceAsStream(
-                "/ai/mindconnect/taskqueue/jdbc/schema-channel-postgres.sql")) {
-            if (in == null) throw new IllegalStateException("channel schema resource missing");
-            String ddl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            try (Connection c = dataSource.getConnection();
-                 var statement = c.createStatement()) {
-                statement.execute(ddl);
-            }
-            return this;
-        } catch (IOException | SQLException e) {
-            throw new IllegalStateException("Cannot run channel schema: " + e.getMessage());
-        }
+        Sql.of(dataSource).executeResource(JdbcChannelStore.class, "/ai/mindconnect/taskqueue/jdbc/schema-channel-postgres.sql");
+        return this;
     }
 
     @Override
