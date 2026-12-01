@@ -55,7 +55,7 @@ final class StopWaiters implements TaskListener {
     /**
      * Listens to {@code queue} from here on: the waits are woken by its transitions.
      *
-     * @param lastTurn      the turn at the end of a session's line, ended or not
+     * @param lastTurn      the turn of a session that began to run last, ended or not
      * @param childSessions the sessions opened under a session — a sub-agent's, a fork taken as a child
      */
     StopWaiters(TurnService turnService, TurnTaskMapper turnTaskMapper, TaskQueue queue,

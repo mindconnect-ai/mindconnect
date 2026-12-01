@@ -74,7 +74,9 @@ public final class DefaultTurnService implements TurnService {
         this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper);
         this.answerDispatcher = queueing.answerDispatcher();
         this.childSessions = childSessions;
-        this.stopWaiters = new StopWaiters(this, turnTaskMapper, queue, order::last, childSessions, scopeSupplier);
+        this.stopWaiters = new StopWaiters(this, turnTaskMapper, queue,
+                // A turn behind the one that began last never ran: it was withdrawn while it stood in line.
+                session -> order.lastBegun(session).or(() -> order.last(session)), childSessions, scopeSupplier);
     }
 
     @Override

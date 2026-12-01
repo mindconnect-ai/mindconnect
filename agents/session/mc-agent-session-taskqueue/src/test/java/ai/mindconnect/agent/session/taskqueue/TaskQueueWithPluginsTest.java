@@ -81,6 +81,8 @@ import ai.mindconnect.jackson.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.taskqueue.TaskSubmission;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import org.junit.jupiter.api.AfterEach;
@@ -252,6 +254,24 @@ class TaskQueueWithPluginsTest {
         awaitRest(behind);
 
         assertThat(turns.unfinishedTurn(session.id())).isEmpty();
+    }
+
+    @Test
+    void a_report_still_underway_of_the_last_turn_that_ran_keeps_the_session_busy_behind_a_withdrawn_one()
+            throws InterruptedException {
+        model.script.add(call("c1", "bash", Map.of()));
+        TurnId ran = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        Interruption interruption = awaitRest(ran).interruptions().get(0);
+        TurnId withdrawn = turns.submit(TurnRequest.text(session.id(), "And then?"));
+        assertThat(turns.withdraw(session.id(), withdrawn.value())).isTrue();
+        // The report of the turn that ran, as it stands while it hands the end on: a task no worker claims here.
+        queue.submit(TaskSubmission.of("report-standing-in", Map.of()).withId("background-turn-report:" + ran.value()));
+
+        model.script.add(TurnMessage.assistant("Done."));
+        turns.resume(ran, List.of(InterruptionAnswer.approve(interruption.id())));
+        assertThat(awaitRest(ran).status()).isEqualTo(TurnStatus.COMPLETED);
+
+        assertThat(turns.sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
     }
 
     @Test
