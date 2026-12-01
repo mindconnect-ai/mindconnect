@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.AdminPage;
+import ai.mindconnect.adminui.ui.view.SecretText;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.ui.model.UiAction;
@@ -56,7 +56,7 @@ public final class EnvironmentVariables {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("id", name);
             row.put("name", name);
-            row.put("value", AdminPage.MASKED_VALUE);
+            row.put("value", SecretText.MASKED);
             table.row(row);
         }
         return table;

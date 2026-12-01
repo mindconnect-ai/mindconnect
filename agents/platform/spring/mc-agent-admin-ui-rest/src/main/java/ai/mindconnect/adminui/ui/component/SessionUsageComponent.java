@@ -1,6 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.UsageText;
+import ai.mindconnect.adminui.ui.view.UsageText;
 import ai.mindconnect.llm.management.domain.LlmCostText;
 import ai.mindconnect.adminui.service.SessionCost;
 import ai.mindconnect.agent.session.domain.SessionUsage.ModelUsage;
