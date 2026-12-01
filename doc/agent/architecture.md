@@ -33,7 +33,6 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
 - **`common/`** — shared, dependency-light libraries
   - `mc-common`: domain primitives and shared types
   - `mc-schema`: typed model of the JSON-Schema subset used for tool signatures and workflow params
-  - `mc-file-manager`: file storage / upload / download utilities
   - `mc-webscraper`: web scraping and content extraction (jsoup + Playwright backends)
   - `mc-pathaccessor`: navigate / read / write nested object & JSON paths
   - `mc-script-mini`: minimal embeddable script runner (MiniScript)

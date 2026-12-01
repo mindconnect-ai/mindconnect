@@ -58,11 +58,6 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-file-manager</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-file-repo</artifactId>
                 <version>${project.version}</version>
             </dependency>

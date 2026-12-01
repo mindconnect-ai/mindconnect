@@ -57,7 +57,6 @@
         <module>filestore/mc-file-store-file</module>
         <module>common/mc-pathaccessor</module>
         <module>common/mc-script-mini</module>
-        <module>common/mc-file-manager</module>
         <module>common/mc-webscraper</module>
         <module>common/mc-initial-data</module>
         <module>common/mc-initial-data-spring</module>
