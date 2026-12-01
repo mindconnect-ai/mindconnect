@@ -1,5 +1,6 @@
 package ai.mindconnect.mail.view;
 
+import ai.mindconnect.mail.domain.MailFolder;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.mail.domain.Fetched;
@@ -72,7 +73,7 @@ public final class AllInboxesView implements MailListView {
         for (ConnectedMailbox mailbox : accounts.of(owner)) {
             if (!mailbox.usable()) continue;
             try (MailStore store = accounts.open(owner, mailbox.id())) {
-                String inbox = inboxOf(store);
+                String inbox = MailFolder.inboxId(store.folders());
                 if (index != null) {
                     MailIndex.Slice slice = index.page(owner, store, new Location(mailbox.id(), inbox), 0, offset + limit, query);
                     merged.addAll(slice.fetched());
@@ -88,8 +89,7 @@ public final class AllInboxesView implements MailListView {
                 counted = false;   // one account short: the page is still worth showing
             }
         }
-        merged.sort(Comparator.comparing((Fetched<MailMessage> f) -> f.value().receivedAt(),
-                Comparator.nullsLast(Comparator.reverseOrder())));
+        merged.sort(Comparator.comparing(Fetched::value, MailMessage.NEWEST_FIRST));
         List<MailItem> items = new ArrayList<>(limit);
         for (Fetched<MailMessage> fetched : merged.stream().skip(offset).limit(limit).toList()) {
             items.add(MailItem.of(fetched, state.selected().contains(fetched.value().ref().rowId())));
@@ -108,14 +108,8 @@ public final class AllInboxesView implements MailListView {
         if (colon <= 0) throw new IllegalArgumentException("\"" + rowId + "\" is not a row of All inboxes.");
         String account = rowId.substring(0, colon);
         try (MailStore store = accounts.open(owner, account)) {
-            return new Location(account, inboxOf(store));
+            return new Location(account, MailFolder.inboxId(store.folders()));
         }
-    }
-
-    /** The inbox: the first folder, by the port's contract. */
-    private static String inboxOf(MailStore store) {
-        var folders = store.folders();
-        return folders.isEmpty() ? "INBOX" : folders.get(0).id();
     }
 
     @Override

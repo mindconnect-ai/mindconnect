@@ -102,7 +102,7 @@ public class GrepDocumentTool implements Tool {
 
         Path target = roots.resolve(relative).orElse(null);
         if (target == null) return roots.outsideError(relative);
-        String fileError = DocBaseDirs.fileError(files, target, relative);
+        String fileError = DocumentFiles.fileError(files, target, relative);
         if (fileError != null) return fileError;
 
         Pattern compiled;

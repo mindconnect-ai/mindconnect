@@ -1,23 +1,16 @@
 package ai.mindconnect.agent.tool.service;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
-import ai.mindconnect.agent.tool.domain.ToolVariable;
-import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.function.Predicate;
 
 /**
  * A {@link ToolRegistry} with the operator's decisions laid over it: tools
@@ -28,12 +21,14 @@ import java.util.TreeSet;
  * parameter descriptions apply either way; and the operator's switch always
  * wins, or an agent definition could bring back a tool switched off.
  *
+ * <p>Variables, connections and what a session holds are untouched: an operator's tool settings say
+ * what a tool is called and described as, never what it needs to run.
+ *
  * <p>The tool names are asked for on every lookup, so the overlay is read from
  * memory and refreshed only when the repository's version moved.
  */
-public final class OverlayToolRegistry implements ToolRegistry {
+public final class OverlayToolRegistry extends ForwardingToolRegistry {
 
-    private final ToolRegistry delegate;
     private final ToolRepository repository;
 
     /** The overlay as of one repository version, swapped as a whole. */
@@ -43,7 +38,7 @@ public final class OverlayToolRegistry implements ToolRegistry {
     private volatile Snapshot snapshot;
 
     public OverlayToolRegistry(ToolRegistry delegate, ToolRepository repository) {
-        this.delegate = delegate;
+        super(delegate);
         this.repository = repository;
     }
 
@@ -73,91 +68,16 @@ public final class OverlayToolRegistry implements ToolRegistry {
         return binding != null && binding.description().filter(description -> !description.isBlank()).isPresent();
     }
 
+    /** Switched off by the operator. */
     @Override
-    public Set<String> knownToolNames() {
-        return filtered(delegate.knownToolNames());
-    }
-
-    @Override
-    public Map<String, Set<String>> toolNamesByGroup() {
-        Map<String, Set<String>> byGroup = new TreeMap<>();
-        delegate.toolNamesByGroup().forEach((group, names) -> {
-            Set<String> kept = new TreeSet<>(filtered(names));
-            if (!kept.isEmpty()) {
-                byGroup.put(group, kept);
-            }
-        });
-        return byGroup;
-    }
-
-    /**
-     * Untouched: an operator's tool settings say what a tool is called and
-     * described as, never what it needs to run. A tool switched off here is
-     * switched off for this namespace, not uninstalled, and its variables stay
-     * listed.
-     */
-    @Override
-    public java.util.List<ToolVariable> declaredVariables() {
-        return delegate.declaredVariables();
-    }
-
-    /** Untouched: an operator's tool settings say nothing about whose account a tool runs on. */
-    @Override
-    public java.util.List<ConnectionSpec> connectionSpecs() {
-        return delegate.connectionSpecs();
-    }
-
-    @Override
-    public java.util.Optional<ConnectionSpec> connectionSpecOf(String toolName) {
-        return delegate.connectionSpecOf(toolName);
-    }
-
-    @Override
-    public java.util.Optional<ConnectionTester> connectionTesterOf(String provider) {
-        return delegate.connectionTesterOf(provider);
-    }
-
-    @Override
-    public Map<String, Object> overridesSchema(String toolName) {
-        return delegate.overridesSchema(toolName);
-    }
-
-    @Override
-    public String subgroupOf(String toolName) {
-        return delegate.subgroupOf(toolName);
-    }
-
-    /** What a session holds does not depend on what an operator decided. */
-    @Override
-    public void releaseSession(SessionId sessionId) {
-        delegate.releaseSession(sessionId);
-    }
-
-    /**
-     * The registry beneath the decisions: what the classpath and the
-     * registrations offer, before anything was switched off or reworded.
-     */
-    public ToolRegistry source() {
-        return delegate;
+    protected Predicate<String> hidden() {
+        Map<String, ToolSettings> settings = overlay();
+        return name -> !settings.getOrDefault(name, ToolSettings.none()).enabledOrDefault();
     }
 
     /** The settings an operator recorded for one tool; never null. */
     public ToolSettings settingsFor(String toolName) {
         return overlay().getOrDefault(toolName, ToolSettings.none());
-    }
-
-    private Set<String> filtered(Set<String> names) {
-        Map<String, ToolSettings> settings = overlay();
-        if (settings.isEmpty()) {
-            return names;
-        }
-        Set<String> kept = new LinkedHashSet<>(names.size());
-        for (String name : names) {
-            if (settings.getOrDefault(name, ToolSettings.none()).enabledOrDefault()) {
-                kept.add(name);
-            }
-        }
-        return kept;
     }
 
     /** The overlay, re-read when the repository moved. */

@@ -11,6 +11,9 @@ import ai.mindconnect.plugin.Setting;
  */
 public interface ToolEnvironment {
 
+    /** The key a file tool reads the directory it works in without a session from. */
+    String DEFAULT_BASE_DIR = "defaultBaseDir";
+
     <T> Optional<T> get(Class<T> type);
 
     Optional<String> getString(String key);

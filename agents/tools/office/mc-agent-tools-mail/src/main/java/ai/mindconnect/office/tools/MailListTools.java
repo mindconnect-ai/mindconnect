@@ -281,8 +281,7 @@ final class MailListTools {
 
     private String inboxOf(UserId user, String account) {
         try (MailStore store = mail.open(user, account)) {
-            List<MailFolder> folders = store.folders();
-            return folders.isEmpty() ? "INBOX" : folders.get(0).id();
+            return MailFolder.inboxId(store.folders());
         } catch (MailStoreException e) {
             return "INBOX";
         }

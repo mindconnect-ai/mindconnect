@@ -2,12 +2,12 @@ package ai.mindconnect.agent.loop.adapter.tool;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Setting;
@@ -63,25 +63,11 @@ public final class BuiltInTools {
      * builders call with the settings they were given. Closing the resolver closes the tools.
      */
     public ToolRegistryResolver resolver(Function<Setting<?>, Object> settings) {
-        JsonMapperFactory json = new JsonMapperFactory(List.of());
-        ToolEnvironment environment = new ToolEnvironment() {
-            @Override
-            public <T> Optional<T> get(Class<T> type) {
-                return type.isInstance(json) ? Optional.of(type.cast(json)) : Optional.empty();
-            }
-
-            @Override
-            public Optional<String> getString(String key) {
-                return ToolRegistryResolver.BASE_DIRECTORY.equals(key) && workspace != null
-                        ? Optional.of(workspace.toString()) : Optional.empty();
-            }
-
-            @Override
-            @SuppressWarnings("unchecked")
-            public <T> T setting(Setting<T> setting) {
-                return (T) settings.apply(setting);
-            }
-        };
+        ToolEnvironment environment = MapToolEnvironment.builder()
+                .service(JsonMapperFactory.class, new JsonMapperFactory(List.of()))
+                .string(ToolEnvironment.DEFAULT_BASE_DIR, workspace == null ? null : workspace.toString())
+                .settings(settings)
+                .build();
         return new ToolRegistryResolver(new SpiToolRegistry(environment), offered);
     }
 }

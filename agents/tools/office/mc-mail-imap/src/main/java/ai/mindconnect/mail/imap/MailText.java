@@ -1,5 +1,7 @@
 package ai.mindconnect.mail.imap;
 
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailFile;
 import jakarta.mail.BodyPart;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Multipart;
@@ -87,10 +89,6 @@ public final class MailText {
      * @param size  bytes, decoded; an estimate from the encoded size, or -1
      *              when the server did not say
      */
-    public record Attached(int index, String name, String contentType, long size) { }
-
-    /** One attachment's content. */
-    public record AttachedFile(String name, String contentType, byte[] data) { }
 
     /**
      * The parts a person would call attachments, in the order the message
@@ -104,21 +102,21 @@ public final class MailText {
     }
 
     /** What {@link #attachmentParts} found, described. */
-    public static List<Attached> describe(List<Part> parts) {
-        List<Attached> out = new ArrayList<>(parts.size());
+    public static List<MailAttachment> describe(List<Part> parts) {
+        List<MailAttachment> out = new ArrayList<>(parts.size());
         for (int i = 0; i < parts.size(); i++) {
             Part part = parts.get(i);
             String name = fileName(part);
-            out.add(new Attached(i, name != null ? name : "(unnamed attachment)", contentType(part), size(part)));
+            out.add(new MailAttachment(String.valueOf(i), name != null ? name : "(unnamed attachment)", contentType(part), size(part)));
         }
         return out;
     }
 
     /** One attachment's name, type and decoded bytes. */
-    public static AttachedFile file(Part part) throws MessagingException, IOException {
+    public static MailFile file(Part part) throws MessagingException, IOException {
         String name = fileName(part);
         try (java.io.InputStream in = part.getInputStream()) {
-            return new AttachedFile(name != null ? name : "attachment", contentType(part), in.readAllBytes());
+            return new MailFile(name != null ? name : "attachment", contentType(part), in.readAllBytes());
         }
     }
 

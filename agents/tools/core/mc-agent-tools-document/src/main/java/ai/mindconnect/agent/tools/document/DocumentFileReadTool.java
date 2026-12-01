@@ -75,7 +75,7 @@ public class DocumentFileReadTool implements Tool {
         try {
             entry = files.stat(target);
         } catch (java.io.IOException e) {
-            return DocBaseDirs.couldNotCheck(relative, e);
+            return WorkspaceFiles.couldNotCheck(relative, e);
         }
         if (entry.isEmpty()) {
             return "Error: file does not exist: " + relative;

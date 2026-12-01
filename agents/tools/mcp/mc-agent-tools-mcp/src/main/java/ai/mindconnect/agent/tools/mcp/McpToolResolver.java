@@ -9,14 +9,12 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpDiscoveryStore;
 import ai.mindconnect.mcp.gateway.local.adapter.memory.InMemoryMcpServerRepository;
 import ai.mindconnect.mcp.gateway.local.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.local.domain.McpStartPolicy;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
-import ai.mindconnect.mcp.proxy.McpProxy;
-import ai.mindconnect.mcp.proxy.McpSessionRegistry;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 
 /**
@@ -49,12 +47,10 @@ public final class McpToolResolver implements ToolResolver, AutoCloseable {
     /** As {@link #of(McpServer...)}, for servers gathered at run time. */
     public static McpToolResolver of(List<McpServer> servers) {
         ScopeSupplier scope = ScopeSupplier.local();
-        McpProxy proxy = new SdkMcpProxy();
-        McpSessionRegistry mcpSessionRegistry = new McpSessionRegistry(proxy);
-        LocalMcpGateway gateway = new LocalMcpGateway(
+        LocalMcpGateway gateway = LocalMcpGateway.withOwnSessionRegistry(
                 new InMemoryMcpServerRepository(servers.stream().map(McpServer::registration).toList()),
-                proxy, mcpSessionRegistry, new InMemoryMcpDiscoveryStore(), scope, "none", new McpStartPolicy(true, false));
-        return over(gateway, scope, List.of(gateway, mcpSessionRegistry));
+                new SdkMcpProxy(), new InMemoryMcpDiscoveryStore(), scope, "none", new McpStartPolicy(true, false));
+        return over(gateway, scope, List.of(gateway));
     }
 
     /**
@@ -63,20 +59,10 @@ public final class McpToolResolver implements ToolResolver, AutoCloseable {
      */
     static McpToolResolver over(McpGateway gateway, ScopeSupplier scope, List<AutoCloseable> built) {
         McpMultiToolProvider provider = new McpMultiToolProvider();
-        provider.bind(new ToolEnvironment() {
-            @Override
-            @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
-                if (type == McpGateway.class) return Optional.of((T) gateway);
-                if (type == ScopeSupplier.class) return Optional.of((T) scope);
-                return Optional.empty();
-            }
-
-            @Override
-            public Optional<String> getString(String key) {
-                return Optional.empty();
-            }
-        });
+        provider.bind(MapToolEnvironment.builder()
+                .service(McpGateway.class, gateway)
+                .service(ScopeSupplier.class, scope)
+                .build());
         List<AutoCloseable> closing = new ArrayList<>();
         closing.add(provider);
         closing.addAll(built);

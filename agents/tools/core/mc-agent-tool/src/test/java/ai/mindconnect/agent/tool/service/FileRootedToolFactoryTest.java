@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.tools.builtin;
+package ai.mindconnect.agent.tool.service;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * it is where the user is — then the tool's own override, then the
  * runtime default, then home.
  */
-class BaseDirsTest {
+class FileRootedToolFactoryTest {
 
     private static final AgentId AGENT = AgentId.random();
     private static final ToolBinding PLAIN = ToolBinding.of("file_read");
@@ -32,8 +32,8 @@ class BaseDirsTest {
 
     @Test
     void theSessionsWorkingDirectoryWins() {
-        assertThat(BaseDirs.resolve(Optional.of(scope("/home/me/src/app")), PLAIN, "/default")).isEqualTo("/home/me/src/app");
-        assertThat(BaseDirs.resolve(Optional.of(scope("/home/me/src/app")), PINNED, "/default"))
+        assertThat(FileRootedToolFactory.roots(Optional.of(scope("/home/me/src/app")), PLAIN, "/default").base().toString()).isEqualTo("/home/me/src/app");
+        assertThat(FileRootedToolFactory.roots(Optional.of(scope("/home/me/src/app")), PINNED, "/default").base().toString())
                 .as("even over the tool's own override — the user chose the directory for this chat")
                 .isEqualTo("/home/me/src/app");
     }
@@ -44,21 +44,21 @@ class BaseDirsTest {
                 Optional.of(java.nio.file.Path.of("/home/me/src/app")), java.util.List.of(java.nio.file.Path.of("/home/me/lib")))
                 .forAgent(AGENT);
 
-        var roots = BaseDirs.roots(Optional.of(scope), PINNED, "/default");
+        var roots = FileRootedToolFactory.roots(Optional.of(scope), PINNED, "/default");
         assertThat(roots.base()).isEqualTo(java.nio.file.Path.of("/home/me/src/app"));
         assertThat(roots.extra()).containsExactly(java.nio.file.Path.of("/home/me/lib"));
 
-        var fallback = BaseDirs.roots(Optional.of(scope(null)), PINNED, "/default");
+        var fallback = FileRootedToolFactory.roots(Optional.of(scope(null)), PINNED, "/default");
         assertThat(fallback.base()).isEqualTo(java.nio.file.Path.of("/pinned"));
         assertThat(fallback.extra()).isEmpty();
-        assertThat(BaseDirs.roots(Optional.empty(), PLAIN, "/default").base()).isEqualTo(java.nio.file.Path.of("/default"));
+        assertThat(FileRootedToolFactory.roots(Optional.empty(), PLAIN, "/default").base()).isEqualTo(java.nio.file.Path.of("/default"));
     }
 
     @Test
     void withoutOneTheOverrideThenTheDefaultThenHome() {
-        assertThat(BaseDirs.resolve(Optional.of(scope(null)), PINNED, "/default")).isEqualTo("/pinned");
-        assertThat(BaseDirs.resolve(Optional.of(scope(null)), PLAIN, "/default")).isEqualTo("/default");
-        assertThat(BaseDirs.resolve(Optional.of(scope("")), PLAIN, "")).isEqualTo(System.getProperty("user.home"));
-        assertThat(BaseDirs.resolve(Optional.empty(), PLAIN, "/default")).as("no scope at all").isEqualTo("/default");
+        assertThat(FileRootedToolFactory.roots(Optional.of(scope(null)), PINNED, "/default").base().toString()).isEqualTo("/pinned");
+        assertThat(FileRootedToolFactory.roots(Optional.of(scope(null)), PLAIN, "/default").base().toString()).isEqualTo("/default");
+        assertThat(FileRootedToolFactory.roots(Optional.of(scope("")), PLAIN, "").base().toString()).isEqualTo(System.getProperty("user.home"));
+        assertThat(FileRootedToolFactory.roots(Optional.empty(), PLAIN, "/default").base().toString()).as("no scope at all").isEqualTo("/default");
     }
 }

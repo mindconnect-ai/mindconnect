@@ -2,18 +2,12 @@ package ai.mindconnect.agent.tool.service;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
+import java.util.function.Predicate;
 
-import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.ConnectionSpec;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
-import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
@@ -25,13 +19,12 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  * settings cannot switch back on what the deployment switched off: a shared
  * server turns off {@code bash}, and no admin can undo that from a browser.
  */
-public final class ConfiguredToolRegistry implements ToolRegistry {
+public final class ConfiguredToolRegistry extends ForwardingToolRegistry {
 
-    private final ToolRegistry delegate;
     private final Set<String> disabled;
 
     private ConfiguredToolRegistry(ToolRegistry delegate, Set<String> disabled) {
-        this.delegate = delegate;
+        super(delegate);
         this.disabled = disabled;
     }
 
@@ -55,39 +48,9 @@ public final class ConfiguredToolRegistry implements ToolRegistry {
         return Collections.unmodifiableSet(names);
     }
 
-    /** The tools this installation does not offer. */
-    public Set<String> disabled() {
-        return disabled;
-    }
-
     @Override
-    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-        // By the name the registry knows, so an agent's alias for a switched
-        // off tool does not bring it back under another name.
-        if (disabled.contains(AliasTool.registryName(binding))) {
-            return Optional.empty();
-        }
-        return delegate.resolve(binding, caller);
-    }
-
-    @Override
-    public Set<String> knownToolNames() {
-        Set<String> kept = new LinkedHashSet<>(delegate.knownToolNames());
-        kept.removeAll(disabled);
-        return kept;
-    }
-
-    @Override
-    public Map<String, Set<String>> toolNamesByGroup() {
-        Map<String, Set<String>> byGroup = new TreeMap<>();
-        delegate.toolNamesByGroup().forEach((group, names) -> {
-            Set<String> kept = new TreeSet<>(names);
-            kept.removeAll(disabled);
-            if (!kept.isEmpty()) {
-                byGroup.put(group, kept);
-            }
-        });
-        return byGroup;
+    protected Predicate<String> hidden() {
+        return disabled::contains;
     }
 
     /**
@@ -95,54 +58,18 @@ public final class ConfiguredToolRegistry implements ToolRegistry {
      * this installation switched off takes its variables with it — there is
      * nothing left to fill them in for. A provider declares under its group,
      * which is no tool name, so switching off one tool of a bundle leaves the
-     * bundle's credentials alone: the rest of it still needs them.
+     * bundle's credentials alone: the rest of it still needs them. Connections
+     * stay untouched for the same reason.
      */
     @Override
-    public java.util.List<ToolVariable> declaredVariables() {
+    public List<ToolVariable> declaredVariables() {
         return delegate.declaredVariables().stream()
                 .filter(variable -> !disabled.contains(variable.declaredBy()))
                 .toList();
     }
 
-    /**
-     * Untouched by the disabled list: a provider declares its connection
-     * under a provider key, not a tool name, so switching off one tool never
-     * takes the account with it — the rest of the bundle still runs on it.
-     */
-    @Override
-    public java.util.List<ConnectionSpec> connectionSpecs() {
-        return delegate.connectionSpecs();
-    }
-
-    @Override
-    public java.util.Optional<ConnectionSpec> connectionSpecOf(String toolName) {
-        return delegate.connectionSpecOf(toolName);
-    }
-
-    @Override
-    public java.util.Optional<ConnectionTester> connectionTesterOf(String provider) {
-        return delegate.connectionTesterOf(provider);
-    }
-
     @Override
     public Map<String, Object> overridesSchema(String toolName) {
         return disabled.contains(toolName) ? Map.of() : delegate.overridesSchema(toolName);
-    }
-
-    @Override
-    public String subgroupOf(String toolName) {
-        return delegate.subgroupOf(toolName);
-    }
-
-    @Override
-    public void releaseSession(ai.mindconnect.agent.SessionId sessionId) {
-        // A tool this installation does not offer holds nothing; the rest is
-        // held by the registry beneath, which has to hear about the session.
-        delegate.releaseSession(sessionId);
-    }
-
-    @Override
-    public ToolRegistry source() {
-        return delegate;
     }
 }

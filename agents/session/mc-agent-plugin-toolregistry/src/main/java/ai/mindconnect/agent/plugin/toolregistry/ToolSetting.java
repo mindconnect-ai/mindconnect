@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
+import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,7 +21,7 @@ final class ToolSetting {
     private static final Map<String, Setting<String>> BY_TOOL_KEY = new LinkedHashMap<>();
 
     static {
-        text("defaultBaseDir", "tools.base-dir", "the directory a file tool works in without one",
+        text(ToolEnvironment.DEFAULT_BASE_DIR, "tools.base-dir", "the directory a file tool works in without one",
                 System.getProperty("user.home", ""));
         // WebSearchToolFactory.API_KEY, which web_search reads typed: declared here too, since this plugin
         // knows no tool module, so that the installation knows the key before the tools are bound.

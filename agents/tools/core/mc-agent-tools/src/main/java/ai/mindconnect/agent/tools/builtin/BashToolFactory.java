@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -18,6 +19,6 @@ public final class BashToolFactory extends FileRootedToolFactory {
         if (runner.isPresent()) {
             return new RemoteBashTool(runner.get());
         }
-        return new BashTool(BaseDirs.roots(caller, binding, defaultBaseDir), caller.flatMap(ToolCallScope::sessionId).orElse(null));
+        return new BashTool(FileRootedToolFactory.roots(caller, binding, defaultBaseDir), caller.flatMap(ToolCallScope::sessionId).orElse(null));
     }
 }

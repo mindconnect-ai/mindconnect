@@ -1,5 +1,7 @@
 package ai.mindconnect.mail.imap;
 
+import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailFile;
 import jakarta.mail.Authenticator;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
@@ -40,13 +42,13 @@ public final class MailSender {
      * @throws MailConfigurationException when this account cannot send, or an address is malformed
      * @throws MailAccessException        when the server refused it
      */
-    public static String send(MailAccount account, OutgoingMail mail) {
+    public static String send(MailAccount account, MailDraft mail) {
         List<String> to = mail.to();
         List<String> cc = mail.cc();
         String subject = mail.subject();
-        String body = mail.body();
-        boolean html = mail.html();
-        List<OutgoingMail.Attachment> attachments = mail.attachments();
+        boolean html = mail.isHtml();
+        String body = html ? mail.html() : mail.body();
+        List<MailFile> attachments = mail.attachments();
         if (!account.canSend()) {
             throw new MailConfigurationException("That mailbox is read-only: it has no SMTP server, so "
                     + "nothing can be sent from it. Add one to the connection under Connections in your "
@@ -90,7 +92,7 @@ public final class MailSender {
     }
 
     /** The text first, then one part per file — what every client understands as "attached". */
-    private static MimeMultipart mixed(String body, boolean html, List<OutgoingMail.Attachment> attachments)
+    private static MimeMultipart mixed(String body, boolean html, List<MailFile> attachments)
             throws MessagingException {
         MimeMultipart mixed = new MimeMultipart("mixed");
         MimeBodyPart text = new MimeBodyPart();
@@ -100,11 +102,9 @@ public final class MailSender {
             text.setText(body == null ? "" : body, StandardCharsets.UTF_8.name());
         }
         mixed.addBodyPart(text);
-        for (OutgoingMail.Attachment attachment : attachments) {
+        for (MailFile attachment : attachments) {
             MimeBodyPart file = new MimeBodyPart();
-            String type = attachment.contentType() == null || attachment.contentType().isBlank()
-                    ? "application/octet-stream" : attachment.contentType();
-            file.setDataHandler(new DataHandler(new ByteArrayDataSource(attachment.data(), type)));
+            file.setDataHandler(new DataHandler(new ByteArrayDataSource(attachment.data(), attachment.contentType())));
             try {
                 file.setFileName(MimeUtility.encodeText(attachment.name(), StandardCharsets.UTF_8.name(), null));
             } catch (java.io.UnsupportedEncodingException e) {

@@ -1,6 +1,7 @@
 package ai.mindconnect.mail.domain;
 
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -34,6 +35,10 @@ public record MailMessage(
         String body,
         boolean truncated
 ) {
+
+    /** Newest first; a message without a date last. */
+    public static final Comparator<MailMessage> NEWEST_FIRST = Comparator.comparing(MailMessage::receivedAt,
+            Comparator.nullsLast(Comparator.reverseOrder()));
 
     public MailMessage {
         to = to == null ? List.of() : List.copyOf(to);
