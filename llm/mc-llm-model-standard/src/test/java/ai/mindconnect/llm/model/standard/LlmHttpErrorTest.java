@@ -75,7 +75,7 @@ class LlmHttpErrorsTest {
     @Test
     void aRejectedKeyIsAnErrorOfTheProvider_thatIsNotRetried() {
         RuntimeException failure = LlmHttpError.failure(new RecordingLogger(), "Anthropic", CLAUDE, 401, null,
-                "{\"error\":{\"type\":\"authentication_error\"}}");
+                "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\"}}");
 
         assertThat(failure).isInstanceOf(ai.mindconnect.llm.model.domain.LlmProviderException.class)
                 .isNotInstanceOf(ai.mindconnect.llm.model.domain.LlmTransientException.class)
@@ -93,6 +93,8 @@ class LlmHttpErrorsTest {
         assertThat(failure).hasMessage("Anthropic stream error: 401 (invalid x-api-key)");
         assertThat(LlmHttpError.failure(log, "Anthropic", CLAUDE, 502, null, "<html>Bad gateway</html>"))
                 .hasMessage("Anthropic stream error: 502");
+        assertThat(LlmHttpError.reason("{\"error\":{\"message\":\"Incorrect key \\\"sk-...\\\"\"}}"))
+                .contains("Incorrect key \"sk-...\"");
     }
 
     @Test

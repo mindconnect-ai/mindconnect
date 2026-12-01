@@ -1,10 +1,8 @@
 package ai.mindconnect.llm.model.standard;
 
-import java.io.IOException;
 import java.util.Optional;
-
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.model.domain.LlmTransientException;
@@ -25,7 +23,8 @@ public final class LlmHttpError {
     static final int MAX_BODY_CHARS = 500;
     /** How much of the provider's reason an error message carries. */
     private static final int MAX_REASON_CHARS = 200;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern MESSAGE = Pattern.compile("\"message\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+    private static final Pattern TYPE = Pattern.compile("\"type\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     private LlmHttpError() {
     }
@@ -78,20 +77,22 @@ public final class LlmHttpError {
     }
 
     /**
-     * What the provider's error body says went wrong: its {@code error.message}, else its error's type;
-     * empty for a body that is not such JSON, which is not shown beyond the log.
+     * What the provider's error body says went wrong: the first {@code "message"} it holds, else the
+     * first {@code "type"} other than {@code "error"}; empty for a body without either, which is not
+     * shown beyond the log. Read by pattern, not parsed: every provider's error JSON names its reason
+     * so, and a body that is no JSON has none.
      */
     static Optional<String> reason(String body) {
         if (body == null || body.isBlank()) return Optional.empty();
-        JsonNode error;
-        try {
-            error = JSON.readTree(body).path("error");
-        } catch (IOException e) {
-            return Optional.empty();
+        Matcher said = MESSAGE.matcher(body);
+        if (!said.find()) {
+            said = TYPE.matcher(body);
+            // Anthropic's body is of the type "error" itself; the reason is the type of the error inside.
+            do {
+                if (!said.find()) return Optional.empty();
+            } while (said.group(1).equals("error"));
         }
-        String said = error.isTextual() ? error.asText()
-                : error.path("message").asText(error.path("type").asText(""));
-        String oneLine = said.replaceAll("\\s+", " ").trim();
+        String oneLine = said.group(1).replace("\\\"", "\"").replace("\\\\", "\\").replaceAll("\\s+", " ").trim();
         return oneLine.isEmpty() ? Optional.empty()
                 : Optional.of(oneLine.length() <= MAX_REASON_CHARS ? oneLine : oneLine.substring(0, MAX_REASON_CHARS) + "…");
     }
