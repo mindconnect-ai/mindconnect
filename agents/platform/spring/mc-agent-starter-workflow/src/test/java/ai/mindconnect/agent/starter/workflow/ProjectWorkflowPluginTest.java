@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
@@ -87,7 +86,7 @@ class ProjectWorkflowPluginTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        McAgentWorkflowStepsAutoConfiguration steps = new McAgentWorkflowStepsAutoConfiguration();
+        AgentWorkflowStepsAutoConfiguration steps = new AgentWorkflowStepsAutoConfiguration();
         steps.workflowToolInvoker(pluginRegistry.get(ToolRegistry.class), beans.getBeanProvider(ScopeSupplier.class));
         steps.workflowAgentInvoker(pluginRegistry, beans.getBeanProvider(ScopeSupplier.class), Duration.ofSeconds(20));
     }

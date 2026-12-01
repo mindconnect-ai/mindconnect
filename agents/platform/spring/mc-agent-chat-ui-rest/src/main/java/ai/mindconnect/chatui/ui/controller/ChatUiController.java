@@ -26,6 +26,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.toolregistry.AgentToolBinding;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.chatui.ui.SessionViewTextFormatter;
 import ai.mindconnect.chatui.ui.component.MessageComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
@@ -1201,7 +1202,7 @@ public class ChatUiController {
         }
         return ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(
                 sessionId, callId, toolName, argsJson,
-                ai.mindconnect.chatui.ui.SessionUiCommons.DT_FMT.format(java.time.Instant.now()),
+                SessionViewTextFormatter.DT_FMT.format(java.time.Instant.now()),
                 askingSessionName(sessionId, askingSessionId));
     }
 

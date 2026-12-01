@@ -6,12 +6,12 @@ import java.time.format.DateTimeFormatter;
 /**
  * Time format and text helpers the chat and the admin session views share.
  */
-public final class SessionUiCommons {
+public final class SessionViewTextFormatter {
 
     public static final DateTimeFormatter DT_FMT =
             DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
 
-    private SessionUiCommons() {}
+    private SessionViewTextFormatter() {}
 
     /** One line for a list-item description. */
     public static String previewOf(String s) {

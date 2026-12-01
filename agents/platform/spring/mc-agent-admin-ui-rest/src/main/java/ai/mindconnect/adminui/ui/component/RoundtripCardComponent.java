@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 
-import static ai.mindconnect.chatui.ui.SessionUiCommons.codeBlock;
+import static ai.mindconnect.chatui.ui.SessionViewTextFormatter.codeBlock;
 
 /**
  * One LLM-call roundtrip as Request / Response / Raw SSE tabs, each tool call

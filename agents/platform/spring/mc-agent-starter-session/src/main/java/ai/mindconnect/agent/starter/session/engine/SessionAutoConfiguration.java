@@ -117,7 +117,7 @@ import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
                 "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration",
                 "ai.mindconnect.agent.starter.registry.RegistryAutoConfiguration",
                 "ai.mindconnect.agent.starter.workflow.NamespacedWorkflowStoresAutoConfiguration",
-                "ai.mindconnect.agent.starter.workflow.McAgentWorkflowStepsAutoConfiguration",
+                "ai.mindconnect.agent.starter.workflow.AgentWorkflowStepsAutoConfiguration",
                 "ai.mindconnect.agent.starter.mcp.McpGatewayAutoConfiguration"})
 @Import({SessionAutoConfiguration.Exports.class, SessionAutoConfiguration.ModelAndStoreExports.class})
 public class SessionAutoConfiguration {

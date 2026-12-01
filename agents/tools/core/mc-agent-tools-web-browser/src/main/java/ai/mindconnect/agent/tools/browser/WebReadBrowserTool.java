@@ -85,7 +85,7 @@ public class WebReadBrowserTool implements Tool {
 
         log.info("web_read_browser url={} query={} createLinkList={}", url, query, createLinkList);
         long t0 = System.currentTimeMillis();
-        Browser browser = PlaywrightHolder.browser();
+        Browser browser = PlaywrightSharedBrowser.browser();
         // Fresh context per call: isolated cookies, no leak between requests.
         try (BrowserContext context = browser.newContext(new Browser.NewContextOptions()
                 .setUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "

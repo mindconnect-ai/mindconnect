@@ -6,7 +6,7 @@ import ai.mindconnect.ui.model.UiList;
 
 import ai.mindconnect.agent.SessionId;
 
-import static ai.mindconnect.chatui.ui.SessionUiCommons.previewOf;
+import static ai.mindconnect.chatui.ui.SessionViewTextFormatter.previewOf;
 
 /**
  * Master list of the working-memory inspector: instructions, summary and every

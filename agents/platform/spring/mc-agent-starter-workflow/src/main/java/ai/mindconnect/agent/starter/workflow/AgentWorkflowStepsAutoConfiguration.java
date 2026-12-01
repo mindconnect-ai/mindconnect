@@ -33,9 +33,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 @AutoConfiguration
 @ConditionalOnBean(ToolRegistry.class)
-public class McAgentWorkflowStepsAutoConfiguration {
+public class AgentWorkflowStepsAutoConfiguration {
 
-    private static final Logger log = LoggerFactory.getLogger(McAgentWorkflowStepsAutoConfiguration.class);
+    private static final Logger log = LoggerFactory.getLogger(AgentWorkflowStepsAutoConfiguration.class);
 
     /**
      * @param timeout how long an agent-call step waits for the agent's answer
