@@ -235,7 +235,7 @@ Each event is one JSON frame with a `type`:
 | `tool_call_started` | `toolName`, `arguments` |
 | `tool_call_result` | `toolName`, `result`, `durationMs` |
 | `tool_call_failed` | `toolName`, `error`, `durationMs` |
-| `sub_agent_started` / `sub_agent_event` / `sub_agent_done` / `sub_agent_error` | `agentName`, `taskId`, `subSessionId`; `sub_agent_event` wraps the sub-agent's own frame in `inner` |
+| `sub_agent_started` / `sub_agent_event` / `sub_agent_done` / `sub_agent_error` | `agentName`, `taskId`, `subSessionId`; `sub_agent_event` wraps the sub-agent's own frame in `inner`; `sub_agent_done` carries the sub-agent's answer in `text` |
 | `reviewing` / `reviewer_decision` / `response_revised` | the response-reviewer chain |
 | `steered` | `text`, `taskId` (the message's id) — a message of the user entered the running turn; show it as the user's |
 | `approval_requested` | a tool is waiting for a human: `text` is the call id, `subSessionId` the session it was made in, `turnId` the turn that waits — see below |

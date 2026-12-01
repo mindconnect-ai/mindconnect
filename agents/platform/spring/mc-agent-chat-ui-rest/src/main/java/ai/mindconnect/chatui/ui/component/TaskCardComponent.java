@@ -247,10 +247,10 @@ public final class TaskCardComponent implements UiComponent {
         return UiText.of(summaryId(taskId), failedSubAgentHeader(agentName));
     }
 
-    public static UiMarkdown subAgentAnswer(String taskId, String finalText) {
-        String md = (finalText == null || finalText.isBlank())
+    public static UiMarkdown subAgentAnswer(String taskId, String text) {
+        String md = (text == null || text.isBlank())
                 ? "_Sub-agent finished (no text output)._"
-                : MarkdownText.safe(finalText);
+                : MarkdownText.safe(text);
         return UiMarkdown.of("subanswer-" + taskId, md)
                 .<UiMarkdown>withCssClass("sub-agent-answer bot-message");
     }

@@ -96,7 +96,7 @@ class BackgroundSubAgentAfterRestartTest {
             await(() -> !subAgentEvents(heard).isEmpty());
             assertThat(subAgentEvents(heard)).singleElement().satisfies(done -> {
                 assertThat(done.is(EventType.SUB_AGENT_DONE)).isTrue();
-                assertThat(done.details()).containsEntry("agentName", "operator").containsEntry("finalText", "Ran it.");
+                assertThat(done.details()).containsEntry("agentName", "operator").containsEntry("text", "Ran it.");
                 assertThat(done.turnId()).contains(background);
             });
             // The report of the end runs as a turn of the lead's; it is let finish before the files go.
