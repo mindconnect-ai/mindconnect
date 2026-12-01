@@ -33,7 +33,7 @@ public abstract class FileRootedToolFactory implements ToolFactory {
     /** The files this call works on: the provider's workspace when one is bound, the session's roots here otherwise. */
     protected WorkspaceFiles files(ToolBinding binding, Optional<ToolCallScope> caller) {
         FileRoots roots = roots(caller, binding, defaultBaseDir);
-        return caller.flatMap(scope -> workspaces.map(provider -> provider.files(scope, binding, roots)))
+        return caller.flatMap(scope -> workspaces.map(provider -> provider.files(scope, binding)))
                 .orElseGet(() -> new LocalWorkspaceFiles(roots));
     }
 
