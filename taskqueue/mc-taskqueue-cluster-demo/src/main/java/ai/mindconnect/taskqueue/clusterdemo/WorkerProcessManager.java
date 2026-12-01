@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * The master's process manager: workers are real OS processes — the same jar,
@@ -42,7 +43,7 @@ public class WorkerProcessManager {
     private final Environment environment;
     private final Map<Integer, Handle> workers = new ConcurrentSkipListMap<>();
     private final AtomicInteger nextPort = new AtomicInteger();
-    private final List<Runnable> changeListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
     private volatile boolean open = true;
 
     private static final class Handle {

@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 class StoredJsonTest {
 
     private static final Instant CREATED = Instant.parse("2026-01-02T03:04:05Z");
-    private static final Instant UPDATED = Instant.parse("2026-01-03T04:05:06.789Z");
 
     private final ObjectMapper json = runtimeMapper();
 

@@ -17,6 +17,7 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import ai.mindconnect.llm.management.domain.LlmPriceId;
 
 /**
  * The repository contract against a real Postgres; skipped when none answers on 5433
@@ -106,7 +107,7 @@ class PgLlmPriceRepositoryTest extends LlmPriceRepositoryContract {
 
         LlmPriceRepository repo = repository();
 
-        LlmPrice old = repo.findById(ai.mindconnect.llm.management.domain.LlmPriceId.of("old-price")).orElseThrow();
+        LlmPrice old = repo.findById(LlmPriceId.of("old-price")).orElseThrow();
         assertThat(old.model()).isNull();
         assertThat(old.anyModel()).isTrue();
         assertThat(repo.priceAt("claude", "claude-sonnet-4-6", Instant.parse("2026-09-24T00:00:00Z")))

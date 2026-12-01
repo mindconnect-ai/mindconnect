@@ -12,6 +12,7 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The one place workflow-admin operations live, so the admin UI and the external
@@ -36,7 +37,7 @@ public class WorkflowAdminService {
      * @param json        the host's mapper factory, which a run's trace is written with
      */
     public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
-                                java.util.function.Supplier<java.util.Map<String, String>> environment,
+                                Supplier<Map<String, String>> environment,
                                 JsonMapperFactory json) {
         this.store = store;
         this.workflowInstanceRepository = workflowInstanceRepository;

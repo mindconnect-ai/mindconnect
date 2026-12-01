@@ -15,6 +15,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Instant;
+import java.time.ZoneOffset;
 
 /**
  * Postgres-backed {@link ChannelStore}: the store assigns the seq — an atomic
@@ -117,12 +119,12 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
     }
 
     @Override
-    public int purgeOlderThan(String channelId, java.time.Instant before) {
+    public int purgeOlderThan(String channelId, Instant before) {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement(
                      "DELETE FROM mc_channel_event WHERE channel_id = ? AND at < ?")) {
             ps.setString(1, channelId);
-            ps.setObject(2, before.atOffset(java.time.ZoneOffset.UTC));
+            ps.setObject(2, before.atOffset(ZoneOffset.UTC));
             return ps.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("Channel purge failed: " + e.getMessage());

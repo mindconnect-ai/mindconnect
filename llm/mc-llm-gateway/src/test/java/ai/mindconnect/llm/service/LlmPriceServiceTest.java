@@ -16,6 +16,7 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import ai.mindconnect.llm.management.domain.LlmPriceId;
 
 class LlmPriceServiceTest {
 
@@ -125,7 +126,7 @@ class LlmPriceServiceTest {
 
     @Test
     void aPriceWithoutAModelIsRefused() {
-        LlmPrice noModel = new LlmPrice(ai.mindconnect.llm.management.domain.LlmPriceId.random(), "claude", " ",
+        LlmPrice noModel = new LlmPrice(LlmPriceId.random(), "claude", " ",
                 LocalDate.parse("2026-01-01"), null, "USD", BigDecimal.ONE, BigDecimal.ONE, null);
 
         assertThatThrownBy(() -> service.save(noModel)).hasMessageContaining("needs the model");

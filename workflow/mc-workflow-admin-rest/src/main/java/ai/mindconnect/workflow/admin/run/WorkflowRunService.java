@@ -23,11 +23,13 @@ import ai.mindconnect.workflow.execution.WorkflowResult;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.Set;
+import ai.mindconnect.workflow.domain.AssignVariablesData;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * Executes a workflow while recording each executed step, so the admin can
@@ -120,9 +122,9 @@ public class WorkflowRunService {
     private final Supplier<Map<String, String>> environment;
 
     /** A mapper of its own, so the trace format does not drift with the shared mapper's settings. */
-    private final com.fasterxml.jackson.databind.ObjectMapper traceJson;
+    private final ObjectMapper traceJson;
     /** The workflow store's mapper: a step's definition shows as it sits on disk. */
-    private final com.fasterxml.jackson.databind.ObjectMapper stepJson;
+    private final ObjectMapper stepJson;
     /** Hands the runs' contexts the host's modules for their JSON support. */
     private final JsonMapperFactory json;
 
@@ -153,7 +155,7 @@ public class WorkflowRunService {
 
     /** With a listener that observes the execution live, for streaming progress to a UI. */
     public RunReport run(WorkflowData wf, Map<String, Object> params,
-                         ai.mindconnect.workflow.execution.WorkflowEventListener extraListener) {
+                         WorkflowEventListener extraListener) {
         return run(wf, params, extraListener, false);
     }
 
@@ -163,7 +165,7 @@ public class WorkflowRunService {
      *                unreachable otherwise.
      */
     public RunReport run(WorkflowData wf, Map<String, Object> params,
-                         ai.mindconnect.workflow.execution.WorkflowEventListener extraListener,
+                         WorkflowEventListener extraListener,
                          boolean persist) {
         return run(wf, params, extraListener, persist, Map.of());
     }
@@ -178,7 +180,7 @@ public class WorkflowRunService {
     }
 
     private RunReport run(WorkflowData wf, Map<String, Object> params,
-                          ai.mindconnect.workflow.execution.WorkflowEventListener extraListener,
+                          WorkflowEventListener extraListener,
                           boolean persist, Map<String, Object> attributes) {
         Recorder recorder = new Recorder(wf);
         // SPI factory wires every WorkflowConfigurer on the classpath — so the
@@ -208,7 +210,7 @@ public class WorkflowRunService {
     /** Like {@link #resume(WorkflowData, WorkflowInstanceSnapshot, Map)}, with an extra listener (live views). */
     public RunReport resume(WorkflowData wf, WorkflowInstanceSnapshot snapshot,
                             Map<String, Object> params,
-                            ai.mindconnect.workflow.execution.WorkflowEventListener extraListener) {
+                            WorkflowEventListener extraListener) {
         Recorder recorder = new Recorder(wf);
         WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
         WorkflowContext context = factory.instantiate(wf.getName());
@@ -327,7 +329,7 @@ public class WorkflowRunService {
             return traceJson.writeValueAsString(new RunReport(report.outcome(),
                     report.result(), report.error(), report.roots(), report.steps(),
                     report.scope(), null));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (JsonProcessingException e) {
             throw new IllegalStateException("Cannot serialise the run trace", e);
         }
     }
@@ -335,7 +337,7 @@ public class WorkflowRunService {
     private RunReport readReport(String json) {
         try {
             return traceJson.readValue(json, RunReport.class);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (JsonProcessingException e) {
             throw new IllegalStateException("Cannot read a stored run trace", e);
         }
     }
@@ -504,7 +506,7 @@ public class WorkflowRunService {
         if (cfg.getAssignResultToVar() != null && !cfg.getAssignResultToVar().isBlank()) {
             vars.add(cfg.getAssignResultToVar());
         }
-        if (cfg instanceof ai.mindconnect.workflow.domain.AssignVariablesData a
+        if (cfg instanceof AssignVariablesData a
                 && a.getVariableAssignments() != null) {
             a.getVariableAssignments().forEach(va -> {
                 if (va.getVarName() != null && !va.getVarName().isBlank()) {

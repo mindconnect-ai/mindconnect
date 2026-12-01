@@ -26,6 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.workflow.persist.FrameSnapshot;
+import java.util.Set;
 
 /**
  * The whole point, end to end: a workflow halts, everything in memory is thrown
@@ -125,7 +127,7 @@ public class FileWorkflowInstanceRepositoryTest {
         Assertions.assertThat(WorkflowInstanceSnapshots.pendingHalt(wf, loaded))
                 .get()
                 .extracting(h -> h.getResumeParams().getProperties().keySet())
-                .isEqualTo(java.util.Set.of("userMessage"));
+                .isEqualTo(Set.of("userMessage"));
 
         WorkflowInstance restored = WorkflowInstanceSnapshots.restore(
                 wf, loaded, new DefaultWorkflowContextFactory().instantiate("resumed"));
@@ -172,7 +174,7 @@ public class FileWorkflowInstanceRepositoryTest {
         s.setWorkflowName(workflowName);
         s.setSuspendedAt(suspendedAt);
         s.setDefinitionFingerprint("fingerprint");
-        s.setRoot(new ai.mindconnect.workflow.persist.FrameSnapshot());
+        s.setRoot(new FrameSnapshot());
         s.getRoot().setStepName(workflowName);
         return s;
     }

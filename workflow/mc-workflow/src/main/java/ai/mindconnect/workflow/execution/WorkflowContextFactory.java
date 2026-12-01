@@ -6,6 +6,7 @@ import lombok.Data;
 
 import java.io.Writer;
 import java.util.ArrayList;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Produces {@link WorkflowContext} instances with a shared configuration. */
 @Data
@@ -35,7 +36,7 @@ public class WorkflowContextFactory {
                 jsonMapper,
                 workflowDefinitionRegistry,
                 new ArrayList<>(),
-                new java.util.concurrent.ConcurrentHashMap<>()
+                new ConcurrentHashMap<>()
         );
     }
 }

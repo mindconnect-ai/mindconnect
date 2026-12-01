@@ -3,6 +3,10 @@ package ai.mindconnect.llm.model.standard;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.slf4j.Marker;
+import org.slf4j.event.Level;
+import org.slf4j.helpers.LegacyAbstractLogger;
+import org.slf4j.helpers.MessageFormatter;
 
 /** What a 429 says once it reaches the log or an error message. */
 class LlmHttpErrorsTest {
@@ -69,20 +73,20 @@ class LlmHttpErrorsTest {
     }
 
     /** A minimal slf4j logger that keeps the one line it was given. */
-    private static final class RecordingLogger extends org.slf4j.helpers.LegacyAbstractLogger {
+    private static final class RecordingLogger extends LegacyAbstractLogger {
 
         private String message;
         private Object[] arguments;
 
         String rendered() {
-            return org.slf4j.helpers.MessageFormatter.arrayFormat(message, arguments).getMessage();
+            return MessageFormatter.arrayFormat(message, arguments).getMessage();
         }
 
         @Override protected String getFullyQualifiedCallerName() { return null; }
 
         @Override
-        protected void handleNormalizedLoggingCall(org.slf4j.event.Level level,
-                                                   org.slf4j.Marker marker, String messagePattern,
+        protected void handleNormalizedLoggingCall(Level level,
+                                                   Marker marker, String messagePattern,
                                                    Object[] arguments, Throwable throwable) {
             this.message = messagePattern;
             this.arguments = arguments;

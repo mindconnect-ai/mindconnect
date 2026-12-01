@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.*;
+import java.util.Optional;
 
 class LlmConfigResolvedTest {
 
@@ -39,7 +40,7 @@ class LlmConfigResolvedTest {
     void personalVariablesReachTheApiKeyOnly() {
         EnvVarResolver personal = new EnvVarResolver() {
             final Map<String, String> vars = Map.of("OPENAI_API_KEY", "sk-alice", "OPENAI_BASE_URL", "https://alice.example", "LLM_MODEL", "alices-model");
-            @Override public java.util.Optional<String> get(String name) { return java.util.Optional.ofNullable(vars.get(name)); }
+            @Override public Optional<String> get(String name) { return Optional.ofNullable(vars.get(name)); }
             @Override public Map<String, String> asMap() { return vars; }
             @Override public boolean personal() { return true; }
         };

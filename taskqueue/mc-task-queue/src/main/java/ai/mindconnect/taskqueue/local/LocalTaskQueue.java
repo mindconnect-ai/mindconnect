@@ -33,6 +33,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.time.Instant;
+import java.util.function.Consumer;
 
 /**
  * In-process queue: one dispatcher thread claims from the {@link TaskStore},
@@ -62,7 +64,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     private final Map<String, List<Runnable>> cancelHooks = new ConcurrentHashMap<>();
     private final Object wakeup = new Object();
     private volatile RetryPolicy retryPolicy =
-            RetryPolicy.exponentialBackoff(java.time.Duration.ofMillis(200), java.time.Duration.ofMinutes(5));
+            RetryPolicy.exponentialBackoff(Duration.ofMillis(200), Duration.ofMinutes(5));
     private volatile Duration maintenanceInterval = Duration.ofSeconds(20);
     private volatile Duration retention;   // null = keep terminal records forever
     private final Thread dispatcher;
@@ -286,7 +288,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 }
                 Duration keep = retention;
                 if (keep != null) {
-                    int purged = store.purgeTerminal(java.time.Instant.now().minus(keep));
+                    int purged = store.purgeTerminal(Instant.now().minus(keep));
                     if (purged > 0) {
                         log.info("Retention: forgot {} finished task record(s) older than {}",
                                 purged, keep);
@@ -327,10 +329,10 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                     synchronized (wakeup) {
                         // Sleep until the next task is due, at most 500 ms, which also catches submit/claim races.
                         long waitMs = 500;
-                        java.util.Optional<java.time.Instant> due = store.nextDueAt(workers.keySet());
+                        Optional<Instant> due = store.nextDueAt(workers.keySet());
                         if (due.isPresent()) {
-                            long untilDue = java.time.Duration.between(
-                                    java.time.Instant.now(), due.get()).toMillis();
+                            long untilDue = Duration.between(
+                                    Instant.now(), due.get()).toMillis();
                             waitMs = Math.max(1, Math.min(waitMs, untilDue));
                         }
                         wakeup.wait(waitMs);
@@ -362,7 +364,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
 
     @Override
     public boolean notify(String taskId, TaskNotification notification) {
-        java.util.Optional<TaskRecord> woken = store.notify(taskId, notification);
+        Optional<TaskRecord> woken = store.notify(taskId, notification);
         woken.ifPresent(record -> notifyListeners(l -> l.onWoken(record)));
         signal();
         return store.find(taskId).map(r -> !r.status().terminal()).orElse(false);
@@ -425,11 +427,11 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 // back immediately. Deliberately outside the retry policy and
                 // its attempt budget — a node shutting down is operations,
                 // not a failed attempt.
-                next = store.retry(record.id(), java.time.Duration.ZERO,
+                next = store.retry(record.id(), Duration.ZERO,
                         TaskFailure.of("node shut down — task handed back", record.attempt()));
             } else {
                 TaskFailure failure = TaskFailure.of(thrown, record.attempt());
-                java.util.Optional<java.time.Duration> delay =
+                Optional<Duration> delay =
                         retryPolicy.retryIn(current(record), failure);
                 next = delay.isPresent()
                         ? store.retry(record.id(), delay.get(), failure)   // another attempt, later
@@ -465,7 +467,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return chain.proceed(ctx);
     }
 
-    private void notifyListeners(java.util.function.Consumer<TaskListener> callback) {
+    private void notifyListeners(Consumer<TaskListener> callback) {
         for (TaskListener listener : listeners) {
             try {
                 callback.accept(listener);
@@ -551,7 +553,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             return LocalTaskQueue.this.submit(child);
         }
 
-        @Override public String submitChild(String type, java.util.Map<String, Object> payload) {
+        @Override public String submitChild(String type, Map<String, Object> payload) {
             return submitChild(TaskSubmission.of(type, payload));
         }
 
@@ -561,11 +563,11 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
 
         @Override public List<TaskNotification> notifications() { return delivered; }
 
-        @Override public boolean notifyTask(String otherTaskId, java.util.Map<String, Object> payload) {
+        @Override public boolean notifyTask(String otherTaskId, Map<String, Object> payload) {
             return LocalTaskQueue.this.notify(otherTaskId, TaskNotification.from(taskId, payload));
         }
 
-        @Override public boolean notifyParent(java.util.Map<String, Object> payload) {
+        @Override public boolean notifyParent(Map<String, Object> payload) {
             String parent = snapshot.parentTaskId();
             return parent != null && notifyTask(parent, payload);
         }
@@ -582,11 +584,11 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             cancelHooks.computeIfAbsent(taskId, id -> new CopyOnWriteArrayList<>()).add(hook);
         }
 
-        @Override public java.util.Map<String, Object> state() {
-            return store.find(taskId).map(TaskRecord::state).orElse(java.util.Map.of());
+        @Override public Map<String, Object> state() {
+            return store.find(taskId).map(TaskRecord::state).orElse(Map.of());
         }
 
-        @Override public void updateState(java.util.Map<String, Object> state) {
+        @Override public void updateState(Map<String, Object> state) {
             store.updateState(taskId, state);
             store.find(taskId).ifPresent(updated -> notifyListeners(l -> l.onStateChanged(updated)));
         }

@@ -22,6 +22,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.util.ArrayDeque;
+import java.util.Queue;
 
 /**
  * The OpenAI-compatible transcription adapter: what it puts into the
@@ -35,7 +37,7 @@ class OpenAiTranscriptionModelTest {
 
     private HttpServer server;
     /** Set per call before answering — lets a test stage a 400 then a 200. */
-    private final java.util.Queue<Runnable> responses = new java.util.ArrayDeque<>();
+    private final Queue<Runnable> responses = new ArrayDeque<>();
     private List<String> bodiesSeen;
     private final AtomicReference<String> lastBody = new AtomicReference<>();
     private final AtomicReference<String> lastAuth = new AtomicReference<>();

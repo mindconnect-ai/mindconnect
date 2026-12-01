@@ -8,6 +8,7 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.function.Supplier;
 
 /**
  * One table, one document per row. The whole object is stored as JSON in a
@@ -258,7 +259,7 @@ public final class DocumentTable<T> {
                 partitionValue, idValue);
     }
 
-    private T compute(Function<Optional<T>, T> change, java.util.function.Supplier<Optional<T>> updateExisting,
+    private T compute(Function<Optional<T>, T> change, Supplier<Optional<T>> updateExisting,
                       Object... key) {
         for (int attempt = 0; attempt < 3; attempt++) {
             Optional<T> updated = updateExisting.get();

@@ -55,12 +55,12 @@ class LocalTaskQueueTest {
 
     @Test
     void byStatusExposesTheQueueAsTheRegistryOfRunningWork() throws Exception {
-        var started = new java.util.concurrent.CountDownLatch(1);
-        var release = new java.util.concurrent.CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
         queue.register("slow", ctx -> {
             started.countDown();
             try {
-                release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                release.await(5, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -68,7 +68,7 @@ class LocalTaskQueueTest {
         });
 
         String id = queue.submit(TaskSubmission.of("slow", Map.of("sessionId", "s1")).withId("task_s"));
-        assertThat(started.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 
         var running = queue.byStatus(TaskStatus.RUNNING, Integer.MAX_VALUE);
         assertThat(running).extracting(TaskRecord::id).contains("task_s");

@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.time.Instant;
 
 /**
  * The dashboard page and its verbs. Actions answer with a fresh dashboard
@@ -63,7 +64,7 @@ public class ClusterUiController {
     /** Forgets finished task TREES — running and waiting families stay whole. */
     @PostMapping("/purge")
     public UiPatch purge() {
-        int removed = store.purgeTerminal(java.time.Instant.now());
+        int removed = store.purgeTerminal(Instant.now());
         return dashboard.patch().toast(removed == 0
                 ? UiToast.info("Nothing to clear — no finished task trees")
                 : UiToast.success("Cleared " + removed + " finished task" + (removed == 1 ? "" : "s")));

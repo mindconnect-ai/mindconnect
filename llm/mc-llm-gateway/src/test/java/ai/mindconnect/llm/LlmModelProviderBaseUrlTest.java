@@ -6,6 +6,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
 
 /** Every provider knows where it lives, so nobody has to type it from memory. */
 class LlmModelProviderBaseUrlTest {
@@ -75,9 +76,9 @@ class LlmModelProviderBaseUrlTest {
                 .apiKey("k")
                 .build().baseUrl())
                 .isEqualTo("https://api.moonshot.ai");
-        assertThat(ai.mindconnect.llm.model.catalog.ProviderModelCatalog.supports(StandardLlmModelProvider.XAI))
+        assertThat(ProviderModelCatalog.supports(StandardLlmModelProvider.XAI))
                 .as("their model lists are OpenAI-compatible too").isTrue();
-        assertThat(ai.mindconnect.llm.model.catalog.ProviderModelCatalog.supports(StandardLlmModelProvider.MOONSHOT))
+        assertThat(ProviderModelCatalog.supports(StandardLlmModelProvider.MOONSHOT))
                 .isTrue();
     }
 

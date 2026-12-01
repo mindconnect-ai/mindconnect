@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.ServiceLoader;
 
 /**
  * Creates new steps by type and applies submitted form values back onto an
@@ -32,9 +32,9 @@ public final class StepMapper {
     private StepMapper() {}
 
     /** Step types contributed by other modules (ServiceLoader, loaded once). */
-    static final List<AdminStepPlugin> PLUGINS = java.util.ServiceLoader
+    static final List<AdminStepPlugin> PLUGINS = ServiceLoader
             .load(AdminStepPlugin.class).stream()
-            .map(java.util.ServiceLoader.Provider::get)
+            .map(ServiceLoader.Provider::get)
             .toList();
 
     /** Type options for the "add step" picker (value = type discriminator). */

@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import ai.mindconnect.channel.ChannelLifecycleListener;
 
 /**
  * Renders the live board — used by the page GET and by every SSE patch, so
@@ -84,7 +85,7 @@ public class TasksRenderer {
 
     @PostConstruct
     void attach() {
-        channelRegistry.addListener(new ai.mindconnect.channel.ChannelLifecycleListener() {
+        channelRegistry.addListener(new ChannelLifecycleListener() {
             @Override public void onMaterialized(String channelId) { channelIds.add(channelId); }
             @Override public void onEvicted(String channelId) { channelIds.remove(channelId); }
         });

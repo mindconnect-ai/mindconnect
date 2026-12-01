@@ -6,6 +6,11 @@ import ai.mindconnect.workflow.domain.VariableAssignment;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Renders one step as JSON and reads an edited step back, with the workflow
@@ -25,9 +30,9 @@ public final class StepJsonMapper {
      * The step's properties as an ordered map, children and {@code @class} included,
      * so the details dialog needs no per-type view.
      */
-    public java.util.Map<String, Object> toMap(StepData step) {
+    public Map<String, Object> toMap(StepData step) {
         return mapper.convertValue(step,
-                new com.fasterxml.jackson.core.type.TypeReference<java.util.LinkedHashMap<String, Object>>() {});
+                new TypeReference<LinkedHashMap<String, Object>>() {});
     }
 
     /** Pretty-printed JSON for a single property value (a map or list). */
@@ -67,13 +72,13 @@ public final class StepJsonMapper {
      * Parses the assign step's "variable assignments" form field. Blank means
      * none; malformed input throws {@link InvalidStepJsonException}.
      */
-    public java.util.List<VariableAssignment> assignmentsFromJson(String json) {
+    public List<VariableAssignment> assignmentsFromJson(String json) {
         if (json == null || json.isBlank()) {
-            return new java.util.ArrayList<>();
+            return new ArrayList<>();
         }
         try {
             return mapper.readValue(json,
-                    new com.fasterxml.jackson.core.type.TypeReference<java.util.List<VariableAssignment>>() {});
+                    new TypeReference<List<VariableAssignment>>() {});
         } catch (JsonProcessingException ex) {
             throw new InvalidStepJsonException(describe(ex));
         }

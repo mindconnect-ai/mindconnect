@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.util.Comparator;
 
 class FileRepoTest {
 
@@ -106,7 +107,7 @@ class FileRepoTest {
         assertThat(FileRepo.close(data, "ns")).as("closing twice is nothing to do").isFalse();
         assertThatThrownBy(() -> old.resolve("sessions/s1/session.json")).isInstanceOf(FileRepoException.class);
         try (var walk = Files.walk(old.root())) {
-            walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
+            walk.sorted(Comparator.reverseOrder()).forEach(p -> p.toFile().delete());
         }
 
         FileRepo fresh = FileRepo.open(data, "ns");

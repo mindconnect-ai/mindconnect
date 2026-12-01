@@ -6,7 +6,6 @@ import ai.mindconnect.workflow.scripting.ScriptExecutor;
 
 import javax.script.Bindings;
 import javax.script.ScriptEngine;
-import java.io.Writer;
 import java.util.Map;
 
 /**

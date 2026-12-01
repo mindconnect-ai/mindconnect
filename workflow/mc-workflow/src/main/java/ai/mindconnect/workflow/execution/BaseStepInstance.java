@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+import java.util.logging.Level;
 
 /** Base for leaf steps: expression resolution, scoped logging and state. */
 @Data
@@ -74,7 +75,7 @@ public abstract class BaseStepInstance<T extends StepData> implements StepInstan
     public void logDebug(String format, Object... params) {
         String message = String.format(format, params);
         stepExecutionInfo.addDebug(message);
-        if (log.isLoggable(java.util.logging.Level.FINE)) {
+        if (log.isLoggable(Level.FINE)) {
             String scope = buildScopeHierarchy();
             log.fine(scope + " [" + config.getName() + "] " + message);
         }

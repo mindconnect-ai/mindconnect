@@ -28,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.HashSet;
+import java.util.TreeSet;
 
 /**
  * Postgres-backed {@link TaskStore}: the cluster is the store, the queue does
@@ -223,7 +225,7 @@ public final class JdbcTaskStore implements TaskStore {
             }
             // Sorted, so two concurrent suspends over overlapping sets lock
             // in the same global order instead of deadlocking each other.
-            Set<String> waitingFor = new java.util.TreeSet<>(suspend.awaitedTaskIds());
+            Set<String> waitingFor = new TreeSet<>(suspend.awaitedTaskIds());
             if (suspend.awaitChildren()) {
                 for (TaskRecord child : selectMany(c,
                         "SELECT " + COLUMNS + " FROM mc_task WHERE parent_task_id = ?",
@@ -231,7 +233,7 @@ public final class JdbcTaskStore implements TaskStore {
                     waitingFor.add(child.id());
                 }
             }
-            Set<String> open = new java.util.HashSet<>();
+            Set<String> open = new HashSet<>();
             for (String awaited : waitingFor) {
                 // FOR UPDATE: without the lock, an awaited task can turn
                 // terminal between this read and our commit — its wake() scans
@@ -348,7 +350,7 @@ public final class JdbcTaskStore implements TaskStore {
     }
 
     @Override
-    public java.util.Optional<Instant> nextDueAt(Set<String> types) {
+    public Optional<Instant> nextDueAt(Set<String> types) {
         if (types.isEmpty()) return Optional.empty();
         return withConnection(c -> {
             try (PreparedStatement ps = c.prepareStatement(
@@ -428,7 +430,7 @@ public final class JdbcTaskStore implements TaskStore {
                     ps -> { });
             List<TaskRecord> woken = new ArrayList<>();
             for (TaskRecord record : parked) {
-                Set<String> remaining = new java.util.HashSet<>();
+                Set<String> remaining = new HashSet<>();
                 for (String awaited : record.waitingFor()) {
                     Optional<TaskRecord> t = selectOne(c,
                             "SELECT " + COLUMNS + " FROM mc_task WHERE id = ?",
