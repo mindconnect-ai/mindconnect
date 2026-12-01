@@ -118,8 +118,6 @@ and the rule it violates.
 - [ ] **agents/demo** `ToolboxDemo` finds its `skills/` and `agents/` resources with `Path.of(getResource(...).toURI())`, which fails inside a packed jar; a skill or agent source that reads a classpath directory would spare it.
   Found 2026-11-28 in feature/refactor-tools-api (phase 5) by the agent. Size: small. Rule: ten lines two modules need are extracted.
 
-- [ ] **llm/mc-llm-model-standard** `OpenAiChatModelBuilder` is an empty public class with no caller (work in progress in the tree); either it gets a purpose or it goes.
-  Found 2026-11-29 in feature/refactor-tools-api (LLM layers) by the agent. Size: small. Rule: no abstraction for one caller.
 - [ ] **llm/mc-llm-gateway** `RetryingLlmChatModel` and `ThrottlingLlmChatModel` keep their names but no longer implement `LlmChatModel`: they wrap the gateway-internal `LlmChatModelCall`, which carries the config beside the model's request. A name such as `RetryingChatCall` would say what they wrap.
   Found 2026-11-29 in feature/refactor-tools-api (LLM layers) by the agent. Size: small. Rule: Classes (named after its pattern).
 - [ ] **llm/mc-llm-gateway-api** The chat gateway's request carries the config name (`LlmChatGatewayRequest.configName()`), the transcription and embedding gateways take it as a parameter beside the request; one shape for the three would read better.

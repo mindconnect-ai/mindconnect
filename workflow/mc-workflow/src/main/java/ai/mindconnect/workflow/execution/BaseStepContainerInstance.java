@@ -136,9 +136,6 @@ public class BaseStepContainerInstance<T extends StepContainerData>
             logDebug("finished step: %s — result: %s", stepData.getName(), stepResult);
             assignResultToVariable(stepData, stepResult);
 
-            if (stepInstance instanceof HasNext hasNext && hasNext.getNext() != null) {
-                jumpTo(hasNext.getNext());
-            }
             finishExecution(stepInstance);
             return stepInstance;
 
