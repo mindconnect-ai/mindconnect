@@ -97,7 +97,6 @@
         <module>workflow/mc-workflow-ui-diagram-app</module>
         <module>workflow/mc-workflow-spi-lookup</module>
         <module>workflow/mc-workflow-test</module>
-        <module>workflow/mc-workflow-swing-ui</module>
         <module>workflow/mc-workflow-admin-rest</module>
         <module>workflow/mc-workflow-admin-app</module>
 

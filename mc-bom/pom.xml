@@ -303,11 +303,6 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-workflow-swing-ui</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-workflow-test</artifactId>
                 <version>${project.version}</version>
             </dependency>

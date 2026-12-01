@@ -27,7 +27,7 @@ This area stands on its own — it does not depend on `agents/` or
 - **Expressions** — SpEL-based variable resolution and string substitution
 - **Persistence** — pause and resume long-running workflows
 - **DSL** — author workflows from PlantUML diagrams
-- **UI** — a diagram view and a Swing editor
+- **UI** — a diagram view and an embeddable web admin
 
 ## Modules
 
@@ -45,7 +45,6 @@ This area stands on its own — it does not depend on `agents/` or
 | `mc-workflow-spi-lookup` | Service-provider lookup for pluggable steps |
 | `mc-workflow-ui-diagram` | Diagram rendering of a workflow |
 | `mc-workflow-ui-diagram-app` | Standalone diagram app |
-| `mc-workflow-swing-ui` | Swing-based workflow editor |
 | `mc-workflow-test` | Shared test fixtures |
 
 ## Build & test

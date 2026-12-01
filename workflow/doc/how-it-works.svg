@@ -105,5 +105,5 @@
   </g>
   <text x="900" y="470" text-anchor="middle" class="note">No framework lock-in.</text>
   <text x="900" y="498" text-anchor="middle" class="sub">Add the core as a plain library and drive it from your own Java code —</text>
-  <text x="900" y="520" text-anchor="middle" class="sub">a diagram view and a Swing editor ship alongside, but are optional.</text>
+  <text x="900" y="520" text-anchor="middle" class="sub">a diagram view and a web admin ship alongside, but are optional.</text>
 </svg>

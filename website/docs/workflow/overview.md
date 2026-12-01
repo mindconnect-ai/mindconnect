@@ -68,7 +68,7 @@ These goals shaped the architecture:
   (`mc-workflow-persistence-pg`, switched by `mindconnect.persistence=postgres`).
 - **Authoring** — build workflows in Java, from JSON (Jackson), or from
   **PlantUML** diagrams.
-- **UI** — a diagram view and a Swing editor (optional add-on modules).
+- **UI** — a diagram view and an embeddable web admin (optional add-on modules).
 
 ## Self-contained
 

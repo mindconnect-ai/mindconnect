@@ -59,7 +59,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
   - `mc-workflow-step-form`: a halt step that carries a semantic-ui form
   - `mc-workflow-dsl-puml`: build workflows from PlantUML
   - `mc-workflow-admin-rest`, `mc-workflow-admin-app`: embeddable workflow admin UI + standalone app
-  - `mc-workflow-ui-diagram`, `mc-workflow-ui-diagram-app`, `mc-workflow-swing-ui`: UIs
+  - `mc-workflow-ui-diagram`, `mc-workflow-ui-diagram-app`: UIs
   - `mc-workflow-spi-lookup`, `mc-workflow-test`: pluggable-step lookup, test fixtures
 
 - **`agents/`** — the agentic runtime (the centerpiece), split along a
