@@ -1,10 +1,10 @@
 {
-  "@class" : "ai.mindconnect.workflow.domain.WorkflowData",
+  "type" : "workflow",
   "name" : "form-demo",
   "assignResultToVar" : null,
   "resultFrom" : "summary",
   "steps" : [ {
-    "@class" : "ai.mindconnect.workflow.step.form.FormStepData",
+    "type" : "formstep",
     "name" : "collect",
     "assignResultToVar" : null,
     "condition" : null,
@@ -61,18 +61,16 @@
       "actions" : [ ],
       "links" : [ ],
       "reloadOnSubmit" : false
-    },
-    "type" : "formstep"
+    }
   }, {
-    "@class" : "ai.mindconnect.workflow.domain.CodeData",
+    "type" : "code",
     "name" : "record",
     "assignResultToVar" : "summary",
     "language" : "mini",
     "code" : "verdict + \" by \" + approver",
     "wrapInFunction" : false,
     "injectVariables" : true,
-    "exportVariables" : true,
-    "type" : "code"
+    "exportVariables" : true
   } ],
   "uid" : null,
   "params" : {
@@ -81,6 +79,5 @@
   },
   "paramDefaults" : { },
   "subWorkflows" : [ ],
-  "workflowType" : null,
-  "type" : "workflow"
+  "workflowType" : null
 }

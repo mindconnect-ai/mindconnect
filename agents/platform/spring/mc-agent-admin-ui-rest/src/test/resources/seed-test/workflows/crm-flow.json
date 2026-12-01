@@ -1,5 +1,5 @@
 {
-  "@class" : "ai.mindconnect.workflow.domain.WorkflowData",
+  "type" : "workflow",
   "name" : "crm-flow",
   "assignResultToVar" : null,
   "resultFrom" : null,
@@ -8,6 +8,5 @@
   "params" : [ ],
   "paramDefaults" : { },
   "subWorkflows" : [ ],
-  "workflowType" : null,
-  "type" : "workflow"
+  "workflowType" : null
 }
