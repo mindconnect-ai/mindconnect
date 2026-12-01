@@ -92,15 +92,13 @@ public final class RoundtripCardComponent implements UiComponent {
         return sb.toString().replaceAll(" · $", "");
     }
 
-    /** A session's tool results by the {@code callId} in their metadata. */
+    /** A session's tool results by the call they answer. */
     public static Map<String, ManagedMessage> indexToolResults(List<ManagedMessage> history) {
         Map<String, ManagedMessage> out = new HashMap<>();
         if (history == null) return out;
         for (ManagedMessage m : history) {
-            if (m.message().type() == TurnMessage.Type.TOOL_RESULT
-                    && m.message().metadata().get("callId") instanceof String id && !id.isBlank()) {
-                out.put(id, m);
-            }
+            if (m.message().type() != TurnMessage.Type.TOOL_RESULT) continue;
+            m.message().callId().filter(id -> !id.isBlank()).ifPresent(id -> out.put(id, m));
         }
         return out;
     }
