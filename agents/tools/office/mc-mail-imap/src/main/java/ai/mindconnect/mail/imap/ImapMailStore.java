@@ -73,15 +73,14 @@ public final class ImapMailStore implements MailStore {
             // word already takes is checked afterwards.
             for (MailMessage message : mailbox.list(new MailQuery(unreadOnly, null, from, search, since, before), skip + limit, 0)
                     .messages()) {
-                if (contains(message.subject(), subject)) merged.put(message.id(), message);
+                if (MailQuery.contains(message.subject(), subject)) merged.put(message.id(), message);
             }
             for (MailMessage message : mailbox.list(new MailQuery(unreadOnly, null, search, subject, since, before), skip + limit, 0)
                     .messages()) {
-                if (contains(message.from(), from)) merged.putIfAbsent(message.id(), message);
+                if (MailQuery.contains(message.from(), from)) merged.putIfAbsent(message.id(), message);
             }
             List<MailMessage> page = merged.values().stream()
-                    .sorted(Comparator.comparing(MailMessage::receivedAt,
-                            Comparator.nullsLast(Comparator.reverseOrder())))
+                    .sorted(MailMessage.NEWEST_FIRST)
                     .skip(skip)
                     .limit(limit)
                     .toList();
@@ -89,13 +88,6 @@ public final class ImapMailStore implements MailStore {
             // message that matches both halves.
             return MailPage.uncounted(page);
         }
-    }
-
-    /** Case-insensitive "contains", true when there is nothing to look for. */
-    private static boolean contains(String text, String wanted) {
-        if (wanted == null) return true;
-        return text != null && text.toLowerCase(java.util.Locale.ROOT)
-                .contains(wanted.toLowerCase(java.util.Locale.ROOT));
     }
 
     @Override

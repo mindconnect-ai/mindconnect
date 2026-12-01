@@ -243,7 +243,7 @@ class MailIndexTest {
         @Override public MailPage list(String folderId, int skip, int limit, MailQuery query) {
             lists++;
             List<MailMessage> sorted = new ArrayList<>(messages);
-            sorted.sort(FolderWindow.NEWEST_FIRST);
+            sorted.sort(MailMessage.NEWEST_FIRST);
             return MailPage.of(sorted.stream().skip(skip).limit(limit).toList(), sorted.size());
         }
         @Override public List<MailFolder> folders() { return List.of(MailFolder.of("INBOX", "Inbox")); }

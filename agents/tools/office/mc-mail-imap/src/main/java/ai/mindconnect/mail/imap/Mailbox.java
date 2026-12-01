@@ -674,17 +674,9 @@ public final class Mailbox implements AutoCloseable {
         Instant before = filter.before();
         return Arrays.stream(messages).filter(message -> {
             try {
-                if (from != null && !from.isBlank()
-                        && !addresses(message.getFrom()).toLowerCase(java.util.Locale.ROOT)
-                                .contains(from.strip().toLowerCase(java.util.Locale.ROOT))) {
+                if (!MailQuery.contains(addresses(message.getFrom()), from)
+                        || !MailQuery.contains(message.getSubject(), subject)) {
                     return false;
-                }
-                if (subject != null && !subject.isBlank()) {
-                    String value = message.getSubject();
-                    if (value == null || !value.toLowerCase(java.util.Locale.ROOT)
-                            .contains(subject.strip().toLowerCase(java.util.Locale.ROOT))) {
-                        return false;
-                    }
                 }
                 if (since != null || before != null) {
                     Date date = message.getReceivedDate() != null ? message.getReceivedDate() : message.getSentDate();

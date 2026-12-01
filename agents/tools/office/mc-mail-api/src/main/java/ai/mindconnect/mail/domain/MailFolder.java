@@ -1,5 +1,7 @@
 package ai.mindconnect.mail.domain;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.Objects;
 
 /**
@@ -25,6 +27,22 @@ public record MailFolder(String id, String name, int unread) {
 
     public static MailFolder of(String id, String name) {
         return new MailFolder(id, name, -1);
+    }
+
+    /**
+     * The inbox among a mailbox's folders: the one whose id or name is "inbox" in any case, else the
+     * first, since every store lists its inbox first; empty without folders.
+     */
+    public static Optional<MailFolder> inbox(List<MailFolder> folders) {
+        return folders.stream()
+                .filter(folder -> "inbox".equalsIgnoreCase(folder.id()) || "inbox".equalsIgnoreCase(folder.name()))
+                .findFirst()
+                .or(() -> folders.stream().findFirst());
+    }
+
+    /** The id of the {@link #inbox}; {@code INBOX} for a mailbox that lists no folders. */
+    public static String inboxId(List<MailFolder> folders) {
+        return inbox(folders).map(MailFolder::id).orElse("INBOX");
     }
 
     public boolean hasUnreadCount() {

@@ -187,8 +187,7 @@ final class MailTools {
                                 coverage = found.coverage();
                             }
                             List<MailMessage> all = new ArrayList<>(hits.values());
-                            all.sort(Comparator.comparing((MailMessage m) -> m.receivedAt(),
-                                    Comparator.nullsLast(Comparator.reverseOrder())));
+                            all.sort(MailMessage.NEWEST_FIRST);
                             List<Row> rows = all.stream().skip(offset).limit(limit)
                                     .map(m -> new Row(box.id(), folder, m)).toList();
                             return answer(new Listing(rows, offset, all.size(), true, false, List.of(),
@@ -207,7 +206,7 @@ final class MailTools {
                     for (ConnectedMailbox box : boxes) {
                         try (MailStore store = mail.open(user, box.id())) {
                             List<MailFolder> folders = store.folders();
-                            String folder = boxes.size() > 1 ? inbox(folders) : folder(folders, str(args, "folder"));
+                            String folder = boxes.size() > 1 ? MailFolder.inboxId(folders) : folder(folders, str(args, "folder"));
                             for (MailQuery query : queries) {
                                 MailPage page = several
                                         ? store.list(folder, 0, offset + limit, query)
@@ -225,8 +224,7 @@ final class MailTools {
                     List<Row> rows = new ArrayList<>(found.values());
                     if (several) {
                         rows = rows.stream()
-                                .sorted(Comparator.comparing((Row r) -> r.message().receivedAt(),
-                                        Comparator.nullsLast(Comparator.reverseOrder())))
+                                .sorted(Comparator.comparing(Row::message, MailMessage.NEWEST_FIRST))
                                 .skip(offset).limit(limit).toList();
                     }
                     // Two words that find the same message would count it twice.
@@ -556,7 +554,7 @@ final class MailTools {
     static String folder(List<MailFolder> folders, String named) {
         // "inbox" is the inbox in every language — Outlook calls it
         // "Posteingang" in a German mailbox.
-        if (named == null || "inbox".equalsIgnoreCase(named)) return inbox(folders);
+        if (named == null || "inbox".equalsIgnoreCase(named)) return MailFolder.inboxId(folders);
         return named(folders, named).orElseThrow(() -> new Refused(noSuchFolder(folders, named)));
     }
 
@@ -595,11 +593,4 @@ final class MailTools {
         return Optional.empty();
     }
 
-    /** The folder called inbox, whatever the case, else the first. */
-    static String inbox(List<MailFolder> folders) {
-        for (MailFolder f : folders) {
-            if ("inbox".equalsIgnoreCase(f.name()) || "inbox".equalsIgnoreCase(f.id())) return f.id();
-        }
-        return folders.isEmpty() ? "INBOX" : folders.get(0).id();
-    }
 }

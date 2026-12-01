@@ -1,5 +1,6 @@
 package ai.mindconnect.mail.view;
 
+import java.util.Optional;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.mail.domain.Fetched;
 import ai.mindconnect.mail.domain.Location;
@@ -155,9 +156,10 @@ public final class FolderView implements MailListView {
                 // "INBOX" is how a screen names an account's inbox before it
                 // knows the account; to Graph the inbox has an id of its own.
                 // Every store lists its inbox first.
-                if (!found && "inbox".equalsIgnoreCase(folderId) && !folders.isEmpty()) {
-                    folderId = folders.get(0).id();
-                    name = folders.get(0).name();
+                Optional<MailFolder> inbox = MailFolder.inbox(folders);
+                if (!found && "inbox".equalsIgnoreCase(folderId) && inbox.isPresent()) {
+                    folderId = inbox.get().id();
+                    name = inbox.get().name();
                 }
                 organises = store.canOrganise();
             }
