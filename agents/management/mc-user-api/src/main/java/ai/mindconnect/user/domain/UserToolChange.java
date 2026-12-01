@@ -3,28 +3,29 @@ package ai.mindconnect.user.domain;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The five values of a {@link UserTool} a user may change. A change replaces
- * all five, so a null alias or description clears it; start from the stored
+ * all five, so an empty alias or description clears it; start from the stored
  * tool and set only what differs. Not stored.
  *
  * <pre>{@code
- * userTools.update(user, tool.id(), UserToolChange.of(tool).alias("orders").build());
+ * userTools.update(user, tool.id(), UserToolChange.builder(tool).alias("orders").build());
  * }</pre>
  *
- * @param alias         the name it appears under; null or blank carries the tool's own name
- * @param description   what the model is told about it; null inherits
+ * @param alias         the name it appears under; empty or blank carries the tool's own name
+ * @param description   what the model is told about it; empty inherits
  * @param params        the parameters it fixes, by parameter name
- * @param enabled       false hides it; null and true both mean "offered"
- * @param needsApproval true asks before every call; false and null both say nothing
+ * @param enabled       false hides it; empty and true both mean "offered"
+ * @param needsApproval true asks before every call; false and empty both say nothing
  */
 public record UserToolChange(
-        String alias,
-        String description,
+        Optional<String> alias,
+        Optional<String> description,
         Map<String, Object> params,
-        Boolean enabled,
-        Boolean needsApproval
+        Optional<Boolean> enabled,
+        Optional<Boolean> needsApproval
 ) {
 
     public UserToolChange {
@@ -32,7 +33,7 @@ public record UserToolChange(
     }
 
     /** Starts from what {@code tool} holds now. */
-    public static Builder of(UserTool tool) {
+    public static Builder builder(UserTool tool) {
         return new Builder(tool);
     }
 
@@ -79,7 +80,8 @@ public record UserToolChange(
         }
 
         public UserToolChange build() {
-            return new UserToolChange(alias, description, params, enabled, needsApproval);
+            return new UserToolChange(Optional.ofNullable(alias), Optional.ofNullable(description), params,
+                    Optional.ofNullable(enabled), Optional.ofNullable(needsApproval));
         }
     }
 }

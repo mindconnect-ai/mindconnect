@@ -115,7 +115,7 @@ final class SessionAdapterFactory {
     }
 
     /** The tools of MCP servers; needs {@code mc-agent-tools-mcp}. */
-    static ToolResolver mcpTool(List<McpServer> server) {
-        return LoopAdapterFactory.mcpTool(server);
+    static ToolResolver mcpTool(List<McpServer> servers) {
+        return LoopAdapterFactory.mcpTool(servers);
     }
 }

@@ -27,7 +27,7 @@ import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
  * the caller's metadata what the application said a sub-agent shares.
  *
  * <p>Each sub-agent session has a name unique among its caller's — the one
- * the lead agent gave, or the agent's name with a number ({@code researcher-1})
+ * the turn agent gave, or the agent's name with a number ({@code researcher-1})
  * — kept in its metadata, and found again only among the caller's own
  * sub-agent sessions.
  */
@@ -100,7 +100,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
 
     /**
      * The name of each task's session, claimed in one step on the caller's session: a name the
-     * lead agent gave and nobody has, or the agent's name with the first number still free.
+     * turn agent gave and nobody has, or the agent's name with the first number still free.
      */
     private List<String> claimNames(List<AgentTask> agentTasks, List<AgentDefinition> called, Session callerSession) {
         List<String> names = new ArrayList<>();
@@ -142,7 +142,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
     }
 
     private static String nameOf(Session child) {
-        return child.metadata().get(Session.SUB_AGENT_SESSION_NAME) instanceof String name ? name : null;
+        return child.subAgentSessionName().orElse(null);
     }
 
     private static List<String> namesTaken(Session session) {

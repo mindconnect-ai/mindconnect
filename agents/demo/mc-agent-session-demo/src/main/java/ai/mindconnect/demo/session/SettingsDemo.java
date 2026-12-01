@@ -52,7 +52,7 @@ public final class SettingsDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .registry(registry)
-                .tools(BuiltInTools.in(Files.createTempDirectory("settings-demo")))
+                .builtInTools(BuiltInTools.in(Files.createTempDirectory("settings-demo")))
                 // In code, ahead of the source: 3, not the source's 2.
                 .setting(SubAgentPlugin.MAX_DEPTH, 3)
                 // Not set where the variable is not: the tool keeps its default and web_search is not offered.
@@ -65,8 +65,8 @@ public final class SettingsDemo {
                 String value;
                 try {
                     Object read = registry.setting(setting);
-                    // A key or a password is said to be set, never shown.
-                    value = setting.key().matches(".*(key|password|secret).*")
+                    // A secret — a key, a password — is said to be set, never shown.
+                    value = setting.secret()
                             ? (read.toString().isBlank() ? "(not set)" : "(set)")
                             : String.valueOf(read);
                 } catch (IllegalStateException notSet) {

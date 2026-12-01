@@ -13,6 +13,7 @@ import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.service.SessionEventHub;
+import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -63,7 +64,10 @@ public class TurnFrameStream {
             if (over.isDone() || turnId == null) {
                 return;
             }
-            new TurnEventViewMapper(turnId).view(event).map(TurnFrame::from).ifPresent(sink::frame);
+            // How the turn ends the caller learns from how its stream ends: Sink.ended.
+            new TurnEventViewMapper(turnId).view(event)
+                    .filter(view -> !(view instanceof TurnEventView.Failed || view instanceof TurnEventView.Cancelled))
+                    .map(TurnFrame::from).ifPresent(sink::frame);
             if (event.is(EventType.WAITING)) {
                 sink.asked(event.turnId().orElseThrow());
                 if (untilAsked && over.complete(null)) {
@@ -75,9 +79,9 @@ public class TurnFrameStream {
                 if (over.complete(null)) {
                     sink.ended(null);
                 }
-            } else if (event.turnId().filter(turnId::equals).isPresent() && event.is(EventType.ERROR)) {
+            } else if (event.turnId().filter(turnId::equals).isPresent() && event.is(EventType.FAILED)) {
                 if (over.complete(null)) {
-                    sink.ended(event.as(EventType.ERROR).orElseThrow().message());
+                    sink.ended(event.as(EventType.FAILED).orElseThrow().message());
                 }
             }
         });

@@ -43,7 +43,7 @@ public final class RemoteMcpAgentLoopDemo {
             System.out.println("> " + task);
             TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal(), RemoteMcpAgentLoopDemo::print),
                     TurnMessage.user(task));
-            System.out.printf("%n[%s]%n", outcome);
+            System.out.printf("%n[%s]%n", outcome.status());
         }
     }
 

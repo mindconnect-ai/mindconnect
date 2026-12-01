@@ -5,7 +5,6 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
@@ -34,9 +33,6 @@ import ai.mindconnect.agent.tool.port.out.UserToolSource;
  * job.
  */
 final class ManagedToolResolver implements SessionToolResolver {
-
-    /** Metadata of a session: further directories its tools may reach. */
-    static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
 
     private final Supplier<ToolRegistry> registered;
     private final Supplier<UserToolSource> userTools;
@@ -104,15 +100,10 @@ final class ManagedToolResolver implements SessionToolResolver {
     }
 
     private static ToolCallScope scope(AgentDefinition agent, Session session) {
-        SessionId sessionId = session.id();
-        return new ToolCallScope(
-                session.userId(),
-                sessionId,
-                agentId(agent),
-                sessionId,
-                session.metadata().get(Session.WORKING_DIRECTORY) instanceof String directory ? directory : null,
-                session.metadata().get(ADDITIONAL_DIRECTORIES) instanceof List<?> more
-                        ? more.stream().map(String::valueOf).toList() : List.of());
+        ToolCallScope scope = ToolCallScope.ofSession(session.userId(), session.id(), session.workingDirectory(),
+                session.additionalDirectories());
+        AgentId agentId = agentId(agent);
+        return agentId == null ? scope : scope.forAgent(agentId);
     }
 
     private static AgentId agentId(AgentDefinition agent) {

@@ -37,11 +37,11 @@ final class MediaParts {
 
     /** @param model the configuration of the model asked; {@code null} where nothing is known of it */
     /** @param turnId the request id of the call, which in a session is the turn's id */
-    MediaParts(MediaReader media, LlmConfig model, String turnId, List<ToolDefinition> tool) {
+    MediaParts(MediaReader media, LlmConfig model, String turnId, List<ToolDefinition> tools) {
         this.media = media;
         this.model = model;
         this.turnId = turnId;
-        this.viewerOffered = tool.stream().anyMatch(offered -> VIEWER_TOOL.equals(offered.name()));
+        this.viewerOffered = tools.stream().anyMatch(offered -> VIEWER_TOOL.equals(offered.name()));
     }
 
     LlmContent llmContent(ContentPart part, TurnMessage message) {

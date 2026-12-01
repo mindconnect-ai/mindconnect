@@ -72,7 +72,8 @@ class ToolRegistryResolverTest {
 
     @Test
     void toolsMadeForACallerAreResolvedForThatCaller() {
-        ToolCallScope caller = ToolCallScope.ofSession(null, null, "/work/owls");
+        ToolCallScope caller = new ToolCallScope(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.of(java.nio.file.Path.of("/work/owls")), List.of());
         ToolResolver forCaller = new ToolRegistryResolver(plugins, List.of("echo")::contains).forCaller(caller);
 
         assertThat(forCaller.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("echo");

@@ -25,10 +25,10 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  */
 public final class MethodToolResolver implements ToolResolver {
 
-    private final List<MethodTool> tool;
+    private final List<MethodTool> tools;
 
-    private MethodToolResolver(List<MethodTool> tool) {
-        this.tool = List.copyOf(tool);
+    private MethodToolResolver(List<MethodTool> tools) {
+        this.tools = List.copyOf(tools);
     }
 
     /**
@@ -39,35 +39,35 @@ public final class MethodToolResolver implements ToolResolver {
      *                                  a method cannot be a tool (see {@link MethodTool})
      */
     public static MethodToolResolver of(Object target) {
-        List<MethodTool> tool = new ArrayList<>();
+        List<MethodTool> tools = new ArrayList<>();
         for (Class<?> type = target.getClass(); type != null && type != Object.class; type = type.getSuperclass()) {
             for (Method method : type.getDeclaredMethods()) {
                 if (method.isAnnotationPresent(ToolMethod.class) && !method.isBridge() && !method.isSynthetic()) {
-                    tool.add(new MethodTool(target, method));
+                    tools.add(new MethodTool(target, method));
                 }
             }
         }
-        if (tool.isEmpty()) {
+        if (tools.isEmpty()) {
             throw new IllegalArgumentException(target.getClass().getSimpleName() + " has no method with @ToolMethod");
         }
         Set<String> name = new HashSet<>();
-        for (MethodTool each : tool) {
+        for (MethodTool each : tools) {
             if (!name.add(each.definition().name())) {
                 throw new IllegalArgumentException(target.getClass().getSimpleName() + " has two tools named "
                         + each.definition().name());
             }
         }
-        tool.sort(Comparator.comparing(each -> each.definition().name()));
-        return new MethodToolResolver(tool);
+        tools.sort(Comparator.comparing(each -> each.definition().name()));
+        return new MethodToolResolver(tools);
     }
 
     @Override
     public List<ToolDefinition> toolDefinitions() {
-        return tool.stream().map(Tool::definition).toList();
+        return tools.stream().map(Tool::definition).toList();
     }
 
     @Override
     public Optional<Tool> resolve(String name) {
-        return tool.stream().filter(each -> each.definition().name().equals(name)).<Tool>map(each -> each).findFirst();
+        return tools.stream().filter(each -> each.definition().name().equals(name)).<Tool>map(each -> each).findFirst();
     }
 }

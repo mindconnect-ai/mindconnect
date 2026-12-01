@@ -41,7 +41,7 @@ public final class StateToolFactory implements ToolFactory {
 
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        String sessionId = caller.map(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
+        String sessionId = caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
         return new StateTool(demoStore, sessionId);
     }
 }

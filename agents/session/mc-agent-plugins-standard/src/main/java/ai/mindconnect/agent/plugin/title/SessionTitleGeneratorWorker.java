@@ -89,7 +89,7 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
                 new ModelCall(new AgentContext(session, session.agent(), null), prompt, NAME, event -> { }),
                 call -> registry.get(ModelGateway.class).ask(NAME + "-" + sessionId.value(), sessionId.value(),
                         call.prompt(), call.listener()::accept));
-        String found = answer.message().stream().map(TurnMessage::text).findFirst().orElse("").strip();
+        String found = answer.messages().stream().map(TurnMessage::text).findFirst().orElse("").strip();
         String title = found.length() <= LONGEST_TITLE ? found : found.substring(0, LONGEST_TITLE).strip() + "…";
         if (title.isEmpty()) {
             return;

@@ -143,7 +143,7 @@ class DirectorySessionRuntimeBuilderTest {
             runtime.ask(session.id(), "Hello?");
         }
 
-        assertThat(asked.get(0).tool()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
+        assertThat(asked.get(0).tools()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
                 .extracting(ToolDefinition::description).asString().contains("helper", "reviewer");
         assertThat(asked).extracting(LlmPrompt::instructions)
                 .anySatisfy(instructions -> assertThat(instructions).startsWith("You review for the project."))
@@ -226,9 +226,9 @@ class DirectorySessionRuntimeBuilderTest {
         }
 
         assertThat(answer).isEqualTo("Our own bash ran.");
-        assertThat(asked.get(0).tool()).extracting(ToolDefinition::name)
+        assertThat(asked.get(0).tools()).extracting(ToolDefinition::name)
                 .contains("look_up_ticket", "file_read").containsOnlyOnce("bash");
-        assertThat(asked.get(0).tool()).filteredOn(tool -> tool.name().equals("bash")).singleElement()
+        assertThat(asked.get(0).tools()).filteredOn(tool -> tool.name().equals("bash")).singleElement()
                 .extracting(ToolDefinition::description).isEqualTo("Our own shell.");
     }
 

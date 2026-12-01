@@ -70,8 +70,8 @@ final class RedactionPlugin implements Plugin {
         registry.around(SessionHook.MODEL_CALL, (call, next) -> {
             Placeholders placeholders = new Placeholders(call.context().session());
             LlmPrompt prompt = call.prompt();
-            LlmPrompt redacted = new LlmPrompt(prompt.modelSettings(), placeholders.redact(prompt.instructions()),
-                    prompt.tool(), prompt.history().stream().map(message -> changed(message, placeholders::redact)).toList());
+            LlmPrompt redacted = prompt.withInstructions(placeholders.redact(prompt.instructions()))
+                    .withHistory(prompt.history().stream().map(message -> changed(message, placeholders::redact)).toList());
             if (ModelCall.TURN.equals(call.purpose())) {
                 redacted.history().stream().filter(message -> message.type() == TurnMessage.Type.USER)
                         .reduce((first, second) -> second).ifPresent(message -> lastUserMessage = message.text());
@@ -83,7 +83,7 @@ final class RedactionPlugin implements Plugin {
             } finally {
                 streamed.flush();
             }
-            return answer.withMessages(answer.message().stream()
+            return answer.withMessages(answer.messages().stream()
                     .map(message -> changed(message, placeholders::restore)).toList());
         });
     }
@@ -97,21 +97,21 @@ final class RedactionPlugin implements Plugin {
     private final class Placeholders {
 
         private final Map<String, String> known;
-        private final List<String> secret;
+        private final List<String> secrets;
 
         Placeholders(Session session) {
             known = originals.computeIfAbsent(session.id(), id -> new LinkedHashMap<>());
             List<String> all = new ArrayList<>(names);
             // A program without users runs every session as the local user, whose id is no name.
-            if (session.userId() != null && !session.userId().equals(SessionSpec.LOCAL_USER)) {
+            if (!session.userId().equals(SessionSpec.LOCAL_USER)) {
                 all.add(session.userId().value());
             }
-            secret = List.copyOf(all);
+            secrets = List.copyOf(all);
         }
 
         String redact(String text) {
             synchronized (known) {
-                for (String name : secret) {
+                for (String name : secrets) {
                     text = text.replace(name, placeholder("NAME", name));
                 }
                 text = replace(EMAIL, "EMAIL", text);
@@ -191,7 +191,7 @@ final class RedactionPlugin implements Plugin {
         List<ContentPart> content = message.content().stream()
                 .map(part -> part instanceof ContentPart.Text text ? new ContentPart.Text(change.apply(text.text())) : part)
                 .toList();
-        return new TurnMessage(message.id(), message.turnId(), message.type(), content, toolCalls, message.metadata());
+        return message.withToolCalls(toolCalls).withContent(content);
     }
 
     /** A value of tool-call arguments with {@code change} applied to every text in it, in lists and maps too. */

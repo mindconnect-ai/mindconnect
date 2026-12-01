@@ -3,7 +3,7 @@ package ai.mindconnect.demo.session;
 import java.util.List;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -35,7 +35,7 @@ public final class RedactionDemo {
     /** The tool sees what the user wrote, not the placeholders. */
     static final class Mailer {
 
-        @ToolMethod("Sends a confirmation e-mail.")
+        @ToolMethod(name = "send_confirmation", description = "Sends a confirmation e-mail.")
         String sendConfirmation(@ToolParameter("the e-mail address") String address) {
             System.out.println("tool received:  " + address);
             return "confirmation sent to " + address;
@@ -50,15 +50,15 @@ public final class RedactionDemo {
                         .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .toolResolver(MethodToolResolver.of(new Mailer()))
+                .tool(MethodTool.of(new Mailer()::sendConfirmation))
                 .plugin(redaction)
                 .build()) {
             // The session's owner is kept from the model too: her login is a name the plugin was not given.
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("alovelace"),
+            Session session = runtime.openSession(SessionSpec.of(UserId.of("alovelace"),
                     AgentDefinition.of("assistant", "Confirms contact details.",
                             "Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
                                     + "Keep placeholders in square brackets exactly as written.")
-                            .withTools(List.of("send_confirmation"))));
+                            .withTools("send_confirmation")));
 
             String message = "I am Ada Lovelace, login alovelace, e-mail ada@example.com, phone +44 20 7946 0018. "
                     + "Please confirm.";

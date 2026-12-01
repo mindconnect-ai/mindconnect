@@ -54,9 +54,9 @@ public final class TaskQueuePlugin implements Plugin {
      * reads, such as a command that lists sessions, started while the work belongs to another
      * run of it.
      */
-    public static final Setting<Boolean> RUN_WORKERS = Setting.flag("agent.task-queue.run-workers",
+    public static final Setting<Boolean> RUN_WORKERS = Setting.flag("task-queue.run-workers",
             "whether this runtime runs turns and tool calls from its queue; false only reads and queues")
-            .defaultsTo(true);
+            .formerly("agent.task-queue.run-workers").defaultsTo(true);
 
     /**
      * Where turns and tool calls run, asked for when the first service needs it — a queue whose

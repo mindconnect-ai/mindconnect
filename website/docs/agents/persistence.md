@@ -97,15 +97,15 @@ single-node deployments.
 The sessions and their messages are not all a restart has to find: a turn that waits
 for an approval, or is queued behind another, lives in the task queue, and the queue
 keeps its tasks in memory unless a plugin brings another one. `FileTaskQueuePlugin`
-(module `mc-agent-session-taskqueue-file`) is that plugin for files: installed beside
-`FileSessionRepositoryPlugin`, it provides a queue over `mc-task-queue-file`'s stores
-in place of the queue in memory, under the same data directory:
+(module `mc-agent-session-taskqueue-file`) is that plugin for files: beside the sessions
+on files (`dataDirectory(...)`, which installs `FileSessionRepositoryPlugin`), it provides
+a queue over `mc-task-queue-file`'s stores in place of the queue in memory, under the same
+data directory:
 
 ```java
 new SessionRuntimeBuilder()
-        .plugin(new FileSessionRepositoryPlugin())
-        .plugin(new FileTaskQueuePlugin())
-        .setting(InstallationSetting.DATA_DIRECTORY, dataDirectory)
+        .dataDirectory(dataDirectory)              // the sessions on files
+        .plugin(new FileTaskQueuePlugin())          // the turns on files too
         // …
         .build();
 ```
@@ -132,12 +132,12 @@ the middle of a write leaves the previous version whole. The stores keep their s
 memory and write through, which is right only for **one process per data directory**:
 each directory is held by its `.lock` while the runtime is open, and a second process is
 refused. Several nodes on one queue need the Postgres task store
-(`mindconnect.task-queue.store=jdbc`). The queue on files removes a finished task tree an
+(`mindconnect.task-queue.persistence=postgres`). The queue on files removes a finished task tree an
 hour after it ended, when it opens and while it runs: it reads every task file when it opens,
 and a program started per command would otherwise get slower with its history. A turn
 removed so is no longer found by `turnService().find`; its messages stay with the session.
-`ManagementRuntimeBuilder` installs this plugin with its stores on files. A Spring application gets it with `mindconnect.task-queue.store=file`, as the
-Spring CLI does by default; otherwise its queue is in memory (or `jdbc`).
+`ManagementRuntimeBuilder` installs this plugin with its stores on files. A Spring application gets it with `mindconnect.task-queue.persistence=file`, as the
+Spring CLI does by default; otherwise its queue is in memory (or in Postgres, `postgres`), whatever `mindconnect.persistence` says.
 
 Besides the file adapters there is a full **in-memory** family
 (`InMemorySessionRepository`, `InMemorySessionMessageRepository`, …) behind
@@ -229,7 +229,7 @@ What happens on start:
   every other namespace on its first use, and only what the namespace never
   had (`mc_installed_seed` remembers what it had).
 - Uploaded files go to the database as well (`mc_file`, content as
-  `bytea`) unless `mindconnect.file-store.backend` names another backend —
+  `bytea`) unless `mindconnect.file-store.persistence` names another store —
   keeping records in Postgres and files on a volume is a valid pairing.
 - The file adapters step back automatically. `mindconnect.data.base-dir`
   still exists for what has no database form: workflow scratch files,
@@ -287,7 +287,7 @@ builder of a plain-Java host: `PgSessionRepositoryPlugin`, `PgAgentRepositoryPlu
 `PgWorkflowRepositoryPlugin` (with `WorkflowRepositoryPlugin`), beside their `File…`
 counterparts; without one, an area keeps its things in memory. The Postgres ones work on
 the `Sql` the host provides. The starter picks the set `mindconnect.persistence` names.
-The uploads go where `mindconnect.file-store.backend` says — unset, into the database
+The uploads go where `mindconnect.file-store.persistence` says — unset, into the database
 under Postgres persistence and onto the filesystem otherwise.
 
 ### Moving an installation

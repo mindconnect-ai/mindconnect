@@ -29,14 +29,14 @@ import java.util.regex.Pattern;
  * vector store under {@code agents/} does. A directory without a module fails
  * the check: a vacuous pass must never look green.
  */
-public record PomDependencyRule(Path root, Set<String> dependent, Set<String> forbidden) {
+public record PomDependencyRule(Path root, Set<String> dependents, Set<String> forbidden) {
 
     private static final Pattern ARTIFACT_ID = Pattern.compile("<artifactId>\\s*([^<\\s]+)\\s*</artifactId>");
     private static final Pattern DEPENDENCIES = Pattern.compile("(?s)<dependencies>(.*?)</dependencies>");
     private static final Pattern PARENT = Pattern.compile("(?s)<parent>(.*?)</parent>");
 
     public PomDependencyRule {
-        dependent = Set.copyOf(dependent);
+        dependents = Set.copyOf(dependents);
         forbidden = Set.copyOf(forbidden);
     }
 
@@ -45,7 +45,7 @@ public record PomDependencyRule(Path root, Set<String> dependent, Set<String> fo
      * the POM relative to the root, sorted by POM.
      */
     public List<String> offences() {
-        List<Path> dependentPom = pomUnder(dependent);
+        List<Path> dependentPom = pomUnder(dependents);
         Set<String> dependentId = artifactIdOf(dependentPom);
         Set<String> forbiddenId = artifactIdOf(pomUnder(forbidden));
         forbiddenId.removeAll(dependentId);
@@ -65,9 +65,9 @@ public record PomDependencyRule(Path root, Set<String> dependent, Set<String> fo
         return offence;
     }
 
-    private List<Path> pomUnder(Collection<String> directory) {
+    private List<Path> pomUnder(Collection<String> directories) {
         List<Path> pom = new ArrayList<>();
-        for (String each : directory.stream().sorted().toList()) {
+        for (String each : directories.stream().sorted().toList()) {
             List<Path> found = ModuleFileScanner.find(root.resolve(each), dir -> dir.getFileName().toString().equals("src"),
                     file -> file.getFileName().toString().equals("pom.xml"));
             if (found.isEmpty()) {
@@ -78,9 +78,9 @@ public record PomDependencyRule(Path root, Set<String> dependent, Set<String> fo
         return pom;
     }
 
-    private static Set<String> artifactIdOf(List<Path> pom) {
+    private static Set<String> artifactIdOf(List<Path> poms) {
         Set<String> id = new HashSet<>();
-        for (Path each : pom) {
+        for (Path each : poms) {
             id.add(ownArtifactId(each, read(each)));
         }
         return id;

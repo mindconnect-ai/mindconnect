@@ -271,7 +271,7 @@ class ApprovalCommandTest {
 
         Outcome asked = mc().run("--json", "ask", session, "Run it.");
 
-        assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name)
+        assertThat(model.prompts.getLast().tools()).extracting(ToolDefinition::name)
                 .contains("bash", "file_edit", "glob", "file_read", "file_write", "file_list", "grep");
         assertThat(asked.exitCode()).isEqualTo(10);
         assertThat(asked.json().get("interruptions").get(0).get("tool").asText()).isEqualTo("bash");

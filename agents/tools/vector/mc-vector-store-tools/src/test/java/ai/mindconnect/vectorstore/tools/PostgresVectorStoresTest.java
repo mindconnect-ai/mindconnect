@@ -74,7 +74,7 @@ class PostgresVectorStoresTest {
         DataSource db = TestDb.requirePostgres();
         TestDb.forget(db, NS);
         VectorStores stores = VectorStores.fromEnvironment(TestDb.postgresEnvironment(NS, db, dir,
-                Map.of("vectorStoreBackend", "file"))).orElseThrow();
+                Map.of("vectorStorePersistence", "file"))).orElseThrow();
 
         VectorStore store = stores.open("kb", VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);
         store.put(EntityRef.of(ai.mindconnect.vectorstore.embedding.EntityType.FILE, EntityRef.FILE_STORE, "file-1"),

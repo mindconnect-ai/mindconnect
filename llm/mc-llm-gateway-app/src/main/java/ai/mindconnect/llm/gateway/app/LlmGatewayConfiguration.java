@@ -19,7 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import okhttp3.OkHttpClient;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * The gateway as the harness wires it, with configs and prices per namespace
  * in Postgres ({@code PgLlmStoreConfiguration}), or in memory with
- * {@code mindconnect.llm.store=memory}. A
+ * {@code mindconnect.llm.persistence=memory} ({@link LlmPersistence}). A
  * {@code ${VAR}} in a config resolves in the process environment; keys are
  * stored as given, which is why the seeded configs carry placeholders only.
  */
@@ -46,13 +46,13 @@ class LlmGatewayConfiguration {
     }
 
     @Bean
-    @ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "memory")
+    @Conditional(LlmPersistence.InMemory.class)
     LlmConfigRepository memoryLlmConfigRepository(LlmScopeSupplier scope) {
         return new InMemoryLlmConfigRepository(scope);
     }
 
     @Bean
-    @ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "memory")
+    @Conditional(LlmPersistence.InMemory.class)
     LlmPriceRepository memoryLlmPriceRepository(LlmScopeSupplier scope) {
         return new InMemoryLlmPriceRepository(scope);
     }

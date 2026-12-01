@@ -162,6 +162,11 @@ public record TurnMessage(
         return new TurnMessage(id, turnId, type, changed, toolCalls, metadata);
     }
 
+    /** Copy that requests these calls instead; id, turn, content and metadata stay. */
+    public TurnMessage withToolCalls(List<ToolCall> changed) {
+        return new TurnMessage(id, turnId, type, content, changed, metadata);
+    }
+
     /** Copy as part of the turn that writes it. */
     public TurnMessage inTurn(String turnId) {
         return new TurnMessage(id, turnId, type, content, toolCalls, metadata);

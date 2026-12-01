@@ -20,16 +20,16 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
  */
 final class CompositeToolResolver implements ToolResolver, AutoCloseable {
 
-    private final List<ToolResolver> part;
+    private final List<ToolResolver> parts;
 
-    CompositeToolResolver(List<ToolResolver> part) {
-        this.part = List.copyOf(part);
+    CompositeToolResolver(List<ToolResolver> parts) {
+        this.parts = List.copyOf(parts);
     }
 
     @Override
     public List<ToolDefinition> toolDefinitions() {
         Set<String> offered = new HashSet<>();
-        return part.stream()
+        return parts.stream()
                 .flatMap(each -> each.toolDefinitions().stream())
                 .filter(definition -> offered.add(definition.name()))
                 .toList();
@@ -37,13 +37,13 @@ final class CompositeToolResolver implements ToolResolver, AutoCloseable {
 
     @Override
     public Optional<Tool> resolve(String name) {
-        return part.stream().map(each -> each.resolve(name)).flatMap(Optional::stream).findFirst();
+        return parts.stream().map(each -> each.resolve(name)).flatMap(Optional::stream).findFirst();
     }
 
     @Override
     public void close() {
         RuntimeException failure = null;
-        for (ToolResolver each : part) {
+        for (ToolResolver each : parts) {
             if (!(each instanceof AutoCloseable closeable)) continue;
             try {
                 closeable.close();

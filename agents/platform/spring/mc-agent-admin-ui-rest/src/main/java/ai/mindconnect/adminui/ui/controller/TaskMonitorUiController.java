@@ -57,7 +57,6 @@ public class TaskMonitorUiController {
         TaskMonitor.CancelResult result = monitor.cancel(taskId, userId(user));
         UiToast toast = switch (result) {
             case CANCELLED -> UiToast.success("Cancel requested. A running task stops at its next checkpoint.");
-            case NOT_OWNER -> UiToast.error("Only the user a task belongs to can cancel it.");
             case ALREADY_FINISHED -> UiToast.info("That task has already finished.");
             case UNKNOWN -> UiToast.error("No such task — it may have been cleared.");
         };

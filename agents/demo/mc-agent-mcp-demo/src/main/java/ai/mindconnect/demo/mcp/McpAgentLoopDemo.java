@@ -51,7 +51,7 @@ public final class McpAgentLoopDemo {
             System.out.println("> " + task);
             TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal(), McpAgentLoopDemo::print),
                     TurnMessage.user(task));
-            System.out.printf("%n[%s]%n", outcome);
+            System.out.printf("%n[%s]%n", outcome.status());
             System.out.println("done.txt: " + Files.readString(workspace.resolve("done.txt")).strip());
         }
     }

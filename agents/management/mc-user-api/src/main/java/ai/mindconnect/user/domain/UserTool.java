@@ -147,8 +147,9 @@ public record UserTool(
 
     /** This row with the five values of {@code change}, all of them, as of {@code now}. */
     public UserTool with(UserToolChange change, Instant now) {
-        return new UserTool(id, userId, agentId, toolName, change.alias(), change.description(), change.params(),
-                change.enabled(), change.needsApproval(), members, createdAt, now);
+        return new UserTool(id, userId, agentId, toolName, change.alias().orElse(null),
+                change.description().orElse(null), change.params(), change.enabled().orElse(null),
+                change.needsApproval().orElse(null), members, createdAt, now);
     }
 
     public UserTool forAgent(AgentId agent, Instant now) {

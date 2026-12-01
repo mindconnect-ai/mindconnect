@@ -3,7 +3,7 @@ package ai.mindconnect.agent.plugin.datetime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import ai.mindconnect.agent.session.port.out.UserTimeZone;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 
 import java.time.Clock;
 import java.time.Instant;

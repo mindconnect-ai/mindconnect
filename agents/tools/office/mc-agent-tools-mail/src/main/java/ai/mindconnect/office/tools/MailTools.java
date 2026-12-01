@@ -1,7 +1,7 @@
 package ai.mindconnect.office.tools;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.mail.domain.MailMessage;
 import ai.mindconnect.mail.domain.Outcome;
@@ -61,7 +61,7 @@ final class MailTools {
 
     private final MailAccounts mail;
     /** The zone a date is read in and times are shown in: the calling user's, asked per call. */
-    private final TimeZones zones;
+    private final UserTimeZone userTimeZone;
     /** The window index, when the host has one: {@code mail_list} searches it first and says how far that reached. */
     private final MailIndex index;
 
@@ -71,12 +71,12 @@ final class MailTools {
 
     /** One zone for everyone — for a host without users, and for tests. */
     MailTools(MailAccounts mail, ZoneId zone, MailIndex index) {
-        this(mail, TimeZones.fixed(zone), index);
+        this(mail, UserTimeZone.fixed(zone), index);
     }
 
-    MailTools(MailAccounts mail, TimeZones zones, MailIndex index) {
+    MailTools(MailAccounts mail, UserTimeZone userTimeZone, MailIndex index) {
         this.mail = mail;
-        this.zones = zones;
+        this.userTimeZone = userTimeZone;
         this.index = index;
     }
 
@@ -158,7 +158,7 @@ final class MailTools {
                                 + "messages this installation keeps. Slower and paged; use it only when the "
                                 + "answer said older messages were not searched and the person wants those too."))),
                 args -> {
-                    ZoneId zone = zones.zoneOf(user);
+                    ZoneId zone = userTimeZone.zoneOf(user);
                     List<ConnectedMailbox> boxes = accounts.pick(args, true);
                     int limit = Math.max(1, number(args, "limit", DEFAULT_LIMIT, MAX_LIMIT));
                     int offset = number(args, "offset", 0, 10_000);
@@ -326,7 +326,7 @@ final class MailTools {
                         String folder = folder(store.folders(), str(args, "folder"));
                         MailMessage m = store.read(folder, id);
                         StringBuilder out = new StringBuilder(line(new Row(box.id(), folder, m), false,
-                                zones.zoneOf(user)));
+                                userTimeZone.zoneOf(user)));
                         if (m.to() != null && !m.to().isEmpty()) out.append("  to: ").append(String.join(", ", m.to())).append('\n');
                         if (m.attachments() != null && !m.attachments().isEmpty()) {
                             out.append("  attachments: ").append(String.join(", ", m.attachments())).append('\n');

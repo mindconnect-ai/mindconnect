@@ -54,11 +54,11 @@ public interface AgentLoop extends AutoCloseable {
      *
      * @throws IllegalArgumentException for an answer to a call that does not wait
      */
-    TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answer);
+    TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answers);
 
     /** As {@link #resume(TurnContext, List)}; with no answer for a turn that waited only for tools. */
-    default TurnOutcome resume(TurnContext turn, InterruptionAnswer... answer) {
-        return resume(turn, List.of(answer));
+    default TurnOutcome resume(TurnContext turn, InterruptionAnswer... answers) {
+        return resume(turn, List.of(answers));
     }
 
     /**

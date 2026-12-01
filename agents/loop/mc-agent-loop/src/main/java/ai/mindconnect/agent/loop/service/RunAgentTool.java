@@ -16,7 +16,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
  * and task; whoever executes the call lets the agent do it — a loop of its
  * own, a turn in a session of its own — and that answer is the call's result.
  *
- * <p>Where agents run in sessions, the lead agent may name the sub-agent's
+ * <p>Where agents run in sessions, the turn agent may name the sub-agent's
  * session, and the answer names it, so that {@code send_to_agent} can
  * continue it later. A loop keeps no sessions: it neither offers the name nor
  * takes one.
@@ -35,7 +35,7 @@ final class RunAgentTool implements Tool {
             + "(file_read / document tools).";
 
     /**
-     * What a description adds where agents run in sessions: the lead agent learns that the
+     * What a description adds where agents run in sessions: the turn agent learns that the
      * sub-agent keeps its session under a name, so a rework request need not repeat the earlier text.
      */
     static final String CONTINUING = " Each answer comes under a line \"[sub-agent session <name>]\" that is not part of the "

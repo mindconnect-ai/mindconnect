@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -22,7 +21,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.demo.directory.CompanyPolicyDemo.CompanyPolicy;
 
 /**
  * What {@link CompanyPolicyDemo} claims, with a model the test speaks for: the developer's home
@@ -34,7 +32,7 @@ import ai.mindconnect.demo.directory.CompanyPolicyDemo.CompanyPolicy;
 class CompanyPolicyDemoTest {
 
     private static final AgentDefinition CODER = AgentDefinition.of("coder", "Codes.", "You code.")
-            .withTools(List.of("file_write", "file_read", "bash"));
+            .withTools("file_write", "file_read", "bash");
 
     @TempDir
     Path home;
@@ -62,7 +60,7 @@ class CompanyPolicyDemoTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .permissionRule(PermissionRule.deny("bash"), PermissionRule.ask("file_write"))
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.openSession(SessionSpec.of(CODER).inDirectory(project));
 
             Turn turn = runtime.start(session.id(), "Write notes.txt.");
 
@@ -87,9 +85,9 @@ class CompanyPolicyDemoTest {
                 .callTool("c2", "file_write", NOTES);
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .without(SessionTitleGeneratorPlugin.class)
-                .plugin(new CompanyPolicy(companyFile))
+                .plugin(CompanyPolicyDemo.companyPolicy(companyFile))
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.openSession(SessionSpec.of(CODER).inDirectory(project));
 
             Turn turn = runtime.start(session.id(), "Write notes.txt.");
 

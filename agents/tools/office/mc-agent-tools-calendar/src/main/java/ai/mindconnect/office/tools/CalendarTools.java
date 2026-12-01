@@ -3,7 +3,7 @@ package ai.mindconnect.office.tools;
 
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.calendar.domain.CalendarEvent;
 import ai.mindconnect.calendar.port.out.CalendarStore;
@@ -53,16 +53,16 @@ final class CalendarTools {
 
     private final CalendarAccounts calendars;
     /** The zone a time without an offset is read in, and times are shown in: the calling user's, asked per call. */
-    private final TimeZones zones;
+    private final UserTimeZone userTimeZone;
 
     /** One zone for everyone — for a host without users, and for tests. */
     CalendarTools(CalendarAccounts calendars, ZoneId zone) {
-        this(calendars, TimeZones.fixed(zone));
+        this(calendars, UserTimeZone.fixed(zone));
     }
 
-    CalendarTools(CalendarAccounts calendars, TimeZones zones) {
+    CalendarTools(CalendarAccounts calendars, UserTimeZone userTimeZone) {
         this.calendars = calendars;
-        this.zones = zones;
+        this.userTimeZone = userTimeZone;
     }
 
     Optional<Tool> create(String name, UserId user) {
@@ -120,7 +120,7 @@ final class CalendarTools {
                         "to", string("End of the window; seven days after the start when omitted."),
                         "limit", integer("At most this many (default 50, at most 200)."))),
                 args -> {
-                    ZoneId zone = zones.zoneOf(user);
+                    ZoneId zone = userTimeZone.zoneOf(user);
                     Instant from = Optional.ofNullable(instant(args, "from", zone))
                             .orElse(LocalDate.now(zone).atStartOfDay(zone).toInstant());
                     Instant to = Optional.ofNullable(instant(args, "to", zone)).orElse(from.plus(7, ChronoUnit.DAYS));
@@ -164,7 +164,7 @@ final class CalendarTools {
                     try (CalendarStore store = calendars.open(user, account.id())) {
                         CalendarEvent e = store.read(required(args, "calendar"), required(args, "id"));
                         StringBuilder out = new StringBuilder(line(new Row(account.id(), e.calendarId(), e),
-                                zones.zoneOf(user)));
+                                userTimeZone.zoneOf(user)));
                         if (e.organiser() != null) out.append("  organiser: ").append(e.organiser()).append('\n');
                         if (e.attendees() != null && !e.attendees().isEmpty()) {
                             out.append("  attendees: ").append(String.join(", ", e.attendees())).append('\n');
@@ -197,7 +197,7 @@ final class CalendarTools {
                                 + "reminder applies. Some calendars keep fewer — the result says what was set.")),
                         "title", "start"),
                 args -> {
-                    ZoneId zone = zones.zoneOf(user);
+                    ZoneId zone = userTimeZone.zoneOf(user);
                     ConnectedCalendar account = accounts.one(args);
                     String start = required(args, "start");
                     EventTime when;
@@ -222,7 +222,7 @@ final class CalendarTools {
                         Fitted reminderFit = fit(account, store, asked);
                         String id = store.create(new EventDraft(calendar, required(args, "title"), when,
                                 str(args, "location"), str(args, "notes"), list(args, "attendees"),
-                                reminderFit.write()));
+                                reminderFit.minutes()));
                         return "Created \"" + str(args, "title") + "\" in " + account.id() + " (id " + id + ")."
                                 + reminderFit.says();
                     }
@@ -252,7 +252,7 @@ final class CalendarTools {
                                 + "reminder; leave it out and the reminders stay as they are.")),
                         "calendar", "id"),
                 args -> {
-                    ZoneId zone = zones.zoneOf(user);
+                    ZoneId zone = userTimeZone.zoneOf(user);
                     ConnectedCalendar account = accounts.one(args);
                     String calendar = required(args, "calendar");
                     List<Integer> asked = reminders(args);
@@ -284,7 +284,7 @@ final class CalendarTools {
                                 args.containsKey("notes") ? str(args, "notes") : was.notes(),
                                 args.containsKey("attendees") ? list(args, "attendees")
                                         : was.attendees() == null ? List.of() : was.attendees(),
-                                reminderFit.write());
+                                reminderFit.minutes());
                         store.update(calendar, was.id(), draft);
                         return "Changed \"" + draft.title() + "\"." + reminderFit.says();
                     }
@@ -380,10 +380,10 @@ final class CalendarTools {
      * What to write of the reminders asked for, and the sentence that says
      * what became of them.
      *
-     * @param write the minutes for the draft; null leaves the reminders alone
+     * @param minutes the minutes for the draft; null leaves the reminders alone
      * @param says  appended to the result, empty when nothing was asked
      */
-    record Fitted(List<Integer> write, String says) { }
+    record Fitted(List<Integer> minutes, String says) { }
 
     /**
      * Asked before the entry is written, so a refusal leaves nothing behind.

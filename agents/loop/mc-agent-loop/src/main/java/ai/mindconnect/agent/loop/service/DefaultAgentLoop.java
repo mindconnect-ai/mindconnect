@@ -81,8 +81,8 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     @Override
-    public TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answer) {
-        for (InterruptionAnswer given : answer) {
+    public TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answers) {
+        for (InterruptionAnswer given : answers) {
             round.answer(given);
         }
         TurnContext watched = withGuardedListener(turn);

@@ -134,7 +134,7 @@ class TaskMonitorTest {
         String id = submitTurn();
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 
-        assertThat(monitor.cancel(id, "bob")).isEqualTo(CancelResult.NOT_OWNER);
+        assertThat(monitor.cancel(id, "bob")).as("answered as an unknown task").isEqualTo(CancelResult.UNKNOWN);
         assertThat(queue.get(id).orElseThrow().status()).isEqualTo(TaskStatus.RUNNING);
 
         assertThat(monitor.cancel(id, "alice")).isEqualTo(CancelResult.CANCELLED);

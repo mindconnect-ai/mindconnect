@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -95,8 +96,8 @@ public final class RepositorySessionManagement implements SessionManagement {
         Set<String> held = new HashSet<>();
         if (parent != null) {
             ManagedSession above = managed(existing(parent));
-            held.addAll(above.directories().additional());
-            held.add(above.directories().working());
+            above.directories().additional().forEach(directory -> held.add(directory.toString()));
+            above.directories().working().ifPresent(directory -> held.add(directory.toString()));
             directoryPolicy.ownDirectory(above).ifPresent(held::add);
         }
         metadata.putIfAbsent(ManagedSession.TYPE, ManagedSession.CHAT);
@@ -162,14 +163,15 @@ public final class RepositorySessionManagement implements SessionManagement {
         ManagedSession current = managed(existing(sessionId));
         Optional<String> own = directoryPolicy.ownDirectory(current);
         // What the session has passed once, or never had to: removing one directory resends the rest.
-        Set<String> held = new HashSet<>(current.directories().additional());
-        held.add(current.directories().working());
+        Set<String> held = new HashSet<>();
+        current.directories().additional().forEach(directory -> held.add(directory.toString()));
+        current.directories().working().ifPresent(directory -> held.add(directory.toString()));
         own.ifPresent(held::add);
 
-        String working = admitted(current, directories.working(), held);
+        String working = admitted(current, directories.working().map(Path::toString).orElse(null), held);
         Set<String> additional = new LinkedHashSet<>();
-        for (String directory : directories.additional()) {
-            String admitted = admitted(current, directory, held);
+        for (Path directory : directories.additional()) {
+            String admitted = admitted(current, directory.toString(), held);
             if (admitted != null) {
                 additional.add(admitted);
             }
@@ -298,9 +300,9 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public void deleteFrom(SessionId sessionId, long sequence) {
+    public int deleteFrom(SessionId sessionId, long sequence) {
         existing(sessionId);
-        store.deleteRange(sessionId, sequence, Long.MAX_VALUE);
+        return store.deleteRange(sessionId, sequence, Long.MAX_VALUE);
     }
 
     @Override
@@ -341,11 +343,7 @@ public final class RepositorySessionManagement implements SessionManagement {
                         : Optional.empty(),
                 session.metadata().get(ManagedSession.TYPE) instanceof String type ? type : ManagedSession.CHAT,
                 status,
-                new SessionDirectories(
-                        session.metadata().get(Session.WORKING_DIRECTORY) instanceof String working
-                                ? working : null,
-                        session.metadata().get(Session.ADDITIONAL_DIRECTORIES) instanceof List<?> more
-                                ? more.stream().map(String::valueOf).toList() : List.of()),
+                new SessionDirectories(session.workingDirectory(), session.additionalDirectories()),
                 session.createdAt(),
                 session.metadata());
     }

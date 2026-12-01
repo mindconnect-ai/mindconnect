@@ -17,12 +17,14 @@ import java.util.Optional;
  * call, for the user the call runs for ({@link ToolCallScope#userId()}), and
  * the system prompt states the time in the same zone.
  *
- * <p>Tools reach it through the {@link ToolEnvironment} ({@link #of}); a host
- * that knows its users registers one there, everything else gets the JVM's
- * zone — which is exactly what the tools did before.
+ * <p>The one port for both levels: tools reach it through the {@link ToolEnvironment}
+ * ({@link #of}), the session runtime — what an agent is told of the date and the
+ * time — through its plugin registry. A host that knows its users provides one,
+ * everything else gets the JVM's zone: a program embedding the runtime has no
+ * users of its own.
  */
 @FunctionalInterface
-public interface TimeZones {
+public interface UserTimeZone {
 
     /**
      * The zone of {@code user}; the installation's default for a user who has
@@ -31,19 +33,19 @@ public interface TimeZones {
     ZoneId zoneOf(UserId user);
 
     /** The same zone for everyone — a library embedding, a test. */
-    static TimeZones fixed(ZoneId zone) {
+    static UserTimeZone fixed(ZoneId zone) {
         if (zone == null) throw new IllegalArgumentException("zone must not be null");
         return user -> zone;
     }
 
     /** The JVM's zone for everyone, read on every call: what a host without users gets. */
-    static TimeZones system() {
+    static UserTimeZone system() {
         return user -> ZoneId.systemDefault();
     }
 
     /** The host's resolver from the tool environment, or {@link #system()} when it has none. */
-    static TimeZones of(ToolEnvironment env) {
-        return env == null ? system() : env.get(TimeZones.class).orElseGet(TimeZones::system);
+    static UserTimeZone of(ToolEnvironment env) {
+        return env == null ? system() : env.get(UserTimeZone.class).orElseGet(UserTimeZone::system);
     }
 
     /**

@@ -20,8 +20,8 @@ public final class InMemoryMcpServerRepository implements McpServerRepository {
     private final Map<String, McpServerRegistration> byId = new ConcurrentSkipListMap<>();
     private final AtomicLong version = new AtomicLong();
 
-    public InMemoryMcpServerRepository(List<McpServerRegistration> registration) {
-        registration.forEach(this::save);
+    public InMemoryMcpServerRepository(List<McpServerRegistration> registrations) {
+        registrations.forEach(this::save);
     }
 
     @Override

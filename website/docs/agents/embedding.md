@@ -19,7 +19,7 @@ for several users as `mc-agent-management-bundle` (see
 Tool weather = Tool.of("get_weather", "The weather in a city.",
         Schema.object().prop("city", Schema.string()).require("city"),
         arguments -> "Sunny in " + arguments.get("city"));
-AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.").withTools(List.of("get_weather"));
+AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.").withTools("get_weather");
 
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
         .model(LlmConfig.builder()
@@ -29,7 +29,7 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .build())
         .tool(weather)
         .build()) {
-    SessionId session = runtime.sessionService().open(SessionSpec.of(assistant)).id();
+    SessionId session = runtime.openSession(SessionSpec.of(assistant)).id();
     System.out.println(runtime.ask(session, "Weather in Paris?"));
     System.out.println(runtime.ask(session, "And in Rome?"));      // the same conversation
 }
@@ -97,7 +97,7 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
              .defaultModel("gpt")             // the config of an agent that names none
              .tool(weather)
              .build()) {
-    Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+    Session session = runtime.openSession(SessionSpec.of(assistant));
     TurnId turn = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
     // the turn runs in the background: runtime.turnService().subscribe(turn, listener) follows it,
     // runtime.turnService().find(turn) says how it stands and, once it ended, what it answered
@@ -123,8 +123,8 @@ runtime.cancel(turn.id());                                         // stop it; i
 - `session(sessionId)` returns the stored session and throws an
   `IllegalArgumentException` naming the id when there is none; it needs a
   durable store (files, Postgres) to outlive the process.
-- A turn outlives the process only on a durable queue: with sessions on files,
-  install `FileTaskQueuePlugin` beside `FileSessionRepositoryPlugin`, and a turn
+- A turn outlives the process only on a durable queue: with sessions on files
+  (`dataDirectory(...)`), install `FileTaskQueuePlugin` too, and a turn
   waiting for an approval is found by `unfinishedTurn` after a restart and
   answered with `resume` (see [Persistence](./persistence.md#turns-on-files)).
 - `unfinishedTurn` finds the turn that runs, waits for its tools or waits for an
@@ -190,8 +190,8 @@ from where a session stands, needs no management:
 
 ```java
 List<Session> mine = runtime.sessionService().list(user);           // newest first
-Session fork = runtime.sessionService().fork(session);               // a copy that goes its own way
-Session child = runtime.sessionService().forkAsChild(session);       // the same, under the session
+Session fork = runtime.fork(session);               // a copy that goes its own way
+Session child = runtime.forkAsChild(session);       // the same, under the session
 ```
 
 - `list(user)` returns the user's sessions that stand under no other, newest
@@ -313,6 +313,7 @@ too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
+| `dataDirectory(Path)` / `store(Plugin…)` | the sessions on files under the directory, or in the stores the plugins provide (`store()` alone: memory); the turns' task queue stays in memory unless a plugin such as `FileTaskQueuePlugin` provides another |
 | `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`) provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
 | `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.of(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence.md#a-store-of-your-own)), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
 | `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what they provide; started and closed by the runtime |
@@ -460,7 +461,7 @@ The data directory is one process's at a time: the task queue's `task-queue/*/.l
 by `close()`, the namespace folders' `.mc-partition.lock` only when the process ends.
 
 A process that only reads — a command that lists sessions, shows a turn or the questions that
-wait — says `setting(TaskQueuePlugin.RUN_WORKERS, false)` (`agent.task-queue.run-workers`, on by
+wait — says `setting(TaskQueuePlugin.RUN_WORKERS, false)` (`task-queue.run-workers`, on by
 default) on the session or management builder. Its queue then has no workers: it takes up no turn
 that waits in the queue or was handed back, so nothing runs and nothing is cut off again at
 `close()`. Reading sessions, turns, messages and open interruptions works as always. What would
@@ -478,9 +479,9 @@ installation, under `<data>/system`.
 ```java
 try (ManagementRuntime runtime = new ManagementRuntimeBuilder().model(config).dataDirectory(data).build()) {
     Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
-    runtime.userToolService().add(anna.user(), NewUserTool.of("order_status").build());
+    runtime.userToolService().add(anna.user(), NewUserTool.builder("order_status").build());
     String answer = runtime.runIn(anna, () -> runtime.sessionRuntime().ask(
-            runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna.user(), assistant)).id(),
+            runtime.sessionRuntime().openSession(SessionSpec.of(anna.user(), assistant)).id(),
             "What is the status of order A-1002?"));
 }
 ```
@@ -510,7 +511,7 @@ from code (`agent(…)`), the project and the home.
 
 ```java
 try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(coder).build()) {
-    SessionId session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)).id();
+    SessionId session = runtime.openSession(SessionSpec.of(coder).inDirectory(project)).id();
     try (Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event ->
             System.out.println(event.sessionId().value() + " " + event.kind()))) {
         runtime.ask(session, "Fix the failing test.");
@@ -579,7 +580,7 @@ try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
             return BeforeOutcome.proceed(invocation);
         }))
         .build()) {
-    runtime.ask(runtime.sessionService().open(SessionSpec.of(companyCoder).inDirectory(project)).id(),
+    runtime.ask(runtime.openSession(SessionSpec.of(companyCoder).inDirectory(project)).id(),
             "A customer asks about SUP-42. What do I tell them?");
 }
 ```
@@ -711,7 +712,7 @@ submitted. The request carries what the answer needs, so a program answers
 without searching:
 
 ```java
-runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+runtime.subscribeIncludingChildSessions(session.id(), event -> {
     if (event.event() instanceof TurnInterruptionEvent.ApprovalRequested request) {
         runtime.turnService().answer(session.id(), InterruptionAnswer.approve(request.interruptionId()));
     }
@@ -769,7 +770,7 @@ and, with `subscribeIncludingChildSessions`, of the sessions of its sub-agents t
 `subscribe(sessionId, listener)` hears the one session alone:
 
 ```java
-runtime.sessionService().subscribeIncludingChildSessions(sessionId, event -> {
+runtime.subscribeIncludingChildSessions(sessionId, event -> {
     switch (event.event()) {
         case TurnStreamEvent.TextDelta token -> print(token.text());
         case TurnStreamEvent.ToolCallStarted call -> show(call.toolName(), call.arguments());

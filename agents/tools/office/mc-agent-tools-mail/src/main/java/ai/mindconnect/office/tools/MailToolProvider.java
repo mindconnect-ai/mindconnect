@@ -5,7 +5,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -73,7 +73,7 @@ public class MailToolProvider implements MultiToolProvider {
                 .orElseGet(() -> env.get(Connections.class).map(MailAccounts::new).orElse(null));
         bind(accounts, env.get(MailListViews.class).orElse(null),
                 env.get(CurrentView.class).orElseGet(CurrentView.Memory::new),
-                env.get(MailIndex.class).orElse(null), TimeZones.of(env));
+                env.get(MailIndex.class).orElse(null), UserTimeZone.of(env));
     }
 
     /** The registry directly — for a host without an environment, and for tests. */
@@ -88,7 +88,7 @@ public class MailToolProvider implements MultiToolProvider {
 
     /** With the window index: {@code mail_list} searches it and says how far that reached. */
     public MailToolProvider bind(MailAccounts accounts, MailListViews views, CurrentView current, MailIndex index) {
-        return bind(accounts, views, current, index, TimeZones.system());
+        return bind(accounts, views, current, index, UserTimeZone.system());
     }
 
     /**
@@ -97,9 +97,9 @@ public class MailToolProvider implements MultiToolProvider {
      * show are in it too.
      */
     public MailToolProvider bind(MailAccounts accounts, MailListViews views, CurrentView current, MailIndex index,
-                                 TimeZones zones) {
+                                 UserTimeZone userTimeZone) {
         this.mail = accounts == null ? null
-                : new MailTools(accounts, zones == null ? TimeZones.system() : zones, index);
+                : new MailTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone, index);
         this.lists = accounts == null || views == null ? null
                 : new MailListTools(accounts, views, current == null ? new CurrentView.Memory() : current, index);
         return this;
@@ -112,11 +112,11 @@ public class MailToolProvider implements MultiToolProvider {
 
     @Override
     public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
-        UserId user = caller.map(ToolCallScope::userId).orElse(null);
+        UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
         if (mail == null || user == null) return Optional.empty();
         if (lists != null && MailListTools.NAMES.contains(toolName)) {
             return lists.create(toolName, user,
-                    caller.map(ToolCallScope::sessionId).map(SessionId::value).orElse(null));
+                    caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null));
         }
         return mail.create(toolName, user).map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
     }

@@ -50,7 +50,7 @@ class StreamEventTest {
                 new Told<>(EventType.TURN_USAGE, new TurnStreamEvent.TurnUsage(1200, 340, 0, 0)),
                 new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "",
                         Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS))),
-                new Told<>(EventType.ERROR, new SessionStreamEvent.Failed(
+                new Told<>(EventType.FAILED, new SessionStreamEvent.Failed(
                         new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "The model did not answer"))),
                 new Told<>(EventType.CANCELLED, new SessionStreamEvent.Cancelled("The turn was cancelled")),
                 new Told<>(EventType.STEERED, new SessionStreamEvent.Steered("m7", "Skip vendor C.")),
@@ -112,7 +112,7 @@ class StreamEventTest {
         SessionStreamEvent.Done readCompleted = new SessionEvent("done", SESSION, Optional.of(TURN), Optional.empty(), completed)
                 .as(EventType.DONE).orElseThrow();
         SessionStreamEvent.Failed readFailed = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), failed)
-                .as(EventType.ERROR).orElseThrow();
+                .as(EventType.FAILED).orElseThrow();
         SessionStreamEvent.Cancelled readCancelled = new SessionEvent("cancelled", SESSION, Optional.of(TURN), Optional.empty(), cancelled)
                 .as(EventType.CANCELLED).orElseThrow();
 
@@ -141,8 +141,8 @@ class StreamEventTest {
 
         assertThat(cancelledAsError.event()).isEqualTo(new SessionStreamEvent.Cancelled("The turn was cancelled"));
         assertThat(cancelledAsError.is(EventType.CANCELLED)).isTrue();
-        assertThat(cancelledAsError.is(EventType.ERROR)).isFalse();
-        assertThat(cancelledAsError.as(EventType.ERROR)).isEmpty();
+        assertThat(cancelledAsError.is(EventType.FAILED)).isFalse();
+        assertThat(cancelledAsError.as(EventType.FAILED)).isEmpty();
         assertThat(failed.event()).isEqualTo(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "boom")));
         assertThat(failedWithoutStatus.event())
                 .isEqualTo(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "boom")));
@@ -169,7 +169,7 @@ class StreamEventTest {
                 "failureKind", "RATE_LIMITED");
 
         SessionStreamEvent.Failed read = new SessionEvent("error", SESSION, Optional.of(TURN), Optional.empty(), rateLimited)
-                .as(EventType.ERROR).orElseThrow();
+                .as(EventType.FAILED).orElseThrow();
 
         assertThat(read).isEqualTo(new SessionStreamEvent.Failed(
                 new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "429 from the provider")));
@@ -183,7 +183,7 @@ class StreamEventTest {
         SessionEvent event = SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
                 new TurnStreamEvent.MessageWritten(TurnMessage.assistant("Hello.")));
 
-        assertThat(event.as(EventType.MESSAGE).orElseThrow().message().text()).isEqualTo("Hello.");
+        assertThat(event.as(EventType.MESSAGE_WRITTEN).orElseThrow().message().text()).isEqualTo("Hello.");
     }
 
     @Test

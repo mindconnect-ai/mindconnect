@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.session.builder;
 
+import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
+import ai.mindconnect.agent.session.domain.InstallationSetting;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
@@ -38,12 +41,11 @@ final class SessionPluginList {
     private SessionPluginList() {
     }
 
-    /** @param model the plugin that provides the model, or {@code null} where another plugin is to provide it */
     /**
-     * @param model the plugins that provide the model; none where another plugin is to provide it
+     * @param modelPlugins the plugins that provide the model; none where another plugin is to provide it
      * @param queue the queue the runtime runs on where no plugin provides one: made when first asked for
      */
-    static List<Plugin> of(SessionPart part, List<Plugin> model, Supplier<TaskQueue> queue) {
+    static List<Plugin> of(SessionPart part, List<Plugin> modelPlugins, Supplier<TaskQueue> queue) {
         PromptRenderer renderer = part.promptRenderer;
         ApprovalMemory approvalMemory = part.approvalMemory;
         List<Plugin> plugins = new ArrayList<>(List.of(
@@ -54,7 +56,9 @@ final class SessionPluginList {
                 new IdJsonPlugin(),
                 new LlmJsonPlugin(),
                 new SessionPlugin()));
-        plugins.addAll(model);
+        // Where the sessions are kept, in place of memory: on files under the data directory, or in a store.
+        plugins.addAll(stores(part));
+        plugins.addAll(modelPlugins);
         plugins.add(new TaskQueuePlugin());
         if (approvalMemory != null) {
             plugins.add(Plugin.of("approval-memory", into -> into.provide(ApprovalMemory.class, () -> approvalMemory)));
@@ -86,5 +90,20 @@ final class SessionPluginList {
                 .filter(given -> given.getClass() == own.getClass()).findFirst().orElse(own));
         part.plugins.stream().filter(given -> !replacing.contains(given)).forEach(plugins::add);
         return plugins.stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();
+    }
+
+    /** The stores given, else the files under the data directory, else none: the sessions in memory. */
+    private static List<Plugin> stores(SessionPart part) {
+        Path directory = part.dataDirectory;
+        List<Plugin> plugins = new ArrayList<>();
+        if (directory != null) {
+            plugins.add(Plugin.of("data-directory", into -> into.set(InstallationSetting.DATA_DIRECTORY, directory)));
+        }
+        if (part.stores != null) {
+            plugins.addAll(part.stores);
+        } else if (directory != null) {
+            plugins.add(new FileSessionRepositoryPlugin());
+        }
+        return plugins;
     }
 }

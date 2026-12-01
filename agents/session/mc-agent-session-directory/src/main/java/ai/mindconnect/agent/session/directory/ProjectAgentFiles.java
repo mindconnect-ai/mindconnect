@@ -1,8 +1,6 @@
 package ai.mindconnect.agent.session.directory;
 
-import java.nio.file.InvalidPathException;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -47,17 +45,11 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
 
     @Override
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
-        if (!(session.metadata().get(Session.WORKING_DIRECTORY) instanceof String working)
-                || working.isBlank()) {
-            return List.of();
-        }
-        try {
-            return new DirectoryAgentResolver(Path.of(working).resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all().stream()
-                    .map(file -> narrowed(file, caller).withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
-                    .toList();
-        } catch (InvalidPathException e) {
-            return List.of();
-        }
+        return session.workingDirectory()
+                .map(working -> new DirectoryAgentResolver(working.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
+                        .stream().map(file -> narrowed(file, caller).withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
+                        .toList())
+                .orElse(List.of());
     }
 
     /**

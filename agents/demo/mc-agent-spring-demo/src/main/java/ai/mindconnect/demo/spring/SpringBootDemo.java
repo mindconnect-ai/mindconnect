@@ -3,7 +3,6 @@ package ai.mindconnect.demo.spring;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
@@ -40,12 +39,13 @@ public class SpringBootDemo {
     /** The agent's one tool. It only reads the clock, so it runs unasked: in a runner nobody would answer. */
     static class WorldClock {
 
-        @ToolMethod("The current local time in a time zone, as hours and minutes.")
+        @ToolMethod(name = "current_time", description = "The current local time in a time zone, as hours and minutes.")
         String currentTime(@ToolParameter("IANA time zone, such as Australia/Sydney") String zone) {
             return LocalTime.now(ZoneId.of(zone)).truncatedTo(ChronoUnit.MINUTES).toString();
         }
     }
 
+    /** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartReader}). */
     @Bean
     WorldClock worldClock() {
         return new WorldClock();
@@ -55,7 +55,7 @@ public class SpringBootDemo {
     CommandLineRunner askOnce(SessionRuntime runtime) {
         return args -> {
             AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
-                    .withTools(List.of("current_time"));
+                    .withTools("current_time");
             Session session = runtime.openSession(assistant);
             String question = "What time is it in Canberra?";
             System.out.println("> " + question);

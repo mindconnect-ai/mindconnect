@@ -51,7 +51,7 @@ public record SessionEvent(String kind, SessionId sessionId, Optional<TurnId> tu
      * that kind, not {@link EventType#ERROR}.
      */
     public boolean is(EventType<?> type) {
-        boolean cancelledAsError = EventType.ERROR.kind().equals(kind)
+        boolean cancelledAsError = EventType.FAILED.kind().equals(kind)
                 && TurnStatus.CANCELLED.name().equals(details.get("status"));
         return type.kind().equals(cancelledAsError ? EventType.CANCELLED.kind() : kind);
     }

@@ -54,11 +54,21 @@
       "defaultValue": 5
     },
     {
-      "name": "mindconnect.agent.task-queue.run-workers",
+      "name": "mindconnect.task-queue.run-workers",
       "type": "java.lang.Boolean",
       "description": "Whether this runtime runs turns and tool calls from its queue; false only reads and queues.",
       "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
       "defaultValue": true
+    },
+    {
+      "name": "mindconnect.agent.task-queue.run-workers",
+      "type": "java.lang.Boolean",
+      "description": "Replaced by mindconnect.task-queue.run-workers; still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.task-queue.run-workers"
+      }
     },
     {
       "name": "mindconnect.agent.trace.max-per-session",
@@ -109,10 +119,20 @@
       "defaultValue": ""
     },
     {
+      "name": "mindconnect.file-store.persistence",
+      "type": "java.lang.String",
+      "description": "Where the uploads go: file, postgres or a backend registered for the SPI; unset, postgres under Postgres persistence and file otherwise.",
+      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"
+    },
+    {
       "name": "mindconnect.file-store.backend",
       "type": "java.lang.String",
-      "description": "The kind of file store: filesystem, postgres or a backend registered for the SPI; unset, postgres under Postgres persistence and filesystem otherwise.",
-      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"
+      "description": "Replaced by mindconnect.file-store.persistence (filesystem is now file); still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.file-store.persistence"
+      }
     },
     {
       "name": "mindconnect.users.home",
@@ -212,11 +232,21 @@
       "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"
     },
     {
-      "name": "mindconnect.vector-store.backend",
+      "name": "mindconnect.vector-store.persistence",
       "type": "java.lang.String",
-      "description": "The vector store backend; blank chooses memory, or pgvector under Postgres persistence when the database has it.",
+      "description": "Where the vector stores keep their indexes: file or postgres (pgvector); blank follows persistence, or vector-store.url.",
       "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
       "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.vector-store.backend",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.vector-store.persistence (pgvector is now postgres, memory file); still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.vector-store.persistence"
+      }
     },
     {
       "name": "mindconnect.vector-store.url",
@@ -247,22 +277,32 @@
       "defaultValue": "embeddings"
     },
     {
-      "name": "mindconnect.task-queue.store",
+      "name": "mindconnect.task-queue.persistence",
       "type": "java.lang.String",
-      "description": "Where the turns' task queue keeps its tasks: memory, jdbc, or file (under the data directory, durable for one process at a time).",
+      "description": "Where the turns' task queue keeps its tasks: memory, file (under the data directory, durable for one process at a time) or postgres; memory unless set — it does not follow mindconnect.persistence.",
       "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
       "defaultValue": "memory"
     },
     {
+      "name": "mindconnect.task-queue.store",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.task-queue.persistence (jdbc is now postgres); still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.task-queue.persistence"
+      }
+    },
+    {
       "name": "mindconnect.task-queue.node-id",
       "type": "java.lang.String",
-      "description": "The name this process claims tasks under in a shared jdbc queue; unset, one made from the host.",
+      "description": "The name this process claims tasks under in a shared queue in Postgres; unset, one made from the host.",
       "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration"
     },
     {
       "name": "mindconnect.task-queue.lease",
       "type": "java.time.Duration",
-      "description": "How long a claimed task stays this process's without a heartbeat, in a jdbc queue.",
+      "description": "How long a claimed task stays this process's without a heartbeat, in a queue in Postgres.",
       "sourceType": "ai.mindconnect.agent.starter.session.engine.SessionAutoConfiguration",
       "defaultValue": "30s"
     },

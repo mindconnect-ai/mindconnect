@@ -92,21 +92,21 @@ class SessionFileServiceWorkingDirTest {
         Path own = home.sessionDirOf("alice", session.id().value()).orElseThrow();
         ManagedSession after = sessions.management().find(session.id()).orElseThrow();
         assertThat(pathOf(after, "report.md")).isEqualTo(own.resolve("uploads").resolve("report.md").toString());
-        assertThat(after.directories().working()).isEqualTo(project.toString());
+        assertThat(after.directories().working()).contains(project);
         assertThat(after.directories().additional()).as("the uploads' directory is reachable")
-                .containsExactly(own.toString());
+                .containsExactly(own);
 
         service.attach(id(session), files.save("second.md", "text/markdown",
                 new ByteArrayInputStream(new byte[0])));
         assertThat(sessions.management().find(session.id()).orElseThrow().directories().additional())
-                .as("added once").containsExactly(own.toString());
+                .as("added once").containsExactly(own);
     }
 
     @Test
     void aChatInItsOwnDirectory_orAboveIt_getsNothingAdded() throws Exception {
         ManagedSession inOwn = sessions.open("bob", null);
         inOwn = sessions.management().changeDirectories(inOwn.id(), new SessionDirectories(
-                home.sessionDirOf("bob", inOwn.id().value()).orElseThrow().toString(), List.of()));
+                home.sessionDirOf("bob", inOwn.id().value()), List.of()));
         ManagedSession inHome = sessions.open("bob", home.homeOf("bob").orElseThrow().toString());
 
         for (ManagedSession session : List.of(inOwn, inHome)) {

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
+import java.nio.file.Path;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -42,7 +43,7 @@ final class RunWorkflowTool implements Tool {
 
     RunWorkflowTool(ToolCallScope scope, CallerLimits limits, JsonMapperFactory json) {
         this.scope = scope;
-        this.workingDir = scope == null ? null : scope.workingDir();
+        this.workingDir = scope == null ? null : scope.workingDirectory().map(Path::toString).orElse(null);
         this.limits = limits;
         this.json = json;
         this.listed = ProjectWorkflows.list(workingDir, json);

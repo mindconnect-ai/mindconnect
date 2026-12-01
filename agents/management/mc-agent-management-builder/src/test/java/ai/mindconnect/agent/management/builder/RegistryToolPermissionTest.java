@@ -101,7 +101,7 @@ class RegistryToolPermissionTest {
         try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
             deployOnce(runtime.sessionRuntime());
 
-            assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name).doesNotContain("deploy");
+            assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
             assertThat(deployed).hasValue(0);
         }
     }
@@ -111,7 +111,7 @@ class RegistryToolPermissionTest {
         try (ManagementRuntime runtime = installation(PermissionRule.allow(PermissionRule.ANY), PermissionRule.deny("deploy"))) {
             deployOnce(runtime.sessionRuntime());
 
-            assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name).doesNotContain("deploy");
+            assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
             assertThat(deployed).hasValue(0);
         }
     }
@@ -220,7 +220,7 @@ class RegistryToolPermissionTest {
         try (ManagementRuntime runtime = installationOf(deploy).unruledTools(PermissionEffect.DENY).build()) {
             deployOnce(runtime.sessionRuntime());
 
-            assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name).doesNotContain("deploy");
+            assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
             assertThat(deployed).hasValue(0);
         }
     }

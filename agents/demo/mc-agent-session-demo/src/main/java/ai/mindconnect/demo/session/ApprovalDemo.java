@@ -40,7 +40,7 @@ public final class ApprovalDemo {
         Path workspace = Files.createTempDirectory("approval-demo");
         AgentDefinition assistant = AgentDefinition.of("assistant", "Works in a directory of its own.",
                 "You work in a directory of your own. Use the tools, then answer in one sentence.")
-                .withTools(List.of("file_write", "bash"));
+                .withTools("file_write", "bash");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -48,7 +48,7 @@ public final class ApprovalDemo {
                         .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .tools(BuiltInTools.in(workspace))
+                .builtInTools(BuiltInTools.in(workspace))
                 .permissionRule(PermissionRule.ask("bash"))
                 .build()) {
 

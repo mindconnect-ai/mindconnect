@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.builder;
 
+import java.util.ArrayList;
 import java.nio.file.Path;
 import java.util.function.Supplier;
 import ai.mindconnect.plugin.Setting;
@@ -42,8 +43,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  *                 .build())
  *         .tool(currentTime)
  *         .build()) {
- *     Session session = runtime.sessionService().open(SessionSpec.of(assistant));
- *     System.out.println(runtime.ask(session, "What time is it in Tokyo?"));
+ *     Session session = runtime.openSession(assistant);
+ *     System.out.println(runtime.ask(session.id(), "What time is it in Tokyo?"));
  * }
  * }</pre>
  *
@@ -142,7 +143,7 @@ public final class SessionRuntimeBuilder {
      * they read, such as {@code WebSearchToolFactory.API_KEY}, is a {@link #setting} like any
      * plugin's. Closed with the runtime. Needs {@code mc-agent-loop-tools}.
      */
-    public SessionRuntimeBuilder tools(BuiltInTools tools) {
+    public SessionRuntimeBuilder builtInTools(BuiltInTools tools) {
         part.addTools(tools);
         return this;
     }
@@ -243,6 +244,32 @@ public final class SessionRuntimeBuilder {
     /** Where "allow for good" is kept, in place of the memory of this process. */
     public SessionRuntimeBuilder approvalMemory(ApprovalMemory approvalMemory) {
         part.approvalMemory = approvalMemory;
+        return this;
+    }
+
+    /**
+     * Where the runtime keeps its files: the sessions and their messages on files under {@code directory},
+     * so that a session outlives the program and is continued by its id. The turns' task queue stays in
+     * memory — a turn underway or waiting for an answer when the program ends does not outlive it —
+     * unless a plugin provides another, such as {@code FileTaskQueuePlugin} of
+     * {@code mc-agent-session-taskqueue-file}, which keeps it on files under the same directory.
+     */
+    public SessionRuntimeBuilder dataDirectory(Path directory) {
+        part.dataDirectory = directory;
+        return this;
+    }
+
+    /**
+     * Where the runtime keeps its sessions in place of memory or the files under the {@link #dataDirectory
+     * data directory}: plugins that provide the stores, installed where the file stores would be, in the
+     * order added. Called without a plugin: everything in memory, whatever the data directory. The turns'
+     * task queue stays in memory unless a plugin provides another.
+     */
+    public SessionRuntimeBuilder store(Plugin... store) {
+        if (part.stores == null) {
+            part.stores = new ArrayList<>();
+        }
+        part.stores.addAll(List.of(store));
         return this;
     }
 

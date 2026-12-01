@@ -21,7 +21,7 @@ record SessionSummary(String id, String title, String status, String agent, Stri
         return new SessionSummary(session.id().value(), session.title().orElse(null),
                 session.status().name().toLowerCase(Locale.ROOT),
                 sessionManagement.agentOf(session.id()).map(AgentDefinition::name).orElse(null),
-                session.directories().working(),
+                session.directories().working().map(String::valueOf).orElse(null),
                 session.parentId().map(SessionId::value).orElse(null),
                 String.valueOf(session.createdAt()));
     }

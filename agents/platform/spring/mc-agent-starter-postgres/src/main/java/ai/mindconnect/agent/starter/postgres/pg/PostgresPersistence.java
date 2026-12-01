@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.starter.postgres.pg;
 
+import ai.mindconnect.agent.starter.session.engine.PostgresStores;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -48,16 +48,15 @@ public final class PostgresPersistence {
     private PostgresPersistence() {
     }
 
-    /** The stores, and the turns' task queue in the database where {@code mindconnect.task-queue.store=jdbc} says so. */
-    public static List<Plugin> plugins(Environment environment) {
-        List<Plugin> plugins = new ArrayList<>(List.of(new Database(), new PgLlmStorePlugin(), new PgSessionRepositoryPlugin(),
+    /**
+     * The stores, and beside them the turns' task queue in the database, which the session starter installs
+     * where {@code mindconnect.task-queue.persistence=postgres} says so.
+     */
+    public static PostgresStores stores(Environment environment) {
+        return new PostgresStores(List.of(new Database(), new PgLlmStorePlugin(), new PgSessionRepositoryPlugin(),
                 new PgAgentRepositoryPlugin(), new PgSkillRepositoryPlugin(), new PgLlmCallTraceRepositoryPlugin(),
                 new PgTodoListRepositoryPlugin(), new PgUserMemoryRepositoryPlugin(), new PgWorkflowRepositoryPlugin(),
-                new PgMigrationPlugin()));
-        if ("jdbc".equalsIgnoreCase(environment.getProperty("mindconnect.task-queue.store", "memory"))) {
-            plugins.add(new JdbcTaskQueue(environment));
-        }
-        return plugins;
+                new PgMigrationPlugin()), new JdbcTaskQueue(environment));
     }
 
     /**
@@ -127,7 +126,7 @@ public final class PostgresPersistence {
         public void install(PluginRegistry registry) {
             registry.provide(Sql.class, () -> Sql.of(registry.get(DataSource.class),
                     new Json(registry.get(ObjectMapper.class))));
-            if ("postgres".equals(InstallationSetting.fileStoreBackend(registry))) {
+            if ("postgres".equals(InstallationSetting.fileStorePersistence(registry))) {
                 registry.provide(FileStore.class, () -> new PgFileStoreFactory(registry.get(Sql.class),
                         registry.get(ScopeSupplier.class)).fileStore());
             }

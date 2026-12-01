@@ -4,10 +4,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
@@ -63,11 +62,11 @@ public final class SubAgentDemo {
                 """);
         AgentDefinition researcher = AgentDefinition.of("web-researcher", "Reads the web and reports what it says.",
                 "Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
-                .withTools(List.of("web_search", "web_read"));
+                .withTools("web_search", "web_read");
         AgentDefinition assistant = AgentDefinition.of("assistant", "Delegates what it cannot do itself.",
                 "You have no web access and no stock list yourself. Hand the web to the web-researcher and "
                         + "the stock to the stock-keeper, then answer in two sentences.")
-                .withSubAgents(List.of("web-researcher", "stock-keeper"));
+                .withSubAgents("web-researcher", "stock-keeper");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -78,9 +77,9 @@ public final class SubAgentDemo {
                 // One in code, one from a file: to the assistant they are the same.
                 .agent(researcher)
                 .agentDirectory(agents)
-                .tools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
+                .builtInTools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
                 .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
-                .toolResolver(MethodToolResolver.of(new Warehouse()))
+                .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
 
             Session session = runtime.openSession(assistant);
@@ -88,14 +87,14 @@ public final class SubAgentDemo {
                     + "Look the second up on the web.";
             System.out.println("> " + question);
             // The sub-agents' sessions lie under the assistant's: one subscription hears all of them.
-            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromAssistant = event.sessionId().equals(session.id());
                 switch (event.event()) {
                     case TurnStreamEvent.TextDelta delta when fromAssistant -> System.out.print(delta.text());
                     case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
                             System.out.println("  calls " + call.toolName() + " " + call.arguments());
                     case TurnStreamEvent.ToolCallStarted call -> System.out.println("    [session "
-                            + runtime.session(event.sessionId()).metadata().get(Session.SUB_AGENT_SESSION_NAME)
+                            + runtime.session(event.sessionId()).subAgentSessionName().orElseThrow()
                             + "] calls " + call.toolName() + " " + call.arguments());
                     case SessionStreamEvent.SubAgentDone done ->
                             System.out.println("    [" + done.agentName() + "] answers: " + done.text());

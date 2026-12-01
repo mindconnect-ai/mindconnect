@@ -116,7 +116,7 @@ public final class DirectoryPickerComponent {
         var list = UiList.of(ID + "-extra", "Additional directories").icon("folder-plus")
                 .action(UiAction.secondary("add", "Add " + label(listing.current(), sessionId)).icon("add")
                         .onClick(trigger(on(ChatUiController.class).addDir(sessionId, null, null), ID)));
-        for (String dir : session.directories().additional()) {
+        for (String dir : session.directories().additional().stream().map(String::valueOf).toList()) {
             list.item(UiList.Item.of(ID + "-x-" + itemId(dir), dir).icon("folder")
                     .action(UiAction.danger("remove", "Remove").icon("remove")
                             .onClick(trigger(on(ChatUiController.class).removeDir(sessionId, dir, null)))));

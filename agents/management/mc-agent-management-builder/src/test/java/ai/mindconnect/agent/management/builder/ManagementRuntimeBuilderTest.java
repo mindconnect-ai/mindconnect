@@ -96,7 +96,7 @@ class ManagementRuntimeBuilderTest {
                 .findFirst().orElseThrow().prompt();
         assertThat(asked.instructions()).contains("Answer in haiku.", "commit-message");
         assertThat(asked.modelSettings().temperature()).isEqualTo(0.3);
-        assertThat(asked.tool()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
+        assertThat(asked.tools()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
                 .extracting(ToolDefinition::description).asString().contains("verifier", "helper");
         assertThat(home.resolve("data")).isDirectory();
     }

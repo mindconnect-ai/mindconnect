@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
  * depth, build output aside. A directory without a module fails the check, so that a vacuous pass
  * never looks green.
  */
-public record PomGroupDependencyRule(Path root, Set<String> dependent, Set<String> allowed, String groupPrefix) {
+public record PomGroupDependencyRule(Path root, Set<String> dependents, Set<String> allowed, String groupPrefix) {
 
     private static final Pattern DEPENDENCY = Pattern.compile("(?s)<dependency>(.*?)</dependency>");
     private static final Pattern GROUP_ID = Pattern.compile("<groupId>\\s*([^<\\s]+)\\s*</groupId>");
@@ -34,7 +34,7 @@ public record PomGroupDependencyRule(Path root, Set<String> dependent, Set<Strin
     private static final Pattern PARENT = Pattern.compile("(?s)<parent>.*?</parent>");
 
     public PomGroupDependencyRule {
-        dependent = Set.copyOf(dependent);
+        dependents = Set.copyOf(dependents);
         allowed = Set.copyOf(allowed);
     }
 
@@ -68,7 +68,7 @@ public record PomGroupDependencyRule(Path root, Set<String> dependent, Set<Strin
     private List<Offence> offence() {
         List<Path> allowedDirectory = allowed.stream().map(root::resolve).toList();
         List<Offence> offence = new ArrayList<>();
-        for (String each : dependent.stream().sorted().toList()) {
+        for (String each : dependents.stream().sorted().toList()) {
             List<Path> pom = ModuleFileScanner.find(root.resolve(each), dir -> dir.getFileName().toString().equals("src"),
                     file -> file.getFileName().toString().equals("pom.xml"));
             if (pom.isEmpty()) {

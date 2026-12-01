@@ -69,7 +69,7 @@ class PermissionRuleOfEverySourceTest {
         }
 
         List<String> offered() {
-            return prompts.getFirst().tool().stream().map(ToolDefinition::name).toList();
+            return prompts.getFirst().tools().stream().map(ToolDefinition::name).toList();
         }
     }
 

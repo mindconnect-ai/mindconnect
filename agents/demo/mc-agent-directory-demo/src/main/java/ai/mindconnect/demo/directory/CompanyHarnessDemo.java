@@ -3,13 +3,14 @@ package ai.mindconnect.demo.directory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
-import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -19,7 +20,6 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.schema.Schema;
 
 /**
  * The {@code main} of a department that ships its own coding harness: {@code DirectorySessionRuntimeBuilder}
@@ -39,16 +39,24 @@ public final class CompanyHarnessDemo {
     private CompanyHarnessDemo() {
     }
 
-    public static void main(String[] args) throws IOException {
-        // The company's ticket tracker, as far as this demo needs one.
-        Map<String, String> tickets = Map.of(
+    /** The company's ticket tracker, as far as this demo needs one. */
+    static final class TicketTracker {
+
+        private final Map<String, String> tickets = Map.of(
                 "SUP-42", "Open. Login fails after the password reset; fixed in release 3.2, shipping Friday.",
                 "SUP-43", "Closed. Invoice PDF was empty; fixed in release 3.1.");
 
+        @ToolMethod(name = "look_up_ticket", description = "Looks a ticket of the company's tracker up by its key.")
+        String lookUpTicket(@ToolParameter("The ticket key, such as SUP-42") String key) {
+            return tickets.getOrDefault(key, "No such ticket.");
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
         AgentDefinition companyCoder = AgentDefinition.of("company-coder", "The company's coding agent.", """
                         You are the coding agent of ACME. House rules: look up every ticket a request names before
                         you answer, never guess its state, and load a skill before doing what it is for.""")
-                .withTools(List.of("look_up_ticket", "bash", "file_read", "file_list", "grep"));
+                .withTools("look_up_ticket", "bash", "file_read", "file_list", "grep");
 
         Path workingDirectory = Files.createTempDirectory("project");
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
@@ -60,10 +68,7 @@ public final class CompanyHarnessDemo {
                 .home(Files.createTempDirectory("home"))
                 .agent(companyCoder)
                 // Beside the built-in tools.
-                .tool(Tool.of("look_up_ticket", "Looks a ticket of the company's tracker up by its key.",
-                        Schema.object().prop("key", Schema.string().description("The ticket key, such as SUP-42"))
-                                .require("key"),
-                        arguments -> tickets.getOrDefault(String.valueOf(arguments.get("key")), "No such ticket.")))
+                .tool(MethodTool.of(new TicketTracker()::lookUpTicket))
                 .skill(SkillDefinition.of("customer-reply", "How we answer a customer about a ticket.", """
                         Two sentences: the state of the ticket in plain words, then when the customer can expect
                         the fix. Name the ticket key. No internal details."""))
@@ -75,7 +80,7 @@ public final class CompanyHarnessDemo {
                     return BeforeOutcome.proceed(invocation);
                 }))
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(companyCoder).inDirectory(workingDirectory));
+            Session session = runtime.openSession(SessionSpec.of(companyCoder).inDirectory(workingDirectory));
             String question = "A customer asks about SUP-42. What do I tell them?";
             System.out.println("> " + question);
             System.out.println(runtime.ask(session.id(), question));

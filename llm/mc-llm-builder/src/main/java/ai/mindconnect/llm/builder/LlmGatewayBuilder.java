@@ -71,7 +71,7 @@ public final class LlmGatewayBuilder {
 
     private final Map<LlmModelProviderId, LlmChatModel> chatModelByProvider = new LinkedHashMap<>();
     private final List<LlmModelBundle> modelBundle = new ArrayList<>();
-    private final List<LlmConfig> config = new ArrayList<>();
+    private final List<LlmConfig> configs = new ArrayList<>();
     private LlmEmbeddingModel embedding;
     private LlmTranscriptionModel transcription;
     private LlmConfigRepository configRepository;
@@ -85,7 +85,7 @@ public final class LlmGatewayBuilder {
      * {@code LlmConfig.builder()} of any provider, an alias. Not together with another store of configs.
      */
     public LlmGatewayBuilder config(LlmConfig... config) {
-        this.config.addAll(List.of(config));
+        this.configs.addAll(List.of(config));
         return this;
     }
 
@@ -182,7 +182,7 @@ public final class LlmGatewayBuilder {
 
     /** @throws IllegalStateException when configs in memory were given together with another store of configs */
     public LlmGatewayBundle build() {
-        if (!config.isEmpty() && (configRepository != null || store != null)) {
+        if (!configs.isEmpty() && (configRepository != null || store != null)) {
             throw new IllegalStateException("config(...) keeps configs in memory; with another store of configs, "
                     + "save them through configService() instead");
         }
@@ -203,7 +203,7 @@ public final class LlmGatewayBuilder {
 
     private LlmConfigRepository memory() {
         InMemoryLlmConfigRepository memory = new InMemoryLlmConfigRepository(scope);
-        config.forEach(memory::save);
+        configs.forEach(memory::save);
         return memory;
     }
 }

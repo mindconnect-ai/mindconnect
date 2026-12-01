@@ -299,11 +299,11 @@ public class FileEditTool implements Tool {
          * eight — and every replacement line is mapped the same way; an
          * unseen depth continues the pattern from the nearest seen one.
          */
-        private static List<String> reindented(String newString, List<String> fileSpan, List<String> oldSpan) {
+        private static List<String> reindented(String newString, List<String> fileLines, List<String> oldLines) {
             java.util.TreeMap<Integer, String> map = new java.util.TreeMap<>();
-            for (int k = 0; k < oldSpan.size(); k++) {
-                if (oldSpan.get(k).isBlank()) continue;
-                map.putIfAbsent(leading(oldSpan.get(k)).length(), leading(fileSpan.get(k)));
+            for (int k = 0; k < oldLines.size(); k++) {
+                if (oldLines.get(k).isBlank()) continue;
+                map.putIfAbsent(leading(oldLines.get(k)).length(), leading(fileLines.get(k)));
             }
             List<String> lines = lines(newString);
             while (!lines.isEmpty() && lines.get(lines.size() - 1).isBlank()) lines = lines.subList(0, lines.size() - 1);

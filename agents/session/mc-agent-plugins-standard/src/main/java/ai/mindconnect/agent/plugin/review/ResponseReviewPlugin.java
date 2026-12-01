@@ -185,7 +185,7 @@ public final class ResponseReviewPlugin implements Plugin {
         return registry.run(SessionHook.MODEL_CALL, new ModelCall(context, prompt, NAME, event -> { }),
                         call -> registry.get(ModelGateway.class).ask(context.turnId().value(),
                                 context.session().id().value(), call.prompt(), call.listener()::accept))
-                .message().stream().map(TurnMessage::text).collect(Collectors.joining("\n"));
+                .messages().stream().map(TurnMessage::text).collect(Collectors.joining("\n"));
     }
 
     /**

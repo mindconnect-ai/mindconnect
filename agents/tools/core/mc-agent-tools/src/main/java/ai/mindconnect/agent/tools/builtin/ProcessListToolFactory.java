@@ -26,6 +26,6 @@ public class ProcessListToolFactory implements ToolFactory {
         if (runner.isPresent()) {
             return new RemoteProcessListTool(runner.get());
         }
-        return new ProcessListTool(caller.map(ToolCallScope::sessionId).orElse(null));
+        return new ProcessListTool(caller.flatMap(ToolCallScope::sessionId).orElse(null));
     }
 }

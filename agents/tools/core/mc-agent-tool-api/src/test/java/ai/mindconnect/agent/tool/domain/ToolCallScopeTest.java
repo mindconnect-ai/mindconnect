@@ -5,7 +5,9 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,20 +19,20 @@ class ToolCallScopeTest {
         UserId user = UserId.of("u");
         SessionId session = SessionId.random();
         AgentId agent = AgentId.random();
-        ToolCallScope base = ToolCallScope.ofSession(user, session, "/work", List.of("/lib"));
+        ToolCallScope base = ToolCallScope.ofSession(user, session, Optional.of(Path.of("/work")), List.of(Path.of("/lib")));
 
-        assertThat(base.agentId()).isNull();
+        assertThat(base.agentId()).isEmpty();
         ToolCallScope scoped = base.forAgent(agent);
-        assertThat(scoped).isEqualTo(new ToolCallScope(user, session, agent, "/work", List.of("/lib")));
-        assertThat(scoped.hasWorkingDir()).isTrue();
+        assertThat(scoped).isEqualTo(new ToolCallScope(Optional.of(user), Optional.of(session), Optional.of(agent),
+                Optional.of(session), Optional.of(Path.of("/work")), List.of(Path.of("/lib"))));
+        assertThat(scoped.workingDirectory()).contains(Path.of("/work"));
     }
 
     @Test
-    void theThreeArgumentScopeHasNoWorkingDirectory() {
-        ToolCallScope scope = new ToolCallScope(UserId.of("u"), SessionId.random(), AgentId.random());
-        assertThat(scope.workingDir()).isNull();
-        assertThat(scope.hasWorkingDir()).isFalse();
-        assertThat(scope.additionalDirs()).isEmpty();
-        assertThat(ToolCallScope.ofSession(UserId.of("u"), SessionId.random(), " ").hasWorkingDir()).isFalse();
+    void aSessionScopeWithoutDirectoriesHasNoWorkingDirectory() {
+        ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.random()).forAgent(AgentId.random());
+        assertThat(scope.workingDirectory()).isEmpty();
+        assertThat(scope.additionalDirectories()).isEmpty();
+        assertThat(scope.rootSessionId()).isEqualTo(scope.sessionId());
     }
 }

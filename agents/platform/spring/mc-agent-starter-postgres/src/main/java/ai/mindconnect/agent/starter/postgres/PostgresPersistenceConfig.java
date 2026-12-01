@@ -17,7 +17,7 @@ import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import java.util.List;
 import org.springframework.core.env.Environment;
 import org.springframework.context.annotation.Import;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.user.port.out.ApiTokenRepository;
@@ -91,7 +91,7 @@ public class PostgresPersistenceConfig {
     /** The runtime's stores in the database, in place of the files; the session starter installs them. */
     @Bean
     PostgresStores postgresStores(Environment environment) {
-        return new PostgresStores(PostgresPersistence.plugins(environment));
+        return PostgresPersistence.stores(environment);
     }
 
     // ── users ───────────────────────────────────────────────────────────────
@@ -173,7 +173,7 @@ public class PostgresPersistenceConfig {
                     RegistryExport.of("preferenceRepository", PreferenceRepository.class),
                     RegistryExport.of("userService", UserService.class),
                     // The zone each user lives in, for the profile page as for the runtime's prompt and tools.
-                    RegistryExport.of("timeZones", TimeZones.class),
+                    RegistryExport.of("timeZones", UserTimeZone.class),
                     RegistryExport.of("connectionRepository", ConnectionRepository.class),
                     RegistryExport.of("oAuthProviderRepository", OAuthProviderRepository.class),
                     // What each user's screens remember; a service without a port.

@@ -39,10 +39,10 @@ public final class LoopAdapterFactory {
      * ({@code mc-llm-model-standard}); an agent that names none runs on {@code defaultConfig}.
      * Closing the model closes the runtime.
      */
-    public static LlmModel llmModel(List<LlmConfig> config, String defaultConfig) {
+    public static LlmModel llmModel(List<LlmConfig> configs, String defaultConfig) {
         requireLlmModel();
-        return new LlmModel(new LlmGatewayBuilder().standardModelBundle().config(config.toArray(LlmConfig[]::new))
-                .build(), config, defaultConfig);
+        return new LlmModel(new LlmGatewayBuilder().standardModelBundle().config(configs.toArray(LlmConfig[]::new))
+                .build(), configs, defaultConfig);
     }
 
     /**
@@ -67,8 +67,8 @@ public final class LoopAdapterFactory {
     }
 
     /** The tools of the MCP servers, each connected when first asked; closing the resolver ends the connections. */
-    public static ToolResolver mcpTool(List<McpServer> server) {
+    public static ToolResolver mcpTool(List<McpServer> servers) {
         MCP.require("mcpServer(McpServer...)");
-        return McpToolResolver.of(server);
+        return McpToolResolver.of(servers);
     }
 }

@@ -21,7 +21,7 @@ import java.util.regex.Pattern;
  * @param description  when to reach for it, in one line; this is what the
  *                     model decides on, so it says WHEN, not what
  * @param instructions the body, handed over whole on load
- * @param tool         the tools the instructions expect, if any — named,
+ * @param tools        the tools the instructions expect, if any — named,
  *                     never granted: a skill cannot widen what its agent may do
  * @param directory    the skill's own directory when it was read off disk, so
  *                     the model can open the files beside its {@code SKILL.md};
@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
  *                     {@code the user's home}), so whoever watches can tell without reading
  *                     paths; {@code null} where its source says nothing
  */
-public record SkillDefinition(String name, String description, String instructions, List<String> tool,
+public record SkillDefinition(String name, String description, String instructions, List<String> tools,
                               String directory, String origin) {
 
     /** What a name may look like: the model types it, so it stays plain. */
@@ -42,7 +42,7 @@ public record SkillDefinition(String name, String description, String instructio
     public SkillDefinition {
         description = description == null ? "" : description.strip();
         instructions = instructions == null ? "" : instructions.strip();
-        tool = tool == null ? List.of() : List.copyOf(tool);
+        tools = tools == null ? List.of() : List.copyOf(tools);
     }
 
     /** A skill written in code, with nothing on disk beside it. */
@@ -66,14 +66,14 @@ public record SkillDefinition(String name, String description, String instructio
         if (instructions.isEmpty() || name == null) return Optional.empty();
         String normalised = name.strip().toLowerCase(Locale.ROOT);
         if (!NAME.matcher(normalised).matches()) return Optional.empty();
-        List<String> tool = parsed.list("tools") != null ? parsed.list("tools") : parsed.list("allowed-tools");
+        List<String> tools = parsed.list("tools") != null ? parsed.list("tools") : parsed.list("allowed-tools");
         return Optional.of(new SkillDefinition(normalised, parsed.get("description", ""), instructions,
-                tool == null ? List.of() : tool, directory, null));
+                tools == null ? List.of() : tools, directory, null));
     }
 
     /** The same skill, found at {@code origin}. */
     public SkillDefinition withOrigin(String origin) {
-        return new SkillDefinition(name, description, instructions, tool, directory, origin);
+        return new SkillDefinition(name, description, instructions, tools, directory, origin);
     }
 
     /** The line the instructions carry for this skill. */
@@ -91,8 +91,8 @@ public record SkillDefinition(String name, String description, String instructio
         StringBuilder text = new StringBuilder(instructions.length() <= MAX_INSTRUCTION_CHARS ? instructions
                 : instructions.substring(0, MAX_INSTRUCTION_CHARS) + "\n\n[…] These instructions are longer than "
                         + MAX_INSTRUCTION_CHARS + " characters and were cut here.");
-        if (!tool.isEmpty()) {
-            text.append("\n\nThis skill works with these tools: ").append(String.join(", ", tool)).append('.');
+        if (!tools.isEmpty()) {
+            text.append("\n\nThis skill works with these tools: ").append(String.join(", ", tools)).append('.');
         }
         if (directory != null) {
             text.append("\n\nThe files this skill refers to are in ").append(directory).append('.');

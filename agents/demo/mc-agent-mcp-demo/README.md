@@ -31,7 +31,7 @@ Every MCP tool asks before it runs unless a rule allows it; the program allows t
   calls fs_read_text_file
   calls fs_write_file
 Done.
-[COMPLETED after 3 round(s)]
+[COMPLETED]
 done.txt: water the plants
 ```
 

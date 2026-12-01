@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeSet;
 
-import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
@@ -42,18 +42,19 @@ public final class ApprovalAgentLoopDemo {
 
         private final TreeSet<String> files = new TreeSet<>(List.of("notes.md", "a.tmp", "b.tmp"));
 
-        @ToolMethod("The names of the files in the folder.")
+        @ToolMethod(name = "list_files", description = "The names of the files in the folder.")
         String listFiles() {
             return String.join(", ", files);
         }
 
-        @ToolMethod("Deletes one file of the folder.")
+        @ToolMethod(name = "delete_file", description = "Deletes one file of the folder.")
         String deleteFile(@ToolParameter("the file's name") String name) {
             return files.remove(name) ? "deleted " + name : "no such file: " + name;
         }
     }
 
     public static void main(String[] args) throws IOException {
+        Folder folder = new Folder();
         try (AgentLoop loop = new AgentLoopBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
@@ -62,8 +63,9 @@ public final class ApprovalAgentLoopDemo {
                         .build())
                 .turnAgent(AgentDefinition.of("cleaner", "Cleans up a folder.", "You keep a folder tidy. Use the tools. "
                                 + "Report only what the tool results say: a deletion that was refused deleted nothing.")
-                        .withTools(List.of("list_files", "delete_file")))
-                .toolResolver(MethodToolResolver.of(new Folder()))
+                        .withTools("list_files", "delete_file"))
+                .tool(MethodTool.of(folder::listFiles))
+                .tool(MethodTool.of(folder::deleteFile))
                 .permissionRule(PermissionRule.ask("delete_file"))
                 .build()) {
 
@@ -83,7 +85,7 @@ public final class ApprovalAgentLoopDemo {
                 }
                 outcome = loop.resume(turn, answers);
             }
-            System.out.printf("%n[%s]%n", outcome);
+            System.out.printf("%n[%s]%n", outcome.status());
         }
     }
 

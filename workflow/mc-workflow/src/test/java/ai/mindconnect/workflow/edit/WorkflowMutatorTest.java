@@ -36,7 +36,7 @@ class WorkflowMutatorTest {
 
         assertThat(loc).isNotNull();
         assertThat(loc.step()).isSameAs(b);
-        assertThat(loc.container()).isSameAs(wf.getSteps());
+        assertThat(loc.siblings()).isSameAs(wf.getSteps());
         assertThat(loc.index()).isEqualTo(1);
     }
 
@@ -60,7 +60,7 @@ class WorkflowMutatorTest {
 
         assertThat(loc).isNotNull();
         assertThat(loc.step()).isSameAs(nested);
-        assertThat(loc.container()).isSameAs(thenBlock.getSteps());
+        assertThat(loc.siblings()).isSameAs(thenBlock.getSteps());
     }
 
     @Test

@@ -206,8 +206,8 @@ class CodeExecutionServiceTest {
                 "dataBaseDir", dir.resolve("data").toString())));
         service = null;
 
-        Tool tool = factory.create(ToolBinding.of("code_execute"), Optional.of(new ToolCallScope(
-                UserId.of("u"), SessionId.random(), null, null, work.toString(), List.of(docs.toString()))));
+        Tool tool = factory.create(ToolBinding.of("code_execute"), Optional.of(ToolCallScope.ofSession(
+                UserId.of("u"), SessionId.random(), Optional.of(work), List.of(docs))));
         answer(tool, Map.of("language", "python", "code", "print(1)"));
 
         assertThat(tool.definition().description()).contains(work.toString()).contains(docs.toString());
@@ -296,14 +296,14 @@ class CodeExecutionServiceTest {
 
         var binding = ToolBinding.of("code_execute").withOverrides(Map.of("network", "bridge"));
         Tool bridged = factory.create(binding,
-                Optional.of(new ToolCallScope(UserId.of("u"), SessionId.random(), null)));
+                Optional.of(ToolCallScope.ofSession(UserId.of("u"), SessionId.random())));
         assertThat(bridged.definition().description()).contains("Network is on");
         answer(bridged, Map.of("language", "python", "code", "print(1)"));
         assertThat(calls()).anySatisfy(c -> assertThat(c).startsWith("run ").contains("--network bridge"));
 
         var invalid = ToolBinding.of("code_execute").withOverrides(Map.of("network", "host"));
         Tool fallback = factory.create(invalid,
-                Optional.of(new ToolCallScope(UserId.of("u"), SessionId.random(), null)));
+                Optional.of(ToolCallScope.ofSession(UserId.of("u"), SessionId.random())));
         assertThat(fallback.definition().description()).contains("There is no network");
     }
 
@@ -341,7 +341,7 @@ class CodeExecutionServiceTest {
         assertThat(withRuntime.isAvailable()).isTrue();
 
         SessionId sessionId = SessionId.random();
-        Tool tool = withRuntime.create(null, Optional.of(new ToolCallScope(UserId.of("user"), sessionId, null)));
+        Tool tool = withRuntime.create(null, Optional.of(ToolCallScope.ofSession(UserId.of("user"), sessionId)));
         assertThat(answer(tool, Map.of("language", "node", "code", "console.log(1)")))
                 .contains("ran[console.log(1)]");
         // The scratch dir is keyed by the session id's bare value, as before the ids were typed.

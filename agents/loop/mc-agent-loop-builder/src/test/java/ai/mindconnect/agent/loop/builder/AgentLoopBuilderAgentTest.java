@@ -69,14 +69,14 @@ class AgentLoopBuilderAgentTest {
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         LlmPrompt leading = asked.get(0);
         assertThat(leading.modelSettings().model()).isEqualTo("big");
-        assertThat(leading.tool()).extracting(ToolDefinition::name)
+        assertThat(leading.tools()).extracting(ToolDefinition::name)
                 .containsExactly("search", "skill", "run_agent", "run_agents", "list_agents");
         assertThat(leading.instructions()).contains("citations").doesNotContain("poetry");
-        assertThat(leading.tool().stream().filter(tool -> tool.name().equals("run_agent")).findFirst().orElseThrow()
+        assertThat(leading.tools().stream().filter(tool -> tool.name().equals("run_agent")).findFirst().orElseThrow()
                 .description()).endsWith("Available to you: researcher.");
         LlmPrompt researching = asked.get(1);
         assertThat(researching.modelSettings().model()).as("the sub-agent's own model").isEqualTo("small");
-        assertThat(researching.tool()).as("its tool, and the skills: it picks none, so every one is in reach")
+        assertThat(researching.tools()).as("its tool, and the skills: it picks none, so every one is in reach")
                 .extracting(ToolDefinition::name).containsExactly("bash", "skill");
         assertThat(outcome.text()).isEqualTo("answer to: answer to: Find it.");
     }

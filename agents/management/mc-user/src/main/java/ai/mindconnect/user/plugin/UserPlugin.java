@@ -9,7 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.common.env.EnvVarSource;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.plugin.Plugin;
@@ -83,7 +83,7 @@ public final class UserPlugin implements Plugin {
         registry.provide(PreferenceRepository.class, () -> stores.get().preferences());
         registry.provide(UserService.class, () -> new DefaultUserService(registry.get(UserRepository.class)));
         UserServices.provide(registry);
-        registry.provide(TimeZones.class, () -> {
+        registry.provide(UserTimeZone.class, () -> {
             ZoneId zone = zone(registry);
             return zone == null
                     ? new UserTimeZones(registry.get(UserService.class))
@@ -102,7 +102,7 @@ public final class UserPlugin implements Plugin {
     private static ZoneId zone(PluginRegistry registry) {
         String installationZone = registry.setting(TIME_ZONE);
         return installationZone.isBlank() ? null
-                : TimeZones.parse(installationZone).orElseThrow(() -> new IllegalStateException(
+                : UserTimeZone.parse(installationZone).orElseThrow(() -> new IllegalStateException(
                         "mindconnect.time-zone is not a time zone: \"" + installationZone
                                 + "\". Use an id such as Europe/Zurich."));
     }

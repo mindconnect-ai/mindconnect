@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import java.util.List;
 import java.util.Optional;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -25,7 +26,8 @@ class BaseDirsTest {
     private static final ToolBinding PINNED = ToolBinding.of("file_read").withOverrides(Map.of("baseDir", "/pinned"));
 
     private static ToolCallScope scope(String workingDir) {
-        return ToolCallScope.ofSession(UserId.of("u"), SessionId.random(), workingDir).forAgent(AGENT);
+        return ToolCallScope.ofSession(UserId.of("u"), SessionId.random(), Optional.ofNullable(workingDir).filter(directory -> !directory.isBlank()).map(java.nio.file.Path::of),
+                java.util.List.of()).forAgent(AGENT);
     }
 
     @Test
@@ -39,7 +41,8 @@ class BaseDirsTest {
     @Test
     void theRootsCarryTheAdditionalDirectories() {
         ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.random(),
-                "/home/me/src/app", java.util.List.of("/home/me/lib")).forAgent(AGENT);
+                Optional.of(java.nio.file.Path.of("/home/me/src/app")), java.util.List.of(java.nio.file.Path.of("/home/me/lib")))
+                .forAgent(AGENT);
 
         var roots = BaseDirs.roots(Optional.of(scope), PINNED, "/default");
         assertThat(roots.base()).isEqualTo(java.nio.file.Path.of("/home/me/src/app"));

@@ -262,7 +262,7 @@ public final class AgentRuntimeBackend {
             }
             if (event.turnId().filter(turnId::equals).isPresent()) {
                 assembler.accept(event);
-                if (event.is(EventType.DONE) || event.is(EventType.ERROR) || event.is(EventType.CANCELLED)) {
+                if (event.is(EventType.DONE) || event.is(EventType.FAILED) || event.is(EventType.CANCELLED)) {
                     settled.complete(null);
                 }
                 return;

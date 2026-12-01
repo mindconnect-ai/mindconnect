@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.builder;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import ai.mindconnect.plugin.Setting;
 import java.util.function.Function;
@@ -24,7 +25,6 @@ import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.session.port.out.InputGuard;
@@ -53,6 +53,10 @@ final class SessionPart {
     final List<OutputGuard> outputGuards = new ArrayList<>();
     final List<PermissionRule> permissionRules = new ArrayList<>();
     final List<Plugin> plugins = new ArrayList<>();
+    /** The plugins that keep the sessions in place of memory or the files; {@code null} until {@code store} is called. */
+    List<Plugin> stores;
+    /** Where the sessions are kept on files where no store says otherwise; {@code null} keeps them in memory. */
+    Path dataDirectory;
     final Set<Class<? extends Plugin>> left = new HashSet<>();
     /** What was made here or handed over and may be closed: the runtime closes it with itself. */
     final List<AutoCloseable> owned = new ArrayList<>();
@@ -76,7 +80,7 @@ final class SessionPart {
             ToolRegistryResolver resolver = tools.resolver(registry::setting);
             own(resolver);
             return (agent, session) -> resolver.forCaller(ToolCallScope.ofSession(session.userId(), session.id(),
-                    session.metadata().get(Session.WORKING_DIRECTORY) instanceof String directory ? directory : null));
+                    session.workingDirectory(), List.of()));
         });
     }
 

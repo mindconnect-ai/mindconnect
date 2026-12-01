@@ -6,7 +6,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import java.util.Optional;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.mail.MailAccounts;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class MailToolsZoneTest {
         MailToolProvider provider = new MailToolProvider();
         provider.bind(MapToolEnvironment.builder()
                 .service(MailAccounts.class, mail.accounts())
-                .service(TimeZones.class, user -> zones.get(user))
+                .service(UserTimeZone.class, user -> zones.get(user))
                 .build());
         return provider;
     }

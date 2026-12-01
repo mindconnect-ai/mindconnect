@@ -106,11 +106,18 @@ class TurnEventViewMapperTest {
     }
 
     @Test
+    void a_turn_that_breaks_off_ends_with_a_view_of_how_so_a_client_of_the_session_learns_it_is_over() {
+        assertThat(view(own(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "broken")))))
+                .contains(new TurnEventView.Failed("broken"));
+        assertThat(view(own(new SessionStreamEvent.Cancelled("cancelled")))).contains(new TurnEventView.Cancelled());
+    }
+
+    @Test
     void what_a_client_does_not_show_has_no_view() {
         assertThat(view(own(new SessionStreamEvent.Waiting()))).isEmpty();
         assertThat(view(own(new SessionStreamEvent.Resumed()))).isEmpty();
-        assertThat(view(own(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "broken"))))).isEmpty();
-        assertThat(view(own(new SessionStreamEvent.Cancelled("cancelled")))).isEmpty();
+        assertThat(view(sub(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "broken"))))).isEmpty();
+        assertThat(view(sub(new SessionStreamEvent.Cancelled("cancelled")))).isEmpty();
         assertThat(view(own(new TurnInterruptionEvent.InputRequested("q1", "question", "ask_user", Map.of()))))
                 .isEmpty();
         assertThat(view(new SessionEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of()))).isEmpty();

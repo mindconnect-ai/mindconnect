@@ -94,8 +94,9 @@ public class AgentClient {
         ManagedSession current = sessions().find(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId.value()));
         return sessions().changeDirectories(sessionId, new SessionDirectories(
-                workingDir == null || workingDir.isBlank() ? null : workingDir,
-                additionalDirs == null ? current.directories().additional() : additionalDirs));
+                workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
+                additionalDirs == null ? current.directories().additional()
+                        : additionalDirs.stream().map(Path::of).toList()));
     }
 
     /**
@@ -106,8 +107,7 @@ public class AgentClient {
      * @throws IllegalArgumentException if there is no such directory
      */
     public String directory(ManagedSession session, String input) {
-        String working = session.directories().working();
-        return WorkingDirPolicy.unrestricted().validateRelativeTo(input, working == null ? null : Path.of(working));
+        return WorkingDirPolicy.unrestricted().validateRelativeTo(input, session.directories().working().orElse(null));
     }
 
     public List<ManagedSession> listSessions(AgentId agentId, UserId userId) {
@@ -170,7 +170,7 @@ public class AgentClient {
                 });
                 event.as(EventType.CANCELLED).ifPresent(cancelled ->
                         stopped.completeExceptionally(new CancellationException("The turn was cancelled")));
-                event.as(EventType.ERROR).ifPresent(failed ->
+                event.as(EventType.FAILED).ifPresent(failed ->
                         stopped.completeExceptionally(new RuntimeException(failed.message())));
             }
         });

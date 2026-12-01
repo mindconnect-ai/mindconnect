@@ -33,9 +33,9 @@ class ScriptedModelTest {
         LlmAnswer first = ask(model, "You help.", "How is SUP-42?");
         LlmAnswer second = ask(model, "You help.", "And now?");
 
-        assertThat(first.message().getFirst().toolCalls())
+        assertThat(first.messages().getFirst().toolCalls())
                 .containsExactly(new ToolCall("call-1", "look_up_ticket", Map.of("key", "SUP-42")));
-        assertThat(second.message()).extracting(TurnMessage::text).containsExactly("SUP-42 is open.");
+        assertThat(second.messages()).extracting(TurnMessage::text).containsExactly("SUP-42 is open.");
         assertThat(model.requests()).extracting(ScriptedModel.Request::userTexts)
                 .containsExactly(List.of("How is SUP-42?"), List.of("And now?"));
     }
@@ -49,10 +49,10 @@ class ScriptedModelTest {
                 List.of(), List.of(TurnMessage.user("Hi"))), event -> { });
 
         assertThat(first.usage()).isEqualTo(Usage.of(10, 1));
-        assertThat(first.message().getFirst().llmConfigName()).isEmpty();
+        assertThat(first.messages().getFirst().llmConfigName()).isEmpty();
         assertThat(second.usage()).isEqualTo(Usage.of(120, 30));
-        assertThat(second.message().getFirst().llmConfigName()).contains("fast");
-        assertThat(second.message().getFirst().modelName()).contains("fast");
+        assertThat(second.messages().getFirst().llmConfigName()).contains("fast");
+        assertThat(second.messages().getFirst().modelName()).contains("fast");
     }
 
     @Test
@@ -73,7 +73,7 @@ class ScriptedModelTest {
 
         assertThat(heard).containsExactly(new TurnStreamEvent.TextDelta("Streamed "),
                 new TurnStreamEvent.TextDelta("words "), new TurnStreamEvent.TextDelta("here."));
-        assertThat(answer.message()).extracting(TurnMessage::text).containsExactly("Streamed words here.");
+        assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Streamed words here.");
     }
 
     @Test
@@ -81,9 +81,9 @@ class ScriptedModelTest {
         ScriptedModel researcher = new ScriptedModel().answer("Found it.");
         ScriptedModel model = new ScriptedModel().answer("Done.").forAgent("You research", researcher);
 
-        assertThat(ask(model, "You research tickets.", "Find SUP-42").message().getFirst().text())
+        assertThat(ask(model, "You research tickets.", "Find SUP-42").messages().getFirst().text())
                 .isEqualTo("Found it.");
-        assertThat(ask(model, "You help.", "Hi").message().getFirst().text()).isEqualTo("Done.");
+        assertThat(ask(model, "You help.", "Hi").messages().getFirst().text()).isEqualTo("Done.");
         assertThat(researcher.requests()).hasSize(1);
         assertThat(model.requests()).extracting(ScriptedModel.Request::instructions).containsExactly("You help.");
     }
@@ -98,7 +98,7 @@ class ScriptedModelTest {
         model.nextRequest();
         assertThat(answer).isNotDone();
         release.complete(null);
-        assertThat(answer.get(5, TimeUnit.SECONDS).message().getFirst().text()).isEqualTo("Released.");
+        assertThat(answer.get(5, TimeUnit.SECONDS).messages().getFirst().text()).isEqualTo("Released.");
     }
 
     @Test
@@ -109,7 +109,7 @@ class ScriptedModelTest {
 
         assertThat(model.nextRequest().userTexts()).containsExactly("Hi");
         model.answer("Answered while asked.");
-        assertThat(answer.get(5, TimeUnit.SECONDS).message().getFirst().text()).isEqualTo("Answered while asked.");
+        assertThat(answer.get(5, TimeUnit.SECONDS).messages().getFirst().text()).isEqualTo("Answered while asked.");
         assertThat(model.isAskedWithin(Duration.ofMillis(50))).isFalse();
     }
 
@@ -117,9 +117,9 @@ class ScriptedModelTest {
     void the_always_answer_takes_every_call_the_script_has_no_step_for() {
         ScriptedModel model = new ScriptedModel().answer("First.").alwaysAnswer("Again.");
 
-        assertThat(ask(model, "You help.", "1").message().getFirst().text()).isEqualTo("First.");
-        assertThat(ask(model, "You help.", "2").message().getFirst().text()).isEqualTo("Again.");
-        assertThat(ask(model, "You help.", "3").message().getFirst().text()).isEqualTo("Again.");
+        assertThat(ask(model, "You help.", "1").messages().getFirst().text()).isEqualTo("First.");
+        assertThat(ask(model, "You help.", "2").messages().getFirst().text()).isEqualTo("Again.");
+        assertThat(ask(model, "You help.", "3").messages().getFirst().text()).isEqualTo("Again.");
     }
 
     private static LlmAnswer ask(ScriptedModel model, String instructions, String said) {

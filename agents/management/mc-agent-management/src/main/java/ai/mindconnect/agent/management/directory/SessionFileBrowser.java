@@ -78,10 +78,8 @@ public class SessionFileBrowser {
      */
     public static SessionFileBrowser of(ManagedSession session, UserHome home) {
         List<Path> roots = new ArrayList<>();
-        if (session.directories().working() != null && !session.directories().working().isBlank()) {
-            roots.add(Path.of(session.directories().working()));
-        }
-        session.directories().additional().forEach(dir -> roots.add(Path.of(dir)));
+        session.directories().working().ifPresent(roots::add);
+        roots.addAll(session.directories().additional());
         if (session.userId() != null) {
             home.existingSessionDirOf(session.userId().value(), session.id().value()).ifPresent(roots::add);
         }

@@ -1,7 +1,6 @@
 package ai.mindconnect.demo.session;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -39,7 +38,7 @@ public final class BackgroundSubAgentDemo {
     private BackgroundSubAgentDemo() {
     }
 
-    @ToolMethod("Searches the company archive for a topic. Slow: takes about ten seconds.")
+    @ToolMethod(name = "archive_search", description = "Searches the company archive for a topic. Slow: takes about ten seconds.")
     static String archiveSearch(@ToolParameter("the topic to search for") String topic) {
         try {
             Thread.sleep(10_000);
@@ -54,7 +53,7 @@ public final class BackgroundSubAgentDemo {
     public static void main(String[] args) {
         AgentDefinition researcher = AgentDefinition.of("researcher", "Researches the company archive. Slow.",
                 "You research with archive_search and answer in two sentences.")
-                .withTools(List.of("archive_search"));
+                .withTools("archive_search");
         AgentDefinition lead = AgentDefinition.of("lead", "Answers the user and has research done.",
                 """
                 You answer the user. Research about the company goes to the sub-agent researcher, which is slow:
@@ -62,7 +61,7 @@ public final class BackgroundSubAgentDemo {
                 in the same turn. When a message "[sub-agent session ...]" arrives with the research, report it to
                 the user in two sentences.
                 """)
-                .withSubAgents(List.of("researcher"));
+                .withSubAgents("researcher");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -78,12 +77,14 @@ public final class BackgroundSubAgentDemo {
             Session session = runtime.openSession(lead);
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             long start = System.currentTimeMillis();
-            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 String at = String.format("%5.1fs", (System.currentTimeMillis() - start) / 1000.0);
-                if (fromLead && event.turnId().isPresent() && !leadTurns.containsKey(event.turnId().get())) {
-                    leadTurns.put(event.turnId().get(), leadTurns.size() + 1);
-                    System.out.printf("%n%s [lead's turn %d begins]%n", at, leadTurns.get(event.turnId().get()));
+                if (fromLead) {
+                    event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
+                        leadTurns.put(turnId, leadTurns.size() + 1);
+                        System.out.printf("%n%s [lead's turn %d begins]%n", at, leadTurns.get(turnId));
+                    });
                 }
                 switch (event.event()) {
                     case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
@@ -97,11 +98,9 @@ public final class BackgroundSubAgentDemo {
                             System.out.printf("%n%s [researcher calls %s]%n", at, call.toolName());
                     case SessionStreamEvent.Done done when !fromLead ->
                             System.out.printf("%n%s [researcher's turn %s, session %s]%n", at, done.status(),
-                                    runtime.session(event.sessionId()).metadata()
-                                            .get(Session.SUB_AGENT_SESSION_NAME));
-                    case SessionStreamEvent.Done done when fromLead && event.turnId().isPresent() ->
-                            System.out.printf("%n%s [lead's turn %d %s]%n", at, leadTurns.get(event.turnId().get()),
-                                    done.status());
+                                    runtime.session(event.sessionId()).subAgentSessionName().orElseThrow());
+                    case SessionStreamEvent.Done done when fromLead -> event.turnId().ifPresent(turnId ->
+                            System.out.printf("%n%s [lead's turn %d %s]%n", at, leadTurns.get(turnId), done.status()));
                     default -> { }
                 }
             })) {

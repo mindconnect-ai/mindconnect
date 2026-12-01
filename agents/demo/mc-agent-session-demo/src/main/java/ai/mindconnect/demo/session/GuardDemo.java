@@ -36,8 +36,8 @@ public final class GuardDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .inputGuard(input -> input.request().text().toLowerCase().matches(".*\\b(idiot|damn)\\b.*")
-                        ? new TurnAdmission.Refused("please keep it polite")
-                        : new TurnAdmission.Admitted(input.request()))
+                        ? TurnAdmission.refuse("please keep it polite")
+                        : TurnAdmission.admit(input.request()))
                 .outputGuard((context, answer) -> answer.withText(answer.text() + " (This is not investment advice.)"))
                 .build()) {
             Session session = runtime.openSession(advisor);

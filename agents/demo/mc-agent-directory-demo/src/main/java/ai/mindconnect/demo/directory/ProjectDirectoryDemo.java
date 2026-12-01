@@ -3,7 +3,6 @@ package ai.mindconnect.demo.directory;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -96,7 +95,7 @@ public final class ProjectDirectoryDemo {
         AgentDefinition coder = AgentDefinition.of("coder", "Changes code in the working directory.",
                         "You are a coding agent. Follow the instructions of the user and of the project, and load "
                                 + "a skill before doing what it is for.")
-                .withTools(List.of("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob"));
+                .withTools("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob");
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -109,10 +108,10 @@ public final class ProjectDirectoryDemo {
                 .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
                         PermissionRule.allow("file_edit"))
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
+            Session session = runtime.openSession(SessionSpec.of(coder).inDirectory(project));
 
             Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.id(), coder.name()));
-            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.subscribeIncludingChildSessions(session.id(), event -> {
                 event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
                         agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
                 switch (event.event()) {

@@ -15,7 +15,6 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.domain.InstallationSetting;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.InputGuard;
@@ -44,10 +43,15 @@ import ai.mindconnect.plugin.Setting;
  * {@code SessionSpec.LOCAL_USER}, the one a session opened with {@code SessionSpec.of(agent)}
  * belongs to.
  *
+ * <p>What survives a restart: the sessions and their messages, on files in the home's {@code data/},
+ * and everything the files say. The turns' task queue is in memory, so a turn underway or waiting
+ * for an approval when the program ends does not outlive it; the session it ran in is continued with
+ * a new turn.
+ *
  * <p>What a program adds in code comes on top: its own tools, skills, plugins, guards and settings.
  * Some methods of {@code SessionRuntimeBuilder} are not here, each for a reason: there is no
  * {@code mcpServer}, since the MCP client is a foreign library this module does not bring; no
- * {@code tools(BuiltInTools)}, since every built-in tool is already on; no {@code approvalMemory},
+ * {@code builtInTools(BuiltInTools)}, since every built-in tool is already on; no {@code approvalMemory},
  * since "allow for good" is kept in the home's settings file; and no {@code skillResolver},
  * {@code agentResolver} or {@code registry}. A program that needs one of those puts its runtime
  * together with {@code SessionRuntimeBuilder}. A program without stored agents, users and
@@ -56,7 +60,7 @@ import ai.mindconnect.plugin.Setting;
  *
  * <pre>{@code
  * try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(reviewer).build()) {
- *     Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
+ *     Session session = runtime.openSession(SessionSpec.of(coder).inDirectory(project));
  * }
  * }</pre>
  */
@@ -234,10 +238,9 @@ public final class DirectorySessionRuntimeBuilder {
      */
     public SessionRuntime build() {
         checkModelOfSettingsFile();
-        sessionRuntimeBuilder.setting(InstallationSetting.DATA_DIRECTORY, home.resolve("data"))
-                .plugin(new FileSessionRepositoryPlugin())
+        sessionRuntimeBuilder.dataDirectory(home.resolve("data"))
                 // In a session, the tools work in the session's working directory.
-                .tools(BuiltInTools.all())
+                .builtInTools(BuiltInTools.all())
                 .plugin(new DirectoryPromptPlugin())
                 .setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, home.toString())
                 .plugin(new SkillFilePlugin())

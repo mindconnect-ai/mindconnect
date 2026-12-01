@@ -103,12 +103,22 @@ public record AgentDefinition(
         return withMetadata(SUB_AGENT, List.copyOf(agentNames));
     }
 
+    /** {@link #withSubAgents(List)} with the names given one by one. */
+    public AgentDefinition withSubAgents(String... agentNames) {
+        return withSubAgents(List.of(agentNames));
+    }
+
     /**
      * This agent with exactly these skills in reach, by name, in place of the ones it had before;
      * an empty list is none. {@link #withEverySkill} undoes the choice.
      */
     public AgentDefinition withSkills(List<String> skillNames) {
         return withMetadata(SKILL, List.copyOf(skillNames));
+    }
+
+    /** {@link #withSkills(List)} with the names given one by one. */
+    public AgentDefinition withSkills(String... skillNames) {
+        return withSkills(List.of(skillNames));
     }
 
     /** This agent with every skill in reach, also one added later, as an agent that never picked any. */
@@ -123,7 +133,9 @@ public record AgentDefinition(
 
     /**
      * The skills this agent may load: empty when it may load every skill there is — one added later
-     * is in reach without touching the agent — and an empty list when none.
+     * is in reach without touching the agent — and an empty list when none. Optional where
+     * {@link #subAgents()} is a plain list because "absent" means "every skill" here, while an agent
+     * that names no sub-agent has none.
      */
     public Optional<List<String>> skills() {
         return metadata.get(SKILL) instanceof List<?> picked

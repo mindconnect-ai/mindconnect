@@ -5,13 +5,11 @@ import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.agent.session.port.out.SubAgentInheritance;
-import ai.mindconnect.agent.session.port.out.UserTimeZone;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Supplier;
 
 import javax.sql.DataSource;
 
@@ -54,7 +52,6 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tools.todo.TodoListService;
@@ -160,8 +157,7 @@ public class SessionAutoConfiguration {
             registry.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configured));
         }
         String persistence = registry.setting(InstallationSetting.PERSISTENCE);
-        // The users' zones where a plugin keeps users, the JVM's for everybody where none does.
-        Supplier<TimeZones> zones = () -> registry.find(TimeZones.class).orElseGet(TimeZones::system);
+        String taskQueue = registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE);
 
         // Before the runtime's own: the application's services, and the areas beside the agents — the
         // uploads, the models, the workflows. The model plugins take the application's model bundle while
@@ -173,12 +169,11 @@ public class SessionAutoConfiguration {
                     // The application's JSON, as its customizers say; Spring's ObjectMapper is the runtime's.
                     json.orderedStream().forEach(customizer -> into.contribute(JsonMapperCustomizer.class, customizer));
                     // Made from the runtime's services: a store in the database writes its tasks with the runtime's mapper.
-                    // On files the queue is FileTaskQueuePlugin's, installed below; in the database it is a
-                    // plugin of the Postgres stores (mc-agent-starter-postgres).
-                    if (!fileTasks(environment) && !jdbcTasks(environment)) {
+                    // On files the queue is FileTaskQueuePlugin's, installed below; in the database it is the
+                    // one the Postgres stores bring (mc-agent-starter-postgres).
+                    if (InstallationSetting.MEMORY.equals(taskQueue)) {
                         into.provide(TaskQueue.class, () -> taskQueue(environment));
                     }
-                    into.provide(UserTimeZone.class, () -> user -> zones.get().zoneOf(user));
                     // A sub-agent works where its caller works; what is kept of the caller's session alone —
                     // its conversation, its title, its attachments — stays the caller's.
                     into.provide(SubAgentInheritance.class, () -> Set.of(Session.WORKING_DIRECTORY,
@@ -224,11 +219,15 @@ public class SessionAutoConfiguration {
         }
         // The turns' tasks on files under the data directory, the way the mc command keeps them, so that
         // both can work on one data directory and a turn that waits for an answer outlives the process.
-        if (fileTasks(environment)) {
+        if (InstallationSetting.FILE.equals(taskQueue)) {
             builder.plugin(new FileTaskQueuePlugin());
         }
-        if (jdbcTasks(environment) && !"postgres".equals(persistence)) {
-            throw new IllegalStateException("mindconnect.task-queue.store=jdbc needs mindconnect.persistence=postgres");
+        if (InstallationSetting.POSTGRES.equals(taskQueue)) {
+            if (!InstallationSetting.POSTGRES.equals(persistence)) {
+                throw new IllegalStateException("mindconnect.task-queue.persistence=postgres needs "
+                        + "mindconnect.persistence=postgres");
+            }
+            builder.plugin(postgresStores.getObject().taskQueue());
         }
         // Off unless the installation says so: deleting a chat must not take files with it.
         if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {
@@ -278,8 +277,8 @@ public class SessionAutoConfiguration {
 
     /**
      * The queue in memory, finished tasks kept for the task monitor (retention
-     * unset = keep). On files ({@code store=file}) the queue is {@link FileTaskQueuePlugin}'s
-     * instead, in the database ({@code store=jdbc}) one of the {@link PostgresStores}.
+     * unset = keep). On files ({@code persistence=file}) the queue is {@link FileTaskQueuePlugin}'s
+     * instead, in the database ({@code persistence=postgres}) the one of the {@link PostgresStores}.
      */
     private static LocalTaskQueue taskQueue(Environment environment) {
         LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
@@ -288,16 +287,6 @@ public class SessionAutoConfiguration {
         Optional.ofNullable(environment.getProperty("mindconnect.task-queue.maintenance-interval", Duration.class))
                 .ifPresent(queue::withMaintenanceInterval);
         return queue;
-    }
-
-    /** Whether {@code mindconnect.task-queue.store} keeps the tasks in the database. */
-    private static boolean jdbcTasks(Environment environment) {
-        return "jdbc".equalsIgnoreCase(environment.getProperty("mindconnect.task-queue.store", "memory"));
-    }
-
-    /** Whether {@code mindconnect.task-queue.store} keeps the tasks on files under the data directory. */
-    private static boolean fileTasks(Environment environment) {
-        return "file".equalsIgnoreCase(environment.getProperty("mindconnect.task-queue.store", "memory"));
     }
 
     private static String blankToNull(String value) {

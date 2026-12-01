@@ -3,7 +3,6 @@ package ai.mindconnect.demo.session;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,7 +41,7 @@ class AgentBundleTest {
             .model("gpt-6-luna").apiKey("not-used").build();
 
     private static final AgentDefinition READER = AgentDefinition.of("reader", "Reads.", "You read.")
-            .withTools(List.of("file_read", "web_read"));
+            .withTools("file_read", "web_read");
 
     @TempDir
     Path data;
@@ -59,7 +58,7 @@ class AgentBundleTest {
     @Test
     void a_loop_builds_with_the_model_the_built_in_tools_and_an_annotated_tool() {
         try (AgentLoop loop = new AgentLoopBuilder().model(MODEL).instructions("You tell the time.")
-                .tools(BuiltInTools.in(data))
+                .builtInTools(BuiltInTools.in(data))
                 .tool(MethodTool.of(new Clock()::hour)).build()) {
             assertThat(loop).isNotNull();
         }
@@ -69,13 +68,13 @@ class AgentBundleTest {
     void a_session_runtime_on_files_builds_and_offers_the_built_in_file_and_web_tools() {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = new SessionRuntimeBuilder().model(MODEL).registry(registry)
-                .tools(BuiltInTools.in(data))
+                .builtInTools(BuiltInTools.in(data))
                 .plugin(new FileSessionRepositoryPlugin())
                 .plugin(new FileTaskQueuePlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, data)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(READER));
+            Session session = runtime.openSession(SessionSpec.of(READER));
 
             ToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                     .forSession(READER, session);

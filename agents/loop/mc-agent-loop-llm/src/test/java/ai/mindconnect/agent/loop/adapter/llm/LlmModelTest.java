@@ -34,7 +34,7 @@ class LlmModelTest {
         try (LlmModel model = echoModel()) {
             LlmAnswer answer = model.ask("r1", "s1", hello(), event -> { });
 
-            assertThat(answer.message()).extracting(TurnMessage::text).containsExactly("gpt-test with secret");
+            assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("gpt-test with secret");
         }
     }
 

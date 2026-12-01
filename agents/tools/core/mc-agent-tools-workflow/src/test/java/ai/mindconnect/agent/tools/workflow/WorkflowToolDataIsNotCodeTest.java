@@ -63,7 +63,7 @@ class WorkflowToolDataIsNotCodeTest {
 
     private Tool tool(String workflowId) {
         return provider.create("workflow_" + workflowId, ToolBinding.of("workflow_" + workflowId),
-                Optional.of(new ToolCallScope(null, null, null))).orElseThrow();
+                Optional.of(ToolCallScope.NONE)).orElseThrow();
     }
 
     /** A workflow whose result is its input {@code text}, untouched. */

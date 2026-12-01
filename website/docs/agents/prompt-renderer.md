@@ -176,13 +176,13 @@ Where the zone comes from:
 3. else `mindconnect.time-zone` (`MC_TIME_ZONE`), the installation's default;
 4. else the JVM's zone.
 
-It is a `TimeZones` port in `mc-agent-tool-api` — `ZoneId zoneOf(UserId)` —
+It is a `UserTimeZone` port in `mc-agent-tool-api` — `ZoneId zoneOf(UserId)` —
 which the Admin UI and the agent server fill from the user records. An
 embedding provides a `UserTimeZone` (and, for a test, a `Clock`) to the registry, which
 `DateTimePlugin` takes in place of its defaults; without one, the JVM's zone applies, as before.
 The section's last sentence, that the time of day is `get_current_datetime`'s to tell, is written
 only for an agent that has that tool. A tool reaches it with
-`TimeZones.of(env)` in `bind` and asks it per call with the scope's user — see
+`UserTimeZone.of(env)` in `bind` and asks it per call with the scope's user — see
 [Creating a tool](./creating-a-tool.md).
 
 The section changes once a day and comes last: everything before it stays

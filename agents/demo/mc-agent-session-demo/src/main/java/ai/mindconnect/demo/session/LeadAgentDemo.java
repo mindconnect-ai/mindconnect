@@ -49,7 +49,7 @@ public final class LeadAgentDemo {
     private LeadAgentDemo() {
     }
 
-    @ToolMethod("Checks an English product text against the house rules. Lists every rule the text breaks; "
+    @ToolMethod(name = "house_rule_violations", description = "Checks an English product text against the house rules. Lists every rule the text breaks; "
             + "'none' when it keeps them all.")
     static String houseRuleViolations(@ToolParameter("the English product text, exactly as written") String text) {
         List<String> broken = new ArrayList<>();
@@ -86,8 +86,8 @@ public final class LeadAgentDemo {
                 6. Answer with "FINAL:", the English and the German text.
                 For a message from a sub-agent: answer with the one word "Noted."; do not plan or hand out again.
                 """)
-                .withTools(List.of("house_rule_violations"))
-                .withSubAgents(List.of("copywriter", "translator"));
+                .withTools("house_rule_violations")
+                .withSubAgents("copywriter", "translator");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -104,17 +104,19 @@ public final class LeadAgentDemo {
             Session session = runtime.openSession(lead);
             Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.id(), "lead"));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
-            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
-                if (fromLead && event.turnId().isPresent() && !leadTurns.containsKey(event.turnId().get())) {
-                    leadTurns.put(event.turnId().get(), leadTurns.size() + 1);
-                    System.out.printf("%n[lead's turn %d: %s]%n", leadTurns.get(event.turnId().get()),
-                            leadTurns.size() == 1 ? "the task" : "a message a sub-agent sent while it worked");
+                if (fromLead) {
+                    event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
+                        leadTurns.put(turnId, leadTurns.size() + 1);
+                        System.out.printf("%n[lead's turn %d: %s]%n", leadTurns.get(turnId),
+                                leadTurns.size() == 1 ? "the task" : "a message a sub-agent sent while it worked");
+                    });
                 }
                 switch (event.event()) {
                     case SessionStreamEvent.SubAgentStarted started -> roleBySession.put(event.sessionId(),
                             "sub-agent " + started.agentName() + " (session " + runtime.session(event.sessionId())
-                                    .metadata().get(Session.SUB_AGENT_SESSION_NAME) + ")");
+                                    .subAgentSessionName().orElseThrow() + ")");
                     case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
                     case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
                             System.out.printf("%n[hand-out] lead -> sub-agent %s (new session %s): %s%n",
@@ -133,8 +135,8 @@ public final class LeadAgentDemo {
                     case SessionStreamEvent.SubAgentDone done ->
                             System.out.printf("%n[result] %s: %s%n", roleBySession.getOrDefault(event.sessionId(),
                                     "sub-agent " + done.agentName()), done.text());
-                    case SessionStreamEvent.Done done when fromLead && event.turnId().isPresent() ->
-                            System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(event.turnId().get()), done.status());
+                    case SessionStreamEvent.Done done when fromLead -> event.turnId().ifPresent(turnId ->
+                            System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(turnId), done.status()));
                     default -> { }
                 }
             })) {

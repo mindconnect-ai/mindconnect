@@ -281,6 +281,12 @@ frame.
 than your `afterSeq + 1`, events were evicted before you came back — reload
 `GET /api/sessions/{id}/history` instead of trusting the tail.
 
+**Watch for the end of a turn.** A turn ends on the session stream with a
+`done` frame when it completes, with a `done` frame whose `reason` is
+`CANCELLED` when it was cancelled, and with an `error` frame, its `text` saying
+why, when it failed — so a client that only watches the session learns that the
+turn it shows is over, however it ended.
+
 **Filter by `turnId`** if you care about one turn only. The stream is the
 session's, so it spans turns; it stays open across them until you disconnect
 or the emitter times out. Reattaching with the last seen `seq` is the intended

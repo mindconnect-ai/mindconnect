@@ -25,3 +25,6 @@
 - **admin-ui:** The agent form's LLM Config picker names an alias as "agent-default → openai-default" instead of "agent-default (null / null)" (`LlmConfig.label()`, shared with the chat settings dialog).
 - **agents:** A file whose attach to a chat fails (for example when the embeddings model is unreachable) no longer leaves its copy in the session's `uploads/` directory.
 - **agents:** A tool card drawn from the history shows how long the call took instead of "(0 ms)": the task-queue runtime keeps the call's duration with its result.
+- **agents:** A tool call run by the loop without a task queue (`SynchronousToolExecutor`) records how long it took, sub-agents included, instead of 0 ms.
+- **agents:** The Admin UI's task monitor answers a cancel of another user's task as it answers one for an unknown task, so a task id no longer tells whether the task exists; a finished task of another user is no longer told apart either.
+- **agents:** The Javadoc samples of `SessionRuntimeBuilder`, `DirectorySessionRuntimeBuilder` and `ManagementRuntimeBuilder` compile against the API (`runtime.ask(session.id(), …)`, `openSession(…)`).

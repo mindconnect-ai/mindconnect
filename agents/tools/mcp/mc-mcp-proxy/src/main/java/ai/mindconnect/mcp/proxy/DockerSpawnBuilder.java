@@ -36,7 +36,7 @@ public final class DockerSpawnBuilder {
     private final List<String> extraDockerFlags = new ArrayList<>();
     private final List<String[]> volumes = new ArrayList<>();
     private final Map<String, String> env = new LinkedHashMap<>();
-    private List<String> commandOverride;
+    private List<String> overrideCommand;
     private Duration startupTimeout = Duration.ofSeconds(45);
     private Duration callTimeout = Duration.ofSeconds(60);
 
@@ -84,7 +84,7 @@ public final class DockerSpawnBuilder {
 
     /** Override the container ENTRYPOINT/CMD (everything after the image name). */
     public DockerSpawnBuilder commandOverride(List<String> command) {
-        this.commandOverride = command == null ? null : List.copyOf(command);
+        this.overrideCommand = command == null ? null : List.copyOf(command);
         return this;
     }
 
@@ -111,8 +111,8 @@ public final class DockerSpawnBuilder {
         }
         args.addAll(extraDockerFlags);
         args.add(image);
-        if (commandOverride != null) {
-            args.addAll(commandOverride);
+        if (overrideCommand != null) {
+            args.addAll(overrideCommand);
         }
 
         return new McpStdioSpawn(

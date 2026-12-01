@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class McpMultiToolProviderTest {
 
     private static final ToolCallScope SCOPE =
-            new ToolCallScope(UserId.of("alice"), SessionId.random(), AgentId.random());
+            ToolCallScope.ofSession(UserId.of("alice"), SessionId.random()).forAgent(AgentId.random());
 
     @Test
     void tool_names_are_the_servers_prefix_plus_the_sub_tool() {
@@ -89,7 +89,7 @@ class McpMultiToolProviderTest {
                 .orElseThrow(), Map.of("query", "from:someone"));
 
         assertThat(gateway.calls).singleElement().satisfies(call -> {
-            assertThat(call.caller()).isEqualTo(McpCaller.inSession(UserId.of("alice"), SCOPE.sessionId()));
+            assertThat(call.caller()).isEqualTo(McpCaller.inSession(UserId.of("alice"), SCOPE.sessionId().orElseThrow()));
             assertThat(call.serverId()).isEqualTo(McpServerId.of("gmail"));
             assertThat(call.toolName()).isEqualTo("search_emails");
             assertThat(call.arguments()).containsEntry("query", "from:someone");
@@ -101,7 +101,7 @@ class McpMultiToolProviderTest {
         // ToolCatalogUiController resolves detached — no user, no session —
         // purely to render the row. That must yield a usable tool object.
         Tool tool = boundTo(new FakeGateway().server("gmail", "gmail", "search_emails"))
-                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(ToolCallScope.detached(null)))
+                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(ToolCallScope.NONE))
                 .orElseThrow();
 
         assertThat(tool.definition().description()).isEqualTo("description of search_emails");
@@ -113,7 +113,7 @@ class McpMultiToolProviderTest {
         FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
 
         String answer = answer(boundTo(gateway)
-                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(ToolCallScope.detached(null)))
+                .create("gmail_search_emails", ToolBinding.of("gmail_search_emails"), Optional.of(ToolCallScope.NONE))
                 .orElseThrow(), Map.of());
 
         // "Error:" is how the tool-call worker and the workflow step tell a
@@ -241,9 +241,9 @@ class McpMultiToolProviderTest {
     void releasing_a_session_releases_it_at_the_gateway() {
         FakeGateway gateway = new FakeGateway().server("gmail", "gmail", "search_emails");
 
-        boundTo(gateway).releaseSession(SCOPE.sessionId());
+        boundTo(gateway).releaseSession(SCOPE.sessionId().orElseThrow());
 
-        assertThat(gateway.released).containsExactly(SCOPE.sessionId().value());
+        assertThat(gateway.released).containsExactly(SCOPE.sessionId().orElseThrow().value());
     }
 
     @Test

@@ -30,6 +30,6 @@ public final class TodoReadToolFactory implements ToolFactory {
 
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new TodoReadTool(service, caller.map(ToolCallScope::sessionId).orElse(null));
+        return new TodoReadTool(service, caller.flatMap(ToolCallScope::sessionId).orElse(null));
     }
 }

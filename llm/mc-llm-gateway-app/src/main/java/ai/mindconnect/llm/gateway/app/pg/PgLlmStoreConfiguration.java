@@ -7,7 +7,8 @@ import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
+import ai.mindconnect.llm.gateway.app.LlmPersistence;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -19,7 +20,7 @@ import javax.sql.DataSource;
  * rest of the wiring because only a pg package touches JDBC.
  */
 @Configuration
-@ConditionalOnProperty(name = "mindconnect.llm.store", havingValue = "postgres", matchIfMissing = true)
+@Conditional(LlmPersistence.InPostgres.class)
 class PgLlmStoreConfiguration {
 
     @Bean

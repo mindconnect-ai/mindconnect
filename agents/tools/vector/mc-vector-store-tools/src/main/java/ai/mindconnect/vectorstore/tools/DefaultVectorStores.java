@@ -115,7 +115,7 @@ public final class DefaultVectorStores implements VectorStores {
      *
      * <p>A runtime that keeps its data in Postgres registers its {@link Sql} and
      * {@link DataSource}: the registry then lives in that database, and so do the
-     * built-in indexes — when it has pgvector, and unless {@code vectorStoreBackend}
+     * built-in indexes — when it has pgvector, and unless {@code vectorStorePersistence}
      * says {@code file} or {@code vectorStoreUrl} names another database.
      */
     static Optional<VectorStores> fromEnvironment(ToolEnvironment env) {
@@ -136,13 +136,13 @@ public final class DefaultVectorStores implements VectorStores {
                 "file-ingestion",
                 Map.of("description", "Built-in template from mindconnect.vector-store.* properties"));
 
-        String backend = env.getString("vectorStoreBackend").orElse("");
+        String persistence = env.getString("vectorStorePersistence").orElse("");
         Optional<String> url = env.getString("vectorStoreUrl");
         Map<String, IndexDefinition> builtIn;
         String fileReason;
-        if (FILE.equals(backend) || "memory".equals(backend)) {
+        if (FILE.equals(persistence)) {
             builtIn = builtIn(FILE, null, null, null);
-            fileReason = "mindconnect.vector-store.backend is '" + backend + "'";
+            fileReason = "mindconnect.vector-store.persistence is '" + persistence + "'";
         } else if (url.isPresent()) {
             builtIn = builtIn(IndexDefinition.PGVECTOR, url.get(), env.getString("vectorStoreUser").orElse(null),
                     env.getString("vectorStorePassword").orElse(null));

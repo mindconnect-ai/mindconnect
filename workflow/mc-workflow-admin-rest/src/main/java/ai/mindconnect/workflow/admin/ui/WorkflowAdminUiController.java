@@ -469,7 +469,7 @@ public class WorkflowAdminUiController {
                     .toast(UiToast.error(ex.getMessage()).title("Invalid step JSON"));
         }
 
-        loc.container().set(loc.index(), replacement);
+        loc.siblings().set(loc.index(), replacement);
         return saveAndRefresh(wf, data, UiToast.success("Step saved."));
     }
 

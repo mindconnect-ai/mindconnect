@@ -36,7 +36,7 @@ public final class ForkDemo {
             Session original = runtime.openSession(assistant);
             System.out.println("[original] " + runtime.ask(original.id(), "Remember the code word: falcon."));
 
-            Session fork = runtime.sessionService().fork(original.id());
+            Session fork = runtime.fork(original.id());
 
             System.out.println("[original] " + runtime.ask(original.id(), "Also remember the number 7."));
             System.out.println("[fork]     " + runtime.ask(fork.id(), "Also remember the colour blue."));

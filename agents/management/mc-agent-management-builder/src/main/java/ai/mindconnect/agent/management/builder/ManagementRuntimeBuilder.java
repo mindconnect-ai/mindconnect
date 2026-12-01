@@ -38,8 +38,8 @@ import ai.mindconnect.plugin.Setting;
  *         .dataDirectory(Path.of("/var/lib/agents"))
  *         .build()) {
  *     runtime.runIn(Scope.of(new Namespace("acme"), anna), () -> {
- *         Session session = runtime.sessionRuntime().sessionService()
- *                 .open(SessionSpec.of(anna, coder).inDirectory(project));
+ *         Session session = runtime.sessionRuntime()
+ *                 .openSession(SessionSpec.of(anna, coder).inDirectory(project));
  *     });
  * }
  * }</pre>
@@ -67,7 +67,7 @@ import ai.mindconnect.plugin.Setting;
  * <p>Some methods of {@link SessionRuntimeBuilder} are not here, each for a reason. The tools of an
  * installation are the tool registry's, so that tool settings, permission rules and each user's own
  * tools apply to them: {@link #tool} stands for {@code tool}, and there is no
- * {@code toolResolver}, {@code tools(BuiltInTools)} — the built-in tools are on unless
+ * {@code toolResolver}, {@code builtInTools(BuiltInTools)} — the built-in tools are on unless
  * {@link #userHomes} — or {@code mcpServer}. Directories of skills and agents are
  * {@link #skillFiles} and {@link #userAgents} in place of {@code skillDirectory} and
  * {@code agentDirectory}; skills and agents from elsewhere come from a {@link #plugin} that

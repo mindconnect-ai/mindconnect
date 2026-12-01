@@ -64,21 +64,21 @@ class SynchronousToolExecutorTest {
     void theToolsAnswerIsTheResult() {
         executor.execute("r1", "s1", call("c1", "echo", Map.of("text", "hi")));
 
-        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("you said hi"));
+        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("you said hi"));
     }
 
     @Test
     void whatTheToolThrowsIsAFailedResult() {
         executor.execute("r1", "s1", call("c1", "broken", Map.of()));
 
-        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.failed("out of order"));
+        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed("out of order"));
     }
 
     @Test
     void aToolTheResolverDoesNotKnowFails() {
         executor.execute("r1", "s1", call("c1", "missing", Map.of()));
 
-        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.failed("No tool named missing"));
+        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed("No tool named missing"));
     }
 
     @Test
@@ -100,7 +100,7 @@ class SynchronousToolExecutorTest {
         executor.answer(InterruptionAnswer.text("c1", "2026"));
 
         assertThat(executor.waitingInterruptions("r1")).isEmpty();
-        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("2026"));
+        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("2026"));
     }
 
     @Test
@@ -123,14 +123,14 @@ class SynchronousToolExecutorTest {
     void the_answer_of_the_agent_a_call_is_handed_to_is_its_result() {
         executor.execute("r1", "s1", call("c1", "delegate", Map.of()));
 
-        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("reviewed: review it"));
+        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("reviewed: review it"));
     }
 
     @Test
     void several_agents_answer_together_and_one_that_fails_does_not_fail_the_call() {
         executor.execute("r1", "s1", call("c1", "delegate", Map.of("both", true)));
 
-        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok(
+        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok(
                 "## 1. reviewer\nreviewed: review it\n\n## 2. nobody\nError: no agent nobody"));
     }
 

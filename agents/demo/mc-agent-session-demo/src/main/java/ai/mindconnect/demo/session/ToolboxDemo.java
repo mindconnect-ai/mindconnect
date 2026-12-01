@@ -48,8 +48,8 @@ public final class ToolboxDemo {
                         "You keep notes in your working directory. You have no web access yourself: hand anything on "
                                 + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
                                 + "the user with ask_user whatever only the user knows.")
-                .withTools(List.of("bash", "file_read", "file_write", "ask_user"))
-                .withSubAgents(List.of("web-researcher"));
+                .withTools("bash", "file_read", "file_write", "ask_user")
+                .withSubAgents("web-researcher");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -57,7 +57,7 @@ public final class ToolboxDemo {
                         .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .tools(BuiltInTools.in(workspace))
+                .builtInTools(BuiltInTools.in(workspace))
                 .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
                 .tool(new AskUserTool())
                 .skillDirectory(resource("skills"))

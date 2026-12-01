@@ -113,7 +113,7 @@ class SessionForkTest {
         assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.", "Which is cheapest?", "B.");
         assertThat(fork.userId()).isEqualTo(ADA);
         assertThat(fork.parentId()).isEmpty();
-        assertThat(fork.directories()).isEqualTo(new SessionDirectories("/work/project", List.of("/work/docs")));
+        assertThat(fork.directories()).isEqualTo(new SessionDirectories(Optional.of(Path.of("/work/project")), List.of(Path.of("/work/docs"))));
         assertThat(fork.title()).contains("Vendor review (fork)");
         await(SessionLifecycleEvent.Opened.class::isInstance);
         assertThat(told).singleElement().isInstanceOf(SessionLifecycleEvent.Opened.class);

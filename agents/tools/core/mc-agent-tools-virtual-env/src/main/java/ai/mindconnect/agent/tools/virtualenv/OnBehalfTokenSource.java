@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -27,7 +28,7 @@ public class OnBehalfTokenSource implements TokenSource {
 
     @Override
     public Optional<String> token(ToolCallScope scope) {
-        String subject = scope == null || scope.userId() == null ? INSTALLATION : scope.userId().value();
+        String subject = scope == null ? INSTALLATION : scope.userId().map(UserId::value).orElse(INSTALLATION);
         Namespace namespace = scopeSupplier == null ? Namespace.DEFAULT : scopeSupplier.namespace();
         return Optional.of(tokens.token(subject, namespace.value()));
     }

@@ -65,7 +65,7 @@ public class ToolTestService {
 
         SessionId session = SessionId.random();
         var resolved = toolRegistry.resolve(binding,
-                Optional.of(new ToolCallScope(UserId.of(TEST_USER_ID), session, null)));
+                Optional.of(ToolCallScope.ofSession(UserId.of(TEST_USER_ID), session)));
         if (resolved.isEmpty()) {
             return Result.error("Tool '" + binding.name()
                     + "' could not be resolved (missing factory or unavailable)?",
@@ -99,7 +99,7 @@ public class ToolTestService {
             case ToolOutput.Interrupted interrupted ->
                     "The tool stops to ask (" + interrupted.kind() + "): " + interrupted.details();
             case ToolOutput.Delegated delegated -> "The tool hands the call to "
-                    + delegated.agentTask().stream().map(AgentTask::agentName).toList();
+                    + delegated.agentTasks().stream().map(AgentTask::agentName).toList();
         };
     }
 

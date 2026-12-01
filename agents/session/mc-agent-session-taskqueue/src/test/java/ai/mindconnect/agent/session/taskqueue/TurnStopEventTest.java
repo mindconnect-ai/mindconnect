@@ -179,7 +179,7 @@ class TurnStopEventTest {
         assertThat(stopsOf(turnId, 1)).containsExactly("error");
         assertThat(turns.find(turnId).orElseThrow().failure())
                 .contains(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));
-        assertThat(heard).filteredOn(event -> event.is(EventType.ERROR)).singleElement()
+        assertThat(heard).filteredOn(event -> event.is(EventType.FAILED)).singleElement()
                 .satisfies(event -> {
                     // The shape it always had, the kind one key more.
                     assertThat(event.details()).isEqualTo(Map.of("status", "FAILED",

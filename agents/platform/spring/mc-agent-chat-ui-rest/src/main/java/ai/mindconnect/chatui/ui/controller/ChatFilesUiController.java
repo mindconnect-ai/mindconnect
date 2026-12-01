@@ -203,7 +203,7 @@ public class ChatFilesUiController {
                 .withAttachments(sessionFileService.attachments(sessionId))
                 .withAgentCounts(agent, ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent
                         .offered(toolRegistry.toolNamesByGroup()))
-                .withWorkingDir(session == null ? null : session.directories().working())
+                .withWorkingDir(session == null ? null : session.directories().working().map(String::valueOf).orElse(null))
                 .withDirChoice(workingDirPolicy.allowsChoice());
         return UiPatch.Operation.replace(form.id(), form.render());
     }

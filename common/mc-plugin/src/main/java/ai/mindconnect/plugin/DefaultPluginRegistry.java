@@ -56,6 +56,9 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     /** The declared settings by key, each with the plugin that declared it first; {@code null} for one only read. */
     private final Map<String, Setting<?>> settings = Collections.synchronizedMap(new LinkedHashMap<>());
     private final Map<String, String> declaredBy = new ConcurrentHashMap<>();
+
+    /** The former keys and values a setting was read under, each told once. */
+    private final Set<String> warnedFormerSettings = ConcurrentHashMap.newKeySet();
     private boolean started;
 
     @Override
@@ -187,8 +190,16 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         for (String key : setting.keys()) {
             Optional<String> text = source.get(key);
             if (text.isPresent()) {
+                if (setting.formerKeys().contains(key)) {
+                    warnOnce(key, "Setting " + key + " is set under the key it had before; use " + setting.key());
+                }
+                String value = setting.currentValueOf(text.get()).map(current -> {
+                    warnOnce(key + "=" + text.get(), "Setting " + key + " is '" + text.get().strip()
+                            + "', a value it had before; use '" + current + "'");
+                    return current;
+                }).orElse(text.get());
                 try {
-                    return Optional.of(setting.parser().apply(text.get()));
+                    return Optional.of(setting.parser().apply(value));
                 } catch (IllegalArgumentException e) {
                     throw new IllegalStateException("Setting " + key + " is '" + text.get() + "': "
                             + e.getMessage());
@@ -196,6 +207,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             }
         }
         return Optional.empty();
+    }
+
+    /** Tells once per key or value, whoever reads the setting how often, that a former one is used. */
+    private void warnOnce(String what, String message) {
+        if (warnedFormerSettings.add(what)) {
+            log.warn(message);
+        }
     }
 
     private static String notSet(Setting<?> setting) {

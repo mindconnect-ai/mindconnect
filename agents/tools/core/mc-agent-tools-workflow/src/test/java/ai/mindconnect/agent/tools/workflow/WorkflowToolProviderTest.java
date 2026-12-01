@@ -88,7 +88,7 @@ class WorkflowToolProviderTest {
     private Tool tool(String name) {
         // Mirrors the tool catalog's probe: null userId and sessionId must be tolerated.
         Optional<Tool> tool = provider.create(name,
-                ToolBinding.of(name), Optional.of(new ToolCallScope(null, null, null)));
+                ToolBinding.of(name), Optional.of(ToolCallScope.NONE));
         assertThat(tool).isPresent();
         return tool.get();
     }
@@ -124,7 +124,7 @@ class WorkflowToolProviderTest {
             }
         });
         try {
-            ToolCallScope alice = new ToolCallScope(UserId.of("alice"), SessionId.random(), null);
+            ToolCallScope alice = ToolCallScope.ofSession(UserId.of("alice"), SessionId.random());
             Tool tool = provider.create("workflow_probing", ToolBinding.of("workflow_probing"), Optional.of(alice))
                     .orElseThrow();
 
@@ -241,10 +241,10 @@ class WorkflowToolProviderTest {
     void unknownWorkflowYieldsNoTool() {
         assertThat(provider.create("workflow_nope",
                 ToolBinding.of("workflow_nope"),
-                Optional.of(new ToolCallScope(null, null, null)))).isEmpty();
+                Optional.of(ToolCallScope.NONE))).isEmpty();
         assertThat(provider.create("not_a_workflow_tool",
                 ToolBinding.of("not_a_workflow_tool"),
-                Optional.of(new ToolCallScope(null, null, null)))).isEmpty();
+                Optional.of(ToolCallScope.NONE))).isEmpty();
     }
 
     /** The text {@code tool} answers {@code arguments} with. */

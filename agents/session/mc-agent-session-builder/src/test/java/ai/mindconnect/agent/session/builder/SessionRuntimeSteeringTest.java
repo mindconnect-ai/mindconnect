@@ -195,7 +195,7 @@ class SessionRuntimeSteeringTest {
         // Told right after the message it became was written, which carries the id it waited under.
         int steered = indexOf(heard, EventType.STEERED);
         SessionStreamEvent.Steered told = heard.get(steered).as(EventType.STEERED).orElseThrow();
-        assertThat(heard.get(steered - 1).as(EventType.MESSAGE).orElseThrow().message().id())
+        assertThat(heard.get(steered - 1).as(EventType.MESSAGE_WRITTEN).orElseThrow().message().id())
                 .isEqualTo(told.messageId());
     }
 

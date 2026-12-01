@@ -40,7 +40,7 @@ public final class BuiltInToolsAgentLoopDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
-                .tools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
+                .builtInTools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
                 // Writing and running commands ask unless allowed; here they work in a directory of their own.
                 .permissionRule(PermissionRule.allow("file_write"), PermissionRule.allow("bash"))
                 .build()) {
@@ -50,7 +50,7 @@ public final class BuiltInToolsAgentLoopDemo {
             System.out.println("> " + task);
             TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal(), BuiltInToolsAgentLoopDemo::print),
                     TurnMessage.user(task));
-            System.out.printf("%n[%s]%n", outcome);
+            System.out.printf("%n[%s]%n", outcome.status());
         }
     }
 

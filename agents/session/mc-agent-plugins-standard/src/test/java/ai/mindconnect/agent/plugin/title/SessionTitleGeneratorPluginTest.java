@@ -52,7 +52,7 @@ class SessionTitleGeneratorPluginTest {
             seen.add(call);
             LlmAnswer answer = next.apply(call.with(call.prompt().withLastUserMessage(message ->
                     message.withText(message.text().replace("Ada Lovelace", "[NAME_1]")))));
-            return answer.withMessages(answer.message().stream()
+            return answer.withMessages(answer.messages().stream()
                     .map(message -> message.withText(message.text().replace("[NAME_1]", "Ada Lovelace")))
                     .toList());
         });

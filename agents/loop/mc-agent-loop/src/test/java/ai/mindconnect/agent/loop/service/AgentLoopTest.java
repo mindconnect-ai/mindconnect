@@ -107,7 +107,7 @@ class AgentLoopTest {
             whileAnswering.run();
             LlmAnswer answer = script.pop();
             // a streaming model: the answer text goes out word by word first
-            for (TurnMessage message : answer.message()) {
+            for (TurnMessage message : answer.messages()) {
                 for (String word : message.text().split(" ")) {
                     if (!word.isEmpty()) events.onEvent(new TurnStreamEvent.TextDelta(word));
                 }

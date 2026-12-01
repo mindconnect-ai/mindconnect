@@ -51,7 +51,7 @@ public final class UserToolDemo {
         UserToolId orderStatus;
         try (ManagementRuntime runtime = runtime(data)) {
             orderStatus = runtime.userToolService()
-                    .add(anna.user(), NewUserTool.of("order_status").build()).id();
+                    .add(anna.user(), NewUserTool.builder("order_status").build()).id();
             System.out.println("1. order_status switched on for anna, not for bob");
             System.out.println("   anna: " + ask(runtime, anna, assistant, question));
             System.out.println("   bob:  " + ask(runtime, bob, assistant, question));
@@ -82,7 +82,7 @@ public final class UserToolDemo {
     /** The answer in a new session of the scope's user, opened and asked in the scope's namespace. */
     private static String ask(ManagementRuntime runtime, Scope scope, AgentDefinition agent, String question) {
         return runtime.runIn(scope, () -> {
-            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(scope.user(), agent));
+            Session session = runtime.sessionRuntime().openSession(SessionSpec.of(scope.user(), agent));
             return runtime.sessionRuntime().ask(session.id(), question);
         });
     }

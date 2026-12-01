@@ -68,7 +68,7 @@ public final class ConnectionBoundTool implements Tool {
         }
         return new ConnectionBoundTool(connected, spec,
                 connections == null ? Connections.none() : connections,
-                caller.map(ToolCallScope::userId).orElse(null));
+                caller.flatMap(ToolCallScope::userId).orElse(null));
     }
 
     @Override

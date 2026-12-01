@@ -32,7 +32,7 @@ public final class MethodTool implements Tool {
 
     private final Object target;
     private final Method method;
-    private final List<MethodParameter> parameter;
+    private final List<MethodParameter> parameters;
     private final Schema schema;
     private final ToolDefinition definition;
 
@@ -61,10 +61,10 @@ public final class MethodTool implements Tool {
         }
         this.target = target;
         this.method = method;
-        this.parameter = Arrays.stream(method.getParameters()).map(each -> MethodParameter.of(method, each)).toList();
+        this.parameters = Arrays.stream(method.getParameters()).map(each -> MethodParameter.of(method, each)).toList();
         Schema object = Schema.object();
-        parameter.stream().filter(MethodParameter::isArgument).forEach(each -> object.prop(each.name(), each.schema()));
-        object.require(parameter.stream().filter(each -> each.isArgument() && each.isRequired())
+        parameters.stream().filter(MethodParameter::isArgument).forEach(each -> object.prop(each.name(), each.schema()));
+        object.require(parameters.stream().filter(each -> each.isArgument() && each.isRequired())
                 .map(MethodParameter::name).toArray(String[]::new));
         this.schema = object;
         String name = annotation.name().isBlank() ? snakeCase(method.getName()) : annotation.name();
@@ -115,7 +115,7 @@ public final class MethodTool implements Tool {
             return ToolOutput.failed("Error: the arguments do not fit the tool — " + String.join("; ", wrong));
         }
         try {
-            Object result = method.invoke(target, parameter.stream().map(each -> each.valueIn(call)).toArray());
+            Object result = method.invoke(target, parameters.stream().map(each -> each.valueIn(call)).toArray());
             return result instanceof ToolOutput output ? output : ToolOutput.ok(String.valueOf(result));
         } catch (InvocationTargetException e) {
             return failed(e.getCause());

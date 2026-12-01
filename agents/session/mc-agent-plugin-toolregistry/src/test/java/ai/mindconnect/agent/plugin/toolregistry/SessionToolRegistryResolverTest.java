@@ -71,9 +71,9 @@ class SessionToolRegistryResolverTest {
     void aToolIsResolvedForTheSessionsUserAndTheWorkingDirectory() {
         resolver.forSession(agent(List.of()), session()).resolve("echo");
 
-        assertThat(resolvedFor.get().orElseThrow().userId()).isEqualTo(UserId.of("u1"));
-        assertThat(resolvedFor.get().orElseThrow().sessionId()).isEqualTo(SessionId.of("s1"));
-        assertThat(resolvedFor.get().orElseThrow().workingDir()).isEqualTo("/work");
+        assertThat(resolvedFor.get().orElseThrow().userId()).contains(UserId.of("u1"));
+        assertThat(resolvedFor.get().orElseThrow().sessionId()).contains(SessionId.of("s1"));
+        assertThat(resolvedFor.get().orElseThrow().workingDirectory()).contains(java.nio.file.Path.of("/work"));
     }
 
     @Test

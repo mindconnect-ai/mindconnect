@@ -49,7 +49,7 @@ class PostgresEffectiveConfigurationTest {
         });
         postgres().withPropertyValues("mindconnect.file-store.backend=filesystem").run(context -> {
             PluginRegistry registry = context.getBean(PluginRegistry.class);
-            assertThat(registry.get(ToolSettingSource.class).get("fileStoreBackend")).contains("filesystem");
+            assertThat(registry.get(ToolSettingSource.class).get("fileStoreBackend")).contains("file");
             assertThat(registry.get(FileStore.class).getClass().getSimpleName()).isEqualTo(FILE_STORE);
         });
     }
@@ -58,7 +58,7 @@ class PostgresEffectiveConfigurationTest {
     private ApplicationContextRunner postgres() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean(PostgresStores.class, () -> new PostgresStores(PostgresPersistence.plugins(new StandardEnvironment())))
+                .withBean(PostgresStores.class, () -> PostgresPersistence.stores(new StandardEnvironment()))
                 .withPropertyValues(
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=acme",

@@ -18,7 +18,7 @@ public final class WebSearchToolFactory implements ToolFactory {
      * On a server it is {@code mindconnect.tools.tavily-api-key}.
      */
     public static final Setting<String> API_KEY = Setting.text("tools.tavily-api-key",
-            "the Tavily API key web_search searches with").defaultsTo("");
+            "the Tavily API key web_search searches with").defaultsTo("").asSecret();
 
     /**
      * Module-owned client with bounded timeouts (see

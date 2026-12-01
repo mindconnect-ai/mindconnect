@@ -38,7 +38,7 @@ class SynchronousToolExecutorApprovalTest {
     void aCallThatNeedsNoApprovalRunsAtOnce() {
         executor.execute("r1", "s1", call("c1", "list_files"));
 
-        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("a.tmp"));
+        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("a.tmp"));
         assertThat(executor.waitingInterruptions("r1")).isEmpty();
     }
 
@@ -62,7 +62,7 @@ class SynchronousToolExecutorApprovalTest {
 
         executor.answer(InterruptionAnswer.approve("c1"));
 
-        assertThat(executor.result("s1", "c1")).isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
         assertThat(executor.waitingInterruptions("r1")).isEmpty();
         assertThat(deletions).hasValue(1);
     }
@@ -74,7 +74,7 @@ class SynchronousToolExecutorApprovalTest {
         executor.answer(InterruptionAnswer.reject("c1", "keep it"));
 
         assertThat(executor.result("s1", "c1"))
-                .isEqualTo(ToolResult.failed("The user did not approve this call: keep it"));
+                .usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed("The user did not approve this call: keep it"));
         assertThat(deletions).hasValue(0);
     }
 
@@ -85,7 +85,7 @@ class SynchronousToolExecutorApprovalTest {
 
         executor.execute("r1", "s1", call("c2", "delete_file"));
 
-        assertThat(executor.result("s1", "c2")).isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(executor.result("s1", "c2")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
     }
 
     @Test
@@ -98,7 +98,7 @@ class SynchronousToolExecutorApprovalTest {
 
         everyTime.execute("r1", "s1", call("c2", "delete_file"));
 
-        assertThat(everyTime.result("s1", "c1")).isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(everyTime.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
         assertThat(everyTime.result("s1", "c2")).isInstanceOf(ToolResult.Running.class);
         assertThat(deletions).hasValue(1);
     }
@@ -113,7 +113,7 @@ class SynchronousToolExecutorApprovalTest {
         asking.execute("r1", "s1", call("c2", "list_files"));
 
         assertThat(asking.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
-        assertThat(asking.result("s1", "c2")).isEqualTo(ToolResult.ok("a.tmp"));
+        assertThat(asking.result("s1", "c2")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("a.tmp"));
     }
 
     @Test
@@ -125,7 +125,10 @@ class SynchronousToolExecutorApprovalTest {
         askingUnruled.execute("r1", "s1", call("c1", "delete_file"));
         askingUnruled.execute("r1", "s1", call("c2", "list_files"));
 
-        assertThat(askingUnruled.result("s1", "c1")).isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(askingUnruled.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class, finished -> {
+            assertThat(finished.output()).isEqualTo("deleted a.tmp");
+            assertThat(finished.failed()).isFalse();
+        });
         assertThat(askingUnruled.result("s1", "c2")).isInstanceOf(ToolResult.Running.class);
     }
 

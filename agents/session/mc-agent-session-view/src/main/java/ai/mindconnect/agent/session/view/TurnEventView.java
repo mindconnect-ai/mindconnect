@@ -14,7 +14,8 @@ public sealed interface TurnEventView
         permits TurnEventView.AskingLlm, TurnEventView.TextDelta, TurnEventView.Thinking,
                 TurnEventView.ToolCallStarted, TurnEventView.ToolCallResult, TurnEventView.ToolCallFailed,
                 TurnEventView.ApprovalRequested, TurnEventView.ApprovalResolved, TurnEventView.TurnUsage,
-                TurnEventView.Done, TurnEventView.Steered, TurnEventView.SubAgentStarted,
+                TurnEventView.Done, TurnEventView.Failed, TurnEventView.Cancelled, TurnEventView.Steered,
+                TurnEventView.SubAgentStarted,
                 TurnEventView.SubAgentDone, TurnEventView.SubAgentEvent {
 
     /** The model is asked. */
@@ -51,6 +52,12 @@ public sealed interface TurnEventView
 
     /** The turn came to its end. */
     record Done() implements TurnEventView {}
+
+    /** The turn failed; {@code message} says why. */
+    record Failed(String message) implements TurnEventView {}
+
+    /** The turn was cancelled. */
+    record Cancelled() implements TurnEventView {}
 
     /** A message of the user that entered the running turn, shown as the user's. */
     record Steered(String messageId, String text) implements TurnEventView {}

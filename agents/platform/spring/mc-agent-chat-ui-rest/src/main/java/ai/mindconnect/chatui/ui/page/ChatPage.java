@@ -99,7 +99,7 @@ public final class ChatPage {
         this.chatForm = new ChatFormComponent(sessionId, ChatAgent.id(agent), streaming)
                 .withModelLabel(ChatAgent.model(agent))
                 .withAgentCounts(agent, List.of())
-                .withWorkingDir(session.directories().working());
+                .withWorkingDir(session.directories().working().map(String::valueOf).orElse(null));
     }
 
     /**

@@ -134,7 +134,7 @@ public final class LlmChatModelGateway implements ModelGateway {
      */
     private static LlmAnswer namingTheModel(LlmAnswer answer, List<LlmCallEvent> reported) {
         return reported.stream().filter(call -> call.errorStatus() == null).reduce((earlier, later) -> later)
-                .map(call -> answer.withMessages(answer.message().stream()
+                .map(call -> answer.withMessages(answer.messages().stream()
                         .map(message -> message.withModel(call.llmConfigName(), call.modelName())).toList()))
                 .orElse(answer);
     }
@@ -184,10 +184,10 @@ public final class LlmChatModelGateway implements ModelGateway {
         if (!prompt.instructions().isBlank()) {
             messages.add(LlmMessage.system(prompt.instructions()));
         }
-        MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), turnId, prompt.tool());
+        MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), turnId, prompt.tools());
         prompt.history().forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
 
-        return LlmChatGatewayRequestMapper.request(settings, defaultConfig, messages, prompt.tool().stream()
+        return LlmChatGatewayRequestMapper.request(settings, defaultConfig, messages, prompt.tools().stream()
                 .map(tool -> ToolDefinition.of(tool.name(), tool.description(), tool.parametersSchema()))
                 .toList());
     }

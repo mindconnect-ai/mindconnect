@@ -4,7 +4,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -50,12 +50,12 @@ public class CalendarToolProvider implements MultiToolProvider {
     public void bind(ToolEnvironment env) {
         bind(env.get(CalendarAccounts.class)
                 .orElseGet(() -> env.get(Connections.class).map(CalendarAccounts::new).orElse(null)),
-                TimeZones.of(env));
+                UserTimeZone.of(env));
     }
 
     /** The registry directly, in the JVM's zone — for a host without an environment, and for tests. */
     public CalendarToolProvider bind(CalendarAccounts accounts) {
-        return bind(accounts, TimeZones.system());
+        return bind(accounts, UserTimeZone.system());
     }
 
     /**
@@ -63,9 +63,9 @@ public class CalendarToolProvider implements MultiToolProvider {
      * offset is read in the calling user's zone, asked on every call, and the
      * times the tools show are in it too.
      */
-    public CalendarToolProvider bind(CalendarAccounts accounts, TimeZones zones) {
+    public CalendarToolProvider bind(CalendarAccounts accounts, UserTimeZone userTimeZone) {
         this.calendar = accounts == null ? null
-                : new CalendarTools(accounts, zones == null ? TimeZones.system() : zones);
+                : new CalendarTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone);
         return this;
     }
 
@@ -76,7 +76,7 @@ public class CalendarToolProvider implements MultiToolProvider {
 
     @Override
     public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
-        UserId user = caller.map(ToolCallScope::userId).orElse(null);
+        UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
         if (calendar == null || user == null) return Optional.empty();
         return calendar.create(toolName, user);
     }

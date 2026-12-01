@@ -35,7 +35,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 - change what the model reads, not what the session keeps → `ModelCallHookDemo` (session)
 - keep personal data from the model with a plugin of my own → `RedactionDemo` with `RedactionPlugin` (session)
 - refuse bash commands by pattern with a plugin at the tool hook → `BashGuardDemo` (session)
-- keep sessions on files and resume them after a restart → `RestartDemo` (session)
+- keep sessions on files, and a turn that waits for an approval, across a restart → `RestartDemo` (session)
 - keep sessions and messages in my own store → `OwnStorageDemo` (session)
 - set plugin and tool settings in code or from a source, and list them → `SettingsDemo` (session)
 - see what the session level adds to the loop → `LoopAndSessionDemo` (session)

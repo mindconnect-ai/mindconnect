@@ -154,7 +154,8 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * keeps a scratch directory of its own.
      */
     private static SessionDirs dirs(Optional<ToolCallScope> caller) {
-        return caller.map(scope -> SessionDirs.of(scope.workingDir(), scope.additionalDirs())).orElse(SessionDirs.none());
+        return caller.map(scope -> new SessionDirs(scope.workingDirectory().orElse(null), scope.additionalDirectories()))
+                .orElse(SessionDirs.none());
     }
 
     /**
@@ -210,7 +211,7 @@ public final class CodeExecuteToolFactory implements ToolFactory {
      * otherwise. Sanitised because it becomes a directory name.
      */
     private static String sessionKey(Optional<ToolCallScope> caller) {
-        String raw = caller.map(ToolCallScope::sessionId).map(SessionId::value).orElse("shared");
+        String raw = caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse("shared");
         return raw.replaceAll("[^A-Za-z0-9_-]", "-");
     }
 }

@@ -9,7 +9,7 @@ import ai.mindconnect.adminui.ui.component.UserToolsComponent;
 import ai.mindconnect.adminui.ui.page.ProfilePage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.tool.domain.ToolVariable;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
@@ -81,7 +81,7 @@ public class ProfileUiController {
     /** The "Memory" tab — what agents remember about the user; null leaves the tab out. */
     private UserMemoryUiController memoryUi;
     /** Whose zone is what — the users' own, else the installation's ({@code mindconnect.time-zone}). */
-    private TimeZones zones;
+    private UserTimeZone userTimeZone;
     private Clock clock = Clock.systemUTC();
 
     public ProfileUiController(ApiTokenService tokens, UserService userService, NamespaceService namespaceService,
@@ -95,7 +95,7 @@ public class ProfileUiController {
         this.scope = scope;
         this.authEnabled = authEnabled;
         // The JVM's until the host's zones are set, as every server's are (see optionalParts).
-        this.zones = TimeZones.system();
+        this.userTimeZone = UserTimeZone.system();
     }
 
     /**
@@ -108,14 +108,14 @@ public class ProfileUiController {
                        org.springframework.beans.factory.ObjectProvider<ToolConnections> toolConnections,
                        org.springframework.beans.factory.ObjectProvider<UserTools> userTools,
                        org.springframework.beans.factory.ObjectProvider<UserToolUiController> userToolRows,
-                       org.springframework.beans.factory.ObjectProvider<TimeZones> zones,
+                       org.springframework.beans.factory.ObjectProvider<UserTimeZone> userTimeZone,
                        org.springframework.beans.factory.ObjectProvider<UserMemoryUiController> memoryUi) {
         this.toolVariables = toolVariables.getIfAvailable();
         this.toolConnections = toolConnections.getIfAvailable();
         this.userToolsUi = userTools.getIfAvailable();
         this.userToolUiController = userToolRows.getIfAvailable();
         this.memoryUi = memoryUi.getIfAvailable();
-        timeZones(zones.getIfAvailable());
+        timeZones(userTimeZone.getIfAvailable());
     }
 
     /** The clock a token's lifetime is counted from — for tests. */
@@ -125,8 +125,8 @@ public class ProfileUiController {
     }
 
     /** Where the installation's zone comes from — for a host that resolves zones its own way, and for tests. */
-    ProfileUiController timeZones(TimeZones zones) {
-        if (zones != null) this.zones = zones;
+    ProfileUiController timeZones(UserTimeZone userTimeZone) {
+        if (userTimeZone != null) this.userTimeZone = userTimeZone;
         return this;
     }
 
@@ -144,7 +144,7 @@ public class ProfileUiController {
                         userToolUiController == null ? List.of() : userToolUiController.rows(id),
                         userToolsUi == null ? java.util.Map.of() : userToolsUi.catalogue(),
                         userToolsUi != null && userToolsUi.available()))
-                .timeZone(zones.zoneOf(id))
+                .timeZone(userTimeZone.zoneOf(id))
                 .memoryTab(memoryUi == null ? null : memoryUi.tab(id).orElse(null))
                 .render();
     }
@@ -166,9 +166,9 @@ public class ProfileUiController {
             updated = userService.setTimeZone(id, wanted);
         } catch (IllegalArgumentException e) {
             return UiPatch.of().patch(UiPatch.Operation.replace(ProfilePage.TIME_ZONE_FORM_ID,
-                    ProfilePage.timeZoneForm(userService.timeZone(id).orElse(null), zones.zoneOf(id), e.getMessage())));
+                    ProfilePage.timeZoneForm(userService.timeZone(id).orElse(null), userTimeZone.zoneOf(id), e.getMessage())));
         }
-        java.time.ZoneId zone = zones.zoneOf(id);
+        java.time.ZoneId zone = userTimeZone.zoneOf(id);
         return UiPatch.of()
                 .patch(UiPatch.Operation.replace(ProfilePage.TIME_ZONE_FORM_ID,
                         ProfilePage.timeZoneForm(updated.timeZone(), zone, null)))

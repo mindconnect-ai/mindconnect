@@ -94,7 +94,6 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-file</artifactId>
             <version>${project.version}</version>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

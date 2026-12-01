@@ -168,7 +168,7 @@ class ToolCallStepTest {
                 return "ok";
             }
         });
-        ToolCallScope alice = new ToolCallScope(UserId.of("alice"), SessionId.random(), null);
+        ToolCallScope alice = ToolCallScope.ofSession(UserId.of("alice"), SessionId.random());
         WorkflowExecutorService service = new WorkflowExecutorService(SpiWorkflowContextFactory.create(new JsonMapperFactory(List.of())));
 
         assertThat(service.executeWorkflow(workflow("{}"), Map.of("topic", "unused"),

@@ -1,9 +1,8 @@
 package ai.mindconnect.demo.session;
 
-import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
@@ -33,7 +32,7 @@ public final class LoopAndSessionDemo {
 
         private final Map<String, Integer> stock = Map.of("chair", 12, "desk", 3, "lamp", 0);
 
-        @ToolMethod("How many pieces of an item are in stock.")
+        @ToolMethod(name = "in_stock", description = "How many pieces of an item are in stock.")
         int inStock(@ToolParameter("the item in the singular, such as chair") String item) {
             return stock.getOrDefault(item, 0);
         }
@@ -46,16 +45,15 @@ public final class LoopAndSessionDemo {
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build();
         AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
-                "You answer questions about the warehouse in one sentence. Use the tools.").withTools(List.of("in_stock"));
+                "You answer questions about the warehouse in one sentence. Use the tools.").withTools("in_stock");
+        MethodTool inStock = MethodTool.of(new Warehouse()::inStock);
         String question = "How many desks are in stock?";
 
-        try (AgentLoop loop = new AgentLoopBuilder().model(model).turnAgent(assistant)
-                .toolResolver(MethodToolResolver.of(new Warehouse())).build()) {
+        try (AgentLoop loop = new AgentLoopBuilder().model(model).turnAgent(assistant).tool(inStock).build()) {
             System.out.println("loop:    " + loop.ask(new InMemoryTurnJournal(), question));
         }
 
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().model(model)
-                .toolResolver(MethodToolResolver.of(new Warehouse())).build()) {
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().model(model).tool(inStock).build()) {
             System.out.println("session: " + runtime.ask(runtime.openSession(assistant).id(), question));
         }
     }

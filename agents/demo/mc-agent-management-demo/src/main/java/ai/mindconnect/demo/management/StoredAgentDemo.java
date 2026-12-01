@@ -3,13 +3,12 @@ package ai.mindconnect.demo.management;
 import java.io.IOException;
 import java.nio.file.Files;
 
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -46,16 +45,15 @@ public final class StoredAgentDemo {
                 .build()) {
             ManagedAgent agent = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
                     "explainer", "Explains household things.", "Answer in one short sentence, in English.")));
-            ManagedSession managed = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ada, agent.id()));
-            Session session = runtime.sessionRuntime().session(managed.id());
+            SessionId sessionId = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ada, agent.id())).id();
 
-            System.out.println("1. agent version " + agent.version() + ": " + runtime.sessionRuntime().ask(session.id(), question));
+            System.out.println("1. agent version " + agent.version() + ": " + runtime.sessionRuntime().ask(sessionId, question));
 
             ManagedAgent changed = runtime.agentManagement().update(agent.id(), agent.version(), stored ->
                     stored.withDefinition(stored.definition().withInstructions("Answer in one short sentence, in German.")));
 
             System.out.println("2. agent version " + changed.version() + ", same session: "
-                    + runtime.sessionRuntime().ask(session.id(), question));
+                    + runtime.sessionRuntime().ask(sessionId, question));
         }
     }
 }

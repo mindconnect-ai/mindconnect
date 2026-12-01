@@ -81,7 +81,6 @@ ai.mindconnect.agent.session.port.out.SessionRepository <- session-repository-fi
 ai.mindconnect.agent.session.port.out.SessionStore <- management
 ai.mindconnect.agent.session.port.out.SubAgentInheritance <- application
 ai.mindconnect.agent.session.port.out.TokenCounter <- tokenizer
-ai.mindconnect.agent.session.port.out.UserTimeZone <- application
 ai.mindconnect.agent.session.service.SessionEventHub <- runtime
 ai.mindconnect.agent.session.taskqueue.service.QueuedBackgroundWork <- runtime
 ai.mindconnect.agent.skill.port.out.SkillRepository <- skill-repository-file
@@ -130,8 +129,8 @@ ai.mindconnect.agent.session.port.out.SessionStore
 ai.mindconnect.agent.session.port.out.SubAgentInheritance
 ai.mindconnect.agent.session.port.out.TokenCounter
 ai.mindconnect.agent.session.port.out.ToolActivation
-ai.mindconnect.agent.session.port.out.UserTimeZone
 ai.mindconnect.agent.skill.port.out.SkillRepository
+ai.mindconnect.agent.tool.port.out.UserTimeZone
 ai.mindconnect.agent.tools.todo.TodoListRepository
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository
 ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository
@@ -172,7 +171,6 @@ agent.approval.time-limit
 agent.instructions.user-dir
 agent.skills.user-dir
 agent.sub-agents.max-depth
-agent.task-queue.run-workers
 agent.tools.unruled
 agent.trace.max-per-session
 code-exec.cpus
@@ -184,19 +182,21 @@ code-exec.runtime
 code-exec.timeout-seconds
 data.base-dir
 encryption.secret-key
-file-store.backend
+file-store.persistence
 migrations.enabled
 namespace
 persistence
+task-queue.persistence
+task-queue.run-workers
 tools.base-dir
 tools.disabled
 tools.tavily-api-key
 tools.warm-up-at-start
 tools.working-dir-root
 users.home
-vector-store.backend
 vector-store.embedding-config
 vector-store.password
+vector-store.persistence
 vector-store.url
 vector-store.user
 working-dirs.choice

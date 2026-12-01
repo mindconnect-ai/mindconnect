@@ -48,7 +48,7 @@ public final class SessionStatusDemo {
         UserId ada = UserId.of("ada");
         AgentDefinition assistant = AgentDefinition.of("assistant", "Helps with operations.",
                 "Use your tools. Ask the user with ask_user only when the task tells you to ask. Answer in one sentence.")
-                .withTools(List.of("restart_service", "ask_user"));
+                .withTools("restart_service", "ask_user");
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -59,15 +59,16 @@ public final class SessionStatusDemo {
                 .dataDirectory(Files.createTempDirectory("session-status-demo"))
                 .tool(RESTART_SERVICE, new AskUserTool())
                 .build()) {
-            String[][] work = {
-                    {"Greeting", "Say hello."},
-                    {"Billing restart", "Restart the billing service."},
-                    {"Birthday note", "Write a birthday note for my colleague; ask me for the name first."}};
-            for (String[] each : work) {
+            record Work(String title, String task) {
+            }
+            for (Work work : List.of(
+                    new Work("Greeting", "Say hello."),
+                    new Work("Billing restart", "Restart the billing service."),
+                    new Work("Birthday note", "Write a birthday note for my colleague; ask me for the name first."))) {
                 ManagedSession managed = runtime.sessionManagement().open(SessionSpec.of(ada, assistant));
-                runtime.sessionManagement().rename(managed.id(), each[0]);
+                runtime.sessionManagement().rename(managed.id(), work.title());
                 // Returns when the turn has ended or waits for an answer.
-                runtime.sessionRuntime().start(managed.id(), each[1]);
+                runtime.sessionRuntime().start(managed.id(), work.task());
             }
             print(runtime, ada);
 

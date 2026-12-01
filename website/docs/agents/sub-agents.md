@@ -12,7 +12,7 @@ run_agent("web-researcher", "Research Qdrant")
 ```
 
 An agent can call the agents its sub-agents name (`subAgents()` of its
-definition, set with `withSubAgents(List.of(…))`), and no others: naming them is what gives it `run_agent`, `run_agents` and
+definition, set with `withSubAgents(…)`), and no others: naming them is what gives it `run_agent`, `run_agents` and
 `list_agents` in the first place, and an agent without one has none of them —
 unless its session brings agents of its own, as a project does (below).
 Agents marked `callableByAgents: false` — the runtime's own helpers, like the

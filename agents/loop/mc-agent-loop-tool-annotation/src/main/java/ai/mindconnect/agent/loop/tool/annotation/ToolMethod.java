@@ -17,7 +17,9 @@ import java.lang.annotation.Target;
  * String currentTime(@ToolParameter("IANA time zone, such as Europe/Paris") String zone) { ... }
  * }</pre>
  *
- * The tool is then named {@code current_time}, the method's name in snake case.
+ * The tool is then named {@code current_time}, the method's name in snake case. Where the name is
+ * written elsewhere as a string — an agent's tools, a permission rule — the annotation states it, so a
+ * reader finds the string where the tool is: {@code @ToolMethod(name = "current_time", description = "…")}.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

@@ -34,6 +34,6 @@ public final class MemoryReadToolFactory implements ToolFactory {
 
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new MemoryReadTool(service, caller.map(ToolCallScope::userId).orElse(null), caller.map(ToolCallScope::agentId).orElse(null), MemoryReach.of(binding));
+        return new MemoryReadTool(service, caller.flatMap(ToolCallScope::userId).orElse(null), caller.flatMap(ToolCallScope::agentId).orElse(null), MemoryReach.of(binding));
     }
 }

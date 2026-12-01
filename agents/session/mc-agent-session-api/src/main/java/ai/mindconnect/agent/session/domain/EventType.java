@@ -47,7 +47,7 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
             new EventType<>("tool_call_failed", details -> new TurnStreamEvent.ToolCallFailed(
                     text(details, "callId"), text(details, "toolName"), text(details, "error")));
 
-    public static final EventType<TurnStreamEvent.MessageWritten> MESSAGE = new EventType<>("message",
+    public static final EventType<TurnStreamEvent.MessageWritten> MESSAGE_WRITTEN = new EventType<>("message",
             details -> new TurnStreamEvent.MessageWritten(
                     new TurnMessageConverter().fromJson(map(details, "message"))));
 
@@ -87,10 +87,10 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
      * {@code CANCELLED}, as a cancelled turn was told before it had a kind of its own, is no failure:
      * {@link SessionEvent#is} counts it as {@link #CANCELLED}.
      */
-    public static final EventType<SessionStreamEvent.Failed> ERROR = new EventType<>("error",
+    public static final EventType<SessionStreamEvent.Failed> FAILED = new EventType<>("error",
             details -> new SessionStreamEvent.Failed(new TurnFailure(failureKind(details), text(details, "message"))));
 
-    /** The kind {@code cancelled}: a turn that was cancelled; see {@link #ERROR} for one kept before it existed. */
+    /** The kind {@code cancelled}: a turn that was cancelled; see {@link #FAILED} for one kept before it existed. */
     public static final EventType<SessionStreamEvent.Cancelled> CANCELLED = new EventType<>("cancelled",
             details -> new SessionStreamEvent.Cancelled(text(details, "message")));
 
@@ -108,8 +108,8 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     /** The runtime's own kinds: the loop's, then what the runtime adds. */
     public static final List<EventType<?>> TYPES = List.of(ASKING_LLM, TEXT_DELTA, THINKING, TOOL_CALL_STARTED,
-            TOOL_CALL_RESULT, TOOL_CALL_FAILED, MESSAGE, TURN_USAGE, APPROVAL_REQUESTED, INPUT_REQUESTED,
-            WAITING, RESUMED, APPROVAL_RESOLVED, DONE, ERROR, CANCELLED, STEERED, SUB_AGENT_STARTED, SUB_AGENT_DONE);
+            TOOL_CALL_RESULT, TOOL_CALL_FAILED, MESSAGE_WRITTEN, TURN_USAGE, APPROVAL_REQUESTED, INPUT_REQUESTED,
+            WAITING, RESUMED, APPROVAL_RESOLVED, DONE, FAILED, CANCELLED, STEERED, SUB_AGENT_STARTED, SUB_AGENT_DONE);
 
     T read(Map<String, Object> details) {
         return reader.apply(details);

@@ -292,6 +292,6 @@ public final class MemoryPlugin implements Plugin {
                             + "The summary below covers the earlier portion of the conversation.\n\nSummary:\n"
                             + summary.get().text()))));
         }
-        return new LlmPrompt(prompt.modelSettings(), instructions, prompt.tool(), sent);
+        return new LlmPrompt(prompt.modelSettings(), instructions, prompt.tools(), sent);
     }
 }

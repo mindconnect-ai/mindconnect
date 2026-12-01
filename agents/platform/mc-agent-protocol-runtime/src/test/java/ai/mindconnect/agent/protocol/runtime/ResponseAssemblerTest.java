@@ -43,7 +43,7 @@ class ResponseAssemblerTest {
     }
 
     private static SessionEvent written(TurnMessage message) {
-        return said(EventType.MESSAGE, new TurnStreamEvent.MessageWritten(message));
+        return said(EventType.MESSAGE_WRITTEN, new TurnStreamEvent.MessageWritten(message));
     }
 
     private static SessionEvent called(String callId, String tool, Map<String, Object> arguments) {

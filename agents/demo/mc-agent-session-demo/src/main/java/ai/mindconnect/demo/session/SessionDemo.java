@@ -1,9 +1,8 @@
 package ai.mindconnect.demo.session;
 
-import java.util.List;
 import java.util.Map;
 
-import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -31,7 +30,7 @@ public final class SessionDemo {
 
         private final Map<String, Integer> stock = Map.of("chair", 12, "desk", 3, "lamp", 0);
 
-        @ToolMethod("How many pieces of an item are in stock.")
+        @ToolMethod(name = "in_stock", description = "How many pieces of an item are in stock.")
         int inStock(@ToolParameter("the item in the singular, such as chair") String item) {
             return stock.getOrDefault(item, 0);
         }
@@ -39,7 +38,7 @@ public final class SessionDemo {
 
     public static void main(String[] args) {
         AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
-                "You answer questions about the warehouse in one sentence. Use the tools.").withTools(List.of("in_stock"));
+                "You answer questions about the warehouse in one sentence. Use the tools.").withTools("in_stock");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -47,7 +46,7 @@ public final class SessionDemo {
                         .model("gpt-6-luna")
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
-                .toolResolver(MethodToolResolver.of(new Warehouse()))
+                .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
             Session session = runtime.openSession(assistant);
 

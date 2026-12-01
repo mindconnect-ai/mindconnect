@@ -45,7 +45,7 @@ import java.util.Objects;
 public class WorkflowMutator {
 
     /** Where a step lives in the tree: which list, at which index. */
-    public record StepLocation(List<StepData> container, int index, StepData step) {}
+    public record StepLocation(List<StepData> siblings, int index, StepData step) {}
 
     /**
      * Locates a step by its unique name. Returns {@code null} if no step
@@ -71,7 +71,7 @@ public class WorkflowMutator {
         if (loc == null) {
             throw new IllegalArgumentException("No step named '" + afterStepRef + "'");
         }
-        loc.container.add(loc.index + 1, newStep);
+        loc.siblings.add(loc.index + 1, newStep);
     }
 
     /**
@@ -182,7 +182,7 @@ public class WorkflowMutator {
     public boolean delete(WorkflowData wf, String stepRef) {
         StepLocation loc = find(wf, stepRef);
         if (loc == null) return false;
-        loc.container.remove(loc.index);
+        loc.siblings.remove(loc.index);
         return true;
     }
 

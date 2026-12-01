@@ -434,10 +434,10 @@ booked two hours late. Take the resolver in `bind`, ask it in `execute`, so a
 zone the user changes on their profile page applies to the next call:
 
 ```java
-private TimeZones zones = TimeZones.system();
+private UserTimeZone zones = UserTimeZone.system();
 
 @Override public void bind(ToolEnvironment env) {
-    zones = TimeZones.of(env);            // the host's resolver, the JVM's zone without one
+    zones = UserTimeZone.of(env);            // the host's resolver, the JVM's zone without one
 }
 
 @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {

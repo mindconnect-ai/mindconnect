@@ -14,20 +14,20 @@ import java.util.Optional;
  */
 final class ChainedDocumentTextReader implements DocumentTextReader {
 
-    private final List<DocumentTextReader> reader;
+    private final List<DocumentTextReader> readers;
 
-    ChainedDocumentTextReader(List<DocumentTextReader> reader) {
-        this.reader = List.copyOf(reader);
+    ChainedDocumentTextReader(List<DocumentTextReader> readers) {
+        this.readers = List.copyOf(readers);
     }
 
     @Override
     public boolean canRead(String contentType) {
-        return reader.stream().anyMatch(each -> each.canRead(contentType));
+        return readers.stream().anyMatch(each -> each.canRead(contentType));
     }
 
     @Override
     public Optional<String> read(String url, String contentType, InputStream body) throws IOException {
-        for (DocumentTextReader each : reader) {
+        for (DocumentTextReader each : readers) {
             if (each.canRead(contentType)) return each.read(url, contentType, body);
         }
         return Optional.empty();

@@ -12,7 +12,7 @@ import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import java.util.List;
 import org.springframework.core.env.Environment;
 import org.springframework.context.annotation.Import;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.user.port.out.PreferenceRepository;
 import ai.mindconnect.user.adapter.file.FileUserPlugin;
 import ai.mindconnect.user.plugin.UserPlugin;
@@ -106,7 +106,7 @@ public class FilePersistenceAutoConfiguration {
                     RegistryExport.of("preferenceRepository", PreferenceRepository.class),
                     RegistryExport.of("userService", UserService.class),
                     // The zone each user lives in, for the profile page as for the runtime's prompt and tools.
-                    RegistryExport.of("timeZones", TimeZones.class),
+                    RegistryExport.of("timeZones", UserTimeZone.class),
                     RegistryExport.of("connectionRepository", ConnectionRepository.class),
                     RegistryExport.of("oAuthProviderRepository", OAuthProviderRepository.class),
                     // What each user's screens remember; a service without a port.

@@ -48,7 +48,7 @@ final class ManagementRuntimeFactory {
         if (!part.userHomes) {
             // In a session, the tools work in the session's working directory; in the users' homes the
             // tools are the registry's alone, switched on by whoever runs the installation.
-            sessionRuntimeBuilder.tools(BuiltInTools.all());
+            sessionRuntimeBuilder.builtInTools(BuiltInTools.all());
         }
         part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
         InstallationPlugins.of(sessionRuntimeBuilder, registry, part).forEach(sessionRuntimeBuilder::plugin);

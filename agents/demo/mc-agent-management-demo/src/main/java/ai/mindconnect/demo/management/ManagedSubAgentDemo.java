@@ -13,10 +13,11 @@ import java.util.stream.Collectors;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
@@ -25,7 +26,6 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.schema.Schema;
 
 /**
  * Two stored agents, one the other's sub-agent: the lead names the researcher in {@code withSubAgents}
@@ -51,18 +51,17 @@ public final class ManagedSubAgentDemo {
             "Nordlicht's first product was the vacuum flask Polar, launched in 1961; 40,000 sold in its first year.",
             "Nordlicht moved to Delmenhorst in 1978 and has 310 employees today.");
 
-    /** The archive the researcher alone works with: the entries that share a word with the query. */
-    private static final Tool ARCHIVE_SEARCH = Tool.of("archive_search", "Searches the archive of the company Nordlicht.",
-            Schema.object().prop("query", Schema.string().description("a few keywords")).require("query"),
-            arguments -> {
-                List<String> words = Arrays.stream(((String) arguments.get("query")).toLowerCase(Locale.ROOT)
-                        .split("\\W+")).filter(word -> word.length() > 2).toList();
-                String hits = ARCHIVE.stream().filter(entry -> words.stream()
-                        .anyMatch(entry.toLowerCase(Locale.ROOT)::contains)).collect(Collectors.joining("\n"));
-                return hits.isEmpty() ? "No entry matches." : hits;
-            });
-
     private ManagedSubAgentDemo() {
+    }
+
+    /** The archive the researcher alone works with: the entries that share a word with the query. */
+    @ToolMethod(name = "archive_search", description = "Searches the archive of the company Nordlicht.")
+    static String archiveSearch(@ToolParameter("a few keywords") String query) {
+        List<String> words = Arrays.stream(query.toLowerCase(Locale.ROOT).split("\\W+"))
+                .filter(word -> word.length() > 2).toList();
+        String hits = ARCHIVE.stream().filter(entry -> words.stream()
+                .anyMatch(entry.toLowerCase(Locale.ROOT)::contains)).collect(Collectors.joining("\n"));
+        return hits.isEmpty() ? "No entry matches." : hits;
     }
 
     public static void main(String[] args) throws IOException {
@@ -73,12 +72,12 @@ public final class ManagedSubAgentDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .dataDirectory(Files.createTempDirectory("managed-sub-agent-demo"))
-                .tool(ARCHIVE_SEARCH)
+                .tool(MethodTool.of(ManagedSubAgentDemo::archiveSearch))
                 .build()) {
             runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher",
                     "Looks things up in the archive of the company Nordlicht.",
                     "Search the archive with a few keywords, then answer in one sentence from what it returns.")
-                    .withTools(List.of("archive_search"))));
+                    .withTools("archive_search")));
             ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("lead",
                     "Answers questions about the company Nordlicht.",
                     "You have no archive: hand every question about Nordlicht to the researcher with run_agent, "
@@ -86,13 +85,13 @@ public final class ManagedSubAgentDemo {
                             + "question that comes with other questions: start the researcher with background: true, "
                             + "answer the other questions at once, and pass the researcher's answer on when it arrives. "
                             + "Answer in one sentence.")
-                    .withSubAgents(List.of("researcher"))));
+                    .withSubAgents("researcher")));
 
             SessionRuntime sessionRuntime = runtime.sessionRuntime();
-            ManagedSession managed = runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
-            Session session = sessionRuntime.session(managed.id());
+            SessionId sessionId = runtime.sessionManagement()
+                    .open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id())).id();
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
-            try (Subscription subscription = sessionRuntime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = sessionRuntime.subscribeIncludingChildSessions(sessionId, event -> {
                 // A sub-agent's session, in the foreground or the background, names its agent and its session.
                 String who = labels.computeIfAbsent(event.sessionId(), id -> labelOf(sessionRuntime.session(id)));
                 switch (event.event()) {
@@ -107,19 +106,18 @@ public final class ManagedSubAgentDemo {
             })) {
                 String alone = "When was Nordlicht founded, and by whom?";
                 System.out.println("> " + alone);
-                sessionRuntime.ask(session.id(), alone);
+                sessionRuntime.ask(sessionId, alone);
 
                 String withOther = "What was Nordlicht's first product, and how many sold in its first year? "
                         + "And what is 17 times 23?";
                 System.out.println("> " + withOther);
-                sessionRuntime.start(session.id(), withOther);
-                System.out.println("[session " + sessionRuntime.awaitIdle(session.id(), Duration.ofMinutes(2)) + "]");
+                sessionRuntime.start(sessionId, withOther);
+                System.out.println("[session " + sessionRuntime.awaitIdle(sessionId, Duration.ofMinutes(2)) + "]");
             }
         }
     }
 
     private static String labelOf(Session session) {
-        Object name = session.metadata().get(Session.SUB_AGENT_SESSION_NAME);
-        return session.agent().name() + (name == null ? "" : " (session " + name + ")");
+        return session.agent().name() + session.subAgentSessionName().map(name -> " (session " + name + ")").orElse("");
     }
 }

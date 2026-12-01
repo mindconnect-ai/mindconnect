@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.virtualenv;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -104,7 +105,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
 
     /** The session's directory on this machine, which the prompt names; {@code null} without one. */
     private static Path localDir(ToolCallScope scope) {
-        return scope == null || !scope.hasWorkingDir() ? null : Path.of(scope.workingDir()).toAbsolutePath().normalize();
+        return scope == null ? null : scope.workingDirectory().map(directory -> directory.toAbsolutePath().normalize()).orElse(null);
     }
 
     WorkspaceKey key(ToolCallScope scope, ToolBinding tool) {
@@ -112,14 +113,11 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
         String template = override == null || String.valueOf(override).isBlank()
                 ? defaultTemplate : String.valueOf(override).strip();
         String sessionKey;
-        if (scope != null && scope.rootSessionId() != null) {
-            sessionKey = scope.rootSessionId().value();
-        } else if (scope != null && scope.sessionId() != null) {
-            sessionKey = scope.sessionId().value();
-        } else if (scope != null && scope.userId() != null) {
-            sessionKey = "user-" + scope.userId().value();
-        } else {
+        if (scope == null) {
             sessionKey = "shared";
+        } else {
+            sessionKey = scope.rootSessionId().or(scope::sessionId).map(SessionId::value)
+                    .or(() -> scope.userId().map(user -> "user-" + user.value())).orElse("shared");
         }
         return new WorkspaceKey(template, sessionKey, scope);
     }
@@ -131,10 +129,10 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
      * attachment could not be mirrored.
      */
     void mirrorUploads(ToolCallScope scope, WorkspaceKey key) {
-        if (scope == null || !scope.hasWorkingDir()) {
+        if (scope == null || scope.workingDirectory().isEmpty()) {
             return;
         }
-        Path uploads = Path.of(scope.workingDir()).resolve(UPLOADS);
+        Path uploads = scope.workingDirectory().get().resolve(UPLOADS);
         if (!Files.isDirectory(uploads)) {
             return;
         }

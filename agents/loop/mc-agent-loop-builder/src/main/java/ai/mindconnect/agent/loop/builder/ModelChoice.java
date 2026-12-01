@@ -21,16 +21,16 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
  * @param defaultModel the config an agent runs on when its model settings name none, or {@code null}
  * @param modelGateway the gateway given to {@code modelGateway(...)}, or {@code null}
  */
-public record ModelChoice(List<LlmConfig> config, LlmChatGateway chatGateway, String defaultModel,
+public record ModelChoice(List<LlmConfig> configs, LlmChatGateway chatGateway, String defaultModel,
                           ModelGateway modelGateway) {
 
     public ModelChoice {
-        config = List.copyOf(config);
+        configs = List.copyOf(configs);
     }
 
     /** Was the model given one of the three ways? */
     public boolean isGiven() {
-        return !config.isEmpty() || chatGateway != null || modelGateway != null;
+        return !configs.isEmpty() || chatGateway != null || modelGateway != null;
     }
 
     /**
@@ -40,7 +40,7 @@ public record ModelChoice(List<LlmConfig> config, LlmChatGateway chatGateway, St
      */
     public void check() {
         List<String> given = new ArrayList<>();
-        if (!config.isEmpty()) given.add("model(LlmConfig...)");
+        if (!configs.isEmpty()) given.add("model(LlmConfig...)");
         if (chatGateway != null) given.add("chatGateway(LlmChatGateway)");
         if (modelGateway != null) given.add("modelGateway(ModelGateway)");
         if (given.size() > 1) {
@@ -48,11 +48,11 @@ public record ModelChoice(List<LlmConfig> config, LlmChatGateway chatGateway, St
                     + ": call only one of them");
         }
         if (defaultModel != null && modelGateway != null) {
-            throw new IllegalStateException("defaultModel(String) names a config of the LLM gateway; a "
+            throw new IllegalStateException("defaultModel(String) names a configs of the LLM gateway; a "
                     + "modelGateway(ModelGateway) of your own reads an agent's model settings itself");
         }
-        if (defaultModel != null && !config.isEmpty()
-                && config.stream().noneMatch(one -> one.name().equals(defaultModel))) {
+        if (defaultModel != null && !configs.isEmpty()
+                && configs.stream().noneMatch(one -> one.name().equals(defaultModel))) {
             throw new IllegalStateException("defaultModel(\"" + defaultModel + "\") names none of the configs "
                     + "given to model(LlmConfig...)");
         }
@@ -60,6 +60,6 @@ public record ModelChoice(List<LlmConfig> config, LlmChatGateway chatGateway, St
 
     /** The config an agent that names none runs on: the one {@code defaultModel} names, else the first given. */
     public String defaultConfig() {
-        return defaultModel != null || config.isEmpty() ? defaultModel : config.get(0).name();
+        return defaultModel != null || configs.isEmpty() ? defaultModel : configs.get(0).name();
     }
 }

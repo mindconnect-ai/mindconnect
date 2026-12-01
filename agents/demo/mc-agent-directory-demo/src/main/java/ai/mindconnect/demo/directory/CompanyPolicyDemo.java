@@ -26,7 +26,6 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Company rules a developer cannot loosen, in a harness built on {@code DirectorySessionRuntimeBuilder}.
@@ -50,25 +49,10 @@ public final class CompanyPolicyDemo {
     private CompanyPolicyDemo() {
     }
 
-    /** The company's rules, weighed with those of the settings files. */
-    static final class CompanyPolicy implements Plugin {
-
-        private final List<PermissionRule> rules;
-
-        /** Reads the permission lists of a file shaped like {@code settings.json}. */
-        CompanyPolicy(Path file) {
-            rules = SettingsFilePlugin.permissionRules(file);
-        }
-
-        @Override
-        public String name() {
-            return "company-policy";
-        }
-
-        @Override
-        public void install(PluginRegistry registry) {
-            registry.contribute(PermissionRuleSource.class, session -> rules);
-        }
+    /** The company's rules, from a file shaped like {@code settings.json}, weighed with those of the settings files. */
+    static Plugin companyPolicy(Path file) {
+        List<PermissionRule> rules = SettingsFilePlugin.permissionRules(file);
+        return Plugin.of("company-policy", registry -> registry.contribute(PermissionRuleSource.class, session -> rules));
     }
 
     public static void main(String[] args) throws IOException {
@@ -84,7 +68,7 @@ public final class CompanyPolicyDemo {
 
         AgentDefinition coder = AgentDefinition.of("coder", "Writes files and runs commands.",
                 "You work in the project with your tools. Answer in one sentence.")
-                .withTools(List.of("file_write", "file_read", "bash"));
+                .withTools("file_write", "file_read", "bash");
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -93,16 +77,16 @@ public final class CompanyPolicyDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .home(home)
-                .plugin(new CompanyPolicy(companyFile))
+                .plugin(companyPolicy(companyFile))
                 // Only to show what the model is offered on each round of the turn.
                 .plugin(Plugin.before(SessionHook.MODEL_CALL, call -> {
                     if (ModelCall.TURN.equals(call.purpose())) {
-                        System.out.println("  offered: " + call.prompt().tool().stream().map(ToolDefinition::name).toList());
+                        System.out.println("  offered: " + call.prompt().tools().stream().map(ToolDefinition::name).toList());
                     }
                     return BeforeOutcome.proceed(call);
                 }))
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(coder)
+            Session session = runtime.openSession(SessionSpec.of(coder)
                     .inDirectory(Files.createTempDirectory("project")));
             turn(runtime, session, "Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.");
             turn(runtime, session, "Append ' again' to notes.txt.");

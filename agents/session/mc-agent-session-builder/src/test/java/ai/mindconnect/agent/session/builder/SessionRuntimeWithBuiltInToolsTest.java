@@ -64,7 +64,7 @@ class SessionRuntimeWithBuiltInToolsTest {
         PluginRegistry registry = new DefaultPluginRegistry();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
-                .tools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
+                .builtInTools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
             Session inProject = runtime.sessionService().open(SessionSpec.of(READER).inDirectory(project));
             Session elsewhere = runtime.sessionService().open(SessionSpec.of(READER));
 
@@ -83,7 +83,7 @@ class SessionRuntimeWithBuiltInToolsTest {
         PluginRegistry registry = new DefaultPluginRegistry();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
-                .tools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
+                .builtInTools(BuiltInTools.in(fallback)).without(SessionTitleGeneratorPlugin.class).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(worker));
             ToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                     .forSession(worker, session);

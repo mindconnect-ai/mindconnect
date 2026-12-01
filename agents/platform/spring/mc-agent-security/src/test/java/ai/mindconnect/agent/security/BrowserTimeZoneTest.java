@@ -2,7 +2,7 @@ package ai.mindconnect.agent.security;
 
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.in.UserService;
@@ -93,6 +93,6 @@ class BrowserTimeZoneTest {
 
         assertThat(users.find(DEV)).get().extracting(User::timeZone).isNull();
         assertThat(new UserTimeZones(users, ZoneId.of("UTC")).zoneOf(DEV)).isEqualTo(ZoneId.of("UTC"));
-        assertThat(TimeZones.parse("Nowhere/Special")).isEmpty();
+        assertThat(UserTimeZone.parse("Nowhere/Special")).isEmpty();
     }
 }

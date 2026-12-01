@@ -136,7 +136,7 @@ class AgentResolutionTest {
         String session = mc().open("--agent", "keeper");
         model.answer(TurnMessage.assistant("Kept."), TurnMessage.assistant("Kept again."));
         mc().run("ask", session, "Hi.");
-        assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name).contains("file_read")
+        assertThat(model.prompts.getLast().tools()).extracting(ToolDefinition::name).contains("file_read")
                 .doesNotContain("grep");
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
@@ -149,7 +149,7 @@ class AgentResolutionTest {
         mc().run("ask", session, "Again.");
 
         assertThat(model.prompts.getLast().instructions()).startsWith("You keep as edited.");
-        assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name)
+        assertThat(model.prompts.getLast().tools()).extracting(ToolDefinition::name)
                 .contains("file_read", "grep");
     }
 
@@ -165,7 +165,7 @@ class AgentResolutionTest {
         mc().run("ask", session, "Again.");
 
         assertThat(model.prompts.getLast().instructions()).startsWith("You help as edited.");
-        assertThat(model.prompts.getLast().tool()).extracting(ToolDefinition::name)
+        assertThat(model.prompts.getLast().tools()).extracting(ToolDefinition::name)
                 .contains("file_read", "grep");
     }
 

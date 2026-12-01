@@ -18,7 +18,7 @@ import ai.mindconnect.plugin.Setting;
  *
  * <pre>{@code
  * new SessionRuntimeBuilder()
- *         .tools(BuiltInTools.in(workspace))
+ *         .builtInTools(BuiltInTools.in(workspace))
  *         .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
  * }</pre>
  *

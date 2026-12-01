@@ -49,8 +49,15 @@ import java.util.regex.Pattern;
  * ({@code Optional<UserService> users}), a type variable, {@code var} without {@code new}, a lambda
  * parameter without a type, a catch parameter and generated code. A name whose last word only looks
  * plural ({@code status}, {@code args}, {@code millis}) is no plural.
+ *
+ * <p>The reverse direction too: a field, parameter or record component that holds a list, set, queue or
+ * array of things has a plural name ({@code List<LlmConfig> configs}, not {@code config}). A name that says
+ * many without a plural ending passes — a collective or mass noun ({@code history}, {@code content}), a
+ * participle or adjective naming the role ({@code excluded}, {@code pending}), a phrase with a preposition
+ * ({@code toClose}, {@code byModel}) — and so does a varargs parameter: a builder's {@code tool(Tool... tool)}
+ * names the part it adds, one or several at a time, and the other varargs methods follow it.
  */
-public record PluralNameRule(Path root, Set<String> directory) {
+public record PluralNameRule(Path root, Set<String> directories) {
 
     private static final String MAIN_SOURCES = "src/main/java";
 
@@ -118,10 +125,49 @@ public record PluralNameRule(Path root, Set<String> directory) {
             "this", "throw", "throws", "transient", "try", "void", "volatile", "while", "true", "false", "null",
             "var", "yield", "record", "sealed", "permits", "_");
 
+    /** The kinds of declaration a caller sees: a list named in the singular there misleads beyond the method. */
+    private static final Set<String> MANY_KIND = Set.of("field", "record component", "parameter");
+
+    /** Simple type names of a list of things, read in the reverse direction: such a variable has a plural name. */
+    private static final Set<String> MANY = Set.of(
+            "Iterable", "Collection", "List", "Set", "SortedSet", "NavigableSet", "Queue", "Deque", "Stream",
+            "ArrayList", "LinkedList", "HashSet", "LinkedHashSet", "TreeSet", "ArrayDeque", "CopyOnWriteArrayList",
+            "CopyOnWriteArraySet", "ConcurrentLinkedQueue", "ConcurrentLinkedDeque", "BlockingQueue",
+            "LinkedBlockingQueue", "ArrayBlockingQueue", "Stack", "Vector");
+
+    /**
+     * Last words of a name that hold many things without a plural ending: a collective noun
+     * ({@code history}, {@code batch}), a mass noun ({@code content}, {@code metadata}), a word made for
+     * a list ({@code toolList}), or a role a set plays ({@code seen}, {@code allowed}).
+     */
+    private static final Set<String> MANY_WORD = Set.of(
+            "list", "set", "queue", "deque", "stack", "array", "collection", "batch", "group", "chain", "history",
+            "log", "journal", "content", "metadata", "data", "information", "input", "output", "text", "body",
+            "payload", "inventory", "catalog", "registry", "index", "pool", "buffer", "backlog", "inbox", "outbox",
+            "pipeline", "path", "range", "window", "page", "stream", "sequence", "series", "selection", "family",
+            "team", "crew", "staff", "audience", "people", "children", "media", "criteria", "schema", "seen",
+            "visited", "allowed", "denied", "blocked", "pending", "done", "known", "remaining", "ordered", "sorted",
+            "filtered", "picked", "chosen", "found", "matched", "kept", "dropped", "added", "removed", "changed",
+            "loaded", "selected", "offered", "granted", "heard", "said", "sent", "received", "written", "read",
+            "queued", "collected", "copied", "trail", "ancestry", "lineage", "argv", "all", "every", "rest",
+            "union", "head", "tail", "top", "bottom", "first", "last", "next", "previous", "before", "after",
+            "of", "by", "in", "out", "from", "to", "with", "without", "per", "each", "any", "none", "only",
+            "inclusive", "exclusive", "infos", "alphabet", "vocabulary", "dictionary", "glossary", "corpus",
+            "manifest", "roster", "agenda", "menu", "palette", "toolbox", "toolkit", "suite", "bundle", "package",
+            "pack", "mix", "matrix", "grid", "table", "row", "column", "tree", "graph", "map", "cache",
+            "for", "into", "within", "here", "around", "more", "older", "gone", "raw", "flat", "extra", "additional",
+            "active", "recent", "busy", "silent", "keep", "left", "held", "story", "outline", "prelude", "aggregate",
+            "conversation", "episode", "turn", "cc", "bcc", "env", "command", "summary", "built", "shown", "blank", "second");
+
+    /** Words that make a name a phrase about a role ({@code fromConfiguration}, {@code toClose}, {@code byModel}). */
+    private static final Set<String> PREPOSITION = Set.of("by", "from", "to", "for", "of", "in", "into", "within");
+
+    private static final String SINGULAR = " (a list with a singular name)";
+
     private static final Pattern GENERATED = Pattern.compile("@(javax\\.annotation\\.(processing\\.)?)?Generated\\b");
 
     public PluralNameRule {
-        directory = Set.copyOf(directory);
+        directories = Set.copyOf(directories);
     }
 
     /**
@@ -130,7 +176,7 @@ public record PluralNameRule(Path root, Set<String> directory) {
      */
     public Set<String> offences() {
         List<Path> source = new ArrayList<>();
-        for (String each : directory.stream().sorted().toList()) {
+        for (String each : directories.stream().sorted().toList()) {
             List<Path> found = ModuleFileScanner.find(root.resolve(each), dir -> false,
                     file -> file.toString().endsWith(".java") && file.toString().contains("/" + MAIN_SOURCES + "/"));
             if (found.isEmpty()) {
@@ -159,7 +205,7 @@ public record PluralNameRule(Path root, Set<String> directory) {
                 }
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read the main sources under " + directory, e);
+            throw new UncheckedIOException("Cannot read the main sources under " + directories, e);
         }
         return offence;
     }
@@ -186,7 +232,8 @@ public record PluralNameRule(Path root, Set<String> directory) {
         Set<String> offence = offences();
         List<String> violation = new ArrayList<>();
         offence.stream().filter(one -> !frozen.contains(one))
-                .forEach(one -> violation.add(one + ": a variable for one thing has a singular name"));
+                .forEach(one -> violation.add(one + (one.endsWith(SINGULAR) ? ": a list has a plural name"
+                        : ": a variable for one thing has a singular name")));
         frozen.stream().filter(one -> !offence.contains(one))
                 .forEach(one -> violation.add(one + ": in the frozen list but gone — remove it from " + frozenFile));
         return violation;
@@ -206,14 +253,14 @@ public record PluralNameRule(Path root, Set<String> directory) {
         private final SourcePositions position;
         private final String text;
         private final String file;
-        private final Set<String> offence;
+        private final Set<String> offences;
 
-        Finder(CompilationUnitTree unit, SourcePositions position, String text, String file, Set<String> offence) {
+        Finder(CompilationUnitTree unit, SourcePositions position, String text, String file, Set<String> offences) {
             this.unit = unit;
             this.position = position;
             this.text = text;
             this.file = file;
-            this.offence = offence;
+            this.offences = offences;
         }
 
         @Override
@@ -223,10 +270,38 @@ public record PluralNameRule(Path root, Set<String> directory) {
             if (kind != null && isPluralName(name)) {
                 String type = oneThing(variable, kind, getCurrentPath());
                 if (type != null) {
-                    offence.add(file + ": " + kind + " " + type + " " + name);
+                    offences.add(file + ": " + kind + " " + type + " " + name);
+                }
+            }
+            if (kind != null && MANY_KIND.contains(kind) && isSingularName(name)) {
+                String type = many(variable);
+                if (type != null) {
+                    offences.add(file + ": " + kind + " " + type + " " + name + SINGULAR);
                 }
             }
             return super.visitVariable(variable, unused);
+        }
+
+        /**
+         * The declared type when it is a list, set, queue or array of things (not of bytes or chars, which
+         * are one value), else null. A varargs parameter is left alone: a builder's {@code tool(Tool... tool)}
+         * names the part it adds, one or several at a time, and so do the other varargs methods.
+         */
+        private String many(VariableTree variable) {
+            Tree type = variable.getType();
+            if (type == null || type instanceof IdentifierTree id && id.getName().contentEquals("var")) {
+                return null;
+            }
+            if (isVarargs(variable)) {
+                return null;
+            }
+            boolean many = type instanceof ArrayTypeTree array ? !(array.getType() instanceof PrimitiveTypeTree)
+                    : MANY.contains(rawName(type));
+            if (!many) {
+                return null;
+            }
+            return text.substring((int) position.getStartPosition(unit, type),
+                    (int) position.getEndPosition(unit, type)).replaceAll("\\s+", "");
         }
 
         /** The kind of declaration, or null for one the rule leaves alone (a catch parameter). */
@@ -270,6 +345,14 @@ public record PluralNameRule(Path root, Set<String> directory) {
             }
             return text.substring((int) position.getStartPosition(unit, type),
                     (int) position.getEndPosition(unit, type)).replaceAll("\\s+", "");
+        }
+
+        private boolean isVarargs(VariableTree variable) {
+            int start = (int) position.getStartPosition(unit, variable.getType());
+            int end = (int) position.getEndPosition(unit, variable);
+            String declared = start < 0 || end < start ? "" : text.substring(start, end);
+            int name = declared.lastIndexOf(variable.getName().toString());
+            return name > 0 && declared.substring(0, name).contains("...");
         }
 
         private static boolean isTypeVariable(String raw, TreePath path) {
@@ -316,6 +399,34 @@ public record PluralNameRule(Path root, Set<String> directory) {
             return false;
         }
         return !NOT_PLURAL.contains(lower);
+    }
+
+    /** Whether a name reads as one thing: its last word is no plural and no word that holds many. */
+    static boolean isSingularName(String name) {
+        if (name.length() < 2 || !Character.isLowerCase(name.charAt(0))) {
+            return false;
+        }
+        String word = lastWord(name).toLowerCase(Locale.ROOT);
+        return !word.endsWith("s") && !MANY_WORD.contains(word) && !isParticiple(word) && !hasPluralWord(name);
+    }
+
+    /** A participle or adjective names the role a list plays ({@code excluded}, {@code running}), not one thing. */
+    private static boolean isParticiple(String word) {
+        return word.endsWith("ed") || word.endsWith("ing") || word.endsWith("en") || word.endsWith("able")
+                || word.endsWith("told");
+    }
+
+    /**
+     * {@code toolsWaiting}: a plural word before the last says it is many; {@code costByModel},
+     * {@code toClose}: a preposition makes the name a phrase about the role the list plays.
+     */
+    private static boolean hasPluralWord(String name) {
+        for (String word : name.split("(?<=[a-z0-9])(?=[A-Z])")) {
+            if (isPluralWord(word) || PREPOSITION.contains(word.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean isPluralName(String name) {

@@ -67,7 +67,7 @@ public class UserRecorder {
     public void offerTimeZone(UserId id, String browserZone) {
         if (id == null || zoned.contains(id)) return;
         // Not a zone this JVM knows: nothing to store, and no reason to read the store for it.
-        if (ai.mindconnect.agent.tool.port.out.TimeZones.parse(browserZone).isEmpty()) return;
+        if (ai.mindconnect.agent.tool.port.out.UserTimeZone.parse(browserZone).isEmpty()) return;
         try {
             if (userService.adoptTimeZone(id, browserZone).isPresent()) zoned.add(id);
         } catch (RuntimeException e) {

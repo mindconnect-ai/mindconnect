@@ -41,7 +41,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     private final ToolResolver toolResolver;
     private final AgentRunner agentRunner;
-    private final List<PermissionRule> permissionRule;
+    private final List<PermissionRule> permissionRules;
     private final Optional<PermissionEffect> unruled;
     private final Map<String, ToolResult> results = new ConcurrentHashMap<>();
     private final Map<String, Interruption> waiting = new ConcurrentHashMap<>();
@@ -55,10 +55,10 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
      *                       things ({@link Tool#needsApproval()}): then it asks
      */
     public SynchronousToolExecutor(ToolResolver toolResolver, AgentRunner agentRunner,
-                                   List<PermissionRule> permissionRule, Optional<PermissionEffect> unruled) {
+                                   List<PermissionRule> permissionRules, Optional<PermissionEffect> unruled) {
         this.toolResolver = toolResolver;
         this.agentRunner = agentRunner;
-        this.permissionRule = List.copyOf(permissionRule);
+        this.permissionRules = List.copyOf(permissionRules);
         this.unruled = unruled;
     }
 
@@ -115,38 +115,46 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     private void run(String turnId, String sessionId, ToolCall call) {
         toolResolver.resolve(call.toolName()).ifPresentOrElse(
-                tool -> keep(turnId, sessionId, call, outputOf(tool, call)),
+                tool -> {
+                    long started = System.nanoTime();
+                    keep(turnId, sessionId, call, outputOf(tool, call), started);
+                },
                 () -> results.put(call.callId(), ToolResult.failed("No tool named " + call.toolName())));
     }
 
-    private void keep(String turnId, String sessionId, ToolCall call, ToolOutput output) {
+    /** @param started when the call began, as {@link System#nanoTime}: a result carries how long it took, sub-agents included */
+    private void keep(String turnId, String sessionId, ToolCall call, ToolOutput output, long started) {
         switch (output) {
             case ToolOutput.Completed completed -> results.put(call.callId(),
-                    new ToolResult.Finished(completed.text(), completed.failed(), 0));
+                    new ToolResult.Finished(completed.text(), completed.failed(), millisSince(started)));
             case ToolOutput.Interrupted interrupted -> waiting.put(call.callId(),
                     new Interruption(turnId, sessionId, interrupted.kind(), call, interrupted.details()));
-            case ToolOutput.Delegated delegated -> results.put(call.callId(), handedOn(delegated));
+            case ToolOutput.Delegated delegated -> results.put(call.callId(), handedOn(delegated, started));
         }
     }
 
-    private ToolResult handedOn(ToolOutput.Delegated delegated) {
-        List<String> answer = new ArrayList<>();
+    private ToolResult handedOn(ToolOutput.Delegated delegated, long started) {
+        List<String> answers = new ArrayList<>();
         int failed = 0;
-        for (AgentTask task : delegated.agentTask()) {
+        for (AgentTask task : delegated.agentTasks()) {
             try {
-                answer.add(agentRunner.run(task));
+                answers.add(agentRunner.run(task));
             } catch (RuntimeException e) {
                 failed++;
-                answer.add("Error: " + e.getMessage());
+                answers.add("Error: " + e.getMessage());
             }
         }
         String text = ToolOutput.Delegated.together(
-                delegated.agentTask().stream().map(AgentTask::agentName).toList(), answer);
-        return new ToolResult.Finished(text, failed == delegated.agentTask().size(), 0);
+                delegated.agentTasks().stream().map(AgentTask::agentName).toList(), answers);
+        return new ToolResult.Finished(text, failed == delegated.agentTasks().size(), millisSince(started));
+    }
+
+    private static long millisSince(long started) {
+        return (System.nanoTime() - started) / 1_000_000;
     }
 
     private PermissionEffect effect(String toolName) {
-        return PermissionRule.effectOf(permissionRule, toolName, unruled,
+        return PermissionRule.effectOf(permissionRules, toolName, unruled,
                 () -> toolResolver.resolve(toolName).map(Tool::needsApproval).orElse(false));
     }
 

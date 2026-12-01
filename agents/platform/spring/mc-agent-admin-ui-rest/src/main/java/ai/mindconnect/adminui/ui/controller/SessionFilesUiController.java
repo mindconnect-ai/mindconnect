@@ -6,7 +6,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
-import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
@@ -238,18 +237,16 @@ public class SessionFilesUiController {
                     // With an environment server the session's files are its workspace there: bash and
                     // code_execute write into it, and the uploads are copied into it (files() does that
                     // now). It is the only directory shown, under the path the tools and the container use.
-                    String working = session.directories().working();
                     var files = provider.files(scope(session), ToolBinding.of("file_read"),
-                            FileRoots.of(Path.of(working == null || working.isBlank() ? "." : working)));
+                            FileRoots.of(session.directories().working().orElse(Path.of("."))));
                     return new SessionFileBrowser(List.of(), Map.of(files.roots().base().toString(), files));
                 });
     }
 
     private static ToolCallScope scope(ManagedSession session) {
         SessionId id = session.id();
-        return new ToolCallScope(session.userId(), id,
-                session.agentId().orElse(null),
-                session.parentId().orElse(id),
+        return new ToolCallScope(Optional.ofNullable(session.userId()), Optional.of(id), session.agentId(),
+                Optional.of(session.parentId().orElse(id)),
                 session.directories().working(), session.directories().additional());
     }
 

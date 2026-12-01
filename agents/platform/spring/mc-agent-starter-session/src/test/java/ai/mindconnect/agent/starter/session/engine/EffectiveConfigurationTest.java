@@ -107,7 +107,7 @@ class EffectiveConfigurationTest {
 
                     assertThat(registry.find(EncryptionHelper.class)).isPresent();
                     assertThat(registry.get(FileStore.class).getClass().getSimpleName()).isEqualTo(FILE_STORE);
-                    assertThat(registry.get(ToolSettingSource.class).get("fileStoreBackend")).contains("filesystem");
+                    assertThat(registry.get(ToolSettingSource.class).get("fileStoreBackend")).contains("file");
                     assertThat(registry.get(ToolSettingSource.class).get("dataBaseDir"))
                             .contains(dataDirectory.toString());
                     assertThat(registry.get(LlmScopeSupplier.class).namespace()).isEqualTo("acme");

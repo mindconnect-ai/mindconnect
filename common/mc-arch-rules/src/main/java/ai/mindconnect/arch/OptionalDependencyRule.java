@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
  * is a module, at any depth, build output aside; a directory without a module fails the check, so
  * that a vacuous pass never looks green.
  */
-public record OptionalDependencyRule(Path root, Set<String> directory) {
+public record OptionalDependencyRule(Path root, Set<String> directories) {
 
     private static final Pattern DEPENDENCY = Pattern.compile("(?s)<dependency>(.*?)</dependency>");
     private static final Pattern ARTIFACT_ID = Pattern.compile("<artifactId>\\s*([^<\\s]+)\\s*</artifactId>");
@@ -36,7 +36,7 @@ public record OptionalDependencyRule(Path root, Set<String> directory) {
             "spring-boot-configuration-processor");
 
     public OptionalDependencyRule {
-        directory = Set.copyOf(directory);
+        directories = Set.copyOf(directories);
     }
 
     /** One optional dependency of a module that may not declare it. */
@@ -69,7 +69,7 @@ public record OptionalDependencyRule(Path root, Set<String> directory) {
 
     private List<Offence> offence() {
         List<Offence> offence = new ArrayList<>();
-        for (String each : directory.stream().sorted().toList()) {
+        for (String each : directories.stream().sorted().toList()) {
             List<Path> pom = ModuleFileScanner.find(root.resolve(each), dir -> dir.getFileName().toString().equals("src"),
                     file -> file.getFileName().toString().equals("pom.xml"));
             if (pom.isEmpty()) {

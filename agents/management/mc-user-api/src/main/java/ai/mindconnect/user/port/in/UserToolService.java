@@ -29,7 +29,7 @@ import java.util.Optional;
 public interface UserToolService {
 
     /** Everything {@code userId} keeps, by the name it appears under. */
-    List<UserTool> of(UserId userId);
+    List<UserTool> list(UserId userId);
 
     /** What applies when {@code userId} chats with {@code agentId}. */
     List<UserTool> forAgent(UserId userId, AgentId agentId);
@@ -40,7 +40,7 @@ public interface UserToolService {
      * Adds a tool to {@code userId}'s account, switched on.
      *
      * <pre>{@code
-     * userTools.add(user, NewUserTool.of("group:mcp/orders").alias("orders").build());
+     * userTools.add(user, NewUserTool.builder("group:mcp/orders").alias("orders").build());
      * }</pre>
      *
      * @throws IllegalArgumentException when the name it appears under is already taken

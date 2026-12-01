@@ -87,7 +87,7 @@ class ChangingToolPermissionTest {
         CallingModel model = new CallingModel("clock");
         once(builder(clock).unruledTools(PermissionEffect.DENY), agentNaming("clock"), model);
 
-        assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name).doesNotContain("clock");
+        assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("clock");
         assertThat(ran).hasValue(0);
     }
 
@@ -109,7 +109,7 @@ class ChangingToolPermissionTest {
         once(builder(clock).permissionRule(PermissionRule.allow(PermissionRule.ANY), PermissionRule.deny("clock")),
                 agentNaming("clock"), model);
 
-        assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name).doesNotContain("clock");
+        assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("clock");
         assertThat(ran).hasValue(0);
     }
 

@@ -1,5 +1,6 @@
 package ai.mindconnect.agentrest.dto;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -33,7 +34,8 @@ public record SessionResponse(String id, String userId, String parentId, String 
                 session.agentId().map(AgentId::value).orElse(null),
                 session.title().orElse(null), session.type(),
                 session.status() == null ? null : session.status().name(),
-                session.directories().working(), session.directories().additional(), session.createdAt(),
+                session.directories().working().map(Path::toString).orElse(null),
+                session.directories().additional().stream().map(Path::toString).toList(), session.createdAt(),
                 running.map(turn -> turn.id().value()).orElse(null),
                 running.map(turn -> turn.status().name()).orElse(null));
     }

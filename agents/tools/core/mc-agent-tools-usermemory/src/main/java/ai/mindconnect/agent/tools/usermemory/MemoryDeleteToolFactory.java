@@ -34,6 +34,6 @@ public final class MemoryDeleteToolFactory implements ToolFactory {
 
     @Override
     public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new MemoryDeleteTool(service, caller.map(ToolCallScope::userId).orElse(null), caller.map(ToolCallScope::agentId).orElse(null), MemoryReach.of(binding));
+        return new MemoryDeleteTool(service, caller.flatMap(ToolCallScope::userId).orElse(null), caller.flatMap(ToolCallScope::agentId).orElse(null), MemoryReach.of(binding));
     }
 }

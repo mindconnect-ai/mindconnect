@@ -33,7 +33,7 @@ class ToolTestServiceTest {
         ToolTestService.Result result = new ToolTestService(registry, new JsonMapperFactory(List.of())).test(ToolBinding.of("mcp_tool"), "{}");
 
         assertThat(result.ok()).isTrue();
-        assertThat(registry.released).containsExactly(registry.resolvedIn.sessionId());
+        assertThat(registry.released).containsExactly(registry.resolvedIn.sessionId().orElseThrow());
     }
 
     @Test
@@ -45,7 +45,7 @@ class ToolTestServiceTest {
         ToolTestService.Result result = new ToolTestService(registry, new JsonMapperFactory(List.of())).test(ToolBinding.of("mcp_tool"), "{}");
 
         assertThat(result.ok()).isFalse();
-        assertThat(registry.released).containsExactly(registry.resolvedIn.sessionId());
+        assertThat(registry.released).containsExactly(registry.resolvedIn.sessionId().orElseThrow());
     }
 
     /** Hands out one tool that behaves as told, and records the sessions. */

@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.session.directory;
 
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
@@ -47,14 +46,6 @@ final class SkillFiles implements SessionSkillResolver {
 
     /** {@code <workingDir>/.mindconnect/skills}, or {@code null} for a session that works nowhere in particular. */
     private static Path projectDirectory(Session session) {
-        if (!(session.metadata().get(Session.WORKING_DIRECTORY) instanceof String working)
-                || working.isBlank()) {
-            return null;
-        }
-        try {
-            return Path.of(working).resolve(PROJECT_DIR);
-        } catch (InvalidPathException e) {
-            return null;
-        }
+        return session.workingDirectory().map(working -> working.resolve(PROJECT_DIR)).orElse(null);
     }
 }

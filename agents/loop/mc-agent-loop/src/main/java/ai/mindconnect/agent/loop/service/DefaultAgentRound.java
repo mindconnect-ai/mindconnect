@@ -95,7 +95,7 @@ public final class DefaultAgentRound implements AgentRound {
                                   TurnEventListener turnEventListener) {
         turnEventListener.onEvent(new TurnStreamEvent.AskingLlm());
         LlmAnswer answer = llm.ask(turnId, sessionId, prompt(history), turnEventListener);
-        return new RoundOutcome(answer.message(), outcomeOf(answer), answer.usage(), List.of());
+        return new RoundOutcome(answer.messages(), outcomeOf(answer), answer.usage(), List.of());
     }
 
     private LlmPrompt prompt(List<TurnMessage> history) {
@@ -105,7 +105,7 @@ public final class DefaultAgentRound implements AgentRound {
 
     private static RoundOutcome.Outcome outcomeOf(LlmAnswer answer) {
         if (answer.truncated()) return RoundOutcome.Outcome.TRUNCATED;
-        boolean callsRequested = answer.message().stream()
+        boolean callsRequested = answer.messages().stream()
                 .anyMatch(m -> m.type() == TurnMessage.Type.TOOL_CALL);
         return callsRequested ? RoundOutcome.Outcome.CALLS_REQUESTED : RoundOutcome.Outcome.ANSWERED;
     }

@@ -14,7 +14,7 @@ domain    ToolBindingId · ToolCallScope · ToolSettings · ToolVariable
           BoundConnections · Acquisition · FileRoots · WorkspaceEntry
 port.out  ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry
           ToolRepository · ToolAdvisor · ToolEnvironment · UserToolSource
-          Connections · ConnectionTester · TimeZones
+          Connections · ConnectionTester · UserTimeZone
           WorkspaceFiles · WorkspaceProvider · WorkspaceWalker · CommandRunner
           DocumentTextReader
 ```

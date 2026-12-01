@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -174,10 +175,9 @@ public final class VectorTools {
                     default -> VectorStoreInstance.Scope.GLOBAL;
                 };
                 String scopeRef = switch (scope) {
-                    case SESSION -> callScope != null && callScope.sessionId() != null
-                            ? callScope.sessionId().value() : null;
-                    case AGENT -> callScope != null && callScope.agentId() != null
-                            ? callScope.agentId().value() : null;
+                    case SESSION -> callScope == null ? null
+                            : callScope.sessionId().map(SessionId::value).orElse(null);
+                    case AGENT -> callScope == null ? null : callScope.agentId().map(AgentId::value).orElse(null);
                     case GLOBAL -> null;
                 };
                 // The chat's own upload store is registered as the chat's whatever
@@ -188,9 +188,8 @@ public final class VectorTools {
                     scopeRef = ownChat.value();
                 }
                 // A session-scoped store is the chat's user's, like an upload store.
-                String owner = scope == VectorStoreInstance.Scope.SESSION
-                        && callScope != null && callScope.userId() != null
-                        ? callScope.userId().value() : null;
+                String owner = scope == VectorStoreInstance.Scope.SESSION && callScope != null
+                        ? callScope.userId().map(UserId::value).orElse(null) : null;
                 VectorStore store = stores.open(storeName, str(arguments, "template"), scope, scopeRef, owner);
                 EntityRef ref = "file".equals(str(arguments, "type"))
                         ? EntityRef.of(EntityType.FILE, EntityRef.FILE_STORE, fileId)
@@ -367,7 +366,7 @@ public final class VectorTools {
         if (scope == null) {
             return null;
         }
-        return scope.rootSessionId() != null ? scope.rootSessionId() : scope.sessionId();
+        return scope.rootSessionId().or(scope::sessionId).orElse(null);
     }
 
     /**
@@ -401,7 +400,7 @@ public final class VectorTools {
             return null;
         }
         if (registered != null && registered.owner() != null) {
-            UserId user = callScope == null || callScope.sessionId() == null ? null : callScope.userId();
+            UserId user = callScope == null || callScope.sessionId().isEmpty() ? null : callScope.userId().orElse(null);
             return user != null && registered.owner().equals(user.value()) ? null : refusal(storeName);
         }
         return ownChat(storeName, registered, callScope) ? null : refusal(storeName);
@@ -412,7 +411,7 @@ public final class VectorTools {
         if (scope == null) {
             return null;
         }
-        for (SessionId session : new SessionId[]{scope.sessionId(), scope.rootSessionId()}) {
+        for (SessionId session : new SessionId[]{scope.sessionId().orElse(null), scope.rootSessionId().orElse(null)}) {
             if (session != null && storeName.equals(sessionStoreName(session))) {
                 return session;
             }
@@ -425,7 +424,7 @@ public final class VectorTools {
         if (scope == null) {
             return false;
         }
-        for (SessionId session : new SessionId[]{scope.sessionId(), scope.rootSessionId()}) {
+        for (SessionId session : new SessionId[]{scope.sessionId().orElse(null), scope.rootSessionId().orElse(null)}) {
             if (session == null) {
                 continue;
             }

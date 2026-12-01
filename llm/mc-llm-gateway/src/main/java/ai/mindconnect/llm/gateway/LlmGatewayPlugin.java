@@ -39,7 +39,7 @@ public final class LlmGatewayPlugin implements Plugin {
     /** The key credentials are kept encrypted with; blank keeps them plain. */
     public static final Setting<String> ENCRYPTION_KEY = Setting.text("encryption.secret-key",
             "the key credentials are kept encrypted with, 16, 24 or 32 characters; blank keeps them plain")
-            .defaultsTo("");
+            .defaultsTo("").asSecret();
 
     /** Where the chat, embedding and transcription models come from: the registry's, taken on install. */
     private LlmModelBundle modelBundle;

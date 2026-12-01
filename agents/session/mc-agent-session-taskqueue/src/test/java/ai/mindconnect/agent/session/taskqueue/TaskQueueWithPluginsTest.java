@@ -204,7 +204,7 @@ class TaskQueueWithPluginsTest {
         assertThat(turn.outcome().orElseThrow().answer()).contains(turns.messages(turn.id()).getLast());
         LlmPrompt asked = model.requests.get(0);
         assertThat(asked.instructions()).startsWith("You lead.").contains("citations: How to cite sources.");
-        assertThat(asked.tool()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
+        assertThat(asked.tools()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
                 "bash", "ask_user", "skill", "tool_search", "run_agent", "run_agents", "list_agents", "send_to_agent");
         // The session's title is asked through the same hook, in the background: it may or may not be there yet.
         assertThat(calls).filteredOn(call -> !call.startsWith("model_call session-title"))
@@ -356,7 +356,7 @@ class TaskQueueWithPluginsTest {
                 .satisfies(event -> assertThat(event.as(EventType.TOOL_CALL_STARTED).orElseThrow())
                         .isEqualTo(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of(), 0)));
         // A turn that waits has not finished.
-        assertThat(heard).noneMatch(event -> event.is(EventType.DONE) || event.is(EventType.ERROR) || event.is(EventType.CANCELLED));
+        assertThat(heard).noneMatch(event -> event.is(EventType.DONE) || event.is(EventType.FAILED) || event.is(EventType.CANCELLED));
         turns.cancel(turnId);
     }
 
@@ -652,7 +652,7 @@ class TaskQueueWithPluginsTest {
         // The reviewer reads the question and the draft in its instructions, and is asked without tools.
         LlmPrompt review = model.requests.get(2);
         assertThat(review.instructions()).startsWith("The user asked: What now?. The draft: Buy..");
-        assertThat(review.tool()).isEmpty();
+        assertThat(review.tools()).isEmpty();
         assertThat(review.history().get(0).text()).contains("<agent_response>\nBuy.\n</agent_response>");
         // Whoever follows the session hears each reviewer begin and what it decided; a missing one says nothing.
         assertThat(heard).extracting(event -> event.kind() + " " + event.details())

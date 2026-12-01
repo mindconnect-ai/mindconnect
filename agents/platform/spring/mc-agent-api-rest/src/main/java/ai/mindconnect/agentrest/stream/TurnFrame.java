@@ -44,6 +44,8 @@ public record TurnFrame(String type, String text, String toolName,
                     resolved.resolution().name());
             case TurnEventView.TurnUsage usage -> turnUsage(usage.inputTokens(), usage.outputTokens());
             case TurnEventView.Done done -> done();
+            case TurnEventView.Failed failed -> error(failed.message());
+            case TurnEventView.Cancelled cancelled -> cancelled();
             case TurnEventView.Steered steered -> steered(steered.messageId(), steered.text());
             case TurnEventView.SubAgentStarted started ->
                     subAgentStarted(started.taskId(), started.agentName(), 1, started.subSessionId().value());
@@ -89,6 +91,12 @@ public record TurnFrame(String type, String text, String toolName,
     /** The turn came to its end. */
     private static TurnFrame done() {
         return of("done", null);
+    }
+
+    /** The turn was cancelled: a {@code done} frame whose {@code reason} is {@code CANCELLED}. */
+    private static TurnFrame cancelled() {
+        return new TurnFrame("done", null, null, null, null, null, null, null, null, "CANCELLED", null, null, null,
+                null, null, null, null, null, null, null);
     }
 
     /** The turn broke off; {@code text} says why. */

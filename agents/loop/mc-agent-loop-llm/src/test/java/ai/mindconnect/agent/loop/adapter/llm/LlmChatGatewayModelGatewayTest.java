@@ -43,7 +43,7 @@ class LlmChatGatewayModelGatewayTest {
         LlmAnswer answer = gateway.ask("t1", "s1", new LlmPrompt(ModelSettings.ofModel("model"),
                 "You help.", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
 
-        assertThat(answer.message()).extracting(TurnMessage::text).containsExactly("Hello.");
+        assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Hello.");
         assertThat(heard).containsExactly("t1 {\"input\":\"Hi\"}");
     }
 
@@ -59,7 +59,7 @@ class LlmChatGatewayModelGatewayTest {
             listener.onCall(answered);
         }, null);
 
-        TurnMessage message = ask(gateway).message().getFirst();
+        TurnMessage message = ask(gateway).messages().getFirst();
 
         assertThat(message.llmConfigName()).contains("fallback");
         assertThat(message.modelName()).contains("small-model");

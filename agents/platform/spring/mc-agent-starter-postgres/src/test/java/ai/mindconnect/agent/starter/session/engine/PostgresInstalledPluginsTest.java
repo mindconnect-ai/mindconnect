@@ -36,7 +36,7 @@ class PostgresInstalledPluginsTest {
     void the_runtime_holds_what_it_held_before() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean(PostgresStores.class, () -> new PostgresStores(PostgresPersistence.plugins(new StandardEnvironment())))
+                .withBean(PostgresStores.class, () -> PostgresPersistence.stores(new StandardEnvironment()))
                 .withPropertyValues(
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=acme",

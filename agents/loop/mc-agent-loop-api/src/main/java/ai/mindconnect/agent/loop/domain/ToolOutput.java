@@ -37,10 +37,10 @@ public sealed interface ToolOutput {
      * name of its agent. This is what makes a sub-agent an ordinary tool: it
      * needs no way to start an agent, only to say which one it wants.
      */
-    record Delegated(List<AgentTask> agentTask) implements ToolOutput {
+    record Delegated(List<AgentTask> agentTasks) implements ToolOutput {
 
         public Delegated {
-            agentTask = List.copyOf(agentTask);
+            agentTasks = List.copyOf(agentTasks);
         }
 
         /**
@@ -48,14 +48,14 @@ public sealed interface ToolOutput {
          * several each under its number and the name of its agent, in the
          * order of the tasks — the same text whoever ran them.
          */
-        public static String together(List<String> agentName, List<String> answer) {
-            if (answer.size() == 1) {
-                return answer.get(0);
+        public static String together(List<String> agentNames, List<String> answers) {
+            if (answers.size() == 1) {
+                return answers.get(0);
             }
             StringBuilder text = new StringBuilder();
-            for (int i = 0; i < answer.size(); i++) {
+            for (int i = 0; i < answers.size(); i++) {
                 text.append(i == 0 ? "" : "\n\n").append("## ").append(i + 1).append(". ")
-                        .append(i < agentName.size() ? agentName.get(i) : "agent").append("\n").append(answer.get(i));
+                        .append(i < agentNames.size() ? agentNames.get(i) : "agent").append("\n").append(answers.get(i));
             }
             return text.toString();
         }
@@ -73,7 +73,7 @@ public sealed interface ToolOutput {
         return new Interrupted(kind, details);
     }
 
-    static ToolOutput delegate(AgentTask... agentTask) {
-        return new Delegated(List.of(agentTask));
+    static ToolOutput delegate(AgentTask... agentTasks) {
+        return new Delegated(List.of(agentTasks));
     }
 }

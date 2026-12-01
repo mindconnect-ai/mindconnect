@@ -194,9 +194,11 @@ public class CliRunner implements CommandLineRunner {
                         continue;
                     }
                     try {
-                        java.util.List<String> dirs = new java.util.ArrayList<>(session.directories().additional());
+                        java.util.List<String> dirs = new java.util.ArrayList<>(
+                                session.directories().additional().stream().map(String::valueOf).toList());
                         dirs.add(client.directory(session, dir));
-                        session = client.changeWorkingDir(session.id(), session.directories().working(), dirs);
+                        session = client.changeWorkingDir(session.id(),
+                                session.directories().working().map(String::valueOf).orElse(null), dirs);
                         printDirectories(session);
                     } catch (Exception e) {
                         System.out.println("[/add-dir failed: " + rootMessage(e) + "]");
@@ -214,8 +216,8 @@ public class CliRunner implements CommandLineRunner {
                     try {
                         session = client.changeWorkingDir(session.id(),
                                 dir.isEmpty() ? null : client.directory(session, dir));
-                        System.out.println((session.directories().working() != null)
-                                ? "[Working directory: " + session.directories().working() + "]"
+                        System.out.println(session.directories().working().isPresent()
+                                ? "[Working directory: " + session.directories().working().get() + "]"
                                 : "[Working directory cleared — the tools use the runtime's default.]");
                     } catch (Exception e) {
                         System.out.println("[/cd failed: " + rootMessage(e) + "]");
@@ -364,13 +366,13 @@ public class CliRunner implements CommandLineRunner {
 
     /** The session's directories, as the header and {@code /dirs} show them. */
     private static void printDirectories(ManagedSession session) {
-        if ((session.directories().working() != null)) {
-            System.out.println("[Working directory: " + session.directories().working() + " — change with /cd <dir>]");
+        if (session.directories().working().isPresent()) {
+            System.out.println("[Working directory: " + session.directories().working().get() + " — change with /cd <dir>]");
         } else if (!session.directories().additional().isEmpty()) {
             System.out.println("[No working directory — the tools use the runtime's default; set one with /cd <dir>]");
         }
         if (!session.directories().additional().isEmpty()) {
-            System.out.println("[Also reachable by absolute path: " + String.join(", ", session.directories().additional())
+            System.out.println("[Also reachable by absolute path: " + String.join(", ", session.directories().additional().stream().map(String::valueOf).toList())
                     + " — extend with /add-dir <dir>]");
         }
     }
@@ -654,13 +656,9 @@ public class CliRunner implements CommandLineRunner {
                     // the REPL has no per-turn footer, and adding one changes
                     // every answer's shape. /memory remains the place to look.
                     case TurnEventView.TurnUsage u -> { }
-                    case TurnEventView.Done d -> {
-                        if (inStatus[0]) {
-                            System.out.print("\r\033[K");
-                            inStatus[0] = false;
-                        }
-                        endTextLine(textActive, streamedLines);
-                    }
+                    case TurnEventView.Done d -> endOfTurn(inStatus, textActive, streamedLines);
+                    case TurnEventView.Failed f -> endOfTurn(inStatus, textActive, streamedLines);
+                    case TurnEventView.Cancelled c -> endOfTurn(inStatus, textActive, streamedLines);
                     case TurnEventView.ToolCallFailed f -> {
                         endTextLine(textActive, streamedLines);
                         toolCallCount[0]++;
@@ -796,6 +794,15 @@ public class CliRunner implements CommandLineRunner {
      * is rendered on its own line and does not overwrite the just-streamed text.
      * No-op when no text was being printed.
      */
+    /** The turn is over, however it ended: the status line goes and the text line is closed. */
+    private void endOfTurn(boolean[] inStatus, boolean[] textActive, int[] streamedLines) {
+        if (inStatus[0]) {
+            System.out.print("\r\033[K");
+            inStatus[0] = false;
+        }
+        endTextLine(textActive, streamedLines);
+    }
+
     private void endTextLine(boolean[] textActive, int[] streamedLines) {
         if (textActive[0]) {
             System.out.println();

@@ -238,7 +238,7 @@ See [Vector store & file store](./vector-store.md).
 | `mc-agent-starter-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
 | `mc-agent-starter-session` | The one runtime of a Spring Boot application, built with `ManagementRuntimeBuilder` from the `mindconnect.*` properties — see [Embedding](./embedding.md#the-same-runtime-in-spring-boot). The stores on files and in memory; Pebble and JTokkit where the application has them (the bundle does). | Spring Boot; Pebble, JTokkit optional |
 | `mc-agent-starter-file` | `mindconnect.persistence=file`, the default: the installation-wide stores on files. | Spring Boot |
-| `mc-agent-starter-postgres` | `mindconnect.persistence=postgres`: the pooled `DataSource`, the same stores on Postgres and the turns' task queue there (`mindconnect.task-queue.store=jdbc`). | Spring Boot, HikariCP, PostgreSQL driver |
+| `mc-agent-starter-postgres` | `mindconnect.persistence=postgres`: the pooled `DataSource`, the same stores on Postgres and the turns' task queue there (`mindconnect.task-queue.persistence=postgres`). | Spring Boot, HikariCP, PostgreSQL driver |
 | `mc-agent-starter-namespace` | The scope every store routes by and the namespaces' plugin. | Spring Boot, Spring Web, Jackson |
 | `mc-agent-starter-registry` | The registry for a server. | Spring Boot |
 | `mc-agent-starter-extension` | The extensions of an installation. | Spring Boot, Jackson |

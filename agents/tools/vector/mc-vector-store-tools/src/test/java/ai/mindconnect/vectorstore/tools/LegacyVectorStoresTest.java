@@ -45,7 +45,7 @@ class LegacyVectorStoresTest {
         DataSource db = TestDb.requirePostgres();
         TestDb.forget(db, NS);
         VectorStores stores = VectorStores.fromEnvironment(TestDb.postgresEnvironment(NS, db, dir,
-                Map.of("vectorStoreBackend", "file"))).orElseThrow();
+                Map.of("vectorStorePersistence", "file"))).orElseThrow();
 
         VectorStore store = stores.store("session-s1");
 
@@ -59,7 +59,7 @@ class LegacyVectorStoresTest {
 
         // A second runtime of the same process finds the work done.
         VectorStores again = VectorStores.fromEnvironment(TestDb.postgresEnvironment(NS, db, dir,
-                Map.of("vectorStoreBackend", "file"))).orElseThrow();
+                Map.of("vectorStorePersistence", "file"))).orElseThrow();
         assertThat(again.store("session-s1").members()).hasSize(2);
     }
 

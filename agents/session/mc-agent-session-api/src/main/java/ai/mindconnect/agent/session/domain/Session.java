@@ -5,8 +5,11 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -69,9 +72,40 @@ public record Session(
     /** The key in a session's metadata for the further directories its tools may reach: a list of paths. */
     public static final String ADDITIONAL_DIRECTORIES = "additionalDirs";
 
-
     public Session {
         metadata = Map.copyOf(metadata);
+    }
+
+    /** The name its caller knows this sub-agent session by ({@link #SUB_AGENT_SESSION_NAME}); empty for any other session. */
+    public Optional<String> subAgentSessionName() {
+        return metadata.get(SUB_AGENT_SESSION_NAME) instanceof String name && !name.isBlank()
+                ? Optional.of(name) : Optional.empty();
+    }
+
+    /**
+     * The directory the session's tools work in ({@link #WORKING_DIRECTORY}); empty when it has none, or one
+     * that is no path on this machine — metadata is written by whoever opened the session.
+     */
+    public Optional<Path> workingDirectory() {
+        return metadata.get(WORKING_DIRECTORY) instanceof String directory ? path(directory) : Optional.empty();
+    }
+
+    /** The further directories the session's tools may reach ({@link #ADDITIONAL_DIRECTORIES}); those that are no path left out. */
+    public List<Path> additionalDirectories() {
+        return metadata.get(ADDITIONAL_DIRECTORIES) instanceof List<?> directories
+                ? directories.stream().map(String::valueOf).map(Session::path).flatMap(Optional::stream).toList()
+                : List.of();
+    }
+
+    private static Optional<Path> path(String directory) {
+        if (directory.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Path.of(directory));
+        } catch (InvalidPathException noPath) {
+            return Optional.empty();
+        }
     }
 
     /** This session without that entry in its metadata; the same session when it has none. */

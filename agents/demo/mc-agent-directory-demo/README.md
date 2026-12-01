@@ -30,7 +30,7 @@ try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
         .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
                 PermissionRule.allow("file_edit"))
         .build()) {
-    Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
+    Session session = runtime.openSession(SessionSpec.of(coder).inDirectory(project));
     ...
 }
 ```

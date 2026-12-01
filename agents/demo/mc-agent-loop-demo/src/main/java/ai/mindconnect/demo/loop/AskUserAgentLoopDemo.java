@@ -59,7 +59,7 @@ public final class AskUserAgentLoopDemo {
                 }
                 outcome = loop.resume(turn, answers);
             }
-            System.out.printf("%n[%s]%n", outcome);
+            System.out.printf("%n[%s]%n", outcome.status());
         }
     }
 }

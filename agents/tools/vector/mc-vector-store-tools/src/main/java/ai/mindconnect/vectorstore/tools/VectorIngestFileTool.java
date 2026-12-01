@@ -1,5 +1,6 @@
 package ai.mindconnect.vectorstore.tools;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -107,7 +108,7 @@ public final class VectorIngestFileTool implements Tool {
             var store = ownChat == null
                     ? stores.open(storeName, template, VectorStoreInstance.Scope.GLOBAL, null)
                     : stores.open(storeName, template, VectorStoreInstance.Scope.SESSION, ownChat.value(),
-                            callScope.userId() == null ? null : callScope.userId().value());
+                            callScope.userId().map(UserId::value).orElse(null));
             // A file on disk is no stored file: it is a document of this store, named by its
             // path, and embedded again only when its text changed.
             String owner = store.settings().owner();

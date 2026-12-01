@@ -215,6 +215,6 @@ public record Skill(
      */
     public static Skill of(SkillDefinition skill, String group, SkillSource source) {
         return new Skill(SkillId.of(skill.name()), skill.name(), skill.description(), group, skill.instructions(),
-                skill.tool(), true, source, skill.directory(), null, null, null);
+                skill.tools(), true, source, skill.directory(), null, null, null);
     }
 }

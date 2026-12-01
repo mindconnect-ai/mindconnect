@@ -120,7 +120,7 @@ class SessionStateAfterRestartTest {
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);
             LlmPrompt first = asked.get(before);
             // The tool it found is still offered.
-            assertThat(first.tool()).extracting(ToolDefinition::name).contains("read_pdf");
+            assertThat(first.tools()).extracting(ToolDefinition::name).contains("read_pdf");
             // The summary made before the restart is what came back: in front of what is left of the
             // conversation, or — where the conversation grew past the room again — in what is summarised now.
             String sent = first.instructions() + first.history().stream().map(TurnMessage::text).toList();

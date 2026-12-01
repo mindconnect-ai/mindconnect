@@ -15,22 +15,27 @@ import java.util.function.UnaryOperator;
  *                      the model is stated once, with the agent; what they leave
  *                      open the adapter fills in
  * @param instructions the system prompt; empty for none
- * @param tool         the tools the model may call
+ * @param tools        the tools the model may call
  * @param history      the conversation, as the turn's journal holds it
  */
-public record LlmPrompt(ModelSettings modelSettings, String instructions, List<ToolDefinition> tool,
+public record LlmPrompt(ModelSettings modelSettings, String instructions, List<ToolDefinition> tools,
                         List<TurnMessage> history) {
 
     public LlmPrompt {
         modelSettings = modelSettings == null ? ModelSettings.NONE : modelSettings;
         instructions = instructions == null ? "" : instructions;
-        tool = List.copyOf(tool);
+        tools = List.copyOf(tools);
         history = List.copyOf(history);
     }
 
     /** Copy that sends this conversation instead; settings, instructions and tools stay. */
     public LlmPrompt withHistory(List<TurnMessage> changed) {
-        return new LlmPrompt(modelSettings, instructions, tool, changed);
+        return new LlmPrompt(modelSettings, instructions, tools, changed);
+    }
+
+    /** Copy with these instructions instead; settings, tools and conversation stay. */
+    public LlmPrompt withInstructions(String changed) {
+        return new LlmPrompt(modelSettings, changed, tools, history);
     }
 
     /**

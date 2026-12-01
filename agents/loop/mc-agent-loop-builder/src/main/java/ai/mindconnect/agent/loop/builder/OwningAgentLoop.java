@@ -30,8 +30,8 @@ final class OwningAgentLoop implements AgentLoop {
     }
 
     @Override
-    public TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answer) {
-        return loop.resume(turn, answer);
+    public TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answers) {
+        return loop.resume(turn, answers);
     }
 
     @Override

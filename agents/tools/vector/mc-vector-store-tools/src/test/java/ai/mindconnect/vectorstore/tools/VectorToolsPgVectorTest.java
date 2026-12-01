@@ -93,7 +93,7 @@ class VectorToolsPgVectorTest {
             }
             @Override public Optional<String> getString(String key) {
                 return switch (key) {
-                    case "vectorStoreBackend" -> Optional.of("pgvector");
+                    case "vectorStorePersistence" -> Optional.of("postgres");
                     case "vectorStoreUrl" -> Optional.of(URL);
                     case "vectorStoreUser" -> Optional.of(USER);
                     case "vectorStorePassword" -> Optional.of(PASSWORD);

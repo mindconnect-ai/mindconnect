@@ -97,7 +97,7 @@ opening the session again, shows what is still open.
 The CLI and [`mc`](#mc-the-runtime-as-a-shell-command) work on the same data:
 `~/.mindconnect/data` (`$MC_HOME/data` when `MC_HOME` is set), namespace
 `local`, user `local`. Sessions, stored agents, LLM configs, traces and the
-turns' task queue (`mindconnect.task-queue.store=file`) are kept on files there,
+turns' task queue (`mindconnect.task-queue.persistence=file`) are kept on files there,
 so a session opened in one is listed and continued in the other, and a turn
 that waits for an approval outlives the process. Below the data directory each
 namespace has a folder of its own (`local/`), beside `system/` (users and
@@ -108,7 +108,7 @@ namespaces) and `task-queue/`.
 | `mindconnect.data.base-dir` | `${MC_HOME:~/.mindconnect}/data` | where the data lives |
 | `mindconnect.user.id` | `local` | whose sessions the CLI lists and opens |
 | `mindconnect.namespace` | `local` (`MC_NAMESPACE`) | the folder below the data directory |
-| `mindconnect.task-queue.store` | `file` | where the turns' tasks are kept |
+| `mindconnect.task-queue.persistence` | `file` | where the turns' tasks are kept |
 
 The data directory is one process's at a time: while the CLI runs, `mc` (or
 the Admin UI on the same directory) waits or stops with a message saying so.

@@ -165,13 +165,13 @@ public interface MailStore extends AutoCloseable {
      * Brings deleted messages back into {@code folderId} — the Undo of
      * {@link #delete}.
      *
-     * @param receipt the handles {@link #delete} answered with
+     * @param receipts the handles {@link #delete} answered with
      *                ({@link Outcome#handles}): what the messages are called
      *                in the wastebasket, which is not always what they were
      *                called before (Graph gives a moved message a new id,
      *                IMAP a new UID)
      */
-    void restore(String folderId, java.util.List<String> receipt);
+    void restore(String folderId, java.util.List<String> receipts);
 
     /**
      * Moves messages to another folder of the same mailbox.

@@ -97,7 +97,7 @@ class ToolPermissionSettingTest {
         CallingModel model = new CallingModel("clock");
         once(model, "mindconnect.agent.tools.unruled=DENY");
 
-        assertThat(model.prompts.getFirst().tool()).extracting(ToolDefinition::name).doesNotContain("clock");
+        assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("clock");
         assertThat(ran).hasValue(0);
     }
 

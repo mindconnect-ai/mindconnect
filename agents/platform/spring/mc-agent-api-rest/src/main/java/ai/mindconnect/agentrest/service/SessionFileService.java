@@ -139,13 +139,12 @@ public class SessionFileService {
     private boolean record(SessionId sessionId, SessionAttachment attached, java.util.Optional<Path> copy) {
         try {
             ManagedSession session = sessions().attachFile(sessionId, attached);
-            copy.map(c -> c.getParent().getParent().toString())
-                    .filter(dir -> !reaches(session.directories(), Path.of(dir)))
+            copy.map(c -> c.getParent().getParent())
+                    .filter(dir -> !reaches(session.directories(), dir))
                     .ifPresent(dir -> {
-                        List<String> additional = new java.util.ArrayList<>(session.directories().additional());
+                        List<Path> additional = new java.util.ArrayList<>(session.directories().additional());
                         additional.add(dir);
-                        sessions().changeDirectories(session.id(),
-                                new SessionDirectories(session.directories().working(), additional));
+                        sessions().changeDirectories(session.id(), session.directories().withAdditional(additional));
                     });
             return true;
         } catch (IllegalArgumentException unknownSession) {
@@ -155,8 +154,8 @@ public class SessionFileService {
 
     /** Is the directory the working one or an additional one, or inside one of them? */
     private static boolean reaches(SessionDirectories directories, Path dir) {
-        return (directories.working() != null && dir.startsWith(Path.of(directories.working())))
-                || directories.additional().stream().anyMatch(held -> dir.startsWith(Path.of(held)));
+        return directories.working().filter(dir::startsWith).isPresent()
+                || directories.additional().stream().anyMatch(dir::startsWith);
     }
 
     /**
@@ -387,7 +386,7 @@ public class SessionFileService {
                 if (copy.isPresent()) {
                     Path sessionDir = copy.get().getParent().getParent();
                     String file = sessionDir.relativize(copy.get()).toString().replace('\\', '/');
-                    ToolCallScope scope = ToolCallScope.ofSession(session.userId(), sessionId, sessionDir.toString());
+                    ToolCallScope scope = ToolCallScope.ofSession(session.userId(), sessionId, Optional.of(sessionDir), List.of());
                     result = executor.executeWorkflow(workflow,
                             Map.of("file", file, "store", storeName, "file_id", stored.id().value()),
                             Map.of(ToolCallScope.class.getName(), scope));
@@ -402,7 +401,7 @@ public class SessionFileService {
                             Map.of("file", spoolBase.relativize(target).toString(), "store", storeName,
                                     "file_id", stored.id().value()),
                             Map.of(ToolCallScope.class.getName(),
-                                    new ToolCallScope(session.userId(), sessionId, null)));
+                                    ToolCallScope.ofSession(session.userId(), sessionId)));
                 }
                 if (!result.isSuccess()) {
                     discardCopy(copy, copiedBefore);

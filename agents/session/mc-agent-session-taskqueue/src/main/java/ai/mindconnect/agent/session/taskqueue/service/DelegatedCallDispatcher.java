@@ -37,12 +37,12 @@ import ai.mindconnect.taskqueue.TaskStatus;
  * <p>A task for a sub-agent session whose turn is still running is steered
  * into that turn, the same rule as {@code SessionRuntime.steer}: the call
  * does not wait for it, its result comes with the call that started that
- * turn. Waiting would hold the lead agent's turn on a turn that may itself
+ * turn. Waiting would hold the turn agent's turn on a turn that may itself
  * wait for the lead.
  *
  * <p>A task handed on in the background is a turn of its own in its sub-agent
  * session, lined up there like any other and no child of the call: the call
- * is over at once, the lead agent goes on, and the {@link BackgroundTurnReporter}
+ * is over at once, the turn agent goes on, and the {@link BackgroundTurnReporter}
  * says the answer into the caller's session once the turn has ended.
  *
  * <p>What the result needs after a restart is in the task's state: the agents,
@@ -84,7 +84,7 @@ final class DelegatedCallDispatcher {
      * waits for the turns it started, or is over at once when it started none.
      */
     TaskOutcome delegate(TaskContext taskContext, ToolOutput.Delegated handedOn, String callId, AgentContext caller) {
-        List<AgentTask> tasks = handedOn.agentTask();
+        List<AgentTask> tasks = handedOn.agentTasks();
         try {
             List<Session> children = sessionsOf(tasks, callId, caller);
             if (tasks.size() == 1 && tasks.getFirst().background()) {
@@ -113,7 +113,7 @@ final class DelegatedCallDispatcher {
             });
             List<String> names = tasks.stream().map(AgentTask::agentName).toList();
             List<String> sessionNames = children.stream()
-                    .map(child -> String.valueOf(child.metadata().get(Session.SUB_AGENT_SESSION_NAME))).toList();
+                    .map(child -> child.subAgentSessionName().orElse("null")).toList();
             taskContext.updateState(Map.of(DELEGATED_TO, names, DELEGATED_SESSIONS, sessionNames,
                     STEERED, List.copyOf(steered)));
             accepted.values().forEach(turn -> taskContext.submitChild(TurnTaskMapper.submission(turn,
@@ -132,7 +132,7 @@ final class DelegatedCallDispatcher {
      * its end reported into the caller's session; the call is over at once.
      */
     private TaskOutcome inBackground(TaskContext taskContext, AgentTask task, Session child, AgentContext caller) {
-        String sessionName = String.valueOf(child.metadata().get(Session.SUB_AGENT_SESSION_NAME));
+        String sessionName = child.subAgentSessionName().orElse("null");
         TurnId started = turnService.submit(new TurnRequest(child.id(),
                 List.of(new ContentPart.Text(task.task())), Map.of()));
         backgroundTurnReporter.watch(started, sessionName, caller.session().id(),

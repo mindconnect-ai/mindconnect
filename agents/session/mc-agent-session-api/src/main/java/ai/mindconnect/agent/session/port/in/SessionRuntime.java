@@ -58,6 +58,42 @@ public interface SessionRuntime extends AutoCloseable {
         return sessionService().open(SessionSpec.of(agent));
     }
 
+    /** Opens the session {@code spec} describes — its user, directory, parent; see {@link SessionService#open}. */
+    default Session openSession(SessionSpec spec) {
+        return sessionService().open(spec);
+    }
+
+    /**
+     * A new session that starts where this one stands and goes on on its own; see {@link SessionService#fork}.
+     *
+     * @throws IllegalArgumentException if there is no such session
+     */
+    default Session fork(SessionId sessionId) {
+        return sessionService().fork(sessionId);
+    }
+
+    /**
+     * As {@link #fork}, opened under this session; see {@link SessionService#forkAsChild}.
+     *
+     * @throws IllegalArgumentException if there is no such session
+     */
+    default Session forkAsChild(SessionId sessionId) {
+        return sessionService().forkAsChild(sessionId);
+    }
+
+    /** Hears one session as it happens, until the subscription is closed; see {@link SessionService#subscribe}. */
+    default Subscription subscribe(SessionId sessionId, SessionEventListener listener) {
+        return sessionService().subscribe(sessionId, listener);
+    }
+
+    /**
+     * As {@link #subscribe(SessionId, SessionEventListener)}, and every session under this one; see
+     * {@link SessionService#subscribeIncludingChildSessions}.
+     */
+    default Subscription subscribeIncludingChildSessions(SessionId sessionId, SessionEventListener listener) {
+        return sessionService().subscribeIncludingChildSessions(sessionId, listener);
+    }
+
     /**
      * The session with this id as it is stored, to continue it — after a restart, where the store
      * keeps sessions durably; the in-memory default only knows what this process opened.
@@ -213,7 +249,7 @@ public interface SessionRuntime extends AutoCloseable {
      * sessions open now, of those opened later and of their sub-agents' sessions. Each event names the
      * session it happened in. Told from now on, on a thread of its own, in the order things happened;
      * a listener in another process hears nothing. One session alone is
-     * {@link SessionService#subscribe}.
+     * {@link #subscribe(SessionId, SessionEventListener)}.
      */
     Subscription subscribe(UserId user, SessionEventListener listener);
 

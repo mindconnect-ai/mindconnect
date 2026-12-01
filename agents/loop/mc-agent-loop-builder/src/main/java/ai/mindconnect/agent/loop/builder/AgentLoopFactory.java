@@ -37,19 +37,19 @@ final class AgentLoopFactory {
     private final ToolResolver tool;
     private final SkillResolver skill;
     private final AgentResolver agent;
-    private final List<PermissionRule> permissionRule;
+    private final List<PermissionRule> permissionRules;
     private final Optional<PermissionEffect> unruled;
     private final UnaryOperator<String> instructionRenderer;
 
     /** @param instructionRenderer turns an agent's instructions into what the model reads, asked on every call */
     AgentLoopFactory(ModelGateway model, ToolResolver tool, SkillResolver skill, AgentResolver agent,
-                     List<PermissionRule> permissionRule, Optional<PermissionEffect> unruled,
+                     List<PermissionRule> permissionRules, Optional<PermissionEffect> unruled,
                      UnaryOperator<String> instructionRenderer) {
         this.model = model;
         this.tool = tool;
         this.skill = skill;
         this.agent = agent;
-        this.permissionRule = List.copyOf(permissionRule);
+        this.permissionRules = List.copyOf(permissionRules);
         this.unruled = unruled;
         this.instructionRenderer = instructionRenderer;
     }
@@ -62,19 +62,19 @@ final class AgentLoopFactory {
         AgentResolver callable = () -> runner.subAgents().stream().map(agent::resolve).flatMap(Optional::stream)
                 .toList();
         // A binding that says to ask makes a tool ask that would run; a denied one stays denied.
-        List<PermissionRule> rule = new ArrayList<>();
+        List<PermissionRule> rules = new ArrayList<>();
         runner.tools().stream().filter(ToolBinding::needsApproval)
                 .filter(binding -> !denied(binding.name()))
-                .forEach(binding -> rule.add(PermissionRule.ask(binding.name())));
-        rule.addAll(permissionRule);
+                .forEach(binding -> rules.add(PermissionRule.ask(binding.name())));
+        rules.addAll(permissionRules);
         return loop(runner.instructions(), runner.modelSettings(), runner.maxRounds(),
-                new ToolChoice(runner::uses, rule), picked, callable);
+                new ToolChoice(runner::uses, rules), picked, callable);
     }
 
     /** The loop of a program that names no agent: these instructions, and every tool, skill and agent there is. */
     AgentLoop loopFor(String instructions) {
         return loop(instructions, ModelSettings.NONE, DefaultAgentLoop.DEFAULT_MAX_ROUNDS,
-                new ToolChoice(name -> true, permissionRule), skill, agent);
+                new ToolChoice(name -> true, permissionRules), skill, agent);
     }
 
     private AgentLoop loop(String instructions, ModelSettings settings, int maxRounds, ToolChoice choice,
@@ -86,7 +86,7 @@ final class AgentLoopFactory {
         LoopAgentRunner runner = new LoopAgentRunner(callable,
                 subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));
         return new DefaultAgentLoop(new DefaultAgentRound(model,
-                new SynchronousToolExecutor(offered, runner, choice.rule(), unruled),
+                new SynchronousToolExecutor(offered, runner, choice.rules(), unruled),
                 () -> withListing(instructionRenderer.apply(instructions), skillTool.listing()), offered, settings),
                 maxRounds);
     }
@@ -113,10 +113,10 @@ final class AgentLoopFactory {
      */
     /** Whether a rule takes the tool away; whether the tool asks makes no difference to that. */
     private boolean denied(String toolName) {
-        return PermissionRule.effectOf(permissionRule, toolName, unruled, () -> false) == PermissionEffect.DENY;
+        return PermissionRule.effectOf(permissionRules, toolName, unruled, () -> false) == PermissionEffect.DENY;
     }
 
-    private record ToolChoice(Predicate<String> named, List<PermissionRule> rule) { }
+    private record ToolChoice(Predicate<String> named, List<PermissionRule> rules) { }
 
     private static String withListing(String instructions, String skillListing) {
         return skillListing.isBlank() ? instructions : instructions + "\n\n" + skillListing;

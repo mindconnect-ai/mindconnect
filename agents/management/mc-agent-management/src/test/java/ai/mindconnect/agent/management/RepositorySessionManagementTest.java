@@ -128,7 +128,7 @@ class RepositorySessionManagementTest {
                 Instant.parse("2026-11-01T00:00:00Z"), Map.of()));
         assertThat(management.find(SessionId.of("set-up"))).contains(new ManagedSession(SessionId.of("set-up"), ADA,
                 Optional.empty(), Optional.of(new SessionAgent.Own(HELPER, null)), Optional.of("Owls"), "research", ManagedSession.Status.IDLE,
-                new SessionDirectories("/srv/owls", List.of("/srv/shared")), Instant.parse("2026-11-02T00:00:00Z"),
+                new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/shared"))), Instant.parse("2026-11-02T00:00:00Z"),
                 Map.of(ManagedSession.TITLE, "Owls", ManagedSession.TYPE, "research",
                         Session.WORKING_DIRECTORY, "/srv/owls",
                         Session.ADDITIONAL_DIRECTORIES, List.of("/srv/shared"))));
@@ -141,7 +141,7 @@ class RepositorySessionManagementTest {
                 List.of(), 5, Map.of());
 
         management.rename(id, "Owls");
-        management.changeDirectories(id, new SessionDirectories("/srv/owls", List.of()));
+        management.changeDirectories(id, new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of()));
         management.setMetadata(id, "chat.pinned", true);
         ManagedSession changed = management.changeAgent(id, other);
 
@@ -245,7 +245,7 @@ class RepositorySessionManagementTest {
         ManagedSession referring = placing.open(placing.specOn(ADA, owl.id()));
         assertThat(referring.agent()).contains(new SessionAgent.Ref(owl.id()));
         assertThat(referring.type()).isEqualTo(ManagedSession.CHAT);
-        assertThat(referring.directories().working()).isEqualTo("/home/ada/" + referring.id().value());
+        assertThat(referring.directories().working()).contains(Path.of("/home/ada/" + referring.id().value()));
         // The runtime finds it, with the agent's definition to run on.
         assertThat(runtime.find(referring.id()).orElseThrow().agent()).isEqualTo(owl.definition());
         // Kept as a session on a stored agent has always been kept: the reference under these keys.
@@ -258,11 +258,11 @@ class RepositorySessionManagementTest {
                 .withAdditionalDirectories(List.of(Path.of("/srv/mice"))));
         assertThat(ofItsOwn.agent()).contains(new SessionAgent.Own(HELPER, null));
         assertThat(ofItsOwn.type()).isEqualTo("research");
-        assertThat(ofItsOwn.directories()).isEqualTo(new SessionDirectories("/srv/owls", List.of("/srv/mice")));
+        assertThat(ofItsOwn.directories()).isEqualTo(new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice"))));
 
         // Under another session: it may work where that one works, and it is listed under it.
         ManagedSession under = placing.open(SessionSpec.of(ADA, HELPER).childOf(referring.id())
-                .inDirectory(Path.of(referring.directories().working())));
+                .inDirectory(referring.directories().working().orElseThrow()));
         assertThat(under.parentId()).contains(referring.id());
         assertThat(placing.children(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
 
@@ -320,15 +320,15 @@ class RepositorySessionManagementTest {
                 request -> { throw new UnsupportedOperationException("no turns here"); }));
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
 
-        assertThat(guarded.changeDirectories(id, new SessionDirectories("/srv/owls", List.of("/srv/mice")))
-                .directories()).isEqualTo(new SessionDirectories("/srv/owls", List.of("/srv/mice", "/home/ada/s1")));
-        assertThatThrownBy(() -> guarded.changeDirectories(id, new SessionDirectories("/etc", List.of())))
+        assertThat(guarded.changeDirectories(id, new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice"))))
+                .directories()).isEqualTo(new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice"), Path.of("/home/ada/s1"))));
+        assertThatThrownBy(() -> guarded.changeDirectories(id, new SessionDirectories(Optional.of(Path.of("/etc")), List.of())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("outside /srv");
         // Its own directory lies outside the root and still passes: as a held one, and as where it works.
-        assertThat(guarded.changeDirectories(id, new SessionDirectories("/home/ada/s1", List.of())).directories())
-                .isEqualTo(new SessionDirectories("/home/ada/s1", List.of()));
+        assertThat(guarded.changeDirectories(id, new SessionDirectories(Optional.of(Path.of("/home/ada/s1")), List.of())).directories())
+                .isEqualTo(new SessionDirectories(Optional.of(Path.of("/home/ada/s1")), List.of()));
         assertThat(guarded.changeDirectories(id, SessionDirectories.NONE).directories())
-                .isEqualTo(new SessionDirectories(null, List.of("/home/ada/s1")));
+                .isEqualTo(new SessionDirectories(Optional.empty(), List.of(Path.of("/home/ada/s1"))));
     }
 
     @Test

@@ -30,9 +30,9 @@ public final class LlmModel implements ModelGateway, AutoCloseable {
      * @param gatewayBundle the gateway bundle that knows every one of {@code config}; the model owns it and closes it
      * @param defaultConfig the name of the config an agent runs on when its model settings name none
      */
-    public LlmModel(LlmGatewayBundle gatewayBundle, List<LlmConfig> config, String defaultConfig) {
+    public LlmModel(LlmGatewayBundle gatewayBundle, List<LlmConfig> configs, String defaultConfig) {
         this.gatewayBundle = gatewayBundle;
-        List<LlmConfig> known = List.copyOf(config);
+        List<LlmConfig> known = List.copyOf(configs);
         this.gateway = new LlmChatModelGateway(gatewayBundle.chatGateway(), defaultConfig, LlmCallTraceListener.NONE,
                 name -> known.stream().filter(one -> one.name().equals(name)).findFirst(), MediaReader.none());
     }

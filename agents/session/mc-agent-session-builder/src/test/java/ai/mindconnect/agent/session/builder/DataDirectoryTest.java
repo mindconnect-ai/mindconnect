@@ -1,0 +1,63 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+
+/**
+ * {@code dataDirectory(Path)} keeps the sessions on files, so a second runtime over the same directory
+ * continues them; {@code store()} without a plugin keeps them in memory, whatever the directory.
+ */
+@Timeout(60)
+class DataDirectoryTest {
+
+    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
+            ModelSettings.ofModel("any"), List.of(), 5, Map.of());
+
+    @TempDir
+    Path directory;
+
+    private final ScriptedModel model = new ScriptedModel();
+
+    @Test
+    void a_session_kept_under_the_data_directory_is_continued_by_the_next_runtime() {
+        Session session;
+        try (SessionRuntime before = builder().dataDirectory(directory).build()) {
+            session = before.openSession(ASSISTANT);
+            model.answer(TurnMessage.assistant("Hello, Ada."));
+            before.ask(session.id(), "I am Ada.");
+        }
+        try (SessionRuntime after = builder().dataDirectory(directory).build()) {
+            assertThat(after.messages(session.id())).extracting(TurnMessage::text).contains("I am Ada.", "Hello, Ada.");
+        }
+    }
+
+    @Test
+    void a_store_without_a_plugin_keeps_the_sessions_in_memory_whatever_the_directory() {
+        Session session;
+        try (SessionRuntime before = builder().dataDirectory(directory).store().build()) {
+            session = before.openSession(ASSISTANT);
+        }
+        try (SessionRuntime after = builder().dataDirectory(directory).build()) {
+            assertThat(after.sessionService().find(session.id())).isEmpty();
+        }
+    }
+
+    private SessionRuntimeBuilder builder() {
+        return new SessionRuntimeBuilder().modelGateway(model).without(SessionTitleGeneratorPlugin.class);
+    }
+}

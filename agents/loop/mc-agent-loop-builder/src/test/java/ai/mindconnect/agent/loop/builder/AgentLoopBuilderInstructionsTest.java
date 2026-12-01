@@ -61,7 +61,7 @@ class AgentLoopBuilderInstructionsTest {
         assertThat(outcome.text()).isEqualTo("It is 12:00");
         assertThat(asked).allSatisfy(prompt -> {
             assertThat(prompt.instructions()).isEqualTo("Be brief.");
-            assertThat(prompt.tool()).extracting(ToolDefinition::name).containsExactly("clock");
+            assertThat(prompt.tools()).extracting(ToolDefinition::name).containsExactly("clock");
         });
     }
 

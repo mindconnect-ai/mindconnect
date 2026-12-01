@@ -24,8 +24,6 @@ import ai.mindconnect.vectorstore.tools.VectorStores;
  */
 public final class FileStorePlugin implements Plugin {
 
-    private static final String FILESYSTEM = "filesystem";
-
     @Override
     public String name() {
         return "files";
@@ -33,7 +31,7 @@ public final class FileStorePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(InstallationSetting.FILE_STORE_BACKEND, InstallationSetting.DATA_DIRECTORY);
+        return List.of(InstallationSetting.FILE_STORE_PERSISTENCE, InstallationSetting.DATA_DIRECTORY);
     }
 
     @Override
@@ -41,9 +39,9 @@ public final class FileStorePlugin implements Plugin {
         // The filesystem store is built here, not found by the SPI: it writes with the runtime's mapper factory.
         // The store in the database is the Postgres plugin's answer, which comes later.
         registry.provide(FileStore.class, () -> {
-            String backend = InstallationSetting.fileStoreBackend(registry);
+            String backend = InstallationSetting.fileStorePersistence(registry);
             Path dataDirectory = registry.setting(InstallationSetting.DATA_DIRECTORY);
-            return FILESYSTEM.equals(backend)
+            return InstallationSetting.FILE.equals(backend)
                     ? new FilesystemFileStore(dataDirectory, registry.get(ScopeSupplier.class),
                             registry.get(JsonMapperFactory.class))
                     : new SpiFileStoreFactory(backend,

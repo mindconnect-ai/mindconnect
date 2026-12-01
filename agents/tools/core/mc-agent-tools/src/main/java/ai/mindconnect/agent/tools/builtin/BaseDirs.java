@@ -29,7 +29,7 @@ final class BaseDirs {
     }
 
     static String resolve(Optional<ToolCallScope> caller, ToolBinding tool, String defaultBaseDir) {
-        return caller.filter(ToolCallScope::hasWorkingDir).map(ToolCallScope::workingDir)
+        return caller.flatMap(ToolCallScope::workingDirectory).map(java.nio.file.Path::toString)
                 .orElseGet(() -> resolve(tool, defaultBaseDir));
     }
 

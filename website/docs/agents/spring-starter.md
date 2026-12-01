@@ -10,6 +10,17 @@ auto-configuration (`SessionAutoConfiguration`) runs `ManagementRuntimeBuilder` 
 the users. What the builder does is on [embedding](./embedding.md#the-same-runtime-in-spring-boot);
 this page says what goes in and what comes out.
 
+Every store choice is `mindconnect.<area>.persistence` with the values `memory`, `file` and
+`postgres`, where the area has a store of that kind: `persistence` for the stores of sessions,
+agents, skills and the rest; `file-store.persistence` for the uploads and
+`vector-store.persistence` for the vector indexes, which follow `persistence` when not set; and
+`task-queue.persistence` for the turns' task queue, which does not: it stays in `memory` unless
+it is set, whatever `persistence` says. A value no store exists for is refused at start with
+the values there are. The keys and values of earlier releases (`task-queue.store=jdbc`,
+`file-store.backend=filesystem`, `vector-store.backend=pgvector`,
+`agent.task-queue.run-workers`) are still read in 0.9.0, each with one warning at start naming
+its replacement — see [Environment variables](./environment-variables.md).
+
 ## One dependency
 
 ```xml
@@ -60,8 +71,14 @@ The starter installs every `Plugin` bean after its own plugins. It hands these b
 From `SpringBootDemo`:
 
 ```java
+static class WorldClock {
+    @ToolMethod(name = "current_time", description = "The current local time in a time zone, as hours and minutes.")
+    String currentTime(@ToolParameter("IANA time zone, such as Australia/Sydney") String zone) { … }
+}
+
+/** Nothing here wires the tool: the starter offers every @ToolMethod of a bean as a tool. */
 @Bean
-WorldClock worldClock() {            // a class with one @ToolMethod, current_time
+WorldClock worldClock() {
     return new WorldClock();
 }
 
@@ -69,7 +86,7 @@ WorldClock worldClock() {            // a class with one @ToolMethod, current_ti
 CommandLineRunner askOnce(SessionRuntime runtime) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
-                .withTools(List.of("current_time"));
+                .withTools("current_time");
         Session session = runtime.openSession(assistant);
         System.out.println(runtime.ask(session.id(), "What time is it in Canberra?"));
     };

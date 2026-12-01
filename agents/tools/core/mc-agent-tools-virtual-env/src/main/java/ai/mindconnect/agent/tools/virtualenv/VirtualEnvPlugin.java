@@ -61,7 +61,7 @@ public final class VirtualEnvPlugin implements Plugin {
 
     /** Instead of on-behalf tokens: one fixed bearer token for every call; blank for a server without authentication. */
     public static final Setting<String> TOKEN = Setting.text("mindconnect.virtual-env.client.token",
-            "one fixed bearer token for every call, where no issuer is set; blank for none").defaultsTo("");
+            "one fixed bearer token for every call, where no issuer is set; blank for none").defaultsTo("").asSecret();
 
     /** How long a command waits for a queued environment. */
     public static final Setting<Duration> QUEUE_TIMEOUT = Setting.duration(

@@ -18,6 +18,6 @@ public final class BashToolFactory extends FileRootedToolFactory {
         if (runner.isPresent()) {
             return new RemoteBashTool(runner.get());
         }
-        return new BashTool(BaseDirs.roots(caller, binding, defaultBaseDir), caller.map(ToolCallScope::sessionId).orElse(null));
+        return new BashTool(BaseDirs.roots(caller, binding, defaultBaseDir), caller.flatMap(ToolCallScope::sessionId).orElse(null));
     }
 }

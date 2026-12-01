@@ -35,7 +35,7 @@ public class DefaultUserToolService implements UserToolService {
     }
 
     @Override
-    public List<UserTool> of(UserId userId) {
+    public List<UserTool> list(UserId userId) {
         Objects.requireNonNull(userId, "userId");
         return userToolRepository.findByUser(userId).stream()
                 .sorted(Comparator.comparing(UserTool::effectiveName, String.CASE_INSENSITIVE_ORDER))
@@ -44,7 +44,7 @@ public class DefaultUserToolService implements UserToolService {
 
     @Override
     public List<UserTool> forAgent(UserId userId, AgentId agentId) {
-        return of(userId).stream().filter(tool -> tool.appliesTo(agentId)).toList();
+        return list(userId).stream().filter(tool -> tool.appliesTo(agentId)).toList();
     }
 
     @Override
@@ -57,11 +57,12 @@ public class DefaultUserToolService implements UserToolService {
         Objects.requireNonNull(userId, "userId");
         Objects.requireNonNull(tool, "tool");
         synchronized (lockFor(userId)) {
-            String alias = stripped(tool.alias());
-            requireNameFree(userId, tool.agentId(), alias == null ? tool.toolName() : alias, null);
+            String alias = stripped(tool.alias().orElse(null));
+            requireNameFree(userId, tool.agentId().orElse(null), alias == null ? tool.toolName() : alias, null);
             Instant now = clock.instant();
-            UserTool created = new UserTool(UserToolId.random(), userId, tool.agentId(), tool.toolName(),
-                    alias, tool.description(), tool.params(), true, tighten(tool.needsApproval()),
+            UserTool created = new UserTool(UserToolId.random(), userId, tool.agentId().orElse(null), tool.toolName(),
+                    alias, tool.description().orElse(null), tool.params(), true,
+                    tighten(tool.needsApproval().orElse(null)),
                     tool.members(), now, now);
             userToolRepository.save(created);
             return created;
@@ -74,10 +75,11 @@ public class DefaultUserToolService implements UserToolService {
         Objects.requireNonNull(change, "change");
         synchronized (lockFor(userId)) {
             return find(userId, id).map(stored -> {
-                String alias = stripped(change.alias());
+                String alias = stripped(change.alias().orElse(null));
                 requireNameFree(userId, stored.agentId(), alias == null ? stored.toolName() : alias, id);
-                UserTool updated = stored.with(new UserToolChange(alias, change.description(), change.params(),
-                        change.enabled(), tighten(change.needsApproval())), clock.instant());
+                UserTool updated = stored.with(new UserToolChange(Optional.ofNullable(alias), change.description(),
+                        change.params(), change.enabled(),
+                        Optional.ofNullable(tighten(change.needsApproval().orElse(null)))), clock.instant());
                 userToolRepository.save(updated);
                 return updated;
             });
@@ -109,7 +111,7 @@ public class DefaultUserToolService implements UserToolService {
     public Optional<UserTool> setEnabled(UserId userId, UserToolId id, boolean enabled) {
         synchronized (lockFor(userId)) {
             return find(userId, id).map(stored -> {
-                UserTool updated = stored.with(UserToolChange.of(stored).enabled(enabled).build(), clock.instant());
+                UserTool updated = stored.with(UserToolChange.builder(stored).enabled(enabled).build(), clock.instant());
                 userToolRepository.save(updated);
                 return updated;
             });

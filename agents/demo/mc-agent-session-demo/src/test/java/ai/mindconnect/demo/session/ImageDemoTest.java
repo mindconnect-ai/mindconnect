@@ -2,6 +2,7 @@ package ai.mindconnect.demo.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,7 +24,10 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
-/** What {@link ImageDemo} claims, with a model that keeps what it was asked: the image reaches the model beside the question. */
+/**
+ * What {@link ImageDemo} claims, with a model that keeps what it was asked: the picture it ships as a
+ * resource reaches the model beside the question.
+ */
 @Timeout(30)
 class ImageDemoTest {
 
@@ -47,7 +51,13 @@ class ImageDemoTest {
                 .build()) {
             Session session = runtime.openSession(AgentDefinition.of("assistant", "Looks.", "You answer."));
 
-            Turn turn = ImageDemo.askWithImage(runtime, session.id(), ImageDemo.triangle());
+            byte[] png;
+            try (InputStream resource = ImageDemo.class.getResourceAsStream("/triangle.png")) {
+                png = resource.readAllBytes();
+            }
+
+            Turn turn = runtime.start(session.id(),
+                    List.of(ContentPart.text(ImageDemo.QUESTION), ContentPart.Image.of(png, "image/png")));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("A green triangle with 73 on it.");

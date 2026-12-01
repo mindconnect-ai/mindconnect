@@ -85,7 +85,7 @@ class VectorToolsTest {
             }
             @Override public Optional<String> getString(String key) {
                 return switch (key) {
-                    case "vectorStoreBackend" -> Optional.of("memory");
+                    case "vectorStorePersistence" -> Optional.of("file");
                     case "dataBaseDir", "defaultBaseDir" -> Optional.of(dir.toString());
                     default -> Optional.empty();
                 };
@@ -104,7 +104,7 @@ class VectorToolsTest {
     }
 
     private static ToolCallScope chat(String user, SessionId sessionId) {
-        return new ToolCallScope(UserId.of(user), sessionId, null);
+        return ToolCallScope.ofSession(UserId.of(user), sessionId);
     }
 
     private VectorStores stores() {
@@ -217,7 +217,8 @@ class VectorToolsTest {
         assertThat(answer(tool(new VectorTools.SearchFactory(), chat("bob", SessionId.random())), Map.of("store", bobsStore, "query", "finance")))
                 .contains("the finance report");
         // ... and a sub-agent his chat started searches it without naming it.
-        ToolCallScope subAgent = new ToolCallScope(UserId.of("bob"), SessionId.random(), null, bobsChat);
+        ToolCallScope subAgent = new ToolCallScope(Optional.of(UserId.of("bob")), Optional.of(SessionId.random()), Optional.empty(),
+                Optional.of(bobsChat), Optional.empty(), List.of());
         assertThat(answer(tool(new VectorTools.SearchFactory(), subAgent), Map.of("query", "finance")))
                 .contains("the finance report");
 
@@ -364,8 +365,8 @@ class VectorToolsTest {
         java.nio.file.Files.writeString(project.resolve("notes.md"), "podman is a container engine\n");
         java.nio.file.Files.writeString(lib.resolve("guide.md"), "the finance guide\n");
         java.nio.file.Files.writeString(secret.resolve("key.md"), "the secret key\n");
-        ToolCallScope scope = new ToolCallScope(UserId.of("alice"), null, null,
-                project.toString(), List.of(lib.toString()));
+        ToolCallScope scope = new ToolCallScope(Optional.of(UserId.of("alice")), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.of(project), List.of(lib));
         Tool ingest = tool(new VectorIngestFileTool.Factory(), scope);
 
         String guide = lib.resolve("guide.md").toString();

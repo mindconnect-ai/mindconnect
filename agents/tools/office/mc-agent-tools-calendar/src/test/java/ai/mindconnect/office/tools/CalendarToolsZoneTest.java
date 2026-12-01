@@ -5,7 +5,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.TimeZones;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
@@ -104,7 +104,7 @@ class CalendarToolsZoneTest {
         CalendarToolProvider provider = new CalendarToolProvider();
         provider.bind(MapToolEnvironment.builder()
                 .service(CalendarAccounts.class, accounts())
-                .service(TimeZones.class, user -> zones.getOrDefault(user, ZoneId.of("UTC")))
+                .service(UserTimeZone.class, user -> zones.getOrDefault(user, ZoneId.of("UTC")))
                 .build());
         return provider;
     }

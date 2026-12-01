@@ -10,8 +10,8 @@ final class CommandTable {
     /** One command: the words that name it, how its arguments are written, and how they are read. */
     record Entry(List<String> words, String arguments, String description, Function<Arguments, Command> reader) {
 
-        boolean calledBy(List<String> call) {
-            return call.size() >= words.size() && call.subList(0, words.size()).equals(words);
+        boolean calledBy(List<String> arguments) {
+            return arguments.size() >= words.size() && arguments.subList(0, words.size()).equals(words);
         }
     }
 
@@ -44,8 +44,8 @@ final class CommandTable {
     private CommandTable() {
     }
 
-    static Optional<Entry> find(List<String> call) {
-        return ENTRIES.stream().filter(entry -> entry.calledBy(call)).findFirst();
+    static Optional<Entry> find(List<String> arguments) {
+        return ENTRIES.stream().filter(entry -> entry.calledBy(arguments)).findFirst();
     }
 
     static String usage() {
@@ -78,7 +78,7 @@ final class CommandTable {
                       mc pending: something waits
                   11  the session still works when --background-wait has passed
                   1   failed: an error, or a turn that failed, was cancelled or ended without an answer
-                  2   wrong call, or the model is not configured
+                  2   wrong arguments, or the model is not configured
                   3   the data directory is in use by another process
                   4   not found: session, agent or interruption
                 """).toString();

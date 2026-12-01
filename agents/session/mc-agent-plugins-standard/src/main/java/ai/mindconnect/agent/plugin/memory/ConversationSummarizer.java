@@ -63,6 +63,6 @@ final class ConversationSummarizer {
                 new ModelCall(context, prompt, MemoryPlugin.NAME, event -> { }),
                 call -> registry.get(ModelGateway.class).ask(turnId, context.session().id().value(),
                         call.prompt(), call.listener()::accept));
-        return answer.message().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
+        return answer.messages().stream().map(TurnMessage::text).collect(Collectors.joining("\n")).strip();
     }
 }

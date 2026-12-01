@@ -26,6 +26,6 @@ public final class ProcessKillToolFactory implements ToolFactory {
         if (runner.isPresent()) {
             return new RemoteProcessKillTool(runner.get());
         }
-        return new ProcessKillTool(caller.map(ToolCallScope::sessionId).orElse(null));
+        return new ProcessKillTool(caller.flatMap(ToolCallScope::sessionId).orElse(null));
     }
 }

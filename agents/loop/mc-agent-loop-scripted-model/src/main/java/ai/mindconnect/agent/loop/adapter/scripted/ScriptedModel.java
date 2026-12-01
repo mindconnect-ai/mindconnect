@@ -70,11 +70,11 @@ public final class ScriptedModel implements ModelGateway {
 
         /** The tools the model was offered. */
         public List<ToolDefinition> tools() {
-            return prompt.tool();
+            return prompt.tools();
         }
 
         public List<String> toolNames() {
-            return prompt.tool().stream().map(ToolDefinition::name).toList();
+            return prompt.tools().stream().map(ToolDefinition::name).toList();
         }
 
         /** The conversation the model was told, oldest first. */

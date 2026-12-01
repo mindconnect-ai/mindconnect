@@ -1,6 +1,5 @@
 package ai.mindconnect.demo.session;
 
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -41,7 +40,7 @@ public final class SteeringDemo {
 
         private final Map<String, Integer> prices = Map.of("A", 120, "B", 95, "C", 80);
 
-        @ToolMethod("The price of a vendor's office chair, in euros.")
+        @ToolMethod(name = "price_of", description = "The price of a vendor's office chair, in euros.")
         int priceOf(@ToolParameter("the vendor: A, B or C") String vendor) throws InterruptedException {
             Thread.sleep(1000);
             return prices.getOrDefault(vendor, -1);
@@ -53,7 +52,7 @@ public final class SteeringDemo {
                 "You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
                         + "answer, never several at once. What the user says while you work changes the task. "
                         + "Then name the cheapest vendor in one sentence.")
-                .withTools(List.of("price_of"));
+                .withTools("price_of");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

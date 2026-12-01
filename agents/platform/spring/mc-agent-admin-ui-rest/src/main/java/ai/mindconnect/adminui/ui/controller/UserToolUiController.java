@@ -109,7 +109,7 @@ public class UserToolUiController {
         int added = 0;
         for (String name : names) {
             if (!present.add(name)) continue;
-            service.add(me, NewUserTool.of(name)
+            service.add(me, NewUserTool.builder(name)
                     .params(params(body))
                     .needsApproval(body.bool("needsApproval"))
                     .members(members(body, name))
@@ -180,7 +180,7 @@ public class UserToolUiController {
         }
         FormBody body = new FormBody(raw);
         try {
-            UserTool created = service.add(me, NewUserTool.of(toolName)
+            UserTool created = service.add(me, NewUserTool.builder(toolName)
                     .alias(body.str("alias"))
                     .description(body.str("description"))
                     .params(params(body))
@@ -219,7 +219,7 @@ public class UserToolUiController {
         }
         FormBody body = new FormBody(raw);
         try {
-            service.update(me, stored.id(), UserToolChange.of(stored)
+            service.update(me, stored.id(), UserToolChange.builder(stored)
                     .alias(body.str("alias"))
                     .description(body.str("description"))
                     .params(params(body))

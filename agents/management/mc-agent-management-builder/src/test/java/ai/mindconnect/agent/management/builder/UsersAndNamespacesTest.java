@@ -82,7 +82,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
         try (ManagementRuntime runtime = runtime()) {
-            runtime.userToolService().add(ANNA, NewUserTool.of(ORDER_STATUS_NAME).build());
+            runtime.userToolService().add(ANNA, NewUserTool.builder(ORDER_STATUS_NAME).build());
 
             assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
             assertThat(offered(runtime, Scope.of(ACME, BOB))).doesNotContain(ORDER_STATUS_NAME);
@@ -93,7 +93,7 @@ class UsersAndNamespacesTest {
     void a_tool_the_user_disabled_is_no_longer_offered() {
         try (ManagementRuntime runtime = runtime()) {
             UserTool orderStatus = runtime.userToolService()
-                    .add(ANNA, NewUserTool.of(ORDER_STATUS_NAME).build());
+                    .add(ANNA, NewUserTool.builder(ORDER_STATUS_NAME).build());
 
             runtime.userToolService().setEnabled(ANNA, orderStatus.id(), false);
 
@@ -104,7 +104,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
         try (ManagementRuntime before = runtime()) {
-            before.userToolService().add(ANNA, NewUserTool.of(ORDER_STATUS_NAME).build());
+            before.userToolService().add(ANNA, NewUserTool.builder(ORDER_STATUS_NAME).build());
         }
 
         try (ManagementRuntime after = runtime()) {

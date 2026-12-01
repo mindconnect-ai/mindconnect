@@ -2,9 +2,8 @@ package ai.mindconnect.agent.plugin.datetime;
 
 import java.time.Clock;
 import java.util.function.Supplier;
-import ai.mindconnect.agent.session.port.out.UserTimeZone;
+import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -53,7 +52,7 @@ public final class DateTimePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provideDefault(Clock.class, Clock::systemUTC);
-        registry.provideDefault(UserTimeZone.class, () -> user -> ZoneId.systemDefault());
+        registry.provideDefault(UserTimeZone.class, UserTimeZone::system);
         clock = registry.supplier(Clock.class);
         zones = registry.supplier(UserTimeZone.class);
         registry.contribute(PromptVariableProvider.class, this::variables);

@@ -46,7 +46,7 @@ public final class TurnAcceptor {
         Session session = sessionStore.find(submitted.sessionId()).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + submitted.sessionId().value()));
         TurnAdmission admission = hookRunner.run(SessionHook.TURN_INPUT, new TurnInput(session, submitted),
-                input -> new TurnAdmission.Admitted(input.request()));
+                input -> TurnAdmission.admit(input.request()));
         if (admission instanceof TurnAdmission.Refused refused) {
             throw new TurnRefusedException(refused.reason());
         }

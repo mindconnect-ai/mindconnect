@@ -68,7 +68,14 @@ else. A static bag of unrelated functions belongs to the types it operates on.
 
 A variable for one thing is singular and, unless a role says more, named
 after its type, decapitalized; a plural name is for a list, set, map, array or
-stream. Two of one type in one place take their roles (`entryTable`,
+stream, and a field, parameter or record component that holds a list, set,
+queue or array has one (`List<LlmConfig> configs`, not `config`). A name that
+says many without a plural ending is fine: a collective or mass noun
+(`history`, `content`), a participle naming the role (`pending`, `excluded`),
+a phrase with a preposition (`toClose`, `byModel`). A varargs parameter of a
+builder names the part it adds, one or several at a time
+(`tool(Tool... tool)`): all of them do, so varargs parameters are left alone.
+Two of one type in one place take their roles (`entryTable`,
 `chunkTable`). The build checks it (`PluralNameRule`, see the last section).
 
 | Bad | Good |
@@ -146,11 +153,11 @@ parts by hand. The builders are `LlmGatewayBuilder` (`llm/mc-llm-builder`),
    `toolResolver`, `skill`, `skillResolver`, `agentResolver`, `permissionRule`, `unruledTools`,
    `promptRenderer`, `mcpServer`. A part there is one of is set, one there are many of is added.
    A different part gets a different name: `turnAgent` is the agent a loop runs, `agent` an agent
-   other agents find by name (a sub-agent, a reviewer), as `agentDirectory` gives them from files. The local and the management builder offer the session
+   other agents find by name (a sub-agent, a reviewer), as `agentDirectory` gives them from files. The directory and the management builder offer the session
    builder's methods but the few each class comment leaves out, which `BuilderMethodTest` of
    `mc-agents-arch-tests` holds them to.
 4. **Convenience lives in the builder, not in the ports:** `model(LlmConfig...)`,
-   `skillDirectory(Path)`, `agentDirectory(Path)`, `tools(BuiltInTools)`, `mcpServer(…)`. The
+   `skillDirectory(Path)`, `agentDirectory(Path)`, `builtInTools(BuiltInTools)`, `mcpServer(…)`. The
    ports stay narrow.
 5. **Optional dependencies only for adapters with foreign jars, and only in a module whose
    artifact id ends in `-builder`** — or in a starter or an app, the end of the line
@@ -198,7 +205,7 @@ one fails the build, and the store only shrinks.
 | Conventions | one constructor per class; SLF4J, never `java.util.logging` |
 | Dependencies | the loop knows no session or management, the session level no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
 | Optional dependencies | only a builder (artifact id ending in `-builder`), a starter (`-starter`) or an app (`-app`) declares `<optional>true</optional>`, besides the build tools lombok, spring-boot-devtools and spring-boot-configuration-processor (`OptionalDependencyRule`); the known exceptions are listed by module, each with why, in the area's `OptionalDependencyTest`, and the test fails when one no longer has an optional dependency, so the list only shrinks |
-| Variable names | a field, parameter, local or record component of one thing has no plural name, read from the main sources (`PluralNameRule`); a type whose own name is plural, a string, number or path, and an `Optional` or function are not judged; what cannot change without changing an API is listed in `archunit_store/plural-names.txt`, and the area's `PluralNameTest` fails when a listed one is gone, so the list only shrinks |
+| Variable names | a field, parameter, local or record component of one thing has no plural name, and a field, parameter or record component of a list, set, queue or array (not a varargs parameter, not an array of bytes or chars) has no singular one, read from the main sources (`PluralNameRule`); a type whose own name is plural, a string, number or path, and an `Optional` or function are not judged; what cannot change without changing an API is listed in `archunit_store/plural-names.txt`, and the area's `PluralNameTest` fails when a listed one is gone, so the list only shrinks |
 
 The size and coupling rules, and how they count:
 

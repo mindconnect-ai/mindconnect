@@ -105,8 +105,8 @@ final class LocalAgentResolver {
     Optional<AgentDefinition> current(Session session) {
         Object source = session.metadata().get(SOURCE_METADATA);
         String name = session.agent().name();
-        if (PROJECT.equals(source) && session.metadata().get(Session.WORKING_DIRECTORY) instanceof String directory) {
-            return new DirectoryAgentResolver(Path.of(directory).resolve(ProjectAgentPlugin.AGENT_DIRECTORY))
+        if (PROJECT.equals(source) && session.workingDirectory().isPresent()) {
+            return new DirectoryAgentResolver(session.workingDirectory().get().resolve(ProjectAgentPlugin.AGENT_DIRECTORY))
                     .resolve(name);
         }
         if (HOME.equals(source)) {

@@ -37,7 +37,7 @@ public final class OfficeTool implements Tool {
 
     /**
      * Dates and times as the tools write them, to the minute — in the zone of
-     * the user the call runs for ({@link ai.mindconnect.agent.tool.port.out.TimeZones}),
+     * the user the call runs for ({@link ai.mindconnect.agent.tool.port.out.UserTimeZone}),
      * the same one {@link #instant} reads a time without an offset in, so the
      * model reads back what it wrote.
      */

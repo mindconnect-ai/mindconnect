@@ -57,6 +57,11 @@ public final class TurnEventViewMapper {
                     ? Optional.of(new TurnEventView.TurnUsage(usage.inputTokens(), usage.outputTokens()))
                     : Optional.empty();
             case SessionStreamEvent.Done done -> own ? Optional.of(new TurnEventView.Done()) : Optional.empty();
+            // A turn that broke off ends the turn too: a client that only watches the session learns it here.
+            case SessionStreamEvent.Failed failed -> own
+                    ? Optional.of(new TurnEventView.Failed(failed.message())) : Optional.empty();
+            case SessionStreamEvent.Cancelled cancelled -> own
+                    ? Optional.of(new TurnEventView.Cancelled()) : Optional.empty();
             case SessionStreamEvent.Steered steered -> own
                     ? Optional.of(new TurnEventView.Steered(steered.messageId(), steered.text())) : Optional.empty();
             case SessionStreamEvent.SubAgentStarted started -> own ? Optional.empty()
@@ -64,8 +69,8 @@ public final class TurnEventViewMapper {
             case SessionStreamEvent.SubAgentDone ended -> own ? Optional.empty()
                     : Optional.of(new TurnEventView.SubAgentDone(task, ended.agentName(), event.sessionId(),
                             ended.text()));
-            // How a turn broke off is told where its stream ends; the rest — a question that is no
-            // approval, a whole message, a plugin's event — is nothing a client shows.
+            // The rest — a question that is no approval, a whole message, a plugin's event — is
+            // nothing a client shows.
             default -> Optional.empty();
         };
     }

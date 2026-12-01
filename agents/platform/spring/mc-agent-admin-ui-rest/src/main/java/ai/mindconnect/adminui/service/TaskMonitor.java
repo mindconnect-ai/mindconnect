@@ -114,7 +114,7 @@ public class TaskMonitor implements TaskListener {
     }
 
     /** Why a cancel did or did not happen. */
-    public enum CancelResult { CANCELLED, NOT_OWNER, ALREADY_FINISHED, UNKNOWN }
+    public enum CancelResult { CANCELLED, ALREADY_FINISHED, UNKNOWN }
 
     private final LocalTaskQueue queue;
     private final PluginRegistry registry;
@@ -361,14 +361,15 @@ public class TaskMonitor implements TaskListener {
     /**
      * Cancels {@code taskId} on behalf of {@code userId}. The queue cascades
      * to the task's children, so cancelling a turn takes its tool calls and
-     * sub-agents with it.
+     * sub-agents with it. Another user's task is answered as one that does
+     * not exist, so that a task id tells nobody else whether it is there.
      */
     public CancelResult cancel(String taskId, String userId) {
         Optional<TaskRecord> record = queue.get(taskId);
         if (record.isEmpty()) return CancelResult.UNKNOWN;
-        if (record.get().status().terminal()) return CancelResult.ALREADY_FINISHED;
         TaskView view = view(record.get(), new HashMap<>(), new HashMap<>());
-        if (view.owner() == null || !view.owner().equals(userId)) return CancelResult.NOT_OWNER;
+        if (view.owner() == null || !view.owner().equals(userId)) return CancelResult.UNKNOWN;
+        if (record.get().status().terminal()) return CancelResult.ALREADY_FINISHED;
         return queue.cancel(taskId) ? CancelResult.CANCELLED : CancelResult.ALREADY_FINISHED;
     }
 

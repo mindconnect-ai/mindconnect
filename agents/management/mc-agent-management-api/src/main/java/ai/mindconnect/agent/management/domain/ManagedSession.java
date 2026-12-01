@@ -10,6 +10,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.session.domain.Session;
 
 /**
  * A session as a list of sessions shows it and an operator handles it. The
@@ -103,6 +104,12 @@ public record ManagedSession(
 
     public Optional<AgentId> agentId() {
         return metadata.get(AGENT_ID) instanceof String id ? Optional.of(AgentId.of(id)) : Optional.empty();
+    }
+
+    /** The name its caller knows this sub-agent session by, as {@code Session.subAgentSessionName()} reads it; empty for any other session. */
+    public Optional<String> subAgentSessionName() {
+        return metadata.get(Session.SUB_AGENT_SESSION_NAME) instanceof String name && !name.isBlank()
+                ? Optional.of(name) : Optional.empty();
     }
 
     /**

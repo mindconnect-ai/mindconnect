@@ -77,17 +77,17 @@ public final class UserMcpDemo {
             System.out.println("1. Registered " + mcpRegistryAdmin.all().stream().map(server -> server.id().value()).toList()
                     + " under " + dataDirectory);
 
-            UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders").build());
-            Session adaSession = runtime.sessionService().open(SessionSpec.of(ada, assistant));
+            UserTool ordersForAda = userToolService.add(ada, NewUserTool.builder("group:mcp/orders").build());
+            Session adaSession = runtime.openSession(SessionSpec.of(ada, assistant));
             System.out.println("2. Switched on for ada; her session is offered " + offered(registry, adaSession, assistant));
             String question = "What is the status of order A-1002?";
             System.out.println("   > " + question + "\n   " + runtime.ask(adaSession.id(), question));
 
             userToolService.setEnabled(ada, ordersForAda.id(), false);
-            Session adaLater = runtime.sessionService().open(SessionSpec.of(ada, assistant));
+            Session adaLater = runtime.openSession(SessionSpec.of(ada, assistant));
             System.out.println("3. Switched off for ada; her new session is offered " + offered(registry, adaLater, assistant));
 
-            Session bobSession = runtime.sessionService().open(SessionSpec.of(bob, assistant));
+            Session bobSession = runtime.openSession(SessionSpec.of(bob, assistant));
             System.out.println("4. Bob has no row; his session is offered " + offered(registry, bobSession, assistant));
         }
 
@@ -97,7 +97,7 @@ public final class UserMcpDemo {
         try (SessionRuntime runtime = runtimeOver(dataDirectory, encryptionKey, registry)) {
             System.out.println("5. Registered: " + registry.get(McpRegistryAdmin.class).all().stream()
                     .map(server -> server.id().value()).toList());
-            registry.get(UserToolService.class).of(ada).forEach(row ->
+            registry.get(UserToolService.class).list(ada).forEach(row ->
                     System.out.println("   ada's row " + row.toolName() + ", switched on: " + row.offered()));
         }
     }

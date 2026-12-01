@@ -62,7 +62,7 @@ public final class AgentLoopBuilder {
     private final List<Tool> tools = new ArrayList<>();
     /**
      * The built-in tools, each as what makes its resolver from the settings: not as {@code BuiltInTools},
-     * whose module is optional and must stay untouched unless {@link #tools} is called.
+     * whose module is optional and must stay untouched unless {@link #builtInTools} is called.
      */
     private final List<Function<Function<Setting<?>, Object>, ToolResolver>> builtInTools = new ArrayList<>();
     /** The values of settings given in code, by key: what the built-in tools read. */
@@ -153,7 +153,7 @@ public final class AgentLoopBuilder {
      * with {@code .only("bash", "file_read")} for a loop that names no agent. What they read, such
      * as {@code WebSearchToolFactory.API_KEY}, is said with {@link #setting}. Needs {@code mc-agent-loop-tools}.
      */
-    public AgentLoopBuilder tools(BuiltInTools tools) {
+    public AgentLoopBuilder builtInTools(BuiltInTools tools) {
         builtInTools.add(tools::resolver);
         return this;
     }

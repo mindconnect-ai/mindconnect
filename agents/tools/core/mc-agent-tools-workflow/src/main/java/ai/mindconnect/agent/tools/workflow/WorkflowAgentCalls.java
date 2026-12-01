@@ -85,7 +85,7 @@ public final class WorkflowAgentCalls {
     public String call(String agentName, String message, ToolCallScope caller) {
         AgentId agent = agents.apply(agentName)
                 .orElseThrow(() -> new IllegalArgumentException("No agent named '" + agentName + "'"));
-        UserId user = caller != null && caller.userId() != null ? caller.userId() : UserId.of(WORKFLOW_USER);
+        UserId user = caller == null ? UserId.of(WORKFLOW_USER) : caller.userId().orElse(UserId.of(WORKFLOW_USER));
         SessionId session = open.apply(agent, user);
         PendingAnswer handle = submit.apply(session, message);
         Outcome result;

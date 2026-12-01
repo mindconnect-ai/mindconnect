@@ -17,7 +17,7 @@ mindconnect:
   # The turns' tasks on files beside the sessions, as the mc command keeps them:
   # a turn waiting for an approval outlives the process.
   task-queue:
-    store: file
+    persistence: file
   agent:
     tool-result:
       summarizer: llm

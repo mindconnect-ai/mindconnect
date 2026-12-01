@@ -112,6 +112,11 @@ public sealed interface ContentPart {
             return new Document(inline(data, mediaType), name);
         }
 
+        /** A document from its bytes with no name of its own, as an image or audio has none: named {@code document}. */
+        public static Document of(byte[] data, String mediaType) {
+            return of(data, mediaType, "document");
+        }
+
         /**
          * A document read from {@code file}, named after it; the media type follows from the file's
          * extension: pdf, txt, md, csv, html, json.

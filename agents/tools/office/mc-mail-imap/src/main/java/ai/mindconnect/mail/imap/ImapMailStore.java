@@ -248,13 +248,13 @@ public final class ImapMailStore implements MailStore {
     }
 
     @Override
-    public void restore(String folderId, List<String> receipt) {
-        if (receipt == null || receipt.isEmpty()) return;
+    public void restore(String folderId, List<String> receipts) {
+        if (receipts == null || receipts.isEmpty()) return;
         String trash = Mailbox.trash(account);
         if (trash == null) return;
         try (Mailbox mailbox = Mailbox.open(account, trash, true)) {
             String target = folderId == null || folderId.isBlank() ? "INBOX" : folderId;
-            for (String header : receipt) {
+            for (String header : receipts) {
                 mailbox.moveByMessageIdHeader(header, target);
             }
         } catch (MailAccessException | MailConfigurationException e) {

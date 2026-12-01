@@ -95,6 +95,7 @@ class TurnFrameWireFormatTest {
                 own(new SessionStreamEvent.Steered("m1", "Skip vendor C.")),
                 own(new SessionStreamEvent.Cancelled("cancelled")),
                 own(new TurnStreamEvent.TurnUsage(120, 45, 0, 0)),
+                own(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "The model is unreachable."))),
                 own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty())));
     }
 

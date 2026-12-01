@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.session.directory;
 
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -101,13 +100,6 @@ final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver
     }
 
     private static Path workingDirectory(Session session) {
-        if (session.metadata().get(Session.WORKING_DIRECTORY) instanceof String working && !working.isBlank()) {
-            try {
-                return Path.of(working);
-            } catch (InvalidPathException e) {
-                // A working directory that is no path has no settings file.
-            }
-        }
-        return null;
+        return session.workingDirectory().orElse(null);
     }
 }

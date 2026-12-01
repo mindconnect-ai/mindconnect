@@ -19,7 +19,7 @@ try (AgentLoop loop = new AgentLoopBuilder()
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build())
         .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
-        .tools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
+        .builtInTools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
         .permissionRule(PermissionRule.allow("file_write"), PermissionRule.allow("bash"))
         .build()) {
 ```
@@ -32,7 +32,7 @@ this demo works in a directory of its own, so it allows the two.
   calls file_write {path=numbers.txt, content=1 2 3 4 5}
   calls bash {command=wc -l < numbers.txt && awk '{s+=$1} END {print s}' numbers.txt, timeout=120}
 Done: wrote `numbers.txt`, and the bash output shows 5 lines and a sum of 15.
-[COMPLETED after 3 round(s)]
+[COMPLETED]
 ```
 
 - `tools(BuiltInTools.in(workingDirectory))` (needs `mc-agent-loop-tools`, optional in the builder)

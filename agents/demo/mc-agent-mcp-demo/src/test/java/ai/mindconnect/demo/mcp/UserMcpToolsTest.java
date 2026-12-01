@@ -73,14 +73,14 @@ class UserMcpToolsTest {
             register(registry.get(McpRegistryAdmin.class));
             UserToolService userTools = registry.get(UserToolService.class);
 
-            UserTool row = userTools.add(ADA, NewUserTool.of("group:mcp/orders").build());
-            assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
+            UserTool row = userTools.add(ADA, NewUserTool.builder("group:mcp/orders").build());
+            assertThat(offered(registry, runtime.openSession(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");
-            assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(BOB, ASSISTANT))))
+            assertThat(offered(registry, runtime.openSession(SessionSpec.of(BOB, ASSISTANT))))
                     .noneMatch(name -> name.endsWith("_order_status"));
 
             userTools.setEnabled(ADA, row.id(), false);
-            assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
+            assertThat(offered(registry, runtime.openSession(SessionSpec.of(ADA, ASSISTANT))))
                     .noneMatch(name -> name.endsWith("_order_status"));
         }
     }
@@ -90,16 +90,16 @@ class UserMcpToolsTest {
         PluginRegistry first = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(first)) {
             register(first.get(McpRegistryAdmin.class));
-            first.get(UserToolService.class).add(ADA, NewUserTool.of("group:mcp/orders").build());
+            first.get(UserToolService.class).add(ADA, NewUserTool.builder("group:mcp/orders").build());
         }
 
         PluginRegistry second = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(second)) {
             assertThat(second.get(McpRegistryAdmin.class).all()).extracting(server -> server.id().value())
                     .containsExactly("orders");
-            assertThat(second.get(UserToolService.class).of(ADA)).extracting(UserTool::toolName)
+            assertThat(second.get(UserToolService.class).list(ADA)).extracting(UserTool::toolName)
                     .containsExactly("group:mcp/orders");
-            assertThat(offered(second, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
+            assertThat(offered(second, runtime.openSession(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");
         }
     }

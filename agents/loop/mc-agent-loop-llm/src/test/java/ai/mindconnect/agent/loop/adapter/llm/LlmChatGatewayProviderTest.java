@@ -117,7 +117,7 @@ class LlmChatGatewayProviderTest {
 
         LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), events::add);
 
-        assertThat(answer.message()).extracting(TurnMessage::type, TurnMessage::text)
+        assertThat(answer.messages()).extracting(TurnMessage::type, TurnMessage::text)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(TurnMessage.Type.ASSISTANT, "Twelve o'clock."));
         assertThat(answer.usage()).isEqualTo(Usage.of(10, 3));
         assertThat(answer.truncated()).isFalse();
@@ -136,9 +136,9 @@ class LlmChatGatewayProviderTest {
 
         LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(CLOCK), List.of()), e -> { });
 
-        assertThat(answer.message()).hasSize(1);
-        assertThat(answer.message().get(0).type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
-        assertThat(answer.message().get(0).toolCalls())
+        assertThat(answer.messages()).hasSize(1);
+        assertThat(answer.messages().get(0).type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
+        assertThat(answer.messages().get(0).toolCalls())
                 .containsExactly(new ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo")));
     }
 
@@ -175,7 +175,7 @@ class LlmChatGatewayProviderTest {
         provider.cancel("r1");
 
         assertThat(aborted.await(5, TimeUnit.SECONDS)).isTrue();
-        assertThat(answer.get(5, TimeUnit.SECONDS).message()).isEmpty();
+        assertThat(answer.get(5, TimeUnit.SECONDS).messages()).isEmpty();
     }
 
     @Test

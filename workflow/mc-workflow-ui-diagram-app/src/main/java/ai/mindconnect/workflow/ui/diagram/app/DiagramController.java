@@ -229,7 +229,7 @@ public class DiagramController {
 
         // Swap the old step for the merged one in its containing list — keeps
         // tree positions stable so subsequent edits keep working.
-        loc.container().set(loc.index(), merged);
+        loc.siblings().set(loc.index(), merged);
 
         // If the patch renamed the step, follow the same layout-rekey dance
         // the explicit rename endpoint does.

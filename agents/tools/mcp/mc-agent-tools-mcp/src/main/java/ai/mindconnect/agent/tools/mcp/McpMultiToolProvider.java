@@ -131,7 +131,7 @@ public final class McpMultiToolProvider implements MultiToolProvider, AutoClosea
             return new McpCaller(null, connectionKey);
         }
         ToolCallScope scope = caller.get();
-        return scope.sessionId() == null ? null : McpCaller.inSession(scope.userId(), scope.sessionId());
+        return scope.sessionId().map(session -> McpCaller.inSession(scope.userId().orElse(null), session)).orElse(null);
     }
 
     /** Releases the connections of the tools made for nobody in particular. */

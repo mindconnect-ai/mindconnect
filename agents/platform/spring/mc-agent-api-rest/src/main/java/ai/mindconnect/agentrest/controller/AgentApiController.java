@@ -1,5 +1,6 @@
 package ai.mindconnect.agentrest.controller;
 
+import java.nio.file.Path;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
@@ -315,8 +316,9 @@ public class AgentApiController {
         workingDirPolicy.requireChoice();
         ManagedSession current = management.find(id).orElseThrow();
         return answered(management.changeDirectories(current.id(), new SessionDirectories(
-                workingDir == null || workingDir.isBlank() ? null : workingDir,
-                additionalDirs == null ? current.directories().additional() : additionalDirs)));
+                workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
+                additionalDirs == null ? current.directories().additional()
+                        : additionalDirs.stream().filter(each -> !each.isBlank()).map(Path::of).toList())));
     }
 
     /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */

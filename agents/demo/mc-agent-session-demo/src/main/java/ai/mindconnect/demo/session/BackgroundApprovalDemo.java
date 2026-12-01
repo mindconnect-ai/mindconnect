@@ -1,7 +1,6 @@
 package ai.mindconnect.demo.session;
 
 import java.time.Duration;
-import java.util.List;
 
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
@@ -40,7 +39,7 @@ public final class BackgroundApprovalDemo {
     private BackgroundApprovalDemo() {
     }
 
-    @ToolMethod("Restarts a service on the production server.")
+    @ToolMethod(name = "restart_service", description = "Restarts a service on the production server.")
     static String restartService(@ToolParameter("the name of the service") String service) {
         return "Service '" + service + "' restarted, healthy after 4 seconds.";
     }
@@ -48,14 +47,14 @@ public final class BackgroundApprovalDemo {
     public static void main(String[] args) throws InterruptedException {
         AgentDefinition operator = AgentDefinition.of("operator", "Operates the production server.",
                 "You restart services with restart_service and answer in one sentence.")
-                .withTools(List.of("restart_service"));
+                .withTools("restart_service");
         AgentDefinition lead = AgentDefinition.of("lead", "Answers the user and has operations done.",
                 """
                 You answer the user. Work on the server goes to the sub-agent operator: start it with run_agent
                 and "background": true, and tell the user it is under way. When a message
                 "[sub-agent session ...]" arrives, report it to the user in one sentence.
                 """)
-                .withSubAgents(List.of("operator"));
+                .withSubAgents("operator");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -70,7 +69,7 @@ public final class BackgroundApprovalDemo {
                 .build()) {
 
             Session session = runtime.openSession(lead);
-            try (Subscription subscription = runtime.sessionService().subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.subscribeIncludingChildSessions(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 switch (event.event()) {
                     case ApprovalRequested request -> System.out.printf("%n[approval asked in session %s] %s %s%n",
