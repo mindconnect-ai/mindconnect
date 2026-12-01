@@ -49,7 +49,28 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
         if (callDecisionLog.knows(call.callId()) || childOf(call.callId()).isPresent()) {
             return;     // started or decided before: a call is not started twice
         }
+        Optional<TaskRecord> refused = refusedBefore(call);
+        if (refused.isPresent()) {
+            callDecisionLog.refuse(call.callId(), refused.get().result());
+            return;
+        }
         startTool(taskContext, turn.id(), session.id(), call, Optional.empty());
+    }
+
+    /**
+     * The call of this turn with the same tool and arguments whose approval the user refused, once its
+     * refusal is the result: the user is not asked twice in one turn for the same call.
+     */
+    @SuppressWarnings("unchecked")
+    private Optional<TaskRecord> refusedBefore(ToolCall call) {
+        return taskContext.children().stream()
+                .filter(child -> child.status() == TaskStatus.COMPLETED
+                        && turn.id().value().equals(child.payload().get(ToolCallWorker.TURN_ID))
+                        && child.payload().get(ToolCallWorker.ANSWER) instanceof Map<?, ?> answer
+                        && !new InterruptionAnswer("", (Map<String, Object>) answer).approved()
+                        && call.toolName().equals(child.payload().get(ToolCallWorker.TOOL_NAME))
+                        && call.arguments().equals(child.payload().get(ToolCallWorker.ARGUMENTS)))
+                .findFirst();
     }
 
     /**
@@ -75,6 +96,10 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
 
     @Override
     public ToolResult result(String sessionId, String callId) {
+        Optional<String> refusal = callDecisionLog.refusal(callId);
+        if (refusal.isPresent()) {
+            return new ToolResult.Finished(refusal.get(), true, 0);
+        }
         Optional<String> answer = callDecisionLog.resultFromAnswer(callId);
         if (answer.isPresent()) {
             return new ToolResult.Finished(answer.get(), false, 0);

@@ -24,6 +24,7 @@ final class CallDecisionLog {
     private static final String KIND = "kind";
     private static final String INTERRUPTED = "interrupted";
     private static final String ANSWERED = "answered";
+    private static final String REFUSED = "refused";
 
     /** Call id to what was decided, in the order decided. */
     private final Map<String, Map<String, Object>> byCallId = new LinkedHashMap<>();
@@ -68,6 +69,15 @@ final class CallDecisionLog {
                 .map(decision -> interruption(callId, decision, turnId, sessionId));
         interruption.ifPresent(found -> byCallId.remove(callId));
         return interruption;
+    }
+
+    /** The call does not run: {@code reason} is its failed result. */
+    void refuse(String callId, String reason) {
+        byCallId.put(callId, Map.of(KIND, REFUSED, "text", reason));
+    }
+
+    Optional<String> refusal(String callId) {
+        return decision(callId, REFUSED).map(decision -> (String) decision.get("text"));
     }
 
     /** The answer from outside is the call's result. */
