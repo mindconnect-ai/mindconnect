@@ -201,6 +201,43 @@ class NamespaceUiControllerTest {
         assertThat(underBrand().switchTo(user("alice"), "brand", request).getStatusCode().value()).isEqualTo(303);
     }
 
+    /** Under a brand's address the page offers only what a switch there accepts. */
+    @Test
+    void at_a_brand_host_the_page_lists_no_namespace_of_another_brand() throws Exception {
+        namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
+        namespaces.create("team", "Team", UserId.of("alice"), BRAND);
+        namespaces.create("elsewhere", "Elsewhere", UserId.of("alice"));
+
+        String page;
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(atBrandHost("GET", NamespacesPage.API)));
+        try {
+            page = json(underBrand().page(user("alice")));
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+
+        assertThat(page).contains("Brand").contains("Team").doesNotContain("Elsewhere");
+    }
+
+    /** Leaving the namespace one works in at a brand's address lands in the brand's, which the next request keeps. */
+    @Test
+    void leaving_the_current_namespace_at_a_brand_host_enters_the_brands_namespace() {
+        namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
+        namespaces.invite(BRAND, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
+        namespaces.create("team", "Team", UserId.of("alice"), BRAND);
+        namespaces.invite(new Namespace("team"), UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
+        NamespaceUiController inTeam = new NamespaceUiController(namespaces, userStore, users,
+                new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
+                ScopeSupplier.fixed(new Namespace("team")), BRAND_HOST);
+        MockHttpServletRequest request = atBrandHost("POST", NamespacesPage.API + "/team/leave");
+
+        assertThat(inTeam.leave(user("bob"), "team", request).getStatusCode().value()).isEqualTo(303);
+
+        assertThat(NamespaceSelection.selected(request)).contains(BRAND);
+        assertThat(users.activeNamespace(UserId.of("bob"))).contains(BRAND);
+    }
+
     private static void signIn(String user) {
         var token = org.springframework.security.oauth2.core.oidc.OidcIdToken.withTokenValue("t")
                 .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60)).subject(user)

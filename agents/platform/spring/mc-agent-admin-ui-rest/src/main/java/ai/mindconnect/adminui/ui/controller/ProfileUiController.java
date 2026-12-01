@@ -9,6 +9,7 @@ import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
 import ai.mindconnect.adminui.ui.page.ProfilePage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.starter.namespace.HostNamespaces;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.common.TestOnly;
@@ -65,6 +66,7 @@ public class ProfileUiController {
     private final NamespaceService namespaceService;
     private final NamespaceMembers members;
     private final ScopeSupplier scope;
+    private final MembershipAnswers.NamespaceOffer offer;
     private final boolean authEnabled;
     /** What the installed tools ask to be connected, and what this user attached; null on a host without tools. */
     private ToolConnections toolConnections;
@@ -78,7 +80,7 @@ public class ProfileUiController {
     private Clock clock = Clock.systemUTC();
 
     public ProfileUiController(ApiTokenService tokens, UserService userService, NamespaceService namespaceService,
-                               NamespaceMembers members, ScopeSupplier scope,
+                               NamespaceMembers members, ScopeSupplier scope, HostNamespaces hosts,
                                @org.springframework.beans.factory.annotation.Value("${mindconnect.auth.enabled:false}")
                                boolean authEnabled) {
         this.tokens = tokens;
@@ -86,6 +88,7 @@ public class ProfileUiController {
         this.namespaceService = namespaceService;
         this.members = members;
         this.scope = scope;
+        this.offer = new MembershipAnswers.NamespaceOffer(namespaceService, hosts);
         this.authEnabled = authEnabled;
         // The JVM's until the host's zones are set, as every server's are (see optionalParts).
         this.userTimeZone = UserTimeZone.system();
@@ -127,7 +130,7 @@ public class ProfileUiController {
                 new ProfilePage.Account(id, namespaceService.actor(id), userService.find(id).orElse(null),
                         principal == null ? null : principal.getFullName(), principal == null ? null : principal.getEmail(),
                         tokens.list(id), authEnabled),
-                new ProfilePage.NamespaceChoice(namespaceService.forUser(id), namespaceService.defaultNamespace(),
+                new ProfilePage.NamespaceChoice(offer.servedFor(id), namespaceService.defaultNamespace(),
                         namespaceService.defaultIsOpen(), scope.namespace()),
                 new ProfilePage.ToolSetup(connectionCards(id),
                         toolConnections != null && toolConnections.available(),
@@ -200,12 +203,12 @@ public class ProfileUiController {
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaceService.actor(me),
-                        namespaceService.forUser(me), namespaceService.defaultNamespace(), namespaceService.defaultIsOpen(),
+                        offer.servedFor(me), namespaceService.defaultNamespace(), namespaceService.defaultIsOpen(),
                         scope.namespace())))
                 .toast(MembershipAnswers.invited(invitee, role, id));
     }
 
-    /** Leaving the current namespace lands the caller in the default one, so the whole shell is rendered again. */
+    /** Leaving the current namespace lands the caller in the one the address serves, so the whole shell is rendered again. */
     @PostMapping("/namespaces/{id}/leave")
     public ResponseEntity<Object> leave(@CurrentUser UserId me, @PathVariable("id") String id,
                                         HttpServletRequest request) {
@@ -231,14 +234,14 @@ public class ProfileUiController {
         return afterLeaving(request, me, namespace, MembershipAnswers.deleted(id));
     }
 
-    /** Out of the current namespace the default one is entered, as on the namespaces screen; out of another the table is refreshed. */
+    /** Out of the current namespace the address's one is entered, as on the namespaces screen; out of another the table is refreshed. */
     private ResponseEntity<Object> afterLeaving(HttpServletRequest request, UserId me, Namespace left, UiToast toast) {
-        return MembershipAnswers.afterLeaving(request, me, left, scope.namespace(), namespaceService.defaultNamespace(),
-                userService).orElseGet(() -> refreshedNamespaces(me, toast));
+        return MembershipAnswers.afterLeaving(request, me, left, scope.namespace(), offer, userService)
+                .orElseGet(() -> refreshedNamespaces(me, toast));
     }
 
     private ResponseEntity<Object> refreshedNamespaces(UserId me, UiToast toast) {
-        List<NamespaceDefinition> remaining = namespaceService.forUser(me);
+        List<NamespaceDefinition> remaining = offer.servedFor(me);
         return ResponseEntity.ok(UiPatch.of()
                 .patch(UiPatch.Operation.replace(ProfilePage.NAMESPACES_ID, ProfilePage.namespaces(namespaceService.actor(me),
                         remaining, namespaceService.defaultNamespace(), namespaceService.defaultIsOpen(), scope.namespace())))

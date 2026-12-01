@@ -1,5 +1,6 @@
 package ai.mindconnect.chatui.service;
 
+import ai.mindconnect.agent.session.domain.TurnId;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,6 +18,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * One live {@link StreamBus} per chat session, outliving the turns that
@@ -59,11 +61,40 @@ public class SessionStreams {
                 HEARTBEAT.toSeconds(), HEARTBEAT.toSeconds(), TimeUnit.SECONDS);
     }
 
+    /**
+     * What hears a session between the turns its page started: one per bus, opened with it in the
+     * caller's scope and closed when the bus is discarded. None until {@link #watchWith}.
+     */
+    private final Map<String, AutoCloseable> watches = new ConcurrentHashMap<>();
+    private volatile Function<String, AutoCloseable> watcher = channelId -> null;
+
+    /** The turn of each channel a request of the chat followed last, see {@link #ownTurn}. */
+    private final Map<String, TurnId> ownTurns = new ConcurrentHashMap<>();
+
+    /** Opens the watch of each bus from now on; {@code watcher} answers null for a channel it does not watch. */
+    public void watchWith(Function<String, AutoCloseable> watcher) {
+        this.watcher = watcher;
+    }
+
     public StreamBus bus(String channelId) {
-        return buses.computeIfAbsent(channelId, key -> {
+        StreamBus bus = buses.computeIfAbsent(channelId, key -> {
             log.debug("Opening session stream {}", key);
             return new StreamBus();
         });
+        watches.computeIfAbsent(channelId, watcher);
+        return bus;
+    }
+
+    /**
+     * A request of the chat follows {@code turn} itself: a watch that hears the turn late, after that
+     * request let it go, must not draw it a second time.
+     */
+    public void ownTurn(String channelId, TurnId turn) {
+        ownTurns.put(channelId, turn);
+    }
+
+    public boolean isOwnTurn(String channelId, TurnId turn) {
+        return turn.equals(ownTurns.get(channelId));
     }
 
     public Optional<StreamBus> find(String channelId) {
@@ -160,10 +191,21 @@ public class SessionStreams {
             } catch (RuntimeException e) {
                 log.warn("Heartbeat failed for {}: {}", channelId, e.toString());
             }
-            if (bus.subscriberCount() == 0 && !busy.contains(channelId)) {
-                buses.remove(channelId, bus);
+            if (bus.subscriberCount() == 0 && !busy.contains(channelId) && buses.remove(channelId, bus)) {
+                closeWatch(channelId);
+                ownTurns.remove(channelId);
                 log.debug("Closed idle session stream {}", channelId);
             }
+        }
+    }
+
+    private void closeWatch(String channelId) {
+        AutoCloseable watch = watches.remove(channelId);
+        if (watch == null) return;
+        try {
+            watch.close();
+        } catch (Exception e) {
+            log.warn("Closing the watch of {} failed: {}", channelId, e.toString());
         }
     }
 
@@ -172,5 +214,6 @@ public class SessionStreams {
         pulse.shutdownNow();
         buses.values().forEach(StreamBus::closeAll);
         buses.clear();
+        watches.keySet().forEach(this::closeWatch);
     }
 }

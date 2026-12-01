@@ -59,6 +59,7 @@ public class NamespaceUiController {
     private final NamespaceMembers members;
     private final ScopeSupplier scope;
     private final HostNamespaces hosts;
+    private final MembershipAnswers.NamespaceOffer offer;
 
     public NamespaceUiController(NamespaceService namespaceService, UserRepository userRepository, UserService userService,
                                  NamespaceMembers members, ScopeSupplier scope, HostNamespaces hosts) {
@@ -68,6 +69,7 @@ public class NamespaceUiController {
         this.members = members;
         this.scope = scope;
         this.hosts = hosts;
+        this.offer = new MembershipAnswers.NamespaceOffer(namespaceService, hosts);
     }
 
     @GetMapping
@@ -234,7 +236,7 @@ public class NamespaceUiController {
                 .title("User"));
     }
 
-    /** The caller leaves {@code id}; leaving the current namespace lands in the default one. */
+    /** The caller leaves {@code id}; leaving the current namespace lands in the one the address serves. */
     @PostMapping("/{id}/leave")
     public ResponseEntity<Object> leave(@CurrentUser UserId me, @PathVariable("id") String id,
                                         HttpServletRequest request) {
@@ -261,8 +263,8 @@ public class NamespaceUiController {
     }
 
     private ResponseEntity<Object> afterLeaving(HttpServletRequest request, UserId me, Namespace left, UiToast toast) {
-        return MembershipAnswers.afterLeaving(request, me, left, scope.namespace(), namespaceService.defaultNamespace(),
-                userService).orElseGet(() -> ResponseEntity.ok(pageFor(me).toast(toast)));
+        return MembershipAnswers.afterLeaving(request, me, left, scope.namespace(), offer, userService)
+                .orElseGet(() -> ResponseEntity.ok(pageFor(me).toast(toast)));
     }
 
     private void enter(HttpServletRequest request, UserId me, Namespace namespace) {
@@ -271,7 +273,7 @@ public class NamespaceUiController {
 
     private UiPage pageFor(UserId me) {
         return new NamespacesPage(namespaceService.actor(me), scope.namespace(), namespaceService.defaultNamespace(),
-                namespaceService.defaultIsOpen(), namespaceService.forUser(me), userRepository.findAll()).render();
+                namespaceService.defaultIsOpen(), offer.servedFor(me), userRepository.findAll()).render();
     }
 
     private static UiPatch dialog(String id, String title, UiNode body) {
