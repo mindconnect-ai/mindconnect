@@ -189,11 +189,11 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
             }
         }
 
+        /** The follow is over at the first standstill: a turn nobody answers keeps no subscription open. */
         void standStill(Turn turn) {
+            over.set(true);
             stopped.complete(turn);
-            if (turn.status().isFinal()) {
-                release();
-            }
+            release();
         }
 
         void release() {

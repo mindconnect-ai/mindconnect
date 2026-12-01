@@ -19,8 +19,8 @@ import ai.mindconnect.agent.session.domain.TurnId;
  * cancelled, which the {@link Turn}'s status and outcome say — or the turn itself waits for an
  * answer ({@link Turn#waitsForAnswer()}). A sub-agent in the background that asks does not count:
  * the turn above it runs on. Every event up to the standstill has been handed to the listener
- * before the future completes. The listener goes on hearing the session after a standstill where
- * the turn waits, through its {@code resume}, until the turn is over; then it is let go.
+ * before the future completes. At the standstill the listener is let go, also where the turn waits:
+ * whoever answers follows the turn on with {@link #submitAnswer}.
  */
 public interface SubscribedStart {
 
