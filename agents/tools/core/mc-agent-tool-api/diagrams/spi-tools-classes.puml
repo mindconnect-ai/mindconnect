@@ -103,17 +103,22 @@ package tool {
   class MapToolEnvironment {
     -services: Map<Class<?>, Object>
     -strings: Map<String, String>
-    -MapToolEnvironment(services: Map<Class<?>, Object>, strings: Map<String, String>)
+    -moreServices: Function<Class<?>, Optional<?>>
+    -moreStrings: Function<String, Optional<String>>
+    -settings: Function<Setting<?>, Object>
     {static} +builder(): Builder
     +get(type: Class<T>): Optional<T>
     +getString(key: String): Optional<String>
+    +setting(setting: Setting<T>): T
   }
   class Builder {
     -services: Map<Class<?>, Object>
     -strings: Map<String, String>
     +service(type: Class<T>, instance: T): Builder
-    +serviceIfPresent(type: Class<?>, instance: Object): Builder
     +string(key: String, value: String): Builder
+    +services(lookup: Function<Class<?>, Optional<?>>): Builder
+    +strings(lookup: Function<String, Optional<String>>): Builder
+    +settings(source: Function<Setting<?>, Object>): Builder
     +build(): MapToolEnvironment
   }
   interface MultiToolProvider {
