@@ -194,9 +194,15 @@ same wrappers (`BoundToolResolver` in `mc-agent-loop`): where a tool is made for
 **tool registry** — in an installation (`ManagementRuntimeBuilder`, the Spring starters, the Admin UI)
 and in a session runtime with the tool registry plugin — and for the tools a loop (`AgentLoopBuilder`)
 or a `SessionRuntimeBuilder` is handed (`tool(…)`, `toolResolver(…)`, `mcpServer(…)`, `builtInTools(…)`).
-A binding that renames, fixes, requires or describes a tool there is not fails: the loop's `build()`, or
-in a session the agent's first turn, where every source of tools is known; the message names the binding
-and the tools there are. A binding by name alone still picks any tool — one of an MCP server, say. A loop does
+Where the tools handed to the builder are the whole truth — a loop, or a session runtime without the
+tool registry plugin — a binding that renames, fixes, requires or describes a tool there is not fails:
+the loop's `build()`, or in a session the agent's first turn, where every source of tools is known; the
+message names the binding and the tools there are. Where a tool registry decides which tools there are —
+an installation, or a session runtime with the tool registry plugin — a missing tool never fails a turn,
+whatever its binding says: a tool the installation switched off (`tools.disabled`, an extension switched
+off in the namespace) is left out of the offer with one info line per agent and tool, and a tool no source
+of the runtime provides at all (a typo, a module not deployed) with one warning per agent and tool; the
+agent runs with the tools there are. A binding by name alone still picks any tool — one of an MCP server, say. A loop does
 not page results, so `withMaxResultChars` takes effect in a session with `ToolResultPlugin` and in an
 installation. `ToolBindingAgentLoopDemo` in `mc-agent-loop-demo` runs the snippet on a loop;
 `ToolBindingDemo` in `mc-agent-management-demo` runs the snippet above and prints what the model is offered and what the tool gets.
