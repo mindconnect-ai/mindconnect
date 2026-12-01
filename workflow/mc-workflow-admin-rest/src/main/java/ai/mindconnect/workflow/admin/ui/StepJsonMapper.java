@@ -2,6 +2,7 @@ package ai.mindconnect.workflow.admin.ui;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.domain.StepData;
+import ai.mindconnect.workflow.domain.VariableAssignment;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -65,6 +66,22 @@ public final class StepJsonMapper {
         }
         try {
             return mapper.readValue(json, StepData.class);
+        } catch (JsonProcessingException ex) {
+            throw new InvalidStepJsonException(describe(ex));
+        }
+    }
+
+    /**
+     * Parses the assign step's "variable assignments" form field. Blank means
+     * none; malformed input throws {@link InvalidStepJsonException}.
+     */
+    public java.util.List<VariableAssignment> assignmentsFromJson(String json) {
+        if (json == null || json.isBlank()) {
+            return new java.util.ArrayList<>();
+        }
+        try {
+            return mapper.readValue(json,
+                    new com.fasterxml.jackson.core.type.TypeReference<java.util.List<VariableAssignment>>() {});
         } catch (JsonProcessingException ex) {
             throw new InvalidStepJsonException(describe(ex));
         }

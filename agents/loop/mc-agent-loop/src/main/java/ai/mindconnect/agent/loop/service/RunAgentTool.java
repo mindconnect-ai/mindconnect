@@ -31,8 +31,8 @@ final class RunAgentTool implements Tool {
 
     private static final String DESCRIPTION = "Delegates a task to a specialist agent and returns its answer. "
             + "Each starts with no memory of this chat, so put everything it needs in the message. NOT for "
-            + "reading a file attached to this chat (vector_search) or a file you already have a path for "
-            + "(file_read / document tools).";
+            + "reading a file attached to this chat or one you already have a path for: if one of your own "
+            + "tools reads it, use that.";
 
     /**
      * What a description adds where agents run in sessions: the turn agent learns that the

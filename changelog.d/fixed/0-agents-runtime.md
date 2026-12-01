@@ -1,15 +1,17 @@
-- **agents:** A `bash` command stopped by its timeout, by Stop or by `process_kill` no longer goes on with the next command of its script.
-- **chat-ui:** Stopping a turn no longer shows "The turn failed" with an error toast and a logged stack trace: the chat notes that the turn was cancelled.
-- **agents:** A follow-up withdrawn while it stood in line no longer hides the turn before it that still waits for an approval: the session keeps reading as waiting, and the next turn waits behind it instead of running beside it.
-- **agents:** Deleting a session closes its MCP server connections at once instead of after the gateway's idle timeout.
-- **llm:** An embedding or speech-to-text config without a base URL reaches its provider's default endpoint, as chat configs did.
-- **llm:** A config renamed or deleted through `POST`/`DELETE /api/llm-configs` takes its prices along, as the admin screen did.
+- **agents:** A `bash` script stopped by its timeout, Stop or `process_kill` no longer runs its next command.
+- **chat-ui:** A stopped turn reads as cancelled, not as "The turn failed" with an error toast and a logged stack trace.
+- **agents:** A follow-up withdrawn from the queue no longer hides an earlier turn still waiting for approval: the session reads as waiting, and the next turn waits behind it.
+- **agents:** Deleting a session closes its MCP connections at once, not after the gateway's idle timeout.
+- **llm:** An embedding or speech-to-text config without a base URL uses its provider's default endpoint, like chat configs.
+- **llm:** A config renamed or deleted via `/api/llm-configs` takes its prices along, as in the admin screen.
 - **llm:** Token counts are what the provider bills: Anthropic's input includes cache reads and writes, Gemini's output includes thinking.
-- **agents:** A namespace member who is no admin gets the admin UI's live stream, not 403.
-- **llm:** Gemini tool results name the function; a Claude stream ending in an `error` event fails instead of passing as complete.
+- **agents:** A non-admin namespace member gets the admin UI's live stream, not 403.
+- **llm:** Gemini tool results name the function; a Claude stream ending in an `error` event fails, not passes as complete.
 - **agents:** The OpenAI protocol keeps `incomplete_details.reason` instead of always reporting a context overflow.
 - **agents:** `GET /api/files/{id}/content` answers 404 for a bad id and serves an odd content type as octet-stream, not 500; the name is RFC 5987-encoded.
 - **agents:** The working memory view renders the instructions as a turn does.
 - **agents:** The profile no longer shows a closed default namespace as everyone's after an invite.
 - **workflow:** A variable no longer keeps every earlier value.
 - **agents:** Ids and keys no longer depend on the server's locale.
+- **workflow:** The admin UI saves the variable assignments typed into an assign step.
+- **agents:** `run_agent`'s description names no tools the caller may lack.

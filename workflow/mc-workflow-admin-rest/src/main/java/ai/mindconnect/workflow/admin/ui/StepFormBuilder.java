@@ -24,6 +24,13 @@ import java.util.List;
  */
 public class StepFormBuilder {
 
+    /** Renders the stored variable assignments the way the workflow store writes them. */
+    private final StepJsonMapper stepJsonMapper;
+
+    public StepFormBuilder(StepJsonMapper stepJsonMapper) {
+        this.stepJsonMapper = stepJsonMapper;
+    }
+
     /** Engine names as registered on the {@code WorkflowContext}. {@code mini}
      *  is always available — {@code DefaultWorkflowContextFactory} registers it
      *  unconditionally; the others need their {@code mc-workflow-code-*} module
@@ -138,10 +145,10 @@ public class StepFormBuilder {
             form.field(UiField.text("next", "Resume at step", halt.getNext()).asEditable());
             return;
         }
-        if (step instanceof AssignVariablesData) {
+        if (step instanceof AssignVariablesData assign) {
             // Variable assignments are a list of pairs; edit them as raw JSON.
-            form.field(UiField.textarea("variableAssignmentsJson",
-                    "Variable assignments (JSON)", null).asEditable()
+            form.field(UiField.textarea("variableAssignmentsJson", "Variable assignments (JSON)",
+                            stepJsonMapper.prettyValue(assign.getVariableAssignments())).asEditable()
                     .hint("[ { \"varName\": \"x\", \"expressionOrVarName\": \"1\" } ]"));
         }
         // Block and other pure-container steps have no extra scalar fields here.

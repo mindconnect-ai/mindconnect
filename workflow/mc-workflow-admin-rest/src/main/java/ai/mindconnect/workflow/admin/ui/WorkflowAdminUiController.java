@@ -93,7 +93,7 @@ public class WorkflowAdminUiController {
 
     private final ai.mindconnect.workflow.admin.service.WorkflowAdminService service;
     private final RunStore runStore = new RunStore();
-    private final StepFormBuilder formBuilder = new StepFormBuilder();
+    private final StepFormBuilder formBuilder;
     /** Shared with the diagram editor: one name-addressed mutation layer. */
     private final WorkflowMutator mutator = new WorkflowMutator();
 
@@ -135,6 +135,7 @@ public class WorkflowAdminUiController {
         this.service = service;
         this.objectMapper = objectMapper;
         this.stepJsonMapper = new StepJsonMapper(json);
+        this.formBuilder = new StepFormBuilder(stepJsonMapper);
         this.json = json;
         this.paramCoercion = new ParamCoercion(json);
         String dir = browseDir == null || browseDir.isBlank() ? System.getProperty("user.home") : browseDir;
@@ -500,7 +501,18 @@ public class WorkflowAdminUiController {
             }
         }
 
-        StepMapper.apply(step, form);
+        try {
+            StepMapper.apply(step, form, stepJsonMapper);
+        } catch (StepJsonMapper.InvalidStepJsonException ex) {
+            // Nothing was applied; reopen with the user's text and the parse error on the field.
+            UiForm edit = formBuilder.build(step, stepUrl(wf, ref, "save"), stepUrl(wf, ref, "json"));
+            edit.getFields().stream().filter(field -> "variableAssignmentsJson".equals(field.getId()))
+                    .forEach(field -> {
+                        field.setValue(form.get("variableAssignmentsJson"));
+                        field.error("Invalid JSON: " + ex.getMessage());
+                    });
+            return openDialog("Edit " + step.getType() + " step", edit);
+        }
         return saveAndRefresh(wf, data, UiToast.success("Step saved."));
     }
 

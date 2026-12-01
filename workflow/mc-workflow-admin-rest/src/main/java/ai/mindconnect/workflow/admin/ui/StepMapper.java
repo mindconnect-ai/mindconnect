@@ -14,6 +14,7 @@ import ai.mindconnect.workflow.domain.HttpCallData;
 import ai.mindconnect.workflow.domain.IfData;
 import ai.mindconnect.workflow.domain.JumpToData;
 import ai.mindconnect.workflow.domain.StepData;
+import ai.mindconnect.workflow.domain.VariableAssignment;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -91,12 +92,21 @@ public final class StepMapper {
         return step;
     }
 
-    /** Apply the submitted form values onto {@code step}. */
-    public static void apply(StepData step, Map<String, Object> f) {
+    /**
+     * Apply the submitted form values onto {@code step}. Throws
+     * {@link StepJsonMapper.InvalidStepJsonException} before touching the step
+     * when the variable assignments are not valid JSON.
+     */
+    public static void apply(StepData step, Map<String, Object> f, StepJsonMapper json) {
+        List<VariableAssignment> assignments = step instanceof AssignVariablesData
+                && f.containsKey("variableAssignmentsJson")
+                ? json.assignmentsFromJson(str(f, "variableAssignmentsJson")) : null;
         if (f.containsKey("name")) step.setName(str(f, "name"));
         if (f.containsKey("assignResultToVar")) step.setAssignResultToVar(str(f, "assignResultToVar"));
 
-        if (step instanceof CodeData code) {
+        if (step instanceof AssignVariablesData assign) {
+            if (assignments != null) assign.setVariableAssignments(assignments);
+        } else if (step instanceof CodeData code) {
             if (f.containsKey("language")) code.setLanguage(str(f, "language"));
             if (f.containsKey("code")) code.setCode(str(f, "code"));
         } else if (step instanceof HttpCallData http) {
