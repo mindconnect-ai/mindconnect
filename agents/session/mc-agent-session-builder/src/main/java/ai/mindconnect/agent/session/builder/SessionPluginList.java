@@ -81,6 +81,8 @@ final class SessionPluginList {
             ToolBindingCheck bindingCheck = new ToolBindingCheck(() -> into.all(SessionToolResolver.class),
                     () -> into.find(ToolRegistry.class));
             into.after(SessionHook.TOOL_OFFER, bindingCheck::check);
+            into.after(SessionHook.TOOL_OFFER, (context, offered) ->
+                    BoundSessionToolResolver.described(context.agent(), offered));
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(agentResolver));
             into.contribute(SessionSkillResolver.class, SessionSkillResolver.of(skillResolver));
             into.contribute(SessionToolResolver.class, new BoundSessionToolResolver(SessionToolResolver.of(toolResolver)));
