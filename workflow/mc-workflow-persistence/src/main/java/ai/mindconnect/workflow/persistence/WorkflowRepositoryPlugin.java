@@ -1,6 +1,6 @@
 package ai.mindconnect.workflow.persistence;
 
-import java.nio.file.Path;
+import ai.mindconnect.plugin.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -24,8 +24,6 @@ public final class WorkflowRepositoryPlugin implements Plugin {
      * The installation's data directory: the key every store on files of an installation reads. Kept in
      * memory, an instance's own files still go below it.
      */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     @Override
     public String name() {
@@ -34,14 +32,14 @@ public final class WorkflowRepositoryPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
     public void install(PluginRegistry registry) {
         registry.provideDefault(WorkflowPartition.class, () -> WorkflowPartition.fixed("local"));
         registry.provideDefault(WorkflowRepositoryFactory.class, () -> new InMemoryWorkflowRepositoryFactory(
-                registry.setting(DATA_DIRECTORY), registry.get(WorkflowPartition.class)::partition,
+                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(WorkflowPartition.class)::partition,
                 registry.get(JsonMapperFactory.class)));
         registry.provide(WorkflowDataRepository.class,
                 () -> registry.get(WorkflowRepositoryFactory.class).workflowDataRepository());

@@ -1,5 +1,6 @@
 package ai.mindconnect.user.adapter.file;
 
+import ai.mindconnect.plugin.SharedSetting;
 import java.nio.file.Path;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -25,7 +26,7 @@ public final class FileUserPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(UserPlugin.DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
@@ -34,7 +35,7 @@ public final class FileUserPlugin implements Plugin {
     }
 
     private static UserRepositoryFactory stores(PluginRegistry registry) {
-        Path dataDir = registry.setting(UserPlugin.DATA_DIRECTORY);
+        Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
         JsonMapperFactory json = registry.get(JsonMapperFactory.class);
         return new UserRepositoryFactory() {
             @Override public UserRepository users() { return new FileUserRepository(dataDir, json); }

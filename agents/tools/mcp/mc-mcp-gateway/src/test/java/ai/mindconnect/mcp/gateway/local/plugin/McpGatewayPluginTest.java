@@ -1,5 +1,6 @@
 package ai.mindconnect.mcp.gateway.local.plugin;
 
+import ai.mindconnect.plugin.SharedSetting;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -80,7 +81,7 @@ class McpGatewayPluginTest {
 
     private PluginRegistry onFiles() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.set(FileMcpStorePlugin.DATA_DIRECTORY, data);
+        registry.set(SharedSetting.DATA_DIRECTORY, data);
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
         registry.install(new McpGatewayPlugin());
         registry.install(new FileMcpStorePlugin());

@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tool.adapter.file;
 
-import java.nio.file.Path;
+import ai.mindconnect.plugin.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -13,9 +13,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /** The operator's tool settings, one file per namespace under the data directory. */
 public final class FileToolRepositoryPlugin implements Plugin {
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     @Override
     public String name() {
@@ -24,12 +21,12 @@ public final class FileToolRepositoryPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(ToolRepository.class, () -> new FileToolRepository(registry.setting(DATA_DIRECTORY), registry.get(ObjectMapper.class),
+        registry.provide(ToolRepository.class, () -> new FileToolRepository(registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
     }
 }

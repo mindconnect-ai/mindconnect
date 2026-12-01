@@ -1,6 +1,6 @@
 package ai.mindconnect.namespace.plugin;
 
-import java.nio.file.Path;
+import ai.mindconnect.plugin.SharedSetting;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
@@ -57,9 +57,6 @@ public final class NamespacePlugin implements Plugin {
             "who shapes the default namespace, comma-separated; blank leaves it open to everybody signed in")
             .defaultsTo("");
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     @Override
     public String name() {

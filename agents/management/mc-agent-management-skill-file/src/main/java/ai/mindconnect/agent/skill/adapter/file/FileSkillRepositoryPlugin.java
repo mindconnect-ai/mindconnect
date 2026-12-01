@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.skill.adapter.file;
 
-import java.nio.file.Path;
+import ai.mindconnect.plugin.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -13,9 +13,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /** Stored skills on files under the data directory, a folder per namespace. */
 public final class FileSkillRepositoryPlugin implements Plugin {
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     @Override
     public String name() {
@@ -24,12 +21,12 @@ public final class FileSkillRepositoryPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(SkillRepository.class, () -> new FileSkillRepository(registry.setting(DATA_DIRECTORY), registry.get(ObjectMapper.class),
+        registry.provide(SkillRepository.class, () -> new FileSkillRepository(registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
     }
 }

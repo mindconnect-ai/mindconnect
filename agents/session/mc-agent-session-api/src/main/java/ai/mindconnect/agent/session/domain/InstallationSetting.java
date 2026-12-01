@@ -7,6 +7,7 @@ import java.util.Set;
 
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.SharedSetting;
 
 /**
  * The settings every plugin of an installation reads alike, so one value moves all of them: the
@@ -20,8 +21,7 @@ public final class InstallationSetting {
     public static final String POSTGRES = "postgres";
 
     /** Where an installation keeps its files, a folder per namespace below it. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
+    public static final Setting<Path> DATA_DIRECTORY = SharedSetting.DATA_DIRECTORY;
 
     /** Where an installation keeps what it keeps: {@code file}, {@code postgres} or {@code memory}. */
     public static final Setting<String> PERSISTENCE = Setting.text("persistence",

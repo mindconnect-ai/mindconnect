@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.registry.adapter.file;
 
-import java.nio.file.Path;
+import ai.mindconnect.plugin.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
@@ -17,9 +17,6 @@ import ai.mindconnect.plugin.Setting;
  */
 public final class FileRegistrySourcePlugin implements Plugin {
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     /** The namespace start-up works in. */
     public static final Setting<String> STARTUP_NAMESPACE = Setting.text("namespace",
@@ -32,12 +29,12 @@ public final class FileRegistrySourcePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
     public void install(PluginRegistry registry) {
         registry.provide(RegistrySourceRepository.class, () -> new FileRegistrySourceRepository(
-                registry.setting(DATA_DIRECTORY), registry.get(ScopeSupplier.class), registry.get(JsonMapperFactory.class)));
+                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ScopeSupplier.class), registry.get(JsonMapperFactory.class)));
     }
 }

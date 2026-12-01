@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.plugin;
 
+import ai.mindconnect.plugin.SharedSetting;
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.extension.service.ExtensionToolRegistry;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
@@ -25,7 +26,6 @@ import ai.mindconnect.extension.port.in.ExtensionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -55,9 +55,6 @@ public final class ExtensionPlugin implements Plugin {
     public static final Setting<String> DISABLED = Setting.text("extensions.disabled",
             "the extensions the operator switched off everywhere, by id, comma-separated").defaultsTo("");
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     @Override
     public String name() {

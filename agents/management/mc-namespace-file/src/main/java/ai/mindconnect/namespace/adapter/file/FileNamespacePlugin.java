@@ -1,5 +1,6 @@
 package ai.mindconnect.namespace.adapter.file;
 
+import ai.mindconnect.plugin.SharedSetting;
 import java.util.List;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,12 +24,12 @@ public final class FileNamespacePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(NamespacePlugin.DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
     public void install(PluginRegistry registry) {
         registry.provide(NamespaceRepositoryFactory.class, () -> () -> new FileNamespaceRepository(
-                registry.setting(NamespacePlugin.DATA_DIRECTORY), registry.get(ObjectMapper.class)));
+                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class)));
     }
 }

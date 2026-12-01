@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.registry.adapter.pg;
 
-import java.nio.file.Path;
+import ai.mindconnect.plugin.SharedSetting;
 import java.util.List;
 
 import ai.mindconnect.agent.registry.port.out.RegistrySourceRepository;
@@ -19,9 +19,6 @@ import ai.mindconnect.plugin.Setting;
  */
 public final class PgRegistrySourcePlugin implements Plugin {
 
-    /** The installation's data directory: the key every store on files of an installation reads. */
-    public static final Setting<Path> DATA_DIRECTORY = Setting.path("data.base-dir",
-            "where the installation keeps its files, a folder per namespace below it").defaultsTo(Path.of("data"));
 
     /** Where the store on files keeps a namespace's registries, below the namespace's folder. */
     private static final String FILES = "system/registries";
@@ -33,7 +30,7 @@ public final class PgRegistrySourcePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(DATA_DIRECTORY);
+        return List.of(SharedSetting.DATA_DIRECTORY);
     }
 
     @Override
@@ -43,7 +40,7 @@ public final class PgRegistrySourcePlugin implements Plugin {
         // Before the other seeds: what the files kept comes first.
         registry.contribute(RegistrySourceSeed.class, sources -> {
             if (sources instanceof PgRegistrySourceRepository pgRegistrySourceRepository) {
-                pgRegistrySourceRepository.importFiles(registry.setting(DATA_DIRECTORY)
+                pgRegistrySourceRepository.importFiles(registry.setting(SharedSetting.DATA_DIRECTORY)
                         .resolve(registry.get(ScopeSupplier.class).namespace().value()).resolve(FILES));
             }
         });
