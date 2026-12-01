@@ -12,18 +12,20 @@ import ai.mindconnect.agentrest.auth.CurrentUsers;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
-import org.springframework.context.annotation.Configuration;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Wires the Responses API onto whatever runtime the host application already
- * has. An app includes this module and imports this class; nothing else is
- * needed, and nothing here is specific to one host.
+ * has. An app includes this module; nothing else is needed, and nothing here
+ * is specific to one host.
  */
-@Configuration
+@AutoConfiguration(after = ai.mindconnect.agentrest.ApiRestAutoConfiguration.class)
+@ConditionalOnWebApplication
 @ComponentScan(basePackages = "ai.mindconnect.agent.responses.controller")
 public class ResponsesApiConfiguration {
 

@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.ComponentScan;
 
 import java.util.concurrent.TimeUnit;
 
@@ -19,10 +18,6 @@ import java.util.concurrent.TimeUnit;
  * what is left here is the server's own.
  */
 @SpringBootApplication
-@ComponentScan(basePackages = {
-    "ai.mindconnect.agentapp",
-    "ai.mindconnect.agentrest"
-})
 public class AgentApplication {
 
     public static void main(String[] args) {
