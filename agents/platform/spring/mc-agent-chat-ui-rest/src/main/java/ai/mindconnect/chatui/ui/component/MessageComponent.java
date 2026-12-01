@@ -140,8 +140,8 @@ public final class MessageComponent {
     private UiList.Item subAgentItem(ManagedMessage m, SubAgentMessage said) {
         String label = said.speaker() + "  [" + timeFormat.format(m.sentAt()) + "]";
         return UiList.Item.of(m.id(), label)
-                .content(UiMarkdown.of("msg-" + m.id(), MarkdownText.safe(said.text()))
-                        .withCssClass("bot-message sub-agent-message"))
+                .content(UiMarkdown.of("msg-" + m.id(), said.bubble())
+                        .withCssClass(MessageListComponent.SUB_AGENT_CSS))
                 .action(deleteFromHere(m));
     }
 

@@ -247,6 +247,9 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.replace(id(), render());
     }
 
+    /** The look of what a sub-agent said into this chat: not the user's bubble. */
+    public static final String SUB_AGENT_CSS = "bot-message sub-agent-message";
+
     /**
      * A message said while the page is open: the user's, or a sub-agent's into the running turn. The
      * temporary id only matters until the {@link #replaceAll()} at the end of the turn.

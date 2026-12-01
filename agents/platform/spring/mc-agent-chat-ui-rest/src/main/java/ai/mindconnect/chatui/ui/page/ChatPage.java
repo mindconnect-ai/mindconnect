@@ -245,10 +245,13 @@ public final class ChatPage {
         return patch(messageListComponent.appendSaid("You", userBubble, "user-message"));
     }
 
-    /** A sub-agent's message that entered the running turn, drawn as the history draws it. */
-    public UiPatch steered(ai.mindconnect.chatui.ui.component.SubAgentMessage said) {
-        return patch(messageListComponent.appendSaid(said.speaker(),
-                ai.mindconnect.chatui.ui.component.MarkdownText.safe(said.text()), "bot-message sub-agent-message"));
+    /**
+     * A sub-agent's message that entered the running turn, drawn as the history draws it.
+     *
+     * @param bubble its markdown, see {@code SubAgentMessage#bubble}
+     */
+    public UiPatch steeredBySubAgent(String speaker, String bubble) {
+        return patch(messageListComponent.appendSaid(speaker, bubble, MessageListComponent.SUB_AGENT_CSS));
     }
 
     /** For the catch-up of a client joining before the first token: the rendered page never contains it. */

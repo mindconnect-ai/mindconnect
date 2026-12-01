@@ -1540,7 +1540,8 @@ public class ChatUiController {
                                 publishPatch(bus, liveView.streamToken(pendingId, cumulativeText.toString())));
                     }
                     case SessionStreamEvent.Steered steered -> publishPatch(bus,
-                            ai.mindconnect.chatui.ui.component.SubAgentMessage.of(steered.text()).map(liveView::steered)
+                            ai.mindconnect.chatui.ui.component.SubAgentMessage.of(steered.text())
+                                    .map(said -> liveView.steeredBySubAgent(said.speaker(), said.bubble()))
                                     .orElseGet(() -> liveView.steered(MessageComponent.userBubble(
                                             SessionOwnership.idOf(session), TurnMessage.user(steered.text())))));
                     case TurnStreamEvent.MessageWritten appended -> {

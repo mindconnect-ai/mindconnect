@@ -26,6 +26,11 @@ public record SubAgentMessage(String from, String text) {
         return Optional.of(new SubAgentMessage(matcher.group(1).strip(), userText.substring(matcher.end())));
     }
 
+    /** Its markdown, safe as the user's text is made safe. */
+    public String bubble() {
+        return MarkdownText.safe(text);
+    }
+
     /** The speaker line of its bubble. */
     public String speaker() {
         return "↳ " + from;
