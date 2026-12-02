@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.management.format;
+package ai.mindconnect.agentrest.dto;
 
 import ai.mindconnect.common.TestOnly;
 import java.util.List;

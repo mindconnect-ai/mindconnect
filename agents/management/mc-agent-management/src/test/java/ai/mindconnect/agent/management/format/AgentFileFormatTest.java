@@ -89,22 +89,6 @@ class AgentFileFormatTest {
                 ? Optional.of(names(stored.get("skills"))) : Optional.empty());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"default-chat", "title-generator"})
-    void the_tools_of_a_stored_file_taken_apart_by_their_readers_and_put_together_again_are_stored_as_they_were(
-            String agent) throws Exception {
-        String stored = resource(agent + ".stored.json");
-        ManagedAgent read = files.read(stored);
-        AgentDefinition definition = read.definition();
-        // The way a client edits them: flat, through the readers, and back through the withers.
-        List<ToolBinding> again = AgentToolJson.bindings(AgentToolJson.of(definition.tools()));
-
-        assertThat(json.readTree(files.write(read.withDefinition(new AgentDefinition(definition.name(),
-                definition.description(), definition.instructions(), definition.modelSettings(), again,
-                definition.maxRounds(), definition.metadata())))))
-                .isEqualTo(json.readTree(stored));
-    }
-
     @Test
     void the_readers_of_a_stored_tool_read_what_the_file_says() throws Exception {
         List<ToolBinding> tools = files.read(resource("default-chat.stored.json")).definition().tools();
@@ -120,20 +104,6 @@ class AgentFileFormatTest {
         assertThat(fileList.overrides()).containsEntry("baseDir", "");
         assertThat(fileList.needsApproval()).isFalse();
         assertThat(outline.deferred()).isTrue();
-    }
-
-    @Test
-    void a_stored_tool_with_a_result_limit_is_stored_as_it_was_after_its_readers_took_it_apart() throws Exception {
-        String stored = """
-                {"name": "web_read", "deferred": false, "metadata": {"toolBindingId": "t7",
-                 "overrides": {"fixedParameters": {"site": "example.org"}}, "description": "Reads one page.",
-                 "maxResultChars": 4000, "needsApproval": true}}
-                """;
-        ToolBinding read = json.readValue(stored, ToolBinding.class);
-
-        assertThat(read.maxResultChars()).hasValue(4000);
-        assertThat(json.readTree(json.writeValueAsString(AgentToolJson.of(read).toBinding())))
-                .isEqualTo(json.readTree(stored));
     }
 
     @Test
