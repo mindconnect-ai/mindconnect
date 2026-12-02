@@ -11,6 +11,16 @@ import java.util.function.Supplier;
 import java.util.List;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.plugin.datetime.DateTimePlugin;
+import ai.mindconnect.agent.plugin.guard.InputGuardPlugin;
+import ai.mindconnect.agent.plugin.guard.OutputGuardPlugin;
+import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
+import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
+import ai.mindconnect.agent.plugin.skill.SkillPlugin;
+import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin;
 import ai.mindconnect.agent.jackson.IdJsonPlugin;
 import ai.mindconnect.agent.jackson.LlmJsonPlugin;
 import ai.mindconnect.agent.loop.builder.UnnamedToolWarning;
@@ -101,7 +111,10 @@ final class SessionPluginList {
                 into.provideDefault(PromptRenderer.class, () -> (template, variables) -> template);
             }
         }));
-        plugins.addAll(DefaultPlugin.of());
+        // The plugins every runtime has unless the program leaves one out, in the order they add to a prompt.
+        plugins.addAll(List.of(new DateTimePlugin(), new SkillPlugin(), new ToolSearchPlugin(), new SubAgentPlugin(),
+                new PermissionPlugin(), new MemoryPlugin(), new InputGuardPlugin(),
+                new OutputGuardPlugin(), new ResponseReviewPlugin(), new SessionTitleGeneratorPlugin()));
         List<Plugin> replacing = part.plugins.stream()
                 // Only a kind with a name of its own: the nameless ones installed here are each something else.
                 .filter(given -> !given.getClass().isAnonymousClass()
