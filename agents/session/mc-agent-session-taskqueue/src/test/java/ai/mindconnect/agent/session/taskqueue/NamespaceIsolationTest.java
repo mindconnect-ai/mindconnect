@@ -167,7 +167,7 @@ class NamespaceIsolationTest {
         Turn inA = in("a", () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question of A"))));
 
         assertThat(in("b", () -> turns.find(inA.id()))).isEmpty();
-        assertThat(in("b", () -> turns.messages(inA.id()))).isEmpty();
+        assertThat(in("b", () -> turns.messages(inA.sessionId(), inA.id()))).isEmpty();
         assertThat(in("a", () -> turns.find(inA.id()))).isPresent();
     }
 

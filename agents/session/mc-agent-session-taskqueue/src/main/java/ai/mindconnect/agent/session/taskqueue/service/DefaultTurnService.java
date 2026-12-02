@@ -146,10 +146,8 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public List<TurnMessage> messages(TurnId turnId) {
-        return turnTaskMapper.turn(turnId)
-                .map(turn -> sessionStore.messages(turn.sessionId(), turnId))
-                .orElse(List.of());
+    public List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
+        return sessionStore.messages(sessionId, turnId);
     }
 
     @Override

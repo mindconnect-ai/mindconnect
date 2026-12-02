@@ -246,7 +246,7 @@ class SessionRuntimeSteeringTest {
         Turn ended = started.get(10, TimeUnit.SECONDS);
         assertThat(accepted).containsExactly(true);
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(runtime.turnService().messages(ended.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
+        assertThat(runtime.turnService().messages(ended.sessionId(), ended.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
                 .extracting(TurnMessage::text).containsExactly("Compare the vendors.", "Skip vendor C.");
     }
 
@@ -305,7 +305,7 @@ class SessionRuntimeSteeringTest {
         Turn ended = stood(turn.id(), event -> { });
 
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("A and B.");
-        assertThat(runtime.turnService().messages(turn.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
+        assertThat(runtime.turnService().messages(turn.sessionId(), turn.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
                 .extracting(TurnMessage::text)
                 .containsExactly("Compare the vendors.", "Skip vendor C.", "And keep it short.");
         assertThat(runtime.turnService().waitingMessages(session.id())).isEmpty();
@@ -413,7 +413,7 @@ class SessionRuntimeSteeringTest {
         assertThat(stood(afterIt.id(), event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(runtime.turnService().find(followUp.id())).hasValueSatisfying(turn ->
                 assertThat(turn.status()).isEqualTo(TurnStatus.CANCELLED));
-        assertThat(runtime.turnService().messages(followUp.id())).isEmpty();
+        assertThat(runtime.turnService().messages(followUp.sessionId(), followUp.id())).isEmpty();
     }
 
     @Test

@@ -28,6 +28,7 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.common.Facade;
 
 /**
@@ -304,7 +305,7 @@ public interface SessionRuntime extends AutoCloseable {
      * @throws TurnRefusedException if a guard refuses the message
      */
     default String ask(SessionId sessionId, List<ContentPart> content) {
-        return AnsweredTurn.of(turnService(), start(sessionId, content, event -> { })).text();
+        return start(sessionId, content, event -> { }).answered().text();
     }
 
     /** As {@link #ask(SessionId, List)}, for a message that is text only. */
@@ -330,8 +331,9 @@ public interface SessionRuntime extends AutoCloseable {
      * @throws IllegalArgumentException  for a type no schema describes
      */
     default <T> T ask(SessionId sessionId, List<ContentPart> content, Class<T> answerType) {
-        TurnId turnId = turnService().submit(AnsweredTurn.request(sessionId, content, answerType));
-        return AnsweredTurn.of(turnService(), follow(turnId, event -> { }).join()).value(answerType);
+        TurnId turnId = turnService().submit(TurnRequest.answering(sessionId, content, answerType));
+        follow(turnId, event -> { }).join().answered();
+        return TurnHistory.answer(turnService().messages(sessionId, turnId), turnId.value(), answerType);
     }
 
     /** As {@link #ask(SessionId, List, Class)}, for a message that is text only. */

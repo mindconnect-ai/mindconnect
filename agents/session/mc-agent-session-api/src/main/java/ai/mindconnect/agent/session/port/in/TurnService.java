@@ -112,10 +112,12 @@ public interface TurnService {
     /**
      * What the turn has written into its session so far, oldest first — the
      * user's message that opened it, its tool calls and results, its answer.
-     * A sub-agent's messages are its own turn's, in its own session, and
-     * not among these. Empty for an id no turn was accepted under.
+     * Read from the session, so a turn the queue has forgotten under its
+     * retention still has them. A sub-agent's messages are its own turn's, in
+     * its own session, and not among these. Empty for a turn that wrote
+     * nothing there.
      */
-    List<TurnMessage> messages(TurnId turnId);
+    List<TurnMessage> messages(SessionId sessionId, TurnId turnId);
 
     /**
      * Pushes on a turn that came back interrupted: the answered calls run,

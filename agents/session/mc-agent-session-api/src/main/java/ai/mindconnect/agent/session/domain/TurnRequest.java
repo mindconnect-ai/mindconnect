@@ -6,7 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.schema.TypeSchema;
 
 /**
  * What a user asks in a session. Who answers is the session's business: a
@@ -30,6 +32,17 @@ public record TurnRequest(
     /** A text question, with nothing more known of it. */
     public static TurnRequest text(SessionId sessionId, String text) {
         return new TurnRequest(sessionId, List.of(new ContentPart.Text(text)), Map.of());
+    }
+
+    /**
+     * A question whose answer has to be a value of {@code answerType}: the type's schema rides on the
+     * user's message, and the turn gives its answer by calling the {@link TurnHistory#ANSWER_TOOL}.
+     *
+     * @throws IllegalArgumentException for a type no schema describes
+     */
+    public static TurnRequest answering(SessionId sessionId, List<ContentPart> input, Class<?> answerType) {
+        return new TurnRequest(sessionId, input,
+                Map.of(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap()));
     }
 
     /**

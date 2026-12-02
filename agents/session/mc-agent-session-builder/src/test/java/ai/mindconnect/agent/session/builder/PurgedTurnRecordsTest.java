@@ -100,7 +100,7 @@ class PurgedTurnRecordsTest {
 
         assertThat(runtime.messages(session.id())).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
         assertThat(turns().find(first)).isEmpty();
-        assertThat(turns().messages(first)).isEmpty();
+        assertThat(turns().messages(session.id(), first)).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
         assertThat(turns().unfinishedTurn(session.id())).isEmpty();
         assertThat(turns().openInterruptions(session.id())).isEmpty();
         assertThat(turns().waitingMessages(session.id())).isEmpty();

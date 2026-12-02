@@ -4,11 +4,15 @@ import ai.mindconnect.agent.SessionId;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.domain.Usage;
 
 /**
  * A turn as it stands — data, not a handle: whoever wants to follow it asks
@@ -59,6 +63,28 @@ public record Turn(
      */
     public String text() {
         return outcome.map(TurnOutcome::text).orElse("");
+    }
+
+    /**
+     * This turn, known to have ended with an answer — what a caller that only wants the answer reads
+     * it as, before {@link #text()}.
+     *
+     * @throws TurnFailedException       for a turn that failed; its failure says what went wrong
+     * @throws TurnNotCompletedException for a turn that waits for an answer, reached a limit or was
+     *                                   cancelled; its outcome says which and lists what the turn asks
+     */
+    public Turn answered() {
+        if (failure.isPresent()) {
+            throw new TurnFailedException(failure.get(), null);
+        }
+        if (status != TurnStatus.COMPLETED) {
+            // A turn read from the queue keeps no outcome while it waits, nor when cancelled during a model call.
+            throw new TurnNotCompletedException(outcome.orElseGet(() -> waitsForAnswer()
+                    ? TurnOutcome.waiting(interruptions.stream().map(Interruption::id).collect(Collectors.toUnmodifiableSet()),
+                            interruptions, Usage.ZERO, 0)
+                    : TurnOutcome.cancelled(Usage.ZERO, 0)));
+        }
+        return this;
     }
 
     /** Whether the turn is over or waits for an answer: nothing happens until someone acts. */

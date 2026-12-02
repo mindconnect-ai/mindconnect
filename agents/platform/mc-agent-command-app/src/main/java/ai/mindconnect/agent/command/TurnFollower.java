@@ -58,7 +58,7 @@ final class TurnFollower {
             List<Turn> ran = turnsSince(said, first);
             ran.stream().filter(turn -> turn.status().isFinal()).forEach(turn -> stream.awaitEnd(turn.id()));
             List<TurnSummary> summaries = ran.stream()
-                    .map(turn -> TurnSummary.of(turn, turnService.messages(turn.id()))).toList();
+                    .map(turn -> TurnSummary.of(turn, turnService.messages(session.id(), turn.id()))).toList();
             return TurnResult.of(session.id().value(), first.map(TurnId::value).orElse(null), summaries, rest,
                     turnService.openInterruptions(session.id())).result(stream);
         }
