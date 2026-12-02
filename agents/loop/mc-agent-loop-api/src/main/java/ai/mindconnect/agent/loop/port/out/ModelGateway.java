@@ -45,8 +45,9 @@ public interface ModelGateway {
      * Aborts the call of {@code turnId} that is in flight, from another
      * thread: close the live connection instead of waiting for the last
      * token. The aborted {@link #ask} returns what it has — the text so far,
-     * or no message at all — and never a tool call it did not receive
-     * completely. Nothing in flight: nothing to do.
+     * or no message at all — {@linkplain LlmAnswer#truncated() truncated}, and
+     * never a tool call it did not receive completely. Nothing in flight:
+     * nothing to do.
      */
     void cancel(String turnId);
 }

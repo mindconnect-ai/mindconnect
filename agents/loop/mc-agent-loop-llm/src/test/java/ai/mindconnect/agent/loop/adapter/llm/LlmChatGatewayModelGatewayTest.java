@@ -67,6 +67,20 @@ class LlmChatGatewayModelGatewayTest {
     }
 
     @Test
+    void a_call_told_to_stop_answers_what_it_had_as_cut_off() {
+        java.util.concurrent.atomic.AtomicReference<LlmChatModelGateway> self = new java.util.concurrent.atomic.AtomicReference<>();
+        self.set(LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            handler.accept(new LlmChatStreamChunk.TextDelta("Half a summ"));
+            self.get().cancel("t1");
+        }, null));
+
+        LlmAnswer answer = ask(self.get());
+
+        assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Half a summ");
+        assertThat(answer.truncated()).isTrue();
+    }
+
+    @Test
     void a_failure_the_gateway_can_tell_is_thrown_with_its_kind_and_the_message_it_always_had() {
         assertThat(failureOf(new LlmTransientException(429, 0, "OpenAI rate limit (HTTP 429)")))
                 .isEqualTo(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));

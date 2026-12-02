@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -47,6 +48,8 @@ final class ConversationSummarizer {
      *                  ends the summarising too
      * @param settings the model that summarises where the assembly names none for such tasks — the agent's own
      * @param earlier  the summary so far, which the new one has to contain
+     * @throws IllegalStateException for an answer that was cut off, by the output limit or a cancel of
+     *         the turn, or that is empty: half a summary kept would stand for what it left out for good
      */
     String summarize(AgentContext context, String turnId, ModelSettings settings,
                      Optional<ConversationSummary> earlier, List<TurnMessage> messages) {
@@ -58,6 +61,11 @@ final class ConversationSummarizer {
                         .collect(Collectors.joining("\n\n"));
         LlmPrompt prompt = new LlmPrompt(background.get().map(BackgroundModel::settings).orElse(settings),
                 INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))));
-        return SideModelCall.ask(registry, context, prompt, MemoryPlugin.NAME, turnId).strip();
+        LlmAnswer answer = SideModelCall.answer(registry, context, prompt, MemoryPlugin.NAME, turnId);
+        String summary = SideModelCall.text(answer).strip();
+        if (answer.truncated() || summary.isEmpty()) {
+            throw new IllegalStateException(answer.truncated() ? "The summary was cut off" : "The summary is empty");
+        }
+        return summary;
     }
 }

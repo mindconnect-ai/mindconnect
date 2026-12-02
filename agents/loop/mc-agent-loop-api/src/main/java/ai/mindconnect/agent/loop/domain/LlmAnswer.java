@@ -8,8 +8,8 @@ import java.util.List;
  *
  * @param messages  the answer, in the order it came
  * @param usage     token usage of this one call; the turn sums
- * @param truncated the model was cut off at the output limit — the answer is
- *                  incomplete, and a half-emitted tool call must not run
+ * @param truncated the model was cut off, at the output limit or by a cancel — the
+ *                  answer is incomplete, and a half-emitted tool call must not run
  */
 public record LlmAnswer(List<TurnMessage> messages, Usage usage, boolean truncated) {
 

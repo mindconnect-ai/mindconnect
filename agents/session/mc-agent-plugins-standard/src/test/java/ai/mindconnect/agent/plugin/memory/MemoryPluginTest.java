@@ -59,6 +59,8 @@ class MemoryPluginTest {
     private final List<LlmPrompt> summaryRequests = new ArrayList<>();
     /** Whether the model fails what it is asked, as a provider that is down does. */
     private boolean failing;
+    /** Whether the model's answer comes back cut off, as one does that a cancel of the turn broke off. */
+    private boolean cutOff;
     /** The notes the plugin asked the store to keep, by message id. */
     private final Map<String, String> remembered = new HashMap<>();
     /** The session the store finds; none until a test puts one there. */
@@ -85,6 +87,9 @@ class MemoryPluginTest {
                 summaryRequests.add(request);
                 if (failing) {
                     throw new IllegalStateException("provider unavailable");
+                }
+                if (cutOff) {
+                    return new LlmAnswer(List.of(TurnMessage.assistant("SUMM")), Usage.of(1, 1), true);
                 }
                 return LlmAnswer.of(List.of(TurnMessage.assistant("SUMMARY " + summaryRequests.size())), Usage.of(1, 1));
             }
@@ -306,6 +311,21 @@ class MemoryPluginTest {
         assertThat(stored).as("no summary kept").isNull();
 
         failing = false;
+        assertThat(sent(Map.of(), 0.9).instructions()).as("the next round summarises").endsWith("SUMMARY 2");
+    }
+
+    @Test
+    void a_summary_that_came_back_cut_off_is_not_kept() {
+        cutOff = true;
+
+        LlmPrompt sent = sent(Map.of(), 0.9);
+
+        assertThat(summaryRequests).hasSize(1);
+        assertThat(sent.instructions()).as("no half a summary").isEqualTo("You help.");
+        assertThat(texts(sent)).as("as a window sends it").containsExactly("third question .....");
+        assertThat(stored).as("no summary kept").isNull();
+
+        cutOff = false;
         assertThat(sent(Map.of(), 0.9).instructions()).as("the next round summarises").endsWith("SUMMARY 2");
     }
 

@@ -98,6 +98,12 @@ class AgentLoopTest {
             return this;
         }
 
+        /** An answer a cancel broke off, as the gateway returns it: what was said so far, truncated. */
+        ScriptedLlm answerCutOff(TurnMessage message) {
+            script.add(new LlmAnswer(List.of(message), Usage.of(10, 5), true));
+            return this;
+        }
+
         @Override public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt,
                                        TurnEventListener events) {
             List<TurnMessage> history = prompt.history();
@@ -388,7 +394,7 @@ class AgentLoopTest {
     void a_cancel_during_the_model_call_reaches_the_model_and_ends_the_turn_cancelled() {
         Fixture f = Fixture.create();
         AgentLoop loop = f.loop(10);
-        f.llm.answer(TurnMessage.assistant("half an ans"));
+        f.llm.answerCutOff(TurnMessage.assistant("half an ans"));
         f.llm.whileAnswering = () -> loop.cancel("req1");
 
         TurnOutcome outcome = loop.start(f.turn(), userMessage("do it"));
