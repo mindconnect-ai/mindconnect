@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
@@ -57,14 +58,15 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
 
     @Override
     public CompletableFuture<Turn> submit(SessionId sessionId, List<ContentPart> content, SessionEventListener listener) {
-        return follow(sessionId, listener, true,
+        return follow(sessionId, new Following(listener, false), true, subscribing(sessionId),
                 () -> Optional.of(turnService.submit(new TurnRequest(sessionId, content, Map.of())))).orElseThrow();
     }
 
     @Override
     public CompletableFuture<Turn> submitAnswer(TurnId turnId, List<InterruptionAnswer> answers,
                                                 SessionEventListener listener) {
-        return follow(sessionOf(turnId), listener, !answers.isEmpty(), () -> {
+        SessionId sessionId = sessionOf(turnId);
+        return follow(sessionId, new Following(listener, false), !answers.isEmpty(), subscribing(sessionId), () -> {
             turnService.resume(turnId, answers);
             return Optional.of(turnId);
         }).orElseThrow();
@@ -82,7 +84,21 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
      */
     public Optional<CompletableFuture<Turn>> follow(SessionId sessionId, SessionEventListener listener,
                                                     Supplier<Optional<TurnId>> starting) {
-        return follow(sessionId, listener, true, starting);
+        return follow(sessionId, new Following(listener, false), true, subscribing(sessionId), starting);
+    }
+
+    /**
+     * As {@link #follow(SessionId, SessionEventListener, Supplier)}, through every wait to the turn's
+     * end: for a host that keeps one connection open while the turn waits for an answer, which
+     * whoever answers delivers on another way. The listener stays subscribed until the turn has
+     * ended, so the host lets go of a connection that closes before with {@code cancel} on the future.
+     *
+     * @return completes once the turn has ended; empty, the listener let go, when {@code starting}
+     *         set nothing going
+     */
+    public Optional<CompletableFuture<Turn>> followToEnd(SessionId sessionId, SessionEventListener listener,
+                                                         Supplier<Optional<TurnId>> starting) {
+        return follow(sessionId, new Following(listener, true), true, subscribing(sessionId), starting);
     }
 
     /**
@@ -93,7 +109,25 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
      * @throws IllegalArgumentException if there is no such turn
      */
     public CompletableFuture<Turn> follow(TurnId turnId, SessionEventListener listener) {
-        return follow(sessionOf(turnId), listener, false, () -> Optional.of(turnId)).orElseThrow();
+        SessionId sessionId = sessionOf(turnId);
+        return follow(sessionId, new Following(listener, false), false, subscribing(sessionId),
+                () -> Optional.of(turnId)).orElseThrow();
+    }
+
+    /**
+     * As {@link #follow(TurnId, SessionEventListener)}, for a host that hears the session tree itself
+     * and heard the turn by one of its events: {@code hearing} hooks the follow onto what the host
+     * hears and returns how to unhook it, so what the turn says after the event the host heard it
+     * by comes to the follow with no gap between the host's subscription and one of its own.
+     */
+    public CompletableFuture<Turn> follow(TurnId turnId, SessionEventListener listener,
+                                          Function<SessionEventListener, Subscription> hearing) {
+        return follow(sessionOf(turnId), new Following(listener, false), false, hearing,
+                () -> Optional.of(turnId)).orElseThrow();
+    }
+
+    private Function<SessionEventListener, Subscription> subscribing(SessionId sessionId) {
+        return followed -> sessionService.subscribeIncludingChildSessions(sessionId, followed);
     }
 
     private SessionId sessionOf(TurnId turnId) {
@@ -101,11 +135,11 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
                 new IllegalArgumentException("There is no turn " + turnId.value()));
     }
 
-    private Optional<CompletableFuture<Turn>> follow(SessionId sessionId, SessionEventListener listener,
-                                                     boolean setsGoing, Supplier<Optional<TurnId>> starting) {
+    private Optional<CompletableFuture<Turn>> follow(SessionId sessionId, Following followed, boolean setsGoing,
+                                                     Function<SessionEventListener, Subscription> hearing,
+                                                     Supplier<Optional<TurnId>> starting) {
         refuseWhenClosed();
-        Following followed = new Following(listener);
-        followed.subscription = sessionService.subscribeIncludingChildSessions(sessionId, followed);
+        followed.subscription = hearing.apply(followed);
         following.add(followed);
         Optional<TurnId> turnId;
         try {
@@ -123,8 +157,14 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
         }
         if (!setsGoing) {
             // Nothing was set going, so no event may come: a turn that stands still already is told now.
-            turnService.find(turnId.get()).filter(Turn::standsStill).ifPresent(followed::standStill);
+            turnService.find(turnId.get()).filter(followed::isOver).ifPresent(followed::standStill);
         }
+        // A host that drops the wait lets go of the listener.
+        followed.stopped.whenComplete((turn, failure) -> {
+            if (followed.stopped.isCancelled()) {
+                followed.release();
+            }
+        });
         return Optional.of(followed.stopped);
     }
 
@@ -158,6 +198,8 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
     private final class Following implements SessionEventListener {
 
         private final SessionEventListener listener;
+        /** Followed through every wait to the end, not only to the first standstill. */
+        private final boolean toTheEnd;
         /** The turn followed, once {@code starting} named it; {@code null} when it named none or threw. */
         private final CompletableFuture<TurnId> started = new CompletableFuture<>();
         private final CompletableFuture<Turn> stopped = new CompletableFuture<>();
@@ -166,8 +208,13 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
         /** The turn service's wait for the turn: what it saw stop, where the queue forgot the turn before it was read. */
         private volatile CompletableFuture<Turn> seenStopping;
 
-        Following(SessionEventListener listener) {
+        Following(SessionEventListener listener, boolean toTheEnd) {
             this.listener = listener;
+            this.toTheEnd = toTheEnd;
+        }
+
+        boolean isOver(Turn turn) {
+            return toTheEnd ? turn.status().isFinal() : turn.standsStill();
         }
 
         @Override
@@ -198,7 +245,7 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
                     });
                 }
                 release();
-            } else if (event.is(EventType.WAITING) && !stopped.isDone()) {
+            } else if (!toTheEnd && event.is(EventType.WAITING) && !stopped.isDone()) {
                 // Something in the tree asks: a standstill only where this turn waits for the answer too.
                 turnService.find(own).filter(Turn::waitsForAnswer).ifPresent(this::standStill);
             }

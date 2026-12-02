@@ -278,6 +278,45 @@ class SubscribedStartTest {
     }
 
     @Test
+    void a_follow_to_the_end_goes_on_through_the_wait_for_an_answer_given_elsewhere() throws Exception {
+        Session session = open();
+        say(LEADS, call("c1", "bash", Map.of()));
+        say(LEADS, TurnMessage.assistant("Ran it."));
+        List<String> heard = new CopyOnWriteArrayList<>();
+        SubscribedStarter starter = new SubscribedStarter(runtime.sessionService(), runtime.turnService());
+
+        CompletableFuture<Turn> ended = starter.followToEnd(session.id(), event -> heard.add(event.kind()),
+                () -> java.util.Optional.of(runtime.turnService().submit(
+                        ai.mindconnect.agent.session.domain.TurnRequest.text(session.id(), "Run it.")))).orElseThrow();
+        awaitHeard(heard, "waiting");
+        assertThat(ended).as("a wait is no end").isNotDone();
+        runtime.turnService().answer(session.id(), InterruptionAnswer.approve("c1"));
+
+        assertThat(ended.get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(heard).containsSubsequence("waiting", "approval_resolved", "done");
+    }
+
+    @Test
+    void a_follow_to_the_end_that_the_host_drops_lets_go_of_its_listener() throws Exception {
+        Session session = open();
+        say(LEADS, call("c1", "bash", Map.of()));
+        say(LEADS, TurnMessage.assistant("Ran it."));
+        List<String> heard = new CopyOnWriteArrayList<>();
+        SubscribedStarter starter = new SubscribedStarter(runtime.sessionService(), runtime.turnService());
+
+        CompletableFuture<Turn> ended = starter.followToEnd(session.id(), event -> heard.add(event.kind()),
+                () -> java.util.Optional.of(runtime.turnService().submit(
+                        ai.mindconnect.agent.session.domain.TurnRequest.text(session.id(), "Run it.")))).orElseThrow();
+        awaitHeard(heard, "waiting");
+        ended.cancel(false);
+        int before = heard.size();
+        runtime.turnService().answer(session.id(), InterruptionAnswer.approve("c1"));
+        runtime.awaitIdle(session.id(), java.time.Duration.ofSeconds(10));
+
+        assertThat(heard).as("nothing heard after the host let go").hasSize(before);
+    }
+
+    @Test
     void closing_the_runtime_fails_a_future_that_has_not_completed() {
         Session session = open();
         CompletableFuture<Void> modelMayAnswer = hold();
