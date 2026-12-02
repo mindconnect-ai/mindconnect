@@ -126,7 +126,7 @@ class SessionTypedAskTest {
             TurnNotCompletedException waiting = catchThrowableOfType(TurnNotCompletedException.class,
                     () -> runtime.ask(runtime.openSession(careful).id(), "How many desks?", Stock.class));
 
-            assertThat(waiting.outcome().status()).isEqualTo(TurnOutcome.Status.WAITING);
+            assertThat(waiting.outcome().status()).isEqualTo(TurnOutcome.Status.INTERRUPTED);
             assertThat(waiting.outcome().interruptions()).hasSize(1);
         }
     }

@@ -130,12 +130,12 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
     }
 
     /**
-     * The id of the interruption an event is about: stored under {@code requestId} and, with the
-     * same value, under {@code callId}; either one is enough to read it back.
+     * The id of the interruption an event is about, under {@code callId}; an event an older version
+     * wrote may carry it under {@code requestId} alone.
      */
     private static String interruptionId(Map<String, Object> details) {
-        String requestId = text(details, "requestId");
-        return requestId != null ? requestId : text(details, "callId");
+        String callId = text(details, "callId");
+        return callId != null ? callId : text(details, "requestId");
     }
 
     private static long number(Map<String, Object> details, String key) {

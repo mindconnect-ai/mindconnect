@@ -381,7 +381,7 @@ final class TurnTaskMapper {
         };
     }
 
-    /** A stored {@code WAITING_FOR_TOOLS} reads as waiting. */
+    /** A stored {@code WAITING_FOR_TOOLS} reads as waiting, as the name {@code WAITING} does that once stood for an answer too. */
     private static TurnOutcome.Status outcomeStatus(String stored) {
         return "WAITING_FOR_TOOLS".equals(stored) ? TurnOutcome.Status.WAITING : TurnOutcome.Status.valueOf(stored);
     }

@@ -271,6 +271,7 @@ final class TurnWorker implements TaskWorker {
             case INCOMPLETE -> TurnStatus.INCOMPLETE;
             case CANCELLED -> TurnStatus.CANCELLED;
             case WAITING -> TurnStatus.WAITING;
+            case INTERRUPTED -> TurnStatus.INTERRUPTED;
         };
     }
 }

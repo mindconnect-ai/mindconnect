@@ -10,8 +10,7 @@ import ai.mindconnect.agent.SessionId;
  * not answered yet; whoever runs the tools knows that somebody is asked, and
  * tells so with one of these.
  *
- * <p>The id goes out under both {@code requestId} and {@code callId}: an
- * interruption is named by the call that waits.
+ * <p>The id goes out as {@code callId}: an interruption is named by the call that waits.
  */
 public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
 
@@ -37,7 +36,7 @@ public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("requestId", interruptionId, "callId", interruptionId, "toolName", toolName,
+            return StreamEvent.detailsOf("callId", interruptionId, "toolName", toolName,
                     "arguments", arguments, "originSessionId", originSessionId, "turnId", turnId,
                     "forSession", forSession);
         }
@@ -54,8 +53,7 @@ public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("requestId", interruptionId, "interruptionKind", interruptionKind,
-                    "callId", interruptionId, "toolName", toolName, "details", details);
+            return StreamEvent.detailsOf("callId", interruptionId, "interruptionKind", interruptionKind, "toolName", toolName, "details", details);
         }
     }
 }

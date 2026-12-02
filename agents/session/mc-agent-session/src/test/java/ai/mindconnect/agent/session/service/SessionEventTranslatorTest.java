@@ -78,6 +78,6 @@ class SessionEventTranslatorTest {
                 new TurnInterruptionEvent.ApprovalRequested("c1", "bash", Map.of(), SessionId.of("child"), TurnId.of("t2"), true),
                 new TurnInterruptionEvent.InputRequested("c2", Interruption.USER_INPUT, "ask_user",
                         Map.of(Interruption.QUESTION, "Which one?")));
-        assertThat(told.get(0).details()).containsEntry("requestId", "c1").containsEntry("callId", "c1");
+        assertThat(told.get(0).details()).containsEntry("callId", "c1").doesNotContainKey("requestId");
     }
 }

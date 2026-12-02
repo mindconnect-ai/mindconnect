@@ -108,7 +108,7 @@ class AgentLoopTypedAskTest {
         TurnNotCompletedException waiting = catchThrowableOfType(TurnNotCompletedException.class,
                 () -> loop.ask(new InMemoryTurnJournal(), "How many desks?", Stock.class));
 
-        assertThat(waiting.outcome().status()).isEqualTo(TurnOutcome.Status.WAITING);
+        assertThat(waiting.outcome().status()).isEqualTo(TurnOutcome.Status.INTERRUPTED);
     }
 
     @Test

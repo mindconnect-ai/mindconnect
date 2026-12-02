@@ -6,6 +6,7 @@ import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -75,8 +76,8 @@ class StreamEventTest {
     }
 
     @Test
-    void an_approval_is_stored_and_sent_in_the_shape_it_always_had() {
-        // As stored and sent before the records named the id once: requestId and callId with one value.
+    void an_approval_stored_under_both_names_of_its_id_reads_back_and_goes_out_under_call_id_alone() {
+        // As stored and sent before the id went out once: requestId and callId with one value.
         Map<String, Object> stored = Map.of("requestId", "c1", "callId", "c1", "toolName", "bash",
                 "arguments", Map.of("command", "rm"), "originSessionId", "s2", "turnId", "t2");
         SessionEvent event = new SessionEvent("approval_requested", SESSION, Optional.of(TURN), Optional.empty(), stored);
@@ -85,14 +86,17 @@ class StreamEventTest {
 
         assertThat(read.interruptionId()).isEqualTo("c1");
         assertThat(read.forSession()).as("stored before it was said: the session counted").isTrue();
-        assertThat(read.toDetails()).containsAllEntriesOf(stored).containsEntry("forSession", true);
+        Map<String, Object> written = new HashMap<>(stored);
+        written.remove("requestId");
+        assertThat(read.toDetails()).containsAllEntriesOf(written).doesNotContainKey("requestId")
+                .containsEntry("forSession", true);
         assertThat(new SessionStreamEvent.ApprovalResolved("c1", SessionId.of("s2"), TurnId.of("t2"),
                 SessionStreamEvent.ApprovalResolved.Resolution.APPROVED).toDetails())
-                .isEqualTo(Map.of("requestId", "c1", "callId", "c1", "originSessionId", "s2", "turnId", "t2",
+                .isEqualTo(Map.of("callId", "c1", "originSessionId", "s2", "turnId", "t2",
                         "resolution", "APPROVED"));
         assertThat(new TurnInterruptionEvent.InputRequested("c2", "user_input", "ask_user",
                 Map.of("question", "Which one?")).toDetails())
-                .containsEntry("requestId", "c2").containsEntry("callId", "c2");
+                .containsEntry("callId", "c2").doesNotContainKey("requestId");
     }
 
     @Test
