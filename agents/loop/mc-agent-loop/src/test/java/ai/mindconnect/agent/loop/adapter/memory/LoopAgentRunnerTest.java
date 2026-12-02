@@ -58,7 +58,7 @@ class LoopAgentRunnerTest {
         AgentRunner nobody = agentTask -> {
             throw new IllegalArgumentException("no sub-agents here");
         };
-        return new DefaultAgentLoop(new DefaultAgentRound(ECHO, new SynchronousToolExecutor(tools, nobody, List.of(), Optional.empty()),
+        return new DefaultAgentLoop(new DefaultAgentRound(ECHO, new SynchronousToolExecutor(tools, nobody, List.of(), name -> name, Optional.empty()),
                 () -> instructions, tools, ModelSettings.NONE), AgentDefinition.DEFAULT_MAX_ROUNDS);
     }
 

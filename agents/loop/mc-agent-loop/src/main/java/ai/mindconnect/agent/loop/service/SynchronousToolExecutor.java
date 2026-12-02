@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -43,6 +44,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     private final ToolResolver toolResolver;
     private final AgentRunner agentRunner;
     private final List<PermissionRule> permissionRules;
+    private final UnaryOperator<String> toolNameOf;
     private final Optional<PermissionEffect> unruled;
     private final Map<String, ToolResult> results = new ConcurrentHashMap<>();
     private final Map<String, Interruption> waiting = new ConcurrentHashMap<>();
@@ -60,14 +62,18 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     /**
      * @param permissionRules which calls wait for a person to allow them, the strongest that covers a tool
      *                        holding ({@link PermissionRule#effectOf})
+     * @param toolNameOf      the tool a called name stands for — the target of an alias, else the name itself —
+     *                        so that a rule naming the tool covers a call under its alias
      * @param unruled        what holds for a tool no rule covers; empty: it runs, unless it says it changes
      *                       things ({@link Tool#needsApproval()}): then it asks
      */
     public SynchronousToolExecutor(ToolResolver toolResolver, AgentRunner agentRunner,
-                                   List<PermissionRule> permissionRules, Optional<PermissionEffect> unruled) {
+                                   List<PermissionRule> permissionRules, UnaryOperator<String> toolNameOf,
+                                   Optional<PermissionEffect> unruled) {
         this.toolResolver = toolResolver;
         this.agentRunner = agentRunner;
         this.permissionRules = List.copyOf(permissionRules);
+        this.toolNameOf = toolNameOf;
         this.unruled = unruled;
     }
 
@@ -175,7 +181,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     private PermissionEffect effect(String toolName) {
-        return PermissionRule.effectOf(permissionRules, toolName, unruled,
+        return PermissionRule.effectOf(permissionRules, toolName, toolNameOf.apply(toolName), unruled,
                 () -> toolResolver.resolve(toolName).map(Tool::needsApproval).orElse(false));
     }
 

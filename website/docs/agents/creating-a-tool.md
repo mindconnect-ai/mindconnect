@@ -197,7 +197,9 @@ or a `SessionRuntimeBuilder` is handed (`tool(…)`, `toolResolver(…)`, `mcpSe
 They shape the tools a loop or a session brings of its own the same way — the skill tool and the sub-agent
 tools, in a session also `fetch_tool_result`, `tool_search`, `view_attachment` and `ask_user`: an alias
 replaces the tool's name in the offer (its own name stays only where a binding names it too), a call under
-the alias runs the tool, and permission rules and approvals see the alias. A binding of such a tool offers
+the alias runs the tool, and a permission rule is for the tool, not for a name: one naming the tool covers
+every alias of it, one naming an alias that alias alone; a remembered "allow always" is for the name the
+user was asked about. A binding of such a tool offers
 nothing while there is nothing to call — `run_agent` without sub-agents, `skill` without skills — and fails
 nothing.
 Where the tools handed to the builder are the whole truth — a loop, or a session runtime without the

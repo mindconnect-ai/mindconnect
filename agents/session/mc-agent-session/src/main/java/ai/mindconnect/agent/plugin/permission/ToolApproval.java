@@ -1,0 +1,48 @@
+package ai.mindconnect.agent.plugin.permission;
+
+import java.util.Map;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.ToolInvocation;
+import ai.mindconnect.agent.session.port.out.ApprovalMemory;
+import ai.mindconnect.plugin.BeforeOutcome;
+
+/** The question a call that has to ask puts to the user, and what the answer lets through. */
+final class ToolApproval {
+
+    private final Supplier<ApprovalMemory> approvals;
+
+    ToolApproval(Supplier<ApprovalMemory> approvals) {
+        this.approvals = approvals;
+    }
+
+    /**
+     * Asks the user, unless an approval is remembered and {@code rememberedCounts} lets it count; an answer
+     * "allow always" is remembered only where it does — for {@link PermissionEffect#ASK_EVERY_TIME} the
+     * same question comes again at the next call.
+     */
+    BeforeOutcome<ToolInvocation, ToolOutput> ask(ToolInvocation invocation, boolean rememberedCounts) {
+        Session session = invocation.context().session();
+        String toolName = invocation.call().toolName();
+        if (rememberedCounts && approvals.get().approved(session.id(), toolName)) {
+            return BeforeOutcome.proceed(invocation);
+        }
+        if (invocation.answer().isEmpty()) {
+            return BeforeOutcome.stop(ToolOutput.interrupt(Interruption.TOOL_APPROVAL,
+                    Map.of("tool", toolName, "arguments", invocation.call().arguments())));
+        }
+        InterruptionAnswer answer = invocation.answer().get();
+        if (!answer.approved()) {
+            return BeforeOutcome.stop(ToolOutput.failed(answer.refusal()));
+        }
+        if (rememberedCounts && answer.remember()) {
+            approvals.get().remember(session.id(), toolName);
+        }
+        return BeforeOutcome.proceed(invocation);
+    }
+}

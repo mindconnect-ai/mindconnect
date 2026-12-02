@@ -58,7 +58,7 @@ class SynchronousToolExecutorTest {
             new SynchronousToolExecutor(ToolResolver.of(List.of(ECHO, BROKEN, ASK, DELEGATE)), task -> {
                 if (!task.agentName().equals("reviewer")) throw new IllegalArgumentException("no agent " + task.agentName());
                 return "reviewed: " + task.task();
-            }, List.of(), Optional.empty());
+            }, List.of(), name -> name, Optional.empty());
 
     @Test
     void theToolsAnswerIsTheResult() {
@@ -112,7 +112,7 @@ class SynchronousToolExecutorTest {
     void a_call_handed_to_other_agents_fails_while_the_loop_cannot_run_them() {
         SynchronousToolExecutor withoutAgent = new SynchronousToolExecutor(ToolResolver.of(List.of(DELEGATE)), task -> {
             throw new IllegalArgumentException("this loop cannot hand a task to other agents");
-        }, List.of(), Optional.empty());
+        }, List.of(), name -> name, Optional.empty());
         withoutAgent.execute("r1", "s1", call("c1", "delegate", Map.of()));
 
         assertThat(withoutAgent.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class,
