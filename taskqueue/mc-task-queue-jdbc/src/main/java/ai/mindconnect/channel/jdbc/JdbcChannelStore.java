@@ -144,8 +144,6 @@ public final class JdbcChannelStore<E> implements ChannelStore<E> {
 
     /** The queue's exception, with what the database said as its cause. */
     private static TaskQueueException failed(String what, Exception e) {
-        TaskQueueException failure = new TaskQueueException(what + e.getMessage());
-        failure.initCause(e);
-        return failure;
+        return new TaskQueueException(what + e.getMessage(), e);
     }
 }

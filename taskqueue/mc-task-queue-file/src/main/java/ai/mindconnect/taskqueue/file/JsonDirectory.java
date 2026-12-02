@@ -59,7 +59,7 @@ final class JsonDirectory implements AutoCloseable {
                 documents.add(mapper.readValue(file.toFile(), type));
             }
         } catch (IOException e) {
-            throw new TaskQueueException("Cannot read the documents in " + directory + ": " + e.getMessage());
+            throw new TaskQueueException("Cannot read the documents in " + directory + ": " + e.getMessage(), e);
         }
         return documents;
     }
@@ -68,7 +68,7 @@ final class JsonDirectory implements AutoCloseable {
         try {
             AtomicFiles.write(file(id), out -> mapper.writerWithDefaultPrettyPrinter().writeValue(out, document));
         } catch (IOException e) {
-            throw new TaskQueueException("Cannot write " + file(id) + ": " + e.getMessage());
+            throw new TaskQueueException("Cannot write " + file(id) + ": " + e.getMessage(), e);
         }
     }
 
@@ -76,7 +76,7 @@ final class JsonDirectory implements AutoCloseable {
         try {
             Files.deleteIfExists(file(id));
         } catch (IOException e) {
-            throw new TaskQueueException("Cannot delete " + file(id) + ": " + e.getMessage());
+            throw new TaskQueueException("Cannot delete " + file(id) + ": " + e.getMessage(), e);
         }
     }
 
@@ -86,7 +86,7 @@ final class JsonDirectory implements AutoCloseable {
         try {
             lockChannel.close();
         } catch (IOException e) {
-            throw new TaskQueueException("Cannot release " + directory.resolve(LOCK_FILE) + ": " + e.getMessage());
+            throw new TaskQueueException("Cannot release " + directory.resolve(LOCK_FILE) + ": " + e.getMessage(), e);
         }
     }
 
@@ -120,16 +120,16 @@ final class JsonDirectory implements AutoCloseable {
             channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
             FileLock lock = channel.tryLock();
             if (lock == null) {
-                throw new TaskQueueException(inUse(directory));
+                throw TaskQueueException.of(inUse(directory));
             }
             return channel;
         } catch (OverlappingFileLockException e) {
             closeQuietly(channel);
-            throw new TaskQueueException(inUse(directory));
+            throw new TaskQueueException(inUse(directory), e);
         } catch (IOException | TaskQueueException e) {
             closeQuietly(channel);
             throw e instanceof TaskQueueException queueException ? queueException
-                    : new TaskQueueException("Cannot lock " + lockFile + ": " + e.getMessage());
+                    : new TaskQueueException("Cannot lock " + lockFile + ": " + e.getMessage(), e);
         }
     }
 

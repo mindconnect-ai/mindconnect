@@ -214,7 +214,7 @@ public final class JdbcTaskStore implements TaskStore {
     public TaskRecord suspend(String id, TaskOutcome.Suspend suspend) {
         return inTransaction(c -> {
             TaskRecord record = lockRowFenced(c, id)
-                    .orElseThrow(() -> new TaskQueueException("Unknown task " + id));
+                    .orElseThrow(() -> TaskQueueException.of("Unknown task " + id));
             // A cancel that arrived while we were running must not be slept
             // through: a task asked to die parks nowhere — it dies here.
             if (record.cancelRequested()) {
@@ -319,7 +319,7 @@ public final class JdbcTaskStore implements TaskStore {
     public TaskRecord retry(String id, Duration delay, TaskFailure failure) {
         return inTransaction(c -> {
             TaskRecord record = lockRowFenced(c, id)
-                    .orElseThrow(() -> new TaskQueueException("Unknown task " + id));
+                    .orElseThrow(() -> TaskQueueException.of("Unknown task " + id));
             TaskRecord updated = record.retryAt(Instant.now().plus(delay), failure);
             update(c, updated);
             // The due check runs on the DATABASE clock, so the delay must be
@@ -617,7 +617,7 @@ public final class JdbcTaskStore implements TaskStore {
         try (Connection c = dataSource.getConnection()) {
             return work.run(c);
         } catch (SQLException e) {
-            throw new TaskQueueException("Store operation failed: " + e.getMessage());
+            throw new TaskQueueException("Store operation failed: " + e.getMessage(), e);
         }
     }
 
@@ -650,11 +650,11 @@ public final class JdbcTaskStore implements TaskStore {
                         Thread.sleep(20L * attempt);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        throw new TaskQueueException("Interrupted during transaction retry");
+                        throw new TaskQueueException("Interrupted during transaction retry", ie);
                     }
                     continue;
                 }
-                throw new TaskQueueException("Store transaction failed: " + e.getMessage());
+                throw new TaskQueueException("Store transaction failed: " + e.getMessage(), e);
             }
         }
     }

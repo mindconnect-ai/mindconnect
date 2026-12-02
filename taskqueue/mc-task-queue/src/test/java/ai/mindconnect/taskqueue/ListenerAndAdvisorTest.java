@@ -82,7 +82,7 @@ class ListenerAndAdvisorTest {
         queue.addAdvisor(new TaskAdvisor() {
             @Override public TaskSubmission beforeSubmit(TaskSubmission s) {
                 if ("forbidden".equals(s.type())) {
-                    throw new TaskQueueException("type not allowed");
+                    throw TaskQueueException.of("type not allowed");
                 }
                 return s.withPriority(42);                       // policy: bump everything
             }

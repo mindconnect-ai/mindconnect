@@ -142,7 +142,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
 
     @Override
     public String submit(TaskSubmission submission) {
-        if (!open) throw new TaskQueueException("Queue is closed");
+        if (!open) throw TaskQueueException.of("Queue is closed");
         TaskSubmission effective = submission;
         for (TaskAdvisor advisor : advisors) {
             effective = advisor.beforeSubmit(effective);   // may reject by throwing
@@ -196,7 +196,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     @Override
     public TaskRecord await(String taskId, Duration timeout) {
         TaskRecord current = store.find(taskId)
-                .orElseThrow(() -> new TaskQueueException("Unknown task " + taskId
+                .orElseThrow(() -> TaskQueueException.of("Unknown task " + taskId
                         + " — never submitted here, or already forgotten under the retention setting"));
         if (current.status().terminal()) return current;
         CompletableFuture<TaskRecord> future = new CompletableFuture<>();
@@ -209,12 +209,12 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             }
             return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            throw new TaskQueueException("Timed out awaiting task " + taskId + " after " + timeout);
+            throw new TaskQueueException("Timed out awaiting task " + taskId + " after " + timeout, e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new TaskQueueException("Interrupted awaiting task " + taskId);
+            throw new TaskQueueException("Interrupted awaiting task " + taskId, e);
         } catch (ExecutionException e) {
-            throw new TaskQueueException("Await failed for task " + taskId + ": " + e.getMessage());
+            throw new TaskQueueException("Await failed for task " + taskId + ": " + e.getMessage(), e);
         } finally {
             // An await that gave up leaves nothing behind for a task that may never end.
             awaiters.computeIfPresent(taskId, (id, futures) -> {
