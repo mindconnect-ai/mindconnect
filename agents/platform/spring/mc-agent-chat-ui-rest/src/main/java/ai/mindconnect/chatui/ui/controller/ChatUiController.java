@@ -26,6 +26,7 @@ import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.chatui.ui.SessionViewTextFormatter;
 import ai.mindconnect.chatui.ui.component.MessageComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -141,26 +142,30 @@ public class ChatUiController {
     @jakarta.annotation.PostConstruct
     void watchSessions() {
         sessionStreams.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
-                .map(chat -> new ai.mindconnect.chatui.service.TurnWatch(sessionService, chat, this::drawServerTurn))
+                .map(chat -> new ai.mindconnect.chatui.service.TurnWatch(sessionService, chat,
+                        (watch, first) -> drawServerTurn(watch, first.turnId().orElseThrow(), first),
+                        watch -> sessionTurns.unfinished(watch.chat())
+                                .ifPresent(turn -> drawServerTurn(watch, turn, null))))
                 .orElse(null));
     }
 
     /**
      * Draws a turn of the chat that no request here follows — the server's own, such as a background
-     * sub-agent's report — on the session's stream, from {@code first} on, as a submitted turn is drawn.
+     * sub-agent's report — on the session's stream, as a submitted turn is drawn: the messages stored
+     * so far, then the live rest.
+     *
+     * @param first the event the turn was heard by; null for a turn found running when a page attached
      */
-    private void drawServerTurn(ai.mindconnect.chatui.service.TurnWatch watch, SessionEvent first) {
-        SessionId chat = first.sessionId();
+    private void drawServerTurn(ai.mindconnect.chatui.service.TurnWatch watch, TurnId turn, SessionEvent first) {
+        SessionId chat = watch.chat();
         String channelId = SessionOwnership.channelOf(chat);
-        if (activeStreams.findHandle(channelId).isPresent()
-                || sessionStreams.isOwnTurn(channelId, first.turnId().orElseThrow())) {
+        if (activeStreams.findHandle(channelId).isPresent() || sessionStreams.isOwnTurn(channelId, turn)) {
             return;
         }
         var session = sessionManagement.find(chat).orElse(null);
         if (session == null) return;
-        log.info("Drawing turn {} of session {}, which no request of the chat started",
-                first.turnId().get().value(), chat.value());
-        runTurnStream(session, effective(session), null, true, first, handler -> watch.follow(first, handler));
+        log.info("Drawing turn {} of session {}, which no request of the chat started", turn.value(), chat.value());
+        runTurnStream(session, effective(session), null, true, turn, handler -> watch.follow(turn, first, handler));
     }
 
     /**
@@ -1478,14 +1483,14 @@ public class ChatUiController {
      * Publishes a turn's patches on the session's bus.
      *
      * @param userParts echoed as a user bubble; {@code null} for a turn nobody typed into this chat
-     * @param serverTurn the first event of a turn no request of the chat started, drawn only while
-     *                   nothing else streams on the session; {@code null} for a turn this request starts
+     * @param serverTurn a turn no request of the chat started, drawn only while nothing else streams
+     *                   on the session; {@code null} for a turn this request starts
      */
     private ResponseEntity<ai.mindconnect.ui.model.UiPatch> runTurnStream(ManagedSession session,
                                                                           ManagedAgent agent,
                                                                           java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> userParts,
                                                                           boolean initialRefresh,
-                                                                          SessionEvent serverTurn,
+                                                                          TurnId serverTurn,
                                                                           java.util.function.Function<SessionEventListener, java.util.concurrent.CompletableFuture<String>> turnStarter) {
         SessionId sessionId = SessionOwnership.idOf(session);
         // Channel id == the message list's id, so every client resolves the same stream.
@@ -1517,7 +1522,7 @@ public class ChatUiController {
             activeStreams.register(handle);
         } else if (!activeStreams.registerIfAbsent(handle)) {
             return ResponseEntity.ok(ai.mindconnect.ui.model.UiPatch.of());
-        } else if (sessionStreams.isOwnTurn(channelId, serverTurn.turnId().orElseThrow())) {
+        } else if (sessionStreams.isOwnTurn(channelId, serverTurn)) {
             // A request of the chat followed this turn and let it go between the two looks.
             activeStreams.deregister(handle);
             return ResponseEntity.ok(ai.mindconnect.ui.model.UiPatch.of());

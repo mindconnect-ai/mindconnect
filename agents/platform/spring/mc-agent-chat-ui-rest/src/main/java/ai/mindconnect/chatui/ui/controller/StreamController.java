@@ -121,6 +121,7 @@ public class StreamController {
             }
         });
         bus.attach(emitter, cursor, prelude);
+        sessionStreams.pageAttached(channelId);
 
         emitter.onCompletion(() -> bus.detach(emitter));
         emitter.onError(t -> bus.detach(emitter));
