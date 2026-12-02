@@ -19,6 +19,7 @@ import ai.mindconnect.agent.migration.namespace.NamespaceCreatorAndUsersMigratio
 import ai.mindconnect.agent.migration.namespace.NamespaceDocuments;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
+import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
 import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
@@ -58,6 +59,7 @@ public final class MigrationPlugin implements Plugin {
             StoredDocuments stored = registry.find(StoredDocuments.class).orElseGet(StoredDocuments::none);
             migrations.add(new StoredKeysMigration(stored));
             migrations.add(new WorkflowStepTypesMigration(stored));
+            migrations.add(new FormWindowMemoryMigration(stored));
             return new MigrationRunner(migrations, registry.find(MigrationLog.class)
                     .orElseGet(() -> new InMemoryMigrationLog(registry.get(ScopeSupplier.class))), Clock.systemUTC());
         });

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.migration.adapter.pg;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
+import ai.mindconnect.agent.migration.memory.FormWindowMemoryMigration;
 import ai.mindconnect.agent.migration.workflow.WorkflowStepTypesMigration;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -12,7 +13,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The key migration on {@code mc_session} and {@code mc_managed_agent}, and the step type migration on
- * {@code mc_workflow}, rows as the versions before wrote them.
+ * {@code mc_workflow}, and the removal of the memory setting the agent form wrote, rows as the versions
+ * before wrote them.
  */
 class PgStoredDocumentsTest {
 
@@ -99,6 +101,36 @@ class PgStoredDocumentsTest {
                 .isTrue();
         assertThat(holdsWorkflow("other", old)).as("another namespace waits for its own run").isTrue();
         assertThat(local.migrate()).as("a second run").contains("in 0 workflow(s)");
+    }
+
+    @Test
+    void the_window_the_agent_form_wrote_goes_from_agents_and_sessions_of_the_namespace() {
+        sql.execute("CREATE TABLE mc_session (namespace TEXT NOT NULL, id TEXT NOT NULL, doc JSONB NOT NULL, "
+                + "PRIMARY KEY (namespace, id))");
+        sql.execute("CREATE TABLE mc_managed_agent (namespace TEXT NOT NULL, id TEXT NOT NULL, doc JSONB NOT NULL, "
+                + "PRIMARY KEY (namespace, id))");
+        String written = """
+                {"id": "a1", "definition": {"name": "owl", "metadata": {"id": "a1", "memory": {"strategy": "window"}}}}""";
+        String chosen = """
+                {"id": "a2", "definition": {"name": "mouse", "metadata": {"memory": {"strategy": "window", "maxMessages": 20}}}}""";
+        sql.update("INSERT INTO mc_managed_agent (namespace, id, doc) VALUES ('local', 'a1', ?::jsonb)", written);
+        sql.update("INSERT INTO mc_managed_agent (namespace, id, doc) VALUES ('other', 'a1', ?::jsonb)", written);
+        sql.update("INSERT INTO mc_managed_agent (namespace, id, doc) VALUES ('local', 'a2', ?::jsonb)", chosen);
+        sql.update("INSERT INTO mc_session (namespace, id, doc) VALUES ('local', 's1', ?::jsonb)", """
+                {"id": "s1", "parentId": "s0", "metadata": {}, "agent": {"name": "owl", "metadata": {"memory": {"strategy": "Window"}}}}""");
+        FormWindowMemoryMigration local = new FormWindowMemoryMigration(
+                new PgStoredDocuments(sql, ScopeSupplier.fixed(new Namespace("local"))));
+
+        assertThat(local.migrate()).isEqualTo(
+                "Removed the memory setting the agent form wrote by itself from 1 session(s) and 1 managed agent(s)");
+
+        assertThat(holds("mc_managed_agent", "local", "a1", """
+                {"id": "a1", "definition": {"name": "owl", "metadata": {"id": "a1"}}}""")).isTrue();
+        assertThat(holds("mc_managed_agent", "local", "a2", chosen)).isTrue();
+        assertThat(holds("mc_managed_agent", "other", "a1", written)).as("another namespace waits for its own run").isTrue();
+        assertThat(holds("mc_session", "local", "s1", """
+                {"id": "s1", "parentId": "s0", "metadata": {}, "agent": {"name": "owl", "metadata": {}}}""")).isTrue();
+        assertThat(local.migrate()).as("a second run").contains("from 0 session(s) and 0 managed");
     }
 
     private boolean holdsWorkflow(String partition, String document) {
