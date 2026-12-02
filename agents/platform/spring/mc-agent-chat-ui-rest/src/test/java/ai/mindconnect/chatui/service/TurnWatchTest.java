@@ -48,8 +48,8 @@ class TurnWatchTest {
         AtomicInteger offered = new AtomicInteger();
         new TurnWatch(sessionService, CHAT, (watch, first) -> {
             offered.incrementAndGet();
-            answers.add(watch.follow(first, drawn::add));
-        });
+            answers.add(watch.follow(REPORT, first, drawn::add));
+        }, watch -> { });
 
         heard.onEvent(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("The researcher ")));
         heard.onEvent(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("found it.")));
@@ -66,8 +66,8 @@ class TurnWatchTest {
         AtomicInteger offered = new AtomicInteger();
         new TurnWatch(sessionService, CHAT, (watch, first) -> {
             offered.incrementAndGet();
-            watch.follow(first, event -> { });
-        });
+            watch.follow(first.turnId().orElseThrow(), first, event -> { });
+        }, watch -> { });
 
         heard.onEvent(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("one")));
         heard.onEvent(event(CHAT, REPORT, new SessionStreamEvent.Cancelled("stopped")));
@@ -79,7 +79,7 @@ class TurnWatchTest {
     @Test
     void neither_a_sub_agent_nor_the_end_of_a_turn_begins_one() {
         AtomicInteger offered = new AtomicInteger();
-        new TurnWatch(sessionService, CHAT, (watch, first) -> offered.incrementAndGet());
+        new TurnWatch(sessionService, CHAT, (watch, first) -> offered.incrementAndGet(), watch -> { });
 
         heard.onEvent(SessionEvent.of(SUB, Optional.of(TurnId.of("sub-turn")), Optional.of(REPORT),
                 new TurnStreamEvent.TextDelta("working")));
@@ -94,7 +94,7 @@ class TurnWatchTest {
         AtomicInteger opened = new AtomicInteger();
         streams.watchWith(channelId -> {
             opened.incrementAndGet();
-            return new TurnWatch(sessionService, CHAT, (watch, first) -> { });
+            return new TurnWatch(sessionService, CHAT, (watch, first) -> { }, watch -> { });
         });
 
         streams.bus("chat-session-chat");
@@ -104,6 +104,34 @@ class TurnWatchTest {
         assertThat(opened).hasValue(1);
         assertThat(streams.isOwnTurn("chat-session-chat", REPORT)).isTrue();
         assertThat(streams.isOwnTurn("chat-session-chat", TurnId.of("other"))).isFalse();
+    }
+
+    @Test
+    void a_page_attaching_while_a_server_turn_runs_has_it_drawn_without_waiting_for_its_next_event() {
+        SessionStreams streams = new SessionStreams();
+        List<SessionEvent> drawn = new ArrayList<>();
+        List<CompletableFuture<String>> answers = new ArrayList<>();
+        AtomicInteger offeredByEvent = new AtomicInteger();
+        // The turn already runs: the watch finds it when the page attaches, not by an event.
+        streams.watchWith(channelId -> new TurnWatch(sessionService, CHAT,
+                (watch, first) -> offeredByEvent.incrementAndGet(),
+                watch -> answers.add(watch.follow(REPORT, null, drawn::add))));
+
+        streams.bus("chat-session-chat");
+        assertThat(answers).as("nobody attached yet").isEmpty();
+        streams.pageAttached("chat-session-chat");
+        assertThat(answers).as("drawn as the page attaches").hasSize(1);
+
+        streams.pageAttached("chat-session-chat");
+        assertThat(answers).as("a second page while the turn is followed draws nothing more").hasSize(1);
+
+        heard.onEvent(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("the rest")));
+        heard.onEvent(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "all of it",
+                Optional.empty())));
+
+        assertThat(offeredByEvent).as("its events go to the drawing, not offered as a new turn").hasValue(0);
+        assertThat(drawn).hasSize(2);
+        assertThat(answers.getFirst()).isCompletedWithValue("all of it");
     }
 
     private static SessionEvent event(SessionId session, TurnId turn, StreamEvent event) {

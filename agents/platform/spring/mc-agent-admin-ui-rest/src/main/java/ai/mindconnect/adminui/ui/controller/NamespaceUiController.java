@@ -80,23 +80,31 @@ public class NamespaceUiController {
     /**
      * Enters {@code id} for the rest of the browser session — a POST: it changes what the user works in.
      * A namespace this address does not serve is refused: entered, the next request would drop it
-     * and work in the address's own namespace without a word.
+     * and work in the address's own namespace without a word. A refusal is a toast, since the client
+     * applies a patch only from a 2xx answer.
      */
     @PostMapping("/switch/{id}")
-    public ResponseEntity<Void> switchTo(@CurrentUser UserId me, @PathVariable("id") String id,
-                                         HttpServletRequest request) {
+    public ResponseEntity<Object> switchTo(@CurrentUser UserId me, @PathVariable("id") String id,
+                                           HttpServletRequest request) {
         Namespace target;
         try {
             target = new Namespace(id);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
+            target = null;
         }
-        if (!namespaceService.canAccess(me, target)
-                || !hosts.serves(request.getServerName(), target, namespaceService)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        // One answer for an unknown id and a namespace of others: nobody learns which namespaces exist.
+        if (target == null || !namespaceService.canAccess(me, target)) {
+            return notSwitched("'" + id + "' is not one of your namespaces.");
+        }
+        if (!hosts.serves(request.getServerName(), target, namespaceService)) {
+            return notSwitched("This address does not serve '" + id + "'. Open it under the address it belongs to.");
         }
         enter(request, me, target);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
+    }
+
+    private static ResponseEntity<Object> notSwitched(String reason) {
+        return ResponseEntity.ok(UiPatch.of().toast(MembershipAnswers.refused(reason, "Not switched")));
     }
 
     @GetMapping("/new")

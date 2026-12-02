@@ -45,7 +45,7 @@ class NamespaceUiControllerTest {
         namespaces.create("acme", null, UserId.of("alice"));
         MockHttpServletRequest request = new MockHttpServletRequest();
 
-        ResponseEntity<Void> answer = controller.switchTo(user("alice"), "acme", request);
+        ResponseEntity<Object> answer = controller.switchTo(user("alice"), "acme", request);
 
         assertThat(answer.getStatusCode().value()).isEqualTo(303);
         assertThat(answer.getHeaders().getLocation()).isEqualTo(NamespaceUiController.AFTER_SWITCH);
@@ -54,12 +54,16 @@ class NamespaceUiControllerTest {
     }
 
     @Test
-    void aNonMemberAndAnUnknownIdAreBothRefused_soNobodyLearnsWhichNamespacesExist() {
+    void aNonMemberAndAnUnknownIdAreBothRefused_soNobodyLearnsWhichNamespacesExist() throws Exception {
         namespaces.create("acme", null, UserId.of("alice"));
         MockHttpServletRequest request = new MockHttpServletRequest();
 
-        assertThat(controller.switchTo(user("bob"), "acme", request).getStatusCode().value()).isEqualTo(403);
-        assertThat(controller.switchTo(user("bob"), "nope", request).getStatusCode().value()).isEqualTo(403);
+        ResponseEntity<Object> foreign = controller.switchTo(user("bob"), "acme", request);
+        ResponseEntity<Object> unknown = controller.switchTo(user("bob"), "nope", request);
+
+        assertThat(foreign.getStatusCode().value()).isEqualTo(200);
+        assertThat(json(foreign.getBody())).contains("Not switched").contains("'acme' is not one of your namespaces");
+        assertThat(json(unknown.getBody())).contains("Not switched").contains("'nope' is not one of your namespaces");
         assertThat(NamespaceSelection.selected(request)).isEmpty();
         assertThat(users.activeNamespace(UserId.of("bob"))).isEmpty();
     }
@@ -191,14 +195,30 @@ class NamespaceUiControllerTest {
     }
 
     @Test
-    void a_namespace_this_address_does_not_serve_is_refused_rather_than_entered() {
+    void a_namespace_this_address_does_not_serve_is_refused_rather_than_entered_and_the_page_says_why() throws Exception {
         namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
         namespaces.create("elsewhere", null, UserId.of("alice"));
         MockHttpServletRequest request = atBrandHost("POST", NamespacesPage.API + "/switch/elsewhere");
 
-        assertThat(underBrand().switchTo(user("alice"), "elsewhere", request).getStatusCode().value()).isEqualTo(403);
+        ResponseEntity<Object> refused = underBrand().switchTo(user("alice"), "elsewhere", request);
+        assertThat(refused.getStatusCode().value()).as("a patch the client applies").isEqualTo(200);
+        assertThat(json(refused.getBody())).contains("Not switched")
+                .contains("This address does not serve 'elsewhere'");
         assertThat(NamespaceSelection.selected(request)).isEmpty();
         assertThat(underBrand().switchTo(user("alice"), "brand", request).getStatusCode().value()).isEqualTo(303);
+    }
+
+    /** From another namespace the open default one is entered again from its own card, not only from the header. */
+    @Test
+    void the_open_default_namespace_offers_switch_to_unless_it_is_the_current_one() throws Exception {
+        namespaces.create("acme", null, UserId.of("alice"));
+        NamespaceUiController inAcme = new NamespaceUiController(namespaces, userStore, users,
+                new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
+                ScopeSupplier.fixed(ACME), ai.mindconnect.agent.starter.namespace.HostNamespaces.none());
+        String switchToDefault = "switch-" + Namespace.DEFAULT.value();
+
+        assertThat(json(inAcme.page(user("alice")))).contains(switchToDefault).doesNotContain("switch-acme");
+        assertThat(json(controller.page(user("alice")))).contains("switch-acme").doesNotContain(switchToDefault);
     }
 
     /** Under a brand's address the page offers only what a switch there accepts. */

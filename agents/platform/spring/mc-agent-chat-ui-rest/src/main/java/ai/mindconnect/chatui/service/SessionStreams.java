@@ -65,14 +65,14 @@ public class SessionStreams {
      * What hears a session between the turns its page started: one per bus, opened with it in the
      * caller's scope and closed when the bus is discarded. None until {@link #watchWith}.
      */
-    private final Map<String, AutoCloseable> watches = new ConcurrentHashMap<>();
-    private volatile Function<String, AutoCloseable> watcher = channelId -> null;
+    private final Map<String, TurnWatch> watches = new ConcurrentHashMap<>();
+    private volatile Function<String, TurnWatch> watcher = channelId -> null;
 
     /** The turn of each channel a request of the chat followed last, see {@link #ownTurn}. */
     private final Map<String, TurnId> ownTurns = new ConcurrentHashMap<>();
 
     /** Opens the watch of each bus from now on; {@code watcher} answers null for a channel it does not watch. */
-    public void watchWith(Function<String, AutoCloseable> watcher) {
+    public void watchWith(Function<String, TurnWatch> watcher) {
         this.watcher = watcher;
     }
 
@@ -95,6 +95,15 @@ public class SessionStreams {
 
     public boolean isOwnTurn(String channelId, TurnId turn) {
         return turn.equals(ownTurns.get(channelId));
+    }
+
+    /**
+     * A page attached to the channel: a turn the server started before anybody listened is drawn
+     * from now on, as a reload in the middle of the chat's own turn sees it.
+     */
+    public void pageAttached(String channelId) {
+        TurnWatch watch = watches.get(channelId);
+        if (watch != null) watch.pageAttached();
     }
 
     public Optional<StreamBus> find(String channelId) {
@@ -200,11 +209,11 @@ public class SessionStreams {
     }
 
     private void closeWatch(String channelId) {
-        AutoCloseable watch = watches.remove(channelId);
+        TurnWatch watch = watches.remove(channelId);
         if (watch == null) return;
         try {
             watch.close();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.warn("Closing the watch of {} failed: {}", channelId, e.toString());
         }
     }

@@ -36,6 +36,11 @@ public class SessionTurns {
         return registry.get(SessionManagement.class).submitOnCurrentAgent(new TurnRequest(sessionId, input, Map.of()));
     }
 
+    /** The session's turn that runs or waits to run; empty when the session is idle. */
+    public Optional<TurnId> unfinished(SessionId sessionId) {
+        return registry.get(TurnService.class).unfinishedTurn(sessionId).map(Turn::id);
+    }
+
     /** Whether there was a turn to cancel. */
     public boolean cancel(SessionId sessionId) {
         Optional<Turn> running = registry.get(TurnService.class).unfinishedTurn(sessionId);
