@@ -8,6 +8,7 @@ import java.util.Set;
 
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -48,8 +49,10 @@ public final class ToolSearchPlugin implements Plugin {
                 return tools;
             }
             Set<String> found = activation.get().activated(context.session().id());
+            // Found under its own name — as a host activates it, view_attachment say — counts for each alias of it.
             return ToolOffer.adding(tools.stream()
-                    .filter(tool -> !deferred.contains(tool.name()) || found.contains(tool.name()))
+                    .filter(tool -> !deferred.contains(tool.name()) || found.contains(tool.name())
+                            || found.contains(AliasTool.registryName(context.agent(), tool.name())))
                     .toList(), ToolSearchTool.DEFINITION);
         });
     }
