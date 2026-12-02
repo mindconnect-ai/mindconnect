@@ -39,10 +39,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 public final class ProjectWorkflowPlugin implements Plugin {
 
-    /**
-     * Ahead of the tool registry, so the project's {@code run_workflow} is the one a call reaches, and
-     * ahead of the permission filter of the offer, so a rule that denies the tool still takes it away.
-     */
+    /** Ahead of the tool registry, so the project's {@code run_workflow} is the one a call reaches. */
     static final int FIRST = -100;
 
     /** What steers the agent's own toolset, or asks the user, is nothing a workflow step calls. */
