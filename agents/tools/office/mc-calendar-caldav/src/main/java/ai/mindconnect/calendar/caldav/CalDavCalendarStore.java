@@ -208,7 +208,7 @@ public final class CalDavCalendarStore implements CalendarStore {
         } catch (IllegalArgumentException e) {
             throw notOurs(calendarId);
         }
-        if (sameServer(uri, account.url()) && under(uri, account.url())) return uri;
+        if (CalDavAccount.sameServer(uri, account.url()) && under(uri, account.url())) return uri;
         for (UserCalendar listed : calendars()) {
             URI known = URI.create(listed.id());
             if (known.normalize().equals(uri.normalize())) return known;
@@ -260,7 +260,7 @@ public final class CalDavCalendarStore implements CalendarStore {
             if (!holds(response.getValue(), uid)) continue;
             URI href = resolve(response.getKey());
             // The server's answer, but the password goes wherever it points.
-            if (!sameServer(href, calendar)) continue;
+            if (!CalDavAccount.sameServer(href, calendar)) continue;
             String etag = etags.get(response.getKey());
             return new CalDavClient.Resource(href, etag == null || etag.isBlank() ? null : etag.strip(),
                     response.getValue());
@@ -295,7 +295,7 @@ public final class CalDavCalendarStore implements CalendarStore {
             } catch (IllegalArgumentException e) {
                 throw missing(eventId);
             }
-            if (!sameServer(path, calendar) || !under(path, calendar)) throw missing(eventId);
+            if (!CalDavAccount.sameServer(path, calendar) || !under(path, calendar)) throw missing(eventId);
             return path;
         }
         String name = eventId.endsWith(".ics") ? eventId : eventId + ".ics";
@@ -308,14 +308,6 @@ public final class CalDavCalendarStore implements CalendarStore {
         return uri.isAbsolute() ? uri : account.url().resolve(uri);
     }
 
-    /** Same scheme, host and port — and no user name smuggled in front of the host. */
-    static boolean sameServer(URI uri, URI home) {
-        return uri.getScheme() != null && uri.getHost() != null && uri.getRawUserInfo() == null
-                && uri.getScheme().equalsIgnoreCase(home.getScheme())
-                && uri.getHost().equalsIgnoreCase(home.getHost())
-                && port(uri) == port(home);
-    }
-
     /** True when {@code uri}'s path is {@code home}'s or below it, after {@code ..} is taken out. */
     static boolean under(URI uri, URI home) {
         String path = uri.normalize().getPath();
@@ -324,11 +316,6 @@ public final class CalDavCalendarStore implements CalendarStore {
         if (path.contains("/../") || path.endsWith("/..") || path.startsWith("..")) return false;
         String dir = base.endsWith("/") ? base : base + "/";
         return path.equals(base) || (path + "/").equals(dir) || path.startsWith(dir);
-    }
-
-    private static int port(URI uri) {
-        if (uri.getPort() >= 0) return uri.getPort();
-        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
     private static String encode(String segment) {

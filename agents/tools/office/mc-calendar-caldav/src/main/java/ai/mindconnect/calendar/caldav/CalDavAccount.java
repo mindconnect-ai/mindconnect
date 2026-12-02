@@ -121,6 +121,19 @@ public record CalDavAccount(URI url, String user, String password) {
         }
     }
 
+    /** Same scheme, host and port — and no user name smuggled in front of the host. */
+    static boolean sameServer(URI uri, URI home) {
+        return uri.getScheme() != null && uri.getHost() != null && uri.getRawUserInfo() == null
+                && uri.getScheme().equalsIgnoreCase(home.getScheme())
+                && uri.getHost().equalsIgnoreCase(home.getHost())
+                && port(uri) == port(home);
+    }
+
+    private static int port(URI uri) {
+        if (uri.getPort() >= 0) return uri.getPort();
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
     /** The Authorization header value — CalDAV servers take Basic over TLS. */
     public String authorization() {
         return "Basic " + Base64.getEncoder()

@@ -143,7 +143,7 @@ public class CalDavClient {
                 throw new CalDavException("The calendar server redirected to an address that is none.",
                         response.statusCode(), null);
             }
-            if (!CalDavCalendarStore.sameServer(target, account.url())) {
+            if (!CalDavAccount.sameServer(target, account.url())) {
                 throw new CalDavException("The calendar server redirected to " + host(target)
                         + ", which is not the server of this account, so your password was not sent there. "
                         + "If that is where your calendar lives now, enter it as the CalDAV address.",
