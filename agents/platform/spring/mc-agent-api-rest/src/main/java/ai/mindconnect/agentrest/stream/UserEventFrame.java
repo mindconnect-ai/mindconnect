@@ -1,4 +1,4 @@
-package ai.mindconnect.agentrest.dto;
+package ai.mindconnect.agentrest.stream;
 
 import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
 

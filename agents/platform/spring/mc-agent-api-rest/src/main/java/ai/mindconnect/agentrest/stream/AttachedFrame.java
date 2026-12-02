@@ -1,4 +1,4 @@
-package ai.mindconnect.agentrest.dto;
+package ai.mindconnect.agentrest.stream;
 
 /**
  * The first frame of every session stream: where the buffer starts and ends,

@@ -1,5 +1,6 @@
-package ai.mindconnect.agentrest.dto;
+package ai.mindconnect.agentrest.stream;
 
+import ai.mindconnect.agentrest.dto.ToolApproval;
 
 import java.util.List;
 

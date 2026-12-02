@@ -5,7 +5,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agentrest.dto.SessionStreamFrame;
+import ai.mindconnect.agentrest.stream.SessionStreamFrame;
 import ai.mindconnect.agentrest.stream.StreamAttachment;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.agent.SessionId;
