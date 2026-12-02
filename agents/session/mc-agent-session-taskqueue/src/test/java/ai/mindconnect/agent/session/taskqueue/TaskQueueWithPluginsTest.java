@@ -105,6 +105,8 @@ class TaskQueueWithPluginsTest {
         private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
         /** The request id of each call, in the order of {@code requests}: in a session, the turn's id. */
         private final List<String> requestIds = new CopyOnWriteArrayList<>();
+        /** Answers that come back cut off, as a cancel or the output limit leaves them. */
+        private final java.util.Set<String> cutOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         @Override
         public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
@@ -112,7 +114,7 @@ class TaskQueueWithPluginsTest {
             requestIds.add(requestId);
             // Past the script's end it is the title that is asked for, after a turn the test did not follow.
             TurnMessage next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
-            return LlmAnswer.of(List.of(next), Usage.of(100, 10));
+            return new LlmAnswer(List.of(next), Usage.of(100, 10), cutOff.contains(next.text()));
         }
 
         @Override
@@ -747,6 +749,24 @@ class TaskQueueWithPluginsTest {
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("I cannot advise on that.");
         assertThat(model.requests.stream().filter(request -> request.modelSettings().model().equals("small")))
                 .hasSize(1);
+    }
+
+    @Test
+    void a_review_that_came_back_cut_off_leaves_the_answer_as_it_was() throws InterruptedException {
+        AgentDefinition advisor = new AgentDefinition("advisor", "Advises.", "You advise.",
+                ModelSettings.ofModel("big"), List.of(), 5,
+                Map.of(ResponseReviewPlugin.REVIEWERS, List.of("researcher")));
+        model.script.add(TurnMessage.assistant("Buy."));
+        model.script.add(TurnMessage.assistant("Buy. This is"));
+        model.cutOff.add("Buy. This is");
+        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
+        sessions.subscribe(session.id(), heard::add);
+
+        Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
+
+        assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Buy.");
+        assertThat(heard).extracting(event -> event.kind() + " " + event.details())
+                .contains("review.finished {reviewer=researcher, verdict=FAILED}");
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────

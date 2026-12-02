@@ -25,6 +25,10 @@ import java.util.function.Consumer;
  * to a turn of the chat itself is offered to {@code onTurn}, which decides whether somebody already
  * draws that turn. A page that attaches while such a turn runs is offered to {@code onAttach}, so it
  * need not wait for the turn's next event to see it.
+ *
+ * <p>A follow is hooked onto the watch's own subscription rather than subscribing anew, and the watch
+ * hands on no event while a follow is being hooked on: what the turn says between the event it was
+ * heard by, or the look a page that attached took, and the start of the follow reaches the follow.
  */
 public final class TurnWatch implements AutoCloseable {
 
@@ -32,8 +36,11 @@ public final class TurnWatch implements AutoCloseable {
     private final SubscribedStarter starter;
     private final BiConsumer<TurnWatch, SessionEvent> onTurn;
     private final Consumer<TurnWatch> onAttach;
+    /** Held while an event is handed on and while a turn is looked for and followed, so none falls between. */
+    private final Object handing = new Object();
+    /** Where the watch's events go while it follows a turn; null while it follows none. */
+    private SessionEventListener follower;
     private final Subscription subscription;
-    private volatile boolean following;
 
     public TurnWatch(SessionService sessionService, TurnService turnService, SessionId chat,
                      BiConsumer<TurnWatch, SessionEvent> onTurn, Consumer<TurnWatch> onAttach) {
@@ -45,9 +52,13 @@ public final class TurnWatch implements AutoCloseable {
     }
 
     private void heard(SessionEvent event) {
-        if (!following && event.sessionId().equals(chat) && !event.ofSubAgent() && event.turnId().isPresent()
-                && !event.endsTurn()) {
-            onTurn.accept(this, event);
+        synchronized (handing) {
+            if (follower != null) {
+                follower.onEvent(event);
+            } else if (event.sessionId().equals(chat) && !event.ofSubAgent() && event.turnId().isPresent()
+                    && !event.endsTurn()) {
+                onTurn.accept(this, event);
+            }
         }
     }
 
@@ -57,7 +68,9 @@ public final class TurnWatch implements AutoCloseable {
 
     /** A page attached to the chat's stream: unless a turn is followed already, {@code onAttach} looks for one. */
     public void pageAttached() {
-        if (!following) onAttach.accept(this);
+        synchronized (handing) {
+            if (follower == null) onAttach.accept(this);
+        }
     }
 
     /**
@@ -68,16 +81,25 @@ public final class TurnWatch implements AutoCloseable {
      * @return the turn's answer, see {@link #answerOf}
      */
     public CompletableFuture<String> follow(TurnId turn, SessionEvent first, SessionEventListener live) {
-        following = true;
-        CompletableFuture<String> answer;
-        try {
-            if (first != null) live.onEvent(first);
-            answer = starter.follow(turn, live).thenApply(TurnWatch::answerOf);
-        } catch (RuntimeException e) {
-            answer = CompletableFuture.failedFuture(e);
+        synchronized (handing) {
+            try {
+                if (first != null) live.onEvent(first);
+                return starter.follow(turn, live, this::hook).thenApply(TurnWatch::answerOf);
+            } catch (RuntimeException e) {
+                return CompletableFuture.failedFuture(e);
+            }
         }
-        answer.whenComplete((text, failure) -> following = false);
-        return answer;
+    }
+
+    private Subscription hook(SessionEventListener following) {
+        synchronized (handing) {
+            follower = following;
+        }
+        return () -> {
+            synchronized (handing) {
+                if (follower == following) follower = null;
+            }
+        };
     }
 
     /**

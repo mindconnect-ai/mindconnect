@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -224,7 +225,12 @@ public final class ResponseReviewPlugin implements Plugin {
                 List.of(TurnMessage.user(List.of(new ContentPart.Text(task(question, draft))))));
         // Through the hooks, as every model call: the draft and the question are what the user said and
         // was told. In the turn the answer belongs to: a cancel of the turn ends the review too.
-        return SideModelCall.ask(registry, context, prompt, NAME, context.turnId().value());
+        LlmAnswer verdict = SideModelCall.answer(registry, context, prompt, NAME, context.turnId().value());
+        // A verdict cut off by a cancel or the output limit would replace the answer with half of one.
+        if (verdict.truncated()) {
+            throw new IllegalStateException("The review was cut off");
+        }
+        return SideModelCall.text(verdict);
     }
 
     /**
