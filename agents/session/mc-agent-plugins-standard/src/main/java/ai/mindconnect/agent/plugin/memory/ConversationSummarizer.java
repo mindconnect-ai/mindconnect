@@ -42,6 +42,11 @@ final class ConversationSummarizer {
         this.background = background;
     }
 
+    /** The model that writes the summary: the one the assembly names for such tasks, else {@code agentsOwn}. */
+    ModelSettings settings(ModelSettings agentsOwn) {
+        return background.get().map(BackgroundModel::settings).orElse(agentsOwn);
+    }
+
     /**
      * @param context   for whom the summary is made, and in which turn, if any
      * @param turnId the id the model is asked under: the turn's, so a cancel of the turn
@@ -59,7 +64,7 @@ final class ConversationSummarizer {
                         .filter(message -> !message.text().isBlank())
                         .map(message -> message.type().name().toLowerCase(Locale.ROOT) + ": " + message.text())
                         .collect(Collectors.joining("\n\n"));
-        LlmPrompt prompt = new LlmPrompt(background.get().map(BackgroundModel::settings).orElse(settings),
+        LlmPrompt prompt = new LlmPrompt(settings(settings),
                 INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))));
         LlmAnswer answer = SideModelCall.answer(registry, context, prompt, MemoryPlugin.NAME, turnId);
         String summary = SideModelCall.text(answer).strip();

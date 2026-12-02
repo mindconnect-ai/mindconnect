@@ -73,10 +73,13 @@ that setting, the agent's own. It needs nothing else configured.
 
 A summary is asked for only in a round whose history no longer fits its
 share, and only of what has to go: at most a budget's worth of the newest of
-it — a history that grew under another strategy is more than the summarising
-model reads, and what is older still is left out as `window` leaves it. If the
-summary call fails, the turn goes on: that round leaves out what does not fit
-as `window` does, logs a warning, and a later round summarises. The summary
+it, measured against the window of the model that writes the summary — a
+history that grew under another strategy is more than the summarising model
+reads, and what is older still is left out as `window` leaves it. If the
+summary call fails, comes back cut off (the output limit, or a cancel of the
+turn) or empty, nothing is kept and the turn goes on: that round leaves out
+what does not fit as `window` does, logs a warning, and a later round
+summarises. The summary
 is asked for only for a round of the turn: a title, a review or the summary
 itself is never fitted nor summarised, so nothing recurses.
 

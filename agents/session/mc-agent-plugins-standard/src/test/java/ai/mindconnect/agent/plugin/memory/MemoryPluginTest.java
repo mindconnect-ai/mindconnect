@@ -370,6 +370,25 @@ class MemoryPluginTest {
     }
 
     @Test
+    void what_is_summarised_is_sized_by_the_window_of_the_model_that_writes_the_summary() {
+        // The agent's model reads 1000, the summarising one 100: a budget's worth of the agent's
+        // (80 of 1000) is more than the summariser's share (8 of 100), so only the newest turn that has to go is sent.
+        registry.provide(BackgroundModel.class, () -> BackgroundModel.named("small"));
+        AgentDefinition agent = new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.ofModel("large"),
+                List.of(), 5, Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.08)));
+
+        registry.run(SessionHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
+                        new LlmPrompt(ModelSettings.ofModel("large"), "You help.", List.of(), HISTORY), ModelCall.TURN,
+                        event -> { }),
+                call -> LlmAnswer.of(List.of(), Usage.of(0, 0)));
+
+        assertThat(summaryRequests).hasSize(1);
+        assertThat(summaryRequests.get(0).modelSettings().model()).isEqualTo("small");
+        assertThat(summaryRequests.get(0).history().get(0).text()).contains("second question", "second answer")
+                .doesNotContain("first");
+    }
+
+    @Test
     void compact_summarises_what_it_leaves_out_and_does_so_once() {
         LlmPrompt first = sent(Map.of("strategy", "compact"), 0.9);
         LlmPrompt second = sent(Map.of("strategy", "compact"), 0.9);
