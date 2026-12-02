@@ -56,7 +56,15 @@ public class FileWorkflowDataRepository implements WorkflowDataRepository {
      * without creating it, such as the import into another store.
      */
     public static Path directory(Path baseDir, String partition) {
-        return baseDir.resolve(FileWorkflowInstanceRepository.checkPartition(partition)).resolve("workflows");
+        return baseDir.resolve(checkPartition(partition)).resolve("workflows");
+    }
+
+    /** A partition is one directory level: a plain, non-blank name. */
+    private static String checkPartition(String partition) {
+        if (partition == null || partition.isBlank() || !partition.matches("[A-Za-z0-9._-]+") || partition.startsWith(".")) {
+            throw new IllegalArgumentException("Not a valid partition: '" + partition + "'");
+        }
+        return partition;
     }
 
     @Override

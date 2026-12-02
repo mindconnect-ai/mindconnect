@@ -57,14 +57,6 @@ public class FileWorkflowInstanceRepository implements WorkflowInstanceRepositor
         return FileWorkflowDataRepository.directory(baseDir, partition).resolve("instances");
     }
 
-    /** A partition is one directory level: a plain, non-blank name. */
-    static String checkPartition(String partition) {
-        if (partition == null || partition.isBlank() || !partition.matches("[A-Za-z0-9._-]+") || partition.startsWith(".")) {
-            throw new IllegalArgumentException("Not a valid partition: '" + partition + "'");
-        }
-        return partition;
-    }
-
     @Override
     public String save(WorkflowInstanceSnapshot snapshot) {
         if (snapshot.getInstanceId() == null || snapshot.getInstanceId().isBlank()) {
