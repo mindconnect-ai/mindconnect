@@ -2,18 +2,9 @@ package ai.mindconnect.adminui.ui.controller;
 
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
-import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.tool.AliasTool;
-import ai.mindconnect.agent.loop.tool.AskUserTool;
-import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
-import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
@@ -24,33 +15,30 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  */
 final class BoundToolAvailability implements Function<ToolBinding, String> {
 
-    /** The tools the session's plugins give by themselves, which the tool registry does not hold. */
-    private static final Set<String> RUNTIME_TOOLS = Stream.of(
-                    AgentSetting.DERIVED_TOOLS.stream(),
-                    SubAgentPlugin.catalogued().stream().map(ToolDefinition::name),
-                    Stream.of(ToolResultPlugin.FETCH_TOOL, SkillToolResolver.TOOL, AskUserTool.NAME,
-                            AttachmentPlugin.VIEW_TOOL))
-            .flatMap(Function.identity()).collect(Collectors.toUnmodifiableSet());
-
     private final ToolRegistry registry;
     private final Set<String> offered;
     private final Set<String> known;
+    private final Set<String> pluginTools;
 
-    private BoundToolAvailability(ToolRegistry registry) {
+    private BoundToolAvailability(ToolRegistry registry, Set<String> pluginTools) {
         this.registry = registry;
+        this.pluginTools = pluginTools;
         this.offered = registry.knownToolNames();
         this.known = registry.root().knownToolNames();
     }
 
-    /** The availability of the tools as {@code registry} sees them now, the layers that switch tools off included. */
-    static BoundToolAvailability of(ToolRegistry registry) {
-        return new BoundToolAvailability(registry);
+    /**
+     * The availability of the tools as {@code registry} sees them now, the layers that switch tools off included;
+     * {@code pluginTools} are the names the session's plugins bring of their own, which the registry does not hold.
+     */
+    static BoundToolAvailability of(ToolRegistry registry, Set<String> pluginTools) {
+        return new BoundToolAvailability(registry, pluginTools);
     }
 
     @Override
     public String apply(ToolBinding binding) {
         String toolName = AliasTool.registryName(binding);
-        if (offered.contains(toolName) || RUNTIME_TOOLS.contains(toolName)) {
+        if (offered.contains(toolName) || pluginTools.contains(toolName)) {
             return "";
         }
         if (known.contains(toolName)) {

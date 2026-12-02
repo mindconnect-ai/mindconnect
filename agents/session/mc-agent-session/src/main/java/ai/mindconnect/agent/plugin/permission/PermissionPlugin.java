@@ -22,6 +22,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
@@ -81,6 +82,7 @@ public final class PermissionPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.contribute(PluginTool.class, PluginTool.whenBound(AskUserTool.NAME));
         // "Allow for this session" is kept with the session, wherever the sessions are kept.
         registry.provideDefault(ApprovalMemory.class, () -> new SessionApprovalMemory(registry.supplier(SessionStore.class)));
         approvals = registry.supplier(ApprovalMemory.class);

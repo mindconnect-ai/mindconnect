@@ -15,11 +15,13 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.domain.PluginTool;
 
 /**
  * Builds an agent's detail screen for the signed-in user. Saving the agent
@@ -36,10 +38,12 @@ class AgentDetailView {
     /** The mapper the tool components write with, made once rather than on every render. */
     private final ObjectMapper json;
     private final ToolRegistry toolRegistry;
+    private final PluginRegistry registry;
 
     AgentDetailView(PluginRegistry registry, ObjectProvider<MemoryAdminUiController> memoryUi, JsonMapperFactory json,
                     ToolRegistry toolRegistry) {
         this.toolRegistry = toolRegistry;
+        this.registry = registry;
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = registry.get(SessionManagement.class);
         this.memoryUi = memoryUi;
@@ -51,14 +55,19 @@ class AgentDetailView {
         return agentManagement.find(AgentId.of(agentId))
                 .map(agent -> ResponseEntity.ok(new AgentDetailPage(agent, user.value(), sessionManagement,
                         section, row, json).memoryTab(memoryTab(agent)).asksByDefault(this::asksByDefault)
-                        .availability(BoundToolAvailability.of(toolRegistry)).render()))
+                        .availability(BoundToolAvailability.of(toolRegistry, PluginTool.names(registry))).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     /** The agent's screen for the parts that are patched in place: its tools, its sessions. */
     AgentDetailPage of(ManagedAgent agent, UserId user) {
         return new AgentDetailPage(agent, user.value(), sessionManagement, json).asksByDefault(this::asksByDefault)
-                .availability(BoundToolAvailability.of(toolRegistry));
+                .availability(BoundToolAvailability.of(toolRegistry, PluginTool.names(registry)));
+    }
+
+    /** The tools the session's plugins offer by themselves, which an agent does not bind. */
+    Set<String> derivedTools() {
+        return PluginTool.offeredNames(registry);
     }
 
     /** What the tool says of itself: whether a call asks first where no rule allows it. */

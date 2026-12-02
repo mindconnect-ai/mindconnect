@@ -10,6 +10,6 @@ package ai.mindconnect.taskqueue;
 public class LeaseLostException extends TaskQueueException {
 
     public LeaseLostException(String message) {
-        super(message);
+        super(message, null);
     }
 }

@@ -94,7 +94,10 @@ final class AgentLoopFactory {
     private AgentLoop loop(String instructions, ModelSettings settings, int maxRounds, ToolChoice choice,
                            SkillResolver picked, AgentResolver callable) {
         SkillToolResolver skillTool = new SkillToolResolver(picked);
-        ToolResolver own = ToolResolver.combined(skillTool, new SubAgentToolResolver(callable, false));
+        // A rule that denies a tool of the loop's own takes it from the offer, as it does a tool of the builder.
+        ToolResolver own = only(ToolResolver.combined(skillTool, new SubAgentToolResolver(callable, false)),
+                name -> !denied(name));
+        boolean skillsListed = !denied(SkillToolResolver.TOOL);
         // A binding brings no tool of the loop's own that is not there, a skill tool without skills say;
         // an alias replaces the name it shows, as it does for a tool of the builder.
         ToolResolver listed = only(own, name -> own.toolDefinitions().stream().anyMatch(tool -> tool.name().equals(name)));
@@ -105,7 +108,7 @@ final class AgentLoopFactory {
                 subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));
         return new DefaultAgentLoop(new DefaultAgentRound(model,
                 new SynchronousToolExecutor(offered, runner, choice.rules(), unruled),
-                () -> withListing(instructionRenderer.apply(instructions), skillTool.listing()), offered, settings),
+                () -> withListing(instructionRenderer.apply(instructions), skillsListed ? skillTool.listing() : ""), offered, settings),
                 maxRounds);
     }
 

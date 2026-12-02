@@ -1,6 +1,5 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -27,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Create/edit form for an agent's tool binding, offering the names the
@@ -38,13 +38,19 @@ public final class ToolFormComponent implements UiComponent {
     private final ManagedAgent agent;
     private final ToolBinding tool;
     private final ToolRegistry toolRegistry;
+    private final Set<String> derived;
     private final ObjectMapper mapper;
 
-    /** Pass {@code null} for the new-tool form. */
-    public ToolFormComponent(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, ObjectMapper json) {
+    /**
+     * Pass {@code null} as {@code tool} for the new-tool form; {@code derived} are the tools the session's
+     * plugins offer by themselves.
+     */
+    public ToolFormComponent(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, Set<String> derived,
+                             ObjectMapper json) {
         this.agent = agent;
         this.tool = tool;
         this.toolRegistry = toolRegistry;
+        this.derived = derived;
         this.mapper = json;
     }
 
@@ -67,7 +73,7 @@ public final class ToolFormComponent implements UiComponent {
         java.util.SortedMap<String, java.util.SortedSet<String>> byGroup = new java.util.TreeMap<>();
         // Without the derived tools: a definition drops them on the way in, so a row for one would never save.
         toolRegistry.toolNamesByGroup().forEach((g, names) -> names.stream()
-                .filter(n -> !AgentSetting.DERIVED_TOOLS.contains(n))
+                .filter(n -> !derived.contains(n))
                 .forEach(n -> byGroup.computeIfAbsent(g, k -> new java.util.TreeSet<>()).add(n)));
         List<UiField.Option> builtinOptions = new ArrayList<>();
         LinkedHashSet<String> registered = new LinkedHashSet<>();

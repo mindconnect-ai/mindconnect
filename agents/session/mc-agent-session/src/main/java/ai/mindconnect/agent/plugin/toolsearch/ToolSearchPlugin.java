@@ -9,6 +9,7 @@ import java.util.Set;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.domain.ToolOffer;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.Plugin;
@@ -31,6 +32,7 @@ public final class ToolSearchPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.contribute(PluginTool.class, PluginTool.offered(ToolSearchTool.NAME));
         // The tools a session found are kept with the session, wherever the sessions are kept.
         registry.provideDefault(ToolActivation.class, () -> new SessionToolActivation(registry.supplier(SessionStore.class)));
         activation = registry.supplier(ToolActivation.class);

@@ -62,6 +62,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.port.in.SessionService;
 
 /** The chat's pages, dialogs and streaming turns under {@code /chat/api}. */
@@ -868,14 +869,15 @@ public class ChatUiController {
     }
 
     /**
-     * Without the tools the runtime derives: a row for them would be a switch
+     * Without the tools the session's plugins offer by themselves: a row for them would be a switch
      * that argues with the sub-agent picker or with Search.
      */
     private java.util.TreeMap<String, java.util.Set<String>> offeredToolsByGroup() {
         var byGroup = new java.util.TreeMap<String, java.util.Set<String>>();
+        java.util.Set<String> derived = PluginTool.offeredNames(registry);
         toolRegistry.toolNamesByGroup().forEach((group, names) -> {
             var visible = new java.util.TreeSet<>(names);
-            visible.removeAll(ChatAgent.DERIVED_TOOLS);
+            visible.removeAll(derived);
             if (!visible.isEmpty()) byGroup.put(group, visible);
         });
         return byGroup;

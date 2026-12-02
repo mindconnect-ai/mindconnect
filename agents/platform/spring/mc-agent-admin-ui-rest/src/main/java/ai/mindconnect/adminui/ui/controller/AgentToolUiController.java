@@ -65,7 +65,7 @@ public class AgentToolUiController {
     @GetMapping("/{id}/tools/new")
     public ResponseEntity<UiPage> newToolForm(@PathVariable("id") String idValue) {
         return agentManagement.find(AgentId.of(idValue))
-                .map(a -> ResponseEntity.ok(new ToolFormPage(a, null, toolRegistry, json).render()))
+                .map(a -> ResponseEntity.ok(new ToolFormPage(a, null, toolRegistry, detail.derivedTools(), json).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -106,7 +106,8 @@ public class AgentToolUiController {
     }
 
     private ToolBundles bundles() {
-        return ToolBundles.of(toolRegistry, name -> !AgentSetting.DERIVED_TOOLS.contains(name));
+        Set<String> derived = detail.derivedTools();
+        return ToolBundles.of(toolRegistry, name -> !derived.contains(name));
     }
 
     @GetMapping("/{id}/tools/{toolId}")
@@ -132,7 +133,7 @@ public class AgentToolUiController {
         var a    = agentOpt.get();
         var tool = AgentSetting.tools(a).stream().filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
         if (tool == null) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(new ToolFormPage(a, tool, toolRegistry, json).render());
+        return ResponseEntity.ok(new ToolFormPage(a, tool, toolRegistry, detail.derivedTools(), json).render());
     }
 
     /** A patch over the page, so its state survives opening and closing the dialog. */
@@ -235,7 +236,7 @@ public class AgentToolUiController {
             ManagedAgent read = agentManagement.find(id).orElseThrow(() -> DomainException.notFound("Agent", id.value()));
             try {
                 return agentManagement.update(id, read.version(), stored -> (
-                        AgentSetting.withTools(stored, change.apply(AgentSetting.tools(stored)))));
+                        AgentSetting.withTools(stored, change.apply(AgentSetting.tools(stored)), detail.derivedTools())));
             } catch (ConcurrentModificationException e) {
                 if (attempt >= ATTEMPTS) throw e;
             }

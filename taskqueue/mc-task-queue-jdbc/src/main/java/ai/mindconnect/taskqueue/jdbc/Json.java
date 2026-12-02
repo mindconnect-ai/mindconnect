@@ -61,7 +61,7 @@ final class Json {
         try {
             return call.get();
         } catch (JdbcException e) {
-            throw new TaskQueueException(e.getMessage());
+            throw new TaskQueueException(e.getMessage(), e);
         }
     }
 }
