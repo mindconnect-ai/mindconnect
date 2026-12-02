@@ -42,6 +42,8 @@ class SessionTitleGeneratorPluginTest {
             ModelSettings.NONE, List.of(), 5, Map.of());
 
     private final List<LlmPrompt> asked = new ArrayList<>();
+    /** Whether the model's answer comes back cut off, as a cancel or the output limit leaves it. */
+    private boolean cutOff;
     private Session stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), HELPER, Map.of(), Instant.EPOCH);
 
     @Test
@@ -84,13 +86,24 @@ class SessionTitleGeneratorPluginTest {
                 assertThat(prompt.modelSettings().model()).isEqualTo("luna"));
     }
 
+    @Test
+    void a_title_that_came_back_cut_off_is_not_stored() {
+        PluginRegistry registry = registry();
+        registry.start();
+        cutOff = true;
+
+        registry.all(BackgroundWorker.class).getFirst().run(Map.of("sessionId", "s1"));
+
+        assertThat(stored.metadata()).doesNotContainKey(SessionTitleGeneratorPlugin.TITLE);
+    }
+
     private PluginRegistry registry() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
                 asked.add(prompt);
-                return LlmAnswer.of(List.of(TurnMessage.assistant("Greeting [NAME_1]")), Usage.of(1, 1));
+                return new LlmAnswer(List.of(TurnMessage.assistant("Greeting [NAME_1]")), Usage.of(1, 1), cutOff);
             }
 
             @Override

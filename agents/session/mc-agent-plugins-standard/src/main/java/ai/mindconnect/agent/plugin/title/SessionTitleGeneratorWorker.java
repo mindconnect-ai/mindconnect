@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -81,8 +82,13 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
                         session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings(), session,
                         registry.all(ModelSettingsResolver.class))),
                 INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange)))));
-        String found = SideModelCall.ask(registry, new AgentContext(session, session.agent(), null), prompt, NAME,
-                NAME + "-" + sessionId.value()).strip();
+        LlmAnswer answer = SideModelCall.answer(registry, new AgentContext(session, session.agent(), null), prompt,
+                NAME, NAME + "-" + sessionId.value());
+        // Half a title reads as a whole one: none is better.
+        if (answer.truncated()) {
+            return;
+        }
+        String found = SideModelCall.text(answer).strip();
         String title = found.length() <= LONGEST_TITLE ? found : found.substring(0, LONGEST_TITLE).strip() + "…";
         if (title.isEmpty()) {
             return;
