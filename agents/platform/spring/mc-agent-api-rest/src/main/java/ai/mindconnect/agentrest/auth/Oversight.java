@@ -35,12 +35,16 @@ public class Oversight {
 
     /** Whether {@code caller} sees other users' data in the namespace the request works in. */
     public boolean overseesOthers(UserId caller) {
-        if (caller == null) return false;
-        Optional<NamespaceService> found = registry.find(NamespaceService.class);
         Optional<ScopeSupplier> scope = registry.find(ScopeSupplier.class);
-        if (found.isEmpty() || scope.isEmpty()) return false;
+        return scope.isPresent() && overseesOthers(caller, scope.get().namespace());
+    }
+
+    /** Whether {@code caller} sees other users' data in {@code namespace}: for work off a request, which no scope binds. */
+    public boolean overseesOthers(UserId caller, Namespace namespace) {
+        if (caller == null || namespace == null) return false;
+        Optional<NamespaceService> found = registry.find(NamespaceService.class);
+        if (found.isEmpty()) return false;
         NamespaceService namespaceService = found.get();
-        Namespace namespace = scope.get().namespace();
         if (!namespaceService.isAdmin(caller, namespace)) return false;
         boolean openDefault = namespace.equals(namespaceService.defaultNamespace()) && namespaceService.defaultIsOpen();
         return !(openDefault && authEnabled);

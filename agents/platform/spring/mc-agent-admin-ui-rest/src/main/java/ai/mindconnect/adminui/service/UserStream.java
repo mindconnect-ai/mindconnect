@@ -147,7 +147,8 @@ public class UserStream {
                 emitter.send(SseEmitter.event()
                         .id(Long.toString(event.seq()))
                         .name("patch")
-                        .data(json(TaskMonitorComponent.livePatch(event.value().in(namespace), userId))));
+                        .data(json(TaskMonitorComponent.livePatch(taskMonitor.seenBy(event.value(), viewer, namespace),
+                                userId))));
             } catch (Exception e) {
                 detach(emitter);
             }

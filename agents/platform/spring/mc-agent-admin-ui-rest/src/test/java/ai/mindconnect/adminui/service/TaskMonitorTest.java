@@ -83,7 +83,7 @@ class TaskMonitorTest {
         });
 
         monitor = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.fixed(new Namespace("test"))),
-                provider(null), provider(null));
+                provider(null), provider(null), OVERSEES_ALL, caller("root"));
     }
 
     @AfterEach
@@ -219,7 +219,8 @@ class TaskMonitorTest {
         queue.await(live, Duration.ofSeconds(5));
         queue.await(orphan, Duration.ofSeconds(5));
 
-        TaskMonitor board = new TaskMonitor(queue, runtime, provider(scope), provider(namespaces));
+        TaskMonitor board = new TaskMonitor(queue, runtime, provider(scope), provider(namespaces), OVERSEES_ALL,
+                caller("root"));
         try {
             Snapshot snapshot = board.snapshot();
 
@@ -260,6 +261,50 @@ class TaskMonitorTest {
         assertThat(monitor.counts().running() + monitor.counts().waiting()).isEqualTo(3);
         assertThat(board.active().stream().filter(v -> v.id().equals(acme)).findFirst().orElseThrow().namespace())
                 .contains(ns);
+    }
+
+    @Test
+    void aMemberSeesTheirOwnTasksAndOnlyWhoOverseesTheNamespaceSeesEveryones() throws Exception {
+        var namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+        Namespace acme = namespaces.create("acme", null, UserId.of("root")).id();
+        PluginRegistry withNamespaces = new DefaultPluginRegistry();
+        withNamespaces.provide(NamespaceService.class, () -> namespaces);
+        var oversight = new ai.mindconnect.agentrest.auth.Oversight(withNamespaces, true);
+        var asking = new java.util.concurrent.atomic.AtomicReference<>(UserId.of("bob"));
+        var callers = new ai.mindconnect.agentrest.auth.CurrentUsers(provider(() -> Optional.of(asking.get())), true, "nobody");
+        TaskMonitor board = new TaskMonitor(queue, runtimeWithAlicesSession(ALICE_SESSION, ScopeSupplier.fixed(acme)),
+                provider(null), provider(null), oversight, callers);
+        try {
+            String alices = queue.submit(TaskSubmission.of(TURN, Map.of("sessionId", ALICE_SESSION.value(),
+                    "agent", SCOUT, "namespace", acme.value(), "user", "alice")));
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+            Snapshot all = board.snapshot();
+
+            assertThat(board.seenBy(all, UserId.of("bob"), acme).active()).isEmpty();
+            assertThat(board.counts(acme).busy()).as("bob's badge").isFalse();
+            assertThat(board.seenBy(all, UserId.of("alice"), acme).active()).extracting(TaskView::id).containsExactly(alices);
+            assertThat(board.seenBy(all, UserId.of("root"), acme).active()).extracting(TaskView::id).containsExactly(alices);
+            asking.set(UserId.of("alice"));
+            assertThat(board.counts(acme).running()).as("alice's badge").isEqualTo(1);
+            asking.set(UserId.of("root"));
+            assertThat(board.counts(acme).running()).as("the badge of who oversees the namespace").isEqualTo(1);
+        } finally {
+            board.shutdown();
+        }
+    }
+
+    /** Sees every task, as an admin of a namespace with sign-in on does. */
+    static final ai.mindconnect.agentrest.auth.Oversight OVERSEES_ALL =
+            new ai.mindconnect.agentrest.auth.Oversight(new DefaultPluginRegistry(), false) {
+                @Override
+                public boolean overseesOthers(UserId caller, Namespace namespace) {
+                    return true;
+                }
+            };
+
+    /** The caller of every request: {@code user}. */
+    static ai.mindconnect.agentrest.auth.CurrentUsers caller(String user) {
+        return new ai.mindconnect.agentrest.auth.CurrentUsers(provider(null), false, user);
     }
 
     /** An ObjectProvider that hands out {@code value}, null for none. */
