@@ -2,13 +2,14 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.tool.AliasTool;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.function.UnaryOperator;
 
 /**
  * Turns persisted {@code TOOL_CALL} / {@code TOOL_RESULT} messages back into
@@ -25,16 +26,16 @@ public final class ToolCallHistory {
     /** Whose messages these are: a long result is downloaded from that session. */
     private final ai.mindconnect.agent.SessionId sessionId;
     private final ObjectMapper json;
-    /** The tool a name the session's agent calls stands for: a sub-agent tool may come under an alias. */
-    private final UnaryOperator<String> toolOf;
+    /** Whose calls these are, null when unknown: its bindings may show a sub-agent tool under an alias. */
+    private final ManagedAgent agent;
 
     public ToolCallHistory(ai.mindconnect.agent.SessionId sessionId,
                            MessageListComponent.SubAgentTreeProvider subAgentTree, ObjectMapper json,
-                           UnaryOperator<String> toolOf) {
+                           ManagedAgent agent) {
         this.sessionId = sessionId;
         this.subAgentTree = subAgentTree;
         this.json = json;
-        this.toolOf = toolOf;
+        this.agent = agent;
     }
 
     /**
@@ -152,7 +153,7 @@ public final class ToolCallHistory {
     }
 
     private boolean isSubAgent(String toolName) {
-        String tool = toolOf.apply(toolName);
+        String tool = agent == null ? toolName : AliasTool.registryName(agent.definition(), toolName);
         return "run_agent".equals(tool) || "run_agents".equals(tool);
     }
 }
