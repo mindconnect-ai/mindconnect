@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.tool;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -28,6 +29,15 @@ public final class AliasTool implements Tool {
     /** The registry name to resolve for this binding: alias target, else the binding's own name. */
     public static String registryName(ToolBinding binding) {
         return binding.tool().orElse(binding.name());
+    }
+
+    /**
+     * The tool {@code agent} calls by {@code name}: the target of its binding of that name, else the name
+     * itself. Who recognises a tool by its own name, the skill tool or a sub-agent tool say, asks here,
+     * so that a call under an alias counts as one of that tool.
+     */
+    public static String registryName(AgentDefinition agent, String name) {
+        return agent.binding(name).map(AliasTool::registryName).orElse(name);
     }
 
     /** Wraps {@code delegate} under the binding's name when aliased; identity otherwise. */

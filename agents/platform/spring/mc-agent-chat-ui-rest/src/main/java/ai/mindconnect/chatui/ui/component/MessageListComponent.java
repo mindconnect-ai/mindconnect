@@ -2,6 +2,8 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.loop.tool.AliasTool;
+import java.util.function.UnaryOperator;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -373,6 +375,7 @@ public final class MessageListComponent implements UiComponent {
     }
 
     private ToolCallHistory toolCallHistory() {
-        return new ToolCallHistory(sessionId, subAgentTree, json);
+        return new ToolCallHistory(sessionId, subAgentTree, json, agent == null ? UnaryOperator.identity()
+                : name -> AliasTool.registryName(agent.definition(), name));
     }
 }

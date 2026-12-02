@@ -124,11 +124,11 @@ public final class MemoryPlugin implements Plugin {
     private record Fit(Optional<ConversationSummary> summary, List<TurnMessage> sent, List<TurnMessage> toSummarise) { }
 
     /**
-     * The conversation of one session as memory fits it: how its agent wants
-     * it kept, the model it goes to, and what was said.
+     * The conversation of one session as memory fits it: its agent and how
+     * that wants it kept, the model it goes to, and what was said.
      */
-    private record Conversation(SessionId sessionId, MemoryConfig config, ModelSettings settings,
-                                List<TurnMessage> said) { }
+    private record Conversation(SessionId sessionId, AgentDefinition agent, MemoryConfig config,
+                                ModelSettings settings, List<TurnMessage> said) { }
 
     private LlmPrompt fitted(ModelCall call, TokenCounter counter, ModelGateway model,
                                 ConversationSummarizer summarizer, BiConsumer<TurnMessage, String> remember) {
@@ -141,7 +141,8 @@ public final class MemoryPlugin implements Plugin {
         if (config.strategy() == MemoryConfig.Strategy.FULL) {
             return prompt;
         }
-        Fit fit = fit(new Conversation(call.context().session().id(), config, prompt.modelSettings(), prompt.history()),
+        Fit fit = fit(new Conversation(call.context().session().id(), call.context().agent(), config,
+                        prompt.modelSettings(), prompt.history()),
                 counter, model, remember);
         Optional<ConversationSummary> summary = fit.summary();
         if (!fit.toSummarise().isEmpty()) {
@@ -179,7 +180,7 @@ public final class MemoryPlugin implements Plugin {
         boolean compact = config.strategy() == MemoryConfig.Strategy.COMPACT;
         Optional<ConversationSummary> summary = compact ? summaries.get().find(conversation.sessionId()) : Optional.empty();
 
-        ToolResultTrimmer trimmer = new ToolResultTrimmer(counter, remember);
+        ToolResultTrimmer trimmer = new ToolResultTrimmer(counter, conversation.agent(), remember);
         List<TurnMessage> open = after(summary, said);
         List<TurnMessage> messages = switch (config.toolResultPruning()) {
             case WHEN_FULL -> trimmer.whenFull(open, budget, config.keepRecentToolResults());
@@ -234,7 +235,7 @@ public final class MemoryPlugin implements Plugin {
             return asSent;
         }).toList();
         ModelSettings settings = effectiveSettings(registry, session, agent);
-        Fit fit = fit(new Conversation(sessionId, MemoryConfig.of(agent).in(session), settings, said), counter, model,
+        Fit fit = fit(new Conversation(sessionId, agent, MemoryConfig.of(agent).in(session), settings, said), counter, model,
                 (message, note) -> { });
         // What would be summarised first is not sent as said either.
         Map<String, TurnMessage> sent = new HashMap<>();
