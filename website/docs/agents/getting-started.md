@@ -40,7 +40,22 @@ names the artifact to add.
 
 `loop.ask` returns the answer; a turn that ends without one (it waits for a
 person, reaches the round cap, is cancelled) is thrown as a
-`TurnNotCompletedException` that carries the outcome. Streaming, approvals,
+`TurnNotCompletedException` that carries the outcome.
+
+For an answer the program goes on with rather than prints, name a type: the
+answer comes back as a value of it, a record or a simple class of strings,
+numbers, booleans, enums and lists.
+
+```java
+record CityTime(String city, String time, boolean daylight) { }
+
+CityTime tokyo = loop.ask(conversation, "What time is it in Tokyo?", CityTime.class);
+```
+
+The model still uses its tools first, then gives the answer through a tool
+whose parameters are the type's schema ([The answer as a value](./levels.md#the-answer-as-a-value)).
+
+Streaming, approvals,
 skills and sub-agents are the next steps — see `agents/demo/mc-agent-loop-demo`
 and, for sessions, [embedding the runtime](./embedding.md). Which builder fits
 which program — a loop, sessions, one installation, Spring Boot — is on

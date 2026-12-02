@@ -15,6 +15,8 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.session.domain.Session;
@@ -26,7 +28,6 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.domain.TurnStatus;
 
 /**
  * Sessions and their turns as one piece a program holds: open a session, say something in it
@@ -274,19 +275,34 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
      * @throws TurnRefusedException if a guard refuses the message
      */
     default String ask(SessionId sessionId, List<ContentPart> content) {
-        Turn turn = start(sessionId, content, event -> { });
-        if (turn.failure().isPresent()) {
-            throw new TurnFailedException(turn.failure().get(), null);
-        }
-        if (turn.status() != TurnStatus.COMPLETED) {
-            throw new TurnNotCompletedException(StandstillOutcome.of(turn, turnService()));
-        }
-        return turn.text();
+        return AnsweredTurn.of(turnService(), start(sessionId, content, event -> { })).text();
     }
 
     /** As {@link #ask(SessionId, List)}, for a message that is text only. */
     default String ask(SessionId sessionId, String message) {
         return ask(sessionId, List.of(new ContentPart.Text(message)));
+    }
+
+    /**
+     * As {@link #ask(SessionId, String)}, with the answer as a value of {@code answerType} — a record or a
+     * simple class of strings, numbers, booleans, enums and lists ({@code TypeSchema}). The turn is offered
+     * the {@link TurnHistory#ANSWER_TOOL}, whose parameters are the type's schema, and gives its answer by
+     * calling it; tools and sub-agents work before that as in any turn. Arguments that do not fit the schema
+     * are handed back to the model as the call's error, and a turn that answers in plain text is reminded
+     * once. The answer is stored as the turn's final message, as JSON text, so the session goes on as after
+     * any other turn.
+     *
+     * @throws TurnNotCompletedException as {@link #ask(SessionId, List)} does, also for a turn that waits for an
+     *                                   approval: what {@link #resume} then returns carries the answer as text
+     * @throws TurnFailedException       as {@link #ask(SessionId, List)} does, and of kind
+     *                                   {@link TurnFailure.Kind#ANSWER_NOT_GIVEN} when the turn ended without an
+     *                                   answer that fits, the reminder notwithstanding
+     * @throws TurnRefusedException      if a guard refuses the message
+     * @throws IllegalArgumentException  for a type no schema describes
+     */
+    default <T> T ask(SessionId sessionId, String message, Class<T> answerType) {
+        TurnId turnId = turnService().submit(AnsweredTurn.request(sessionId, message, answerType));
+        return AnsweredTurn.of(turnService(), attach(turnId, event -> { })).value(answerType);
     }
 
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */

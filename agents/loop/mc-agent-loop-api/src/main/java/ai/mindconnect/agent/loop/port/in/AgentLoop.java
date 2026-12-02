@@ -3,10 +3,14 @@ package ai.mindconnect.agent.loop.port.in;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
+import ai.mindconnect.schema.TypeSchema;
 
 /**
  * The agent loop: runs one turn — one unit of conversation, from the user's
@@ -75,6 +79,32 @@ public interface AgentLoop extends AutoCloseable {
             throw new TurnNotCompletedException(outcome);
         }
         return outcome.text();
+    }
+
+    /**
+     * As {@link #ask(TurnJournal, String)}, with the answer as a value of {@code answerType} — a record or a
+     * simple class of strings, numbers, booleans, enums and lists ({@link TypeSchema}). The turn is offered
+     * the {@link TurnHistory#ANSWER_TOOL}, whose parameters are the type's schema, and gives its answer by
+     * calling it; tools and sub-agents work before that as in any turn. Arguments that do not fit the schema
+     * are handed back to the model as the call's error, and a turn that answers in plain text is reminded
+     * once. The answer is stored as the turn's final message, as JSON text.
+     *
+     * @throws TurnNotCompletedException as {@link #ask(TurnJournal, String)} does
+     * @throws TurnFailedException       of kind {@link TurnFailure.Kind#ANSWER_NOT_GIVEN} when the turn ended
+     *                                   without an answer that fits, the reminder notwithstanding
+     * @throws IllegalArgumentException  for a type no schema describes
+     */
+    default <T> T ask(TurnJournal conversation, String question, Class<T> answerType) {
+        TurnContext turn = TurnContext.of(conversation);
+        TurnMessage asked = TurnMessage.user(question)
+                .with(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap());
+        TurnOutcome outcome = start(turn, asked);
+        if (outcome.status() != TurnOutcome.Status.COMPLETED) {
+            throw new TurnNotCompletedException(outcome);
+        }
+        List<TurnMessage> written = conversation.load().stream()
+                .filter(message -> turn.turnId().equals(message.turnId())).toList();
+        return TurnHistory.answer(written, turn.turnId(), answerType);
     }
 
     /**

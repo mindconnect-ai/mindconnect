@@ -5,7 +5,11 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+
+import ai.mindconnect.schema.TypeSchema;
 
 /**
  * What the message history says about the current turn and its tool calls.
@@ -26,7 +30,60 @@ import java.util.Set;
  */
 public final class TurnHistory {
 
+    /**
+     * Metadata key on the user message that opens a turn: the JSON schema, as maps, the turn's answer
+     * has to fit. A turn that carries one is offered the {@link #ANSWER_TOOL} and gives its answer by
+     * calling it.
+     */
+    public static final String ANSWER_SCHEMA = "answerSchema";
+
+    /**
+     * The tool a turn asked for a structured answer gives that answer with: its parameters are the
+     * answer's schema, and the first call whose arguments fit it ends the turn.
+     */
+    public static final String ANSWER_TOOL = "structured_output";
+
     private TurnHistory() {}
+
+    /** The schema the current turn's answer has to fit, from the user message that opened it; empty for none. */
+    @SuppressWarnings("unchecked")
+    public static Optional<Map<String, Object>> answerSchema(List<TurnMessage> turn) {
+        return turn.stream().filter(message -> message.type() == TurnMessage.Type.USER).findFirst()
+                .map(opener -> opener.metadata().get(ANSWER_SCHEMA))
+                .filter(Map.class::isInstance)
+                .map(schema -> (Map<String, Object>) schema);
+    }
+
+    /**
+     * The answer the turn gave as a value of {@code type}: the arguments of its call of the
+     * {@link #ANSWER_TOOL} that succeeded.
+     *
+     * @param turn   the messages the turn wrote
+     * @param turnId named in the failure
+     * @throws TurnFailedException of kind {@link TurnFailure.Kind#ANSWER_NOT_GIVEN} when the turn gave
+     *                             no such answer
+     */
+    public static <T> T answer(List<TurnMessage> turn, String turnId, Class<T> type) {
+        Set<String> accepted = turn.stream()
+                .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT && !message.failed()
+                        && message.toolName().filter(ANSWER_TOOL::equals).isPresent())
+                .flatMap(message -> message.callId().stream())
+                .collect(Collectors.toSet());
+        return turn.stream()
+                .filter(message -> message.type() == TurnMessage.Type.TOOL_CALL)
+                .flatMap(message -> message.toolCalls().stream())
+                .filter(call -> accepted.contains(call.callId()))
+                .reduce((first, second) -> second)
+                .map(call -> TypeSchema.of(type).valueOf(call.arguments()))
+                .orElseThrow(() -> new TurnFailedException(new TurnFailure(TurnFailure.Kind.ANSWER_NOT_GIVEN,
+                        "Turn " + turnId + " ended without giving its answer as a " + type.getSimpleName()
+                                + "; it answered: " + lastAnswer(turn)), null));
+    }
+
+    private static String lastAnswer(List<TurnMessage> turn) {
+        return turn.stream().filter(message -> message.type() == TurnMessage.Type.ASSISTANT)
+                .reduce((first, second) -> second).map(TurnMessage::text).orElse("nothing");
+    }
 
     /**
      * The current turn's messages, from the user message that opened it on
