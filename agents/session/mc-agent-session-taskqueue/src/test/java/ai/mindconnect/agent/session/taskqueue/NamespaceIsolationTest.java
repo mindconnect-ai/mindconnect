@@ -126,7 +126,7 @@ class NamespaceIsolationTest {
         List<SessionEvent> heardInA = new CopyOnWriteArrayList<>();
         in("a", () -> registry.get(SessionService.class).subscribeIncludingChildSessions(SAME_ID, heardInA::add));
         script.add(TurnMessage.toolCalls(List.of(
-                new ToolCall("c1", "run_agent", Map.of("name", "researcher", "message", "Find it.")))));
+                ToolCall.of("c1", "run_agent", Map.of("name", "researcher", "message", "Find it.")))));
         script.add(TurnMessage.assistant("Found."));
         script.add(TurnMessage.assistant("Answer for A."));
         script.add(TurnMessage.assistant("Answer for B."));
@@ -149,7 +149,7 @@ class NamespaceIsolationTest {
     @Test
     void a_turn_its_tool_call_and_its_sub_agent_act_in_the_whole_scope_it_was_submitted_in() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(
-                new ToolCall("c1", "run_agent", Map.of("name", "researcher", "message", "Find it.")))));
+                ToolCall.of("c1", "run_agent", Map.of("name", "researcher", "message", "Find it.")))));
         script.add(TurnMessage.assistant("Found."));
         script.add(TurnMessage.assistant("Answer."));
         Scope submitted = Scope.of(new Namespace("a"), UserId.of("ada")).withAttribute("organisation", "acme");

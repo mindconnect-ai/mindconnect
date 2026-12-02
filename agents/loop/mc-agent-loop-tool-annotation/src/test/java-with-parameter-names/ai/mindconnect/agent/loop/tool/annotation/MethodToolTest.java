@@ -148,7 +148,7 @@ class MethodToolTest {
     private final Clock clock = new Clock("Bonn");
 
     private static ToolOutput call(Tool tool, Map<String, Object> arguments) {
-        return tool.execute(new ToolCall("c1", tool.definition().name(), arguments));
+        return tool.execute(ToolCall.of("c1", tool.definition().name(), arguments));
     }
 
     @SuppressWarnings("unchecked")

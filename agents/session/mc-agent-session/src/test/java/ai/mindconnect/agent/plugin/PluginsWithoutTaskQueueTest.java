@@ -111,7 +111,7 @@ class PluginsWithoutTaskQueueTest {
         AgentDefinition picky = new AgentDefinition("picky", "Picks.", "You pick.", ModelSettings.NONE, List.of(), 5,
                 Map.of()).withSkills(List.of("other"));
         AgentContext context = new AgentContext(SESSION, picky, CONTEXT.turnId());
-        ToolCall load = new ToolCall("c1", "skill", Map.of("name", "citations"));
+        ToolCall load = ToolCall.of("c1", "skill", Map.of("name", "citations"));
 
         assertThat(instructions(context)).isEqualTo("You pick.");
         assertThat(run(new ToolInvocation(context, load, Optional.empty())))
@@ -172,7 +172,7 @@ class PluginsWithoutTaskQueueTest {
         AgentDefinition careful = new AgentDefinition("careful", "Asks first.", "You ask first.", ModelSettings.NONE,
                 List.of(new ToolBinding("web_search", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 5, Map.of());
-        ToolCall call = new ToolCall("c1", "web_search", Map.of());
+        ToolCall call = ToolCall.of("c1", "web_search", Map.of());
 
         ToolOutput asked = run(new ToolInvocation(
                 new AgentContext(SESSION, careful, CONTEXT.turnId()), call, Optional.empty()));
@@ -184,7 +184,7 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void a_tool_that_asks_interrupts_and_runs_once_approved() {
-        ToolCall call = new ToolCall("c1", "bash", Map.of());
+        ToolCall call = ToolCall.of("c1", "bash", Map.of());
 
         ToolOutput first = run(new ToolInvocation(CONTEXT, call, Optional.empty()));
         ToolOutput second = run(new ToolInvocation(CONTEXT, call, Optional.of(InterruptionAnswer.approve("i1"))));
@@ -201,7 +201,7 @@ class PluginsWithoutTaskQueueTest {
         assertThat(tools.forSession(LEAD, SESSION).resolve("run_agent")).isPresent();
         assertThat(tools.forSession(LEAD, SESSION).resolve("run_agents")).isPresent();
         assertThat(tools.forSession(LEAD, SESSION).resolve("list_agents").orElseThrow()
-                .execute(new ToolCall("c1", "list_agents", Map.of())))
+                .execute(ToolCall.of("c1", "list_agents", Map.of())))
                 .isEqualTo(ToolOutput.ok("- researcher: Looks things up."));
         // An agent that names none has nobody to hand a task to.
         assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isEmpty();
@@ -212,7 +212,7 @@ class PluginsWithoutTaskQueueTest {
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         ToolOutput refused = tools.forSession(LEAD, SESSION).resolve("run_agent").orElseThrow().execute(
-                new ToolCall("c1", "run_agent", Map.of("name", "lead", "message", "Lead yourself.")));
+                ToolCall.of("c1", "run_agent", Map.of("name", "lead", "message", "Lead yourself.")));
 
         assertThat(refused).isEqualTo(ToolOutput.failed(
                 "Error: there is no agent named lead you can call. Available to you: researcher"));
@@ -228,10 +228,10 @@ class PluginsWithoutTaskQueueTest {
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(lead, SESSION).resolve("list_agents").orElseThrow()
-                .execute(new ToolCall("c1", "list_agents", Map.of())))
+                .execute(ToolCall.of("c1", "list_agents", Map.of())))
                 .isEqualTo(ToolOutput.ok("- researcher: Looks things up."));
         assertThat(tools.forSession(lead, SESSION).resolve("run_agent").orElseThrow().execute(
-                new ToolCall("c2", "run_agent", Map.of("name", "titles", "message", "Name this."))))
+                ToolCall.of("c2", "run_agent", Map.of("name", "titles", "message", "Name this."))))
                 .asString().contains("there is no agent named titles you can call");
     }
 
@@ -247,7 +247,7 @@ class PluginsWithoutTaskQueueTest {
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(LEAD, SESSION).resolve("list_agents").orElseThrow()
-                .execute(new ToolCall("c1", "list_agents", Map.of())))
+                .execute(ToolCall.of("c1", "list_agents", Map.of())))
                 .isEqualTo(ToolOutput.ok("- checker (this project): Checks this project.\n"
                         + "- researcher (this project): Knows this project."));
         assertThat(offered().stream().filter(tool -> tool.name().equals("run_agent")).findFirst().orElseThrow()
@@ -300,11 +300,11 @@ class PluginsWithoutTaskQueueTest {
 
         assertThat(own.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "researcher-1")
                 .containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
-        assertThat(sendToAgent.execute(new ToolCall("c3", "send_to_agent",
+        assertThat(sendToAgent.execute(ToolCall.of("c3", "send_to_agent",
                 Map.of("session", "Researcher-1", "message", "Shorter, please."))))
                 .isEqualTo(ToolOutput.delegate(new AgentTask("researcher", "Shorter, please.", "Researcher-1", true, false)));
         // Another session's sub-agent session is not reached by its name; the error lists the caller's own.
-        assertThat(sendToAgent.execute(new ToolCall("c4", "send_to_agent",
+        assertThat(sendToAgent.execute(ToolCall.of("c4", "send_to_agent",
                 Map.of("session", "foreign", "message", "Hello."))))
                 .isEqualTo(ToolOutput.failed("Error: you have no sub-agent session named foreign. Yours: researcher-1"));
         assertThat(tools.forSession(RESEARCHER, SESSION).resolve("send_to_agent")).isEmpty();

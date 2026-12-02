@@ -373,6 +373,6 @@ public final class MessageListComponent implements UiComponent {
     }
 
     private ToolCallHistory toolCallHistory() {
-        return new ToolCallHistory(sessionId, subAgentTree, json, agent);
+        return new ToolCallHistory(sessionId, subAgentTree, json);
     }
 }

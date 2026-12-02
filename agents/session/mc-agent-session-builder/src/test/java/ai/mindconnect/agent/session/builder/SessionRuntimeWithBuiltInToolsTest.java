@@ -129,7 +129,7 @@ class SessionRuntimeWithBuiltInToolsTest {
 
             assertThat(readNotes.definition().parametersSchema().get("properties")).asInstanceOf(InstanceOfAssertFactories.MAP)
                     .doesNotContainKey("path");
-            assertThat(((ToolOutput.Completed) readNotes.execute(new ToolCall("c1", "read_notes", Map.of()))).text())
+            assertThat(((ToolOutput.Completed) readNotes.execute(ToolCall.of("c1", "read_notes", Map.of()))).text())
                     .contains("from the notes");
         }
     }
@@ -141,7 +141,7 @@ class SessionRuntimeWithBuiltInToolsTest {
     private static String read(PluginRegistry registry, Session session, String path) {
         ToolOutput output = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                 .forSession(READER, session).resolve("file_read").orElseThrow()
-                .execute(new ToolCall("c1", "file_read", Map.of("path", path)));
+                .execute(ToolCall.of("c1", "file_read", Map.of("path", path)));
         return ((ToolOutput.Completed) output).text();
     }
 }

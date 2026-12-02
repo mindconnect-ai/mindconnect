@@ -143,6 +143,6 @@ class BoundToolResolverTest {
 
     /** The text {@code tool} answers {@code arguments} with. */
     private static String answer(Tool tool, Map<String, Object> arguments) {
-        return ((ToolOutput.Completed) tool.execute(new ToolCall("call", tool.definition().name(), arguments))).text();
+        return ((ToolOutput.Completed) tool.execute(ToolCall.of("call", tool.definition().name(), arguments))).text();
     }
 }

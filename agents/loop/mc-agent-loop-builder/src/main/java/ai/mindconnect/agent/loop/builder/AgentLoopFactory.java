@@ -103,7 +103,8 @@ final class AgentLoopFactory {
         return new DefaultAgentLoop(new DefaultAgentRound(model,
                 new SynchronousToolExecutor(offered, runner, name -> decision(choice, name,
                         () -> offered.resolve(name).map(Tool::needsApproval).orElse(false))),
-                () -> withListing(instructionRenderer.apply(instructions), skillsListed ? skillTool.listing() : ""), offered, settings),
+                () -> withListing(instructionRenderer.apply(instructions), skillsListed ? skillTool.listing() : ""), offered, settings,
+                name -> binding(choice, name).toolName()),
                 maxRounds);
     }
 
@@ -157,9 +158,13 @@ final class AgentLoopFactory {
 
     /** What a call under {@code name} does, the binding of the choice of that name ruled on with the program's rules. */
     private ToolPermission.Decision decision(ToolChoice choice, String name, BooleanSupplier toolChangesThings) {
-        ToolBinding binding = choice.bindings().stream().filter(each -> each.name().equals(name)).findFirst()
+        return ToolPermission.decide(permissionRules, unruled, binding(choice, name), toolChangesThings);
+    }
+
+    /** The binding of the choice that offers {@code name}; the plain name where none does. */
+    private static ToolBinding binding(ToolChoice choice, String name) {
+        return choice.bindings().stream().filter(each -> each.name().equals(name)).findFirst()
                 .orElse(ToolBinding.of(name));
-        return ToolPermission.decide(permissionRules, unruled, binding, toolChangesThings);
     }
 
     /** Whether {@code name} is kept from the offer; whether the tool changes things makes no difference to that. */

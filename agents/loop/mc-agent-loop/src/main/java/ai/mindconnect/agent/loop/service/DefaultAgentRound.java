@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -49,6 +50,7 @@ public final class DefaultAgentRound implements AgentRound {
     private final Supplier<String> instructions;
     private final ToolResolver toolResolver;
     private final ModelSettings modelSettings;
+    private final UnaryOperator<String> toolNameOf;
 
     /**
      * @param instructions asked for every model call, so they may be rendered
@@ -57,14 +59,18 @@ public final class DefaultAgentRound implements AgentRound {
      *                     executor's
      * @param modelSettings the agent's model settings, handed to the model with
      *                      every call
+     * @param toolNameOf   the tool each name on offer stands for: every call the model asks for carries
+     *                     it from then on, in the history and on its way to the tool
      */
     public DefaultAgentRound(ModelGateway llm, AgentRoundToolExecutor agentRoundToolExecutor,
-                             Supplier<String> instructions, ToolResolver toolResolver, ModelSettings modelSettings) {
+                             Supplier<String> instructions, ToolResolver toolResolver, ModelSettings modelSettings,
+                             UnaryOperator<String> toolNameOf) {
         this.llm = llm;
         this.agentRoundToolExecutor = agentRoundToolExecutor;
         this.instructions = instructions;
         this.toolResolver = toolResolver;
         this.modelSettings = modelSettings;
+        this.toolNameOf = toolNameOf;
     }
 
     @Override
@@ -102,10 +108,17 @@ public final class DefaultAgentRound implements AgentRound {
         turnEventListener.onEvent(new TurnStreamEvent.AskingLlm());
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
         Optional<AnswerTool> answerTool = AnswerTool.of(turn);
-        LlmAnswer answer = llm.ask(turnId, sessionId, prompt(history, answerTool), turnEventListener);
+        LlmAnswer answer = withTools(llm.ask(turnId, sessionId, prompt(history, answerTool), turnEventListener));
         RoundOutcome.Outcome outcome = outcomeOf(answer);
         return answerTool.map(tool -> tool.roundOutcome(answer, outcome, turn))
                 .orElseGet(() -> new RoundOutcome(answer.messages(), outcome, answer.usage(), List.of()));
+    }
+
+    /** The answer with each call it asks for taken against the offer: standing for the tool its name was offered for. */
+    private LlmAnswer withTools(LlmAnswer answer) {
+        return answer.withMessages(answer.messages().stream().map(message -> message.toolCalls().isEmpty() ? message
+                : message.withToolCalls(message.toolCalls().stream()
+                        .map(call -> call.withTool(toolNameOf.apply(call.toolName()))).toList())).toList());
     }
 
     private LlmPrompt prompt(List<TurnMessage> history, Optional<AnswerTool> answerTool) {

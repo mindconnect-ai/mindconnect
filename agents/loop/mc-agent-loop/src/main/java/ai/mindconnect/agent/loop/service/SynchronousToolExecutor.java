@@ -48,9 +48,9 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     /** The calls a person refused, with the refusal: the same call again in the same turn is not asked about. */
     private final Map<Refused, ToolResult> refused = new ConcurrentHashMap<>();
 
-    private record Refused(String turnId, String toolName, Map<String, Object> arguments) {
+    private record Refused(String turnId, String tool, Map<String, Object> arguments) {
         static Refused of(String turnId, ToolCall call) {
-            return new Refused(turnId, call.toolName(), call.canonicalArguments());
+            return new Refused(turnId, call.tool(), call.canonicalArguments());
         }
     }
 
@@ -76,7 +76,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         }
         // "Allow always" counts for a tool that confirms, never for one that asks every time.
         if (decision == ToolPermission.Decision.ASK
-                || decision == ToolPermission.Decision.CONFIRM && !alwaysApproved.contains(call.toolName())) {
+                || decision == ToolPermission.Decision.CONFIRM && !alwaysApproved.contains(call.tool())) {
             waiting.put(call.callId(), new Interruption(turnId, sessionId, Interruption.TOOL_APPROVAL, call,
                     Map.of("tool", call.toolName(), "arguments", call.arguments())));
             return;
@@ -119,7 +119,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
             results.put(interruption.id(), ToolResult.ok(said == null ? "" : said));
         } else if (answer.approved()) {
             if (answer.remember()) {
-                alwaysApproved.add(interruption.call().toolName());
+                alwaysApproved.add(interruption.call().tool());
             }
             run(interruption.turnId(), interruption.sessionId(), interruption.call());
         } else {

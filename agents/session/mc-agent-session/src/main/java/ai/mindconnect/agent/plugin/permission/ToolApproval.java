@@ -28,20 +28,21 @@ final class ToolApproval {
      */
     BeforeOutcome<ToolInvocation, ToolOutput> ask(ToolInvocation invocation, boolean rememberedCounts) {
         Session session = invocation.context().session();
-        String toolName = invocation.call().toolName();
-        if (rememberedCounts && approvals.get().approved(session.id(), toolName)) {
+        // Remembered by the tool, as rules name it: an approval holds under every name the tool is offered by.
+        String tool = invocation.call().tool();
+        if (rememberedCounts && approvals.get().approved(session.id(), tool)) {
             return BeforeOutcome.proceed(invocation);
         }
         if (invocation.answer().isEmpty()) {
             return BeforeOutcome.stop(ToolOutput.interrupt(Interruption.TOOL_APPROVAL,
-                    Map.of("tool", toolName, "arguments", invocation.call().arguments())));
+                    Map.of("tool", invocation.call().toolName(), "arguments", invocation.call().arguments())));
         }
         InterruptionAnswer answer = invocation.answer().get();
         if (!answer.approved()) {
             return BeforeOutcome.stop(ToolOutput.failed(answer.refusal()));
         }
         if (rememberedCounts && answer.remember()) {
-            approvals.get().remember(session.id(), toolName);
+            approvals.get().remember(session.id(), tool);
         }
         return BeforeOutcome.proceed(invocation);
     }

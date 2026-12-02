@@ -94,7 +94,7 @@ public final class SkillPlugin implements Plugin {
      */
     private static Optional<String> loadedSkill(ToolInvocation invocation) {
         ToolCall call = invocation.call();
-        if (!SkillToolResolver.TOOL.equals(invocation.context().agent().toolNameOf(call.toolName()))) {
+        if (!SkillToolResolver.TOOL.equals(call.tool())) {
             return Optional.empty();
         }
         Optional<ToolBinding> binding = invocation.context().agent().binding(call.toolName());

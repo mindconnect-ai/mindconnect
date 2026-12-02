@@ -171,8 +171,8 @@ class ApprovalCommandTest {
     void an_unknown_id_among_several_answers_delivers_none_of_them_and_ends_with_exit_4() {
         String session = mc().open();
         model.answer(TurnMessage.toolCalls(List.of(
-                new ToolCall("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
-                new ToolCall("c2", "file_write", Map.of("path", "two.txt", "content", "two")))));
+                ToolCall.of("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
+                ToolCall.of("c2", "file_write", Map.of("path", "two.txt", "content", "two")))));
         mc().run("ask", session, "Take two notes.");
         int asked = model.prompts.size();
 
@@ -243,8 +243,8 @@ class ApprovalCommandTest {
     void several_answers_to_one_turn_are_given_in_one_resume() {
         String session = mc().open();
         model.answer(TurnMessage.toolCalls(List.of(
-                new ToolCall("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
-                new ToolCall("c2", "file_write", Map.of("path", "two.txt", "content", "two")))));
+                ToolCall.of("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
+                ToolCall.of("c2", "file_write", Map.of("path", "two.txt", "content", "two")))));
         Outcome asked = mc().run("--json", "ask", session, "Take two notes.");
         assertThat(asked.json().get("interruptions")).extracting(each -> each.get("id").asText())
                 .containsExactlyInAnyOrder("c1", "c2");

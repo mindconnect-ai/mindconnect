@@ -100,7 +100,7 @@ public final class ResponseAssembler {
         }
     }
 
-    /** @param agent the agent of the response's session: its bindings say under which names it delegates */
+    /** @param agent the agent of the response's session, whose name the response carries */
     public ResponseAssembler(String responseId, String conversationId,
                              String sessionId, AgentDefinition agent) {
         this.responseId = responseId;
@@ -155,7 +155,7 @@ public final class ResponseAssembler {
     private void onMessage(TurnMessage message) {
         switch (message.type()) {
             case TOOL_CALL -> message.toolCalls().forEach(call -> {
-                if (DELEGATION_TOOLS.contains(agent.toolNameOf(call.toolName()))) {
+                if (DELEGATION_TOOLS.contains(call.tool())) {
                     delegatingCalls.add(call.callId());
                 } else {
                     onToolCall(call.callId(), call.toolName(), call.arguments());

@@ -42,6 +42,8 @@ final class ToolCallWorker implements TaskWorker {
     static final String SESSION_ID = "sessionId";
     static final String CALL_ID = "callId";
     static final String TOOL_NAME = "toolName";
+    /** In the payload: the tool the called name stands for; a task queued before has none and stands for its name. */
+    static final String TOOL = "tool";
     static final String ARGUMENTS = "arguments";
     static final String ANSWER = "answer";
     static final String FAILED = "failed";
@@ -73,8 +75,7 @@ final class ToolCallWorker implements TaskWorker {
         Map<String, Object> payload = taskContext.task().payload();
         Session session = sessionStore.find(SessionId.of((String) payload.get(SESSION_ID))).orElseThrow();
         TurnId turnId = TurnId.of((String) payload.get(TURN_ID));
-        ToolCall call = new ToolCall((String) payload.get(CALL_ID), (String) payload.get(TOOL_NAME),
-                (Map<String, Object>) payload.get(ARGUMENTS));
+        ToolCall call = call(payload);
         Optional<InterruptionAnswer> answer = Optional.ofNullable((Map<String, Object>) payload.get(ANSWER))
                 .map(given -> new InterruptionAnswer(call.callId(), given));
         Turn turn = turnTaskMapper.turn(turnId).orElseThrow();
@@ -109,5 +110,12 @@ final class ToolCallWorker implements TaskWorker {
             // A tool that throws must not take the turn with it: the model reads the error and decides.
             return ToolOutput.failed("Error: " + e.getMessage());
         }
+    }
+
+    /** The call a tool call task's payload carries ({@link QueuedToolExecutor#startTool}). */
+    @SuppressWarnings("unchecked")
+    static ToolCall call(Map<String, Object> payload) {
+        return new ToolCall((String) payload.get(CALL_ID), (String) payload.get(TOOL_NAME),
+                (Map<String, Object>) payload.get(ARGUMENTS), (String) payload.get(TOOL));
     }
 }

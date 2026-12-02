@@ -26,7 +26,7 @@ class TurnHistoryTest {
     }
 
     private static TurnMessage toolCall(String callId, String name) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, name, Map.of("q", "x"))));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, name, Map.of("q", "x"))));
     }
 
     private static TurnMessage toolResult(String callId) {
@@ -94,8 +94,8 @@ class TurnHistoryTest {
     @Test
     void several_calls_of_one_message_are_tracked_apart() {
         TurnMessage twoCalls = TurnMessage.toolCalls(List.of(
-                new ToolCall("c1", "search", Map.of()),
-                new ToolCall("c2", "fetch", Map.of())));
+                ToolCall.of("c1", "search", Map.of()),
+                ToolCall.of("c2", "fetch", Map.of())));
 
         List<TurnMessage> turn = List.of(user("hi"), twoCalls, toolResult("c1"));
 
@@ -110,7 +110,7 @@ class TurnHistoryTest {
         arguments.put("limit", null);
 
         List<TurnMessage> turn = List.of(user("hi"),
-                TurnMessage.toolCalls(List.of(new ToolCall("c1", "search", arguments))));
+                TurnMessage.toolCalls(List.of(ToolCall.of("c1", "search", arguments))));
 
         assertThat(TurnHistory.runnableToolCalls(turn).get(0).arguments()).containsEntry("limit", null);
     }
@@ -118,9 +118,9 @@ class TurnHistoryTest {
     @Test
     void every_open_call_gets_a_failed_result_in_the_order_it_was_requested() {
         TurnMessage threeCalls = TurnMessage.toolCalls(List.of(
-                new ToolCall("c1", "search", Map.of()),
-                new ToolCall("c2", "fetch", Map.of()),
-                new ToolCall("c3", "read", Map.of())));
+                ToolCall.of("c1", "search", Map.of()),
+                ToolCall.of("c2", "fetch", Map.of()),
+                ToolCall.of("c3", "read", Map.of())));
         List<TurnMessage> turn = List.of(user("hi"), threeCalls, TurnMessage.dispatched("c1"), toolResult("c2"));
 
         List<TurnMessage> closing = TurnHistory.failedResultsForOpenToolCalls(turn, "Error: cancelled");

@@ -105,7 +105,7 @@ public final class ConnectionBoundTool implements Tool {
             }
             bound.put(param.name(), connection);
         }
-        return delegate.execute(new ToolCall(call.callId(), call.toolName(), rest), new BoundConnections(bound));
+        return delegate.execute(call.withArguments(rest), new BoundConnections(bound));
     }
 
     private List<ToolConnection> available(ConnectionParam param) {

@@ -126,7 +126,7 @@ class AgentLoopOpenAiLiveTest {
                 new DefaultAgentRound(
                         new OpenAiResponsesModelGateway(TestOpenAi.apiKey(), TestOpenAi.model(),
                                 "Answer with one short sentence.", List.of(WEATHER_TOOL)),
-                        executor, () -> "", ToolResolver.of(List.of()), ModelSettings.NONE),
+                        executor, () -> "", ToolResolver.of(List.of()), ModelSettings.NONE, name -> name),
                 5);
     }
 

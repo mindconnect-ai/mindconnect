@@ -495,7 +495,7 @@ class RepositorySessionManagementTest {
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
 
     private static Interruption asked(String kind, SessionId session, String callId) {
-        return new Interruption("t2", session.value(), kind, new ToolCall(callId, "shell", Map.of()), Map.of());
+        return new Interruption("t2", session.value(), kind, ToolCall.of(callId, "shell", Map.of()), Map.of());
     }
 
     private static Object kept(SessionRepository sessions, SessionId id) {

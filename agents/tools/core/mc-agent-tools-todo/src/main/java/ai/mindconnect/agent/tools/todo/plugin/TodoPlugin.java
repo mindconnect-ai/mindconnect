@@ -45,7 +45,7 @@ public final class TodoPlugin implements Plugin {
         registry.contribute(PromptVariableProvider.class, (agent, session) ->
                 TodoPromptVariable.of(service.get().load(session.id())));
         registry.after(SessionHook.TOOL_CALL, (invocation, output) -> {
-            String tool = invocation.context().agent().toolNameOf(invocation.call().toolName());
+            String tool = invocation.call().tool();
             // Not after a failure, and not after the todo tools: their own result already shows the list.
             if (!(output instanceof ToolOutput.Completed done) || done.failed()
                     || TodoWriteTool.NAME.equals(tool) || TodoReadTool.NAME.equals(tool)) {

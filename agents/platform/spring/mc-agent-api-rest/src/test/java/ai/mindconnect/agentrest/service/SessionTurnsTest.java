@@ -99,7 +99,7 @@ class SessionTurnsTest {
 
     private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {
         return new Interruption(turnId.value(), sessionId.value(), Interruption.TOOL_APPROVAL,
-                new ToolCall(callId, "bash", Map.of()), Map.of());
+                ToolCall.of(callId, "bash", Map.of()), Map.of());
     }
 
     private static PluginRegistry runtimeWith(TurnService turns) {

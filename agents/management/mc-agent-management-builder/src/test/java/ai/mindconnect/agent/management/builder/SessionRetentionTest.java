@@ -98,7 +98,7 @@ class SessionRetentionTest {
             runtime.sessionRuntime().ask(idle.id(), "Hi.");
             Session child = runtime.sessionRuntime().forkAsChild(idle.id());
             Session waiting = open(runtime);
-            model.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "deploy", Map.of()))));
+            model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
             assertThat(runtime.sessionRuntime().start(waiting.id(), "Deploy it.").waitsForAnswer()).isTrue();
 
             assertThat(SessionRetentionPlugin.retention(registry)).isEqualTo(Duration.ofHours(24));

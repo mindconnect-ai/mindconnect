@@ -36,7 +36,7 @@ class AgentLoopBuilderAgentTest {
             asked.add(prompt);
             TurnMessage last = prompt.history().getLast();
             if (prompt.instructions().startsWith("You lead.") && last.type() == TurnMessage.Type.USER) {
-                return LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+                return LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                         Map.of("name", "researcher", "message", "Find it."))))), Usage.of(1, 1));
             }
             return LlmAnswer.of(List.of(TurnMessage.assistant("answer to: " + last.text())), Usage.of(1, 1));

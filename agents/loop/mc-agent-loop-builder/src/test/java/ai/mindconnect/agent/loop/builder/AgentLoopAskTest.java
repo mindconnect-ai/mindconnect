@@ -72,7 +72,7 @@ class AgentLoopAskTest {
                 TurnMessage last = prompt.history().getLast();
                 return last.type() == TurnMessage.Type.TOOL_RESULT
                         ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), Usage.of(1, 1))
-                        : LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(new ToolCall("c1", "ask_user", Map.of())))),
+                        : LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "ask_user", Map.of())))),
                                 Usage.of(1, 1));
             }
 

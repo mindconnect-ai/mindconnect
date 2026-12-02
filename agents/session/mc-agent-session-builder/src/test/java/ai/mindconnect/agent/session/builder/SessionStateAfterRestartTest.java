@@ -92,14 +92,14 @@ class SessionStateAfterRestartTest {
         try (SessionRuntime before = runtime()) {
             session = before.openSession(AGENT);
             // Bash, allowed for the rest of the session.
-            answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+            answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
             answers.add(TurnMessage.assistant(LONG));
             Turn asking = before.start(session.id(), "Run bash.");
             assertThat(asking.waitsForAnswer()).isTrue();
             assertThat(before.resume(asking.id(), InterruptionAnswer.approveAlways(asking.interruptions().get(0).id()))
                     .status()).isEqualTo(TurnStatus.COMPLETED);
             // The PDF reader, found through the tool search.
-            answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "tool_search", Map.of("query", "pdf")))));
+            answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "tool_search", Map.of("query", "pdf")))));
             answers.add(TurnMessage.assistant(LONG));
             assertThat(before.start(session.id(), "Find something that reads PDFs.").status()).isEqualTo(TurnStatus.COMPLETED);
         }
@@ -111,7 +111,7 @@ class SessionStateAfterRestartTest {
         try (SessionRuntime after = runtime()) {
             Session resumed = after.session(session.id());
             int before = asked.size();
-            answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c3", "bash", Map.of()))));
+            answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c3", "bash", Map.of()))));
             answers.add(TurnMessage.assistant("Done again."));
 
             Turn again = after.start(resumed.id(), "Run bash again.");

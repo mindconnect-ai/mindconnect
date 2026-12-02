@@ -96,7 +96,7 @@ class SynchronousToolExecutorTest {
 
         assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
         assertThat(executor.waitingInterruptions("r1")).containsExactly(new Interruption("r1", "s1", "user_input",
-                new ToolCall("c1", "ask", Map.of("question", "Which year?")), Map.of("question", "Which year?")));
+                ToolCall.of("c1", "ask", Map.of("question", "Which year?")), Map.of("question", "Which year?")));
 
         executor.answer(InterruptionAnswer.text("c1", "2026"));
 
@@ -136,6 +136,6 @@ class SynchronousToolExecutorTest {
     }
 
     private static ToolCall call(String callId, String name, Map<String, Object> arguments) {
-        return new ToolCall(callId, name, arguments);
+        return ToolCall.of(callId, name, arguments);
     }
 }

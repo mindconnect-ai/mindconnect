@@ -124,7 +124,7 @@ class SessionForkTest {
         ManagedSession source = chat();
         turn(source.id(), "t1", "List the vendors.", "A, B, C.");
         store.append(source.id(), List.of(TurnMessage.user("Check B's terms.").inTurn("t2"),
-                TurnMessage.toolCalls(List.of(new ToolCall("c1", "web_search", Map.of()))).inTurn("t2")));
+                TurnMessage.toolCalls(List.of(ToolCall.of("c1", "web_search", Map.of()))).inTurn("t2")));
         running.put(source.id(), new Turn(TurnId.of("t2"), Optional.empty(), source.id(), HELPER, TurnStatus.RUNNING,
                 List.of(), Optional.empty(), Optional.empty()));
 

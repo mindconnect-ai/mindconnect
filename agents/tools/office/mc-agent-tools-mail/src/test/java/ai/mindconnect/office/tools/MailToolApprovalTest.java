@@ -47,7 +47,7 @@ class MailToolApprovalTest {
             Tool tool = provider.create(name, null, Optional.empty()).orElseThrow();
             assertThat(tool.definition().name()).isEqualTo(name);
             assertThat(tool.definition().description()).isNotBlank();
-            assertThat(tool.execute(new ToolCall("c1", name, Map.of()))).isInstanceOfSatisfying(ToolOutput.Completed.class,
+            assertThat(tool.execute(ToolCall.of("c1", name, Map.of()))).isInstanceOfSatisfying(ToolOutput.Completed.class,
                     done -> assertThat(done.failed()).isTrue());
         }
         assertThat(provider.create("mail_send", null, Optional.empty()).orElseThrow().needsApproval()).isTrue();

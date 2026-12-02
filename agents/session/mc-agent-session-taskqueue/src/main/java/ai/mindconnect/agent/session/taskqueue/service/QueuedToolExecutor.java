@@ -68,10 +68,8 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
                         && turn.id().value().equals(child.payload().get(ToolCallWorker.TURN_ID))
                         && child.payload().get(ToolCallWorker.ANSWER) instanceof Map<?, ?> answer
                         && !new InterruptionAnswer("", (Map<String, Object>) answer).approved()
-                        && call.toolName().equals(child.payload().get(ToolCallWorker.TOOL_NAME))
-                        && child.payload().get(ToolCallWorker.ARGUMENTS) instanceof Map<?, ?> arguments
-                        && call.canonicalArguments().equals(new ToolCall(call.callId(), call.toolName(),
-                                (Map<String, Object>) arguments).canonicalArguments()))
+                        && call.tool().equals(ToolCallWorker.call(child.payload()).tool())
+                        && call.canonicalArguments().equals(ToolCallWorker.call(child.payload()).canonicalArguments()))
                 .findFirst();
     }
 
@@ -92,6 +90,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
         payload.put(ToolCallWorker.CALL_ID, call.callId());
         payload.put(ToolCallWorker.TOOL_NAME, call.toolName());
         payload.put(ToolCallWorker.ARGUMENTS, call.arguments());
+        payload.put(ToolCallWorker.TOOL, call.tool());
         answer.ifPresent(given -> payload.put(ToolCallWorker.ANSWER, given.answer()));
         taskContext.submitChild(ToolCallWorker.TYPE, payload);
     }
@@ -119,8 +118,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
             // The call asked instead of answering: from here on it waits for
             // an answer from outside, not for a task.
             callDecisionLog.interrupt(
-                    new ToolCall(callId, (String) child.payload().get(ToolCallWorker.TOOL_NAME),
-                            (Map<String, Object>) child.payload().get(ToolCallWorker.ARGUMENTS)),
+                    ToolCallWorker.call(child.payload()),
                     (String) child.state().get(ToolCallWorker.INTERRUPT_KIND),
                     (Map<String, Object>) child.state().get(ToolCallWorker.INTERRUPT_DETAILS));
             return new ToolResult.Running();

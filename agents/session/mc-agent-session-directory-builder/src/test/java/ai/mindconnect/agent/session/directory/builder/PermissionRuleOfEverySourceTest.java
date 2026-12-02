@@ -88,7 +88,7 @@ class PermissionRuleOfEverySourceTest {
     }
 
     private static TurnMessage writeNotes(String callId) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, "file_write", Map.of("path", "notes.txt", "content", "hello"))));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, "file_write", Map.of("path", "notes.txt", "content", "hello"))));
     }
 
     private static final String HOME_ALLOWS_BOTH = """

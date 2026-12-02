@@ -30,7 +30,7 @@ class MessageListCancelledTurnTest {
     void theToolCardOfACancelledTurnIsDrawnAboveTheNextQuestionAsFailed() throws Exception {
         ManagedMessage question = stored(1, TurnMessage.user(List.of(new ContentPart.Text("Run sleep 25"))));
         ManagedMessage call = stored(2, TurnMessage.toolCalls(List.of(
-                new ToolCall("call_1", "bash", Map.of("command", "sleep 25")))));
+                ToolCall.of("call_1", "bash", Map.of("command", "sleep 25")))));
         ManagedMessage stub = stored(3, TurnMessage.toolResult("call_1", "bash",
                 "Cancelled by user before the tool finished", true));
         ManagedMessage followUp = stored(4, TurnMessage.user(List.of(new ContentPart.Text("What happened?"))));

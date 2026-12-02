@@ -229,7 +229,7 @@ public final class AttachmentPlugin implements Plugin {
             }
             if (message.type() == TurnMessage.Type.TOOL_CALL) {
                 message.toolCalls().stream()
-                        .filter(asked -> VIEW_TOOL.equals(call.context().agent().toolNameOf(asked.toolName())))
+                        .filter(asked -> VIEW_TOOL.equals(asked.tool()))
                         .forEach(asked -> askedFor.put(asked.callId(), String.valueOf(asked.arguments().get("name"))));
             }
             if (message.type() == TurnMessage.Type.TOOL_RESULT && turnId.equals(message.turnId())

@@ -45,7 +45,7 @@ class LlmChatGatewayProviderTest {
         };
         List<TurnMessage> history = List.of(
                 TurnMessage.user(List.of(new ContentPart.Text("What time is it?"))),
-                TurnMessage.toolCalls(List.of(new ToolCall("c1", "current_time", Map.of("zone", "UTC")))),
+                TurnMessage.toolCalls(List.of(ToolCall.of("c1", "current_time", Map.of("zone", "UTC")))),
                 TurnMessage.dispatched("c1"),
                 TurnMessage.toolResult("c1", "current_time", "12:00", false));
 
@@ -139,7 +139,7 @@ class LlmChatGatewayProviderTest {
         assertThat(answer.messages()).hasSize(1);
         assertThat(answer.messages().get(0).type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
         assertThat(answer.messages().get(0).toolCalls())
-                .containsExactly(new ToolCall("c1", "current_time", Map.of("zone", "Asia/Tokyo")));
+                .containsExactly(ToolCall.of("c1", "current_time", Map.of("zone", "Asia/Tokyo")));
     }
 
     @Test

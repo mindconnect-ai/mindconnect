@@ -179,7 +179,7 @@ public final class MemoryPlugin implements Plugin {
         boolean compact = config.strategy() == MemoryConfig.Strategy.COMPACT;
         Optional<ConversationSummary> summary = compact ? summaries.get().find(conversation.sessionId()) : Optional.empty();
 
-        ToolResultTrimmer trimmer = new ToolResultTrimmer(counter, conversation.agent(), remember);
+        ToolResultTrimmer trimmer = new ToolResultTrimmer(counter, remember);
         List<TurnMessage> open = after(summary, said);
         List<TurnMessage> messages = switch (config.toolResultPruning()) {
             case WHEN_FULL -> trimmer.whenFull(open, budget, config.keepRecentToolResults());

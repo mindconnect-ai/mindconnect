@@ -63,7 +63,7 @@ public class ToolTestService {
 
         Tool tool = resolved.get();
         try {
-            String text = text(tool.execute(new ToolCall("test", binding.name(), args)));
+            String text = text(tool.execute(ToolCall.of("test", binding.name(), args)));
             long durMs = System.currentTimeMillis() - t0;
             log.info("Tool test '{}' OK in {} ms ({} chars output)",
                     binding.name(), durMs, text == null ? 0 : text.length());

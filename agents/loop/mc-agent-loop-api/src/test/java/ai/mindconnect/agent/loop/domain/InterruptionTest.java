@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 /** An interruption is a call that waits, named by the call; its two kinds of the loop read typed. */
 class InterruptionTest {
 
-    private static final ToolCall CALL = new ToolCall("c1", "bash", Map.of("command", "ls"));
+    private static final ToolCall CALL = ToolCall.of("c1", "bash", Map.of("command", "ls"));
 
     /**
      * Without a call an interruption had no id: {@link Interruption#id()} threw a
@@ -41,7 +41,7 @@ class InterruptionTest {
     @Test
     void a_question_to_the_user_reads_as_the_question_and_is_no_tool_approval() {
         Interruption question = new Interruption("t1", "s1", Interruption.USER_INPUT,
-                new ToolCall("c2", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which city?"));
+                ToolCall.of("c2", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which city?"));
 
         assertThat(question.question()).contains("Which city?");
         assertThat(question.toolApproval()).isEmpty();

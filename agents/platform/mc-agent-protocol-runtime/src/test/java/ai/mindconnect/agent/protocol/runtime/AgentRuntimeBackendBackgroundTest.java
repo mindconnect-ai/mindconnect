@@ -74,9 +74,9 @@ class AgentRuntimeBackendBackgroundTest {
                         operatorWaits.complete(null);
                     }
                 })) {
-            fixture.says(LEADS, () -> TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+            fixture.says(LEADS, () -> TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                     Map.of("name", "operator", "message", "Echo it.", "background", true)))));
-            fixture.says(OPERATES, () -> TurnMessage.toolCalls(List.of(new ToolCall("b1", ECHO, Map.of()))));
+            fixture.says(OPERATES, () -> TurnMessage.toolCalls(List.of(ToolCall.of("b1", ECHO, Map.of()))));
             // The lead answers only once its sub-agent waits for the approval.
             fixture.says(LEADS, () -> {
                 operatorWaits.join();
@@ -107,13 +107,13 @@ class AgentRuntimeBackendBackgroundTest {
                         operatorWaits.complete(null);
                     }
                 })) {
-            fixture.says(LEADS, () -> TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+            fixture.says(LEADS, () -> TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                     Map.of("name", "operator", "message", "Echo it.", "background", true)))));
-            fixture.says(OPERATES, () -> TurnMessage.toolCalls(List.of(new ToolCall("b1", ECHO, Map.of()))));
+            fixture.says(OPERATES, () -> TurnMessage.toolCalls(List.of(ToolCall.of("b1", ECHO, Map.of()))));
             // The lead asks for its own call only once its sub-agent in the background has asked.
             fixture.says(LEADS, () -> {
                 operatorWaits.join();
-                return TurnMessage.toolCalls(List.of(new ToolCall("c2", ECHO, Map.of())));
+                return TurnMessage.toolCalls(List.of(ToolCall.of("c2", ECHO, Map.of())));
             });
 
             Response response = backend.responses().create(ResponseRequest.text(session.id(), "Echo, both of you."));

@@ -154,7 +154,7 @@ class EarlierRuntimeMigrationTest {
         TurnMessage call = moved.messages(SessionId.of("s1")).get(1);
         assertThat(call.id()).isEqualTo("m2");
         assertThat(call.toolCalls()).singleElement()
-                .isEqualTo(new ToolCall("call_1", "search", Map.of("q", "owls")));
+                .isEqualTo(ToolCall.of("call_1", "search", Map.of("q", "owls")));
         TurnMessage result = moved.messages(SessionId.of("s1")).get(2);
         assertThat(result.text()).isEqualTo("They hunt at night.");
         assertThat(result.metadata()).containsEntry("callId", "call_1").containsEntry("toolName", "search");

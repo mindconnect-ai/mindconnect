@@ -2,7 +2,6 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,16 +24,12 @@ public final class ToolCallHistory {
     /** Whose messages these are: a long result is downloaded from that session. */
     private final ai.mindconnect.agent.SessionId sessionId;
     private final ObjectMapper json;
-    /** Whose calls these are, null when unknown: its bindings may show a sub-agent tool under an alias. */
-    private final ManagedAgent agent;
 
     public ToolCallHistory(ai.mindconnect.agent.SessionId sessionId,
-                           MessageListComponent.SubAgentTreeProvider subAgentTree, ObjectMapper json,
-                           ManagedAgent agent) {
+                           MessageListComponent.SubAgentTreeProvider subAgentTree, ObjectMapper json) {
         this.sessionId = sessionId;
         this.subAgentTree = subAgentTree;
         this.json = json;
-        this.agent = agent;
     }
 
     /**
@@ -48,6 +43,8 @@ public final class ToolCallHistory {
         LinkedHashMap<String, List<TaskCardComponent>> byCallId = new LinkedHashMap<>();
         java.util.Map<String, String> argsByCallId = new java.util.HashMap<>();
         java.util.Map<String, String> nameByCallId = new java.util.HashMap<>();
+        // The tool each call stood for, as the call carries it: a sub-agent tool may have been called under an alias.
+        java.util.Map<String, String> toolByCallId = new java.util.HashMap<>();
 
         // Reserve the slots: the thought that led to the calls, then one per call.
         for (ManagedMessage m : sorted) {
@@ -59,6 +56,7 @@ public final class ToolCallHistory {
                 for (ToolCall call : m.message().toolCalls()) {
                     String id = call.callId() == null ? "" : call.callId();
                     nameByCallId.put(id, call.toolName() == null ? "tool" : call.toolName());
+                    if (call.tool() != null) toolByCallId.put(id, call.tool());
                     argsByCallId.put(id, json.writerWithDefaultPrettyPrinter()
                             .writeValueAsString(call.arguments()));
                     if (!id.isEmpty()) byCallId.putIfAbsent(id, List.of());
@@ -76,7 +74,7 @@ public final class ToolCallHistory {
                 String result   = m.message().text();
                 long   duration = m.durationMillis().orElse(0L);
 
-                boolean isSubAgent = isSubAgent(toolName);
+                boolean isSubAgent = isSubAgent(toolByCallId.getOrDefault(callId, toolName));
                 // The flag is what the runtime records; results without it carry the prefix.
                 boolean failed     = "true".equals(String.valueOf(m.message().metadata().get("failed")))
                         || result.startsWith("Error:");
@@ -121,8 +119,7 @@ public final class ToolCallHistory {
             try {
                 for (ToolCall call : m.message().toolCalls()) {
                     String id   = call.callId() == null ? "" : call.callId();
-                    String name = call.toolName();
-                    boolean isSubAgent = isSubAgent(name);
+                    boolean isSubAgent = isSubAgent(call.tool());
                     if (!isSubAgent || id.isEmpty() || !byCallId.getOrDefault(id, List.of()).isEmpty()) continue;
                     List<TaskCardComponent> subCards = subAgentTree.cardsFor(
                             id, true, argsByCallId.get(id), null);
@@ -151,8 +148,7 @@ public final class ToolCallHistory {
         }
     }
 
-    private boolean isSubAgent(String toolName) {
-        String tool = agent == null ? toolName : agent.definition().toolNameOf(toolName);
+    private static boolean isSubAgent(String tool) {
         return "run_agent".equals(tool) || "run_agents".equals(tool);
     }
 }

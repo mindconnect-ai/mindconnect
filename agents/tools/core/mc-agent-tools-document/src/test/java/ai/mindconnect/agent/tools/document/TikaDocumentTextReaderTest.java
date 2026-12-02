@@ -94,7 +94,7 @@ class TikaDocumentTextReaderTest {
             String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/report.pdf";
 
             ToolOutput output = factory.create(ToolBinding.of("web_read"), Optional.empty())
-                    .execute(new ToolCall("c1", "web_read", Map.of("url", url)));
+                    .execute(ToolCall.of("c1", "web_read", Map.of("url", url)));
 
             assertThat(output).isInstanceOfSatisfying(ToolOutput.Completed.class,
                     read -> assertThat(read.text()).contains("Quarterly revenue grew by 12 percent."));

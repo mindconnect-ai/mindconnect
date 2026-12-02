@@ -87,7 +87,7 @@ class SynchronousToolExecutorApprovalTest {
         executor.answer(InterruptionAnswer.reject("c1", ""));
 
         executor.execute("r1", "s1", call("c2", "delete_file"));
-        executor.execute("r1", "s1", new ToolCall("c3", "delete_file", Map.of("path", "b.tmp")));
+        executor.execute("r1", "s1", ToolCall.of("c3", "delete_file", Map.of("path", "b.tmp")));
         executor.execute("r2", "s1", call("c4", "delete_file"));
 
         assertThat(executor.result("s1", "c2")).usingRecursiveComparison().ignoringFields("durationMs")
@@ -178,6 +178,6 @@ class SynchronousToolExecutorApprovalTest {
     }
 
     private static ToolCall call(String callId, String name) {
-        return new ToolCall(callId, name, Map.of("path", "a.tmp"));
+        return ToolCall.of(callId, name, Map.of("path", "a.tmp"));
     }
 }

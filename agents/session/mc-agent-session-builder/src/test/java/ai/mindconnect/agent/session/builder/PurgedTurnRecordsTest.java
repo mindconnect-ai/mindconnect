@@ -120,7 +120,7 @@ class PurgedTurnRecordsTest {
     @Test
     void a_forgotten_follow_up_that_was_withdrawn_does_not_hide_the_turn_before_it_that_waits() throws Exception {
         Session session = runtime.openSession(AGENT);
-        model.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         TurnId waiting = turns().submit(TurnRequest.text(session.id(), "Run it."));
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
         Turn withdrawn = runtime.followUp(session.id(), "And then this.");

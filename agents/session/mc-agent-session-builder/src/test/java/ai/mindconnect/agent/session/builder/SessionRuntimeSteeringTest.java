@@ -77,7 +77,7 @@ class SessionRuntimeSteeringTest {
     }
 
     private static TurnMessage calls(String toolName) {
-        return TurnMessage.toolCalls(List.of(new ToolCall("c-" + toolName, toolName, Map.of())));
+        return TurnMessage.toolCalls(List.of(ToolCall.of("c-" + toolName, toolName, Map.of())));
     }
 
     /** The session's events as they come, to look at afterwards. */

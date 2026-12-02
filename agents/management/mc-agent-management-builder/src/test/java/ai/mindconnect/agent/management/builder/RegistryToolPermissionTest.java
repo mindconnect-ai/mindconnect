@@ -64,7 +64,7 @@ class RegistryToolPermissionTest {
             }
             prompts.add(request);
             TurnMessage answer = round.getAndIncrement() == 0
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("d1", called, Map.of())))
+                    ? TurnMessage.toolCalls(List.of(ToolCall.of("d1", called, Map.of())))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(10, 1));
         }

@@ -129,7 +129,7 @@ final class TurnWorker implements TaskWorker {
                         turnModel.apply(agentContext),
                         new QueuedToolExecutor(taskContext, callDecisionLog, turn, session),
                         () -> instructionRenderer.render(agentContext), sessionToolResolver.forSession(turn.agent(), session),
-                        turn.agent().modelSettings()),
+                        turn.agent().modelSettings(), turn.agent()::toolNameOf),
                 turn.agent().maxRounds());
         taskContext.onCancel(() -> loop.cancel(turnId.value()));
         StoredSteeringInbox steering = new StoredSteeringInbox(sessionStore, turn);

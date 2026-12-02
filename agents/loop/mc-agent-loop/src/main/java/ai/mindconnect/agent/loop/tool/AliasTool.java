@@ -48,6 +48,6 @@ public final class AliasTool implements Tool {
     /** The underlying tool reads the call under its own name. */
     @Override
     public ToolOutput execute(ToolCall call) {
-        return delegate.execute(new ToolCall(call.callId(), delegate.definition().name(), call.arguments()));
+        return delegate.execute(new ToolCall(call.callId(), delegate.definition().name(), call.arguments(), call.tool()));
     }
 }

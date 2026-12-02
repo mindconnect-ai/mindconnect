@@ -25,7 +25,7 @@ class SkillToolResolverTest {
         assertThat(skills.listing()).contains("## Skills").contains("- citations: Use when citing sources.");
         assertThat(skills.toolDefinitions()).extracting(ToolDefinition::name).containsExactly(SkillToolResolver.TOOL);
         assertThat(skills.resolve(SkillToolResolver.TOOL).orElseThrow()
-                .execute(new ToolCall("c1", SkillToolResolver.TOOL, Map.of("name", "citations"))))
+                .execute(ToolCall.of("c1", SkillToolResolver.TOOL, Map.of("name", "citations"))))
                 .isEqualTo(ToolOutput.ok("Cite as [n] and list the URLs at the end."));
     }
 
@@ -34,7 +34,7 @@ class SkillToolResolverTest {
         SkillToolResolver skills = new SkillToolResolver(SkillResolver.of(CITATIONS));
 
         assertThat(skills.resolve(SkillToolResolver.TOOL).orElseThrow()
-                .execute(new ToolCall("c1", SkillToolResolver.TOOL, Map.of("name", "poetry"))))
+                .execute(ToolCall.of("c1", SkillToolResolver.TOOL, Map.of("name", "poetry"))))
                 .isEqualTo(ToolOutput.failed("Error: there is no skill named poetry"));
     }
 

@@ -69,9 +69,9 @@ class SessionEventTranslatorTest {
         SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id()), Optional.empty());
 
         translator.interrupted(List.of(
-                new Interruption("t2", "child", Interruption.TOOL_APPROVAL, new ToolCall("c1", "bash", Map.of()),
+                new Interruption("t2", "child", Interruption.TOOL_APPROVAL, ToolCall.of("c1", "bash", Map.of()),
                         Map.of()),
-                new Interruption("t2", "child", Interruption.USER_INPUT, new ToolCall("c2", "ask_user", Map.of()),
+                new Interruption("t2", "child", Interruption.USER_INPUT, ToolCall.of("c2", "ask_user", Map.of()),
                         Map.of(Interruption.QUESTION, "Which one?"))));
 
         assertThat(told).extracting(SessionEvent::event).containsExactly(

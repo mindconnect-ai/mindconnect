@@ -128,7 +128,7 @@ class DirectorySessionRuntimeBuilderTest {
                 boolean callsReviewer = request.instructions().startsWith("You code.")
                         && request.history().stream().noneMatch(message -> message.type() == TurnMessage.Type.TOOL_RESULT);
                 return LlmAnswer.of(List.of(callsReviewer
-                        ? TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+                        ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                                 Map.of("name", "reviewer", "message", "Review it."))))
                         : TurnMessage.assistant("Done.")), Usage.of(10, 1));
             }
@@ -165,7 +165,7 @@ class DirectorySessionRuntimeBuilderTest {
                 boolean written = request.history().stream()
                         .anyMatch(message -> message.type() == TurnMessage.Type.TOOL_RESULT);
                 return LlmAnswer.of(List.of(written ? TurnMessage.assistant("Written.")
-                        : TurnMessage.toolCalls(List.of(new ToolCall("c" + calls.size(), "file_write",
+                        : TurnMessage.toolCalls(List.of(ToolCall.of("c" + calls.size(), "file_write",
                                 Map.of("path", "notes.txt", "content", "hello"))))), Usage.of(10, 1));
             }
 
@@ -217,7 +217,7 @@ class DirectorySessionRuntimeBuilderTest {
         Tool bash = Tool.of("bash", "Our own shell.", Schema.object(), arguments -> "Our own bash ran.");
         AgentDefinition coder = CODER.withTools(List.of("look_up_ticket", "bash", "file_read"));
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
-        ModelGateway model = callingFirst(new ToolCall("c1", "bash", Map.of("command", "ls")), asked);
+        ModelGateway model = callingFirst(ToolCall.of("c1", "bash", Map.of("command", "ls")), asked);
 
         String answer;
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
@@ -318,7 +318,7 @@ class DirectorySessionRuntimeBuilderTest {
         };
         write(project.resolve("notes.txt"), "hello");
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
-        ModelGateway model = callingFirst(new ToolCall("c1", "file_read", Map.of("path", "notes.txt")), asked);
+        ModelGateway model = callingFirst(ToolCall.of("c1", "file_read", Map.of("path", "notes.txt")), asked);
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .plugin(company).setting(houseRule, "Name the ticket.").build()) {

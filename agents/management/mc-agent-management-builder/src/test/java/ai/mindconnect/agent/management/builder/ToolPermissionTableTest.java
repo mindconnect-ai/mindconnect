@@ -172,7 +172,7 @@ class ToolPermissionTableTest {
             }
             prompts.add(prompt);
             TurnMessage answer = round.getAndIncrement() == 0
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("c1", "deploy", Map.of())))
+                    ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of())))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }

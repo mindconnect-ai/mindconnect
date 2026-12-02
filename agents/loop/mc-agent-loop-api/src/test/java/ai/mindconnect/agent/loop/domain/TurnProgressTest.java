@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TurnProgressTest {
 
     private static TurnMessage toolCall(String callId) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, "search", Map.of())));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, "search", Map.of())));
     }
 
     @Test

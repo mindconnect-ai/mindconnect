@@ -134,7 +134,7 @@ class StoredSubAgentTest {
             }
             instructions.add(prompt.instructions());
             TurnMessage answer = instructions.size() == 1
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("r1", "run_agent",
+                    ? TurnMessage.toolCalls(List.of(ToolCall.of("r1", "run_agent",
                             Map.of("name", "researcher", "message", "Research it."))))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(1, 1));

@@ -213,7 +213,7 @@ class TurnStopEventTest {
     @Test
     void a_turn_that_asks_waits_once_after_its_question_and_is_interrupted_when_that_is_heard()
             throws InterruptedException {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
 
@@ -225,7 +225,7 @@ class TurnStopEventTest {
 
     @Test
     void a_turn_resumed_after_waiting_is_done_once_and_has_waited_once() throws InterruptedException {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Done."));
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
         stopsOf(turnId, 1);
@@ -241,7 +241,7 @@ class TurnStopEventTest {
 
     @Test
     void a_waiting_turn_that_is_cancelled_breaks_off_once_as_cancelled() throws InterruptedException {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
         stopsOf(turnId, 1);
 
@@ -260,7 +260,7 @@ class TurnStopEventTest {
 
     @Test
     void a_turn_cancelled_while_it_stands_in_line_breaks_off_once_as_cancelled() throws InterruptedException {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         TurnId first = turns.submit(TurnRequest.text(session.id(), "Run it"));
         stopsOf(first, 1);
         TurnId second = turns.submit(TurnRequest.text(session.id(), "And then?"));
