@@ -138,7 +138,8 @@ public class WorkflowApiController {
             @RequestBody(required = false) Map<String, Object> params,
             @RequestParam(defaultValue = "false") boolean persist) {
         WorkflowData wf = service.find(id).orElse(null);
-        var emitter = new SseEmitter(600_000L);
+        // No time limit: the stream ends with the run, and a run's result has no other way to the caller.
+        var emitter = new SseEmitter(0L);
         if (wf == null) {
             emitter.completeWithError(new IllegalArgumentException("Unknown workflow: " + id));
             return emitter;

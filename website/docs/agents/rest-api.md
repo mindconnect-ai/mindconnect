@@ -255,7 +255,7 @@ session stream, which is the session's and stays open:
 
 | stream | ends when |
 |---|---|
-| `POST /api/sessions/{id}/chat` — the turn stream | the turn ended (`done`, or `error` when it failed) or it waits for an approval (`incomplete`); also when the client disconnects |
+| `POST /api/sessions/{id}/chat` — the turn stream | the turn ended (`done`, or `error` when it failed) or it waits for an approval (`incomplete`); also when the client disconnects; never by a time limit, however long the turn runs |
 | `GET /api/sessions/{id}/stream` — the session stream | the client disconnects or the session is deleted; never by itself — not when a turn waits, is answered, goes on or ends, not between turns, not for a turn the server starts itself |
 | `GET /api/users/{userId}/stream` — the user stream | the client disconnects |
 | `POST /api/sessions/{id}/approvals/{callId}` | no stream: 204 once the answer is delivered |

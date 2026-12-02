@@ -147,6 +147,8 @@ class AgentApiControllerSessionStreamTest {
 
         MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
                 .content("Run it.")).andExpect(request().asyncStarted()).andReturn();
+        assertThat(turn.getRequest().getAsyncContext().getTimeout()).as("no time limit cuts a long turn")
+                .isLessThanOrEqualTo(0);
         await(turn, content -> content.contains("\"type\":\"incomplete\""));
         awaitClosed(turn);
         assertThat(contentOf(turn)).as("the turn stream ends where its turn waits")
