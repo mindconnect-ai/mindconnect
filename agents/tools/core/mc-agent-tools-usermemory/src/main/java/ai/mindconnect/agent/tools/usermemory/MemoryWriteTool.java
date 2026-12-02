@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Saves one memory about the user, or replaces the one of the same name.
@@ -107,20 +108,16 @@ public class MemoryWriteTool implements Tool {
         if (userId == null) return "No user in this chat — there is no memory to write to.";
         AgentId target = MemoryTarget.forWrite(reach, agentId, arguments.get(MemoryTarget.ARG));
         UserMemoryService.Written written = service.write(NewMemory.of(userId,
-                        string(arguments.get("name")),
-                        MemoryType.parse(string(arguments.get("type"))),
-                        string(arguments.get("description")))
+                        Objects.toString(arguments.get("name"), null),
+                        MemoryType.parse(Objects.toString(arguments.get("type"), null)),
+                        Objects.toString(arguments.get("description"), null))
                 .forAgent(target)
-                .content(string(arguments.get("content")))
+                .content(Objects.toString(arguments.get("content"), null))
                 .sourceSessionId(sessionId)
                 .build());
         String verb = written.created() ? "Saved memory '" : "Updated memory '";
         return reach == MemoryReach.BOTH
                 ? verb + written.entry().name() + "' in " + MemoryTarget.label(target) + "."
                 : verb + written.entry().name() + "'.";
-    }
-
-    static String string(Object value) {
-        return value == null ? null : value.toString();
     }
 }

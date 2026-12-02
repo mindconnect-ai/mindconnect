@@ -11,6 +11,7 @@ import ai.mindconnect.common.TestOnly;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -68,7 +69,7 @@ public class MemoryReadTool implements Tool {
 
     public String execute(Map<String, Object> arguments) {
         if (userId == null) return "No user in this chat — there is no memory to read.";
-        String name = MemoryWriteTool.string(arguments.get("name"));
+        String name = Objects.toString(arguments.get("name"), null);
         if (name == null || name.isBlank()) {
             List<MemoryEntry> entries = service.list(userId, agentId, reach);
             if (entries.isEmpty()) return "No memories saved yet.";
