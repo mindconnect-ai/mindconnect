@@ -44,7 +44,7 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
  * store may only shrink. The rule text is the key into the store, so it
  * changes only together with the store. {@link #narrowMethods},
  * {@link #domainsKnowNoJackson}, {@link #noMainCallToTestOnly} and
- * {@link #facadesAreEntryPoints} are not frozen.
+ * {@link #facadeOnEntryPoint} are not frozen.
  */
 public final class McArchRules {
 
@@ -180,7 +180,7 @@ public final class McArchRules {
      * D3: a class with more than 30 methods has more than one responsibility. A
      * record is exempt, its accessors come with its components, and so is a
      * {@code @Facade}, whose methods are what a user can do on its level
-     * ({@link #facadesAreEntryPoints}). The message carries no count, so a frozen
+     * ({@link #facadeOnEntryPoint}). The message carries no count, so a frozen
      * class does not fail again when it shrinks. The rule text stays as it is, it
      * is the key into the store.
      */
@@ -197,7 +197,7 @@ public final class McArchRules {
      * {@link #fewMethods} is no way around it for anything else. Not frozen.
      */
     @ArchTest
-    static final ArchRule facadesAreEntryPoints =
+    static final ArchRule facadeOnEntryPoint =
         classes().that().areAnnotatedWith(FACADE)
             .should(beAnEntryPoint())
             .as("D3: a @Facade is a runtime port of a level or its builder");
