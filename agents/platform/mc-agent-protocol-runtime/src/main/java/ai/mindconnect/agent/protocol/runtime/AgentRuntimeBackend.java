@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.protocol.runtime;
 
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.common.TestOnly;
@@ -22,6 +21,7 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -222,13 +222,12 @@ public final class AgentRuntimeBackend {
             // Settled: the response has ended, or its own turn stopped to ask.
             CompletableFuture<Void> settled = new CompletableFuture<>();
             AtomicReference<TurnId> own = new AtomicReference<>();
-            List<ConversationItem.ApprovalRequest> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
             // Followed before the turn goes on, and from now: a turn that is continued has said things
             // before, and those are in the response that was answered then.
             CompletableFuture<Turn> stopped = new SubscribedStarter(registry.get(SessionService.class),
                     registry.get(TurnService.class)).follow(session.id(), event -> {
                         if (!settled.isDone()) {
-                            heard(assembler, own.get(), event, asked);
+                            heard(assembler, own.get(), event);
                         }
                     }, () -> {
                         TurnId turnId = request.input().size() == 1
@@ -245,10 +244,11 @@ public final class AgentRuntimeBackend {
                 // The response waits for what its turn waits for — its own questions and those of the
                 // sub-agents it waits for — not for what a sub-agent in the background asked meanwhile.
                 if (turn != null && turn.waitsForAnswer()) {
-                    assembler.waitingForApproval(asked.stream()
-                            .filter(question -> turn.interruptions().stream()
-                                    .anyMatch(open -> open.id().equals(question.requestId())))
-                            .toList());
+                    // Read from the turn, not from the events heard: the turn may stand still before its
+                    // own question's event has been delivered here.
+                    assembler.waitingForApproval(turn.interruptions().stream()
+                            .flatMap(open -> open.toolApproval().stream())
+                            .map(AgentRuntimeBackend::toApprovalRequest).toList());
                 }
                 settled.complete(null);
             });
@@ -273,13 +273,8 @@ public final class AgentRuntimeBackend {
         }
 
         /** What the turn, or a turn of an agent it called, reports; that it stands still the follow tells. */
-        private void heard(ResponseAssembler assembler, TurnId turnId, SessionEvent event,
-                           List<ConversationItem.ApprovalRequest> asked) {
-            if (event.is(EventType.APPROVAL_REQUESTED)) {
-                asked.add(toApprovalRequest(event.as(EventType.APPROVAL_REQUESTED).orElseThrow()));
-                return;
-            }
-            if (event.is(EventType.WAITING)) {
+        private void heard(ResponseAssembler assembler, TurnId turnId, SessionEvent event) {
+            if (event.is(EventType.APPROVAL_REQUESTED) || event.is(EventType.WAITING)) {
                 return;
             }
             if (event.turnId().filter(turnId::equals).isPresent()) {
@@ -414,10 +409,10 @@ public final class AgentRuntimeBackend {
     };
 
     /** The question a tool call waits on, as the item a client answers. */
-    static ConversationItem.ApprovalRequest toApprovalRequest(TurnInterruptionEvent.ApprovalRequested open) {
-        return new ConversationItem.ApprovalRequest(open.interruptionId(),
+    static ConversationItem.ApprovalRequest toApprovalRequest(ToolCall open) {
+        return new ConversationItem.ApprovalRequest(open.callId(),
                 ConversationItem.ApprovalRequest.TOOL_APPROVAL,
-                Map.of("callId", open.interruptionId(), "name", open.toolName(),
+                Map.of("callId", open.callId(), "name", open.toolName(),
                         "arguments", open.arguments()),
                 null);
     }
