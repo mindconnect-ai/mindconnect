@@ -57,6 +57,8 @@ class MemoryPluginTest {
             said("m5", TurnMessage.Type.USER, "third question ....."));
 
     private final List<LlmPrompt> summaryRequests = new ArrayList<>();
+    /** Whether the model fails what it is asked, as a provider that is down does. */
+    private boolean failing;
     /** The notes the plugin asked the store to keep, by message id. */
     private final Map<String, String> remembered = new HashMap<>();
     /** The session the store finds; none until a test puts one there. */
@@ -81,6 +83,9 @@ class MemoryPluginTest {
             @Override
             public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
                 summaryRequests.add(request);
+                if (failing) {
+                    throw new IllegalStateException("provider unavailable");
+                }
                 return LlmAnswer.of(List.of(TurnMessage.assistant("SUMMARY " + summaryRequests.size())), Usage.of(1, 1));
             }
 
@@ -279,6 +284,60 @@ class MemoryPluginTest {
     }
 
     @Test
+    void an_agent_that_says_nothing_compacts() {
+        assertThat(MemoryConfig.of((Object) null).strategy()).isEqualTo(MemoryConfig.Strategy.COMPACT);
+
+        LlmPrompt sent = sent(Map.of(), 0.9);
+
+        assertThat(summaryRequests).hasSize(1);
+        assertThat(sent.instructions()).endsWith("SUMMARY 1");
+        assertThat(texts(sent)).containsExactly("third question .....");
+    }
+
+    @Test
+    void a_summary_that_fails_leaves_out_what_does_not_fit_and_the_turn_goes_on() {
+        failing = true;
+
+        LlmPrompt sent = sent(Map.of(), 0.9);
+
+        assertThat(summaryRequests).hasSize(1);
+        assertThat(sent.instructions()).isEqualTo("You help.");
+        assertThat(texts(sent)).as("as a window sends it").containsExactly("third question .....");
+        assertThat(stored).as("no summary kept").isNull();
+
+        failing = false;
+        assertThat(sent(Map.of(), 0.9).instructions()).as("the next round summarises").endsWith("SUMMARY 2");
+    }
+
+    @Test
+    void a_model_call_on_the_side_is_never_fitted_nor_summarised() {
+        AgentDefinition agent = new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE,
+                List.of(), 5, Map.of(MemoryPlugin.MEMORY, Map.of("maxConversationRatio", 0.1)));
+        // A title, a review: each asks once with what it needs, over a history far beyond the agent's room.
+        for (String purpose : List.of("title", "review", MemoryPlugin.NAME)) {
+            List<LlmPrompt> sent = new ArrayList<>();
+            registry.run(SessionHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
+                            new LlmPrompt(ModelSettings.NONE, "Name it.", List.of(), HISTORY), purpose, event -> { }),
+                    call -> {
+                        sent.add(call.prompt());
+                        return LlmAnswer.of(List.of(), Usage.of(0, 0));
+                    });
+            assertThat(sent.get(0).history()).as(purpose).isEqualTo(HISTORY);
+        }
+        assertThat(summaryRequests).isEmpty();
+    }
+
+    @Test
+    void at_most_a_budgets_worth_of_history_is_summarised_and_what_is_older_is_left_out() {
+        // A budget of 30: the second turn alone is more, and it is the newest of what has to go.
+        sent(Map.of("strategy", "compact"), 0.3);
+
+        assertThat(summaryRequests).hasSize(1);
+        assertThat(summaryRequests.get(0).history().get(0).text()).contains("second question", "second answer")
+                .doesNotContain("first");
+    }
+
+    @Test
     void a_summary_is_made_by_the_model_the_assembly_names_for_such_tasks() {
         sent(Map.of("strategy", "compact"), 0.9);
         assertThat(summaryRequests.get(0).modelSettings()).as("without one: the agent's own").isEqualTo(ModelSettings.NONE);
@@ -340,7 +399,8 @@ class MemoryPluginTest {
         assertThat(summaryRequests).hasSize(1);
 
         stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), new AgentDefinition("helper", "Helps.",
-                "You help.", ModelSettings.NONE, List.of(), 5, Map.of()), Map.of(), Instant.EPOCH);
+                "You help.", ModelSettings.NONE, List.of(), 5, Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "window"))),
+                Map.of(), Instant.EPOCH);
         assertThat(compaction.compact(SESSION.id())).as("an agent that keeps no summary").isZero();
     }
 

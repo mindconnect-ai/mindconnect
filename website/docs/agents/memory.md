@@ -18,14 +18,19 @@ the same history. Each agent picks one strategy in its `memory` setting.
 
 | Strategy | What it does | Use when |
 |----------|--------------|----------|
-| **`window`** | The newest turns that fit; what is older is not sent. Old tool results are shortened first. | **The default** when an agent sets nothing: bounded, and without a model call of its own. |
-| **`compact`** | As `window`, but what is no longer sent is summarised first, and the summary travels with every later call. | Long, open-ended chats. |
+| **`compact`** | The newest turns that fit, and what is no longer sent is summarised first; the summary travels with every later call. Old tool results are shortened first. | **The default** when an agent sets nothing: the session is the agent's memory. A summary costs a model call only once the history no longer fits. |
+| **`window`** | As `compact`, without the summary: what is older is not sent. | Bounded, and never a model call of its own. |
 | **`full`** | Every stored message goes to the LLM, as it was said. | Very large context windows; nothing should ever be left out. |
-| **`none`** | Only the turn underway reaches the LLM. | One-shot tools and stateless task runners. |
+| **`none`** | Only the turn underway reaches the LLM. | The exception: a stateless helper that answers each request on its own, such as a title generator. |
+
+In a sub-agent's session `none` acts as `window`: a sub-agent session that is
+continued (`send_to_agent`), steered or followed up is by definition not
+stateless — what the sub-agent did there is its task — and agents stored
+earlier may still carry `none` from when sub-agents were given it.
 
 ### How a history is made to fit
 
-For `window` and `compact` the budget is `maxConversationRatio` of the model's
+For `compact` and `window` the budget is `maxConversationRatio` of the model's
 context window (128,000 tokens are assumed for a model whose window is not
 known). Three steps, in this order, each only as far as needed:
 
@@ -64,7 +69,16 @@ it. It reaches the model as a section *Earlier conversation (summarized)* at
 the end of the instructions, or — `summaryPlacement: user_message` — as a
 message of the user's ahead of the rest of the history. The model that writes
 it is the one named by `mindconnect.agent.stateless.llm-config-name`; without
-that setting, the agent's own.
+that setting, the agent's own. It needs nothing else configured.
+
+A summary is asked for only in a round whose history no longer fits its
+share, and only of what has to go: at most a budget's worth of the newest of
+it — a history that grew under another strategy is more than the summarising
+model reads, and what is older still is left out as `window` leaves it. If the
+summary call fails, the turn goes on: that round leaves out what does not fit
+as `window` does, logs a warning, and a later round summarises. The summary
+is asked for only for a round of the turn: a title, a review or the summary
+itself is never fitted nor summarised, so nothing recurses.
 
 What a session would send right now is visible through the `/memory` endpoint
 and in the admin UI's working-memory view: the instructions, the summary, and
@@ -76,15 +90,15 @@ The setting is the `memory` object in the agent's metadata. Three ways to set
 it:
 
 - **Admin UI** — the agent edit form has a *Memory (JSON)* field, pre-filled
-  with the setting the agent carries (`{"strategy": "window"}` for an agent
-  that carries none). Leave it blank to keep the stored setting; invalid JSON
+  with the setting the agent carries (`{"strategy": "compact"}` for an agent
+  that carries none; saved, it is stored as the agent's setting). Leave it blank to keep the stored setting; invalid JSON
   and a strategy there is none of are rejected on save. The agent detail page
   shows the active strategy at a glance.
 - **Agent JSON file** — `definition.metadata.memory` in the stored shape, or
   the `memoryConfig` object of the flat shape (see
   [below](#memoryconfig-in-agent-files-of-the-flat-shape)), in
   [`agent-definitions/*.json`](./agent-json.md).
-- **Nothing** — an agent without a setting runs with `window` in its default
+- **Nothing** — an agent without a setting runs with `compact` in its default
   settings.
 
 ## Setting reference
@@ -103,7 +117,7 @@ it:
 
 | Field | Default | Meaning |
 |-------|---------|---------|
-| `strategy` | `window` | `none`, `full`, `window` or `compact`. |
+| `strategy` | `compact` | `none`, `full`, `window` or `compact`. |
 | `maxConversationRatio` | `0.8` | Share of the model's context window the history may take. A share, not tokens: the same agent keeps working when it is given a model with another window. |
 | `maxMessages` | no limit | At most so many messages are sent, counted in whole turns. |
 | `toolResultPruning` | `when_full` | When an old tool result is shown as a note: `when_full`, `after_turn` or `off`. |

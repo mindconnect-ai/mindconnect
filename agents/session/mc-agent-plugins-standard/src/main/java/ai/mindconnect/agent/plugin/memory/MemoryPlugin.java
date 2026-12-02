@@ -12,6 +12,9 @@ import java.util.function.BiConsumer;
 import java.util.function.IntPredicate;
 import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -46,6 +49,8 @@ public final class MemoryPlugin implements Plugin {
 
     /** The plugin's name, and the {@link ModelCall#purpose()} of the summaries it asks for. */
     static final String NAME = "memory";
+
+    private static final Logger LOG = LoggerFactory.getLogger(MemoryPlugin.class);
 
     /** The window assumed for a model whose gateway does not know it. */
     private static final int DEFAULT_CONTEXT_WINDOW_TOKENS = 128_000;
@@ -141,10 +146,18 @@ public final class MemoryPlugin implements Plugin {
         Optional<ConversationSummary> summary = fit.summary();
         if (!fit.toSummarise().isEmpty()) {
             List<TurnMessage> left = fit.toSummarise();
-            summary = Optional.of(new ConversationSummary(
-                    summarizer.summarize(call.context(), call.context().turnId().value(), prompt.modelSettings(), summary, left),
-                    left.get(left.size() - 1).id()));
-            summaries.get().save(call.context().session().id(), summary.get());
+            try {
+                summary = Optional.of(new ConversationSummary(
+                        summarizer.summarize(call.context(), call.context().turnId().value(), prompt.modelSettings(),
+                                summary, left),
+                        left.get(left.size() - 1).id()));
+                summaries.get().save(call.context().session().id(), summary.get());
+            } catch (RuntimeException e) {
+                // A summary is no reason to fail the turn: this round leaves out what does not fit, as a
+                // window does, and a later round summarises it.
+                LOG.warn("Summarising the history of session {} failed; this round leaves out what does not fit: {}",
+                        call.context().session().id().value(), e.toString());
+            }
         }
         return placed(prompt, fit.sent(), summary, config.summaryPlacement());
     }
@@ -180,7 +193,11 @@ public final class MemoryPlugin implements Plugin {
             List<TurnMessage> counted = messages;
             int kept = firstTurnWhere(counted, from -> counter.count(counted.subList(from, counted.size())) > room);
             if (compact && kept > 0) {
-                toSummarise = List.copyOf(messages.subList(0, kept));
+                // At most a budget's worth is summarised: a history that grew under another strategy is more
+                // than the summarising model reads, and what is older still is left out as a window leaves it.
+                List<TurnMessage> left = messages.subList(0, kept);
+                int from = firstTurnWhere(left, start -> counter.count(left.subList(start, left.size())) > budget);
+                toSummarise = List.copyOf(left.subList(from, left.size()));
             }
             messages = messages.subList(kept, messages.size());
         }
