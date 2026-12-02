@@ -32,7 +32,9 @@ import ai.mindconnect.agent.trace.domain.TraceContext;
 import ai.mindconnect.agent.trace.domain.TraceId;
 import ai.mindconnect.agentrest.auth.CurrentUserResolver;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.agentrest.auth.SessionAccess;
+import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
@@ -49,6 +51,7 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.ResponseEntity;
 
 import java.lang.reflect.Proxy;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +64,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The usage, memory, traces and todos dialogs open a session for its owner
  * and for an admin of its namespace; anybody else gets what a session that
- * does not exist gets.
+ * does not exist gets. In the open default namespace, where every signed-in
+ * user is an admin, that does not reach other users' sessions while sign-in
+ * is on.
  */
 class SessionDialogAccessTest {
 
@@ -75,8 +80,7 @@ class SessionDialogAccessTest {
     private static final SessionId BOBS = SessionId.of("s-bob");
 
     private final AtomicReference<UserId> caller = new AtomicReference<>();
-    private final InMemoryLlmCallTraceRepository traceRepository =
-            new InMemoryLlmCallTraceRepository(LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), ScopeSupplier.fixed(TEAM));
+    private InMemoryLlmCallTraceRepository traceRepository;
     private SessionUiController sessionUiController;
     private SessionUsageUiController sessionUsageUiController;
     private TraceId alicesCall;
@@ -84,9 +88,19 @@ class SessionDialogAccessTest {
 
     @BeforeEach
     void setUp() {
-        ScopeSupplier scope = ScopeSupplier.fixed(TEAM);
+        NamespaceService namespaceService = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+        namespaceService.create(TEAM.value(), "Team", CAROL);
+        namespaceService.invite(TEAM, CAROL, namespaceService.actor(ALICE).email(), NamespaceRole.USER);
+        namespaceService.invite(TEAM, CAROL, namespaceService.actor(BOB).email(), NamespaceRole.USER);
+        build(namespaceService, TEAM, true);
+    }
+
+    /** The controllers, with Alice's and Bob's session in {@code namespace}. */
+    private void build(NamespaceService namespaceService, Namespace namespace, boolean authEnabled) {
+        ScopeSupplier scope = ScopeSupplier.fixed(namespace);
+        traceRepository = new InMemoryLlmCallTraceRepository(LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), scope);
         var sessions = new InMemorySessionRepository(scope);
-        var messages = new InMemorySessionMessageRepository(scope, java.time.Clock.systemUTC());
+        var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(scope), SessionDirectoryPolicy.unrestricted(), List.of(),
                 new SessionLifecycle(sessions, session -> Optional.empty(), session -> List.of(),
@@ -94,11 +108,6 @@ class SessionDialogAccessTest {
         var store = new DefaultSessionStore(sessions, messages);
         store.create(new Session(ALICES, ALICE, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         store.create(new Session(BOBS, BOB, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
-
-        NamespaceService namespaceService = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-        namespaceService.create(TEAM.value(), "Team", CAROL);
-        namespaceService.invite(TEAM, CAROL, namespaceService.actor(ALICE).email(), NamespaceRole.USER);
-        namespaceService.invite(TEAM, CAROL, namespaceService.actor(BOB).email(), NamespaceRole.USER);
 
         alicesCall = trace(ALICES);
         bobsCall = trace(BOBS);
@@ -124,7 +133,8 @@ class SessionDialogAccessTest {
                 .runtime();
         var costs = new SessionCostService(runtime, new InMemoryLlmPriceRepository(LlmScopeSupplier.local()),
                 new InMemoryLlmConfigRepository(LlmScopeSupplier.local()));
-        var access = new CallerSessionAccess(new SessionAccess(registry), currentUsers());
+        var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry, authEnabled)),
+                currentUsers());
         sessionUiController = new SessionUiController(registry,
                 new TodoListService(new InMemoryTodoListRepository(scope)), traceRepository, costs, access);
         sessionUsageUiController = new SessionUsageUiController(registry, costs, access);
@@ -148,6 +158,39 @@ class SessionDialogAccessTest {
     void an_admin_of_the_namespace_opens_every_dialog_of_somebody_elses_session() {
         caller.set(CAROL);
 
+        assertThat(statusesOf(ALICES, alicesCall)).containsOnly(200);
+    }
+
+    @Test
+    void in_the_open_default_namespace_each_signed_in_user_opens_only_their_own_sessions() {
+        build(new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT), Namespace.DEFAULT, true);
+
+        caller.set(ALICE);
+        assertThat(statusesOf(ALICES, alicesCall)).containsOnly(200);
+        assertThat(statusesOf(BOBS, bobsCall)).as("being admin of the configuration is not seeing Bob's session")
+                .containsOnly(404);
+        caller.set(BOB);
+        assertThat(statusesOf(BOBS, bobsCall)).containsOnly(200);
+        assertThat(statusesOf(ALICES, alicesCall)).containsOnly(404);
+    }
+
+    @Test
+    void in_the_open_default_namespace_without_sign_in_the_one_user_still_opens_every_session() {
+        build(new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT), Namespace.DEFAULT, false);
+
+        caller.set(ALICE);
+        assertThat(statusesOf(BOBS, bobsCall)).containsOnly(200);
+    }
+
+    @Test
+    void once_the_default_namespace_names_its_admins_an_admin_opens_every_session_again() {
+        Email carols = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT)
+                .actor(CAROL).email();
+        build(new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT, Clock.systemUTC(),
+                List.of(), id -> Optional.empty(), DefaultNamespaceService.DEFAULT_EMAIL_DOMAIN, List.of(carols)),
+                Namespace.DEFAULT, true);
+
+        caller.set(CAROL);
         assertThat(statusesOf(ALICES, alicesCall)).containsOnly(200);
     }
 

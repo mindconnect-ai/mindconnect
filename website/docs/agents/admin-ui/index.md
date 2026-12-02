@@ -273,7 +273,9 @@ namespace by arriving under a host: an admin has to invite them.
 
 Left unset, the default namespace stays open to every signed-in user, who is an
 admin there. That is what a single-user installation and the dev mode run on,
-and it is why nothing changes for them.
+and it is why nothing changes for them. With sign-in on, that admin shapes the
+configuration but sees only their own sessions, traces, memory and usage — see
+[The open default namespace](../authentication.md#the-open-default-namespace).
 
 ### A namespace per brand
 

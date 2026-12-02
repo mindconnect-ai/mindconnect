@@ -11,7 +11,8 @@ import java.util.Optional;
 /**
  * {@link SessionAccess} asked for the caller of the current request, as the session dialogs ask it:
  * usage, working memory, traces and todos open for the session's owner and for an admin of its
- * namespace. A request without a caller sees no session.
+ * namespace — not for every user of the open default namespace ({@link
+ * ai.mindconnect.agentrest.auth.Oversight}). A request without a caller sees no session.
  */
 @Component
 public class CallerSessionAccess {
@@ -24,7 +25,7 @@ public class CallerSessionAccess {
         this.currentUsers = currentUsers;
     }
 
-    /** The session, if the caller owns it or administers its namespace; else empty, as for a missing one. */
+    /** The session, if the caller owns it or oversees others in its namespace; else empty, as for a missing one. */
     public Optional<ManagedSession> ownedOrAdministered(SessionId sessionId) {
         return currentUsers.current().flatMap(caller -> sessionAccess.ownedOrAdministered(sessionId, caller));
     }
