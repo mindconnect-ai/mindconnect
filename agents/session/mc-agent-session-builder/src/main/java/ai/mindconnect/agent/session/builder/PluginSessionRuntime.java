@@ -69,6 +69,17 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
+    public Session session(SessionId sessionId) {
+        return sessionService().find(sessionId).orElseThrow(() ->
+                new IllegalArgumentException("There is no session " + sessionId.value()));
+    }
+
+    @Override
+    public Optional<Turn> unfinishedTurn(SessionId sessionId) {
+        return turnService().unfinishedTurn(sessionId);
+    }
+
+    @Override
     public List<TurnMessage> messages(SessionId sessionId) {
         return registry.get(SessionStore.class).messages(sessionId);
     }

@@ -30,8 +30,8 @@ final class AnsweredTurn {
     }
 
     /** What a typed {@code ask} submits: the message, with the schema its answer has to fit on it. */
-    static TurnRequest request(SessionId sessionId, String message, Class<?> answerType) {
-        return new TurnRequest(sessionId, List.of(new ContentPart.Text(message)),
+    static TurnRequest request(SessionId sessionId, List<ContentPart> content, Class<?> answerType) {
+        return new TurnRequest(sessionId, content,
                 Map.of(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap()));
     }
 
