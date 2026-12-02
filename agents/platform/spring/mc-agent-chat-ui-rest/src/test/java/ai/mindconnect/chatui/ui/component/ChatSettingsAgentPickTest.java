@@ -60,14 +60,14 @@ class ChatSettingsAgentPickTest {
         var applied = ChatSettingsComponent.applied(SECRETARY, ChatAgent.id(DEFAULT_CHAT), DEFAULT_CHAT,
                 new Values("openai-default", "You are the user's secretary."));
 
-        assertThat(applied.referTo()).isEqualTo(ChatAgent.id(SECRETARY));
-        assertThat(applied.own().id()).isEqualTo(ChatAgent.id(SECRETARY));
-        assertThat(ChatAgent.model(applied.own())).isEqualTo("openai-default");
-        assertThat(applied.own().definition().instructions()).isEqualTo("You are the user's secretary.");
+        assertThat(applied.switchTo()).isEqualTo(ChatAgent.id(SECRETARY));
+        assertThat(applied.changed().id()).isEqualTo(ChatAgent.id(SECRETARY));
+        assertThat(ChatAgent.model(applied.changed())).isEqualTo("openai-default");
+        assertThat(applied.changed().definition().instructions()).isEqualTo("You are the user's secretary.");
     }
 
     @Test
-    void anotherAgentAsItIsIsReferredTo() {
+    void anotherAgentAsItIsTakesOverUnchanged() {
         var applied = ChatSettingsComponent.applied(SECRETARY, ChatAgent.id(DEFAULT_CHAT), DEFAULT_CHAT,
                 new Values("claude-default", "You are the user's secretary."));
 
@@ -75,13 +75,20 @@ class ChatSettingsAgentPickTest {
     }
 
     @Test
-    void theChatsOwnAgentWithAnotherModelBecomesTheChatsOwn() {
+    void theChatsOwnAgentWithAnotherModelChangesTheChatsCopy() {
         var applied = ChatSettingsComponent.applied(DEFAULT_CHAT, ChatAgent.id(DEFAULT_CHAT), DEFAULT_CHAT,
                 new Values("openai-default", ""));
 
-        assertThat(applied.referTo()).isNull();
-        assertThat(ChatAgent.model(applied.own())).isEqualTo("openai-default");
-        assertThat(applied.own().definition().instructions()).isEqualTo("You are a skilled assistant.");
+        assertThat(applied.switchTo()).isNull();
+        assertThat(ChatAgent.model(applied.changed())).isEqualTo("openai-default");
+        assertThat(applied.changed().definition().instructions()).isEqualTo("You are a skilled assistant.");
+    }
+
+    @Test
+    void theChatsOwnAgentAsTheChatHasItChangesNothing() {
+        assertThat(ChatSettingsComponent.applied(DEFAULT_CHAT, ChatAgent.id(DEFAULT_CHAT), DEFAULT_CHAT,
+                new Values("agent-default", "You are a skilled assistant.")))
+                .isEqualTo(new ChatSettingsComponent.Applied(null, null));
     }
 
     @Test

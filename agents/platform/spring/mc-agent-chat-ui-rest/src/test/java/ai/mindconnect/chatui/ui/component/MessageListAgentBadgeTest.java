@@ -10,8 +10,8 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A chat that changed anything of its agent runs on settings of its own and
- * no longer follows that agent; the header says so, whatever was changed.
+ * A chat that changed anything of its copy of the agent says so in the header,
+ * whatever was changed: the agent's name alone would claim the agent's settings.
  */
 class MessageListAgentBadgeTest {
 
@@ -20,13 +20,13 @@ class MessageListAgentBadgeTest {
             ai.mindconnect.chatui.ChatFixture.agent("coder", "", "", "cfg");
 
     @Test
-    void aChatOnItsOwnSettingsSaysSoInTheHeader() throws Exception {
+    void aChatThatChangedItsAgentSaysSoInTheHeader() throws Exception {
         String own = JSON.writeValueAsString(new MessageListComponent(new SessionId("s-1"), AGENT, List.of(), null, MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create())
-                .withOwnSettings(true).render());
+                .withChangedInSession(true).render());
         String following = JSON.writeValueAsString(
                 new MessageListComponent(new SessionId("s-1"), AGENT, List.of(), null, MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create()).render());
 
-        assertThat(own).contains("own settings");
-        assertThat(following).doesNotContain("own settings");
+        assertThat(own).contains("changed in this chat");
+        assertThat(following).doesNotContain("changed in this chat");
     }
 }

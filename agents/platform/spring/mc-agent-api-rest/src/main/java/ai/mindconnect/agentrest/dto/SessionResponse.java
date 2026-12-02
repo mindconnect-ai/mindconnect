@@ -9,6 +9,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionAgent;
 
 /**
  * A session as the REST API answers with it: who owns it, which agent it
@@ -22,10 +23,15 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
  *                   mean the session is busy, {@code INTERRUPTED} that it waits for an answer.
  *                   Read from the turn when the session is asked for and never stored, so a
  *                   client that opens while a turn runs sees it without having heard it begin
+ * @param agentOutdated {@code null} while the stored agent is as the session took it when it began;
+ *                   {@code AGENT_CHANGED} when it was edited since, {@code AGENT_DELETED} when it is gone.
+ *                   The session runs on its copy either way; a new session runs on the agent as it is now
+ * @param agentChangedInSession whether the session's copy was changed in the session — its model,
+ *                   prompt, tools or sub-agents — since it began
  */
 public record SessionResponse(String id, String userId, String parentId, String agentId, String title, String type,
                               String status, String workingDir, List<String> additionalDirs, Instant createdAt,
-                              String turnId, String turnStatus) {
+                              String turnId, String turnStatus, String agentOutdated, boolean agentChangedInSession) {
 
     public static SessionResponse of(ManagedSession session, Optional<Turn> running) {
         return new SessionResponse(session.id().value(),
@@ -37,6 +43,8 @@ public record SessionResponse(String id, String userId, String parentId, String 
                 session.directories().workingDirectory().map(Path::toString).orElse(null),
                 session.directories().additionalDirectories().stream().map(Path::toString).toList(), session.createdAt(),
                 running.map(turn -> turn.id().value()).orElse(null),
-                running.map(turn -> turn.status().name()).orElse(null));
+                running.map(turn -> turn.status().name()).orElse(null),
+                session.agent().flatMap(SessionAgent::outdated).map(Enum::name).orElse(null),
+                session.agent().map(SessionAgent::changedInSession).orElse(false));
     }
 }

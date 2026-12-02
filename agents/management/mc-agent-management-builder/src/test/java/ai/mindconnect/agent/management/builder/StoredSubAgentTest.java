@@ -39,7 +39,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * A session on a stored agent that hands work to a stored sub-agent: the sub-agent's session runs on
- * the sub-agent, not on the stored agent its caller follows.
+ * the sub-agent, not on the stored agent its caller was opened on.
  */
 @Timeout(30)
 class StoredSubAgentTest {
@@ -85,11 +85,15 @@ class StoredSubAgentTest {
         InstructionsModel model = new InstructionsModel();
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = plainRuntime(registry, model, key -> true)) {
-            leadAsksResearcher(registry, runtime);
-        }
+            ManagedSession lead = leadAsksResearcher(registry, runtime);
 
-        assertThat(model.instructions.get(1)).as("everything inherited, the stored agent too")
-                .contains("Lead instructions.");
+            SessionManagement sessions = registry.get(SessionManagement.class);
+            assertThat(sessions.children(lead.id())).singleElement().satisfies(child ->
+                    assertThat(child.metadata()).as("everything inherited, the stored agent's id too")
+                            .containsEntry(ManagedSession.AGENT_ID, lead.agentId().orElseThrow().value()));
+        }
+        // What a session runs on is its own definition, whatever its metadata names.
+        assertThat(model.instructions.get(1)).contains("Researcher instructions.");
     }
 
     /** A session runtime with the management plugin and nothing of the installation's assembly. */
@@ -108,7 +112,7 @@ class StoredSubAgentTest {
                 .build();
     }
 
-    private static void leadAsksResearcher(PluginRegistry registry, SessionRuntime runtime) {
+    private static ManagedSession leadAsksResearcher(PluginRegistry registry, SessionRuntime runtime) {
         AgentManagement agents = registry.get(AgentManagement.class);
         SessionManagement sessions = registry.get(SessionManagement.class);
         agents.create(ManagedAgent.of(AgentDefinition.of("researcher", "Researches.", "Researcher instructions.")));
@@ -116,6 +120,7 @@ class StoredSubAgentTest {
                 AgentDefinition.of("lead", "Leads.", "Lead instructions.").withSubAgents(List.of("researcher"))));
         ManagedSession opened = sessions.open(sessions.specOn(UserId.of("ada"), lead.id()));
         runtime.ask(opened.id(), "Research it.");
+        return opened;
     }
 
     /** The lead hands out once, everyone else answers; keeps the instructions of every turn's model call. */

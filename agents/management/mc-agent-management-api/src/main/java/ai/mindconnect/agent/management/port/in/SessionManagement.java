@@ -10,6 +10,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
@@ -41,8 +42,10 @@ public interface SessionManagement {
     }
 
     /**
-     * Opens a session that runs on the spec's agent: a definition of its own, or, for a spec made by
-     * {@link #specOn}, the stored agent as it stands when a turn begins.
+     * Opens a session that runs on the spec's agent from now on, whatever later becomes of the stored
+     * agent it was taken from. A spec that names a stored agent ({@link ManagedSession#AGENT_ID}, as one
+     * made by {@link #specOn}) marks the session with that agent as it stands now, so the session can
+     * tell later whether the agent changed ({@link SessionAgent#outdated()}).
      *
      * <p>Its directories each have to pass the installation's {@link SessionDirectoryPolicy}, except
      * where a parent already works; without a working directory the session gets the one the policy
@@ -55,8 +58,8 @@ public interface SessionManagement {
     /**
      * The spec of the user's session on a stored agent, to be made further with the spec's own
      * methods and opened with {@link #open(SessionSpec)}: its agent is the stored one as it stands
-     * now, and its metadata refers to it ({@link ManagedSession#AGENT_ID}), so the session follows
-     * the stored agent from turn to turn.
+     * now, and its metadata names it ({@link ManagedSession#AGENT_ID}) as where the session's
+     * definition came from.
      *
      * @throws IllegalArgumentException for an agent that does not exist
      */
@@ -143,36 +146,37 @@ public interface SessionManagement {
     ManagedSession detachFile(SessionId sessionId, String fileName);
 
     /**
-     * A definition of the session's own to run on; what was said stays. A
-     * session that referred to a managed agent stops following it and keeps
-     * it as where the definition came from.
+     * Changes the session's copy of its agent: the session runs on this definition from now on, and
+     * what was said stays. The stored agent it was taken from stays where it came from, so the session
+     * shows as {@link SessionAgent#changedInSession() changed in the session}.
      */
     ManagedSession changeAgent(SessionId sessionId, AgentDefinition agent);
 
     /**
-     * The session runs on this managed agent from now on, as that agent
-     * stands when a turn begins.
+     * The session runs on this stored agent from now on, as the agent stands now: its definition is
+     * taken as the session's copy, the session's own changes are dropped, and the session is marked
+     * with the agent as it is now. After a {@link #fork}, how a session continues its history on an
+     * agent that changed since it began.
      *
      * @throws IllegalArgumentException also if there is no such agent
      */
     ManagedSession useAgent(SessionId sessionId, AgentId agent);
 
     /**
-     * The definition a turn in this session runs on now: the managed agent's
-     * for a session that refers to one — as last seen, should that agent be
-     * gone — else the session's own. Empty for a session without an agent.
+     * The definition the session's next turn runs on: the session's copy. Empty for a session without
+     * an agent.
      */
     Optional<AgentDefinition> agentOf(SessionId sessionId);
 
     /**
-     * {@code TurnService.submit} on the agent the session runs on now ({@link #agentOf}); refuses a
+     * {@code TurnService.submit} on the agent the session runs on ({@link #agentOf}); refuses a
      * session without an agent.
      *
      * @return the turn, to follow or wait for through the {@code TurnService}
      * @throws IllegalArgumentException if there is no such session
      * @throws IllegalStateException    for a session without an agent
      */
-    TurnId submitOnCurrentAgent(TurnRequest request);
+    TurnId submit(TurnRequest request);
 
     /**
      * Deletes the session with what was said in it and every session under

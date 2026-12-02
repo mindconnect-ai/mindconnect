@@ -7,6 +7,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
+import ai.mindconnect.chatui.ui.component.AgentChangedNotice;
 import ai.mindconnect.chatui.ui.component.ChatAgent;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -56,16 +57,12 @@ public final class ChatPage {
         this.json = json;
         this.messageListComponent = new MessageListComponent(sessionId, agent, history, memory, subAgentTree, json)
                 .withSessionTitle(session.title().orElse(null))
-                .withParentSession(session.parentId().orElse(null));
+                .withParentSession(session.parentId().orElse(null))
+                .withChangedInSession(session.agent().map(SessionAgent::changedInSession).orElse(false));
         this.chatForm = new ChatFormComponent(sessionId, ChatAgent.id(agent), streaming)
                 .withModelLabel(ChatAgent.model(agent))
                 .withAgentCounts(agent, List.of())
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null));
-    }
-
-    public ChatPage withOwnSettings(boolean ownSettings) {
-        messageListComponent.withOwnSettings(ownSettings);
-        return this;
     }
 
     /** So the "+" menu's Tools badge counts what the Tools picker counts. */
@@ -97,9 +94,10 @@ public final class ChatPage {
             items.add(ai.mindconnect.ui.model.UiMenuItem.link("parent", "Parent session",
                     "/chat/sessions/" + session.parentId().orElseThrow().value()).icon("arrow-up"));
         }
-        // An inline session agent's id resolves to nothing: no agent to go back to.
-        boolean registryAgent = session.agent().map(SessionAgent.Ref.class::isInstance).orElse(true);
-        if (registryAgent && session.agentId().isPresent()) {
+        // A deleted agent has no page to go back to.
+        boolean deleted = session.agent().flatMap(SessionAgent::outdated)
+                .filter(SessionAgent.Outdated.AGENT_DELETED::equals).isPresent();
+        if (!deleted && session.agentId().isPresent()) {
             String back = links.backHref(
                     session.agentId().get(), sessionId);
             if (back != null) {
@@ -173,8 +171,9 @@ public final class ChatPage {
 
     /** Just the conversation, so a host can put it in its own shell. */
     public UiSection renderContent() {
-        var chatPanel = UiSection.of("chat-panel-" + session.id().value(), null)
-                .section("messages", null,
+        var chatPanel = UiSection.of("chat-panel-" + session.id().value(), null);
+        AgentChangedNotice.of(session).ifPresent(notice -> chatPanel.section("notice", null, notice));
+        chatPanel.section("messages", null,
                         ai.mindconnect.ui.model.UiScrollPane
                                 .of(scrollPaneId(), messageListComponent.render())
                                 .stickToLatest(true))

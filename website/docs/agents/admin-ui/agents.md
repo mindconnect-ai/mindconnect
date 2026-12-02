@@ -111,6 +111,18 @@ a turn is not supported yet. The chat view also offers:
   `code_execute`; only the session's owner sees them;
 - a **Parent Session** link when you're inside a sub-agent's session.
 
+A session keeps the agent as it was when the session began: editing the agent
+later does not change a session that is already open. What you change in the
+chat itself — the model and prompt under *Agent, model & prompt*, tools and
+sub-agents behind the composer's "+" — changes this chat's copy of the agent
+only, and the header then reads *changed in this chat*. When the agent was
+edited after the session began, opening the session shows a hint: the agent
+has changed since this session began, with **Start a new session with this
+history** — a new session with everything said so far, on the agent as it is
+now; the chat's own changes are not carried over, and the hint says so when
+there are any. **Dismiss** hides the hint until the session is opened again.
+A session whose agent was deleted says so and keeps running on its copy.
+
 ### Usage and cost {#usage-and-cost}
 
 The usage dialog shows the session's tokens — input and output, and the

@@ -111,7 +111,7 @@ class AgentApiControllerSessionStreamTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         // The chat submits through the management; here the runtime's turn service stands behind it.
-        when(management.submitOnCurrentAgent(any())).thenAnswer(call ->
+        when(management.submit(any())).thenAnswer(call ->
                 runtime.turnService().submit(call.<TurnRequest>getArgument(0)));
         when(management.subscribe(any(), any())).thenAnswer(call -> {
             SessionLifecycleListener listener = call.getArgument(1);

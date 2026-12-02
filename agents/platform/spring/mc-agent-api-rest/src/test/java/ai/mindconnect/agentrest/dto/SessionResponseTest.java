@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -29,6 +30,23 @@ class SessionResponseTest {
 
         assertThat(answered.turnId()).isEqualTo("t1");
         assertThat(answered.turnStatus()).isEqualTo("INTERRUPTED");
+    }
+
+    @Test
+    void a_session_says_whether_its_agent_changed_since_it_began_and_whether_it_changed_its_copy() {
+        assertThat(SessionResponse.of(session, Optional.empty()))
+                .satisfies(fresh -> assertThat(fresh.agentOutdated()).isNull())
+                .satisfies(fresh -> assertThat(fresh.agentChangedInSession()).isFalse());
+
+        ManagedSession outdated = new ManagedSession(session.id(), session.userId(), session.parentId(),
+                Optional.of(new SessionAgent(session.agent().orElseThrow().definition(), true,
+                        Optional.of(SessionAgent.Outdated.AGENT_CHANGED))),
+                session.title(), session.type(), session.status(), session.directories(), session.createdAt(),
+                session.metadata());
+        SessionResponse answered = SessionResponse.of(outdated, Optional.empty());
+
+        assertThat(answered.agentOutdated()).isEqualTo("AGENT_CHANGED");
+        assertThat(answered.agentChangedInSession()).isTrue();
     }
 
     @Test

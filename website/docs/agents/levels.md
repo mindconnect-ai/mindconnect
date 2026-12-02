@@ -287,8 +287,8 @@ public final class SessionDemo {
 **Management** — `ToolBindingDemo` in
 [`mc-agent-management-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-management-demo),
 with the lines that print what the model is offered removed. The agent is
-stored in the installation, the session belongs to a user and follows the
-stored agent, and everything is on files under the data directory, a waiting
+stored in the installation, the session belongs to a user and runs on the
+stored agent as it was when the session began, and everything is on files under the data directory, a waiting
 turn included. The agent uses the one tool twice, each time under a name of
 its own and with a parameter fixed in advance — what only a level with the
 tool registry applies:
@@ -382,7 +382,7 @@ line. The full list is the
 - `ParallelSessionsDemo` — several sessions of one user at once, heard through one subscription.
 
 **Management** — `mc-agent-management-demo`, `mc-agent-mcp-demo`
-- `StoredAgentDemo` — a session that follows its stored agent as it is edited.
+- `StoredAgentDemo` — a session keeps its stored agent as it began; a fork takes up the edited agent with the history.
 - `ToolBindingDemo` — one tool used twice under names of its own, with parameters fixed in advance.
 - `NamespaceDemo` — several namespaces with agents of the same name.
 - `UserToolDemo` — a tool switched on for one user alone.

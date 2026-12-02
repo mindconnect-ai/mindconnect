@@ -289,26 +289,38 @@ public class ChatUiController {
         var applied = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.applied(def, boundAgentId(session),
                 effective(session), new ai.mindconnect.chatui.ui.component.ChatSettingsComponent.Values(
                         body.str("llmConfigName"), body.str("systemPrompt")));
-        if (applied.referTo() != null) {
-            sessionManagement.useAgent(sessionId, applied.referTo());
+        if (applied.switchTo() != null) {
+            sessionManagement.useAgent(sessionId, applied.switchTo());
         }
-        if (applied.own() != null) {
-            own(session, applied.own(), applied.own().definition());
+        if (applied.changed() != null) {
+            change(session, applied.changed(), applied.changed().definition());
         }
         var saved = sessionManagement.find(sessionId).orElseThrow();
-        String userId = userId(user);
-        var page = shell(saved, chats(userId));
-        ai.mindconnect.chatui.ui.component.OwnSettingsNotice.of(session.agent(), saved.agent()).ifPresent(page::toast);
-        return ResponseEntity.ok(page);
+        return ResponseEntity.ok(shell(saved, chats(userId(user))));
+    }
+
+    /**
+     * A new session with this chat's history, on the stored agent the chat was taken from as that agent
+     * is now: what the hint over a chat whose agent changed offers.
+     */
+    @PostMapping("/sessions/{sessionId}/start-on-current-agent")
+    public ResponseEntity<UiPage> startOnCurrentAgent(@PathVariable("sessionId") String sessionIdValue,
+                                                      @CurrentUser UserId user) {
+        SessionId sessionId = SessionId.of(sessionIdValue);
+        var sessionOpt = ownedSession(sessionId, user);
+        if (sessionOpt.isEmpty() || boundAgentId(sessionOpt.get()) == null) return ResponseEntity.notFound().build();
+        var forked = sessionManagement.useAgent(sessionManagement.fork(sessionId).id(), boundAgentId(sessionOpt.get()));
+        log.info("Chat {} continued as {} on the current agent", sessionId, forked.id());
+        return ResponseEntity.ok(shell(forked, historyOf(UserId.of(userId(user)), forked)));
     }
 
     private ManagedAgent effective(ManagedSession chat) {
         return ChatAgent.effective(sessionManagement, agentManagement, chat);
     }
 
-    /** The chat runs on this definition from now on, and on no stored agent's. */
-    private void own(ManagedSession chat, ManagedAgent effective,
-                     ai.mindconnect.agent.loop.domain.AgentDefinition changed) {
+    /** The chat's copy of its agent changes to this definition; the stored agent stays as it is. */
+    private void change(ManagedSession chat, ManagedAgent effective,
+                        ai.mindconnect.agent.loop.domain.AgentDefinition changed) {
         sessionManagement.changeAgent(chat.id(), effective.id() == null ? changed
                 : ChatAgent.identified(effective.withDefinition(changed)).definition());
     }
@@ -712,17 +724,11 @@ public class ChatUiController {
         def.definition().tools().forEach(t -> out.putIfAbsent(t.name(), t.deferred()));
         return out;
     }
-    /**
-     * A definition of its own taken from a stored agent no longer follows that
-     * agent, and the header must not claim it does.
-     */
-    private static boolean ownSettings(ManagedSession session) {
-        return session.agent().orElse(null) instanceof SessionAgent.Own own && own.origin() != null;
-    }
-
-    /** {@code null} for a chat that runs on a definition of its own. */
-    private AgentId boundAgentId(ManagedSession session) {
-        return session.agent().orElse(null) instanceof SessionAgent.Ref ref ? ref.id() : null;
+    /** The stored agent the chat was taken from; {@code null} for none, and for one that is gone. */
+    private static AgentId boundAgentId(ManagedSession session) {
+        boolean deleted = session.agent().flatMap(SessionAgent::outdated)
+                .filter(SessionAgent.Outdated.AGENT_DELETED::equals).isPresent();
+        return deleted ? null : session.agentId().orElse(null);
     }
 
     /** Read in one go rather than one lookup per conversation. */
@@ -896,7 +902,7 @@ public class ChatUiController {
         var chosen = selection(effective);
         apply(chosen, tool, state);
         var saved = replaceTools(sessionOpt.get(), chosen, null);
-        return ResponseEntity.ok(afterToolChange(sessionOpt.get(), saved,
+        return ResponseEntity.ok(afterToolChange(saved,
                 ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.BODY_ID,
                 toolsPicker(saved)));
     }
@@ -915,7 +921,7 @@ public class ChatUiController {
         offeredToolsByGroup().getOrDefault(group, java.util.Set.of())
                 .forEach(tool -> apply(chosen, tool, state));
         var saved = replaceTools(sessionOpt.get(), chosen, null);
-        return ResponseEntity.ok(afterToolChange(sessionOpt.get(), saved,
+        return ResponseEntity.ok(afterToolChange(saved,
                 ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.BODY_ID,
                 toolsPicker(saved)));
     }
@@ -961,7 +967,7 @@ public class ChatUiController {
             subAgents.removeIf(agent::equalsIgnoreCase);
         }
         var saved = replaceTools(sessionOpt.get(), selection(effective), List.copyOf(subAgents));
-        return ResponseEntity.ok(afterToolChange(sessionOpt.get(), saved,
+        return ResponseEntity.ok(afterToolChange(saved,
                 ai.mindconnect.chatui.ui.component.ChatSubAgentsComponent.BODY_ID,
                 subAgentsPicker(saved)));
     }
@@ -1074,13 +1080,11 @@ public class ChatUiController {
     }
 
     /** The composer is redrawn too: its "+" carries the tool count. */
-    private UiPatch afterToolChange(ManagedSession before, ManagedSession saved, String bodyId,
+    private UiPatch afterToolChange(ManagedSession saved, String bodyId,
                                     ai.mindconnect.ui.model.UiNode body) {
-        var patch = UiPatch.of()
+        return UiPatch.of()
                 .patch(UiPatch.Operation.replace(bodyId, body))
                 .patch(composerRefresh(saved));
-        ai.mindconnect.chatui.ui.component.OwnSettingsNotice.of(before.agent(), saved.agent()).ifPresent(patch::toast);
-        return patch;
     }
 
     /**
@@ -1097,9 +1101,8 @@ public class ChatUiController {
         if (subAgents != null) {
             changed = changed.withSubAgents(subAgents);
         }
-        // A chat that refers to its agent keeps referring to it until something really differs.
         if (!changed.equals(effective.definition())) {
-            own(session, effective, changed);
+            change(session, effective, changed);
         }
         return sessionManagement.find(session.id()).orElseThrow();
     }
@@ -1149,7 +1152,6 @@ public class ChatUiController {
                 objectMapper)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
                         llmConfigRepository, environment, ChatAgent.model(agent)))
-                .withOwnSettings(ownSettings(session))
                 .withBubbledApprovals(bubbledApprovalCards(SessionOwnership.idOf(session)))
                 .withHostLinks(hostLinks)
                 .withOfferedTools(offeredToolNames());

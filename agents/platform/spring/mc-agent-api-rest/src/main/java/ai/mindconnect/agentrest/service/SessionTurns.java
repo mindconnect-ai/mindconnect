@@ -31,9 +31,9 @@ public class SessionTurns {
         this.registry = registry;
     }
 
-    /** Starts a turn in the session, as the agent the session has right now. */
+    /** Starts a turn in the session, on the agent the session keeps. */
     public TurnId submit(SessionId sessionId, List<ContentPart> input) {
-        return registry.get(SessionManagement.class).submitOnCurrentAgent(new TurnRequest(sessionId, input, Map.of()));
+        return registry.get(SessionManagement.class).submit(new TurnRequest(sessionId, input, Map.of()));
     }
 
     /** The session's turn that runs or waits to run; empty when the session is idle. */

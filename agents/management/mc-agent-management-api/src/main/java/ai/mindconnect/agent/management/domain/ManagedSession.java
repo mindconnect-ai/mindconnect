@@ -24,7 +24,8 @@ import ai.mindconnect.agent.session.domain.Session;
  * through the runtime can set them from the start.
  *
  * @param parentId  the session this one stands under; empty at the top
- * @param agent     the agent the session runs on; empty for a session
+ * @param agent     the agent the session runs on, and how it stands against
+ *                  the stored agent it was taken from; empty for a session
  *                  whose turns each bring their own
  * @param title     empty until one was found or given
  * @param type      what kind of session it is, for a client that keeps
@@ -62,10 +63,20 @@ public record ManagedSession(
      */
     public static final String AGENT_ID = "agentId";
 
-    /** Metadata of a session: {@link #REF} for one that refers to the managed agent under {@link #AGENT_ID}. */
+    /**
+     * Metadata key of the mark of the agent a session began with: a digest of the stored agent's
+     * definition then, or of the session's own definition for one taken from no stored agent. What tells
+     * whether the agent changed since, and whether the session changed its copy.
+     */
+    public static final String AGENT_DIGEST = "agentDigest";
+
+    /**
+     * Metadata key of a session stored before sessions kept their agent: {@link #REF} for one that
+     * followed the stored agent under {@link #AGENT_ID}. Read once, when such a session takes the
+     * agent's definition as it is then; never written.
+     */
     public static final String AGENT = "agent";
     public static final String REF = "ref";
-    public static final String OWN = "own";
 
     /** The type of a session that names none: a conversation with a person. */
     public static final String CHAT = "chat";
