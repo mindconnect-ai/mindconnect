@@ -17,6 +17,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -32,6 +34,7 @@ import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.schema.TypeSchema;
 
 /**
  * Sessions and their turns as one piece a program holds: open a session, say something in it
@@ -274,14 +277,7 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
      * @throws TurnRefusedException if a guard refuses the message
      */
     default String ask(SessionId sessionId, List<ContentPart> content) {
-        Turn turn = start(sessionId, content, event -> { });
-        if (turn.failure().isPresent()) {
-            throw new TurnFailedException(turn.failure().get(), null);
-        }
-        if (turn.status() != TurnStatus.COMPLETED) {
-            throw new TurnNotCompletedException(outcomeOf(turn));
-        }
-        return turn.text();
+        return answered(start(sessionId, content, event -> { })).text();
     }
 
     /** As {@link #ask(SessionId, List)}, for a message that is text only. */
@@ -289,9 +285,49 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
         return ask(sessionId, List.of(new ContentPart.Text(message)));
     }
 
+    /**
+     * As {@link #ask(SessionId, List)}, with the answer as a value of {@code answerType} — a record or a
+     * simple class of strings, numbers, booleans, enums and lists ({@link TypeSchema}). The turn is offered
+     * the {@link TurnHistory#ANSWER_TOOL}, whose parameters are the type's schema, and gives its answer by
+     * calling it; tools and sub-agents work before that as in any turn. Arguments that do not fit the schema
+     * are handed back to the model as the call's error, and a turn that answers in plain text is reminded
+     * once. The answer is stored as the turn's final message, as JSON text, so the session goes on as after
+     * any other turn.
+     *
+     * @throws TurnNotCompletedException as {@link #ask(SessionId, List)} does, also for a turn that waits for an
+     *                                   approval: what {@link #resume} then returns carries the answer as text
+     * @throws TurnFailedException       as {@link #ask(SessionId, List)} does, and of kind
+     *                                   {@link TurnFailure.Kind#ANSWER_NOT_GIVEN} when the turn ended without an
+     *                                   answer that fits, the reminder notwithstanding
+     * @throws TurnRefusedException      if a guard refuses the message
+     * @throws IllegalArgumentException  for a type no schema describes
+     */
+    default <T> T ask(SessionId sessionId, List<ContentPart> content, Class<T> answerType) {
+        Map<String, Object> answerSchema = Map.of(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap());
+        Turn turn = answered(attach(turnService().submit(new TurnRequest(sessionId, content, answerSchema)),
+                event -> { }));
+        return TurnHistory.answer(turnService().messages(turn.id()), turn.id().value(), answerType);
+    }
+
+    /** As {@link #ask(SessionId, List, Class)}, for a message that is text only. */
+    default <T> T ask(SessionId sessionId, String message, Class<T> answerType) {
+        return ask(sessionId, List.of(new ContentPart.Text(message)), answerType);
+    }
+
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */
     @Override
     void close();
+
+    /** The turn, once it is known to have ended with an answer; how it did not, thrown as {@link #ask} says. */
+    private Turn answered(Turn turn) {
+        if (turn.failure().isPresent()) {
+            throw new TurnFailedException(turn.failure().get(), null);
+        }
+        if (turn.status() != TurnStatus.COMPLETED) {
+            throw new TurnNotCompletedException(outcomeOf(turn));
+        }
+        return turn;
+    }
 
     /**
      * A waiting turn's outcome names what it asks, also where the runtime has recorded none yet — a
