@@ -128,6 +128,14 @@ public final class Channel<E> {
         return seq;
     }
 
+    /**
+     * What the buffer keeps now, oldest first: for a subscriber that picks the seq to
+     * {@linkplain #subscribe(long, Predicate, Consumer) subscribe after} from what was said.
+     */
+    public synchronized List<Event<E>> buffered() {
+        return List.copyOf(buffer);
+    }
+
     public synchronized long earliestBufferedSeq() {
         return buffer.isEmpty() ? seq : buffer.peekFirst().seq();
     }

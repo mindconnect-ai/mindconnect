@@ -1,13 +1,17 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
-import java.util.Optional;
-
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.domain.TurnProgress;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -19,6 +23,9 @@ import ai.mindconnect.taskqueue.TaskRecord;
  * {@code error} for a turn that failed, {@code cancelled} for one that was cancelled —
  * and that it waits for an answer. Told after the fact, so whoever hears a stop and asks for
  * the turn finds it stopped; and told for every way a turn task stops, so no stop goes unsaid.
+ * Each stop carries the turn as the transition left it, and the submitted turn it runs under
+ * ({@link SessionEvent#stopOf}): what a follower needs is read here, at the transition, not
+ * afterwards from a record the queue may have moved on or forgotten.
  *
  * <p>The queue calls this on the thread of the transition, in no scope of its own: each event
  * is told in the scope the turn was submitted in, as its worker runs.
@@ -47,7 +54,7 @@ final class TurnStopReporter implements TaskListener {
             Turn turn = turnTaskMapper.turn(task);
             // What the turn still asked nobody will answer now: its time limits go with it.
             approvalsAsked(task, turn).forEach(approvalTimeLimit::withdraw);
-            tell(task, SessionEventHub.endOf(turn));
+            tell(task, turn, SessionEventHub.endOf(turn));
         }
     }
 
@@ -63,7 +70,8 @@ final class TurnStopReporter implements TaskListener {
             List<Interruption> asked = CallDecisionLog.fromState(task.state().get(TurnTaskMapper.DECISIONS))
                     .interruptions(turn.id(), turn.sessionId());
             if (!asked.isEmpty()) {
-                tell(task, SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Waiting()));
+                tell(task, turn, SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(),
+                        new SessionStreamEvent.Waiting()));
             }
             approvalsAsked(task, turn).forEach(approval -> approvalTimeLimit.watch(task, approval));
         }
@@ -75,8 +83,32 @@ final class TurnStopReporter implements TaskListener {
                 .filter(open -> Interruption.TOOL_APPROVAL.equals(open.kind())).toList();
     }
 
-    private void tell(TaskRecord task, SessionEvent event) {
-        scope.runIn(CallerBoundWorker.scopeOf(task), () -> sessionStore.find(event.sessionId())
-                .ifPresent(session -> sessionEventHub.publish(session, turnTaskMapper.withTurnsAbove(task), event)));
+    private void tell(TaskRecord task, Turn turn, SessionEvent event) {
+        scope.runIn(CallerBoundWorker.scopeOf(task), () -> {
+            List<TurnId> turns = turnTaskMapper.withTurnsAbove(task);
+            List<Turn> stopped = new ArrayList<>(List.of(asStopped(turn)));
+            TurnId submitted = turns.get(turns.size() - 1);
+            if (!submitted.equals(turn.id())) {
+                turnTaskMapper.turn(submitted).map(this::asStopped).ifPresent(stopped::add);
+            }
+            sessionStore.find(event.sessionId()).ifPresent(session ->
+                    sessionEventHub.publish(session, turns, event.withStoppedTurns(stopped)));
+        });
+    }
+
+    /**
+     * The turn as its stop tells it. A turn that waits for an answer keeps no outcome, so what it
+     * asks and what it used so far — counted from what it wrote — are put on it here.
+     */
+    private Turn asStopped(Turn turn) {
+        if (!turn.waitsForAnswer()) {
+            return turn;
+        }
+        TurnProgress soFar = TurnProgress.of(sessionStore.messages(turn.sessionId(), turn.id()));
+        TurnOutcome waiting = TurnOutcome.waiting(
+                turn.interruptions().stream().map(Interruption::id).collect(Collectors.toUnmodifiableSet()),
+                turn.interruptions(), soFar.usage(), soFar.modelRounds());
+        return new Turn(turn.id(), turn.parentId(), turn.sessionId(), turn.agent(), turn.status(),
+                turn.interruptions(), Optional.of(waiting), turn.failure());
     }
 }

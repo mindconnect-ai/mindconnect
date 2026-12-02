@@ -27,6 +27,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.common.Facade;
 
 /**
  * Puts a session runtime together in this process. Without a word it is complete but for the
@@ -51,6 +52,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * <p>The adapters that bring more than the runtime are optional dependencies of this module; a
  * method that needs a missing one fails at once, naming the artifact to add.
  */
+@Facade
 public final class SessionRuntimeBuilder {
 
     private final SessionPart part = new SessionPart();

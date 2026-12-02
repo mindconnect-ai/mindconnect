@@ -53,7 +53,6 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.TurnAdmission;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -207,7 +206,7 @@ class TaskQueueWithPluginsTest {
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.outcome().orElseThrow().text()).isEqualTo("Hello.");
         // read back from the finished task's state: the stored message, with its id
-        assertThat(turn.outcome().orElseThrow().answer()).contains(turns.messages(turn.id()).getLast());
+        assertThat(turn.outcome().orElseThrow().answer()).contains(turns.messages(turn.sessionId(), turn.id()).getLast());
         LlmPrompt asked = model.requests.get(0);
         assertThat(asked.instructions()).startsWith("You lead.").contains("citations: How to cite sources.");
         assertThat(asked.tools()).extracting(ToolDefinition::name).containsExactlyInAnyOrder(
@@ -427,7 +426,7 @@ class TaskQueueWithPluginsTest {
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
         awaitRest(turnId);
 
-        Turn followed = new SubscribedStarter(sessions, turns).follow(turnId, event -> { })
+        Turn followed = turns.follow(turnId, event -> { }).standstill()
                 .get(10, java.util.concurrent.TimeUnit.SECONDS);
 
         assertThat(followed.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -694,7 +693,7 @@ class TaskQueueWithPluginsTest {
         Turn ended = awaitRest(turns.submit(TurnRequest.text(session.id(), "What now?")));
 
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Buy. This is not investment advice.");
-        assertThat(turns.messages(ended.id())).last().extracting(TurnMessage::text)
+        assertThat(turns.messages(ended.sessionId(), ended.id())).last().extracting(TurnMessage::text)
                 .isEqualTo("Buy. This is not investment advice.");
     }
 
@@ -719,7 +718,7 @@ class TaskQueueWithPluginsTest {
         Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
 
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Buy. This is not investment advice.");
-        assertThat(turns.messages(ended.id())).last().extracting(TurnMessage::text)
+        assertThat(turns.messages(ended.sessionId(), ended.id())).last().extracting(TurnMessage::text)
                 .isEqualTo("Buy. This is not investment advice.");
         // The reviewer reads the question and the draft in its instructions, and is asked without tools.
         LlmPrompt review = model.requests.get(2);
@@ -786,7 +785,7 @@ class TaskQueueWithPluginsTest {
     }
 
     private List<String> toolResults(TurnId turnId) {
-        return turns.messages(turnId).stream()
+        return turns.messages(session.id(), turnId).stream()
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .map(TurnMessage::text)
                 .toList();

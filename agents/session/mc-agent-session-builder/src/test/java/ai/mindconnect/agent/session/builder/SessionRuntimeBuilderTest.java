@@ -113,7 +113,7 @@ class SessionRuntimeBuilderTest {
             }
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(runtime.turnService().messages(turnId)).anySatisfy(message ->
+            assertThat(runtime.turnService().messages(session.id(), turnId)).anySatisfy(message ->
                     assertThat(message.text()).isEqualTo("sunny"));
             assertThat(resolver.closed()).isFalse();
         }

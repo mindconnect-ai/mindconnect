@@ -22,7 +22,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
-import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -62,31 +62,53 @@ class TurnFrameStreamTest {
         }
     };
 
+    /** The follow the turn service hands out: the test tells what the turn says and when it stands still. */
+    private final CompletableFuture<Turn> standstill = new CompletableFuture<>();
+
     private ai.mindconnect.agent.session.port.in.Subscription streamFollowingTheTurn() {
-        SessionService sessions = mock(SessionService.class);
-        when(sessions.subscribeIncludingChildSessions(eq(SESSION), any())).thenAnswer(call -> {
+        when(turns.follow(eq(TURN), any())).thenAnswer(call -> {
             listener.set(call.getArgument(1));
-            return (ai.mindconnect.agent.session.port.in.Subscription) () -> listener.set(null);
+            return new TurnFollow() {
+                @Override
+                public Turn turn() {
+                    return stood(TurnStatus.RUNNING, Optional.empty());
+                }
+
+                @Override
+                public CompletableFuture<Turn> standstill() {
+                    return standstill;
+                }
+
+                @Override
+                public CompletableFuture<Turn> end() {
+                    return new CompletableFuture<>();
+                }
+
+                @Override
+                public void close() {
+                    listener.set(null);
+                }
+            };
         });
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(SessionService.class, () -> sessions);
         registry.provide(TurnService.class, () -> turns);
-        when(turns.whenStopped(TURN)).thenReturn(new CompletableFuture<>());
-        return new TurnFrameStream(registry).stream(SESSION, () -> Optional.of(TURN), sink);
+        return new TurnFrameStream(registry).stream(TURN, sink);
     }
 
-    private void turnStands(TurnStatus status, Optional<TurnFailure> failure) {
-        when(turns.find(TURN)).thenReturn(Optional.of(new Turn(TURN, Optional.empty(), SESSION, null, status,
-                List.of(), Optional.empty(), failure)));
+    /** The turn says this, and stands still as it says. */
+    private void stops(SessionStreamEvent stop, TurnStatus status, Optional<TurnFailure> failure) {
+        listener.get().onEvent(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), stop));
+        standstill.complete(stood(status, failure));
+    }
+
+    private static Turn stood(TurnStatus status, Optional<TurnFailure> failure) {
+        return new Turn(TURN, Optional.empty(), SESSION, null, status, List.of(), Optional.empty(), failure);
     }
 
     @Test
     void a_turn_that_waits_for_an_answer_ends_the_stream_as_asked() {
         streamFollowingTheTurn();
-        turnStands(TurnStatus.INTERRUPTED, Optional.empty());
-
-        listener.get().onEvent(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
-                new SessionStreamEvent.Waiting()));
+        stops(new SessionStreamEvent.Waiting(), TurnStatus.INTERRUPTED, Optional.empty());
 
         assertThat(asked).containsExactly(TURN);
         assertThat(ends).containsExactly("ended");
@@ -95,10 +117,7 @@ class TurnFrameStreamTest {
     @Test
     void a_cancelled_turn_closes_the_stream_with_one_done_frame_whose_reason_is_cancelled() {
         streamFollowingTheTurn();
-        turnStands(TurnStatus.CANCELLED, Optional.empty());
-
-        listener.get().onEvent(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
-                new SessionStreamEvent.Cancelled("The turn was cancelled")));
+        stops(new SessionStreamEvent.Cancelled("The turn was cancelled"), TurnStatus.CANCELLED, Optional.empty());
 
         assertThat(frames).extracting(TurnFrame::type, TurnFrame::reason).containsExactly(
                 org.assertj.core.groups.Tuple.tuple("done", "CANCELLED"));
@@ -108,10 +127,8 @@ class TurnFrameStreamTest {
     @Test
     void a_failed_turn_closes_the_stream_with_its_error_alone() {
         streamFollowingTheTurn();
-        turnStands(TurnStatus.FAILED, Optional.of(new TurnFailure(TurnFailure.Kind.OTHER, "The model broke off")));
-
-        listener.get().onEvent(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
-                new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "The model broke off"))));
+        TurnFailure failure = new TurnFailure(TurnFailure.Kind.OTHER, "The model broke off");
+        stops(new SessionStreamEvent.Failed(failure), TurnStatus.FAILED, Optional.of(failure));
 
         assertThat(frames).isEmpty();
         assertThat(ends).containsExactly("error: The model broke off");
@@ -124,6 +141,7 @@ class TurnFrameStreamTest {
         following.close();
 
         assertThat(listener.get()).as("the turn's events are heard no more").isNull();
+        assertThat(standstill).isCancelled();
         assertThat(ends).isEmpty();
     }
 }

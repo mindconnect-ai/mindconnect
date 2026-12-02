@@ -11,6 +11,7 @@ import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 import ai.mindconnect.schema.TypeSchema;
+import ai.mindconnect.common.Facade;
 
 /**
  * The agent loop: runs one turn — one unit of conversation, from the user's
@@ -28,6 +29,7 @@ import ai.mindconnect.schema.TypeSchema;
  * servers, the tool plugins — and closing it is how the program lets go of them.
  * A loop that holds nothing has nothing to close.
  */
+@Facade
 public interface AgentLoop extends AutoCloseable {
 
     /**

@@ -129,7 +129,7 @@ class SessionForkTest {
     void a_turn_that_has_not_ended_stays_with_the_original() throws InterruptedException {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
-        Turn running = runtime.followUp(original.id(), "Compare them.");
+        Turn running = queued(original.id(), "Compare them.");
         model.nextRequest();
 
         Session fork = runtime.sessionService().fork(original.id());
@@ -137,7 +137,7 @@ class SessionForkTest {
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
         assertThat(runtime.unfinishedTurn(fork.id())).isEmpty();
         model.answer(TurnMessage.assistant("B is cheapest."));
-        assertThat(runtime.attach(running.id(), event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stood(running.id(), event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
     }
 
@@ -194,5 +194,17 @@ class SessionForkTest {
                 .plugin(new FileSessionRepositoryPlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, directory)
                 .without(SessionTitleGeneratorPlugin.class).build();
+    }
+
+    /** Queues the message as the session's next turn and returns it as it stands then. */
+    private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
+        return runtime.turnService().find(runtime.turnService().submit(
+                ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message))).orElseThrow();
+    }
+
+    /** Follows the turn to its standstill. */
+    private Turn stood(ai.mindconnect.agent.session.domain.TurnId turnId,
+                       ai.mindconnect.agent.session.port.in.SessionEventListener listener) {
+        return runtime.follow(turnId, listener).join();
     }
 }

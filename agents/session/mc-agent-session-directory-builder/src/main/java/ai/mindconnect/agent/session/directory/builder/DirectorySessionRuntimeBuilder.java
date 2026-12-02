@@ -30,6 +30,7 @@ import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.common.Facade;
 
 /**
  * The session runtime whose set-up comes from directories: one home directory and the working
@@ -63,6 +64,7 @@ import ai.mindconnect.plugin.Setting;
  * }
  * }</pre>
  */
+@Facade
 public final class DirectorySessionRuntimeBuilder {
 
     /** What {@link #build} sets from the home; the home is moved with {@link #home}, not with a setting. */

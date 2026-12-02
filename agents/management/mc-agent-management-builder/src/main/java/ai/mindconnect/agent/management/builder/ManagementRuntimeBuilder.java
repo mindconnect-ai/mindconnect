@@ -24,6 +24,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.common.Facade;
 
 /**
  * Puts one installation together in this process: sessions, stored agents, stored skills, users,
@@ -59,6 +60,7 @@ import ai.mindconnect.plugin.Setting;
  * {@code toolResolver}, {@code builtInTools}, {@code mcpServer}); skill and agent directories are
  * {@link #skillFiles}/{@link #userAgents}; other skills and agents come from a {@link #plugin}.
  */
+@Facade
 public final class ManagementRuntimeBuilder {
 
     private final SessionRuntimeBuilder sessionRuntimeBuilder = new SessionRuntimeBuilder();

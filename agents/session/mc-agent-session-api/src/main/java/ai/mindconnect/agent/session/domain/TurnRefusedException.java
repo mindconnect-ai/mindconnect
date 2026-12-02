@@ -5,7 +5,7 @@ import ai.mindconnect.agent.loop.domain.TurnException;
 /**
  * A turn was refused before it existed: an input guard or a {@link SessionHook#TURN_INPUT} hook
  * stopped what the user sent. Thrown where the turn is submitted — by {@code start}, {@code ask}
- * and {@code followUp} of the runtime and by {@code submit} of the turn service — so the caller can
+ * and {@code submit} of the runtime and by {@code submit} of the turn service — so the caller can
  * show the user the {@link #reason()}.
  */
 public final class TurnRefusedException extends TurnException {
