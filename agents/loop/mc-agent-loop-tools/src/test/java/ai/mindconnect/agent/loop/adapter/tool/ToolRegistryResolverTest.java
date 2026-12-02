@@ -65,7 +65,7 @@ class ToolRegistryResolverTest {
         ToolRegistryResolver resolver = new ToolRegistryResolver(plugins, name -> true);
 
         assertThat(resolver.resolve("echo"))
-                .hasValueSatisfying(tool -> assertThat(tool.execute(new ToolCall("c1", "echo", Map.of("text", "hi"))))
+                .hasValueSatisfying(tool -> assertThat(tool.execute(ToolCall.of("c1", "echo", Map.of("text", "hi"))))
                         .isEqualTo(ToolOutput.ok("echo: hi")));
         assertThat(resolvedFor.get()).isEmpty();
     }

@@ -278,7 +278,7 @@ public final class LlmChatModelGateway implements ModelGateway {
                 return new LlmAnswer(List.of(TurnMessage.assistant(text.toString().trim())), usage, truncated);
             }
             TurnMessage message = TurnMessage.toolCalls(calls.stream()
-                    .map(call -> new ai.mindconnect.agent.loop.domain.ToolCall(call.id(), call.name(), call.arguments()))
+                    .map(call -> ai.mindconnect.agent.loop.domain.ToolCall.of(call.id(), call.name(), call.arguments()))
                     .toList());
             Map<String, String> signatures = new HashMap<>();
             calls.stream().filter(call -> call.thoughtSignature() != null)

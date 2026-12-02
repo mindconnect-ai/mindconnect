@@ -43,7 +43,7 @@ public final class SettingsDemo {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SettingSource.class, () -> SettingSource.of(Map.of(
                 "agent.sub-agents.max-depth", "2",
-                "agent.tools.unruled", "ask")));
+                "agent.tools.permission-mode", "ask")));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

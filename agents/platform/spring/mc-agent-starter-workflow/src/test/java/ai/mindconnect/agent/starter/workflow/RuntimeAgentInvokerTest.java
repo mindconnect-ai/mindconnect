@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.workflow;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -88,7 +89,7 @@ class RuntimeAgentInvokerTest {
                 .modelGateway(model)
                 .tool(sendMail())
                 // A tool nobody ruled on asks first: what the server does for a tool that needs approval.
-                .unruledTools(PermissionEffect.ASK)
+                .permissionMode(PermissionMode.ASK)
                 .permissionRule(PermissionRule.allow("run_agent"))
                 .plugin(new Plugin() {
                     @Override
@@ -128,7 +129,7 @@ class RuntimeAgentInvokerTest {
     void a_turn_that_asks_for_an_approval_fails_the_step_and_is_given_up() {
         pluginRegistry.get(AgentManagement.class).create(
                 ManagedAgent.of(agent("mailer", ToolBinding.allOf("mail_send"))));
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "mail_send", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "mail_send", Map.of()))));
 
         assertThatThrownBy(() -> invoker.call("mailer", "Send it.", null))
                 .hasMessageContaining("approval of mail_send");
@@ -140,9 +141,9 @@ class RuntimeAgentInvokerTest {
                 "You operate.", ModelSettings.ofModel("any"), ToolBinding.allOf("mail_send"), 5, Map.of())));
         pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(new AgentDefinition("lead", "Delegates.",
                 "You delegate.", ModelSettings.ofModel("any"), List.of(), 5, Map.of()).withSubAgents(List.of("operator"))));
-        says("You delegate.", session -> TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+        says("You delegate.", session -> TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                 Map.of("name", "operator", "message", "Send it.", "background", true)))));
-        says("You operate.", session -> TurnMessage.toolCalls(List.of(new ToolCall("b1", "mail_send", Map.of()))));
+        says("You operate.", session -> TurnMessage.toolCalls(List.of(ToolCall.of("b1", "mail_send", Map.of()))));
         // The lead answers only once its sub-agent waits for the approval, and its waiting has been told.
         java.util.concurrent.atomic.AtomicBoolean operatorAsked = new java.util.concurrent.atomic.AtomicBoolean();
         says("You delegate.", session -> {

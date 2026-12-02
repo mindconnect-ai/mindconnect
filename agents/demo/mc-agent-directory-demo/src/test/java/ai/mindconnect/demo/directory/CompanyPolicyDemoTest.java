@@ -51,7 +51,7 @@ class CompanyPolicyDemoTest {
     }
 
     @Test
-    void rules_given_in_code_hold_against_the_home_allow_and_an_ask_is_satisfied_by_allow_always() throws IOException {
+    void rules_given_in_code_hold_against_the_home_allow_and_an_ask_asks_at_every_call() throws IOException {
         homeAllowsBashAndFileWrite();
         ScriptedModel model = new ScriptedModel()
                 .callTool("c1", "file_write", NOTES).answer("Done.")
@@ -66,10 +66,11 @@ class CompanyPolicyDemoTest {
 
             assertThat(model.requests().getFirst().toolNames()).contains("file_write").doesNotContain("bash");
             assertThat(turn.waitsForAnswer()).isTrue();
-            turn = runtime.resume(turn.id(), InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
-            assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer()).isFalse();
+            assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer())
+                    .as("an approval for the session does not count for an ask rule").isTrue();
         }
     }
 
@@ -97,7 +98,7 @@ class CompanyPolicyDemoTest {
             assertThat(project.resolve("notes.txt")).doesNotExist();
 
             // The developer answers "allow always": the call runs, the next one asks again.
-            turn = runtime.resume(turn.id(), InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 

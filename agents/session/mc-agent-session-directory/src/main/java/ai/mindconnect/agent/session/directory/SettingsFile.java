@@ -28,7 +28,6 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
  *   "permissions": {
  *     "allow": ["file_read", "grep"],
  *     "ask":   ["bash"],
- *     "askEveryTime": ["file_write"],
  *     "deny":  ["file_edit"]
  *   },
  *   "projects": {
@@ -80,8 +79,8 @@ final class SettingsFile {
     }
 
     /**
-     * The tool names of one top-level permission list: {@code allow}, {@code ask}, {@code askEveryTime}
-     * or {@code deny}.
+     * The tool names of one top-level permission list: {@code allow}, {@code ask} or {@code deny}
+     * ({@code askEveryTime}, of files from before 0.9, is read as {@code ask}).
      */
     List<String> permissions(String list) {
         return names(content, "permissions", list);
@@ -100,7 +99,8 @@ final class SettingsFile {
     static PermissionRule rule(String list, String tool) {
         return switch (list) {
             case "deny" -> PermissionRule.deny(tool);
-            case "askEveryTime" -> PermissionRule.askEveryTime(tool);
+            // A list of files written before 0.9, when an ask was satisfied by a remembered approval.
+            case "askEveryTime" -> PermissionRule.ask(tool);
             case "ask" -> PermissionRule.ask(tool);
             default -> PermissionRule.allow(tool);
         };
@@ -117,34 +117,6 @@ final class SettingsFile {
         }
         Map<?, ?> scoped = typed(projects, project, Map.class, "projects." + project, "an object");
         return scoped == null ? List.of() : names(scoped, "projects." + project + ".permissions", list);
-    }
-
-    /**
-     * Adds the tool to the allow list — the project's in {@code projects}, or the top-level one for
-     * {@code null} — and writes the file, creating it and its folder when needed.
-     */
-    void allow(String project, String toolName) {
-        Map<String, Object> scope = content;
-        if (project != null) {
-            Map<String, Object> projects = copy(typed(content, "projects", Map.class, "projects", "an object"));
-            Map<String, Object> scoped = copy(typed(projects, project, Map.class, "projects." + project, "an object"));
-            projects.put(project, scoped);
-            content.put("projects", projects);
-            scope = scoped;
-        }
-        Map<String, Object> permissions = copy(typed(scope, "permissions", Map.class, "permissions", "an object"));
-        List<String> allowed = new ArrayList<>(project == null ? permissions("allow") : projectPermissions(project, "allow"));
-        if (!allowed.contains(toolName)) {
-            allowed.add(toolName);
-        }
-        permissions.put("allow", allowed);
-        scope.put("permissions", permissions);
-        try {
-            Files.createDirectories(file.getParent());
-            json.writerWithDefaultPrettyPrinter().writeValue(file.toFile(), content);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot write the settings file " + file, e);
-        }
     }
 
     /** The tool names of {@code permissions.<list>} in {@code holder}; {@code path} names the permissions object. */
@@ -178,13 +150,5 @@ final class SettingsFile {
     private IllegalStateException wrongType(String field, String expected) {
         return new IllegalStateException("The settings file " + file + ": the field '" + field + "' must be "
                 + expected);
-    }
-
-    private static Map<String, Object> copy(Map<?, ?> object) {
-        Map<String, Object> copy = new LinkedHashMap<>();
-        if (object != null) {
-            object.forEach((key, value) -> copy.put(String.valueOf(key), value));
-        }
-        return copy;
     }
 }

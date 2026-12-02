@@ -74,7 +74,7 @@ class TurnOnFilesAfterRestartTest {
         Turn waiting;
         try (SessionRuntime before = runtime(directory)) {
             session = before.openSession(ASSISTANT);
-            model.answer(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+            model.answer(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
             waiting = before.start(session.id(), "Deploy it.");
             assertThat(waiting.waitsForAnswer()).isTrue();
         }

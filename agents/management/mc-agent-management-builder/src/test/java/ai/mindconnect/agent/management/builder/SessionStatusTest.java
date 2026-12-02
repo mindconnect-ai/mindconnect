@@ -154,7 +154,7 @@ class SessionStatusTest {
     @Test
     void a_background_sub_agents_approval_is_listed_on_the_lead_after_its_turn_ended() throws InterruptedException {
         assemble();
-        model.add(LEADS, TurnMessage.toolCalls(List.of(new ToolCall("r1", "run_agent",
+        model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("r1", "run_agent",
                 Map.of("name", "operator", "message", "Deploy it.", "background", true)))));
         model.add(LEADS, TurnMessage.assistant("Started it."));
         model.add(OPERATES, call("d1", "deploy"));
@@ -193,7 +193,7 @@ class SessionStatusTest {
     }
 
     private static TurnMessage call(String callId, String toolName) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, Map.of())));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, toolName, Map.of())));
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

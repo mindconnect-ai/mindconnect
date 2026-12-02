@@ -324,7 +324,7 @@ class TurnAfterRestartTest {
     }
 
     private static TurnMessage call(String toolName, Map<String, Object> arguments) {
-        return TurnMessage.toolCalls(List.of(new ToolCall("c1", toolName, arguments)));
+        return TurnMessage.toolCalls(List.of(ToolCall.of("c1", toolName, arguments)));
     }
 
     private List<Path> taskFiles() {

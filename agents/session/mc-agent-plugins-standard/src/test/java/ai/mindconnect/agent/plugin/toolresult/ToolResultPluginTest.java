@@ -186,7 +186,7 @@ class ToolResultPluginTest {
     private static ToolInvocation invocation(AgentDefinition agent, String tool, Map<String, Object> arguments) {
         TurnId turn = TurnId.of("t1");
         return new ToolInvocation(new AgentContext(SESSION, agent, turn),
-                new ToolCall("c1", tool, arguments), Optional.empty());
+                ToolCall.of("c1", tool, arguments), Optional.empty());
     }
 
     private static SessionStore store() {

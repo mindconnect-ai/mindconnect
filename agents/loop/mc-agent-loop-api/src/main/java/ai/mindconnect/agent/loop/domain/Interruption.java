@@ -40,6 +40,12 @@ public record Interruption(String turnId, String sessionId, String kind, ToolCal
     /** In the details of a {@link #USER_INPUT}: what the agent asks. */
     public static final String QUESTION = "question";
 
+    /** In the details of a {@link #TOOL_APPROVAL}: the arguments the tool runs with, its binding's fixed ones in. */
+    public static final String ARGUMENTS = "arguments";
+
+    /** In the details of a {@link #TOOL_APPROVAL}: {@code false} where an approval for the session would not count. */
+    public static final String FOR_SESSION = "forSession";
+
     public Interruption {
         Objects.requireNonNull(call, "An interruption is a tool call that waits: call must not be null");
         details = Map.copyOf(details);
@@ -53,6 +59,17 @@ public record Interruption(String turnId, String sessionId, String kind, ToolCal
     /** The call that waits for approval, for a {@link #TOOL_APPROVAL}; empty for every other kind. */
     public Optional<ToolCall> toolApproval() {
         return TOOL_APPROVAL.equals(kind) ? Optional.of(call) : Optional.empty();
+    }
+
+    /** The arguments the tool runs with, which a person approves; the model's where nobody said more. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> runsWith() {
+        return details.get(ARGUMENTS) instanceof Map<?, ?> arguments ? (Map<String, Object>) arguments : call.arguments();
+    }
+
+    /** Whether "allow for this session" would count for this approval; one asked before it was said counts. */
+    public boolean approvableForSession() {
+        return !Boolean.FALSE.equals(details.get(FOR_SESSION));
     }
 
     /** What the agent asks the user, for a {@link #USER_INPUT}; empty for every other kind. */

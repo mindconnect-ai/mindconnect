@@ -61,7 +61,7 @@ class AgentRuntimeBackendApprovalTest {
         fixture.agent(new AgentDefinition("guarded", "Asks first.", "You ask first.", ModelSettings.ofModel("any"),
                 List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))), 5, Map.of()));
         // Calls the guarded tool once, then answers "done".
-        fixture.says(TurnMessage.toolCalls(List.of(new ToolCall("c1", ECHO, Map.of("text", "hi")))),
+        fixture.says(TurnMessage.toolCalls(List.of(ToolCall.of("c1", ECHO, Map.of("text", "hi")))),
                 TurnMessage.assistant("done"));
         backend = fixture.backend(() -> UserId.of("alice"));
     }

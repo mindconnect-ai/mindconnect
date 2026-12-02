@@ -43,7 +43,7 @@ class AgentLoopBuilderInstructionsTest {
                 List<TurnMessage> history = prompt.history();
                 if (calls.getAndIncrement() == 0) {
                     return LlmAnswer.of(List.of(TurnMessage.toolCalls(
-                            List.of(new ToolCall("c1", "clock", Map.of())))), Usage.of(1, 1));
+                            List.of(ToolCall.of("c1", "clock", Map.of())))), Usage.of(1, 1));
                 }
                 return LlmAnswer.of(List.of(TurnMessage.assistant("It is " + history.getLast().text())), Usage.of(1, 1));
             }
@@ -107,7 +107,7 @@ class AgentLoopBuilderInstructionsTest {
                 TurnMessage last = prompt.history().getLast();
                 return last.type() == TurnMessage.Type.TOOL_RESULT
                         ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), Usage.of(1, 1))
-                        : LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(new ToolCall("c1", "ask_user", Map.of())))),
+                        : LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "ask_user", Map.of())))),
                                 Usage.of(1, 1));
             }
 

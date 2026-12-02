@@ -145,7 +145,7 @@ class SessionForkTest {
     void an_approval_the_original_waits_for_stays_with_it() throws InterruptedException {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
-        model.answer(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        model.answer(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         Turn waiting = runtime.start(original.id(), "Clean up.");
         model.nextRequest();
 

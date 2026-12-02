@@ -83,7 +83,7 @@ class SessionDeleteCleanupTest {
             TurnService turns = runtime.sessionRuntime().turnService();
             deleted = runtime.sessionRuntime().openSession(SessionSpec.of(ADA, OPERATOR));
             Session kept = runtime.sessionRuntime().openSession(SessionSpec.of(ADA, OPERATOR));
-            model.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "deploy", Map.of()))));
+            model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
             Turn turn = runtime.sessionRuntime().start(deleted.id(), "Deploy it.");
             waiting = turn.id();
             assertThat(turn.waitsForAnswer()).isTrue();

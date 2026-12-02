@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -230,7 +229,7 @@ public final class AttachmentPlugin implements Plugin {
             }
             if (message.type() == TurnMessage.Type.TOOL_CALL) {
                 message.toolCalls().stream()
-                        .filter(asked -> VIEW_TOOL.equals(AliasTool.registryName(call.context().agent(), asked.toolName())))
+                        .filter(asked -> VIEW_TOOL.equals(asked.tool()))
                         .forEach(asked -> askedFor.put(asked.callId(), String.valueOf(asked.arguments().get("name"))));
             }
             if (message.type() == TurnMessage.Type.TOOL_RESULT && turnId.equals(message.turnId())

@@ -202,8 +202,8 @@ class AttachmentPluginTest {
     @Test
     void a_file_asked_for_again_follows_the_results_of_the_round_in_the_turn_underway() {
         history.add(TurnMessage.toolCalls(List.of(
-                new ToolCall("c1", "view_attachment", Map.of("name", "owl.png")),
-                new ToolCall("c2", "bash", Map.of()))).inTurn("t2"));
+                ToolCall.of("c1", "view_attachment", Map.of("name", "owl.png")),
+                ToolCall.of("c2", "bash", Map.of()))).inTurn("t2"));
         history.add(TurnMessage.toolResult("c1", "view_attachment", "Showing 'owl.png'", false).inTurn("t2"));
         history.add(TurnMessage.toolResult("c2", "bash", "done", false).inTurn("t2"));
 
@@ -219,7 +219,8 @@ class AttachmentPluginTest {
     @Test
     void a_file_asked_for_under_an_alias_of_the_viewer_follows_the_results_too() {
         AgentDefinition aliasing = HELPER.withToolBindings(ToolBinding.of("show_file").forTool(AttachmentPlugin.VIEW_TOOL));
-        history.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "show_file", Map.of("name", "owl.png")))).inTurn("t2"));
+        history.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "show_file", Map.of("name", "owl.png"),
+                AttachmentPlugin.VIEW_TOOL))).inTurn("t2"));
         history.add(TurnMessage.toolResult("c1", "show_file", "Showing 'owl.png'", false).inTurn("t2"));
 
         List<TurnMessage> sent = asked(session(OWL), aliasing, "t2", List.of());

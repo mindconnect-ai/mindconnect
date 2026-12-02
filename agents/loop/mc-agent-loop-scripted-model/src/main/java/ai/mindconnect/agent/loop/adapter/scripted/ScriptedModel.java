@@ -138,7 +138,7 @@ public final class ScriptedModel implements ModelGateway {
 
     /** The next step: the model calls the tool under {@code callId}. */
     public synchronized ScriptedModel callTool(String callId, String toolName, Map<String, Object> arguments) {
-        return answer(TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments))));
+        return answer(TurnMessage.toolCalls(List.of(ToolCall.of(callId, toolName, arguments))));
     }
 
     /** The next step: the call fails as a provider's would, with a failure of this kind. */

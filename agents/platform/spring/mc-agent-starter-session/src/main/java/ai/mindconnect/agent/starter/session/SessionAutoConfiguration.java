@@ -174,8 +174,8 @@ public class SessionAutoConfiguration {
                 .registry(registry)
                 .scope(scope)
                 .dataDirectory(registry.setting(InstallationSetting.DATA_DIRECTORY))
-                // What holds for a tool no rule covers is mindconnect.agent.tools.unruled, read like every
-                // setting: unset, a tool that changes things asks and every other runs.
+                // What holds for a tool no rule decides is mindconnect.agent.tools.permission-mode, read like
+                // every setting: DEFAULT, a tool that changes things asks and every other runs.
                 // The tools bind once the context is up — see toolWarmUp — not while the runtime is built inside it.
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
                 .userHomes()

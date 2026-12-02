@@ -68,38 +68,37 @@ class ManagedToolResolverTest {
         return own;
     };
 
-    private final ManagedToolResolver resolver = new ManagedToolResolver(() -> everything, () -> adas);
+    private final ManagedToolResolver resolver = new ManagedToolResolver(() -> everything);
 
     @Test
     void a_chat_has_what_its_user_added_and_lacks_what_they_switched_off() {
-        assertThat(resolver.forSession(HELPER, CHAT).toolDefinitions()).extracting(ToolDefinition::name)
+        AgentDefinition adasHelper = ToolRegistryPlugin.withUserTools(HELPER, CHAT, adas);
+
+        assertThat(resolver.forSession(adasHelper, CHAT).toolDefinitions()).extracting(ToolDefinition::name)
                 .containsExactly("bash", "mail_search");
-        assertThat(resolver.added(HELPER, CHAT)).as("what the offer does not hold by the agent's naming it")
-                .extracting(ToolDefinition::name).containsExactly("mail_search");
-        assertThat(resolver.forSession(HELPER, CHAT).resolve("mail_search")).isPresent();
-        assertThat(resolver.forSession(HELPER, CHAT).resolve("web_search")).as("switched off by the user").isEmpty();
+        assertThat(resolver.forSession(adasHelper, CHAT).resolve("mail_search")).isPresent();
+        assertThat(resolver.forSession(adasHelper, CHAT).resolve("web_search")).as("switched off by the user").isEmpty();
     }
 
     @Test
     void a_tool_the_user_wants_to_be_asked_about_asks() {
-        assertThat(resolver.asking(HELPER, CHAT)).containsExactly("bash");
-        assertThat(resolver.asking(HELPER, UNDER_A_CHAT)).isEmpty();
+        assertThat(ToolRegistryPlugin.withUserTools(HELPER, CHAT, adas).binding("bash"))
+                .hasValueSatisfying(bash -> assertThat(bash.needsApproval()).isTrue());
+        assertThat(ToolRegistryPlugin.withUserTools(HELPER, UNDER_A_CHAT, adas).binding("bash"))
+                .hasValueSatisfying(bash -> assertThat(bash.needsApproval()).isFalse());
     }
 
     @Test
     void a_sub_agent_keeps_the_tools_its_definition_gives_it() {
-        assertThat(resolver.forSession(HELPER, UNDER_A_CHAT).toolDefinitions()).extracting(ToolDefinition::name)
+        AgentDefinition underAChat = ToolRegistryPlugin.withUserTools(HELPER, UNDER_A_CHAT, adas);
+
+        assertThat(resolver.forSession(underAChat, UNDER_A_CHAT).toolDefinitions()).extracting(ToolDefinition::name)
                 .containsExactly("bash", "web_search");
-        assertThat(resolver.added(HELPER, UNDER_A_CHAT)).isEmpty();
-        assertThat(resolver.forSession(HELPER, UNDER_A_CHAT).resolve("mail_search")).isEmpty();
+        assertThat(resolver.forSession(underAChat, UNDER_A_CHAT).resolve("mail_search")).isEmpty();
     }
 
     @Test
     void where_nobody_keeps_tools_of_their_own_the_agents_are_all_there_is() {
-        ManagedToolResolver plain = new ManagedToolResolver(() -> everything, UserToolSource::none);
-
-        assertThat(plain.forSession(HELPER, CHAT).toolDefinitions()).extracting(ToolDefinition::name).containsExactly("bash", "web_search");
-        assertThat(plain.added(HELPER, CHAT)).isEmpty();
-        assertThat(plain.asking(HELPER, CHAT)).isEmpty();
+        assertThat(ToolRegistryPlugin.withUserTools(HELPER, CHAT, UserToolSource.none())).isEqualTo(HELPER);
     }
 }

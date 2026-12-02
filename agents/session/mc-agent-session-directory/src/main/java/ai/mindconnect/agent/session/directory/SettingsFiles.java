@@ -7,11 +7,9 @@ import java.util.function.Supplier;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -20,16 +18,13 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  * The settings files that hold for a session: the user's {@code settings.json} in their home, and
  * the project's {@value SettingsFilePlugin#PROJECT_SETTINGS} in the session's working directory.
  *
- * <p>The project's file may only narrow: its {@code ask}, {@code askEveryTime} and {@code deny} lists
+ * <p>The project's file may only narrow: its {@code ask} and {@code deny} lists
  * apply, its {@code allow} list and its model fields do not. A cloned repository must not be able to
  * allow a tool or choose a model. No file widens what another one narrows: of the rules that cover a
- * tool the strongest holds, whatever their order.
- *
- * <p>"Allow always" is a line in the user's file, under {@code projects} and the absolute working
- * directory — or in the top-level {@code allow} list for a session without one — so it holds for
- * every later session there, and the user can read and take back what they allowed.
+ * tool the strongest holds, whatever their order. Who wants a tool allowed for good in a project writes
+ * it into the user's file, under {@code projects} and the absolute working directory.
  */
-final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver, ApprovalMemory {
+final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver {
 
     private final Path userFile;
     private final Supplier<SessionStore> sessions;
@@ -62,25 +57,6 @@ final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver
     @Override
     public List<ModelSettings> layers(Session session) {
         return List.of(user().modelSettings());
-    }
-
-    /**
-     * What was allowed always for the session's project, also where a file asks: the user answered that
-     * for good. Not asked for a tool a rule asks about every time.
-     */
-    @Override
-    public boolean approved(SessionId sessionId, String toolName) {
-        return sessions.get().find(sessionId).map(session -> allowed(session).contains(toolName)).orElse(false);
-    }
-
-    @Override
-    public synchronized void remember(SessionId sessionId, String toolName) {
-        sessions.get().find(sessionId).ifPresent(session -> user().allow(projectKey(session), toolName));
-    }
-
-    private List<String> allowed(Session session) {
-        String scope = projectKey(session);
-        return scope == null ? user().permissions("allow") : user().projectPermissions(scope, "allow");
     }
 
     private SettingsFile user() {

@@ -73,6 +73,14 @@ class TodoPluginTest {
         assertThat(after("todo_write", ToolOutput.ok("saved"))).isEqualTo(ToolOutput.ok("saved"));
     }
 
+    @Test
+    void no_hint_after_the_todo_tool_called_by_an_alias() {
+        open("Sort the shelf");
+
+        assertThat(after(new ToolCall("c1", "plan", Map.of(), "todo_write"), ToolOutput.ok("saved")))
+                .isEqualTo(ToolOutput.ok("saved"));
+    }
+
     private void open(String content) {
         service.replace(SESSION.id(),
                 List.of(new TodoItem(UUID.randomUUID(), content, content, TodoStatus.PENDING, 0)));
@@ -83,9 +91,12 @@ class TodoPluginTest {
     }
 
     private ToolOutput after(String tool, ToolOutput output) {
+        return after(ToolCall.of("c1", tool, Map.of()), output);
+    }
+
+    private ToolOutput after(ToolCall call, ToolOutput output) {
         TurnId turn = TurnId.of("t1");
-        ToolInvocation invocation = new ToolInvocation(new AgentContext(SESSION, AGENT, turn),
-                new ToolCall("c1", tool, Map.of()), Optional.empty());
+        ToolInvocation invocation = new ToolInvocation(new AgentContext(SESSION, AGENT, turn), call, Optional.empty());
         return registry.run(SessionHook.TOOL_CALL, invocation, ignored -> output);
     }
 }

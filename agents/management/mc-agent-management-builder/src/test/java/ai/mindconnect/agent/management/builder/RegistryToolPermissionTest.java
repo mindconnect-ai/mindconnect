@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -42,6 +43,7 @@ import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.user.domain.NewUserTool;
 
 /**
  * A rule the program states about a tool of the registry holds: the registry switches its tools on
@@ -54,6 +56,7 @@ class RegistryToolPermissionTest {
     private static final class DeployingModel implements ModelGateway {
         private final AtomicInteger round = new AtomicInteger();
         private final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
+        private volatile String called = "deploy";
 
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
@@ -62,7 +65,7 @@ class RegistryToolPermissionTest {
             }
             prompts.add(request);
             TurnMessage answer = round.getAndIncrement() == 0
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("d1", "deploy", Map.of())))
+                    ? TurnMessage.toolCalls(List.of(ToolCall.of("d1", called, Map.of())))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(10, 1));
         }
@@ -117,22 +120,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_the_builder_asks_about_every_time_waits_though_the_settings_file_allows_it(
-            @TempDir Path home) throws IOException, InterruptedException {
-        Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .settingsFiles(home).tool(deploy).agent(OPERATOR)
-                .permissionRule(PermissionRule.askEveryTime("deploy")).build()) {
-            Turn turn = deployOnce(runtime.sessionRuntime());
-
-            assertThat(turn.waitsForAnswer()).isTrue();
-            assertThat(deployed).hasValue(0);
-        }
-    }
-
-    /** Outside a project the file's top-level allow is where "allow always" lands: it satisfies an ask. */
-    @Test
-    void a_registry_tool_the_builder_says_to_ask_about_runs_where_the_settings_file_allowed_it_for_good(
+    void a_registry_tool_the_builder_says_to_ask_about_waits_though_the_settings_file_allows_it(
             @TempDir Path home) throws IOException, InterruptedException {
         Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
@@ -140,8 +128,8 @@ class RegistryToolPermissionTest {
                 .permissionRule(PermissionRule.ask("deploy")).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
-            assertThat(turn.waitsForAnswer()).isFalse();
-            assertThat(deployed).hasValue(1);
+            assertThat(turn.waitsForAnswer()).isTrue();
+            assertThat(deployed).hasValue(0);
         }
     }
 
@@ -207,7 +195,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_that_changes_things_runs_where_unruled_tools_are_allowed() throws InterruptedException {
         try (ManagementRuntime runtime = installationOf(changingDeploy())
-                .unruledTools(PermissionEffect.ALLOW).build()) {
+                .permissionMode(PermissionMode.ALLOW).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
             assertThat(turn.waitsForAnswer()).isFalse();
@@ -217,7 +205,7 @@ class RegistryToolPermissionTest {
 
     @Test
     void a_registry_tool_the_agent_names_is_refused_where_unruled_tools_are_denied() throws InterruptedException {
-        try (ManagementRuntime runtime = installationOf(deploy).unruledTools(PermissionEffect.DENY).build()) {
+        try (ManagementRuntime runtime = installationOf(deploy).permissionMode(PermissionMode.DENY).build()) {
             deployOnce(runtime.sessionRuntime());
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
@@ -233,11 +221,39 @@ class RegistryToolPermissionTest {
                 List.of(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 OPERATOR.maxRounds(), OPERATOR.metadata());
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .tool(deploy).agent(asking).unruledTools(PermissionEffect.ALLOW).build()) {
+                .tool(deploy).agent(asking).permissionMode(PermissionMode.ALLOW).build()) {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(runtime.sessionRuntime(), session);
 
             assertThat(turn.waitsForAnswer()).isTrue();
+            assertThat(deployed).hasValue(0);
+        }
+    }
+
+    @Test
+    void a_users_own_alias_of_a_tool_a_rule_denies_is_neither_offered_nor_run() throws InterruptedException {
+        model.called = "ship";
+        try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
+            runtime.userToolService().add(ADA, NewUserTool.builder("deploy").alias("ship").build());
+            deployOnce(runtime.sessionRuntime());
+
+            assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name)
+                    .doesNotContain("deploy", "ship");
+            assertThat(deployed).hasValue(0);
+        }
+    }
+
+    @Test
+    void a_binding_that_needs_approval_does_not_offer_a_tool_where_unruled_tools_are_denied()
+            throws InterruptedException {
+        AgentDefinition asking = OPERATOR.withToolBindings(ToolBinding.of("deploy").withNeedsApproval(true));
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .tool(deploy).agent(asking).permissionMode(PermissionMode.DENY).build()) {
+            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
+            Turn turn = deployOnce(runtime.sessionRuntime(), session);
+
+            assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
+            assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(deployed).hasValue(0);
         }
     }

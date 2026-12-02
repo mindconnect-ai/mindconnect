@@ -106,7 +106,7 @@ class PluginSessionRuntimeTest {
 
     @Test
     void a_turn_that_parks_on_a_question_comes_back_waiting_for_the_answer() {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
@@ -120,7 +120,7 @@ class PluginSessionRuntimeTest {
 
     @Test
     void a_resumed_turn_that_ends_comes_back_completed() {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Ran it."));
 
         try (SessionRuntime runtime = runtime()) {
@@ -137,8 +137,8 @@ class PluginSessionRuntimeTest {
 
     @Test
     void a_resumed_turn_that_asks_again_comes_back_waiting_for_the_new_answer() {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
@@ -154,7 +154,7 @@ class PluginSessionRuntimeTest {
 
     @Test
     void the_listener_of_start_and_resume_hears_what_the_runtime_tells_of_the_turn_up_to_its_end() {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Ran it."));
         List<String> started = new CopyOnWriteArrayList<>();
         List<String> resumed = new CopyOnWriteArrayList<>();

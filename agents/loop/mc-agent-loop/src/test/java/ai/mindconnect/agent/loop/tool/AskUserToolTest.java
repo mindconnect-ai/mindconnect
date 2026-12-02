@@ -14,7 +14,7 @@ class AskUserToolTest {
 
     @Test
     void a_question_holds_the_call_open_as_user_input() {
-        ToolOutput output = new AskUserTool().execute(new ToolCall("c1", AskUserTool.NAME,
+        ToolOutput output = new AskUserTool().execute(ToolCall.of("c1", AskUserTool.NAME,
                 Map.of(Interruption.QUESTION, "Which city?")));
 
         assertThat(output).isEqualTo(ToolOutput.interrupt(Interruption.USER_INPUT,
@@ -23,7 +23,7 @@ class AskUserToolTest {
 
     @Test
     void a_call_without_a_question_is_an_error_the_model_reads() {
-        assertThat(new AskUserTool().execute(new ToolCall("c1", AskUserTool.NAME, Map.of())))
+        assertThat(new AskUserTool().execute(ToolCall.of("c1", AskUserTool.NAME, Map.of())))
                 .isEqualTo(ToolOutput.failed("Error: ask_user needs a question"));
     }
 }

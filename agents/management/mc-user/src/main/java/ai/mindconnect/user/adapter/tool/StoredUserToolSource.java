@@ -108,7 +108,7 @@ public class StoredUserToolSource implements UserToolSource {
      * still add that tool under a name of its own.
      */
     private static ToolBinding merge(ToolBinding base, UserTool mine) {
-        if (base != null && !AliasTool.registryName(base).equals(mine.toolName())) {
+        if (base != null && !base.toolName().equals(mine.toolName())) {
             return base;
         }
         Map<String, Object> overrides = new LinkedHashMap<>(base == null ? Map.of() : base.overrides());

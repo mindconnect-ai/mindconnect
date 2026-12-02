@@ -30,7 +30,7 @@ class ToolCardDurationTest {
     void theCardOfAStoredToolResultShowsHowLongTheCallTook() throws Exception {
         ManagedMessage question = stored(1, TurnMessage.user(List.of(new ContentPart.Text("Run sleep 2"))));
         ManagedMessage call = stored(2, TurnMessage.toolCalls(List.of(
-                new ToolCall("call_1", "bash", Map.of("command", "sleep 2")))));
+                ToolCall.of("call_1", "bash", Map.of("command", "sleep 2")))));
         ManagedMessage result = stored(3, TurnMessage.toolResult("call_1", "bash", "HI", false)
                 .with("durationMs", 2032L));
         ManagedMessage answer = stored(4, TurnMessage.assistant("HI"));

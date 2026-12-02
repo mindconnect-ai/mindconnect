@@ -80,8 +80,8 @@ first](./built-in-tools.md#which-tools-ask-first)): `coding-assistant`,
 question showing in the chat that called it. Answer in the chat or the CLI —
 once, for the rest of the session, or no; an approval nobody answers is
 rejected after `agent.approval.time-limit` (10 minutes) — or let every such
-tool run unasked with `mindconnect.agent.tools.unruled=ALLOW`
-(`MINDCONNECT_AGENT_TOOLS_UNRULED=ALLOW`); a tool entry marked
+tool run unasked with `mindconnect.agent.tools.permission-mode=ALLOW`
+(`MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE=ALLOW`); a tool entry marked
 `needsApproval` keeps asking either way.
 
 ## Skills

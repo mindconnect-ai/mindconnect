@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -66,17 +67,19 @@ final class TurnWorker implements TaskWorker {
 
     private final SessionStore sessionStore;
     private final SessionToolResolver sessionToolResolver;
-    private final ModelGateway gateway;
+    private final Function<AgentContext, ModelGateway> turnModel;
     private final HookRunner hookRunner;
     private final SessionEventHub sessionEventHub;
     private final TurnTaskMapper turnTaskMapper;
     private final InstructionRenderer instructionRenderer;
 
-    TurnWorker(SessionStore sessionStore, SessionToolResolver sessionToolResolver, ModelGateway gateway, HookRunner hookRunner,
+    /** @param turnModel the model a turn asks, with the session's hooks around it ({@link HookedModelGateway}) */
+    TurnWorker(SessionStore sessionStore, SessionToolResolver sessionToolResolver,
+               Function<AgentContext, ModelGateway> turnModel, HookRunner hookRunner,
                SessionEventHub sessionEventHub, TurnTaskMapper turnTaskMapper, InstructionRenderer instructionRenderer) {
         this.sessionStore = sessionStore;
         this.sessionToolResolver = sessionToolResolver;
-        this.gateway = gateway;
+        this.turnModel = turnModel;
         this.hookRunner = hookRunner;
         this.sessionEventHub = sessionEventHub;
         this.turnTaskMapper = turnTaskMapper;
@@ -123,10 +126,10 @@ final class TurnWorker implements TaskWorker {
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
         AgentLoop loop = new DefaultAgentLoop(
                 new DefaultAgentRound(
-                        new HookedModelGateway(gateway, hookRunner, agentContext),
+                        turnModel.apply(agentContext),
                         new QueuedToolExecutor(taskContext, callDecisionLog, turn, session),
                         () -> instructionRenderer.render(agentContext), sessionToolResolver.forSession(turn.agent(), session),
-                        turn.agent().modelSettings()),
+                        turn.agent().modelSettings(), turn.agent()::toolNameOf),
                 turn.agent().maxRounds());
         taskContext.onCancel(() -> loop.cancel(turnId.value()));
         StoredSteeringInbox steering = new StoredSteeringInbox(sessionStore, turn);

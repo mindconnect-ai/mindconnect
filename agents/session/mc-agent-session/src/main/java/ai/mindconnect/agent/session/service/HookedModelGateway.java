@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.out.ToolOfferPolicy;
 
 /**
  * The session's hooks around the one {@link ModelGateway}, for one turn: the
@@ -27,11 +28,14 @@ public final class HookedModelGateway implements ModelGateway {
     private final ModelGateway gateway;
     private final HookRunner hookRunner;
     private final AgentContext context;
+    private final ToolOfferPolicy toolOfferPolicy;
 
-    public HookedModelGateway(ModelGateway gateway, HookRunner hookRunner, AgentContext context) {
+    public HookedModelGateway(ModelGateway gateway, HookRunner hookRunner, AgentContext context,
+                              ToolOfferPolicy toolOfferPolicy) {
         this.gateway = gateway;
         this.hookRunner = hookRunner;
         this.context = context;
+        this.toolOfferPolicy = toolOfferPolicy;
     }
 
     @Override
@@ -39,9 +43,11 @@ public final class HookedModelGateway implements ModelGateway {
         String instructions = hookRunner.run(SessionHook.INSTRUCTIONS, context, asked -> prompt.instructions());
         // Starts from what exists and the agent names; who may see what is the hooks' business. The answer
         // tool is the turn's, not the agent's: no hook may take it from a turn that has to give its answer.
-        List<ToolDefinition> offered = new ArrayList<>(hookRunner.run(SessionHook.TOOL_OFFER, context, asked ->
-                prompt.tools().stream().filter(tool -> !tool.name().equals(TurnHistory.ANSWER_TOOL)
-                        && asked.agent().uses(tool.name())).toList()));
+        // The runtime finishes the offer itself, after every hook.
+        List<ToolDefinition> offered = new ArrayList<>(toolOfferPolicy.finish(context,
+                hookRunner.run(SessionHook.TOOL_OFFER, context, asked -> prompt.tools().stream()
+                        .filter(tool -> !tool.name().equals(TurnHistory.ANSWER_TOOL) && asked.agent().uses(tool.name()))
+                        .toList())));
         prompt.tools().stream().filter(tool -> tool.name().equals(TurnHistory.ANSWER_TOOL)).forEach(offered::add);
         LlmPrompt hooked = new LlmPrompt(prompt.modelSettings(), instructions, offered, prompt.history());
         return hookRunner.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, listener::onEvent),

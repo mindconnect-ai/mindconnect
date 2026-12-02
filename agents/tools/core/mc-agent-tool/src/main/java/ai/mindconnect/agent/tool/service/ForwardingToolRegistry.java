@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.tool.service;
 
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +38,7 @@ public abstract class ForwardingToolRegistry implements ToolRegistry {
     /** By the name the registry knows, so an agent's alias does not bring a hidden tool back. */
     @Override
     public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return hidden().test(AliasTool.registryName(binding)) ? Optional.empty() : delegate.resolve(binding, caller);
+        return hidden().test(binding.toolName()) ? Optional.empty() : delegate.resolve(binding, caller);
     }
 
     @Override

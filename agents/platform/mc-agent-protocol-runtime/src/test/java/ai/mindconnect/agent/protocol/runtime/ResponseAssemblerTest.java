@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.protocol.runtime;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,7 +48,7 @@ class ResponseAssemblerTest {
     }
 
     private static SessionEvent called(String callId, String tool, Map<String, Object> arguments) {
-        return written(TurnMessage.toolCalls(List.of(new ToolCall(callId, tool, arguments))));
+        return written(TurnMessage.toolCalls(List.of(ToolCall.of(callId, tool, arguments))));
     }
 
     private static SessionEvent result(String callId, String tool, String text) {
@@ -183,9 +182,9 @@ class ResponseAssemblerTest {
     @Test
     void theCallThatHandsATaskToAnAgentUnderAnAliasIsNotAFunctionCallEither() {
         ResponseAssembler aliasing = new ResponseAssembler("resp_2", "conv_1", "sess_1",
-                AgentDefinition.of("lead", "Leads.", "You lead.").withToolBindings(
-                        ToolBinding.of("delegate").forTool("run_agent")));
-        aliasing.accept(called("c1", "delegate", Map.of("name", "researcher", "message", "find X")));
+                AgentDefinition.of("lead", "Leads.", "You lead."));
+        aliasing.accept(written(TurnMessage.toolCalls(List.of(new ToolCall("c1", "delegate",
+                Map.of("name", "researcher", "message", "find X"), "run_agent")))));
         aliasing.subAgentStarted("turn-2", "researcher", "sub-session");
         aliasing.subAgentEnded("turn-2", "X found");
         aliasing.accept(result("c1", "delegate", "X found"));

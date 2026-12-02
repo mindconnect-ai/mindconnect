@@ -13,7 +13,7 @@ import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.adapter.file.DirectorySkillResolver;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
@@ -82,7 +82,7 @@ public final class AgentLoopBuilder {
     private AgentDefinition agent;
     private String instructions;
     /** What was chosen for the tools no rule covers; empty: a tool that changes things asks, the others run. */
-    private Optional<PermissionEffect> unruledTools = Optional.empty();
+    private PermissionMode permissionMode = PermissionMode.DEFAULT;
     private PromptRenderer promptRenderer = (template, variables) -> template;
 
     /**
@@ -222,7 +222,7 @@ public final class AgentLoopBuilder {
 
     /**
      * Whether a tool runs, waits for a person or is not there; of the rules that cover a tool the
-     * strongest holds, whatever their order: deny, ask every time, ask, allow.
+     * strongest holds, whatever their order: deny, ask, allow. A rule names a tool, never an alias.
      */
     public AgentLoopBuilder permissionRule(PermissionRule... rule) {
         permissionRules.addAll(List.of(rule));
@@ -230,12 +230,12 @@ public final class AgentLoopBuilder {
     }
 
     /**
-     * What holds for a tool no rule covers — not a {@link PermissionRule#ANY} rule, which would cover every
-     * tool and, as a deny or an ask, beat every allow. Unless said otherwise a tool that says it changes things ({@code Tool.needsApproval()})
-     * asks and every other runs; {@link PermissionEffect#ALLOW} lets the changing ones run unasked too.
+     * What holds for a tool where no rule decides — not a {@link PermissionRule#ANY} rule, which would cover
+     * every tool and, as a deny or an ask, beat every allow. {@link PermissionMode#DEFAULT} unless said
+     * otherwise: a tool that says it changes things ({@code Tool.needsApproval()}) asks and every other runs.
      */
-    public AgentLoopBuilder unruledTools(PermissionEffect effect) {
-        this.unruledTools = Optional.of(effect);
+    public AgentLoopBuilder permissionMode(PermissionMode mode) {
+        this.permissionMode = mode;
         return this;
     }
 
@@ -291,7 +291,7 @@ public final class AgentLoopBuilder {
         Map<String, Supplier<?>> variables = Map.copyOf(promptVariables);
         AgentLoopFactory factory = new AgentLoopFactory(model(choice, closing), ToolResolver.combined(every),
                 SkillResolver.combined(everySkill), AgentResolver.combined(List.copyOf(agentResolvers)),
-                permissionRules, unruledTools, template -> renderer.render(template, valuesOf(variables)));
+                permissionRules, permissionMode, template -> renderer.render(template, valuesOf(variables)));
         if (agent != null) {
             AgentResolver agentResolver = AgentResolver.combined(List.copyOf(agentResolvers));
             List<AgentDefinition> named = new ArrayList<>(List.of(agent));

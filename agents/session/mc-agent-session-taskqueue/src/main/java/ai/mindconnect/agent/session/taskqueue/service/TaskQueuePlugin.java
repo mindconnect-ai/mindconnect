@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.taskqueue.service;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
 import java.util.function.Supplier;
 
@@ -28,6 +29,9 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.service.DefaultSessionService;
 import ai.mindconnect.agent.session.service.HookRunner;
+import ai.mindconnect.agent.session.service.HookedModelGateway;
+import ai.mindconnect.agent.session.port.out.ToolOfferPolicy;
+import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.service.InstructionRenderer;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.SessionFork;
@@ -146,7 +150,7 @@ public final class TaskQueuePlugin implements Plugin {
             // A turn's stops are told once the queue has recorded them.
             queue.addListener(new TurnStopReporter(sessionStore, sessionEventHub, turnTaskMapper, scope, approvalTimeLimit));
             work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
-                    new TurnWorker(sessionStore, sessionToolResolver, registry.get(ModelGateway.class), hookRunner, sessionEventHub, turnTaskMapper,
+                    new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner), hookRunner, sessionEventHub, turnTaskMapper,
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
@@ -164,6 +168,13 @@ public final class TaskQueuePlugin implements Plugin {
                     registry.get(QueuedBackgroundWork.class), scope));
             return turnService;
         });
+    }
+
+    /** The model a turn asks: the runtime's, with the hooks around it and the offer finished by the policy, if any. */
+    private static Function<AgentContext, ModelGateway> turnModel(PluginRegistry registry, HookRunner hookRunner) {
+        ModelGateway gateway = registry.get(ModelGateway.class);
+        ToolOfferPolicy policy = registry.find(ToolOfferPolicy.class).orElse((context, offered) -> offered);
+        return context -> new HookedModelGateway(gateway, hookRunner, context, policy);
     }
 
     private synchronized TurnTaskMapper turnTaskMapper(PluginRegistry registry) {

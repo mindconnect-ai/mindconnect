@@ -262,8 +262,8 @@ class SessionIdleTest {
     void several_answers_to_one_turn_all_reach_it_and_what_waits_for_none_is_given_back(
             String queue, Function<Path, List<Plugin>> stores) throws Exception {
         Session session = open(stores);
-        model.add(LEADS, TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()),
-                new ToolCall("c2", "bash", Map.of()))));
+        model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
+                ToolCall.of("c2", "bash", Map.of()))));
         model.add(LEADS, TurnMessage.assistant("Ran both."));
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run them."));
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
@@ -287,7 +287,7 @@ class SessionIdleTest {
     }
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments)));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, toolName, arguments)));
     }
 
     /** Completes at the turn's standstill. */

@@ -147,7 +147,10 @@ public interface TurnService {
      * them, as {@link #resume} does, once with all of its answers: the session's own turn for a
      * question that is one of its — a sub-agent's question it waits for, which it hands down — else
      * the turn that asked, a sub-agent's in the background. Every answer is matched against what
-     * waits before any turn is pushed on, so several answers to one turn all reach it.
+     * waits before any turn is pushed on, so several answers to one turn all reach it. An
+     * {@link InterruptionAnswer#approveForSession} also approves the other calls of the same tool
+     * that wait in the same turn and are not answered here: had they come one call later, they would
+     * not have asked.
      *
      * @param answers answers to what waits in the session tree, each naming its
      *                {@link InterruptionAnswer#interruptionId()}
@@ -159,7 +162,7 @@ public interface TurnService {
         Map<TurnId, List<InterruptionAnswer>> byTurn = new LinkedHashMap<>();
         List<InterruptionAnswer> notDelivered = new ArrayList<>();
         Set<String> answered = new HashSet<>();
-        for (InterruptionAnswer answer : answers) {
+        for (InterruptionAnswer answer : withSessionApprovals(answers, open)) {
             Optional<Interruption> asked = open.stream()
                     .filter(waiting -> waiting.id().equals(answer.interruptionId()))
                     .findFirst();
@@ -178,6 +181,26 @@ public interface TurnService {
                 .distinct()
                 .toList();
         return new AnswerDelivery(turns, notDelivered);
+    }
+
+    /** The answers, and an approval for each open call an approval for the session covers. */
+    private static List<InterruptionAnswer> withSessionApprovals(List<InterruptionAnswer> answers,
+                                                                 List<Interruption> open) {
+        List<InterruptionAnswer> all = new ArrayList<>(answers);
+        Set<String> named = new HashSet<>();
+        answers.forEach(answer -> named.add(answer.interruptionId()));
+        for (InterruptionAnswer answer : answers) {
+            if (!answer.remember()) continue;
+            open.stream().filter(asked -> asked.id().equals(answer.interruptionId()) && asked.approvableForSession())
+                    .findFirst()
+                    .ifPresent(asked -> open.stream()
+                            .filter(other -> other.toolApproval().isPresent() && other.approvableForSession()
+                                    && other.turnId().equals(asked.turnId())
+                                    && other.call().tool().equals(asked.call().tool())
+                                    && named.add(other.id()))
+                            .forEach(other -> all.add(InterruptionAnswer.approve(other.id()))));
+        }
+        return all;
     }
 
     /**

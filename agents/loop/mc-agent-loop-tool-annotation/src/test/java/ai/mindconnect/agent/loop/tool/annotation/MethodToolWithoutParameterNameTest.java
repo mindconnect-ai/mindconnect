@@ -38,7 +38,7 @@ class MethodToolWithoutParameterNameTest {
         Tool localTime = MethodTool.of(new Clock()::localTime);
 
         assertThat(localTime.definition().name()).isEqualTo("local_time");
-        assertThat(localTime.execute(new ToolCall("c1", "local_time", Map.of("zone", "Asia/Tokyo"))))
+        assertThat(localTime.execute(ToolCall.of("c1", "local_time", Map.of("zone", "Asia/Tokyo"))))
                 .isEqualTo(ToolOutput.ok("noon in Asia/Tokyo"));
     }
 }

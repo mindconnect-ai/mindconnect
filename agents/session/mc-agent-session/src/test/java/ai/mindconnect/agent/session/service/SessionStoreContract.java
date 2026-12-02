@@ -101,7 +101,7 @@ public abstract class SessionStoreContract {
                 TurnMessage.user(List.of(new ContentPart.Text("What is on this?"),
                         ContentPart.Image.of(new ContentPart.MediaSource.Url("https://example.org/a.png"))))
                         .inTurn("t1"),
-                TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of("command", "ls"))))
+                TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of("command", "ls"))))
                         .inTurn("t1"),
                 TurnMessage.toolResult("c1", "bash", "a.png", false).inTurn("t1"),
                 TurnMessage.assistant("A picture.").inTurn("t1"));

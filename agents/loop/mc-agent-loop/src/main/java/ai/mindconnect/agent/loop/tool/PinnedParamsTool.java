@@ -72,6 +72,6 @@ public final class PinnedParamsTool implements Tool {
     public ToolOutput execute(ToolCall call) {
         Map<String, Object> merged = new LinkedHashMap<>(call.arguments());
         merged.putAll(pinned);
-        return delegate.execute(new ToolCall(call.callId(), call.toolName(), merged));
+        return delegate.execute(call.withArguments(merged));
     }
 }

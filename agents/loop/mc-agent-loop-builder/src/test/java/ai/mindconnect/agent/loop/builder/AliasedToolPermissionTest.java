@@ -29,7 +29,7 @@ import ai.mindconnect.schema.Schema;
 
 /**
  * A rule is for the tool, not for a name, in a loop as in a session: a rule naming the tool covers
- * every alias an agent's binding gives it; a rule naming an alias covers that alias alone.
+ * every alias an agent's binding gives it; a rule naming an alias names no tool and covers nothing.
  */
 class AliasedToolPermissionTest {
 
@@ -82,13 +82,13 @@ class AliasedToolPermissionTest {
     }
 
     @Test
-    void a_rule_denying_an_alias_leaves_the_tool_under_its_own_name() {
+    void a_rule_names_a_tool_never_an_alias() {
         CallingModel model = new CallingModel("clock");
         TurnOutcome outcome = once(new AgentLoopBuilder().tool(clock).permissionRule(PermissionRule.deny("time")),
                 agent(ToolBinding.of("clock"), ToolBinding.of("time").forTool("clock")), model);
 
         assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name)
-                .contains("clock").doesNotContain("time");
+                .as("a rule naming an alias names no tool").contains("clock", "time");
         assertThat(outcome.waitsForAnswer()).isFalse();
         assertThat(ran).hasValue(1);
     }
@@ -116,7 +116,7 @@ class AliasedToolPermissionTest {
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             prompts.add(prompt);
             TurnMessage answer = round.getAndIncrement() == 0
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("c1", toolName, Map.of())))
+                    ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", toolName, Map.of())))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }

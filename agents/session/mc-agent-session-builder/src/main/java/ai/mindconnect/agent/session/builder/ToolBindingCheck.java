@@ -13,7 +13,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
@@ -58,7 +57,7 @@ final class ToolBindingCheck {
         ToolResolver toolResolver = SessionToolResolver.combinedEachTime(toolResolvers).forSession(agent, context.session());
         Set<String> ofPlugins = pluginTools.get();
         AgentDefinition checkedAgent = agent.withToolBindings(agent.tools().stream()
-                .filter(binding -> !ofPlugins.contains(AliasTool.registryName(binding))).toList());
+                .filter(binding -> !ofPlugins.contains(binding.toolName())).toList());
         Optional<ToolRegistry> registry = toolRegistry.get();
         if (registry.isEmpty()) {
             BoundToolResolver.requireTools(checkedAgent, toolResolver, "the tools of the runtime");
@@ -81,7 +80,7 @@ final class ToolBindingCheck {
     }
 
     private void tellLeftOut(AgentDefinition agent, ToolBinding binding, ToolRegistry registry) {
-        String toolName = AliasTool.registryName(binding);
+        String toolName = binding.toolName();
         if (registry.root().unavailableBecause(toolName).isPresent() || !told.add(List.of(agent.name(), toolName))) {
             return;
         }

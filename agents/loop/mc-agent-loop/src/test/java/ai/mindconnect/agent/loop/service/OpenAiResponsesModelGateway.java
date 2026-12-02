@@ -118,7 +118,7 @@ final class OpenAiResponsesModelGateway implements ModelGateway {
             switch (item.path("type").asText()) {
                 case "message" -> item.path("content").forEach(part -> text.append(part.path("text").asText("")));
                 case "function_call" -> {
-                    calls.add(new ToolCall(item.path("call_id").asText(), item.path("name").asText(),
+                    calls.add(ToolCall.of(item.path("call_id").asText(), item.path("name").asText(),
                             arguments(item.path("arguments").asText("{}"))));
                     replay.add(json.convertValue(item, MAP));
                 }

@@ -65,7 +65,7 @@ class SessionRuntimeBuilderTest {
 
     @Test
     void a_program_builds_a_runtime_and_runs_a_turn_with_a_tool_of_its_own() throws InterruptedException {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("It is sunny."));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
@@ -92,7 +92,7 @@ class SessionRuntimeBuilderTest {
 
     @Test
     void a_tool_resolver_given_to_the_builder_brings_its_tools_and_is_closed_with_the_runtime() throws InterruptedException {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("It is sunny."));
         ClosableResolver resolver = new ClosableResolver(ToolResolver.of(List.of(weather())), new AtomicBoolean());
 
@@ -159,7 +159,7 @@ class SessionRuntimeBuilderTest {
     @Test
     @Timeout(20)
     void start_waits_for_a_turn_that_hands_a_task_to_a_sub_agent_and_comes_back_with_the_answer() {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                 Map.of("name", "researcher", "message", "Capital of France?")))));
         script.add(TurnMessage.assistant("Paris."));
         script.add(TurnMessage.assistant("It is Paris."));
@@ -185,7 +185,7 @@ class SessionRuntimeBuilderTest {
     @Test
     @Timeout(20)
     void a_tool_a_rule_asks_about_waits_for_the_answer_and_runs_once_approved() {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("It is sunny."));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
@@ -223,9 +223,9 @@ class SessionRuntimeBuilderTest {
     @Test
     @Timeout(20)
     void asking_a_turn_that_stops_to_ask_throws_and_start_and_resume_need_no_listener() {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "get_weather", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("It is sunny."));
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "get_weather", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "get_weather", Map.of()))));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
@@ -254,9 +254,9 @@ class SessionRuntimeBuilderTest {
     @Test
     @Timeout(20)
     void a_sub_agent_uses_the_tools_its_definition_names_out_of_the_tools_the_program_hands_over() {
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                 Map.of("name", "researcher", "message", "Weather?")))));
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "get_weather", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("Sunny, says the tool."));
         script.add(TurnMessage.assistant("It is sunny."));
         AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",

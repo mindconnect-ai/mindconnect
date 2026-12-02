@@ -122,9 +122,9 @@ final class AgentForm {
         // Renamed builtin: the custom name is what the LLM sees; the alias
         // override keeps resolution pointing at the selected registry tool.
         if (builtin != null && !builtin.isBlank() && !builtin.equals("custom")
-                && !builtin.equals(name) && !overrides.containsKey("tool")) {
+                && !builtin.equals(name) && !overrides.containsKey(ToolBinding.TOOL)) {
             overrides = new java.util.LinkedHashMap<>(overrides);
-            overrides.put("tool", builtin);
+            overrides.put(ToolBinding.TOOL, builtin);
         }
         boolean deferred = Boolean.TRUE.equals(body.bool("deferred"));
         boolean needsApproval = Boolean.TRUE.equals(body.bool("needsApproval"));

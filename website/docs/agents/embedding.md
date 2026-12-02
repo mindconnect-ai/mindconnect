@@ -312,7 +312,7 @@ too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
 | `mcpServer(McpServer…)` | the tools of MCP servers; needs `mc-agent-tools-mcp` |
 | `skillResolver(…)`, `agentResolver(…)`, `skillDirectory(Path)`, `agentDirectory(Path)` | skills and agents from elsewhere than code — a directory of `SKILL.md` files, a directory of agent files — through the same `SkillResolver` and `AgentResolver` a bare loop reads |
 | `inputGuard(…)`, `outputGuard(…)` | what is checked before a message reaches the model and before an answer leaves. A refused message throws a `TurnRefusedException` from `start`, `ask` and `submit`, whose `reason()` is what the guard said; like the loop's `TurnFailedException` and `TurnNotCompletedException` it is a `TurnException`, and the REST APIs answer it with 400 as before. An input guard reads the text with `request().text()`; an output guard changes the answer with `answer.withText(…)`, which keeps its id and metadata |
-| `permissionRule(PermissionRule…)`, `unruledTools(effect)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`); stated the same way as on `AgentLoopBuilder`. A tool no rule names runs if it only reads and asks if it changes something (see [which calls ask](#which-calls-ask)); `unruledTools(ALLOW)` lets every un-ruled tool run unasked, `ASK` asks for all, `DENY` offers none. `unruledTools(effect)` is the plugin setting `PermissionPlugin.UNRULED` (`agent.tools.unruled`), which a `setting(…)` or a setting source can give as well |
+| `permissionRule(PermissionRule…)`, `permissionMode(mode)` | whether a tool call runs, asks first or is refused (`PermissionRule.allow/ask/deny(tool)`, see [who may call a tool](#which-calls-ask)); stated the same way as on `AgentLoopBuilder`. `permissionMode(mode)` is the plugin setting `PermissionPlugin.PERMISSION_MODE` (`agent.tools.permission-mode`), which a `setting(…)` or a setting source can give as well |
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
@@ -449,7 +449,7 @@ user below the data directory, sessions within it, the instruction files, skill 
 project's agents read where the settings say — with the registry's tools alone.
 
 Beside these it takes the session builder's `model(…)`, `chatGateway(…)`, `defaultModel(…)`,
-`modelGateway(…)`, `agent(…)`, `skill(…)`, `permissionRule(…)`, `unruledTools(…)`,
+`modelGateway(…)`, `agent(…)`, `skill(…)`, `permissionRule(…)`, `permissionMode(…)`,
 `approvalMemory(…)`, `inputGuard(…)`, `outputGuard(…)`, `promptRenderer(…)`, `promptVariable(…)` and
 `setting(…)`, with the same meaning. It leaves out what an installation does another way: the tools are
 the registry's (`tool(…)`, below), so there is no `toolResolver(…)`, `tools(…)` or
@@ -458,7 +458,7 @@ no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from els
 `plugin(…)` that contributes a `SessionSkillResolver` or `SessionAgentResolver`, not from
 `skillResolver(…)` or `agentResolver(…)`.
 
-`tool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: as with the session builder's `tool(…)`, an agent that names it is offered it, and beyond that a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. An agent naming a registry tool is what offers it; whether a call runs, asks or is refused is decided as for any other tool ([which calls ask](#which-calls-ask)) — the registry states no permission rule of its own, so `permissionRule(…)`, the settings files and `unruledTools(…)` (in the Spring starter `mindconnect.agent.tools.unruled`) hold for a registry tool as for any other.
+`tool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: as with the session builder's `tool(…)`, an agent that names it is offered it, and beyond that a user can switch it on in `userToolService()` and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. An agent naming a registry tool is what offers it; whether a call runs, asks or is refused is decided as for any other tool ([which calls ask](#which-calls-ask)) — the registry states no permission rule of its own, so `permissionRule(…)`, the settings files and `permissionMode(…)` (in the Spring starter `mindconnect.agent.tools.permission-mode`) hold for a registry tool as for any other.
 
 On its own files the installation goes on in the next runtime over the same data directory — the
 next process of a command-line tool that runs one command per process: the sessions and their
@@ -543,7 +543,7 @@ A department that ships its own harness adds its parts on top, with the names an
 `SessionRuntimeBuilder`: `agent(…)`, `tool(Tool…)`, `toolResolver(…)`, `skill(SkillDefinition…)`,
 `skillDirectory(Path)`, `agentDirectory(Path)`, `plugin(Plugin…)`, `without(Class)`,
 `setting(setting, value)`, `inputGuard(…)`, `outputGuard(…)`, `permissionRule(…)`,
-`unruledTools(effect)`, `promptRenderer(…)`, `promptVariable(…)`. How they combine with what the
+`permissionMode(mode)`, `promptRenderer(…)`, `promptVariable(…)`. How they combine with what the
 builder installs:
 
 - **A tool** comes beside the built-in tools and wins a name it shares with one of them.
@@ -556,13 +556,12 @@ builder installs:
   instructions reach every agent, the user's own included.
 - **A setting** that says where the home's files are (the data directory, the user's instructions,
   skills, agents, settings) is refused: those follow `home(path)`.
-- **`unruledTools(effect)`** holds for a tool neither the settings files nor `permissionRule(…)` cover.
+- **`permissionMode(mode)`** holds for a tool neither the settings files nor `permissionRule(…)` decide.
 - **A rule given in code** is weighed with the settings files' rules, the strongest holding: a
   `deny` or an `ask` given here holds against a file's `allow`.
 
 There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-session-directory-builder` does not bring. Nor
-is there `tools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for good" is kept in the
-home's settings file), `skillResolver(…)`, `agentResolver(…)` or `registry(…)`. A program that needs
+is there `tools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for this session" is kept with the session), `skillResolver(…)`, `agentResolver(…)` or `registry(…)`. A program that needs
 one of those puts its runtime together with `SessionRuntimeBuilder`.
 
 **MCP servers** come in through `toolResolver(…)`: add `mc-agent-tools-mcp` and hand over the
@@ -620,8 +619,7 @@ field. Read on every tool call, so an edit holds from the next one.
   "reasoningEffort": "low",
   "permissions": {
     "allow": ["file_read", "grep"],
-    "ask":   ["bash"],
-    "askEveryTime": ["file_write"],
+    "ask":   ["bash", "file_write"],
     "deny":  ["file_edit"]
   },
   "projects": {
@@ -630,18 +628,15 @@ field. Read on every tool call, so an edit holds from the next one.
 }
 ```
 
-- **The project's file may only narrow.** Its `permissions.ask`, `permissions.askEveryTime` and
-  `permissions.deny` apply; its `permissions.allow` and its model fields are ignored: a cloned
+- **The project's file may only narrow.** Its `permissions.ask` and `permissions.deny` apply (a
+  `permissions.askEveryTime` list of a file from before 0.9 is read as `ask`); its `permissions.allow` and its model fields are ignored: a cloned
   repository must not be able to allow a tool or choose a model.
 - The files' rules are weighed with every other rule, those given in code (`permissionRule(…)`)
   included: the strongest that covers a tool holds ([which calls ask](#which-calls-ask)). A file's
   `allow` therefore does not loosen a `deny` or an `ask` given in code.
-- **"Always" is written to the user's file**, under `projects` and the absolute working directory
-  (`"projects": {"<dir>": {"permissions": {"allow": ["bash"]}}}`), or into the top-level
-  `permissions.allow` for a session without a working directory. It holds for later sessions there
-  and after a restart, and the user can read and take it back. Such a remembered allow satisfies an
-  `ask` from any source; an `askEveryTime` rule is satisfied by none, and "always" is not written
-  for it — the answer lets that one call run.
+- **"Allow for this session"** is kept with the session, as everywhere; it writes nothing into a file.
+  Who wants a tool allowed for good in a project writes an `allow` rule into the user's file, under
+  `projects` and the absolute working directory (`"projects": {"<dir>": {"permissions": {"allow": ["bash"]}}}`).
 - **The model fields** of the user's file are the user's default, below the session's and the
   agent's. `DirectorySessionRuntimeBuilder.build()` refuses a `model` that none of the configs given to
   `model(LlmConfig...)` is called, naming the file.
@@ -650,39 +645,53 @@ The user's agents in `<home>/agents/<name>.md` (the format of a project's `.mind
 offered to every agent as sub-agents, their tools cut from the caller's; `mc session open --agent NAME`
 finds them too, after the project's agent of that name.
 
-## What asks for approval by default {#which-calls-ask}
+## Who may call a tool {#which-calls-ask}
 
 In short: a tool that changes something — `bash`, `file_write`, `file_edit`, `mail_send` — and
-every MCP tool ask before they run; reading tools run. A rule decides first, and of the rules that
-cover a tool the strongest holds: deny > ask every time > ask > allow. In the Spring starter
-`mindconnect.agent.tools.unruled=ALLOW` (in code `unruledTools(PermissionEffect.ALLOW)`) restores
-the earlier behaviour, where every tool no rule covers runs unasked. The whole rule:
+every MCP tool ask before they run; reading tools run. The same decision holds for a bare loop, a
+session, an installation and the Spring starter.
 
-One rule decides, the same for a bare loop, a session, a managed installation and the Spring
-starter, like Claude Code: a tool that only reads runs, a tool that changes something outside the
-conversation asks first, unless the program chose otherwise.
+**The words.** A *tool* has one name, its tool name (`bash`). A *binding* offers it to an agent,
+under that name or under a name of its own (`ToolBinding.of("my_shell").forTool("bash")`); the
+model calls the *offered name*, and every call carries the tool it stands for (`ToolCall.tool()`).
+A *rule* (`PermissionRule`) names a tool, never an offered name: `deny("bash")` covers `my_shell`
+too, and a rule naming an alias covers nothing. A rule has one of three effects, `allow`, `ask` or
+`deny`. The *permission mode* says what holds where no rule decides: `DEFAULT`, `ALLOW`, `ASK` or
+`DENY` (`permissionMode(…)` on every builder, the setting `agent.tools.permission-mode`, in the
+Spring starter `mindconnect.agent.tools.permission-mode`; `agent.tools.unruled` is still read).
+An *approval* is a person's answer to one call: `approve`, `approveForSession` or `reject(note)`.
+Given through `answer(sessionId, answers)`, `approveForSession` also approves the other calls of
+the same tool that wait in the same turn, where an approval for the session counts.
 
-1. **The stated permission rules** decide first — `permissionRule(…)`, the settings files, a user's
-   own tool settings, a plugin's `PermissionRuleSource`. Of all rules that cover the tool the
-   strongest holds, whatever their order and source: `deny` beats `askEveryTime` beats `ask` beats
-   `allow`. So `permissionRule(allow("*"), deny("bash"))` denies `bash`, nobody loosens a `deny`
-   with an `allow`, and `ask("*")` asks for every tool, also for one an `allow` names — to ask for
-   the tools no rule covers, choose `unruledTools(ASK)` instead. An `ask` is satisfied by an
-   approval remembered with "allow always"; `PermissionRule.askEveryTime(tool)` asks at every call.
-2. **No rule covers the tool:** the choice for un-ruled tools decides where one was made
-   (`unruledTools(effect)`, `PermissionPlugin.UNRULED`, `mindconnect.agent.tools.unruled`):
-   `ALLOW` runs every un-ruled tool unasked — the explicit unsafe choice — `ASK` asks for every
-   one, `DENY` offers none.
-3. **Nothing was chosen:** the tool asks if it says it changes things (`Tool.needsApproval()`,
-   see [creating a tool](./creating-a-tool.md#a-tool-that-changes-things)) and runs otherwise.
-   Which built-in tools ask is listed on [built-in tools](./built-in-tools.md).
-4. **The agent's binding** marked `needsApproval` makes a tool that would run ask, whatever the
-   tool says of itself; it never lets a denied tool through.
+**The decision**, from the strongest down — the first line that applies holds:
 
-So `bash`, `file_write`, `mail_send` or an MCP tool waits for a person by default, `file_read` or
-`web_search` does not. The narrowest way to let a changing tool run is a rule for it,
-`permissionRule(PermissionRule.allow("bash"))`; `unruledTools(PermissionEffect.ALLOW)` lets every
-tool run unasked, as every un-ruled tool did before this release.
+| | When | The call |
+| --- | --- | --- |
+| 1 | a `deny` rule covers the tool | is not offered; a call of it is refused |
+| 2 | an `ask` rule covers the tool | asks at every call; no remembered approval counts |
+| 3 | the mode is `DENY` and no `allow` rule covers the tool | is not offered |
+| 4 | the binding says `needsApproval` (the agent's, or the user's own tool) | asks, unless the tool was approved for the session |
+| 5 | an `allow` rule covers the tool | runs |
+| 6 | the mode is `ALLOW` / `ASK` / `DEFAULT` | runs / asks as in 4 / asks as in 4 if the tool says it changes things (`Tool.needsApproval()`), else runs |
+
+Rules come from every source at once — `permissionRule(…)`, the settings files, a plugin's
+`PermissionRuleSource` — and their order does not matter: `permissionRule(allow("*"), deny("bash"))`
+denies `bash`. A binding raises approval but never lowers it and never lets a denied tool through.
+The narrowest way to let a changing tool run is a rule for it, `permissionRule(PermissionRule.allow("bash"))`;
+`permissionMode(PermissionMode.ALLOW)` lets every tool no rule covers run unasked. Which built-in
+tools say they change things is listed on [built-in tools](./built-in-tools.md).
+
+**When it is decided.** Once when the tools are offered — the runtime takes that step itself after
+every plugin's offer hook, so no plugin can bring a denied tool back — and again when a tool is
+called, which is where a rule about arguments will apply.
+
+**What is remembered.** "Allow for this session" (`approveForSession`) remembers the tool, not the
+name it was called by, for the rest of the session; it is offered only where a remembered approval
+counts (lines 4 and 6). A `reject` answers this one call: the same call — the same tool with the
+same arguments — is refused again in the same turn without a new question. Who wants a tool allowed
+for good writes an `allow` rule. The chat's card says the same: *Reject*, *Allow once*, and *Allow for
+this session* only where it counts; it shows the arguments the tool runs with, the binding's fixed
+parameters in (`Interruption.runsWith()`, `approvableForSession()`).
 
 Where nobody can answer, an ask does not hang: a bare loop's turn stops `WAITING` and the caller
 answers with `resume`; a session's approval is rejected after `agent.approval.time-limit`
@@ -699,7 +708,7 @@ List<InterruptionAnswer> answers = new ArrayList<>();
 for (Interruption open : runtime.turnService().openInterruptions(session.id())) {
     ToolCall call = open.toolApproval().orElseThrow();      // open.question() for what an agent asks the user
     answers.add(askUser(call)
-            ? InterruptionAnswer.approve(open.id())          // approveAlways: for the rest of the session
+            ? InterruptionAnswer.approve(open.id())          // approveForSession: for the rest of the session
             : InterruptionAnswer.reject(open.id(), "not now"));
 }
 AnswerDelivery delivery = runtime.turnService().answer(session.id(), answers);
@@ -711,7 +720,7 @@ the background — and pushes each turn on once, with all of its answers, so sev
 turn all reach it. It returns an `AnswerDelivery`: `turns()` to follow, and `notDelivered()`, the
 answers nothing waited for any more (someone answered first, the time limit rejected it, it was never
 asked, or it answered the same question twice in the list). `answer(sessionId, answer)` is the same
-for one answer and returns the turn to follow, empty when nothing was delivered. An answer is made with `approve`, `approveAlways`, `reject` and `text` and read with
+for one answer and returns the turn to follow, empty when nothing was delivered. An answer is made with `approve`, `approveForSession`, `reject` and `text` and read with
 `approved()`, `remember()` and `text()`; an interruption reads with `toolApproval()` (the call)
 and `question()` (what the agent asks the user). `resume(turnId, answers)` remains for a caller that
 holds the turn.

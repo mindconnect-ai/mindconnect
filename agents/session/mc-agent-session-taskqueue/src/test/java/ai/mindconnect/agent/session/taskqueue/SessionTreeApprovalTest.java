@@ -287,8 +287,8 @@ class SessionTreeApprovalTest {
     @Test
     void a_request_is_told_once_though_the_turn_parks_again_when_another_call_ends() throws InterruptedException {
         assemble(Duration.ofMinutes(10));
-        model.add(LEADS, TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()),
-                new ToolCall("c2", "pause", Map.of()))));
+        model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
+                ToolCall.of("c2", "pause", Map.of()))));
         model.add(LEADS, TurnMessage.assistant("Both done."));
 
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run both."));
@@ -347,7 +347,7 @@ class SessionTreeApprovalTest {
     }
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments)));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, toolName, arguments)));
     }
 
     private static Tool bash() {

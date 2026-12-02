@@ -30,7 +30,7 @@ class McpToolResolverTest {
 
         assertThat(tool.toolDefinitions()).extracting(ToolDefinition::name).containsExactly("fs_read_file");
         ToolOutput output = tool.resolve("fs_read_file").orElseThrow()
-                .execute(new ToolCall("c1", "fs_read_file", Map.of("path", "a.txt")));
+                .execute(ToolCall.of("c1", "fs_read_file", Map.of("path", "a.txt")));
 
         assertThat(output).isEqualTo(ToolOutput.ok("read a.txt"));
         assertThat(gateway.caller).singleElement().satisfies(caller -> assertThat(caller.userId()).isNull());
@@ -43,7 +43,7 @@ class McpToolResolverTest {
         List<String> closed = new ArrayList<>();
         McpToolResolver tool = McpToolResolver.over(gateway, ScopeSupplier.local(),
                 List.of(() -> closed.add("gateway"), () -> closed.add("connections")));
-        tool.resolve("fs_read_file").orElseThrow().execute(new ToolCall("c1", "fs_read_file", Map.of()));
+        tool.resolve("fs_read_file").orElseThrow().execute(ToolCall.of("c1", "fs_read_file", Map.of()));
 
         tool.close();
 

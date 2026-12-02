@@ -8,16 +8,35 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * One call the model asked for: which tool, with which arguments. The same
- * value stands in a message, travels in a task's payload and reaches the
- * tool; what a tool needs beyond it — for whom, where — it gets when it is
- * made, so a tool in a bare loop and one in a session read the same call.
- * Arguments may hold {@code null} values, as JSON does.
+ * One call the model asked for: under which name, with which arguments, and which tool that name
+ * stands for. The same value stands in a message, travels in a task's payload and reaches the tool;
+ * what a tool needs beyond it — for whom, where — it gets when it is made, so a tool in a bare loop
+ * and one in a session read the same call. Arguments may hold {@code null} values, as JSON does.
+ *
+ * @param toolName the name the model called, the one it was offered
+ * @param tool     the tool that name stands for, settled when the call is taken against the offer
+ *                 ({@link #withTool}); a call made or stored without it stands for its own name
  */
-public record ToolCall(String callId, String toolName, Map<String, Object> arguments) {
+public record ToolCall(String callId, String toolName, Map<String, Object> arguments, String tool) {
 
     public ToolCall {
         arguments = Collections.unmodifiableMap(new LinkedHashMap<>(arguments));
+        tool = tool == null || tool.isBlank() ? toolName : tool;
+    }
+
+    /** A call as the model asks for it, before anybody said which tool its name stands for. */
+    public static ToolCall of(String callId, String toolName, Map<String, Object> arguments) {
+        return new ToolCall(callId, toolName, arguments, null);
+    }
+
+    /** This call standing for {@code tool}, the tool its name was offered for. */
+    public ToolCall withTool(String tool) {
+        return new ToolCall(callId, toolName, arguments, tool);
+    }
+
+    /** This call with other arguments, for the same tool under the same name. */
+    public ToolCall withArguments(Map<String, Object> arguments) {
+        return new ToolCall(callId, toolName, arguments, tool);
     }
 
     /**

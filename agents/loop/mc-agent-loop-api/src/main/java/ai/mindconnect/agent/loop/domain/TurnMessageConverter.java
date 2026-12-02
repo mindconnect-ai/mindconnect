@@ -27,6 +27,7 @@ public final class TurnMessageConverter {
             entry.put("callId", call.callId());
             entry.put("name", call.toolName());
             entry.put("arguments", call.arguments());
+            entry.put("tool", call.tool());
             return entry;
         }).toList());
         json.put("metadata", message.metadata());
@@ -41,8 +42,9 @@ public final class TurnMessageConverter {
                 TurnMessage.Type.valueOf((String) json.get("type")),
                 contentFromJson((List<Map<String, Object>>) json.get("content")),
                 ((List<Map<String, Object>>) json.get("toolCalls")).stream()
-                        .map(call -> new ToolCall((String) call.get("callId"),
-                                (String) call.get("name"), (Map<String, Object>) call.get("arguments")))
+                        // A call stored before calls carried their tool stands for its own name.
+                        .map(call -> new ToolCall((String) call.get("callId"), (String) call.get("name"),
+                                (Map<String, Object>) call.get("arguments"), (String) call.get("tool")))
                         .toList(),
                 (Map<String, Object>) json.get("metadata"));
     }

@@ -164,7 +164,7 @@ class AgentLoopTest {
     }
 
     private static TurnMessage modelToolCall(String callId, String name) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, name, Map.of())));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, name, Map.of())));
     }
 
     private record Fixture(InMemoryJournal log, ScriptedLlm llm, HandSteeredExecutor executor,
@@ -188,7 +188,7 @@ class AgentLoopTest {
 
         /** A loop as a caller holds it: one for every turn. */
         AgentLoop loop(int maxRounds) {
-            return new DefaultAgentLoop(new DefaultAgentRound(llm, executor, () -> "", ToolResolver.of(List.of()), ModelSettings.NONE), maxRounds);
+            return new DefaultAgentLoop(new DefaultAgentRound(llm, executor, () -> "", ToolResolver.of(List.of()), ModelSettings.NONE, name -> name), maxRounds);
         }
 
         /** The context a caller builds, the same for the start and for every resume. */
@@ -690,8 +690,8 @@ class AgentLoopTest {
     void the_messages_of_one_step_reach_the_journal_in_one_append() {
         Fixture f = Fixture.create();
         f.llm.answer(TurnMessage.toolCalls(List.of(
-                        new ToolCall("c1", "search", Map.of()),
-                        new ToolCall("c2", "fetch", Map.of()))))
+                        ToolCall.of("c1", "search", Map.of()),
+                        ToolCall.of("c2", "fetch", Map.of()))))
                 .answer(TurnMessage.assistant("done"));
         f.executor.finishes("c1", "found");
         f.executor.finishes("c2", "fetched");
@@ -726,7 +726,7 @@ class AgentLoopTest {
         ScriptedLlm llm = new ScriptedLlm()
                 .answer(TurnMessage.assistant("to the first")).answer(TurnMessage.assistant("to the second"));
         AgentLoop loop = new DefaultAgentLoop(
-                new DefaultAgentRound(llm, new HandSteeredExecutor(), () -> "", ToolResolver.of(List.of()), ModelSettings.NONE), 10);
+                new DefaultAgentRound(llm, new HandSteeredExecutor(), () -> "", ToolResolver.of(List.of()), ModelSettings.NONE, name -> name), 10);
         TurnContext other = new TurnContext("req2", "session-2", second.log, second.events::add,
                 List::of, List.of());
 

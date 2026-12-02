@@ -401,6 +401,6 @@ class TurnFollowTest {
     }
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, toolName, arguments)));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, toolName, arguments)));
     }
 }

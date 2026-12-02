@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.builder;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -76,7 +77,7 @@ class ChangingToolPermissionTest {
 
     @Test
     void unruled_tools_allowed_lets_a_changing_tool_run() throws InterruptedException {
-        Turn turn = once(builder(deploy).unruledTools(PermissionEffect.ALLOW), agentNaming("deploy"), "deploy");
+        Turn turn = once(builder(deploy).permissionMode(PermissionMode.ALLOW), agentNaming("deploy"), "deploy");
 
         assertThat(turn.waitsForAnswer()).isFalse();
         assertThat(ran).hasValue(1);
@@ -85,7 +86,7 @@ class ChangingToolPermissionTest {
     @Test
     void unruled_tools_denied_offers_no_tool() throws InterruptedException {
         CallingModel model = new CallingModel("clock");
-        once(builder(clock).unruledTools(PermissionEffect.DENY), agentNaming("clock"), model);
+        once(builder(clock).permissionMode(PermissionMode.DENY), agentNaming("clock"), model);
 
         assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("clock");
         assertThat(ran).hasValue(0);
@@ -97,7 +98,7 @@ class ChangingToolPermissionTest {
         AgentDefinition asking = new AgentDefinition(plain.name(), plain.description(), plain.instructions(),
                 plain.modelSettings(), List.of(new ToolBinding("clock", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 plain.maxRounds(), plain.metadata());
-        Turn turn = once(builder(clock).unruledTools(PermissionEffect.ALLOW), asking, "clock");
+        Turn turn = once(builder(clock).permissionMode(PermissionMode.ALLOW), asking, "clock");
 
         assertThat(turn.waitsForAnswer()).isTrue();
         assertThat(ran).hasValue(0);
@@ -170,7 +171,7 @@ class ChangingToolPermissionTest {
             }
             prompts.add(prompt);
             TurnMessage answer = round.getAndIncrement() == 0
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("c1", toolName, Map.of())))
+                    ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", toolName, Map.of())))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }

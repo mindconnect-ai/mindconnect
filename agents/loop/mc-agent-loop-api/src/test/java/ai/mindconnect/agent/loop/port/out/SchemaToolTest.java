@@ -34,14 +34,14 @@ class SchemaToolTest {
 
     @Test
     void arguments_that_fit_reach_the_function() {
-        assertThat(currentTime.execute(new ToolCall("c1", "current_time", Map.of("zone", "Europe/Berlin"))))
+        assertThat(currentTime.execute(ToolCall.of("c1", "current_time", Map.of("zone", "Europe/Berlin"))))
                 .isEqualTo(ToolOutput.ok("time in Europe/Berlin"));
     }
 
     @Test
     void arguments_that_do_not_fit_fail_with_what_is_wrong_before_the_function_runs() {
-        ToolOutput missing = currentTime.execute(new ToolCall("c1", "current_time", Map.of()));
-        ToolOutput wrongType = currentTime.execute(new ToolCall("c2", "current_time", Map.of("zone", 42)));
+        ToolOutput missing = currentTime.execute(ToolCall.of("c1", "current_time", Map.of()));
+        ToolOutput wrongType = currentTime.execute(ToolCall.of("c2", "current_time", Map.of("zone", 42)));
 
         assertThat(missing).isInstanceOfSatisfying(ToolOutput.Completed.class, failed -> {
             assertThat(failed.failed()).isTrue();

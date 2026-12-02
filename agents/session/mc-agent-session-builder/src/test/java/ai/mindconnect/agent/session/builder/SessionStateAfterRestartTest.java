@@ -18,7 +18,6 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -77,10 +76,11 @@ class SessionStateAfterRestartTest {
 
     private SessionRuntime runtime() {
         return new SessionRuntimeBuilder().modelGateway(model)
-                .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
+                // Changes things: asks, and an approval for the session counts (an ask rule would ask every time).
+                .tool(Tool.needingApproval(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")),
+                        call -> "ran bash")))
                 .tool(Tool.of(new ToolDefinition("read_pdf", "Reads a PDF file.", Map.of("type", "object")),
                         call -> "read"))
-                .permissionRule(PermissionRule.ask("bash"))
                 .plugin(new FileSessionRepositoryPlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, directory)
                 .without(SessionTitleGeneratorPlugin.class).build();
@@ -92,14 +92,14 @@ class SessionStateAfterRestartTest {
         try (SessionRuntime before = runtime()) {
             session = before.openSession(AGENT);
             // Bash, allowed for the rest of the session.
-            answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+            answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
             answers.add(TurnMessage.assistant(LONG));
             Turn asking = before.start(session.id(), "Run bash.");
             assertThat(asking.waitsForAnswer()).isTrue();
-            assertThat(before.resume(asking.id(), InterruptionAnswer.approveAlways(asking.interruptions().get(0).id()))
+            assertThat(before.resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()))
                     .status()).isEqualTo(TurnStatus.COMPLETED);
             // The PDF reader, found through the tool search.
-            answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c2", "tool_search", Map.of("query", "pdf")))));
+            answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "tool_search", Map.of("query", "pdf")))));
             answers.add(TurnMessage.assistant(LONG));
             assertThat(before.start(session.id(), "Find something that reads PDFs.").status()).isEqualTo(TurnStatus.COMPLETED);
         }
@@ -111,7 +111,7 @@ class SessionStateAfterRestartTest {
         try (SessionRuntime after = runtime()) {
             Session resumed = after.session(session.id());
             int before = asked.size();
-            answers.add(TurnMessage.toolCalls(List.of(new ToolCall("c3", "bash", Map.of()))));
+            answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c3", "bash", Map.of()))));
             answers.add(TurnMessage.assistant("Done again."));
 
             Turn again = after.start(resumed.id(), "Run bash again.");

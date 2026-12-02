@@ -47,7 +47,7 @@ public final class TurnEventViewMapper {
             // Whoever asks, the question is the turn's: it stands with the turn.
             case TurnInterruptionEvent.ApprovalRequested asked -> Optional.of(new TurnEventView.ApprovalRequested(
                     asked.interruptionId(), asked.toolName(), asked.arguments(),
-                    asked.originSessionId() == null ? session : asked.originSessionId(), asked.turnId()));
+                    asked.originSessionId() == null ? session : asked.originSessionId(), asked.turnId(), asked.forSession()));
             // Told once, whoever answered or when the time limit passed: the request goes where it stood.
             case SessionStreamEvent.ApprovalResolved resolved -> Optional.of(new TurnEventView.ApprovalResolved(
                     resolved.interruptionId(),

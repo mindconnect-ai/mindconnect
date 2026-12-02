@@ -1201,13 +1201,13 @@ public class ChatUiController {
 
     private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, Interruption interruption) {
         return approvalCard(sessionId, interruption.call().callId(), interruption.call().toolName(),
-                interruption.call().arguments(), interruption.sessionId());
+                interruption.runsWith(), interruption.sessionId(), interruption.approvableForSession());
     }
 
     /** @param askingSessionId the session whose call waits: the chat's own, or a sub-agent's beneath it */
     private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, String callId,
                                                                     String toolName, Map<String, Object> arguments,
-                                                                    String askingSessionId) {
+                                                                    String askingSessionId, boolean forSession) {
         String argsJson;
         try {
             argsJson = objectMapper
@@ -1216,8 +1216,8 @@ public class ChatUiController {
         } catch (Exception e) {
             argsJson = String.valueOf(arguments);
         }
-        return ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(
-                sessionId, callId, toolName, argsJson,
+        return ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(sessionId, callId,
+                new ai.mindconnect.chatui.ui.component.ApprovalCardComponent.ApprovalCall(toolName, argsJson, forSession),
                 SessionViewTextFormatter.DT_FMT.format(java.time.Instant.now()),
                 askingSessionName(sessionId, askingSessionId));
     }
@@ -1684,7 +1684,7 @@ public class ChatUiController {
                 closeThinking(thinkingFor(thinkings, sessionId, null), liveView, bus, false);
                 // Durable already; this is the live mirror.
                 publishPatch(bus, liveView.appendApprovalCard(approvalCard(sessionId, approval.interruptionId(),
-                        approval.toolName(), approval.arguments(), approval.originSessionId())));
+                        approval.toolName(), approval.arguments(), approval.originSessionId(), approval.forSession())));
             }
         };
         // Answered here, in another client, or by nobody in time: the card goes wherever it stands.

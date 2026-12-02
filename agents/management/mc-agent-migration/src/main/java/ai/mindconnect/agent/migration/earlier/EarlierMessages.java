@@ -131,7 +131,7 @@ final class EarlierMessages {
         if (content.get("toolCalls") instanceof List<?> stored) {
             for (Object entry : stored) {
                 Map<String, Object> call = (Map<String, Object>) entry;
-                calls.add(new ToolCall(String.valueOf(call.get("id")), String.valueOf(call.get("name")),
+                calls.add(ToolCall.of(String.valueOf(call.get("id")), String.valueOf(call.get("name")),
                         call.get("arguments") instanceof Map<?, ?> arguments
                                 ? (Map<String, Object>) arguments : Map.of()));
             }

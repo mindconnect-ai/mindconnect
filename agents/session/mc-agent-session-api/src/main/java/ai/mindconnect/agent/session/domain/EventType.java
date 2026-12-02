@@ -59,7 +59,9 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
             new EventType<>("approval_requested", details -> new TurnInterruptionEvent.ApprovalRequested(
                     interruptionId(details), text(details, "toolName"),
                     map(details, "arguments"),
-                    text(details, "originSessionId"), text(details, "turnId")));
+                    text(details, "originSessionId"), text(details, "turnId"),
+                    // An event stored before it said so came from an approval for which the session counted.
+                    !Boolean.FALSE.equals(details.get("forSession"))));
 
     public static final EventType<TurnInterruptionEvent.InputRequested> INPUT_REQUESTED =
             new EventType<>("input_requested", details -> new TurnInterruptionEvent.InputRequested(

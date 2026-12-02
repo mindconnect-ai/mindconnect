@@ -32,8 +32,8 @@ class ChatDialogActionUrlsTest {
 
     @Test
     void theThreeApprovalButtonsDifferOnlyInTheirAnswer() throws Exception {
-        String out = json(ApprovalCardComponent.approvalCard(
-                SESSION, "call-1", "bash", "{}", "12:00", null));
+        String out = json(ApprovalCardComponent.approvalCard(SESSION, "call-1",
+                new ApprovalCardComponent.ApprovalCall("bash", "{}", true), "12:00", null));
 
         String base = "/chat/api/sessions/" + SESSION_VALUE + "/approval?callId=call-1";
         assertThat(out).contains("\"url\":\"" + base + "&approved=false&scope=once\"");
@@ -41,11 +41,20 @@ class ChatDialogActionUrlsTest {
         assertThat(out).contains("\"url\":\"" + base + "&approved=true&scope=session\"");
     }
 
+    /** Where an approval for the session would not count (an ask rule), the card does not offer it. */
+    @Test
+    void aToolThatAsksEveryTimeIsNotOfferedForTheSession() throws Exception {
+        String out = json(ApprovalCardComponent.approvalCard(SESSION, "call-1",
+                new ApprovalCardComponent.ApprovalCall("bash", "{}", false), "12:00", null));
+
+        assertThat(out).contains("Reject").contains("Allow once").doesNotContain("scope=session");
+    }
+
     /** A callId with URL-significant characters must survive as one value. */
     @Test
     void theCallIdIsEncodedByTheBuilder() throws Exception {
-        String out = json(ApprovalCardComponent.approvalCard(
-                SESSION, "call/with space", "bash", "{}", "12:00", null));
+        String out = json(ApprovalCardComponent.approvalCard(SESSION, "call/with space",
+                new ApprovalCardComponent.ApprovalCall("bash", "{}", true), "12:00", null));
 
         assertThat(out).doesNotContain("callId=call/with space");
         assertThat(out).contains("callId=call/with%20space&approved=");
@@ -54,9 +63,10 @@ class ChatDialogActionUrlsTest {
     /** A sub-agent session's request, also one in the background, says who asks. */
     @Test
     void anApprovalOfASubAgentSessionNamesThatSession() throws Exception {
-        String own = json(ApprovalCardComponent.approvalCard(SESSION, "call-1", "bash", "{}", "12:00", null));
-        String sub = json(ApprovalCardComponent.approvalCard(
-                SESSION, "call-2", "restart_service", "{}", "12:00", "operator-1"));
+        String own = json(ApprovalCardComponent.approvalCard(SESSION, "call-1",
+                new ApprovalCardComponent.ApprovalCall("bash", "{}", true), "12:00", null));
+        String sub = json(ApprovalCardComponent.approvalCard(SESSION, "call-2",
+                new ApprovalCardComponent.ApprovalCall("restart_service", "{}", true), "12:00", "operator-1"));
 
         assertThat(own).contains("The agent wants to run **`bash`**.");
         assertThat(sub).contains("The sub-agent session **`operator-1`** wants to run **`restart_service`**.");

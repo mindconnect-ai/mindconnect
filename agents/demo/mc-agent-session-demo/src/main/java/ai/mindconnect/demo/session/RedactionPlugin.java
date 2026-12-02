@@ -186,7 +186,7 @@ final class RedactionPlugin implements Plugin {
         List<ToolCall> toolCalls = message.toolCalls().stream().map(call -> {
             Map<String, Object> arguments = new LinkedHashMap<>(call.arguments());
             arguments.replaceAll((key, value) -> changed(value, change));
-            return new ToolCall(call.callId(), call.toolName(), arguments);
+            return call.withArguments(arguments);
         }).toList();
         List<ContentPart> content = message.content().stream()
                 .map(part -> part instanceof ContentPart.Text text ? new ContentPart.Text(change.apply(text.text())) : part)

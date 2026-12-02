@@ -25,7 +25,7 @@ class ToolResolverTest {
     void resolvesAToolByNameAndNothingElse() {
         ToolResolver resolver = ToolResolver.of(List.of(TOOL));
 
-        assertThat(resolver.resolve("clock")).hasValueSatisfying(tool -> assertThat(tool.execute(new ToolCall("c1", "clock", Map.of()))).isEqualTo(ToolOutput.ok("12:00")));
+        assertThat(resolver.resolve("clock")).hasValueSatisfying(tool -> assertThat(tool.execute(ToolCall.of("c1", "clock", Map.of()))).isEqualTo(ToolOutput.ok("12:00")));
         assertThat(resolver.resolve("calendar")).isEmpty();
     }
 }

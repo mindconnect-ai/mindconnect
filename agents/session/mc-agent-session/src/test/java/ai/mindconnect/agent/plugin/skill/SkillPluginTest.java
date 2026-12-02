@@ -71,7 +71,7 @@ class SkillPluginTest {
                 TurnId.of("t1"));
 
         registry.run(SessionHook.TOOL_CALL, new ToolInvocation(reader,
-                new ToolCall("c1", "read_howto", Map.of()), Optional.empty()), running -> ToolOutput.ok("Write a main."));
+                new ToolCall("c1", "read_howto", Map.of(), "skill"), Optional.empty()), running -> ToolOutput.ok("Write a main."));
 
         assertThat(told).singleElement().satisfies(event -> assertThat(event.as(SkillPlugin.SKILL_LOADED))
                 .contains(new SkillPlugin.SkillLoaded("java-test", null)));
@@ -79,6 +79,6 @@ class SkillPluginTest {
 
     private static void load(PluginRegistry registry, String skill, ToolOutput output) {
         registry.run(SessionHook.TOOL_CALL, new ToolInvocation(CODER,
-                new ToolCall("c1", "skill", Map.of("name", skill)), Optional.empty()), running -> output);
+                ToolCall.of("c1", "skill", Map.of("name", skill)), Optional.empty()), running -> output);
     }
 }

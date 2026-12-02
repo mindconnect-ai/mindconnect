@@ -138,7 +138,7 @@ class AgentApiControllerSessionStreamTest {
     void one_session_stream_carries_a_wait_the_answer_the_continuation_and_the_next_turn() throws Exception {
         Session session = runtime.openSession(OPERATOR);
         String id = session.id().value();
-        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Ran it."));
         script.add(TurnMessage.assistant("Hello again."));
         MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))

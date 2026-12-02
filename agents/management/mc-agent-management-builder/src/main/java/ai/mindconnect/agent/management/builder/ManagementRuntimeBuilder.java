@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -204,9 +204,9 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#unruledTools}. */
-    public ManagementRuntimeBuilder unruledTools(PermissionEffect effect) {
-        sessionRuntimeBuilder.unruledTools(effect);
+    /** As {@link SessionRuntimeBuilder#permissionMode}. */
+    public ManagementRuntimeBuilder permissionMode(PermissionMode mode) {
+        sessionRuntimeBuilder.permissionMode(mode);
         return this;
     }
 

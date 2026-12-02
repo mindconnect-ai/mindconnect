@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.directory.builder;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -128,7 +129,7 @@ class DirectorySessionRuntimeBuilderTest {
                 boolean callsReviewer = request.instructions().startsWith("You code.")
                         && request.history().stream().noneMatch(message -> message.type() == TurnMessage.Type.TOOL_RESULT);
                 return LlmAnswer.of(List.of(callsReviewer
-                        ? TurnMessage.toolCalls(List.of(new ToolCall("c1", "run_agent",
+                        ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                                 Map.of("name", "reviewer", "message", "Review it."))))
                         : TurnMessage.assistant("Done.")), Usage.of(10, 1));
             }
@@ -151,7 +152,7 @@ class DirectorySessionRuntimeBuilderTest {
     }
 
     @Test
-    void always_lands_in_the_homes_settings_under_the_project_and_holds_after_a_rebuild() throws IOException {
+    void an_approval_for_the_session_holds_in_it_and_writes_nothing_into_the_homes_settings() throws IOException {
         AgentDefinition writer = new AgentDefinition("writer", "Writes.", "You write.", ModelSettings.NONE,
                 ToolBinding.allOf("file_write"), 5, Map.of());
         List<Integer> calls = new CopyOnWriteArrayList<>();
@@ -165,7 +166,7 @@ class DirectorySessionRuntimeBuilderTest {
                 boolean written = request.history().stream()
                         .anyMatch(message -> message.type() == TurnMessage.Type.TOOL_RESULT);
                 return LlmAnswer.of(List.of(written ? TurnMessage.assistant("Written.")
-                        : TurnMessage.toolCalls(List.of(new ToolCall("c" + calls.size(), "file_write",
+                        : TurnMessage.toolCalls(List.of(ToolCall.of("c" + calls.size(), "file_write",
                                 Map.of("path", "notes.txt", "content", "hello"))))), Usage.of(10, 1));
             }
 
@@ -174,21 +175,19 @@ class DirectorySessionRuntimeBuilderTest {
             }
         };
 
-        try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
-                .permissionRule(PermissionRule.ask("file_write")).build()) {
+        // file_write changes things: it asks, and an approval for the session counts.
+        try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
             Turn asking = runtime.start(session.id(), "Take a note.");
             assertThat(asking.waitsForAnswer()).isTrue();
-            runtime.resume(asking.id(), InterruptionAnswer.approveAlways(asking.interruptions().get(0).id()));
-        }
-        try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
-                .permissionRule(PermissionRule.ask("file_write")).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
+            runtime.resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()));
             assertThat(runtime.ask(session.id(), "Another note.")).isEqualTo("Written.");
+
+            Session other = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
+            assertThat(runtime.start(other.id(), "A note elsewhere.").waitsForAnswer()).as("another session asks").isTrue();
         }
 
-        assertThat(home.resolve("settings.json")).content().contains("\"projects\"",
-                project.toAbsolutePath().normalize().toString(), "file_write");
+        assertThat(home.resolve("settings.json")).doesNotExist();
         assertThat(project.resolve(".mindconnect/settings.json")).doesNotExist();
     }
 
@@ -217,7 +216,7 @@ class DirectorySessionRuntimeBuilderTest {
         Tool bash = Tool.of("bash", "Our own shell.", Schema.object(), arguments -> "Our own bash ran.");
         AgentDefinition coder = CODER.withTools(List.of("look_up_ticket", "bash", "file_read"));
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
-        ModelGateway model = callingFirst(new ToolCall("c1", "bash", Map.of("command", "ls")), asked);
+        ModelGateway model = callingFirst(ToolCall.of("c1", "bash", Map.of("command", "ls")), asked);
 
         String answer;
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
@@ -318,7 +317,7 @@ class DirectorySessionRuntimeBuilderTest {
         };
         write(project.resolve("notes.txt"), "hello");
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
-        ModelGateway model = callingFirst(new ToolCall("c1", "file_read", Map.of("path", "notes.txt")), asked);
+        ModelGateway model = callingFirst(ToolCall.of("c1", "file_read", Map.of("path", "notes.txt")), asked);
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .plugin(company).setting(houseRule, "Name the ticket.").build()) {
@@ -364,7 +363,7 @@ class DirectorySessionRuntimeBuilderTest {
         ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
-                .unruledTools(PermissionEffect.DENY).build()) {
+                .permissionMode(PermissionMode.DENY).build()) {
             runtime.ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("grep", "bash")))
                     .inDirectory(project)).id(), "Hello?");
         }

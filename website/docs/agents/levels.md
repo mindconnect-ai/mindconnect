@@ -67,8 +67,8 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Permission rules: of the rules that cover a tool the strongest holds — deny, ask every time, ask, allow | `permissionRule(...)`, `unruledTools(...)` | same, and the rules of plugins (`PermissionRuleSource`) | same, and `settings.json` of the home and the project; the project may only narrow | same as session; `settings.json` with `settingsFiles(dir)` or `home(dir)` | `PermissionRule` beans, `mindconnect.agent.tools.unruled` |
-| "Allow always" remembered | in the loop object, until it is closed | with the session; `approvalMemory(...)` to replace | in `<home>/settings.json`, per project | with the session; `approvalMemory(...)`; in the user's `settings.json` with `settingsFiles(dir)` | with the session |
+| Permission rules: deny before ask before allow; a rule names a tool, never an alias; the permission mode for what no rule decides ([the decision](./embedding.md#which-calls-ask)) | `permissionRule(...)`, `permissionMode(...)` | same, and the rules of plugins (`PermissionRuleSource`) | same, and `settings.json` of the home and the project; the project may only narrow | same as session; `settings.json` with `settingsFiles(dir)` or `home(dir)` | `PermissionRule` beans, `mindconnect.agent.tools.permission-mode` |
+| "Allow for this session" remembered, by tool | in the loop object, until it is closed | with the session; `approvalMemory(...)` to replace | with the session | with the session; `approvalMemory(...)` | with the session |
 | Time limit for an approval | — | `agent.approval.time-limit`, default 10 minutes, negative for none | same | same; in `mc` 7 days (`MC_APPROVAL_TIME_LIMIT`) | `mindconnect.agent.approval.time-limit` |
 | Questions to the user (`ask_user`) | `tool(new AskUserTool())`, named by the agent | built in; the agent names `ask_user` | same | same | same |
 

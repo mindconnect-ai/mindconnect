@@ -7,7 +7,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.chatui.ui.UiComponent;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.ui.model.UiAction;
@@ -105,8 +104,8 @@ public final class ToolFormComponent implements UiComponent {
             if (resolved.isPresent()) {
                 schema = resolved.get().definition().parametersSchema();
                 asksByDefault = resolved.get().needsApproval();
-            } else if (inlineDefs.containsKey(AliasTool.registryName(tool))) {
-                schema = inlineDefs.get(AliasTool.registryName(tool)).parametersSchema();
+            } else if (inlineDefs.containsKey(tool.toolName())) {
+                schema = inlineDefs.get(tool.toolName()).parametersSchema();
             }
         }
 

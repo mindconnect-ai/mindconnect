@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.loop.service;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -58,7 +60,7 @@ class SynchronousToolExecutorTest {
             new SynchronousToolExecutor(ToolResolver.of(List.of(ECHO, BROKEN, ASK, DELEGATE)), task -> {
                 if (!task.agentName().equals("reviewer")) throw new IllegalArgumentException("no agent " + task.agentName());
                 return "reviewed: " + task.task();
-            }, List.of(), name -> name, Optional.empty());
+            }, name -> ToolPermission.decide(List.of(), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
 
     @Test
     void theToolsAnswerIsTheResult() {
@@ -95,7 +97,7 @@ class SynchronousToolExecutorTest {
 
         assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
         assertThat(executor.waitingInterruptions("r1")).containsExactly(new Interruption("r1", "s1", "user_input",
-                new ToolCall("c1", "ask", Map.of("question", "Which year?")), Map.of("question", "Which year?")));
+                ToolCall.of("c1", "ask", Map.of("question", "Which year?")), Map.of("question", "Which year?")));
 
         executor.answer(InterruptionAnswer.text("c1", "2026"));
 
@@ -112,7 +114,7 @@ class SynchronousToolExecutorTest {
     void a_call_handed_to_other_agents_fails_while_the_loop_cannot_run_them() {
         SynchronousToolExecutor withoutAgent = new SynchronousToolExecutor(ToolResolver.of(List.of(DELEGATE)), task -> {
             throw new IllegalArgumentException("this loop cannot hand a task to other agents");
-        }, List.of(), name -> name, Optional.empty());
+        }, name -> ToolPermission.decide(List.of(), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
         withoutAgent.execute("r1", "s1", call("c1", "delegate", Map.of()));
 
         assertThat(withoutAgent.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class,
@@ -135,6 +137,6 @@ class SynchronousToolExecutorTest {
     }
 
     private static ToolCall call(String callId, String name, Map<String, Object> arguments) {
-        return new ToolCall(callId, name, arguments);
+        return ToolCall.of(callId, name, arguments);
     }
 }

@@ -4,7 +4,6 @@ import java.util.Set;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
@@ -37,7 +36,7 @@ final class BoundToolAvailability implements Function<ToolBinding, String> {
 
     @Override
     public String apply(ToolBinding binding) {
-        String toolName = AliasTool.registryName(binding);
+        String toolName = binding.toolName();
         if (offered.contains(toolName) || pluginTools.contains(toolName)) {
             return "";
         }

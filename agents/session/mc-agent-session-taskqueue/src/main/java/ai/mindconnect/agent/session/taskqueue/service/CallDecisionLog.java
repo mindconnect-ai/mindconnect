@@ -55,6 +55,7 @@ final class CallDecisionLog {
         decision.put("interruptionKind", interruptionKind);
         decision.put("toolName", call.toolName());
         decision.put("arguments", call.arguments());
+        decision.put("tool", call.tool());
         decision.put("details", details);
         byCallId.put(call.callId(), decision);
     }
@@ -108,7 +109,7 @@ final class CallDecisionLog {
     private static Interruption interruption(String callId, Map<String, Object> decision, TurnId turnId,
                                              SessionId sessionId) {
         ToolCall call = new ToolCall(callId, (String) decision.get("toolName"),
-                (Map<String, Object>) decision.get("arguments"));
+                (Map<String, Object>) decision.get("arguments"), (String) decision.get("tool"));
         return new Interruption(turnId.value(), sessionId.value(), (String) decision.get("interruptionKind"), call,
                 (Map<String, Object>) decision.get("details"));
     }

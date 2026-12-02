@@ -37,7 +37,7 @@ class StoredInterruptionShapeTest {
 
     @Test
     void an_answer_is_stored_in_the_shape_it_always_had() throws Exception {
-        Map<String, Object> written = TurnWorker.interruptionAnswer(InterruptionAnswer.approveAlways("c1")).payload();
+        Map<String, Object> written = TurnWorker.interruptionAnswer(InterruptionAnswer.approveForSession("c1")).payload();
 
         assertThat(JSON.readTree(JSON.writeValueAsString(written))).isEqualTo(JSON.readTree(STORED_ANSWER));
     }
@@ -49,7 +49,7 @@ class StoredInterruptionShapeTest {
         InterruptionAnswer answer = new InterruptionAnswer((String) stored.get("interruptionId"),
                 (Map<String, Object>) stored.get("answer"));
 
-        assertThat(answer).isEqualTo(InterruptionAnswer.approveAlways("c1"));
+        assertThat(answer).isEqualTo(InterruptionAnswer.approveForSession("c1"));
         assertThat(answer.approved()).isTrue();
         assertThat(answer.remember()).isTrue();
     }

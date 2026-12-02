@@ -28,7 +28,7 @@ class ToolOfTest {
 
     @Test
     void arguments_that_fit_reach_the_function_in_both_forms() {
-        ToolCall call = new ToolCall("c1", "current_time", Map.of("zone", "Europe/Berlin"));
+        ToolCall call = ToolCall.of("c1", "current_time", Map.of("zone", "Europe/Berlin"));
 
         assertThat(fromSchema.execute(call)).isEqualTo(ToolOutput.ok("time in Europe/Berlin"));
         assertThat(fromDefinition.execute(call)).isEqualTo(ToolOutput.ok("time in Europe/Berlin"));
@@ -36,7 +36,7 @@ class ToolOfTest {
 
     @Test
     void a_missing_required_argument_fails_in_both_forms_before_the_function_runs() {
-        ToolCall call = new ToolCall("c1", "current_time", Map.of());
+        ToolCall call = ToolCall.of("c1", "current_time", Map.of());
 
         assertThat(fromSchema.execute(call)).isEqualTo(fromDefinition.execute(call));
         assertThat(fromDefinition.execute(call)).isInstanceOfSatisfying(ToolOutput.Completed.class, failed -> {
@@ -47,7 +47,7 @@ class ToolOfTest {
 
     @Test
     void an_argument_of_the_wrong_type_fails_in_both_forms() {
-        ToolCall call = new ToolCall("c1", "current_time", Map.of("zone", 42));
+        ToolCall call = ToolCall.of("c1", "current_time", Map.of("zone", 42));
 
         assertThat(fromSchema.execute(call)).isEqualTo(fromDefinition.execute(call));
         assertThat(fromDefinition.execute(call)).isInstanceOfSatisfying(ToolOutput.Completed.class, failed -> {
@@ -60,7 +60,7 @@ class ToolOfTest {
     void a_definition_without_properties_takes_any_arguments() {
         Tool open = Tool.of(new ToolDefinition("echo", "Says it back.", Map.of()), arguments -> "ok");
 
-        assertThat(open.execute(new ToolCall("c1", "echo", Map.of("anything", List.of(1, 2)))))
+        assertThat(open.execute(ToolCall.of("c1", "echo", Map.of("anything", List.of(1, 2)))))
                 .isEqualTo(ToolOutput.ok("ok"));
     }
 }

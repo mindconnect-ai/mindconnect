@@ -109,7 +109,7 @@ class ConfiguredToolRegistryTest {
 
         @Override
         public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
-            String name = AliasTool.registryName(binding);
+            String name = binding.toolName();
             if (!NAMES.contains(name)) {
                 return Optional.empty();
             }

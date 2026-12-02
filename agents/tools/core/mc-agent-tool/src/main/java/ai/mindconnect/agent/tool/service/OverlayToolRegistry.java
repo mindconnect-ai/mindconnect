@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.loop.tool.DescribedTool;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -46,7 +45,7 @@ public final class OverlayToolRegistry extends ForwardingToolRegistry {
 
     @Override
     public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-        ToolSettings settings = settingsFor(AliasTool.registryName(binding));
+        ToolSettings settings = settingsFor(binding.toolName());
         if (!settings.enabledOrDefault()) {
             // Switched off by the operator. Left out rather than failed: that
             // is how an unavailable provider behaves too, and an agent bound

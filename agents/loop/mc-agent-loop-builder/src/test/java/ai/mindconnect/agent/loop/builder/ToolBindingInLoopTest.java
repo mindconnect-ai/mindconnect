@@ -202,7 +202,7 @@ class ToolBindingInLoopTest {
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             prompts.add(prompt);
             TurnMessage answer = round.getAndIncrement() == 0
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("c1", toolName, arguments)))
+                    ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", toolName, arguments)))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }

@@ -41,7 +41,7 @@ public sealed interface TurnEventView
      * @param turnId          the turn whose call waits, which the answer resumes
      */
     record ApprovalRequested(String interruptionId, String toolName, Map<String, Object> arguments,
-                             String originSessionId, String turnId) implements TurnEventView {}
+                             String originSessionId, String turnId, boolean forSession) implements TurnEventView {}
 
     /** An approval no longer waits, so whoever shows the request takes it away. */
     record ApprovalResolved(String interruptionId, String originSessionId, String turnId, Resolution resolution)

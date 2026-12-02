@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.builder;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -94,7 +95,7 @@ class AgentLoopBuilderTest {
         AgentLoop loop = new AgentLoopBuilder().modelGateway(echo).instructions("Go.")
                 .tool(tool("bash"), tool("clock"))
                 .permissionRule(PermissionRule.allow("clock"))
-                .unruledTools(PermissionEffect.DENY)
+                .permissionMode(PermissionMode.DENY)
                 .build();
 
         assertThat(loop.ask(new InMemoryTurnJournal(), "Hi")).isEqualTo("Go. [clock]");

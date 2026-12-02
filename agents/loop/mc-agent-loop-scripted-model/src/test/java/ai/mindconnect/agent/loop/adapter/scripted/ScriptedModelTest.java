@@ -34,7 +34,7 @@ class ScriptedModelTest {
         LlmAnswer second = ask(model, "You help.", "And now?");
 
         assertThat(first.messages().getFirst().toolCalls())
-                .containsExactly(new ToolCall("call-1", "look_up_ticket", Map.of("key", "SUP-42")));
+                .containsExactly(ToolCall.of("call-1", "look_up_ticket", Map.of("key", "SUP-42")));
         assertThat(second.messages()).extracting(TurnMessage::text).containsExactly("SUP-42 is open.");
         assertThat(model.requests()).extracting(ScriptedModel.Request::userTexts)
                 .containsExactly(List.of("How is SUP-42?"), List.of("And now?"));

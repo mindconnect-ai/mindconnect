@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -39,7 +40,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * The rules of every source against the home's {@code settings.json}, which allows {@code bash} and
  * {@code file_write}: of the rules that cover a tool the strongest holds, whatever the order of the sources;
- * an ask is satisfied by a remembered "allow always", an ask every time is not.
+ * an ask asks at every call, and an approval for the session is kept with the session.
  */
 @Timeout(20)
 class PermissionRuleOfEverySourceTest {
@@ -88,7 +89,7 @@ class PermissionRuleOfEverySourceTest {
     }
 
     private static TurnMessage writeNotes(String callId) {
-        return TurnMessage.toolCalls(List.of(new ToolCall(callId, "file_write", Map.of("path", "notes.txt", "content", "hello"))));
+        return TurnMessage.toolCalls(List.of(ToolCall.of(callId, "file_write", Map.of("path", "notes.txt", "content", "hello"))));
     }
 
     private static final String HOME_ALLOWS_BOTH = """
@@ -116,37 +117,41 @@ class PermissionRuleOfEverySourceTest {
     }
 
     @Test
-    void an_ask_is_satisfied_by_allow_always_and_asks_no_more() throws IOException {
+    void a_binding_that_asks_beats_the_homes_allow_and_an_approval_for_the_session_holds() throws IOException {
         ScriptedModel model = new ScriptedModel();
         model.answers.add(writeNotes("c1"));
         model.answers.add(TurnMessage.assistant("Done."));
         model.answers.add(writeNotes("c2"));
         model.answers.add(TurnMessage.assistant("Done again."));
-        try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT, PermissionRule.ask("file_write")))) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+        AgentDefinition careful = CODER.withToolBindings(ToolBinding.of("file_write").withNeedsApproval(true),
+                ToolBinding.of("bash"));
+        try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT))) {
+            Session session = runtime.sessionService().open(SessionSpec.of(careful).inDirectory(project));
 
             Turn turn = runtime.start(session.id(), "Write notes.txt.");
-            assertThat(turn.waitsForAnswer()).as("the home's allow does not satisfy an ask").isTrue();
-            runtime.resume(turn.id(), InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
+            assertThat(turn.waitsForAnswer()).as("the home's allow does not lift the binding's approval").isTrue();
+            runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
 
             assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer()).isFalse();
+            assertThat(home.resolve("settings.json")).as("kept with the session, not in the file")
+                    .hasContent(HOME_ALLOWS_BOTH);
         }
     }
 
     @Test
-    void asking_every_time_is_not_satisfied_by_the_homes_allow_and_asks_again_after_allow_always() throws IOException {
+    void an_ask_is_not_satisfied_by_the_homes_allow_and_asks_again_after_an_approval_for_the_session() throws IOException {
         ScriptedModel model = new ScriptedModel();
         model.answers.add(writeNotes("c1"));
         model.answers.add(TurnMessage.assistant("Done."));
         model.answers.add(writeNotes("c2"));
-        try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT, PermissionRule.askEveryTime("file_write")))) {
+        try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT, PermissionRule.ask("file_write")))) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
             Turn turn = runtime.start(session.id(), "Write notes.txt.");
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(turn.interruptions().getFirst().call().toolName()).isEqualTo("file_write");
 
-            turn = runtime.resume(turn.id(), InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
@@ -160,7 +165,7 @@ class PermissionRuleOfEverySourceTest {
         ScriptedModel model = new ScriptedModel();
         model.answers.add(TurnMessage.assistant("Done."));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT,
-                PermissionRule.askEveryTime("bash"), PermissionRule.deny("bash")))) {
+                PermissionRule.ask("bash"), PermissionRule.deny("bash")))) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
             runtime.ask(session.id(), "Hello?");

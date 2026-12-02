@@ -154,7 +154,7 @@ class AgentApiControllerOwnershipTest {
                 ai.mindconnect.agent.loop.domain.TurnMessage.user(List.of(
                         new ai.mindconnect.agent.loop.domain.ContentPart.Text("What time is it?"))).inTurn("t1"),
                 ai.mindconnect.agent.loop.domain.TurnMessage.toolCalls(List.of(
-                        new ai.mindconnect.agent.loop.domain.ToolCall("call_1", "clock", java.util.Map.of())))
+                        ai.mindconnect.agent.loop.domain.ToolCall.of("call_1", "clock", java.util.Map.of())))
                         .inTurn("t1")));
         callers.actAs("alice");
 

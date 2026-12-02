@@ -121,7 +121,7 @@ class SubAgentToolResolverTest {
     }
 
     private static ToolOutput execute(SubAgentToolResolver resolver, String tool, Map<String, Object> arguments) {
-        return resolver.resolve(tool).orElseThrow().execute(new ToolCall("c1", tool, arguments));
+        return resolver.resolve(tool).orElseThrow().execute(ToolCall.of("c1", tool, arguments));
     }
 
     private static Object sessionParameter(SubAgentToolResolver resolver, int tool) {

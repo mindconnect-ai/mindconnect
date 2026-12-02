@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.builder;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -77,7 +78,7 @@ class ChangingToolPermissionTest {
 
     @Test
     void unruled_tools_allowed_lets_a_changing_tool_run() {
-        TurnOutcome outcome = once(new AgentLoopBuilder().tool(deploy).unruledTools(PermissionEffect.ALLOW), "deploy");
+        TurnOutcome outcome = once(new AgentLoopBuilder().tool(deploy).permissionMode(PermissionMode.ALLOW), "deploy");
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(ran).hasValue(1);
@@ -89,7 +90,7 @@ class ChangingToolPermissionTest {
         AgentDefinition agent = new AgentDefinition(plain.name(), plain.description(), plain.instructions(),
                 plain.modelSettings(), List.of(new ToolBinding("clock", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 plain.maxRounds(), plain.metadata());
-        var loop = new AgentLoopBuilder().tool(clock).unruledTools(PermissionEffect.ALLOW)
+        var loop = new AgentLoopBuilder().tool(clock).permissionMode(PermissionMode.ALLOW)
                 .modelGateway(new CallingModel("clock")).turnAgent(agent).build();
 
         TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
@@ -109,7 +110,7 @@ class ChangingToolPermissionTest {
 
     @Test
     void unruled_tools_denied_leaves_a_tool_a_rule_allows_running() {
-        TurnOutcome outcome = once(new AgentLoopBuilder().tool(deploy).unruledTools(PermissionEffect.DENY)
+        TurnOutcome outcome = once(new AgentLoopBuilder().tool(deploy).permissionMode(PermissionMode.DENY)
                 .permissionRule(PermissionRule.allow("deploy")), "deploy");
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
@@ -133,7 +134,7 @@ class ChangingToolPermissionTest {
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             TurnMessage answer = round.getAndIncrement() == 0
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("c1", toolName, Map.of())))
+                    ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", toolName, Map.of())))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }

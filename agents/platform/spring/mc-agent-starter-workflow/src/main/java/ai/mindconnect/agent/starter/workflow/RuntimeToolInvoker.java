@@ -40,7 +40,7 @@ final class RuntimeToolInvoker implements ToolInvoker {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No tool named '" + toolName + "' is resolvable"
                         + " (known: " + toolRegistry.knownToolNames() + ")"));
-        return text(toolName, tool.execute(new ToolCall("workflow", toolName, arguments)));
+        return text(toolName, tool.execute(ToolCall.of("workflow", toolName, arguments)));
     }
 
     @Override

@@ -196,10 +196,10 @@ and in a session runtime with the tool registry plugin — and for the tools a l
 or a `SessionRuntimeBuilder` is handed (`tool(…)`, `toolResolver(…)`, `mcpServer(…)`, `builtInTools(…)`).
 They shape the tools a loop or a session brings of its own the same way — the skill tool and the sub-agent
 tools, in a session also `fetch_tool_result`, `tool_search`, `view_attachment` and `ask_user`: an alias
-replaces the tool's name in the offer (its own name stays only where a binding names it too), a call under
-the alias runs the tool, and a permission rule is for the tool, not for a name: one naming the tool covers
-every alias of it, one naming an alias that alias alone; a remembered "allow always" is for the name the
-user was asked about. A binding of such a tool offers
+replaces the tool's name in the offer (its own name stays only where a binding names it too), and a call under
+the alias runs the tool and carries it (`ToolCall.tool()`), in the history too. Permission rules and
+remembered approvals name the tool, never an alias ([who may call a tool](./embedding.md#which-calls-ask)).
+A binding of such a tool offers
 nothing while there is nothing to call — `run_agent` without sub-agents, `skill` without skills — and fails
 nothing.
 Where the tools handed to the builder are the whole truth — a loop, or a session runtime without the
@@ -221,8 +221,8 @@ A tool that only reads — `word_count`, a search, a lookup — keeps the defaul
 runs unasked. A tool that changes something outside the conversation — runs a
 command, writes or deletes a file, sends a mail, creates an appointment, starts a
 process — says so, and a call of it then waits for a person's approval unless a
-permission rule allows it or the program chose `unruledTools(ALLOW)` (the rule is
-on [embedding](./embedding.md#which-calls-ask)):
+permission rule allows it or the program chose `permissionMode(PermissionMode.ALLOW)` (the whole
+decision is on [embedding](./embedding.md#which-calls-ask)):
 
 ```java
 public final class DeployTool implements Tool {

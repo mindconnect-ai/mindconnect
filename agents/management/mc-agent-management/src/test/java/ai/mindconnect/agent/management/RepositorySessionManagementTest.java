@@ -495,7 +495,7 @@ class RepositorySessionManagementTest {
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
 
     private static Interruption asked(String kind, SessionId session, String callId) {
-        return new Interruption("t2", session.value(), kind, new ToolCall(callId, "shell", Map.of()), Map.of());
+        return new Interruption("t2", session.value(), kind, ToolCall.of(callId, "shell", Map.of()), Map.of());
     }
 
     private static Object kept(SessionRepository sessions, SessionId id) {
@@ -538,7 +538,7 @@ class RepositorySessionManagementTest {
         open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, below, "c1")));
 
         lifecycle.onEvent(SessionEvent.of(below, Optional.of(TurnId.of("t2")), Optional.of(TurnId.of("t1")), new TurnInterruptionEvent.ApprovalRequested(
-                "c1", "shell", Map.of(), below.value(), "t2")));
+                "c1", "shell", Map.of(), below.value(), "t2", true)));
 
         assertThat(watched.list(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.NEEDS_APPROVAL);

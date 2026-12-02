@@ -39,9 +39,9 @@ class RefusedToolCardTest {
         String automatic = InterruptionAnswer.reject("call_1", "").refusal();
         List<ManagedMessage> history = List.of(
                 stored(1, TurnMessage.user(List.of(new ContentPart.Text("Search the weather")))),
-                stored(2, TurnMessage.toolCalls(List.of(new ToolCall("call_1", "web_search", Map.of("query", "x"))))),
+                stored(2, TurnMessage.toolCalls(List.of(ToolCall.of("call_1", "web_search", Map.of("query", "x"))))),
                 stored(3, TurnMessage.toolResult("call_1", "web_search", REFUSED, true).with("durationMs", 0L)),
-                stored(4, TurnMessage.toolCalls(List.of(new ToolCall("call_2", "web_search", Map.of("query", "x"))))),
+                stored(4, TurnMessage.toolCalls(List.of(ToolCall.of("call_2", "web_search", Map.of("query", "x"))))),
                 stored(5, TurnMessage.toolResult("call_2", "web_search", automatic, true).with("durationMs", 0L)),
                 stored(6, TurnMessage.assistant("It was not approved.")));
 

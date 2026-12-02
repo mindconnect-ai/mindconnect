@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.loop.tool.BoundToolResolver;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -193,7 +192,7 @@ class OverlayToolRegistryTest {
 
         @Override
         public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
-            String name = AliasTool.registryName(binding);
+            String name = binding.toolName();
             if (!name.equals("glob") && !name.equals("web_search")) {
                 return Optional.empty();
             }
