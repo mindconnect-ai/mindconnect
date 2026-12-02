@@ -1,7 +1,6 @@
 package ai.mindconnect.vectorstore.embedding;
 
 import ai.mindconnect.common.TestOnly;
-import ai.mindconnect.vectorstore.Vectors;
 
 import java.util.ArrayList;
 import java.util.Comparator;

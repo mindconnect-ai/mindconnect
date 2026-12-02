@@ -11,6 +11,7 @@ import ai.mindconnect.common.TestOnly;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Deletes a memory of the user — one that turned out wrong, or the user asked
@@ -61,7 +62,7 @@ public class MemoryDeleteTool implements Tool {
 
     public String execute(Map<String, Object> arguments) {
         if (userId == null) return "No user in this chat — there is no memory to delete from.";
-        String name = UserMemoryService.normaliseName(MemoryWriteTool.string(arguments.get("name")));
+        String name = UserMemoryService.normaliseName(Objects.toString(arguments.get("name"), null));
         for (AgentId candidate : MemoryTarget.candidates(reach, agentId, arguments.get(MemoryTarget.ARG))) {
             if (service.delete(userId, candidate, name)) {
                 return reach == MemoryReach.BOTH

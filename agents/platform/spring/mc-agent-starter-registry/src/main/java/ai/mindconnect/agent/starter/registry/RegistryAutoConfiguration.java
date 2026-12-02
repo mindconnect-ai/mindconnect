@@ -11,7 +11,6 @@ import org.springframework.core.env.Environment;
 
 import ai.mindconnect.agent.registry.adapter.file.FileRegistrySourcePlugin;
 import ai.mindconnect.agent.registry.adapter.github.GitHubRegistryClientPlugin;
-import ai.mindconnect.agent.registry.adapter.initialdata.InitialRegistrySources;
 import ai.mindconnect.agent.registry.adapter.initialdata.InitialRegistrySourcesPlugin;
 import ai.mindconnect.agent.registry.adapter.pg.PgRegistrySourcePlugin;
 import ai.mindconnect.agent.registry.plugin.RegistryInstallerSource;
@@ -66,7 +65,7 @@ public class RegistryAutoConfiguration {
                 registry.install(new RegistryPlugin());
                 registry.install(postgres ? new PgRegistrySourcePlugin() : new FileRegistrySourcePlugin());
                 registry.install(new InitialRegistrySourcesPlugin(
-                        InitialDataPatternResolver.resolve(InitialRegistrySources.LOCATION)));
+                        InitialDataPatternResolver.resolve(InitialRegistrySourcesPlugin.LOCATION)));
                 registry.install(new GitHubRegistryClientPlugin());
                 // Asked when the service is made, after the runtime is built: an installer may need its services.
                 registry.provide(RegistryInstallerSource.class, () -> () -> installers.orderedStream().toList());

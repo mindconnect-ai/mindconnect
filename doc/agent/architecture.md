@@ -170,7 +170,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     carries none either)
   - `session/mc-agent-session-builder` + `demo/mc-agent-session-demo` — Spring-free
     embedding facade and runnable examples. The builder installs the session level as plugins in
-    one plugin registry: the turn service on the task queue, the default plugins (`DefaultPlugin`)
+    one plugin registry: the turn service on the task queue, the default plugins (`SessionPluginList`)
     and what the program hands over in code; `without(Class)` leaves a default plugin out,
     `plugin(…)` adds one
   - `session/mc-agent-session-directory` — adapters of session ports to files in the user's home

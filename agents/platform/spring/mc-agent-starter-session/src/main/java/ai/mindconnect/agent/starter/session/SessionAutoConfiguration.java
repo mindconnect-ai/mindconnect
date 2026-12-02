@@ -4,6 +4,8 @@ import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin;
+import ai.mindconnect.workflow.persistence.file.FileWorkflowRepositoryPlugin;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -189,7 +191,8 @@ public class SessionAutoConfiguration {
                         + "on the class path: it brings the Postgres stores and the driver");
             }).plugins().toArray(Plugin[]::new));
             case "memory" -> builder.store();
-            default -> FilePersistence.plugins().forEach(builder::plugin);
+            // The LLM configurations and the workflows on files beside the runtime's own stores.
+            default -> builder.plugin(new FileLlmRepositoryPlugin(), new FileWorkflowRepositoryPlugin());
         }
         // On files, so the mc command can work on the same data directory and a waiting turn outlives the process.
         if (InstallationSetting.FILE.equals(taskQueue)) {

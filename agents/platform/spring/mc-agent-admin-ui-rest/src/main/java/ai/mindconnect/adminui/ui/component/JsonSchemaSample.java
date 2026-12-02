@@ -1,4 +1,4 @@
-package ai.mindconnect.adminui.service;
+package ai.mindconnect.adminui.ui.component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -13,7 +13,7 @@ import java.util.Map;
  * arguments box with a skeleton the admin can edit, instead of an empty
  * {@code {}}. Best-effort and intentionally simple.
  */
-public final class JsonSchemaSample {
+final class JsonSchemaSample {
 
     private static final int MAX_DEPTH = 5;
 
@@ -23,7 +23,7 @@ public final class JsonSchemaSample {
      * Returns a pretty-printed example JSON object for {@code schema}, or
      * {@code "{}\n"} when the schema is null/empty or has no properties.
      */
-    public static String example(Map<String, Object> schema, ObjectMapper json) {
+    static String example(Map<String, Object> schema, ObjectMapper json) {
         Object value = sample(schema, 0);
         if (!(value instanceof Map<?, ?> m) || m.isEmpty()) {
             return "{}\n";

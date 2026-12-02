@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.workflow.step;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.execution.BaseStepInstance;
@@ -54,7 +55,7 @@ public class SandboxCodeStep extends BaseStepInstance<SandboxCodeData> {
         CallerLimits limits = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(CallerLimits.class);
         // The caller's own code_execute binding: its network and mount settings hold here too.
-        ai.mindconnect.agent.loop.domain.ToolBinding binding = limits == null ? null : limits.checkTool(cfg.getName(), TOOL);
+        ToolBinding binding = limits == null ? ToolBinding.of(TOOL) : limits.checkTool(cfg.getName(), TOOL);
         ToolCallScope scope = getWorkflowContext() == null ? null
                 : getWorkflowContext().getAttribute(ToolCallScope.class);
 
@@ -62,9 +63,7 @@ public class SandboxCodeStep extends BaseStepInstance<SandboxCodeData> {
         String program = wrap(language, code, json(inputs));
         logDebug("running %s code in the sandbox (%d chars)", language, code.length());
         Map<String, Object> arguments = Map.of("language", language, "code", program);
-        String output = binding != null
-                ? ToolInvokers.require().call(binding, arguments, scope)
-                : ToolInvokers.require().call(TOOL, arguments, scope);
+        String output = ToolInvokers.require().call(binding, arguments, scope);
 
         Map<String, Object> exported = parse(cfg.getName(), output);
         for (Map.Entry<String, Object> entry : exported.entrySet()) {

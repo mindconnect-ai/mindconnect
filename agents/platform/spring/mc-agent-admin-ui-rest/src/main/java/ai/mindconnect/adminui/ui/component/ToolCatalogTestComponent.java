@@ -1,6 +1,5 @@
 package ai.mindconnect.adminui.ui.component;
 
-import ai.mindconnect.adminui.service.JsonSchemaSample;
 import ai.mindconnect.adminui.service.ToolTestService;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
