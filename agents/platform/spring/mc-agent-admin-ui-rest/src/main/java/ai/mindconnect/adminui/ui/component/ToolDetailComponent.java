@@ -8,7 +8,6 @@ import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.ui.model.UiAction;
@@ -60,7 +59,7 @@ public final class ToolDetailComponent implements UiComponent {
             schema = resolved.get().definition().parametersSchema();
         } else {
             schema = SubAgentPlugin.catalogued().stream()
-                    .filter(d -> d.name().equals(AliasTool.registryName(tool)))
+                    .filter(d -> d.name().equals(tool.toolName()))
                     .map(d -> (Object) d.parametersSchema())
                     .findFirst().orElse(null);
         }

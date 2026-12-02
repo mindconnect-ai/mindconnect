@@ -90,7 +90,7 @@ class PinnedParamsToolTest {
         RecordingTool delegate = new RecordingTool();
         ToolBinding aliased = ToolBinding.of("search_project_docs").withOverrides(Map.of("tool", "vector_search", "fixedParameters", Map.of("store", "projekt-kb"))).withDescription("Searches the project knowledge base.");
 
-        assertThat(AliasTool.registryName(aliased)).isEqualTo("vector_search");
+        assertThat(aliased.toolName()).isEqualTo("vector_search");
         // The whole chain, as the registry builds it: the alias supplies the
         // name, the description wrapper the text. AliasTool alone would leave
         // the delegate's own description in place — that is its job now.

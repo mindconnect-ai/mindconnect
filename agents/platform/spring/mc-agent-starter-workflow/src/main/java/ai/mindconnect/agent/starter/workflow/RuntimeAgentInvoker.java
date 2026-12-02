@@ -106,8 +106,8 @@ final class RuntimeAgentInvoker implements AgentInvoker {
                     given.forEach((key, value) -> overrides.put(String.valueOf(key), value));
                 }
                 // Shortcut: "tool" may sit next to "name" instead of inside overrides.
-                if (tool.get("tool") instanceof String alias && !alias.isBlank()) {
-                    overrides.putIfAbsent("tool", alias);
+                if (tool.get(ToolBinding.TOOL) instanceof String alias && !alias.isBlank()) {
+                    overrides.putIfAbsent(ToolBinding.TOOL, alias);
                 }
                 tools.add(ToolBindingId.entry(text(tool.get("name")))
                         .withOverrides(overrides)

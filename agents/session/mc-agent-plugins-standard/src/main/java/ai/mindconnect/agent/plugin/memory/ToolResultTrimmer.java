@@ -7,7 +7,6 @@ import java.util.function.BiConsumer;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -115,7 +114,7 @@ final class ToolResultTrimmer {
             TurnMessage message = messages.get(i);
             if (message.type() == TurnMessage.Type.TOOL_RESULT
                     && !(message.metadata().get(SessionStore.COMPRESSED) instanceof String)
-                    && message.toolName().filter(name -> SkillToolResolver.TOOL.equals(AliasTool.registryName(agent, name)))
+                    && message.toolName().filter(name -> SkillToolResolver.TOOL.equals(agent.toolNameOf(name)))
                             .isEmpty()) {
                 prunable.add(i);
             }

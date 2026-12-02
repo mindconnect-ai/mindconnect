@@ -24,7 +24,6 @@ import ai.mindconnect.agent.loop.service.DefaultAgentRound;
 import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 
 /**
@@ -65,7 +64,7 @@ final class AgentLoopFactory {
      */
     AgentLoop loopFor(AgentDefinition runner) {
         ToolResolver ofRunner = toolsOf(runner);
-        UnaryOperator<String> toolNameOf = name -> AliasTool.registryName(runner, name);
+        UnaryOperator<String> toolNameOf = runner::toolNameOf;
         // A binding that says to ask makes a tool ask that would run; a denied one stays denied.
         List<PermissionRule> rules = new ArrayList<>();
         runner.tools().stream().filter(ToolBinding::needsApproval)
@@ -143,7 +142,7 @@ final class AgentLoopFactory {
 
     /** Whether a binding shows the tool {@code name} under another name and none shows it under its own. */
     private static boolean aliasedAway(List<ToolBinding> bindings, String name) {
-        return bindings.stream().anyMatch(binding -> AliasTool.registryName(binding).equals(name)
+        return bindings.stream().anyMatch(binding -> binding.toolName().equals(name)
                 && !binding.name().equals(name))
                 && bindings.stream().noneMatch(binding -> binding.name().equals(name));
     }

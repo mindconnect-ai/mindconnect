@@ -13,7 +13,6 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.PluginTool;
@@ -95,7 +94,7 @@ public final class SkillPlugin implements Plugin {
      */
     private static Optional<String> loadedSkill(ToolInvocation invocation) {
         ToolCall call = invocation.call();
-        if (!SkillToolResolver.TOOL.equals(AliasTool.registryName(invocation.context().agent(), call.toolName()))) {
+        if (!SkillToolResolver.TOOL.equals(invocation.context().agent().toolNameOf(call.toolName()))) {
             return Optional.empty();
         }
         Optional<ToolBinding> binding = invocation.context().agent().binding(call.toolName());

@@ -18,7 +18,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
@@ -95,10 +94,10 @@ public final class ProjectWorkflowPlugin implements Plugin {
         Set<String> pluginTools = PluginTool.names(registry);
         List<Map<String, Object>> callerTools = new ArrayList<>();
         for (ToolBinding binding : bound(registry, agent, session)) {
-            if (pluginTools.contains(AliasTool.registryName(binding))) continue;
+            if (pluginTools.contains(binding.toolName())) continue;
             // As the permission plugin rules on a call of the agent's: the rules, the setting for un-ruled
             // tools, what the tool says of itself; a binding that asks makes an allowed tool ask.
-            PermissionEffect effect = PermissionRule.effectOf(rules, binding.name(), AliasTool.registryName(binding), unruled,
+            PermissionEffect effect = PermissionRule.effectOf(rules, binding.name(), binding.toolName(), unruled,
                     () -> toolRegistry.get().resolve(binding, caller).map(Tool::needsApproval).orElse(false));
             if (effect == PermissionEffect.DENY) continue;
             boolean asks = effect != PermissionEffect.ALLOW || binding.needsApproval();

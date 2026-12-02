@@ -13,7 +13,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.PluginTool;
@@ -72,14 +71,14 @@ final class BoundPluginToolResolver implements SessionToolResolver {
         ToolResolver bound = forSession(context.agent(), context.session());
         List<ToolDefinition> out = new ArrayList<>();
         for (ToolDefinition tool : offered) {
-            List<ToolDefinition> shaped = shaped(bindings, bound, binding -> AliasTool.registryName(binding).equals(tool.name()));
+            List<ToolDefinition> shaped = shaped(bindings, bound, binding -> binding.toolName().equals(tool.name()));
             if (shaped.stream().noneMatch(each -> each.name().equals(tool.name())) && !aliasedAway(bindings, tool.name())) {
                 add(out, tool);
             }
             shaped.forEach(each -> add(out, each));
         }
         Set<String> bindable = names(PluginTool::bindable);
-        shaped(bindings, bound, binding -> bindable.contains(AliasTool.registryName(binding))).forEach(each -> add(out, each));
+        shaped(bindings, bound, binding -> bindable.contains(binding.toolName())).forEach(each -> add(out, each));
         return out;
     }
 
@@ -95,7 +94,7 @@ final class BoundPluginToolResolver implements SessionToolResolver {
     /** The bindings of {@code agent} whose tool is one a plugin brings. */
     private List<ToolBinding> bindings(AgentDefinition agent) {
         Set<String> names = names();
-        return agent.tools().stream().filter(binding -> names.contains(AliasTool.registryName(binding))).toList();
+        return agent.tools().stream().filter(binding -> names.contains(binding.toolName())).toList();
     }
 
     private static List<ToolDefinition> shaped(List<ToolBinding> bindings, ToolResolver bound, Predicate<ToolBinding> which) {
@@ -105,7 +104,7 @@ final class BoundPluginToolResolver implements SessionToolResolver {
 
     /** Whether a binding shows the tool {@code name} under another name and none shows it under its own. */
     private static boolean aliasedAway(List<ToolBinding> bindings, String name) {
-        return bindings.stream().anyMatch(binding -> AliasTool.registryName(binding).equals(name) && !binding.name().equals(name))
+        return bindings.stream().anyMatch(binding -> binding.toolName().equals(name) && !binding.name().equals(name))
                 && bindings.stream().noneMatch(binding -> binding.name().equals(name));
     }
 

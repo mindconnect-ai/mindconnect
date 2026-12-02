@@ -121,7 +121,7 @@ class StoredUserToolSourceTest {
         assertThat(refs).allSatisfy(ref -> {
             // Both resolve the same registry tool …
             assertThat(ref.overrides()).containsEntry(AliasTool.OVERRIDE_KEY, "email_list_messages");
-            assertThat(AliasTool.registryName(ref)).isEqualTo("email_list_messages");
+            assertThat(ref.toolName()).isEqualTo("email_list_messages");
         });
         // … and each one on its own account.
         assertThat(account(refs, "email_privat")).isEqualTo("privat");
@@ -181,7 +181,7 @@ class StoredUserToolSourceTest {
         List<ToolBinding> refs = source.apply(ALICE, ASSISTANT, List.of(fromAgent));
 
         assertThat(refs).singleElement().isEqualTo(fromAgent);
-        assertThat(AliasTool.registryName(refs.get(0))).isEqualTo("web_search");
+        assertThat(refs.get(0).toolName()).isEqualTo("web_search");
     }
 
     @Test

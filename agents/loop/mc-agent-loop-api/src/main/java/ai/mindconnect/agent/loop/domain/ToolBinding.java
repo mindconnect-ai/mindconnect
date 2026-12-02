@@ -88,6 +88,11 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
         return overrides().get(TOOL) instanceof String tool && !tool.isBlank() ? Optional.of(tool) : Optional.empty();
     }
 
+    /** The tool this binding offers: the one behind it when it shows that tool under another name, else its own name. */
+    public String toolName() {
+        return tool().orElse(name);
+    }
+
     /** The parameters this agent fixes in advance, by name; none when it fixes none. See {@link #withFixedParameter}. */
     public Map<String, Object> fixedParameters() {
         if (!(override(FIXED_PARAMETERS) instanceof Map<?, ?> fixed)) {

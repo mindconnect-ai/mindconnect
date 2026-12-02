@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.protocol.runtime;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -156,7 +155,7 @@ public final class ResponseAssembler {
     private void onMessage(TurnMessage message) {
         switch (message.type()) {
             case TOOL_CALL -> message.toolCalls().forEach(call -> {
-                if (DELEGATION_TOOLS.contains(AliasTool.registryName(agent, call.toolName()))) {
+                if (DELEGATION_TOOLS.contains(agent.toolNameOf(call.toolName()))) {
                     delegatingCalls.add(call.callId());
                 } else {
                     onToolCall(call.callId(), call.toolName(), call.arguments());

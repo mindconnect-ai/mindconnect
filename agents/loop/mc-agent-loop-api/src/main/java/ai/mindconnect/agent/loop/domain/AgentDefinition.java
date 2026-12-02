@@ -195,6 +195,14 @@ public record AgentDefinition(
         return binding(toolName).isPresent();
     }
 
+    /**
+     * The tool this agent offers under {@code name}: the tool of its binding of that name, else the name
+     * itself. Only right for the agent the offer was made from, the user's own bindings included.
+     */
+    public String toolNameOf(String name) {
+        return binding(name).map(ToolBinding::toolName).orElse(name);
+    }
+
     /** How this agent uses the tool; empty when it does not name it. */
     public Optional<ToolBinding> binding(String toolName) {
         return tools.stream().filter(tool -> tool.name().equals(toolName)).findFirst();

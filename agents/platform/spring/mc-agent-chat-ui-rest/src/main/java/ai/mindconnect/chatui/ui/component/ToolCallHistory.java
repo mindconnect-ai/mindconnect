@@ -2,7 +2,6 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -153,7 +152,7 @@ public final class ToolCallHistory {
     }
 
     private boolean isSubAgent(String toolName) {
-        String tool = agent == null ? toolName : AliasTool.registryName(agent.definition(), toolName);
+        String tool = agent == null ? toolName : agent.definition().toolNameOf(toolName);
         return "run_agent".equals(tool) || "run_agents".equals(tool);
     }
 }

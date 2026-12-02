@@ -17,6 +17,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnId;
@@ -73,6 +74,14 @@ class TodoPluginTest {
         assertThat(after("todo_write", ToolOutput.ok("saved"))).isEqualTo(ToolOutput.ok("saved"));
     }
 
+    @Test
+    void no_hint_after_the_todo_tool_called_by_an_alias() {
+        open("Sort the shelf");
+        AgentDefinition aliasing = AGENT.withToolBindings(ToolBinding.of("plan").forTool("todo_write"));
+
+        assertThat(after(aliasing, "plan", ToolOutput.ok("saved"))).isEqualTo(ToolOutput.ok("saved"));
+    }
+
     private void open(String content) {
         service.replace(SESSION.id(),
                 List.of(new TodoItem(UUID.randomUUID(), content, content, TodoStatus.PENDING, 0)));
@@ -83,8 +92,12 @@ class TodoPluginTest {
     }
 
     private ToolOutput after(String tool, ToolOutput output) {
+        return after(AGENT, tool, output);
+    }
+
+    private ToolOutput after(AgentDefinition agent, String tool, ToolOutput output) {
         TurnId turn = TurnId.of("t1");
-        ToolInvocation invocation = new ToolInvocation(new AgentContext(SESSION, AGENT, turn),
+        ToolInvocation invocation = new ToolInvocation(new AgentContext(SESSION, agent, turn),
                 new ToolCall("c1", tool, Map.of()), Optional.empty());
         return registry.run(SessionHook.TOOL_CALL, invocation, ignored -> output);
     }

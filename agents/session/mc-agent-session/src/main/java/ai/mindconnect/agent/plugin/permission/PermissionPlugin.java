@@ -14,7 +14,6 @@ import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.tool.AskUserTool;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
@@ -118,7 +117,7 @@ public final class PermissionPlugin implements Plugin {
         boolean bindingAsks = context.agent().binding(name).map(ToolBinding::needsApproval).orElse(false);
         PermissionEffect effect = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(context.session()).stream())
-                .toList(), name, AliasTool.registryName(context.agent(), name), registry.findSetting(UNRULED),
+                .toList(), name, context.agent().toolNameOf(name), registry.findSetting(UNRULED),
                 toolAsks);
         return effect == PermissionEffect.ALLOW && bindingAsks ? PermissionEffect.ASK : effect;
     }

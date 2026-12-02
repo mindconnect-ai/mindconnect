@@ -58,7 +58,7 @@ public final class BoundToolResolver implements ToolResolver {
         for (ToolBinding binding : agent.tools()) {
             if (shapes(binding) && toolResolver.resolve(binding.name()).isEmpty()) {
                 throw new IllegalStateException("The binding '" + binding.name() + "' of the agent '" + agent.name()
-                        + "' shapes the tool '" + AliasTool.registryName(binding) + "', which is not among " + where
+                        + "' shapes the tool '" + binding.toolName() + "', which is not among " + where
                         + ": " + toolResolver.toolDefinitions().stream().map(ToolDefinition::name).toList()
                         + ". Hand the tool to the builder, or bind it by its name alone");
             }
@@ -81,6 +81,6 @@ public final class BoundToolResolver implements ToolResolver {
     @Override
     public Optional<Tool> resolve(String name) {
         return bindings.stream().filter(binding -> binding.name().equals(name)).findFirst()
-                .flatMap(binding -> toolResolver.resolve(AliasTool.registryName(binding)).map(tool -> bind(binding, tool)));
+                .flatMap(binding -> toolResolver.resolve(binding.toolName()).map(tool -> bind(binding, tool)));
     }
 }

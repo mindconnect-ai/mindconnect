@@ -2,7 +2,6 @@ package ai.mindconnect.agent.tool.service;
 
 import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 import ai.mindconnect.agent.loop.tool.PinnedParamsTool;
-import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -422,7 +421,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
         // The alias override may point this agent tool at a different registry
         // name (exposed to the LLM under the agent tool's own name).
-        String registryName = AliasTool.registryName(binding);
+        String registryName = binding.toolName();
 
         ToolFactory factory = factoriesByName.get(registryName);
         if (factory != null) {
