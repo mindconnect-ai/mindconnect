@@ -26,8 +26,8 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
  * A turn of the runtime as the frames a client of the REST API streams: to
- * the caller that started or continued it, and from the stream the engine
- * keeps of the session to a client that reattaches.
+ * the caller that started it, and from the stream the engine keeps of the
+ * session to a client attached to the session.
  */
 @Service
 public class TurnFrameStream {
@@ -52,7 +52,7 @@ public class TurnFrameStream {
 
     /**
      * Streams the turn that {@code start} submits or continues, to its first standstill: its end, or
-     * a question it waits on, after which whoever answers streams it on with a call of its own.
+     * a question it waits on — once answered, the turn goes on on the session's stream.
      *
      * @param start submits or resumes the turn; empty when there was nothing to continue
      * @return whether a turn was started

@@ -210,7 +210,6 @@ class AgentApiControllerOwnershipTest {
                 post("/api/sessions/{id}/compress", sessionId),
                 get("/api/sessions/{id}/approvals", sessionId),
                 post("/api/sessions/{id}/approvals/{callId}", sessionId, "call-1").param("approved", "true"),
-                post("/api/sessions/{id}/approvals/{callId}/continue", sessionId, "call-1").param("approved", "true"),
                 delete("/api/sessions/{id}", sessionId));
     }
 }

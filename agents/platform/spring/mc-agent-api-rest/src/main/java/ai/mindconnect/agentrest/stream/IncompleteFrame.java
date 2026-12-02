@@ -6,9 +6,8 @@ import java.util.List;
 
 /**
  * The last frame of a turn stream that stopped at the approval gate: the turn
- * waits for {@code pendingApprovals}, and {@code POST
- * /api/sessions/{id}/approvals/{callId}/continue} answers one of them and
- * streams the same turn on.
+ * waits for {@code pendingApprovals}. {@code POST /api/sessions/{id}/approvals/{callId}}
+ * answers one of them; the session's stream carries the turn on.
  */
 public record IncompleteFrame(String type, String turnId, List<ToolApproval> pendingApprovals) {
 

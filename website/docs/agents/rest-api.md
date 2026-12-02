@@ -249,6 +249,20 @@ a turn was signalled, 404 when none is running. The stream then ends with one
 `done` frame whose `reason` is `CANCELLED`, once the loop reaches the next cancel
 check.
 
+The chat stream is the turn's: it ends where its turn stands still, also where
+the turn waits for an approval. What goes on after the answer is on the
+session stream, which is the session's and stays open:
+
+| stream | ends when |
+|---|---|
+| `POST /api/sessions/{id}/chat` — the turn stream | the turn ended (`done`, or `error` when it failed) or it waits for an approval (`incomplete`); also when the client disconnects |
+| `GET /api/sessions/{id}/stream` — the session stream | the client disconnects or the session is deleted; never by itself — not when a turn waits, is answered, goes on or ends, not between turns, not for a turn the server starts itself |
+| `GET /api/users/{userId}/stream` — the user stream | the client disconnects |
+| `POST /api/sessions/{id}/approvals/{callId}` | no stream: 204 once the answer is delivered |
+
+A stream that stays open gets an SSE comment line every 25 seconds, so a proxy
+keeps the quiet connection and the server notices a client that went away.
+
 ## Reconnecting: the session stream
 
 A dropped connection used to mean a lost turn — the events had nowhere to go
@@ -263,11 +277,14 @@ The first frame is always the `attached` frame:
 
 ```json
 {"type":"attached","firstBufferedSeq":1,"latestSeq":128,
- "liveTurnId":"6f1c…","liveRun":0}
+ "liveTurnId":"6f1c…","liveRun":1,
+ "pendingApprovals":[{"callId":"call_1","toolName":"bash","content":"{…}", …}]}
 ```
 
-It says what the buffer still holds and whether a turn is running
-(`liveTurnId` is `null` when the session is idle). Then the buffered events
+It says what the buffer still holds, whether a turn is underway
+(`liveTurnId` is `null` when the session is idle) and what waits for an
+approval right now — a client that attaches while a turn waits learns for what
+without having seen the `approval_requested` frame. Then the buffered events
 replay and the stream continues live, each frame carrying its cursor and turn
 coordinates:
 
@@ -294,8 +311,8 @@ turn it shows is over, however it ended.
 
 **Filter by `turnId`** if you care about one turn only. The stream is the
 session's, so it spans turns; it stays open across them until you disconnect
-or the emitter times out. Reattaching with the last seen `seq` is the intended
-loop, not an error path.
+or the session is deleted. After a dropped connection, reattaching with the
+last seen `seq` is the intended loop, not an error path.
 
 ## The user stream
 
@@ -361,7 +378,7 @@ ended. Each entry
 carries the `callId` (the identity of the question), the `toolName`, and the
 call JSON in `content`.
 
-There are two ways to answer. The short one delivers the decision:
+The answer is a plain request; it has no stream of its own:
 
 ```bash
 curl -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID?approved=true&scope=once"
@@ -372,18 +389,12 @@ rule for that tool in this conversation, which also releases sibling calls of
 the same tool that are already parked. 204 means the decision was delivered,
 404 means the card was stale and its task is gone. The call id is enough: the
 server answers the turn whose call waits, a sub-agent's when one asks. The turn goes on
-at once; the session stream shows it, for a client that has it open.
-
-The other one answers and streams the turn on in the same response:
-
-```bash
-curl -N -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID/continue?approved=true&scope=once"
-```
-
-It picks the turn up where the stream reported the question, including
-whatever happened in between, and ends with `done` — or with another
-`incomplete` frame when the turn still waits, for instance on a second call
-made in parallel. Answer that one the same way.
+at once, and the session stream carries it: the `approval_resolved` frame, what
+the tool does, the answer and the `done` frame — or another `approval_requested`
+when the turn stops again, for instance at a second call made in parallel.
+Answer that one the same way. A client that only had the chat stream attaches
+to the session stream before it answers — `afterSeq=0`, filtered by the `turnId`
+of the `incomplete` frame — so it misses nothing of the continuation.
 
 A new message on a session whose turn waits for an approval ends that turn:
 its parked calls are closed as not approved ("superseded by a new message"),

@@ -79,6 +79,7 @@ public class AgentApiController {
     private final SessionAccess sessionAccess;
     private final ObjectMapper compactMapper;
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
+    private final StreamHeartbeat heartbeat = new StreamHeartbeat(StreamHeartbeat.EVERY);
 
     public AgentApiController(WorkingDirPolicy workingDirPolicy,
                             ai.mindconnect.agentrest.service.SessionTurns sessionTurns,
@@ -333,7 +334,7 @@ public class AgentApiController {
                     + "Server-Sent Events: token deltas, tool calls, task updates, then a final "
                     + "Done frame. The stream closes when the turn completes or fails, or with an "
                     + "incomplete frame when it waits for an approval: answer with "
-                    + "POST …/approvals/{callId}/continue to stream the turn on.")
+                    + "POST …/approvals/{callId}; the session's stream carries the turn on.")
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streaming(@PathVariable String sessionId, @RequestBody String message,
                                 @CurrentUser UserId caller) {
@@ -398,7 +399,7 @@ public class AgentApiController {
     /**
      * Starts the turn and streams it as Server-Sent Events until it ends. A turn
      * that waits at the approval gate ends the stream with an {@code incomplete}
-     * frame; whoever answers streams it on with a call of its own.
+     * frame; the session's stream carries it on once it is answered.
      */
     private SseEmitter streamTurn(SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> parts) {
         SseEmitter emitter = new SseEmitter(120_000L);
@@ -465,7 +466,8 @@ public class AgentApiController {
     public SseEmitter userStream(@PathVariable String userId, @CurrentUser UserId caller) {
         UserId user = UserPaths.requireSelf(userId, caller);
         log.info("GET /api/users/{}/stream", user);
-        SseEmitter emitter = new SseEmitter(120_000L);
+        // No time limit: the stream is the user's, not a turn's; the heartbeat notices a client that left.
+        SseEmitter emitter = new SseEmitter(0L);
 
         var attachedSent = new java.util.concurrent.CountDownLatch(1);
         var subscription = management.subscribe(user, event -> {
@@ -487,9 +489,7 @@ public class AgentApiController {
         } finally {
             attachedSent.countDown();
         }
-        emitter.onCompletion(subscription::close);
-        emitter.onTimeout(subscription::close);
-        emitter.onError(error -> subscription.close());
+        heartbeat.keep(emitter, subscription::close);
         return emitter;
     }
 
@@ -507,20 +507,23 @@ public class AgentApiController {
     @Operation(tags = "Sessions", summary = "Attach to the session's event stream",
             description = "The reconnect story: replays every buffered event after afterSeq, "
                     + "then continues live — a running turn's partial answer included. The "
-                    + "first frame is {type:'attached'} with the buffer bounds and the live "
-                    + "turn (null when idle); a firstBufferedSeq beyond afterSeq+1 means the "
-                    + "replay has a gap and the client should refresh from the history. Every "
-                    + "following frame carries seq (the cursor for the next reconnect), "
-                    + "turnId and run around the usual event payload. The stream stays open "
-                    + "across turns until the client disconnects or the emitter times out — "
-                    + "reattaching with the last seen seq is the intended loop.")
+                    + "first frame is {type:'attached'} with the buffer bounds, the live "
+                    + "turn (null when idle) and the approvals that wait (pendingApprovals); a "
+                    + "firstBufferedSeq beyond afterSeq+1 means the replay has a gap and the client "
+                    + "should refresh from the history. Every following frame carries seq (the "
+                    + "cursor for the next reconnect), turnId and run around the usual event payload. "
+                    + "The stream stays open across everything — a turn that waits for an approval, "
+                    + "the answer, the continuation, later turns, turns the server starts itself — "
+                    + "until the client disconnects or the session is deleted; after a dropped "
+                    + "connection, reattaching with the last seen seq is the intended loop.")
     @GetMapping(value = "/sessions/{sessionId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter sessionStream(@PathVariable String sessionId,
                                     @RequestParam(defaultValue = "0") long afterSeq,
                                     @CurrentUser UserId caller) {
         SessionId id = owned(sessionId, caller);
         log.info("GET /api/sessions/{}/stream afterSeq={}", sessionId, afterSeq);
-        SseEmitter emitter = new SseEmitter(120_000L);
+        // No time limit: the stream is the session's, not a turn's; the heartbeat notices a client that left.
+        SseEmitter emitter = new SseEmitter(0L);
 
         // The replay runs on the channel's drain thread and could outrun the
         // attached frame below — the latch holds event frames until it is out.
@@ -538,7 +541,8 @@ public class AgentApiController {
             emitter.send(SseEmitter.event().data(
                     compactMapper.writeValueAsString(new AttachedFrame("attached",
                             attachment.firstBufferedSeq(), attachment.latestSeq(),
-                            attachment.liveTurnId(), attachment.liveTurnId() == null ? null : 1)),
+                            attachment.liveTurnId(), attachment.liveTurnId() == null ? null : 1,
+                            openApprovals(id))),
                     MediaType.APPLICATION_JSON));
         } catch (Exception e) {
             attachment.subscription().close();
@@ -547,9 +551,17 @@ public class AgentApiController {
         } finally {
             attachedSent.countDown();
         }
-        emitter.onCompletion(attachment.subscription()::close);
-        emitter.onTimeout(attachment.subscription()::close);
-        emitter.onError(error -> attachment.subscription().close());
+        // A session that is deleted has nothing more to say: its stream ends.
+        var deleted = management.subscribe(caller, event -> {
+            if (event instanceof ai.mindconnect.agent.management.domain.SessionLifecycleEvent.Deleted gone
+                    && gone.sessionId().equals(id)) {
+                heartbeat.end(emitter);
+            }
+        });
+        heartbeat.keep(emitter, () -> {
+            attachment.subscription().close();
+            deleted.close();
+        });
         return emitter;
     }
 
@@ -632,8 +644,7 @@ public class AgentApiController {
             description = "Deny, allow once, or allow the tool for the rest of the session "
                     + "(scope=once|session). The callId is the whole identity. No stream: the "
                     + "turn goes on the moment the decision arrives, seen on the session's event "
-                    + "stream; POST …/approvals/{callId}/continue answers and streams it on. "
-                    + "204 when it was delivered, 404 for a stale card whose task is gone.")
+                    + "stream. 204 when it was delivered, 404 for a stale card whose task is gone.")
     @PostMapping("/sessions/{sessionId}/approvals/{callId}")
     public ResponseEntity<Void> answerApproval(@PathVariable String sessionId,
                                                @PathVariable String callId,
@@ -645,28 +656,6 @@ public class AgentApiController {
         log.info("POST /api/sessions/{}/approvals/{} approved={} scope={} → delivered={}",
                 sessionId, callId, approved, scope, delivered);
         return delivered ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
-    }
-
-    @Operation(tags = "Sessions", summary = "Answer an approval request and stream the turn on",
-            description = "Like POST …/approvals/{callId}, but the response is the continuation: "
-                    + "the same turn as Server-Sent Events from where the caller's stream reported "
-                    + "the question, including whatever happened meanwhile. It ends with Done when "
-                    + "the turn completes, or with an incomplete frame listing the questions it "
-                    + "still waits on — answer the next one the same way. 404 for a stale card.")
-    @PostMapping(value = "/sessions/{sessionId}/approvals/{callId}/continue",
-            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public ResponseEntity<SseEmitter> answerApprovalAndContinue(@PathVariable String sessionId,
-                                                                @PathVariable String callId,
-                                                                @RequestParam boolean approved,
-                                                                @RequestParam(defaultValue = "once") String scope,
-                                                                @CurrentUser UserId caller) {
-        SessionId id = owned(sessionId, caller);
-        SseEmitter emitter = new SseEmitter(120_000L);
-        boolean continued = frameStream.stream(id, () -> sessionTurns.answerApproval(id,
-                callId, approved, "session".equalsIgnoreCase(scope)), sinkTo(emitter, id));
-        log.info("POST /api/sessions/{}/approvals/{}/continue approved={} scope={} → continued={}",
-                sessionId, callId, approved, scope, continued);
-        return continued ? ResponseEntity.ok(emitter) : ResponseEntity.notFound().build();
     }
 
     /** What the session's turn waits for, as the approval cards a client draws. */
@@ -684,6 +673,11 @@ public class AgentApiController {
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             return "{}";
         }
+    }
+
+    @jakarta.annotation.PreDestroy
+    void stopHeartbeat() {
+        heartbeat.close();
     }
 
     /** A 404 for the request whether the session is someone else's or missing. */
