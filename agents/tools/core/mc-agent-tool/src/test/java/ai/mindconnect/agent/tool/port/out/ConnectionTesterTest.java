@@ -38,22 +38,24 @@ class ConnectionTesterTest {
     @Test
     @DisplayName("by the provider the source declares")
     void byProvider() {
-        SpiToolRegistry registry = registryOf(List.of(Tested.class));
+        try (SpiToolRegistry registry = registryOf(List.of(Tested.class))) {
 
-        Optional<ConnectionTester> tester = registry.connectionTesterOf("mailbox");
+            Optional<ConnectionTester> tester = registry.connectionTesterOf("mailbox");
 
-        assertThat(tester).isPresent();
-        assertThat(tester.get().test(null).message()).isEqualTo("signed in");
+            assertThat(tester).isPresent();
+            assertThat(tester.get().test(null).message()).isEqualTo("signed in");
+        }
     }
 
     @Test
     @DisplayName("and answers empty for a provider whose source offers none")
     void noneWhenNotOffered() {
-        SpiToolRegistry registry = registryOf(List.of(Untested.class));
+        try (SpiToolRegistry registry = registryOf(List.of(Untested.class))) {
 
-        assertThat(registry.connectionTesterOf("files")).isEmpty();
-        assertThat(registry.connectionTesterOf("nobody")).isEmpty();
-        assertThat(registry.connectionTesterOf(null)).isEmpty();
+            assertThat(registry.connectionTesterOf("files")).isEmpty();
+            assertThat(registry.connectionTesterOf("nobody")).isEmpty();
+            assertThat(registry.connectionTesterOf(null)).isEmpty();
+        }
     }
 
     // ── sources ─────────────────────────────────────────────────────────────

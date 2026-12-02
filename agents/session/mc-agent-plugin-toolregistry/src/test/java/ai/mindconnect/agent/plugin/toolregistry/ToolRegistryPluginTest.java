@@ -24,6 +24,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
+import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
@@ -39,20 +40,21 @@ class ToolRegistryPluginTest {
      */
     @Test
     void the_operators_settings_stay_outermost_when_a_plugin_layers_the_registry() {
-        PluginRegistry registry = new DefaultPluginRegistry();
-        ToolRegistry[] beneathTheLayer = new ToolRegistry[1];
-        registry.provide(ToolRepository.class, InMemorySettings::new);
-        registry.install(new ToolRegistryPlugin());
-        registry.contribute(ToolRegistryPlugin.Layer.class, tools -> {
-            beneathTheLayer[0] = tools;
-            return tools;
-        });
-        registry.start();
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            ToolRegistry[] beneathTheLayer = new ToolRegistry[1];
+            registry.provide(ToolRepository.class, InMemorySettings::new);
+            registry.install(new ToolRegistryPlugin());
+            registry.contribute(ToolRegistryPlugin.Layer.class, tools -> {
+                beneathTheLayer[0] = tools;
+                return tools;
+            });
+            registry.start();
 
-        ToolRegistry effective = registry.get(ToolRegistry.class);
+            ToolRegistry effective = registry.get(ToolRegistry.class);
 
-        assertThat(effective).isInstanceOf(OverlayToolRegistry.class);
-        assertThat(((OverlayToolRegistry) effective).source()).isSameAs(beneathTheLayer[0]);
+            assertThat(effective).isInstanceOf(OverlayToolRegistry.class);
+            assertThat(((OverlayToolRegistry) effective).source()).isSameAs(beneathTheLayer[0]);
+        }
     }
 
     /**
@@ -62,30 +64,66 @@ class ToolRegistryPluginTest {
      */
     @Test
     void a_deleted_session_releases_its_tools_and_an_ended_turn_does_not() {
-        PluginRegistry registry = new DefaultPluginRegistry();
-        List<SessionId> released = new ArrayList<>();
-        registry.install(new ToolRegistryPlugin());
-        registry.contribute(ToolRegistryPlugin.Layer.class, tools -> new ToolRegistry() {
-            @Override
-            public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-                return tools.resolve(binding, caller);
-            }
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            List<SessionId> released = new ArrayList<>();
+            registry.install(new ToolRegistryPlugin());
+            registry.contribute(ToolRegistryPlugin.Layer.class, tools -> new ToolRegistry() {
+                @Override
+                public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+                    return tools.resolve(binding, caller);
+                }
 
-            @Override
-            public void releaseSession(SessionId sessionId) {
-                released.add(sessionId);
-            }
-        });
-        registry.start();
-        Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.now());
-        Turn turn = new Turn(TurnId.of("t1"), Optional.empty(), session.id(), null, TurnStatus.COMPLETED, List.of(), Optional.empty(), Optional.empty());
+                @Override
+                public void releaseSession(SessionId sessionId) {
+                    released.add(sessionId);
+                }
+            });
+            registry.start();
+            Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.now());
+            Turn turn = new Turn(TurnId.of("t1"), Optional.empty(), session.id(), null, TurnStatus.COMPLETED, List.of(), Optional.empty(), Optional.empty());
 
-        registry.run(SessionHook.TURN_END, new AgentContext(session, null, turn.id()), context -> turn);
-        registry.run(SessionHook.TURN_END, new AgentContext(session, null, TurnId.of("t2")), context -> turn);
-        assertThat(released).isEmpty();
+            registry.run(SessionHook.TURN_END, new AgentContext(session, null, turn.id()), context -> turn);
+            registry.run(SessionHook.TURN_END, new AgentContext(session, null, TurnId.of("t2")), context -> turn);
+            assertThat(released).isEmpty();
 
-        registry.all(SessionCleanup.class).forEach(cleanup -> cleanup.deleted(session));
-        assertThat(released).containsExactly(session.id());
+            registry.all(SessionCleanup.class).forEach(cleanup -> cleanup.deleted(session));
+            assertThat(released).containsExactly(session.id());
+        }
+    }
+
+    /** The registry stops its warm-up and lets go of what its tools hold when the runtime closes. */
+    @Test
+    void closing_the_runtime_closes_the_tools() {
+        ClosingTool tool = new ClosingTool();
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            registry.install(new ToolRegistryPlugin());
+            registry.contribute(ToolFactory.class, tool);
+            registry.start();
+            assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("closing");
+        }
+
+        assertThat(tool.closed).isTrue();
+    }
+
+    /** A tool that holds something until it is closed. */
+    private static final class ClosingTool implements ToolFactory, AutoCloseable {
+
+        private volatile boolean closed;
+
+        @Override
+        public String name() {
+            return "closing";
+        }
+
+        @Override
+        public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void close() {
+            closed = true;
+        }
     }
 
     private static final class InMemorySettings implements ToolRepository {

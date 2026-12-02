@@ -55,32 +55,33 @@ class SpiToolRegistryUnavailableTest {
 
     @Test
     void an_unavailable_tool_is_skipped_quietly_and_said_once_where_an_agent_names_it() {
-        SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
-                ToolFactory.class.getName(), KeylessSearch.class.getName()));
-        assertThat(lines("WARN")).isEmpty();
-        assertThat(lines("ERROR")).isEmpty();
+        try (SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
+                ToolFactory.class.getName(), KeylessSearch.class.getName()))) {
+            assertThat(lines("WARN")).isEmpty();
+            assertThat(lines("ERROR")).isEmpty();
 
-        assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
-        assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
+            assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
+            assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
 
-        assertThat(lines("WARN")).singleElement().asString()
-                .contains("keyless_search").contains("'searchKey' is not set");
-        assertThat(lines("ERROR")).isEmpty();
-        assertThat(ConfiguredToolRegistry.of(registry, "bash").unavailableBecause("keyless_search"))
-                .as("asked through a layer").contains("'searchKey' is not set");
+            assertThat(lines("WARN")).singleElement().asString()
+                    .contains("keyless_search").contains("'searchKey' is not set");
+            assertThat(lines("ERROR")).isEmpty();
+            assertThat(ConfiguredToolRegistry.of(registry, "bash").unavailableBecause("keyless_search"))
+                    .as("asked through a layer").contains("'searchKey' is not set");
+        }
     }
 
     @Test
     void a_tool_that_needs_a_user_is_made_for_none_without_an_error_and_a_provider_that_fails_one_is_an_error() {
-        SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
-                MultiToolProvider.class.getName(), UsersMail.class.getName()));
+        try (SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
+                MultiToolProvider.class.getName(), UsersMail.class.getName()))) {
+            assertThat(registry.resolve(ToolBinding.of("users_mail"), Optional.of(ToolCallScope.NONE))).isEmpty();
+            assertThat(lines("ERROR")).isEmpty();
 
-        assertThat(registry.resolve(ToolBinding.of("users_mail"), Optional.of(ToolCallScope.NONE))).isEmpty();
-        assertThat(lines("ERROR")).isEmpty();
-
-        assertThat(registry.resolve(ToolBinding.of("users_mail"),
-                Optional.of(ToolCallScope.detached(UserId.of("alice"))))).isEmpty();
-        assertThat(lines("ERROR")).singleElement().asString().contains("users_mail");
+            assertThat(registry.resolve(ToolBinding.of("users_mail"),
+                    Optional.of(ToolCallScope.detached(UserId.of("alice"))))).isEmpty();
+            assertThat(lines("ERROR")).singleElement().asString().contains("users_mail");
+        }
     }
 
     private List<String> lines(String level) {
