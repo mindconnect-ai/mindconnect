@@ -660,6 +660,8 @@ too, and a rule naming an alias covers nothing. A rule has one of three effects,
 `DENY` (`permissionMode(…)` on every builder, the setting `agent.tools.permission-mode`, in the
 Spring starter `mindconnect.agent.tools.permission-mode`; `agent.tools.unruled` is still read).
 An *approval* is a person's answer to one call: `approve`, `approveForSession` or `reject(note)`.
+Given through `answer(sessionId, answers)`, `approveForSession` also approves the other calls of
+the same tool that wait in the same turn, where an approval for the session counts.
 
 **The decision**, from the strongest down — the first line that applies holds:
 
