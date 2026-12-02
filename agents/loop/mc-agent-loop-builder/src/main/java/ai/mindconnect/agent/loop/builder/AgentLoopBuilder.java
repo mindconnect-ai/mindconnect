@@ -28,6 +28,7 @@ import ai.mindconnect.common.assembly.CloseableGroup;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.common.Facade;
 
 /**
  * Puts an agent loop together. The program says once which model, tools, skills, agents and
@@ -55,6 +56,7 @@ import ai.mindconnect.plugin.Setting;
  *
  * <p>It offers the methods of {@code SessionRuntimeBuilder} but the ones only sessions have.
  */
+@Facade
 public final class AgentLoopBuilder {
 
     private final List<ToolResolver> toolResolvers = new ArrayList<>();

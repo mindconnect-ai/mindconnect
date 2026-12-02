@@ -7,6 +7,7 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.port.in.UserToolService;
+import ai.mindconnect.common.Facade;
 
 /**
  * Sessions with their turns, and the agents, sessions, users and namespaces an installation keeps, as
@@ -21,6 +22,7 @@ import ai.mindconnect.user.port.in.UserToolService;
  * outside {@code runIn} works in {@link Scope#local()}, the namespace {@code local} on nobody's
  * behalf. Users, their own tools and the namespaces themselves are kept for the whole installation.
  */
+@Facade
 public interface ManagementRuntime extends AutoCloseable {
 
     SessionRuntime sessionRuntime();

@@ -42,8 +42,9 @@ import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
  * <p>Every rule is frozen: the violations of today are recorded in the area's
  * {@code archunit_store/} and tolerated, a new one fails the build, and the
  * store may only shrink. The rule text is the key into the store, so it
- * changes only together with the store. {@link #narrowMethods} and
- * {@link #domainsKnowNoJackson} and {@link #noMainCallToTestOnly} are not frozen.
+ * changes only together with the store. {@link #narrowMethods},
+ * {@link #domainsKnowNoJackson}, {@link #noMainCallToTestOnly} and
+ * {@link #facadesAreEntryPoints} are not frozen.
  */
 public final class McArchRules {
 
@@ -72,6 +73,9 @@ public final class McArchRules {
 
     /** By name, so that the rules need no mc-common on their class path. */
     private static final String TEST_ONLY = "ai.mindconnect.common.TestOnly";
+
+    /** By name, as {@link #TEST_ONLY}. */
+    private static final String FACADE = "ai.mindconnect.common.Facade";
 
     private static final String JSON_MAPPER_FACTORY = "ai.mindconnect.jackson.JsonMapperFactory";
     private static final String OBJECT_MAPPER = "com.fasterxml.jackson.databind.ObjectMapper";
@@ -174,14 +178,29 @@ public final class McArchRules {
 
     /**
      * D3: a class with more than 30 methods has more than one responsibility. A
-     * record is exempt, its accessors come with its components. The message
-     * carries no count, so a frozen class does not fail again when it shrinks.
+     * record is exempt, its accessors come with its components, and so is a
+     * {@code @Facade}, whose methods are what a user can do on its level
+     * ({@link #facadesAreEntryPoints}). The message carries no count, so a frozen
+     * class does not fail again when it shrinks. The rule text stays as it is, it
+     * is the key into the store.
      */
     @ArchTest
     static final ArchRule fewMethods = FreezingArchRule.freeze(
-        classes().that().areNotRecords()
+        classes().that().areNotRecords().and().areNotAnnotatedWith(FACADE)
             .should(haveAtMostMethods(30))
             .as("D3: a class has at most 30 methods"));
+
+    /**
+     * D3: only an entry point an SDK user holds is a facade — a public interface in
+     * a {@code port.in} package of an -api module, or a public class named
+     * {@code *Builder} in a builder module — so the exemption from
+     * {@link #fewMethods} is no way around it for anything else. Not frozen.
+     */
+    @ArchTest
+    static final ArchRule facadesAreEntryPoints =
+        classes().that().areAnnotatedWith(FACADE)
+            .should(beAnEntryPoint())
+            .as("D3: a @Facade is a runtime port of a level or its builder");
 
     /**
      * D3: a class that needs more than 25 others of the project is hard to
@@ -446,6 +465,24 @@ public final class McArchRules {
                 if (!warnings.isEmpty()) {
                     LOG.warn("{} methods take {} to {} parameters, consider a parameter object:\n  {}",
                         warnings.size(), warnAt, failAt - 1, String.join("\n  ", warnings));
+                }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> beAnEntryPoint() {
+        return new ArchCondition<>("be a public port.in interface of an -api module or a public *Builder of a builder module") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                boolean isPublic = javaClass.getModifiers().contains(JavaModifier.PUBLIC);
+                Optional<String> module = McModule.of(javaClass);
+                boolean port = javaClass.isInterface() && javaClass.getPackageName().endsWith(".port.in")
+                    && module.filter(artifactId -> artifactId.endsWith("-api")).isPresent();
+                boolean builder = !javaClass.isInterface() && javaClass.getSimpleName().endsWith("Builder")
+                    && module.filter(McModule::isBuilder).isPresent();
+                if (!isPublic || !(port || builder)) {
+                    events.add(SimpleConditionEvent.violated(javaClass,
+                        javaClass.getName() + " is a @Facade but no runtime port of a level or its builder"));
                 }
             }
         };
