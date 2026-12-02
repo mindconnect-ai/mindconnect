@@ -21,16 +21,13 @@ import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 
 /**
- * {@link SubscribedStart} on a session and a turn service, for a runtime and for a program that
- * holds only the services: its {@code follow} is the one way a turn is followed, which the blocking
- * calls of a runtime wait on too. Closing it lets go of every listener it still holds and fails the
+ * The hosts' follow of a turn something else sets going, on a session and a turn service. Closing it lets go of every listener it still holds and fails the
  * futures that have not completed.
  */
-public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
+public final class SubscribedStarter implements AutoCloseable {
 
     private final SessionService sessionService;
     private final TurnService turnService;
-    private final Set<Subscription> held = ConcurrentHashMap.newKeySet();
     private final Set<Following> following = ConcurrentHashMap.newKeySet();
     private volatile boolean closed;
 
@@ -39,40 +36,8 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
         this.turnService = turnService;
     }
 
-    @Override
-    public SubscribedSession openSession(SessionSpec spec, SessionEventListener listener) {
-        refuseWhenClosed();
-        Session session = sessionService.open(spec);
-        Subscription subscribed = sessionService.subscribeIncludingChildSessions(session.id(), listener);
-        Subscription released = new Subscription() {
-            @Override
-            public void close() {
-                held.remove(this);
-                subscribed.close();
-            }
-        };
-        held.add(released);
-        return new SubscribedSession(session, released);
-    }
-
-    @Override
-    public CompletableFuture<Turn> submit(SessionId sessionId, List<ContentPart> content, SessionEventListener listener) {
-        return follow(sessionId, new Following(listener), true, subscribing(sessionId),
-                () -> Optional.of(turnService.submit(new TurnRequest(sessionId, content, Map.of())))).orElseThrow();
-    }
-
-    @Override
-    public CompletableFuture<Turn> submitAnswer(TurnId turnId, List<InterruptionAnswer> answers,
-                                                SessionEventListener listener) {
-        SessionId sessionId = sessionOf(turnId);
-        return follow(sessionId, new Following(listener), !answers.isEmpty(), subscribing(sessionId), () -> {
-            turnService.resume(turnId, answers);
-            return Optional.of(turnId);
-        }).orElseThrow();
-    }
-
     /**
-     * What {@link #submit} and {@link #submitAnswer} do, for whatever sets the turn going: subscribes
+     * Follows what {@code starting} sets going: subscribes
      * {@code listener} to the session and every session beneath it, runs {@code starting} and
      * follows the turn it names — one of the session's, or of a session beneath it. What
      * {@code starting} throws is thrown here, the listener let go.
@@ -161,7 +126,6 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
     @Override
     public void close() {
         closed = true;
-        List.copyOf(held).forEach(Subscription::close);
         for (Following followed : List.copyOf(following)) {
             followed.stopped.completeExceptionally(new IllegalStateException("The runtime was closed"));
             followed.release();

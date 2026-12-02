@@ -236,7 +236,7 @@ class SessionIdleTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("queues")
-    void the_listener_of_start_hears_the_sub_agents_its_turn_calls_and_its_end_but_not_what_they_say(
+    void the_listener_of_start_hears_the_session_tree_with_what_the_sub_agents_its_turn_calls_say(
             String queue, Function<Path, List<Plugin>> stores) {
         Session session = open(stores);
         model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
@@ -252,7 +252,8 @@ class SessionIdleTest {
         assertThat(heard).last().satisfies(done -> assertThat(done.as(EventType.DONE)).hasValueSatisfying(end ->
                 assertThat(end.text()).isEqualTo("The operator ran it.")));
         assertThat(heard).filteredOn(event -> !event.sessionId().equals(session.id()))
-                .extracting(SessionEvent::kind).containsExactly("sub_agent_started", "sub_agent_done");
+                .extracting(SessionEvent::kind).containsSubsequence("sub_agent_started", "asking_llm", "sub_agent_done");
+        assertThat(heard).filteredOn(SessionEvent::ofSubAgent).extracting(SessionEvent::kind).contains("asking_llm");
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("The operator ran it.");
     }
 

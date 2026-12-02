@@ -35,15 +35,16 @@ import ai.mindconnect.common.Facade;
  * and wait for the answer, and close what runs the turns when done.
  *
  * <p>{@link #start}, {@link #ask}, {@link #resume} and {@link #attach} block until the turn stands
- * still; {@link #followUp} and {@link TurnService#submit} return at once, and so do
- * {@link #submit(SessionId, List, SessionEventListener)} and {@link #submitAnswer}, which subscribe a
- * listener first and hand back a future ({@link SubscribedStart}). The parameters stand in one
- * order: the target — session or turn — then the input, then the listener. Reading what a session
+ * still; {@link #followUp} and {@link TurnService#submit} return at once, and so does
+ * {@link #submit(SessionId, List, SessionEventListener)}, which hands back a future. A listener
+ * hears the turn's session and every session beneath it, as {@link TurnFollow} says, and is let go
+ * at the turn's standstill. The parameters stand in one order: the target — session or turn — then
+ * the input, then the listener. Reading what a session
  * holds — the session, its unfinished turn, its messages, its usage — changes nothing and sets
  * nothing going.
  */
 @Facade
-public interface SessionRuntime extends SubscribedStart, AutoCloseable {
+public interface SessionRuntime extends AutoCloseable {
 
     SessionService sessionService();
 
@@ -206,10 +207,10 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
      * {@linkplain Turn#waitsForAnswer() waits for an answer} lists what it asks in its
      * interruptions, for {@link #resume}.
      *
-     * <p>{@code listener} hears what happens to the turn on the session's stream, in the order it
-     * happened: what the loop reports, what the runtime adds and what plugins tell in its session;
-     * not what the sub-agents say in their own sessions. Every event it hears has been handed to it
-     * before this method returns. {@link SessionEvent#event()}
+     * <p>{@code listener} hears what happens in the session and in every session beneath it — what
+     * the loop reports, what the runtime adds and what plugins tell, the sub-agents' too, which
+     * {@link SessionEvent#ofSubAgent()} marks — in the order it happened. Every event up to the
+     * standstill has been handed to it before this method returns. {@link SessionEvent#event()}
      * gives an event's typed form, {@link SessionEvent#as} a plugin's.
      *
      * @throws TurnRefusedException if a guard refuses the message; no turn exists then
@@ -222,8 +223,26 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
     }
 
     /**
+     * Says {@code content} in the session as a new turn — the session's next, as
+     * {@link TurnService#submit} — and returns at once, {@code listener} hearing what {@link #start}'s
+     * would.
+     *
+     * @return completes at the turn's standstill, see {@link TurnFollow#standstill()}; dropping it
+     *         lets go of the listener
+     * @throws TurnRefusedException if a guard refuses the message; no turn exists then, and no
+     *         listener stays behind
+     */
+    CompletableFuture<Turn> submit(SessionId sessionId, List<ContentPart> content, SessionEventListener listener);
+
+    /** As {@link #submit(SessionId, List, SessionEventListener)}, for a message that is text only. */
+    default CompletableFuture<Turn> submit(SessionId sessionId, String message, SessionEventListener listener) {
+        return submit(sessionId, List.of(new ContentPart.Text(message)), listener);
+    }
+
+    /**
      * Answers what the turn asked and waits again until it has ended or stops to ask once more;
-     * {@code listener} hears what {@link #start} would.
+     * {@code listener} hears what {@link #start} would. With no answers nothing is set going, and
+     * a turn that stands still already is returned at once.
      *
      * @throws IllegalArgumentException if there is no such turn
      */

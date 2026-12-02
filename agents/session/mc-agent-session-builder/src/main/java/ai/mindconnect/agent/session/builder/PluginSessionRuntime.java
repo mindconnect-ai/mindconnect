@@ -4,9 +4,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.atomic.AtomicReference;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -15,8 +16,6 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
@@ -24,9 +23,8 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.SubscribedSession;
-import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -40,8 +38,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     private final PluginRegistry registry;
     private final Runnable stopWorkers;
-    /** Made on first use: the services it follows are not asked for while the runtime is built. */
-    private SubscribedStarter starter;
+    /** The follows of the blocking calls and futures handed out, which closing the runtime fails. */
+    private final Set<TurnFollow> following = ConcurrentHashMap.newKeySet();
 
     /**
      * @param registry    the started registry the runtime's plugins were installed in
@@ -111,76 +109,43 @@ public final class PluginSessionRuntime implements SessionRuntime {
         return turnService().find(TurnId.of(turnId)).map(turn -> turn.sessionId().equals(sessionId)).orElse(true);
     }
 
-    private synchronized SubscribedStarter starter() {
-        if (starter == null) {
-            starter = new SubscribedStarter(sessionService(), turnService());
-        }
-        return starter;
-    }
-
-    @Override
-    public SubscribedSession openSession(SessionSpec spec, SessionEventListener listener) {
-        return starter().openSession(spec, listener);
-    }
-
     @Override
     public CompletableFuture<Turn> submit(SessionId sessionId, List<ContentPart> content, SessionEventListener listener) {
-        return starter().submit(sessionId, content, listener);
-    }
-
-    @Override
-    public CompletableFuture<Turn> submitAnswer(TurnId turnId, List<InterruptionAnswer> answers,
-                                                SessionEventListener listener) {
-        return starter().submitAnswer(turnId, answers, listener);
+        return followed(turnService().submit(new TurnRequest(sessionId, content, Map.of())), listener).standstill();
     }
 
     @Override
     public Turn start(SessionId sessionId, List<ContentPart> content, SessionEventListener listener) {
-        AtomicReference<TurnId> own = new AtomicReference<>();
-        return stopped(starter().follow(sessionId, ofItsSession(sessionId, own, listener), () -> {
-            own.set(turnService().submit(new TurnRequest(sessionId, content, Map.of())));
-            return Optional.of(own.get());
-        }).orElseThrow());
+        return stoodStill(followed(turnService().submit(new TurnRequest(sessionId, content, Map.of())), listener));
     }
 
     @Override
     public Turn resume(TurnId turnId, List<InterruptionAnswer> answers, SessionEventListener listener) {
-        Turn turn = turn(turnId);
-        return stopped(starter().submitAnswer(turnId, answers,
-                ofItsSession(turn.sessionId(), new AtomicReference<>(turnId), listener)));
+        if (!answers.isEmpty()) {
+            turnService().resume(turnId, answers);
+        }
+        return stoodStill(followed(turnId, listener));
     }
 
     @Override
     public Turn attach(TurnId turnId, SessionEventListener listener) {
-        Turn turn = turn(turnId);
-        return stopped(starter().follow(turnId, ofItsSession(turn.sessionId(), new AtomicReference<>(turnId), listener)));
+        return stoodStill(followed(turnId, listener));
     }
 
-    private Turn turn(TurnId turnId) {
-        return turnService().find(turnId).orElseThrow(() ->
-                new IllegalArgumentException("There is no turn " + turnId.value()));
+    /** Follows the turn to its standstill, where the listener is let go; closing the runtime fails the wait. */
+    private TurnFollow followed(TurnId turnId, SessionEventListener listener) {
+        TurnFollow follow = turnService().follow(turnId, listener);
+        following.add(follow);
+        follow.standstill().whenComplete((turn, failure) -> {
+            following.remove(follow);
+            follow.close();
+        });
+        return follow;
     }
 
-    /**
-     * What a blocking call's listener hears of the session tree a follow hears: the session's own
-     * events, and that a sub-agent the turn called began or is done — not what the sub-agents say
-     * in their own sessions. The follow hands on nothing before the turn is named, so {@code own} is set.
-     */
-    private static SessionEventListener ofItsSession(SessionId sessionId, AtomicReference<TurnId> own,
-                                                     SessionEventListener listener) {
-        return event -> {
-            boolean calledByIt = (event.is(EventType.SUB_AGENT_STARTED) || event.is(EventType.SUB_AGENT_DONE))
-                    && event.parentTurnId().filter(own.get()::equals).isPresent();
-            if (event.sessionId().equals(sessionId) && !event.ofSubAgent() || calledByIt) {
-                listener.onEvent(event);
-            }
-        };
-    }
-
-    /** Waits for the follow's standstill. */
-    private static Turn stopped(CompletableFuture<Turn> following) {
+    private static Turn stoodStill(TurnFollow follow) {
         try {
-            return following.get();
+            return follow.standstill().get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while waiting for the turn", e);
@@ -191,11 +156,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public void close() {
-        synchronized (this) {
-            if (starter != null) {
-                starter.close();
-            }
-        }
+        List.copyOf(following).forEach(TurnFollow::close);
         stopWorkers.run();
         registry.close();
     }

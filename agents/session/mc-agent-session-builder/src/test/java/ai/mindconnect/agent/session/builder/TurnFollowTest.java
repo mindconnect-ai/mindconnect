@@ -41,17 +41,17 @@ import ai.mindconnect.agent.session.domain.TurnAdmission;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.SubscribedSession;
-import ai.mindconnect.agent.session.port.in.SubscribedStarter;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 
 /**
- * Starting with a listener subscribed first: the listener hears the session tree from the start,
- * the future completes at the turn's first standstill — its end, or a question the turn itself
- * waits on, not one of a sub-agent in the background — and the listener is let go once the turn
- * is over.
+ * Following a turn: the listener hears the session tree from where the turn last stood still — from
+ * its beginning for a new turn, so a follow set up after the turn was set going misses nothing — the
+ * standstill completes at its end or a question the turn itself waits on, not one of a sub-agent in
+ * the background, the end goes on through every wait, and the runtime's calls let the listener go at
+ * the standstill.
  */
 @Timeout(30)
-class SubscribedStartTest {
+class TurnFollowTest {
 
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
@@ -172,11 +172,10 @@ class SubscribedStartTest {
         assertThat(waiting.waitsForAnswer()).isTrue();
         assertThat(waiting.text()).isEmpty();
         assertThat(heard).extracting(SessionEvent::kind).last().isEqualTo("waiting");
-        // Nobody needs to answer for the subscription to end: whoever answers follows on with submitAnswer.
+        // Nobody needs to answer for the subscription to end: whoever answers follows on with a listener of its own.
         int before = heard.size();
         List<String> answered = new CopyOnWriteArrayList<>();
-        runtime.submitAnswer(waiting.id(), List.of(InterruptionAnswer.approve("c1")), event -> answered.add(event.kind()))
-                .get(10, TimeUnit.SECONDS);
+        runtime.resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")), event -> answered.add(event.kind()));
         assertThat(answered).contains("approval_resolved").last().isEqualTo("done");
         assertThat(heard).hasSize(before);
     }
@@ -213,8 +212,8 @@ class SubscribedStartTest {
         Turn waiting = runtime.start(session.id(), "Run it.");
         List<String> heard = new CopyOnWriteArrayList<>();
 
-        Turn ended = runtime.submitAnswer(waiting.id(), List.of(InterruptionAnswer.approve("c1")),
-                event -> heard.add(event.kind())).get(10, TimeUnit.SECONDS);
+        Turn ended = runtime.resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")),
+                event -> heard.add(event.kind()));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(ended.text()).isEqualTo("Ran it.");
@@ -253,24 +252,7 @@ class SubscribedStartTest {
     }
 
     @Test
-    void a_session_opened_with_a_listener_is_heard_from_its_first_turn_until_the_subscription_is_closed() {
-        open();
-        say(LEADS, TurnMessage.assistant("Hello."));
-        List<String> heard = new CopyOnWriteArrayList<>();
-
-        SubscribedSession opened = runtime.openSession(SessionSpec.of(LEAD), event -> heard.add(event.kind()));
-        runtime.start(opened.session().id(), "Hi");
-        awaitHeard(heard, "done");
-        opened.subscription().close();
-        int before = heard.size();
-        runtime.start(opened.session().id(), "Again");
-
-        assertThat(heard.subList(0, before)).contains("asking_llm", "done");
-        assertThat(heard).hasSize(before);
-    }
-
-    @Test
-    void a_turn_under_way_is_followed_from_now_to_its_first_standstill() throws Exception {
+    void a_turn_under_way_is_followed_from_its_beginning_to_its_first_standstill() throws Exception {
         Session session = open();
         CompletableFuture<Void> modelMayAnswer = hold();
         say(LEADS, () -> {
@@ -281,11 +263,12 @@ class SubscribedStartTest {
         Turn running = awaitUnfinished(session);
         List<String> heard = new CopyOnWriteArrayList<>();
 
-        CompletableFuture<Turn> stopped = new SubscribedStarter(runtime.sessionService(), runtime.turnService())
-                .follow(running.id(), event -> heard.add(event.kind()));
+        CompletableFuture<Turn> stopped = runtime.turnService().follow(running.id(), event -> heard.add(event.kind()))
+                .standstill();
         modelMayAnswer.complete(null);
 
         assertThat(stopped.get(10, TimeUnit.SECONDS).waitsForAnswer()).isTrue();
+        assertThat(heard).as("what it said before the follow was set up").containsSubsequence("asking_llm", "waiting");
         assertThat(heard).last().isEqualTo("waiting");
     }
 
@@ -295,10 +278,68 @@ class SubscribedStartTest {
         say(LEADS, TurnMessage.assistant("Hello."));
         Turn ended = runtime.start(session.id(), "Hi");
 
-        Turn followed = new SubscribedStarter(runtime.sessionService(), runtime.turnService())
-                .follow(ended.id(), event -> { }).get(10, TimeUnit.SECONDS);
+        Turn followed = runtime.turnService().follow(ended.id(), event -> { }).standstill().get(10, TimeUnit.SECONDS);
 
         assertThat(followed.status()).isEqualTo(TurnStatus.COMPLETED);
+    }
+
+    @Test
+    void a_follow_set_up_once_the_turn_was_answered_hears_what_it_says_from_its_wait_on() throws Exception {
+        Session session = open();
+        say(LEADS, call("c1", "bash", Map.of()));
+        say(LEADS, TurnMessage.assistant("Ran it."));
+        Turn waiting = runtime.start(session.id(), "Run it.");
+        runtime.turnService().answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+        List<String> heard = new CopyOnWriteArrayList<>();
+
+        Turn ended = runtime.turnService().follow(waiting.id(), event -> heard.add(event.kind()))
+                .standstill().get(10, TimeUnit.SECONDS);
+
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(heard).contains("approval_resolved").last().isEqualTo("done");
+        assertThat(heard).as("nothing from before the wait").doesNotContain("approval_requested", "waiting");
+    }
+
+    @Test
+    void the_end_of_a_follow_goes_on_through_a_wait_answered_elsewhere_and_lets_the_listener_go_there() throws Exception {
+        Session session = open();
+        say(LEADS, call("c1", "bash", Map.of()));
+        say(LEADS, TurnMessage.assistant("Ran it."));
+        List<String> heard = new CopyOnWriteArrayList<>();
+
+        TurnFollow follow = runtime.turnService().follow(
+                runtime.turnService().submit(ai.mindconnect.agent.session.domain.TurnRequest.text(session.id(), "Run it.")),
+                event -> heard.add(event.kind()));
+        assertThat(follow.standstill().get(10, TimeUnit.SECONDS).waitsForAnswer()).isTrue();
+        assertThat(follow.end()).as("a wait is no end").isNotDone();
+        runtime.turnService().answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+
+        assertThat(follow.end().get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(heard).containsSubsequence("waiting", "approval_resolved", "done");
+        int before = heard.size();
+        say(LEADS, TurnMessage.assistant("Again."));
+        runtime.start(session.id(), "Once more.");
+        assertThat(heard).as("let go at the end").hasSize(before);
+    }
+
+    @Test
+    void a_follow_that_is_closed_lets_go_of_its_listener_and_fails_what_has_not_completed() throws Exception {
+        Session session = open();
+        say(LEADS, call("c1", "bash", Map.of()));
+        say(LEADS, TurnMessage.assistant("Ran it."));
+        List<String> heard = new CopyOnWriteArrayList<>();
+        TurnFollow follow = runtime.turnService().follow(
+                runtime.turnService().submit(ai.mindconnect.agent.session.domain.TurnRequest.text(session.id(), "Run it.")),
+                event -> heard.add(event.kind()));
+        follow.standstill().get(10, TimeUnit.SECONDS);
+
+        follow.close();
+        int before = heard.size();
+        runtime.turnService().answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+        awaitIdle(session);
+
+        assertThat(heard).as("nothing heard after the holder let go").hasSize(before);
+        assertThatThrownBy(() -> follow.end().get(1, TimeUnit.SECONDS)).hasCauseInstanceOf(IllegalStateException.class);
     }
 
     @Test

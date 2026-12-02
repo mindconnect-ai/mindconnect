@@ -88,6 +88,33 @@ final class StopWaiters implements TaskListener {
         return watch(waiter);
     }
 
+    /**
+     * Runs {@code look} every {@link #RECHECK}, in the scope current now, until the returned future is
+     * done: for a turn that stops in another process. No transition here wakes it, since a stop made
+     * here is told by its own event.
+     */
+    CompletableFuture<Void> everyRecheck(Runnable look) {
+        Scope asked = scope.get();
+        CompletableFuture<Void> looking = new CompletableFuture<>();
+        recheckLater(asked, look, looking);
+        return looking;
+    }
+
+    private void recheckLater(Scope asked, Runnable look, CompletableFuture<Void> looking) {
+        CompletableFuture.delayedExecutor(RECHECK.toMillis(), TimeUnit.MILLISECONDS).execute(() -> {
+            if (looking.isDone()) {
+                return;
+            }
+            try {
+                scope.runIn(asked, look);
+            } catch (RuntimeException e) {
+                looking.completeExceptionally(e);
+                return;
+            }
+            recheckLater(asked, look, looking);
+        });
+    }
+
     SessionStatus sessionStatus(SessionId sessionId) {
         return statusReader.status(sessionId);
     }

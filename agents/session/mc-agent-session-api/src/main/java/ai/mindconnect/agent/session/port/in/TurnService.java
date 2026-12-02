@@ -32,7 +32,7 @@ public interface TurnService {
      * Accepts the turn and returns at once with its id; the turn runs in the
      * background. Nothing else comes back: how the turn stands, as which
      * agent it runs and how it ended is asked with {@link #find}, what
-     * happens in it is followed with {@link SubscribedStarter#follow}.
+     * happens in it is followed with {@link #follow}.
      *
      * <p>The turns of a session run one after the other, in the order they
      * were submitted: a turn submitted while another runs or waits for an
@@ -187,6 +187,16 @@ public interface TurnService {
     default Optional<TurnId> answer(SessionId sessionId, InterruptionAnswer answer) {
         return answer(sessionId, List.of(answer)).turns().stream().findFirst();
     }
+
+    /**
+     * Follows the turn: its session tree is heard from where the turn last stood still — or, for a
+     * turn that has not stood still yet, from its beginning — so a follow set up right after
+     * {@link #submit}, {@link #resume} or {@link #answer} misses nothing the turn says, and repeats
+     * nothing it said before its last standstill. See {@link TurnFollow}.
+     *
+     * @throws IllegalArgumentException if there is no such turn
+     */
+    TurnFollow follow(TurnId turnId, SessionEventListener listener);
 
     /**
      * Completes once the turn stands still: it has ended, or it stops to ask and waits for an

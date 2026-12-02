@@ -18,6 +18,8 @@ import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
+import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
@@ -165,6 +167,12 @@ public final class DefaultTurnService implements TurnService {
         }
         // A sub-agent's interruption is also its caller's turn's while the caller waits for it: once is enough.
         return open.stream().distinct().toList();
+    }
+
+    @Override
+    public TurnFollow follow(TurnId turnId, SessionEventListener listener) {
+        Turn turn = find(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
+        return new FollowedTurn(turn, listener, this).begin(eventHub, stopWaiters);
     }
 
     @Override
