@@ -16,13 +16,17 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
 
 /**
- * The callers that wait for a turn to stand still or a session tree to stop working, woken by
+ * The callers that wait for a turn to stand still or a session tree to stop working — and the
+ * follows of turns, which wait on their stop events — woken by
  * the queue's transitions: a turn or a session can only come to rest when a task ends or parks,
  * so each such transition looks at every wait again, reading the turns as they stand then.
  * Nothing is kept but the waits: what they wait for is asked anew each time — except a turn's own
@@ -86,6 +90,11 @@ final class StopWaiters implements TaskListener {
             throw new IllegalArgumentException("There is no turn " + turnId);
         }
         return watch(waiter);
+    }
+
+    /** Follows the turn on {@code hub}, looking at it every {@link #RECHECK} for a stop made in another process. */
+    TurnFollow follow(Turn turn, SessionEventListener listener, SessionEventHub hub) {
+        return new FollowedTurn(turn, listener, turnService).begin(hub, this);
     }
 
     /**

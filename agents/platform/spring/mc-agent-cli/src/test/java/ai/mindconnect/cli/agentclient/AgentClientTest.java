@@ -128,13 +128,13 @@ class AgentClientTest {
     }
 
     private void follow(AgentClient client, SessionId session, String message) {
-        client.follow(session, () -> Optional.of(client.submit(session, message)), seen::add);
+        client.follow(() -> Optional.of(client.submit(session, message)), seen::add);
     }
 
     /** Answers as the prompt does and follows the turn that goes on; the answers nothing waited for any more. */
     private List<InterruptionAnswer> answer(AgentClient client, SessionId session, InterruptionAnswer answer) {
         List<InterruptionAnswer> late = new CopyOnWriteArrayList<>();
-        client.follow(session, () -> {
+        client.follow(() -> {
             AnswerDelivery delivery = client.answer(session, List.of(answer));
             late.addAll(delivery.notDelivered());
             return delivery.turns().stream().findFirst();

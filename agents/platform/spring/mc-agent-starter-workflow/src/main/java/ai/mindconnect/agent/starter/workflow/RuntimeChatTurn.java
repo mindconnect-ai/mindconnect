@@ -2,17 +2,14 @@ package ai.mindconnect.agent.starter.workflow;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.SubscribedStarter;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -34,15 +31,11 @@ final class RuntimeChatTurn implements WorkflowAgentCalls.PendingAnswer {
     RuntimeChatTurn(PluginRegistry registry, SessionId session, String message) {
         this.registry = registry;
         TurnService turnService = registry.get(TurnService.class);
-        AtomicReference<TurnId> submitted = new AtomicReference<>();
+        this.turnId = turnService.submit(TurnRequest.text(session, message));
         // Nothing to hear on the way: the step wants the turn as it stands still.
-        CompletableFuture<Turn> stopped = new SubscribedStarter(registry.get(SessionService.class), turnService)
-                .follow(session, event -> { }, () -> {
-                    submitted.set(turnService.submit(TurnRequest.text(session, message)));
-                    return Optional.of(submitted.get());
-                }).orElseThrow();
-        this.turnId = submitted.get();
-        this.outcome = stopped.thenApply(RuntimeChatTurn::outcomeOf);
+        TurnFollow follow = turnService.follow(turnId, event -> { });
+        follow.standstill().whenComplete((turn, failure) -> follow.close());
+        this.outcome = follow.standstill().thenApply(RuntimeChatTurn::outcomeOf);
     }
 
     private static WorkflowAgentCalls.Outcome outcomeOf(Turn turn) {

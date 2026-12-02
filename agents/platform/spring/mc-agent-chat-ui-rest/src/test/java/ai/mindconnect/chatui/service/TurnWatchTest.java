@@ -14,6 +14,7 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A chat's watch hears the turns no request of the chat started, so an open page can draw them, and
- * follows such a turn to its first standstill.
+ * follows such a turn to its first standstill, from its first event on.
  */
 class TurnWatchTest {
 
@@ -86,12 +87,48 @@ class TurnWatchTest {
                 throw new UnsupportedOperationException(method.getName());
             });
 
+    /** Everything told so far, which a follow hears again from its turn's first event on. */
+    private final List<SessionEvent> told = new CopyOnWriteArrayList<>();
+
     private final TurnService turnService = (TurnService) Proxy.newProxyInstance(
             TurnService.class.getClassLoader(), new Class<?>[]{TurnService.class}, (proxy, method, args) -> switch (method.getName()) {
-                case "find" -> Optional.ofNullable(turns.get((TurnId) args[0]));
-                case "whenStopped" -> new CompletableFuture<Turn>();
+                case "follow" -> follow((TurnId) args[0], (SessionEventListener) args[1]);
                 default -> throw new UnsupportedOperationException(method.getName());
             });
+
+    /** As the turn service follows: from the turn's first event on, to its standstill told by a stop. */
+    private TurnFollow follow(TurnId turnId, SessionEventListener live) {
+        CompletableFuture<Turn> standstill = new CompletableFuture<>();
+        Subscriber[] subscribed = new Subscriber[1];
+        subscribed[0] = new Subscriber(event -> {
+            if (standstill.isDone()) return;
+            live.onEvent(event);
+            event.stopOf(turnId).filter(Turn::standsStill).ifPresent(standstill::complete);
+        });
+        told.stream().dropWhile(event -> event.turnId().filter(turnId::equals).isEmpty()).forEach(subscribed[0]::tell);
+        listeners.add(subscribed[0]);
+        return new TurnFollow() {
+            @Override
+            public Turn turn() {
+                return turns.get(turnId);
+            }
+
+            @Override
+            public CompletableFuture<Turn> standstill() {
+                return standstill;
+            }
+
+            @Override
+            public CompletableFuture<Turn> end() {
+                return new CompletableFuture<>();
+            }
+
+            @Override
+            public void close() {
+                listeners.remove(subscribed[0]);
+            }
+        };
+    }
 
     private TurnWatch watch(java.util.function.BiConsumer<TurnWatch, SessionEvent> onTurn,
                             java.util.function.Consumer<TurnWatch> onAttach) {
@@ -106,7 +143,7 @@ class TurnWatchTest {
         turnStands(REPORT, TurnStatus.RUNNING, null);
         watch((watch, first) -> {
             offered.incrementAndGet();
-            answers.add(watch.follow(REPORT, first, drawn::add));
+            answers.add(watch.follow(REPORT, drawn::add));
         }, watch -> { });
 
         tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("The researcher ")));
@@ -121,66 +158,10 @@ class TurnWatchTest {
     }
 
     @Test
-    void what_the_turn_says_while_its_drawing_begins_reaches_the_drawing() {
-        List<SessionEvent> drawn = new CopyOnWriteArrayList<>();
-        List<CompletableFuture<String>> answers = new ArrayList<>();
-        turnStands(REPORT, TurnStatus.RUNNING, null);
-        watch((watch, first) -> {
-            // The turn goes on while the page reads what is stored and makes ready to draw it.
-            tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("found ")));
-            answers.add(watch.follow(REPORT, first, drawn::add));
-        }, watch -> { });
-
-        tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("The researcher ")));
-        tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("it.")));
-        turnStands(REPORT, TurnStatus.COMPLETED, "The researcher found it.");
-        tell(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "The researcher found it.",
-                Optional.empty())));
-
-        assertThat(drawn).extracting(SessionEvent::event).filteredOn(TurnStreamEvent.TextDelta.class::isInstance)
-                .extracting(delta -> ((TurnStreamEvent.TextDelta) delta).text())
-                .containsExactly("The researcher ", "found ", "it.");
-        assertThat(answers.getFirst()).isCompletedWithValue("The researcher found it.");
-    }
-
-    @Test
-    void what_the_turn_says_while_a_page_that_attached_makes_ready_to_draw_it_reaches_the_drawing() throws Exception {
-        SessionStreams streams = new SessionStreams();
-        List<SessionEvent> drawn = new CopyOnWriteArrayList<>();
-        AtomicInteger offeredByEvent = new AtomicInteger();
-        turnStands(REPORT, TurnStatus.RUNNING, null);
-        Thread[] said = new Thread[1];
-        streams.watchWith(channelId -> watch((watch, first) -> offeredByEvent.incrementAndGet(), watch -> {
-            // The turn found running says something on its own thread before the drawing follows it.
-            said[0] = new Thread(() -> tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("meanwhile"))));
-            said[0].start();
-            awaitHeldOrDone(said[0]);
-            watch.follow(REPORT, null, drawn::add);
-        }));
-        streams.bus("chat-session-chat");
-
-        streams.pageAttached("chat-session-chat");
-        said[0].join(5_000);
-
-        assertThat(offeredByEvent).as("not offered as a turn of its own").hasValue(0);
-        assertThat(drawn).extracting(SessionEvent::event).singleElement()
-                .isEqualTo(new TurnStreamEvent.TextDelta("meanwhile"));
-    }
-
-    /** Until the thread waits on something, or has done what it does. */
-    private static void awaitHeldOrDone(Thread thread) {
-        long deadline = System.currentTimeMillis() + 2_000;
-        while (thread.isAlive() && thread.getState() != Thread.State.BLOCKED
-                && thread.getState() != Thread.State.WAITING && System.currentTimeMillis() < deadline) {
-            Thread.onSpinWait();
-        }
-    }
-
-    @Test
     void a_followed_turn_that_waits_for_an_answer_is_let_go_there() {
         List<CompletableFuture<String>> answers = new ArrayList<>();
         turnStands(REPORT, TurnStatus.RUNNING, null);
-        watch((watch, first) -> answers.add(watch.follow(REPORT, first, event -> { })), watch -> { });
+        watch((watch, first) -> answers.add(watch.follow(REPORT, event -> { })), watch -> { });
 
         tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("one")));
         turnStands(REPORT, TurnStatus.INTERRUPTED, null);
@@ -196,7 +177,7 @@ class TurnWatchTest {
         turnStands(REPORT, TurnStatus.RUNNING, null);
         watch((watch, first) -> {
             offered.incrementAndGet();
-            watch.follow(first.turnId().orElseThrow(), first, event -> { });
+            watch.follow(first.turnId().orElseThrow(), event -> { });
         }, watch -> { });
 
         tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("one")));
@@ -248,7 +229,7 @@ class TurnWatchTest {
         // The turn already runs: the watch finds it when the page attaches, not by an event.
         streams.watchWith(channelId -> watch(
                 (watch, first) -> offeredByEvent.incrementAndGet(),
-                watch -> answers.add(watch.follow(REPORT, null, drawn::add))));
+                watch -> answers.add(watch.follow(REPORT, drawn::add))));
 
         streams.bus("chat-session-chat");
         assertThat(answers).as("nobody attached yet").isEmpty();
@@ -280,6 +261,7 @@ class TurnWatchTest {
 
     /** As a session's stream tells it: every subscription hears it, the watch's first. */
     private void tell(SessionEvent event) {
+        told.add(event);
         List.copyOf(listeners).forEach(subscriber -> subscriber.tell(event));
     }
 

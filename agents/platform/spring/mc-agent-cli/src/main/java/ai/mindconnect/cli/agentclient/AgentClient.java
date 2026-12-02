@@ -19,8 +19,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.SubscribedStarter;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
@@ -31,9 +30,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -135,38 +132,29 @@ public class AgentClient {
     /**
      * Sets a turn going and blocks until it stands still: it has ended, or it waits for an answer to
      * something it or a session beneath it asks ({@link #openInterruptions}). What happens meanwhile
-     * goes to the handler, its sub-agents' work wrapped as theirs. The session is heard from before
-     * the turn is set going, so nothing it says is missed and nothing it said before is told again.
+     * goes to the handler, its sub-agents' work wrapped as theirs. The turn is heard from where it last
+     * stood still, so nothing it says is missed and nothing it said before is told again.
      * A sub-agent in the background that asks while the turn runs on does not stop it.
      *
      * @param starting submits or answers, and returns the turn to follow; empty when nothing was set going
      * @throws CancellationException if the turn was cancelled
      * @throws RuntimeException      with the turn's error if it broke off
      */
-    public void follow(SessionId sessionId, Supplier<Optional<TurnId>> starting, Consumer<TurnEventView> eventHandler) {
-        AtomicReference<TurnId> followed = new AtomicReference<>();
-        AtomicReference<CompletableFuture<Turn>> stopping = new AtomicReference<>();
-        SubscribedStarter starter = new SubscribedStarter(registry.get(SessionService.class), turns());
-        Optional<CompletableFuture<Turn>> stopped = starter.follow(sessionId, event -> {
-            // Past the standstill the turn is another follow's: an answer sets it going again.
-            CompletableFuture<Turn> stop = stopping.get();
-            if (stop == null || !stop.isDone()) {
-                new TurnEventViewMapper(followed.get()).view(event).ifPresent(eventHandler);
-            }
-        }, () -> {
-            Optional<TurnId> turnId = starting.get();
-            turnId.ifPresent(followed::set);
-            return turnId;
-        });
-        if (stopped.isEmpty()) {
+    public void follow(Supplier<Optional<TurnId>> starting, Consumer<TurnEventView> eventHandler) {
+        Optional<TurnId> started = starting.get();
+        if (started.isEmpty()) {
             return;
         }
-        stopping.set(stopped.get());
+        TurnId turnId = started.get();
+        TurnFollow follow = turns().follow(turnId, event -> new TurnEventViewMapper(turnId).view(event).ifPresent(eventHandler));
         Turn turn;
         try {
-            turn = stopped.get().join();
+            turn = follow.standstill().join();
         } catch (CompletionException e) {
             throw e.getCause() instanceof RuntimeException failure ? failure : e;
+        } finally {
+            // Past the standstill the turn is another follow's: an answer sets it going again.
+            follow.close();
         }
         if (turn.status() == TurnStatus.CANCELLED) {
             throw new CancellationException("The turn was cancelled");

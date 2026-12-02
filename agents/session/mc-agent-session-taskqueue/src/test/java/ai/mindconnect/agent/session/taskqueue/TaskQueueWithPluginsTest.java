@@ -53,7 +53,6 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.TurnAdmission;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -427,7 +426,7 @@ class TaskQueueWithPluginsTest {
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
         awaitRest(turnId);
 
-        Turn followed = new SubscribedStarter(sessions, turns).follow(turnId, event -> { })
+        Turn followed = turns.follow(turnId, event -> { }).standstill()
                 .get(10, java.util.concurrent.TimeUnit.SECONDS);
 
         assertThat(followed.status()).isEqualTo(TurnStatus.COMPLETED);

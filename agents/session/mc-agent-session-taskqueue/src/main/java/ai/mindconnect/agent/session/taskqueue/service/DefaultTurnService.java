@@ -172,7 +172,7 @@ public final class DefaultTurnService implements TurnService {
     @Override
     public TurnFollow follow(TurnId turnId, SessionEventListener listener) {
         Turn turn = find(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
-        return new FollowedTurn(turn, listener, this).begin(eventHub, stopWaiters);
+        return stopWaiters.follow(turn, listener, eventHub);
     }
 
     @Override
