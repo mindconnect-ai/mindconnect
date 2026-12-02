@@ -143,7 +143,8 @@ public class ChatUiController {
     @jakarta.annotation.PostConstruct
     void watchSessions() {
         sessionStreams.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
-                .map(chat -> new ai.mindconnect.chatui.service.TurnWatch(sessionService, chat,
+                .map(chat -> new ai.mindconnect.chatui.service.TurnWatch(sessionService,
+                        registry.get(ai.mindconnect.agent.session.port.in.TurnService.class), chat,
                         (watch, first) -> drawServerTurn(watch, first.turnId().orElseThrow(), first),
                         watch -> sessionTurns.unfinished(watch.chat())
                                 .ifPresent(turn -> drawServerTurn(watch, turn, null))))
@@ -421,35 +422,34 @@ public class ChatUiController {
     }
 
     /**
-     * Starts a turn in the chat and follows its session, with the sessions of
-     * the sub-agents under it, until the turn is over.
+     * Starts a turn in the chat and follows it, with the sessions of the sub-agents under it, to its
+     * first standstill.
      *
-     * @return the turn's answer; failed when the turn failed or was cancelled
+     * @return the turn's answer, see {@link ai.mindconnect.chatui.service.TurnWatch#answerOf}
      */
     private java.util.concurrent.CompletableFuture<String> startTurn(
             SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> input,
             SessionEventListener live) {
-        SessionId chat = sessionId;
-        java.util.concurrent.CompletableFuture<String> answer = new java.util.concurrent.CompletableFuture<>();
-        // Followed before the turn exists: a session's events are not replayed.
+        return followOwnTurn(sessionId, live, () -> Optional.of(sessionTurns.submit(sessionId, input)))
+                .orElseThrow();
+    }
+
+    /**
+     * Follows the chat's turn {@code starting} sets going to its first standstill, marked as drawn
+     * here before it can end, so the session's watch leaves it alone.
+     *
+     * @return empty when {@code starting} set nothing going
+     */
+    private Optional<java.util.concurrent.CompletableFuture<String>> followOwnTurn(
+            SessionId chat, SessionEventListener live,
+            java.util.function.Supplier<Optional<TurnId>> starting) {
         String channelId = SessionOwnership.channelOf(chat);
-        java.util.function.Consumer<SessionEvent> heard = event -> {
-            boolean own = event.sessionId().equals(chat) && !event.ofSubAgent();
-            // Before the turn can end: the session's watch must know it is drawn here.
-            if (own) event.turnId().ifPresent(turn -> sessionStreams.ownTurn(channelId, turn));
-            live.onEvent(event);
-            if (own) ai.mindconnect.chatui.service.TurnWatch.settle(answer, event);
-        };
-        var stream = sessionService.subscribeIncludingChildSessions(chat, heard::accept);
-        Runnable unfollow = stream::close;
-        answer.whenComplete((text, failure) -> unfollow.run());
-        try {
-            sessionTurns.submit(chat, input);
-        } catch (RuntimeException e) {
-            unfollow.run();
-            throw e;
-        }
-        return answer;
+        return new ai.mindconnect.agent.session.port.in.SubscribedStarter(sessionService,
+                registry.get(ai.mindconnect.agent.session.port.in.TurnService.class)).follow(chat, live, () -> {
+                    Optional<TurnId> started = starting.get();
+                    started.ifPresent(turn -> sessionStreams.ownTurn(channelId, turn));
+                    return started;
+                }).map(standstill -> standstill.thenApply(ai.mindconnect.chatui.service.TurnWatch::answerOf));
     }
 
     /** The card helpers know a sub-agent's run by a UUID; its session's id gives one. */
@@ -1394,9 +1394,11 @@ public class ChatUiController {
     }
 
     /**
-     * The answer to any approval card; the call id is the whole identity. No
-     * new stream: the suspended turn's own stream carries the continuation. A
-     * stale card delivers nothing and is just removed.
+     * The answer to any approval card; the call id is the whole identity. Where
+     * the chat's own turn waits for it and nothing streams on the session, the
+     * continuation is drawn as a turn of its own, since a turn's stream ends where
+     * it waits; otherwise the stream underway carries it. A stale card delivers
+     * nothing and is just removed.
      *
      * <p>Only the card goes, never the whole list: a list rebuilt from history
      * would land on top of the woken tool's live card and wipe it.
@@ -1410,11 +1412,31 @@ public class ChatUiController {
         SessionId sessionId = SessionId.of(sessionIdValue);
         var sessionOpt = ownedSession(sessionId, user);
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        boolean delivered = sessionTurns.answerApproval(sessionId, callId, approved,
-                "session".equalsIgnoreCase(scope)).isPresent();
+        java.util.function.Supplier<Optional<TurnId>> answering = () -> sessionTurns.answerApproval(sessionId,
+                callId, approved, "session".equalsIgnoreCase(scope));
+        boolean delivered;
+        if (activeStreams.findHandle(SessionOwnership.channelOf(sessionId)).isEmpty() && ownTurnWaits(sessionId)) {
+            boolean[] answered = {false};
+            var session = sessionOpt.get();
+            runTurnStream(session, effective(session), null, false, null, handler -> {
+                Optional<java.util.concurrent.CompletableFuture<String>> following =
+                        followOwnTurn(sessionId, handler, answering);
+                answered[0] = following.isPresent();
+                return following.orElseGet(() -> java.util.concurrent.CompletableFuture.completedFuture(""));
+            });
+            delivered = answered[0];
+        } else {
+            delivered = answering.get().isPresent();
+        }
         log.info("POST /chat/api/sessions/{}/approval call={} approved={} scope={} delivered={}",
                 sessionId.value(), callId, approved, scope, delivered);
         return ResponseEntity.ok(ai.mindconnect.chatui.ui.component.MessageListComponent.removeApprovalCard(callId));
+    }
+
+    /** Whether the chat's own turn stands still, waiting for an answer. */
+    private boolean ownTurnWaits(SessionId chat) {
+        var turns = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class);
+        return turns.unfinishedTurn(chat).filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent();
     }
 
     /**

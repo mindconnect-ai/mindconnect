@@ -22,7 +22,8 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 
 /**
  * {@link SubscribedStart} on a session and a turn service, for a runtime and for a program that
- * holds only the services. Closing it lets go of every listener it still holds and fails the
+ * holds only the services: its {@code follow} is the one way a turn is followed, which the blocking
+ * calls of a runtime wait on too. Closing it lets go of every listener it still holds and fails the
  * futures that have not completed.
  */
 public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
@@ -63,9 +64,7 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
     @Override
     public CompletableFuture<Turn> submitAnswer(TurnId turnId, List<InterruptionAnswer> answers,
                                                 SessionEventListener listener) {
-        SessionId sessionId = turnService.find(turnId).map(Turn::sessionId).orElseThrow(() ->
-                new IllegalArgumentException("There is no turn " + turnId.value()));
-        return follow(sessionId, listener, !answers.isEmpty(), () -> {
+        return follow(sessionOf(turnId), listener, !answers.isEmpty(), () -> {
             turnService.resume(turnId, answers);
             return Optional.of(turnId);
         }).orElseThrow();
@@ -84,6 +83,22 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
     public Optional<CompletableFuture<Turn>> follow(SessionId sessionId, SessionEventListener listener,
                                                     Supplier<Optional<TurnId>> starting) {
         return follow(sessionId, listener, true, starting);
+    }
+
+    /**
+     * As {@link #follow(SessionId, SessionEventListener, Supplier)}, for a turn already under way
+     * that nothing sets going here: its events from now on go to {@code listener}.
+     *
+     * @return completes at the turn's next standstill — at once for a turn that stands still already
+     * @throws IllegalArgumentException if there is no such turn
+     */
+    public CompletableFuture<Turn> follow(TurnId turnId, SessionEventListener listener) {
+        return follow(sessionOf(turnId), listener, false, () -> Optional.of(turnId)).orElseThrow();
+    }
+
+    private SessionId sessionOf(TurnId turnId) {
+        return turnService.find(turnId).map(Turn::sessionId).orElseThrow(() ->
+                new IllegalArgumentException("There is no turn " + turnId.value()));
     }
 
     private Optional<CompletableFuture<Turn>> follow(SessionId sessionId, SessionEventListener listener,

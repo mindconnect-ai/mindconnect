@@ -31,7 +31,7 @@ public interface TurnService {
      * Accepts the turn and returns at once with its id; the turn runs in the
      * background. Nothing else comes back: how the turn stands, as which
      * agent it runs and how it ended is asked with {@link #find}, what
-     * happens in it is followed with {@link #subscribe}.
+     * happens in it is followed with {@link SubscribedStarter#follow}.
      *
      * <p>The turns of a session run one after the other, in the order they
      * were submitted: a turn submitted while another runs or waits for an
@@ -210,21 +210,6 @@ public interface TurnService {
      * waits with a time limit.
      */
     CompletableFuture<SessionStatus> whenIdle(SessionId sessionId);
-
-    /**
-     * Follows the turn, and the turns it starts, until the subscription is
-     * closed or the turn is over: the events of its session's stream that
-     * belong to it. A listener that comes late is first told what the
-     * runtime still keeps of the turn, so subscribing right after
-     * {@link #submit} loses nothing; one that comes long after may hear only
-     * the rest. That the turn is over it is told in any case, and last, as
-     * the turn's own {@code done}, {@code error} or {@code cancelled}. What the turn said is in
-     * the session whenever it is asked for.
-     *
-     * <p>The listener is told on a thread of its own, in the order things
-     * happened: a listener that is slow holds up nobody but itself.
-     */
-    Subscription subscribe(TurnId turnId, SessionEventListener listener);
 
     /** Tells the turn to stop; it ends cancelled at the next point it can. */
     void cancel(TurnId turnId);

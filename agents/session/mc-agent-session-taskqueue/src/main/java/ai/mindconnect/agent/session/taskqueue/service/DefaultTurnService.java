@@ -17,8 +17,6 @@ import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
-import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
@@ -181,14 +179,6 @@ public final class DefaultTurnService implements TurnService {
     @Override
     public CompletableFuture<SessionStatus> whenIdle(SessionId sessionId) {
         return stopWaiters.whenIdle(sessionId);
-    }
-
-    @Override
-    public Subscription subscribe(TurnId turnId, SessionEventListener listener) {
-        // A turn nobody knows from here says nothing, and nothing is there to wait for.
-        return turnTaskMapper.turn(turnId)
-                .map(turn -> eventHub.follow(turnId, turn.sessionId(), () -> turnTaskMapper.turn(turnId), listener))
-                .orElse(() -> { });
     }
 
     @Override

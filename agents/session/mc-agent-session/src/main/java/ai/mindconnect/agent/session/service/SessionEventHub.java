@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -61,9 +60,6 @@ public final class SessionEventHub implements SessionEventPublisher {
      */
     private record Happened(String namespace, Session session, List<SessionId> sessionsAbove, List<TurnId> turns,
                             SessionEvent event) implements Carried { }
-
-    /** Sent by a listener to itself: when it arrives, everything buffered before it has been heard. */
-    private record CaughtUp(Object listener) implements Carried { }
 
     private final SessionStore sessionStore;
     private final ScopeSupplier scope;
@@ -134,45 +130,6 @@ public final class SessionEventHub implements SessionEventPublisher {
     /** The number of the oldest event the session's stream still keeps. */
     public long earliestBufferedSeq(SessionId sessionId) {
         return streamChannel(rootOf(sessionId)).earliestBufferedSeq();
-    }
-
-    /**
-     * Follows one turn: the events of it and of the turns it starts, the
-     * last of them its own end. A listener that comes late is told what the
-     * channel still keeps of the turn; one that comes after the turn has
-     * ended is told so all the same.
-     *
-     * @param turn how the turn stands when asked — the listener asks once it has caught up
-     */
-    public Subscription follow(TurnId turnId, SessionId sessionId, Supplier<Optional<Turn>> turn,
-                        SessionEventListener listener) {
-        Channel<Carried> channel = streamChannel(rootOf(sessionId));
-        AtomicBoolean over = new AtomicBoolean();
-        Object self = new Object();
-        Subscription following = channel.subscribe(0,
-                carried -> switch (carried) {
-                    case Happened happened -> happened.turns().contains(turnId);
-                    case CaughtUp caughtUp -> caughtUp.listener() == self;
-                },
-                asSubscriber(event -> {
-                    switch (event.value()) {
-                        case Happened happened -> {
-                            SessionEvent said = happened.event();
-                            boolean itsEnd = said.turnId().filter(turnId::equals).isPresent() && said.endsTurn();
-                            if (itsEnd ? over.compareAndSet(false, true) : !over.get()) {
-                                listener.onEvent(said);
-                            }
-                        }
-                        // The end of a turn that ended long ago is no longer on the channel.
-                        case CaughtUp caughtUp -> turn.get().filter(now -> now.status().isFinal()).ifPresent(now -> {
-                            if (over.compareAndSet(false, true)) {
-                                listener.onEvent(endOf(now));
-                            }
-                        });
-                    }
-                }))::close;
-        channel.publish(new CaughtUp(self));
-        return following;
     }
 
     /**

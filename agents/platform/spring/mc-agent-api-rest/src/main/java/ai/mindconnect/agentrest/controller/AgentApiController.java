@@ -331,7 +331,9 @@ public class AgentApiController {
     @Operation(tags = "Sessions", summary = "Send a chat message (SSE stream)",
             description = "Submits the message (plain-text body) and streams the turn as "
                     + "Server-Sent Events: token deltas, tool calls, task updates, then a final "
-                    + "Done frame. The stream closes when the turn completes or fails.")
+                    + "Done frame. The stream closes when the turn completes or fails, or with an "
+                    + "incomplete frame when it waits for an approval: answer with "
+                    + "POST …/approvals/{callId}/continue to stream the turn on.")
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streaming(@PathVariable String sessionId, @RequestBody String message,
                                 @CurrentUser UserId caller) {
@@ -395,12 +397,12 @@ public class AgentApiController {
 
     /**
      * Starts the turn and streams it as Server-Sent Events until it ends. A turn
-     * that waits at the approval gate announces it with an {@code incomplete}
-     * frame; the stream stays open and carries the turn on once somebody answers.
+     * that waits at the approval gate ends the stream with an {@code incomplete}
+     * frame; whoever answers streams it on with a call of its own.
      */
     private SseEmitter streamTurn(SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> parts) {
         SseEmitter emitter = new SseEmitter(120_000L);
-        frameStream.stream(sessionId, () -> Optional.of(sessionTurns.submit(sessionId, parts)), false,
+        frameStream.stream(sessionId, () -> Optional.of(sessionTurns.submit(sessionId, parts)),
                 sinkTo(emitter, sessionId));
         return emitter;
     }
@@ -628,9 +630,9 @@ public class AgentApiController {
 
     @Operation(tags = "Sessions", summary = "Answer an approval request",
             description = "Deny, allow once, or allow the tool for the rest of the session "
-                    + "(scope=once|session). The callId is the whole identity. No new stream: "
-                    + "the turn never ended — it is suspended on the parked tool task and "
-                    + "continues on its original stream the moment the decision arrives. "
+                    + "(scope=once|session). The callId is the whole identity. No stream: the "
+                    + "turn goes on the moment the decision arrives, seen on the session's event "
+                    + "stream; POST …/approvals/{callId}/continue answers and streams it on. "
                     + "204 when it was delivered, 404 for a stale card whose task is gone.")
     @PostMapping("/sessions/{sessionId}/approvals/{callId}")
     public ResponseEntity<Void> answerApproval(@PathVariable String sessionId,
@@ -661,7 +663,7 @@ public class AgentApiController {
         SessionId id = owned(sessionId, caller);
         SseEmitter emitter = new SseEmitter(120_000L);
         boolean continued = frameStream.stream(id, () -> sessionTurns.answerApproval(id,
-                callId, approved, "session".equalsIgnoreCase(scope)), true, sinkTo(emitter, id));
+                callId, approved, "session".equalsIgnoreCase(scope)), sinkTo(emitter, id));
         log.info("POST /api/sessions/{}/approvals/{}/continue approved={} scope={} → continued={}",
                 sessionId, callId, approved, scope, continued);
         return continued ? ResponseEntity.ok(emitter) : ResponseEntity.notFound().build();
