@@ -4,13 +4,13 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.schema.TypeSchema;
 
 /**
  * One parameter of a tool method: the argument it is in a call — its name, its schema, whether it is
@@ -48,11 +48,12 @@ final class MethodParameter {
         Type type = parameter.getParameterizedType();
         boolean optional = parameter.getType() == Optional.class;
         if (optional) type = typeArgument(type, method, name);
-        Schema schema = schemaOf(type, method, name);
+        TypeSchema<Object> argument = argumentType(type, method, name);
+        Schema schema = argument.schema();
         String description = annotation == null ? ""
                 : descriptionOf(annotation.value(), annotation.description(), where(method) + ", parameter " + name);
         if (!description.isEmpty()) schema.description(description);
-        Function<Object, Object> convert = conversionOf(type);
+        Function<Object, Object> convert = argument::valueOf;
         Function<Object, Object> conversion = optional
                 ? value -> Optional.ofNullable(value == null ? null : convert.apply(value))
                 : convert;
@@ -82,38 +83,24 @@ final class MethodParameter {
         return isArgument() ? conversion.apply(call.arguments().get(name)) : call;
     }
 
-    private static Schema schemaOf(Type type, Method method, String name) {
-        if (type instanceof ParameterizedType generic && generic.getRawType() == List.class) {
-            return Schema.array(schemaOf(typeArgument(type, method, name), method, name));
-        }
-        if (type == String.class) return Schema.string();
-        if (type == int.class || type == Integer.class || type == long.class || type == Long.class) return Schema.integer();
-        if (type == double.class || type == Double.class) return Schema.number();
-        if (type == boolean.class || type == Boolean.class) return Schema.bool();
-        if (type instanceof Class<?> enumType && enumType.isEnum()) {
-            return Schema.enumOf(Arrays.stream(enumType.getEnumConstants()).map(each -> ((Enum<?>) each).name())
-                    .toArray(String[]::new));
+    /**
+     * What the argument is read as: a scalar, an enum or a list of those. A {@link TypeSchema} also reads records,
+     * which a tool argument does not take.
+     */
+    private static TypeSchema<Object> argumentType(Type type, Method method, String name) {
+        try {
+            TypeSchema<Object> argument = TypeSchema.of(type);
+            Schema element = argument.schema().getType() == Schema.Type.ARRAY ? argument.schema().getItems()
+                    : argument.schema();
+            if (element != null && element.getType() != Schema.Type.OBJECT) {
+                return argument;
+            }
+        } catch (IllegalArgumentException notDescribed) {
+            // the message below says what a tool argument takes, which is less than a schema describes
         }
         throw new IllegalArgumentException(where(method) + ": parameter " + name + " is of type "
                 + type.getTypeName() + ", which a tool argument cannot be; it takes String, int, long, double, "
                 + "boolean, an enum, a List of those, or an Optional of any of them");
-    }
-
-    private static Function<Object, Object> conversionOf(Type type) {
-        if (type instanceof ParameterizedType generic && generic.getRawType() == List.class) {
-            Function<Object, Object> element = conversionOf(generic.getActualTypeArguments()[0]);
-            return value -> ((List<?>) value).stream().map(element).toList();
-        }
-        if (type == int.class || type == Integer.class) return value -> Math.toIntExact(((Number) value).longValue());
-        if (type == long.class || type == Long.class) return value -> ((Number) value).longValue();
-        if (type == double.class || type == Double.class) return value -> ((Number) value).doubleValue();
-        if (type instanceof Class<?> enumType && enumType.isEnum()) return value -> enumConstant(enumType, value);
-        return value -> value;
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Object enumConstant(Class<?> enumType, Object value) {
-        return Enum.valueOf((Class<? extends Enum>) enumType, String.valueOf(value));
     }
 
     private static Type typeArgument(Type type, Method method, String name) {
