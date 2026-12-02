@@ -18,6 +18,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
@@ -52,6 +53,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.contribute(PluginTool.class, PluginTool.offered(ProjectWorkflowFiles.TOOL));
         registry.contribute(SessionToolResolver.class, (agent, session) -> new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinitions() {
@@ -63,6 +65,8 @@ public final class ProjectWorkflowPlugin implements Plugin {
                 return ProjectWorkflowFiles.TOOL.equals(name) ? tool(registry, agent, session) : Optional.empty();
             }
         }, FIRST);
+        // At the default order, as the other plugins that add a tool of their own: the agent's bindings
+        // then shape it, and the permission filter rules on it.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             if (tools.stream().anyMatch(tool -> ProjectWorkflowFiles.TOOL.equals(tool.name()))) {
                 return tools;
@@ -74,7 +78,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             offered.add(workflows.get().definition());
             return offered;
-        }, FIRST);
+        });
     }
 
     /** The project's {@code run_workflow} for this agent; empty where the project keeps no workflow. */

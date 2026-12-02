@@ -67,7 +67,8 @@ class ProjectWorkflowPluginTest {
                 .registry(pluginRegistry)
                 .modelGateway(model)
                 // Running a workflow asks first, as every tool that changes things; the tests allow it.
-                .permissionRule(PermissionRule.allow(ProjectWorkflowFiles.TOOL), PermissionRule.ask("ticket_open"))
+                .permissionRule(PermissionRule.allow(ProjectWorkflowFiles.TOOL), PermissionRule.allow("workflows"),
+                        PermissionRule.ask("ticket_open"))
                 .plugin(new Plugin() {
                     @Override
                     public String name() {
@@ -111,7 +112,11 @@ class ProjectWorkflowPluginTest {
 
     /** What run_workflow answered, as the model read it in the request after its call. */
     private String runWorkflow(AgentDefinition agent, String workflow) {
-        model.callTool(ProjectWorkflowFiles.TOOL, Map.of("workflow", workflow, "input", Map.of()));
+        return runWorkflowAs(ProjectWorkflowFiles.TOOL, agent, workflow);
+    }
+
+    private String runWorkflowAs(String toolName, AgentDefinition agent, String workflow) {
+        model.callTool(toolName, Map.of("workflow", workflow, "input", Map.of()));
         model.answer("Done.");
         Session session = runtime.sessionService().open(SessionSpec.of(agent).inDirectory(project));
         runtime.ask(session.id(), "Run " + workflow + ".");
@@ -138,6 +143,20 @@ class ProjectWorkflowPluginTest {
         ToolDefinition offered = model.requests().get(0).tools().stream()
                 .filter(tool -> tool.name().equals(ProjectWorkflowFiles.TOOL)).findFirst().orElseThrow();
         assertThat(offered.description()).contains("- greet: Greets someone Input: who (string, required).");
+    }
+
+    @Test
+    void an_alias_of_run_workflow_replaces_its_name_and_a_call_under_it_runs_the_projects_workflow() throws IOException {
+        workflow("greet", """
+                steps:
+                  - set: {greeting: "Hello there"}
+                result: greeting
+                """);
+        AgentDefinition aliasing = lead().withToolBindings(ToolBinding.of("lookup"),
+                ToolBinding.of("workflows").forTool(ProjectWorkflowFiles.TOOL).withDescription("Runs a playbook."));
+
+        assertThat(runWorkflowAs("workflows", aliasing, "greet")).contains("Hello there");
+        assertThat(model.requests().get(0).toolNames()).contains("workflows").doesNotContain(ProjectWorkflowFiles.TOOL);
     }
 
     @Test
