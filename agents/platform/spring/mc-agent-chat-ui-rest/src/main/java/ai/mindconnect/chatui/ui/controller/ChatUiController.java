@@ -296,8 +296,9 @@ public class ChatUiController {
         }
         var saved = sessionManagement.find(sessionId).orElseThrow();
         String userId = userId(user);
-        return ResponseEntity.ok(
-                shell(saved, chats(userId)));
+        var page = shell(saved, chats(userId));
+        ai.mindconnect.chatui.ui.component.OwnSettingsNotice.of(session.agent(), saved.agent()).ifPresent(page::toast);
+        return ResponseEntity.ok(page);
     }
 
     private ManagedAgent effective(ManagedSession chat) {
@@ -895,7 +896,7 @@ public class ChatUiController {
         var chosen = selection(effective);
         apply(chosen, tool, state);
         var saved = replaceTools(sessionOpt.get(), chosen, null);
-        return ResponseEntity.ok(afterToolChange(saved,
+        return ResponseEntity.ok(afterToolChange(sessionOpt.get(), saved,
                 ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.BODY_ID,
                 toolsPicker(saved)));
     }
@@ -914,7 +915,7 @@ public class ChatUiController {
         offeredToolsByGroup().getOrDefault(group, java.util.Set.of())
                 .forEach(tool -> apply(chosen, tool, state));
         var saved = replaceTools(sessionOpt.get(), chosen, null);
-        return ResponseEntity.ok(afterToolChange(saved,
+        return ResponseEntity.ok(afterToolChange(sessionOpt.get(), saved,
                 ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.BODY_ID,
                 toolsPicker(saved)));
     }
@@ -960,7 +961,7 @@ public class ChatUiController {
             subAgents.removeIf(agent::equalsIgnoreCase);
         }
         var saved = replaceTools(sessionOpt.get(), selection(effective), List.copyOf(subAgents));
-        return ResponseEntity.ok(afterToolChange(saved,
+        return ResponseEntity.ok(afterToolChange(sessionOpt.get(), saved,
                 ai.mindconnect.chatui.ui.component.ChatSubAgentsComponent.BODY_ID,
                 subAgentsPicker(saved)));
     }
@@ -1073,11 +1074,13 @@ public class ChatUiController {
     }
 
     /** The composer is redrawn too: its "+" carries the tool count. */
-    private UiPatch afterToolChange(ManagedSession saved, String bodyId,
+    private UiPatch afterToolChange(ManagedSession before, ManagedSession saved, String bodyId,
                                     ai.mindconnect.ui.model.UiNode body) {
-        return UiPatch.of()
+        var patch = UiPatch.of()
                 .patch(UiPatch.Operation.replace(bodyId, body))
                 .patch(composerRefresh(saved));
+        ai.mindconnect.chatui.ui.component.OwnSettingsNotice.of(before.agent(), saved.agent()).ifPresent(patch::toast);
+        return patch;
     }
 
     /**
