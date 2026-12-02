@@ -14,7 +14,7 @@ import ai.mindconnect.agent.session.domain.Session;
  *
  * <pre>
  * memory:
- *   strategy: compact              # none | full | window | compact
+ *   strategy: compact              # none | full | window | compact (the default)
  *   maxConversationRatio: 0.8      # share of the context window the history may take
  *   maxMessages: 20                # window only: at most so many messages, counted in whole turns
  *   toolResultPruning: when_full   # when_full | after_turn | off
@@ -33,8 +33,11 @@ record MemoryConfig(Strategy strategy, double maxConversationRatio, int maxMessa
     /** {@link #maxMessages} of an agent that sets none: the context window alone bounds the history. */
     static final int NO_LIMIT = Integer.MAX_VALUE;
 
-    /** What an agent that says nothing gets: bounded, and without a model call of its own. */
-    static final MemoryConfig DEFAULT = new MemoryConfig(Strategy.WINDOW, 0.8, NO_LIMIT,
+    /**
+     * What an agent that says nothing gets: the session is its memory, and what no longer fits is
+     * summarised, so a summary costs a model call only once the history outgrows its share.
+     */
+    static final MemoryConfig DEFAULT = new MemoryConfig(Strategy.COMPACT, 0.8, NO_LIMIT,
             ToolResultPruning.WHEN_FULL, 3, 40_000, SummaryPlacement.SYSTEM_PROMPT);
 
     /** The settings there are; a setting with another key is one nothing reads. */
@@ -42,13 +45,16 @@ record MemoryConfig(Strategy strategy, double maxConversationRatio, int maxMessa
             "toolResultPruning", "keepRecentToolResults", "keepRecentToolTokens", "summaryPlacement");
 
     enum Strategy {
-        /** Only the turn underway: an agent that answers each question on its own; in a sub-agent's session, the session. */
+        /**
+         * Only the turn underway: for an agent that answers each request on its own, as a title
+         * generator does; in a sub-agent's session, see {@link #in(Session)}.
+         */
         NONE,
         /** Everything, as it was said. */
         FULL,
         /** The newest turns that fit; what is older is not sent. */
         WINDOW,
-        /** As {@link #WINDOW}, but what is no longer sent is summarised first. */
+        /** As {@link #WINDOW}, but what is no longer sent is summarised first; the default. */
         COMPACT
     }
 
@@ -74,9 +80,10 @@ record MemoryConfig(Strategy strategy, double maxConversationRatio, int maxMessa
     }
 
     /**
-     * As the agent's setting holds in {@code session}. A sub-agent's session is its task: what it
-     * did there is the turn it is continued, steered or followed up in, so {@link Strategy#NONE}
-     * keeps it, bounded by the context window as {@link Strategy#WINDOW} is.
+     * As the agent's setting holds in {@code session}: in a sub-agent's session {@link Strategy#NONE}
+     * acts as {@link Strategy#WINDOW}. A sub-agent session that is continued, steered or followed up
+     * is by definition not stateless — what the sub-agent did there is its task — and stored agents
+     * may still carry {@code none} from when sub-agents were given it.
      */
     MemoryConfig in(Session session) {
         return strategy == Strategy.NONE && session.subAgentSessionName().isPresent()

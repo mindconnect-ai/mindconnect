@@ -154,7 +154,7 @@ public final class AgentDetailComponent implements UiComponent {
     /** The strategy the agent names, or the one an agent that names none gets. */
     private String memorySummary() {
         return definition.metadata().get(MemoryPlugin.MEMORY) instanceof java.util.Map<?, ?> memory
-                && memory.get("strategy") != null ? String.valueOf(memory.get("strategy")) : "window (default)";
+                && memory.get("strategy") != null ? String.valueOf(memory.get("strategy")) : "compact (default)";
     }
 
     /** Whether a deep-linked row is a well-formed id value; anything else selects nothing. */

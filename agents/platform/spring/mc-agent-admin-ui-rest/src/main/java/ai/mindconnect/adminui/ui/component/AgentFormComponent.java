@@ -131,9 +131,10 @@ public final class AgentFormComponent implements UiComponent {
                 .field(UiField.textarea("memoryConfig", "Memory (JSON)",
                         isNew ? null : memoryJson())
                         .asEditable()
-                        .hint("How the history is fitted into the model's context. \"strategy\": window "
-                                + "(default — the newest turns that fit), compact (as window, what is left "
-                                + "out is summarised first), full, none. Also \"maxConversationRatio\" "
+                        .hint("How the history is fitted into the model's context. \"strategy\": compact "
+                                + "(default — the newest turns that fit, what is left out is summarised first), "
+                                + "window (as compact, without the summary), full, none (only the turn "
+                                + "underway: for a stateless helper). Also \"maxConversationRatio\" "
                                 + "(share of the context window, 0.8), \"maxMessages\" (window only), "
                                 + "\"summaryPlacement\": system_prompt or user_message. "
                                 + "Leave blank to keep the current setting"))
@@ -250,7 +251,7 @@ public final class AgentFormComponent implements UiComponent {
         try {
             return objectMapper.writerWithDefaultPrettyPrinter()
                     .writeValueAsString(memory instanceof java.util.Map<?, ?> ? memory
-                            : java.util.Map.of("strategy", "window"));
+                            : java.util.Map.of("strategy", "compact"));
         } catch (Exception e) {
             return "";
         }
