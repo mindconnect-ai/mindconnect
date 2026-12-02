@@ -118,7 +118,7 @@ class TurnOnFilesAfterRestartTest {
                     assertThat(turn.id()).isEqualTo(running));
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");
             model.answer(TurnMessage.assistant("Deployed."));
-            Turn ended = after.attach(after.turnService().find(running).orElseThrow().id(), event -> { });
+            Turn ended = after.follow(after.turnService().find(running).orElseThrow().id(), event -> { }).join();
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(after.unfinishedTurn(resumed.id())).isEmpty();
@@ -159,10 +159,10 @@ class TurnOnFilesAfterRestartTest {
                     assertThat(turn.id()).isEqualTo(handedBack));
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");
             model.answer(TurnMessage.assistant("Deployed."));
-            assertThat(after.attach(after.turnService().find(handedBack).orElseThrow().id(), event -> { }).status())
+            assertThat(after.follow(after.turnService().find(handedBack).orElseThrow().id(), event -> { }).join().status())
                     .isEqualTo(TurnStatus.COMPLETED);
             model.answer(TurnMessage.assistant("Tested."));
-            assertThat(after.attach(after.turnService().find(queued).orElseThrow().id(), event -> { }).status())
+            assertThat(after.follow(after.turnService().find(queued).orElseThrow().id(), event -> { }).join().status())
                     .isEqualTo(TurnStatus.COMPLETED);
             assertThat(after.unfinishedTurn(resumed.id())).isEmpty();
         }

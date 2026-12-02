@@ -199,18 +199,6 @@ public interface TurnService {
     TurnFollow follow(TurnId turnId, SessionEventListener listener);
 
     /**
-     * Completes once the turn stands still: it has ended, or it stops to ask and waits for an
-     * answer ({@link Turn#waitsForAnswer()}) — at once for a turn that already stands so. A turn
-     * that is answered and goes on is waited for anew with another call. The future is the
-     * caller's to drop: cancelling it lets go of the wait.
-     *
-     * @return the turn as it stood then
-     * @throws IllegalArgumentException if there is no such turn, also one that stood still and was
-     *         forgotten under the queue's retention before this call
-     */
-    CompletableFuture<Turn> whenStopped(TurnId turnId);
-
-    /**
      * Where the session and every session beneath it stand right now: {@link SessionStatus#BUSY}
      * while anything in the tree works — a turn that runs or stands in line, a message waiting to be
      * taken up, a sub-agent's turn in the background or its answer on its way to the session —

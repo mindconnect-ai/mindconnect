@@ -1,8 +1,8 @@
 package ai.mindconnect.demo.session;
 
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import java.util.concurrent.CompletableFuture;
+
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
@@ -12,11 +12,11 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
- * Queuing the next question while a turn runs: {@code followUp} returns at once, and the second
- * {@code followUp} waits in line as a turn of its own until the first is over; {@code attach} follows
- * each turn to its end.
+ * Queuing the next question while a turn runs: {@code submit} returns at once, and the second
+ * {@code submit} waits in line as a turn of its own until the first is over; each one's listener
+ * hears it and its future completes at its end.
  *
- * <p>{@code followUp} is a new turn after the running one: that turn never reads the message, and the
+ * <p>{@code submit} is a new turn after the running one: that turn never reads the message, and the
  * answer to it comes on its own. {@code steer} is a message into the running turn: the turn reads it
  * before its next model call and its one answer takes it into account ({@code SteeringDemo}).
  *
@@ -43,21 +43,16 @@ public final class FollowUpDemo {
             String compare = "Compare the three vendors by price, one line each.";
             String cheapest = "Which of them is the cheapest? One sentence.";
 
-            Turn comparison = runtime.followUp(session.id(), compare);
-            Turn answer = runtime.followUp(session.id(), cheapest);
+            // Each answer printed whole once its turn is over: the two turns' tokens would interleave.
+            CompletableFuture<Turn> comparison = runtime.submit(session.id(), compare);
+            CompletableFuture<Turn> answer = runtime.submit(session.id(), cheapest);
             System.out.println("queued while the first turn runs: " + runtime.turnService().waitingMessages(session.id())
                     .stream().map(WaitingMessage::text).toList());
 
-            SessionEventListener printed = event -> {
-                if (event.event() instanceof TurnStreamEvent.TextDelta delta) {
-                    System.out.print(delta.text());
-                }
-            };
             System.out.println("> " + compare);
-            runtime.attach(comparison.id(), printed);
-            System.out.println("\n> " + cheapest);
-            runtime.attach(answer.id(), printed);
-            System.out.println();
+            System.out.println(comparison.join().text());
+            System.out.println("> " + cheapest);
+            System.out.println(answer.join().text());
         }
     }
 }

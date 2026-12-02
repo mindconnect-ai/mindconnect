@@ -128,8 +128,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Turn attach(TurnId turnId, SessionEventListener listener) {
-        return stoodStill(followed(turnId, listener));
+    public CompletableFuture<Turn> follow(TurnId turnId, SessionEventListener listener) {
+        return followed(turnId, listener).standstill();
     }
 
     /** Follows the turn to its standstill, where the listener is let go; closing the runtime fails the wait. */

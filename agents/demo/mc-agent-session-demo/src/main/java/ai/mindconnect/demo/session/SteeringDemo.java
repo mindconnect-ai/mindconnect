@@ -20,7 +20,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * lookup starts the listener says "leave vendor C out" into the turn with {@code steer}. The message
  * becomes part of the running turn — taken up once the lookup underway is done, before the model is
  * asked again; the listener hears the moment — and the answer leaves C out. A message that should wait
- * for its own turn is a {@code followUp} ({@code FollowUpDemo}).
+ * for its own turn is a {@code submit} ({@code FollowUpDemo}).
  *
  * <p>The listener hears events on a thread of its own, so what it steers lands at the next moment the
  * turn looks: here the lookup takes a second, as a remote price list would, and the message is in

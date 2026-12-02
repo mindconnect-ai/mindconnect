@@ -28,9 +28,7 @@ import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
-import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 
 /** A turn that ends in another process tells no stop here; the follow finds the end by looking. */
@@ -64,9 +62,7 @@ class FollowedTurnTest {
 
     @Test
     void a_turn_that_ends_where_no_stop_is_told_here_is_found_ended_by_looking() throws Exception {
-        TurnTaskMapper mapper = new TurnTaskMapper(queue, SCOPE,
-                new SessionTurnOrder(new InMemorySharedStateStore(), SCOPE), new JsonMapperFactory(List.of()).create());
-        StopWaiters stopWaiters = new StopWaiters(turnService, mapper, queue, session -> Optional.empty(),
+        StopWaiters stopWaiters = new StopWaiters(turnService, queue, session -> Optional.empty(),
                 session -> List.of(), SCOPE);
         SessionEventHub hub = new SessionEventHub(sessionStore, SCOPE, List::of);
 

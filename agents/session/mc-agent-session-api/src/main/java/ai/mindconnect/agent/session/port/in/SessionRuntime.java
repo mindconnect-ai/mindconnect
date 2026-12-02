@@ -3,7 +3,6 @@ package ai.mindconnect.agent.session.port.in;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -13,12 +12,14 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.domain.SessionEvent;
@@ -27,16 +28,15 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
-import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.common.Facade;
 
 /**
  * Sessions and their turns as one piece a program holds: open a session, say something in it
  * and wait for the answer, and close what runs the turns when done.
  *
- * <p>{@link #start}, {@link #ask}, {@link #resume} and {@link #attach} block until the turn stands
- * still; {@link #followUp} and {@link TurnService#submit} return at once, and so does
- * {@link #submit(SessionId, List, SessionEventListener)}, which hands back a future. A listener
+ * <p>{@link #start}, {@link #ask} and {@link #resume} block until the turn stands still;
+ * {@link #submit(SessionId, List, SessionEventListener)} and {@link #follow} return at once with a
+ * future, and {@link #answer} returns at once. A listener
  * hears the turn's session and every session beneath it, as {@link TurnFollow} says, and is let go
  * at the turn's standstill. The parameters stand in one order: the target — session or turn — then
  * the input, then the listener. Reading what a session
@@ -156,13 +156,15 @@ public interface SessionRuntime extends AutoCloseable {
     }
 
     /**
-     * Follows a turn that is already under way, as {@link #start} does a new one: its further
-     * events go to {@code listener}, and it returns when the turn has ended or waits for an
-     * answer — at once for a turn that already stands still.
+     * Follows a turn — one that runs, waits in line or stands still — as {@link #start} does a new
+     * one: {@code listener} hears its session tree from where the turn last stood still, or from its
+     * beginning, as {@link TurnService#follow} says, and is let go at its standstill.
      *
+     * @return completes at the turn's standstill — at once for a turn that stands still already;
+     *         dropping it lets go of the listener
      * @throws IllegalArgumentException if there is no such turn
      */
-    Turn attach(TurnId turnId, SessionEventListener listener);
+    CompletableFuture<Turn> follow(TurnId turnId, SessionEventListener listener);
 
     /**
      * Says {@code content} into the turn that runs in the session now — text, and images or
@@ -172,7 +174,7 @@ public interface SessionRuntime extends AutoCloseable {
      * once resumed.
      *
      * @return {@code false} when no turn runs in the session, or it ended meanwhile; then
-     *         {@link #followUp} is the way
+     *         {@link #submit(SessionId, String)} is the way
      */
     default boolean steer(SessionId sessionId, List<ContentPart> content) {
         return unfinishedTurn(sessionId).map(turn -> turnService().steer(turn.id(), content)).orElse(false);
@@ -181,23 +183,6 @@ public interface SessionRuntime extends AutoCloseable {
     /** As {@link #steer(SessionId, List)}, for a message that is text only. */
     default boolean steer(SessionId sessionId, String message) {
         return steer(sessionId, List.of(new ContentPart.Text(message)));
-    }
-
-    /**
-     * Queues {@code content} as a turn of its own, the session's next: it starts once the turn
-     * underway has ended — at once when none is; unlike a {@linkplain #steer steered} message, the
-     * turn underway never reads it. Returns without waiting; {@link #attach} follows it.
-     *
-     * @throws TurnRefusedException if a guard refuses the message
-     */
-    default Turn followUp(SessionId sessionId, List<ContentPart> content) {
-        TurnId turnId = turnService().submit(new TurnRequest(sessionId, content, Map.of()));
-        return turnService().find(turnId).orElseThrow();
-    }
-
-    /** As {@link #followUp(SessionId, List)}, for a message that is text only. */
-    default Turn followUp(SessionId sessionId, String message) {
-        return followUp(sessionId, List.of(new ContentPart.Text(message)));
     }
 
     /**
@@ -240,6 +225,15 @@ public interface SessionRuntime extends AutoCloseable {
     }
 
     /**
+     * As {@link #submit(SessionId, String, SessionEventListener)}, nobody listening: queues the message
+     * as a turn of its own, the session's next, which starts once the turn underway has ended — at
+     * once when none is; unlike a {@linkplain #steer steered} message, the turn underway never reads it.
+     */
+    default CompletableFuture<Turn> submit(SessionId sessionId, String message) {
+        return submit(sessionId, message, event -> { });
+    }
+
+    /**
      * Answers what the turn asked and waits again until it has ended or stops to ask once more;
      * {@code listener} hears what {@link #start} would. With no answers nothing is set going, and
      * a turn that stands still already is returned at once.
@@ -247,6 +241,23 @@ public interface SessionRuntime extends AutoCloseable {
      * @throws IllegalArgumentException if there is no such turn
      */
     Turn resume(TurnId turnId, List<InterruptionAnswer> answers, SessionEventListener listener);
+
+    /**
+     * What waits for an answer in the session and every session beneath it; see
+     * {@link TurnService#openInterruptions}.
+     */
+    default List<Interruption> openInterruptions(SessionId sessionId) {
+        return turnService().openInterruptions(sessionId);
+    }
+
+    /**
+     * Answers what waits in the session tree — a sub-agent's question too, whose turn the caller
+     * does not know — and returns at once; see {@link TurnService#answer}. The turns it names are
+     * followed with {@link #follow}.
+     */
+    default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
+        return turnService().answer(sessionId, answers);
+    }
 
     /**
      * Tells the turn to stop, without waiting; it ends cancelled at the next point it can — what a
@@ -320,7 +331,7 @@ public interface SessionRuntime extends AutoCloseable {
      */
     default <T> T ask(SessionId sessionId, List<ContentPart> content, Class<T> answerType) {
         TurnId turnId = turnService().submit(AnsweredTurn.request(sessionId, content, answerType));
-        return AnsweredTurn.of(turnService(), attach(turnId, event -> { })).value(answerType);
+        return AnsweredTurn.of(turnService(), follow(turnId, event -> { }).join()).value(answerType);
     }
 
     /** As {@link #ask(SessionId, List, Class)}, for a message that is text only. */

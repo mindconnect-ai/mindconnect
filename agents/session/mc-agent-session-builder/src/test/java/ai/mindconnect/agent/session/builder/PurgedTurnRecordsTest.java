@@ -94,7 +94,7 @@ class PurgedTurnRecordsTest {
         Session session = runtime.openSession(AGENT);
         model.add(TurnMessage.assistant("Hello."));
         TurnId first = turns().submit(TurnRequest.text(session.id(), "Hi."));
-        assertThat(turns().whenStopped(first).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stopped(first).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
 
         forgotten(first);
 
@@ -110,8 +110,8 @@ class PurgedTurnRecordsTest {
         model.add(TurnMessage.assistant("Again."));
         assertThat(runtime.ask(session.id(), "Once more.")).isEqualTo("Again.");
         model.add(TurnMessage.assistant("And on."));
-        Turn followUp = runtime.followUp(session.id(), "Go on.");
-        assertThat(turns().whenStopped(followUp.id()).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        Turn followUp = queued(session.id(), "Go on.");
+        assertThat(stopped(followUp.id()).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(runtime.messages(session.id())).extracting(TurnMessage::text)
                 .containsExactly("Hi.", "Hello.", "Once more.", "Again.", "Go on.", "And on.");
@@ -123,7 +123,7 @@ class PurgedTurnRecordsTest {
         model.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
         TurnId waiting = turns().submit(TurnRequest.text(session.id(), "Run it."));
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
-        Turn withdrawn = runtime.followUp(session.id(), "And then this.");
+        Turn withdrawn = queued(session.id(), "And then this.");
         assertThat(turns().withdraw(session.id(), withdrawn.id().value())).isTrue();
 
         forgotten(withdrawn.id());
@@ -132,14 +132,14 @@ class PurgedTurnRecordsTest {
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_ANSWER);
         assertThat(turns().openInterruptions(session.id())).extracting(Interruption::id).containsExactly("c1");
         // The next turn stands behind the one that waits, not beside it.
-        Turn next = runtime.followUp(session.id(), "Now this.");
+        Turn next = queued(session.id(), "Now this.");
         assertThat(turns().waitingMessages(session.id())).extracting(message -> message.text()).containsExactly("Now this.");
         assertThat(turns().find(next.id()).orElseThrow().status()).isNotIn(TurnStatus.RUNNING, TurnStatus.COMPLETED);
 
         model.add(TurnMessage.assistant("Ran it."));
         model.add(TurnMessage.assistant("Did this."));
         // Waited for before it can end: once ended, the queue may forget it before a wait asked later finds it.
-        CompletableFuture<Turn> nextStopped = turns().whenStopped(next.id());
+        CompletableFuture<Turn> nextStopped = stopped(next.id());
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve("c1"))).contains(waiting);
 
         assertThat(nextStopped.get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
@@ -193,5 +193,16 @@ class PurgedTurnRecordsTest {
 
     private TurnService turns() {
         return runtime.turnService();
+    }
+
+    /** Queues the message as the session's next turn and returns it as it stands then. */
+    private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
+        return runtime.turnService().find(runtime.turnService().submit(
+                ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message))).orElseThrow();
+    }
+
+    /** Completes at the turn's standstill. */
+    private java.util.concurrent.CompletableFuture<Turn> stopped(ai.mindconnect.agent.session.domain.TurnId turnId) {
+        return runtime.follow(turnId, event -> { });
     }
 }
