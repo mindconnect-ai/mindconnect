@@ -13,7 +13,6 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -135,7 +134,6 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
             followed.release();
             throw e;
         }
-        turnId.ifPresent(own -> followed.seenStopping = seenStopping(own));
         followed.started.complete(turnId.orElse(null));
         if (turnId.isEmpty()) {
             followed.release();
@@ -154,16 +152,6 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
         return Optional.of(followed.stopped);
     }
 
-    /** The turn service's wait for the turn, which outlasts the queue forgetting it; failed for a turn gone already. */
-    private CompletableFuture<Turn> seenStopping(TurnId turnId) {
-        try {
-            return turnService.whenStopped(turnId);
-        } catch (IllegalArgumentException e) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "The turn " + turnId.value() + " was forgotten under the task queue's retention before it was read", e));
-        }
-    }
-
     private void refuseWhenClosed() {
         if (closed) {
             throw new IllegalStateException("The runtime is closed");
@@ -180,7 +168,7 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
         }
     }
 
-    /** One listener on one turn: hands every event on, then decides on the stream's thread whether the turn stopped. */
+    /** One listener on one turn: hands every event on, then reads from a stop event whether the turn stands still. */
     private final class Following implements SessionEventListener {
 
         private final SessionEventListener listener;
@@ -189,8 +177,6 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
         private final CompletableFuture<Turn> stopped = new CompletableFuture<>();
         private final AtomicBoolean over = new AtomicBoolean();
         private volatile Subscription subscription;
-        /** The turn service's wait for the turn: what it saw stop, where the queue forgot the turn before it was read. */
-        private volatile CompletableFuture<Turn> seenStopping;
 
         Following(SessionEventListener listener) {
             this.listener = listener;
@@ -208,28 +194,9 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
             } catch (RuntimeException e) {
                 // As for any listener: one that throws loses its event, the turn goes on.
             }
-            if (event.endsTurn() && event.turnId().filter(own::equals).isPresent()) {
-                Optional<Turn> ended = turnService.find(own);
-                if (ended.isPresent() && ended.get().status().isFinal()) {
-                    standStill(ended.get());
-                } else {
-                    // The stop heard, not a lookup now: the queue may forget the turn before one could read it.
-                    seenStopping.whenComplete((seen, failure) -> {
-                        if (failure != null) {
-                            stopped.completeExceptionally(failure);
-                        } else if (seen.standsStill()) {
-                            standStill(seen);
-                        } else {
-                            stopped.completeExceptionally(new IllegalStateException("The turn " + own.value()
-                                    + " was forgotten under the task queue's retention before its end was read"));
-                        }
-                    });
-                }
-                release();
-            } else if (event.is(EventType.WAITING) && !stopped.isDone()) {
-                // Something in the tree asks: a standstill only where this turn waits for the answer too.
-                turnService.find(own).filter(Turn::waitsForAnswer).ifPresent(this::standStill);
-            }
+            // The stop says how the turn stood then — its own, or a sub-agent's it waits for as the turn
+            // above it; a sub-agent in the background that asks carries no standstill of this turn.
+            event.stopOf(own).filter(Turn::standsStill).ifPresent(this::standStill);
         }
 
         /** The follow is over at the first standstill: a turn nobody answers keeps no subscription open. */
@@ -241,10 +208,6 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
 
         void release() {
             over.set(true);
-            CompletableFuture<Turn> wait = seenStopping;
-            if (wait != null && stopped.isDone()) {
-                wait.cancel(false);
-            }
             following.remove(this);
             Subscription subscribed = subscription;
             if (subscribed != null) {

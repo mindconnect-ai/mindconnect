@@ -294,7 +294,10 @@ class TurnWatchTest {
                 Optional.empty());
     }
 
-    private static SessionEvent event(SessionId session, TurnId turn, StreamEvent event) {
-        return SessionEvent.of(session, Optional.of(turn), Optional.empty(), event);
+    /** A stop carries the turn as it stands then, as the runtime's stops do. */
+    private SessionEvent event(SessionId session, TurnId turn, StreamEvent event) {
+        SessionEvent told = SessionEvent.of(session, Optional.of(turn), Optional.empty(), event);
+        return event instanceof SessionStreamEvent && turns.containsKey(turn)
+                ? told.withStoppedTurns(List.of(turns.get(turn))) : told;
     }
 }

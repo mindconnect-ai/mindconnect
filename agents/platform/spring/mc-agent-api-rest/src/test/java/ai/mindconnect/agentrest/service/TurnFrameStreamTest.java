@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
@@ -71,22 +70,19 @@ class TurnFrameStreamTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionService.class, () -> sessions);
         registry.provide(TurnService.class, () -> turns);
-        when(turns.whenStopped(TURN)).thenReturn(new CompletableFuture<>());
         return new TurnFrameStream(registry).stream(SESSION, () -> Optional.of(TURN), sink);
     }
 
-    private void turnStands(TurnStatus status, Optional<TurnFailure> failure) {
-        when(turns.find(TURN)).thenReturn(Optional.of(new Turn(TURN, Optional.empty(), SESSION, null, status,
-                List.of(), Optional.empty(), failure)));
+    /** The turn as its stop event carries it. */
+    private static List<Turn> stopped(TurnStatus status, Optional<TurnFailure> failure) {
+        return List.of(new Turn(TURN, Optional.empty(), SESSION, null, status, List.of(), Optional.empty(), failure));
     }
 
     @Test
     void a_turn_that_waits_for_an_answer_ends_the_stream_as_asked() {
         streamFollowingTheTurn();
-        turnStands(TurnStatus.INTERRUPTED, Optional.empty());
-
         listener.get().onEvent(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
-                new SessionStreamEvent.Waiting()));
+                new SessionStreamEvent.Waiting()).withStoppedTurns(stopped(TurnStatus.INTERRUPTED, Optional.empty())));
 
         assertThat(asked).containsExactly(TURN);
         assertThat(ends).containsExactly("ended");
@@ -95,10 +91,9 @@ class TurnFrameStreamTest {
     @Test
     void a_cancelled_turn_closes_the_stream_with_one_done_frame_whose_reason_is_cancelled() {
         streamFollowingTheTurn();
-        turnStands(TurnStatus.CANCELLED, Optional.empty());
-
         listener.get().onEvent(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
-                new SessionStreamEvent.Cancelled("The turn was cancelled")));
+                new SessionStreamEvent.Cancelled("The turn was cancelled"))
+                .withStoppedTurns(stopped(TurnStatus.CANCELLED, Optional.empty())));
 
         assertThat(frames).extracting(TurnFrame::type, TurnFrame::reason).containsExactly(
                 org.assertj.core.groups.Tuple.tuple("done", "CANCELLED"));
@@ -108,10 +103,9 @@ class TurnFrameStreamTest {
     @Test
     void a_failed_turn_closes_the_stream_with_its_error_alone() {
         streamFollowingTheTurn();
-        turnStands(TurnStatus.FAILED, Optional.of(new TurnFailure(TurnFailure.Kind.OTHER, "The model broke off")));
-
+        TurnFailure failure = new TurnFailure(TurnFailure.Kind.OTHER, "The model broke off");
         listener.get().onEvent(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
-                new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "The model broke off"))));
+                new SessionStreamEvent.Failed(failure)).withStoppedTurns(stopped(TurnStatus.FAILED, Optional.of(failure))));
 
         assertThat(frames).isEmpty();
         assertThat(ends).containsExactly("error: The model broke off");

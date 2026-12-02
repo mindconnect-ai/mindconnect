@@ -182,6 +182,30 @@ class SubscribedStartTest {
     }
 
     @Test
+    void a_wait_answered_before_the_listener_heard_it_completes_the_future_as_the_turn_stood_at_the_wait()
+            throws Exception {
+        Session session = open();
+        say(LEADS, call("c1", "bash", Map.of()));
+        say(LEADS, TurnMessage.assistant("Ran it."));
+        List<String> heard = new CopyOnWriteArrayList<>();
+
+        CompletableFuture<Turn> stopped = runtime.submit(session.id(), "Run it.", event -> {
+            heard.add(event.kind());
+            if (event.kind().equals("approval_requested")) {
+                // Someone else answers, and the turn ends, before this listener reaches the wait.
+                runtime.turnService().answer(session.id(), InterruptionAnswer.approve("c1"));
+                awaitIdle(session);
+            }
+        });
+        Turn turn = stopped.get(10, TimeUnit.SECONDS);
+
+        assertThat(runtime.turnService().find(turn.id()).orElseThrow().status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turn.waitsForAnswer()).as("the stop as it was told, not the turn as it stands now").isTrue();
+        assertThat(turn.interruptions()).extracting(asked -> asked.id()).containsExactly("c1");
+        assertThat(heard).last().isEqualTo("waiting");
+    }
+
+    @Test
     void an_answer_given_where_nobody_listens_any_more_is_followed_by_a_new_listener() throws Exception {
         Session session = open();
         say(LEADS, call("c1", "bash", Map.of()));
@@ -292,6 +316,10 @@ class SubscribedStartTest {
 
         assertThatThrownBy(() -> stopped.get(10, TimeUnit.SECONDS))
                 .isInstanceOf(ExecutionException.class).hasCauseInstanceOf(IllegalStateException.class);
+    }
+
+    private void awaitIdle(Session session) {
+        runtime.awaitIdle(session.id(), java.time.Duration.ofSeconds(10));
     }
 
     private Turn awaitUnfinished(Session session) throws InterruptedException {
