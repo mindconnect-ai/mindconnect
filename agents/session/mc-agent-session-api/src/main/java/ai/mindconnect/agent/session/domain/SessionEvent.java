@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.domain;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -24,10 +25,14 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
  * @param parentTurnId the turn that started this one; empty for a
  *                     turn that was submitted
  * @param details      what belongs to the kind, in values that survive
- *                     being sent: strings, numbers, booleans, lists and maps
+ *                     being sent: strings, numbers, booleans, lists and maps —
+ *                     but for the turns a stop event carries ({@link #stopOf})
  */
 public record SessionEvent(String kind, SessionId sessionId, Optional<TurnId> turnId, Optional<TurnId> parentTurnId,
                            Map<String, Object> details) {
+
+    /** The detail a stop event carries its turns under, see {@link #stopOf}. */
+    private static final String STOPPED_TURNS = "stoppedTurns";
 
     public SessionEvent {
         // Not Map.copyOf: a detail may be absent, and a turn's answer may be empty.
@@ -77,6 +82,30 @@ public record SessionEvent(String kind, SessionId sessionId, Optional<TurnId> tu
     /** Whether the event is the last of its turn: done, failed or cancelled. */
     public boolean endsTurn() {
         return is(EventType.DONE) || is(EventType.FAILED) || is(EventType.CANCELLED);
+    }
+
+    /**
+     * This stop event — done, error, cancelled or waiting — with the turns as they stood when it
+     * was made: the turn it names and the submitted turn that one runs under. They ride as objects,
+     * which do not survive being sent: a stop told on the wire carries none.
+     */
+    public SessionEvent withStoppedTurns(List<Turn> turns) {
+        Map<String, Object> carrying = new LinkedHashMap<>(details);
+        carrying.put(STOPPED_TURNS, List.copyOf(turns));
+        return new SessionEvent(kind, sessionId, turnId, parentTurnId, carrying);
+    }
+
+    /**
+     * The turn as it stood when this stop event was made — the turn the event names, or the
+     * submitted turn that one runs under; empty for another turn and for any other event. Whoever
+     * hears a stop reads from here how the turn stands, never from the turn service afterwards,
+     * which may have moved on or, under its retention, forgotten the turn.
+     */
+    public Optional<Turn> stopOf(TurnId turnId) {
+        return details.get(STOPPED_TURNS) instanceof List<?> turns
+                ? turns.stream().filter(Turn.class::isInstance).map(Turn.class::cast)
+                        .filter(turn -> turn.id().equals(turnId)).findFirst()
+                : Optional.empty();
     }
 
     /** Whether the event belongs to a turn another turn started — what a sub-agent does. */

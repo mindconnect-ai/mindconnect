@@ -34,7 +34,7 @@ import org.slf4j.LoggerFactory;
  * Hands the events of sessions to whoever listens, through channels: one for
  * each tree of sessions, a session with every session under it. The turn
  * workers publish here; the session service and the turn service subscribe
- * here — to a session, or to one turn of it.
+ * here — to a session, or to one turn of it from where it last stood still.
  *
  * <p>A channel numbers what it is given, keeps the newest of it and gives
  * each listener a queue and a thread of its own, so a slow listener costs
@@ -120,6 +120,33 @@ public final class SessionEventHub implements SessionEventPublisher {
                     listener.accept(new Numbered(event.seq(),
                             turns.isEmpty() ? null : turns.get(turns.size() - 1), happened.event()));
                 }))::close;
+    }
+
+    /**
+     * Hears a session and every session under it from where the turn last stood still — after its
+     * newest stop the stream still keeps — or, for a turn that has not stood still, from its first
+     * event; for a turn that has said nothing yet, from now. So a follow set up once the turn was set
+     * going, or answered, misses nothing of what it says, and tells nothing it said before its last
+     * standstill. What the stream no longer keeps is not told.
+     */
+    public Subscription follow(SessionId sessionId, TurnId turnId, SessionEventListener listener) {
+        Channel<Carried> channel = streamChannel(rootOf(sessionId));
+        // Read before what is kept: whatever is said after this number is told, kept or not.
+        long after = channel.lastSeq();
+        long firstOfTurn = -1;
+        long lastStop = -1;
+        for (Channel.Event<Carried> kept : channel.buffered()) {
+            if (kept.value() instanceof Happened happened && happened.turns().contains(turnId)) {
+                firstOfTurn = firstOfTurn < 0 ? kept.seq() : firstOfTurn;
+                if (happened.event().stopOf(turnId).filter(Turn::standsStill).isPresent()) {
+                    lastStop = kept.seq();
+                }
+            }
+        }
+        long from = lastStop >= 0 ? lastStop : firstOfTurn >= 0 ? firstOfTurn - 1 : after;
+        return channel.subscribe(from,
+                carried -> carried instanceof Happened happened && isUnder(happened, sessionId, true),
+                asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
     }
 
     /** The number of the newest event on the session's stream. */

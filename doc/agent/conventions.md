@@ -40,6 +40,10 @@ method:
 - **`@TestOnly`** (`ai.mindconnect.common.TestOnly`) marks a constructor or method in
   main code that only tests call; the build fails when main code calls one. The better
   fix is still to remove the seam and let the tests use the real constructor.
+- **`@Facade`** (`ai.mindconnect.common.Facade`) marks an entry point an SDK user holds — the
+  runtime port of a level (`AgentLoop`, `SessionRuntime`, `ManagementRuntime`) or its builder —
+  whose methods are what a user can do on that level, so the method limit does not apply to it.
+  Nothing else carries it: a service behind the facade stays small.
 
 | Good, from the code | Why it works |
 | --- | --- |
@@ -203,7 +207,7 @@ one fails the build, and the store only shrinks.
 | --- | --- |
 | D1 | no framework in an `-api` module or an engine; no `adapter` package in an `-api` module; Spring wiring only at the edge |
 | D2 | `domain` ← `port` ← `service` ← `adapter`; an adapter does not import another module's adapter; no cycles between packages; only a `pg`, `jdbc` or `pgvector` package uses JDBC |
-| D3 | a constructor takes at most 7 parameters, a record is exempt; a method takes at most 6 parameters, 5 or 6 is a warning, a demo is exempt; a class has at most 30 methods; a class depends on at most 25 other classes of the project, a demo is exempt, a class of a builder module at most 40 |
+| D3 | a constructor takes at most 7 parameters, a record is exempt; a method takes at most 6 parameters, 5 or 6 is a warning, a demo is exempt; a class has at most 30 methods, a `@Facade` is exempt and only a public `port.in` interface of an `-api` module or a public `*Builder` of a builder module may be one; a class depends on at most 25 other classes of the project, a demo is exempt, a class of a builder module at most 40 |
 | D4 | no class ending in Helper, Util(s), Support, Commons, Holder, Manager; no method starting with process, handle, do unless a supertype names it |
 | Conventions | one constructor per class; SLF4J, never `java.util.logging`; main code calls no `@TestOnly` constructor or method (not frozen; a call from another area is not seen) |
 | Dependencies | the loop knows no session or management, the session level no management; `llm/`, `conversation/`, `filestore/` and the vector store know nothing of `agents/`. Each is an ArchUnit rule and a POM check (`PomDependencyRule`, dependencies and parent), never frozen |
@@ -222,7 +226,8 @@ The size and coupling rules, and how they count:
 
 - **At most 30 methods.** Declared methods of a class, interface or enum,
   private ones included, lambdas not. A record is exempt: its accessors come
-  with its components.
+  with its components; so is a `@Facade`, the runtime port of a level or its
+  builder, and a class that implements one is held to the limit.
 - **At most 25 other classes of the project (fan-out).** Every `ai.mindconnect`
   class a class mentions in a field, signature, call or annotation. Nested
   classes count as their top-level class, the class's own nested classes not

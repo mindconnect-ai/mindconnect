@@ -69,7 +69,7 @@ public final class ParallelSessionsDemo {
                  }
              })) {
             // Queued without waiting: the three turns run side by side.
-            questions.forEach(question -> runtime.followUp(runtime.openSession(assistant).id(), question));
+            questions.forEach(question -> runtime.submit(runtime.openSession(assistant).id(), question));
             // Until the subscription has heard each turn end.
             answered.await();
         }

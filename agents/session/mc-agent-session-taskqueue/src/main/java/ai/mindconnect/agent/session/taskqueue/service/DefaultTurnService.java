@@ -18,6 +18,8 @@ import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
+import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
@@ -73,7 +75,7 @@ public final class DefaultTurnService implements TurnService {
         this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper);
         this.answerDispatcher = queueing.answerDispatcher();
         this.childSessions = childSessions;
-        this.stopWaiters = new StopWaiters(this, turnTaskMapper, queue,
+        this.stopWaiters = new StopWaiters(this, queue,
                 // A turn behind the one that began last never ran: it was withdrawn while it stood in line.
                 session -> order.lastBegun(session).or(() -> order.last(session)), childSessions, scopeSupplier);
     }
@@ -144,10 +146,8 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public List<TurnMessage> messages(TurnId turnId) {
-        return turnTaskMapper.turn(turnId)
-                .map(turn -> sessionStore.messages(turn.sessionId(), turnId))
-                .orElse(List.of());
+    public List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
+        return sessionStore.messages(sessionId, turnId);
     }
 
     @Override
@@ -168,8 +168,9 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public CompletableFuture<Turn> whenStopped(TurnId turnId) {
-        return stopWaiters.whenStopped(turnId);
+    public TurnFollow follow(TurnId turnId, SessionEventListener listener) {
+        Turn turn = find(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
+        return stopWaiters.follow(turn, listener, eventHub);
     }
 
     @Override

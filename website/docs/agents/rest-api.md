@@ -250,8 +250,9 @@ a turn was signalled, 404 when none is running. The stream then ends with one
 `done` frame whose `reason` is `CANCELLED`, once the loop reaches the next cancel
 check.
 
-The chat stream is the turn's: it ends where its turn stands still, also where
-the turn waits for an approval. What goes on after the answer is on the
+The chat stream is the turn's: it follows the turn from its beginning and ends
+where its turn stands still, also where the turn waits for an approval — how the
+turn stood is read from its stop, not looked up afterwards. What goes on after the answer is on the
 session stream, which is the session's and stays open:
 
 | stream | ends when |
@@ -351,7 +352,9 @@ Streams are told live by the server process that runs the turn. Behind a load
 balancer over several nodes, a client attached to another node hears neither
 the session's stream nor the user stream: run one node, or pin a client to
 its node. `turnId` and `turnStatus` of a session are read from the turn and
-are right on every node.
+are right on every node. A turn stream (`POST …/chat`) whose turn runs on another
+node still ends where the turn stands still — the server looks at the turn every
+two seconds — but carries none of the frames in between.
 :::
 
 ## Approvals

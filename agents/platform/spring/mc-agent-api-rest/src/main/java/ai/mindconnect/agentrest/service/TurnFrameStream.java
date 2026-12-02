@@ -1,28 +1,22 @@
 package ai.mindconnect.agentrest.service;
 
-import java.util.Optional;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import ai.mindconnect.agentrest.stream.SessionStreamFrame;
 import ai.mindconnect.agentrest.stream.StreamAttachment;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
-import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
@@ -52,30 +46,22 @@ public class TurnFrameStream {
     }
 
     /**
-     * Streams the turn that {@code start} sets going, to its first standstill: its end, or a question
-     * it waits on — once answered, the turn goes on on the session's stream.
+     * Streams the turn to its first standstill: its end, or a question it waits on — once answered,
+     * the turn goes on on the session's stream. Followed from its beginning, or from where it last
+     * stood still: what it said before that was streamed to whoever asked then.
      *
-     * @param start submits the turn and names it; empty when it set nothing going
      * @return lets go of the turn before its standstill, for a client that went away: the turn runs on,
      *         {@code sink} hears nothing more, its end included
      */
-    public Subscription stream(SessionId sessionId, Supplier<Optional<TurnId>> start, Sink sink) {
-        AtomicReference<TurnId> own = new AtomicReference<>();
-        // Followed before the turn goes on, and from now: a turn that is continued has said things
-        // before, and those were streamed to whoever asked then.
-        Optional<CompletableFuture<Turn>> stopped = new SubscribedStarter(registry.get(SessionService.class),
-                registry.get(TurnService.class)).follow(sessionId,
-                // A failed turn is told by how its stream ends (Sink.ended with the error, which writes the
-                // one error frame); a cancelled one closes with its done frame, as a turn that came to its end.
-                event -> new TurnEventViewMapper(own.get()).view(event)
-                        .filter(view -> !(view instanceof TurnEventView.Failed))
-                        .map(TurnFrame::from).ifPresent(sink::frame),
-                () -> {
-                    Optional<TurnId> started = start.get();
-                    started.ifPresent(own::set);
-                    return started;
-                });
-        stopped.ifPresent(standstill -> standstill.whenComplete((turn, failure) -> {
+    public Subscription stream(TurnId turnId, Sink sink) {
+        // A failed turn is told by how its stream ends (Sink.ended with the error, which writes the
+        // one error frame); a cancelled one closes with its done frame, as a turn that came to its end.
+        TurnFollow follow = registry.get(TurnService.class).follow(turnId, event -> new TurnEventViewMapper(turnId)
+                .view(event)
+                .filter(view -> !(view instanceof TurnEventView.Failed))
+                .map(TurnFrame::from).ifPresent(sink::frame));
+        follow.standstill().whenComplete((turn, failure) -> {
+            follow.close();
             if (failure instanceof CancellationException) {
                 return;     // let go of: nobody reads the stream any more
             }
@@ -89,8 +75,8 @@ public class TurnFrameStream {
                 sink.ended(turn.status() == TurnStatus.FAILED
                         ? turn.failure().map(TurnFailure::message).orElse("The turn failed") : null);
             }
-        }));
-        return stopped.<Subscription>map(standstill -> () -> standstill.cancel(false)).orElse(() -> { });
+        });
+        return () -> follow.standstill().cancel(false);
     }
 
     /**

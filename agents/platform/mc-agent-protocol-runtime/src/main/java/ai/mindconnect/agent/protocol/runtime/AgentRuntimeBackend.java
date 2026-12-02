@@ -14,7 +14,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -52,8 +51,7 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.SubscribedStarter;
+import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
@@ -214,36 +212,31 @@ public final class AgentRuntimeBackend {
                     conversationOf(session), request.sessionId(), agent);
             // Settled: the response has ended, or its own turn stopped to ask.
             CompletableFuture<Void> settled = new CompletableFuture<>();
-            AtomicReference<TurnId> own = new AtomicReference<>();
-            // Followed before the turn goes on, and from now: a turn that is continued has said things
+            TurnId turnId = request.input().size() == 1
+                    && request.input().get(0) instanceof ConversationItem.ApprovalResponse answer
+                    ? answered(session, answer)
+                    : submitted(session, prepareInput(request));
+            forgetEndedBefore(clock.instant().minus(KEPT_FOR));
+            responses.put(responseId, new Kept(assembler, turnId, caller.get(), clock.instant()));
+            assembler.addMetadata("mc.turnId", turnId.value());
+            // Followed from where the turn last stood still: a turn that is continued has said things
             // before, and those are in the response that was answered then.
-            CompletableFuture<Turn> stopped = new SubscribedStarter(registry.get(SessionService.class),
-                    registry.get(TurnService.class)).follow(session.id(), event -> {
-                        if (!settled.isDone()) {
-                            heard(assembler, own.get(), event);
-                        }
-                    }, () -> {
-                        TurnId turnId = request.input().size() == 1
-                                && request.input().get(0) instanceof ConversationItem.ApprovalResponse answer
-                                ? answered(session, answer)
-                                : submitted(session, prepareInput(request));
-                        own.set(turnId);
-                        forgetEndedBefore(clock.instant().minus(KEPT_FOR));
-                        responses.put(responseId, new Kept(assembler, turnId, caller.get(), clock.instant()));
-                        assembler.addMetadata("mc.turnId", turnId.value());
-                        return Optional.of(turnId);
-                    }).orElseThrow();
-            stopped.whenComplete((turn, failure) -> {
+            TurnFollow follow = registry.get(TurnService.class).follow(turnId, event -> {
+                if (!settled.isDone()) {
+                    heard(assembler, turnId, event);
+                }
+            });
+            follow.standstill().whenComplete((turn, failure) -> {
                 // The response waits for what its turn waits for — its own questions and those of the
                 // sub-agents it waits for — not for what a sub-agent in the background asked meanwhile.
                 if (turn != null && turn.waitsForAnswer()) {
-                    // Read from the turn, not from the events heard: the turn may stand still before its
-                    // own question's event has been delivered here.
+                    // Read from the turn its stop carried, not from the requests heard on the way.
                     assembler.waitingForApproval(turn.interruptions().stream()
                             .flatMap(open -> open.toolApproval().stream())
                             .map(AgentRuntimeBackend::toApprovalRequest).toList());
                 }
                 settled.complete(null);
+                follow.close();
             });
 
             if (!request.background()) {

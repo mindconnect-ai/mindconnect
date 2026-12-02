@@ -76,7 +76,7 @@ public interface SessionService {
      * Whether a turn runs in it at the moment of subscribing,
      * {@link TurnService#unfinishedTurn} says. Whoever follows one turn it
      * submits, from its first event, follows it instead
-     * ({@link SubscribedStarter#follow}).
+     * ({@link TurnService#follow}).
      */
     Subscription subscribe(SessionId sessionId, SessionEventListener listener);
 

@@ -148,11 +148,11 @@ class SessionIdleTest {
 
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Hi."));
 
-        assertThat(turns().whenStopped(turnId).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stopped(turnId).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
         // A turn that has ended already is told at once.
-        assertThat(turns().whenStopped(turnId).getNow(null)).isNotNull();
+        assertThat(stopped(turnId).getNow(null)).isNotNull();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -167,7 +167,7 @@ class SessionIdleTest {
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
 
         TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
-        Turn ended = turns().whenStopped(leadTurn).get(10, TimeUnit.SECONDS);
+        Turn ended = stopped(leadTurn).get(10, TimeUnit.SECONDS);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turns().unfinishedTurn(session.id())).isEmpty();
@@ -194,7 +194,7 @@ class SessionIdleTest {
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run it."));
 
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
-        Turn waiting = turns().whenStopped(turnId).get(10, TimeUnit.SECONDS);
+        Turn waiting = stopped(turnId).get(10, TimeUnit.SECONDS);
         assertThat(waiting.waitsForAnswer()).isTrue();
         Interruption open = turns().openInterruptions(session.id()).getFirst();
         assertThat(open.toolApproval()).hasValueSatisfying(asked -> assertThat(asked.toolName()).isEqualTo("bash"));
@@ -236,7 +236,7 @@ class SessionIdleTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("queues")
-    void the_listener_of_start_hears_the_sub_agents_its_turn_calls_and_its_end_but_not_what_they_say(
+    void the_listener_of_start_hears_the_session_tree_with_what_the_sub_agents_its_turn_calls_say(
             String queue, Function<Path, List<Plugin>> stores) {
         Session session = open(stores);
         model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
@@ -252,7 +252,8 @@ class SessionIdleTest {
         assertThat(heard).last().satisfies(done -> assertThat(done.as(EventType.DONE)).hasValueSatisfying(end ->
                 assertThat(end.text()).isEqualTo("The operator ran it.")));
         assertThat(heard).filteredOn(event -> !event.sessionId().equals(session.id()))
-                .extracting(SessionEvent::kind).containsExactly("sub_agent_started", "sub_agent_done");
+                .extracting(SessionEvent::kind).containsSubsequence("sub_agent_started", "asking_llm", "sub_agent_done");
+        assertThat(heard).filteredOn(SessionEvent::ofSubAgent).extracting(SessionEvent::kind).contains("asking_llm");
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("The operator ran it.");
     }
 
@@ -287,5 +288,10 @@ class SessionIdleTest {
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {
         return TurnMessage.toolCalls(List.of(ToolCall.of(callId, toolName, arguments)));
+    }
+
+    /** Completes at the turn's standstill. */
+    private java.util.concurrent.CompletableFuture<Turn> stopped(ai.mindconnect.agent.session.domain.TurnId turnId) {
+        return runtime.follow(turnId, event -> { });
     }
 }

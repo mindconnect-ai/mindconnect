@@ -202,7 +202,7 @@ class SessionTreeApprovalTest {
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.TIMED_OUT);
         Turn background = awaitEnd(TurnId.of(request.turnId()));
         assertThat(background.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turns.messages(background.id()))
+        assertThat(turns.messages(background.sessionId(), background.id()))
                 .filteredOn(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .singleElement().extracting(TurnMessage::text).asString()
                 .contains("Nobody answered the approval request within 300 milliseconds");
@@ -224,7 +224,7 @@ class SessionTreeApprovalTest {
         Turn ended = awaitEnd(turns.submit(TurnRequest.text(lead.id(), "Run it.")));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turns.messages(ended.id()))
+        assertThat(turns.messages(ended.sessionId(), ended.id()))
                 .filteredOn(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .singleElement().extracting(TurnMessage::text).asString()
                 .contains("did not approve", "Nobody answers approval requests here");

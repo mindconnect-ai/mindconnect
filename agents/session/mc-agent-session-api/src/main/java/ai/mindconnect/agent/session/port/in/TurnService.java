@@ -32,7 +32,7 @@ public interface TurnService {
      * Accepts the turn and returns at once with its id; the turn runs in the
      * background. Nothing else comes back: how the turn stands, as which
      * agent it runs and how it ended is asked with {@link #find}, what
-     * happens in it is followed with {@link SubscribedStarter#follow}.
+     * happens in it is followed with {@link #follow}.
      *
      * <p>The turns of a session run one after the other, in the order they
      * were submitted: a turn submitted while another runs or waits for an
@@ -112,10 +112,12 @@ public interface TurnService {
     /**
      * What the turn has written into its session so far, oldest first — the
      * user's message that opened it, its tool calls and results, its answer.
-     * A sub-agent's messages are its own turn's, in its own session, and
-     * not among these. Empty for an id no turn was accepted under.
+     * Read from the session, so a turn the queue has forgotten under its
+     * retention still has them. A sub-agent's messages are its own turn's, in
+     * its own session, and not among these. Empty for a turn that wrote
+     * nothing there.
      */
-    List<TurnMessage> messages(TurnId turnId);
+    List<TurnMessage> messages(SessionId sessionId, TurnId turnId);
 
     /**
      * Pushes on a turn that came back interrupted: the answered calls run,
@@ -189,16 +191,14 @@ public interface TurnService {
     }
 
     /**
-     * Completes once the turn stands still: it has ended, or it stops to ask and waits for an
-     * answer ({@link Turn#waitsForAnswer()}) — at once for a turn that already stands so. A turn
-     * that is answered and goes on is waited for anew with another call. The future is the
-     * caller's to drop: cancelling it lets go of the wait.
+     * Follows the turn: its session tree is heard from where the turn last stood still — or, for a
+     * turn that has not stood still yet, from its beginning — so a follow set up right after
+     * {@link #submit}, {@link #resume} or {@link #answer} misses nothing the turn says, and repeats
+     * nothing it said before its last standstill. See {@link TurnFollow}.
      *
-     * @return the turn as it stood then
-     * @throws IllegalArgumentException if there is no such turn, also one that stood still and was
-     *         forgotten under the queue's retention before this call
+     * @throws IllegalArgumentException if there is no such turn
      */
-    CompletableFuture<Turn> whenStopped(TurnId turnId);
+    TurnFollow follow(TurnId turnId, SessionEventListener listener);
 
     /**
      * Where the session and every session beneath it stand right now: {@link SessionStatus#BUSY}

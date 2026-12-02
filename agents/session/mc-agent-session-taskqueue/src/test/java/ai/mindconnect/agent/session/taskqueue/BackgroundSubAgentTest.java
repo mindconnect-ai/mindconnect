@@ -199,7 +199,7 @@ class BackgroundSubAgentTest {
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Both ran.");
-        assertThat(turns.messages(leadTurn)).extracting(TurnMessage::text).contains(REPORT);
+        assertThat(turns.messages(ended.sessionId(), leadTurn)).extracting(TurnMessage::text).contains(REPORT);
         assertThat(turns.unfinishedTurn(lead.id())).isEmpty();
     }
 
@@ -303,7 +303,7 @@ class BackgroundSubAgentTest {
     }
 
     private List<String> toolResults(TurnId turnId) {
-        return turns.messages(turnId).stream()
+        return turns.messages(turns.find(turnId).orElseThrow().sessionId(), turnId).stream()
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .map(TurnMessage::text)
                 .toList();

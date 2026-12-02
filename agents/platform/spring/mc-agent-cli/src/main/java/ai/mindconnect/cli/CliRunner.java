@@ -587,7 +587,7 @@ public class CliRunner implements CommandLineRunner {
         AtomicReference<TurnId> following = new AtomicReference<>();
         Thread cancelWatcher = startCancelWatcher(client, following, streamDone, cancelSent);
         try {
-            client.follow(session.id(), () -> {
+            client.follow(() -> {
                 Optional<TurnId> turnId = starting.get();
                 turnId.ifPresent(following::set);
                 return turnId;
