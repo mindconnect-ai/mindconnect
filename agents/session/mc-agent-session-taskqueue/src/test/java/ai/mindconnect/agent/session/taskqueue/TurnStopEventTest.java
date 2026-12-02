@@ -158,6 +158,40 @@ class TurnStopEventTest {
     }
 
     @Test
+    void a_stop_carries_the_turn_as_it_ended_which_a_listener_reads_without_asking_the_turn_service()
+            throws InterruptedException {
+        script.add(TurnMessage.assistant("Hello."));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        stopsOf(turnId, 1);
+
+        assertThat(heard).filteredOn(SessionEvent::endsTurn).singleElement()
+                .satisfies(done -> assertThat(done.stopOf(turnId)).hasValueSatisfying(turn -> {
+                    assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+                    assertThat(turn.text()).isEqualTo("Hello.");
+                }));
+        assertThat(heard).filteredOn(event -> !event.endsTurn())
+                .allSatisfy(event -> assertThat(event.stopOf(turnId)).isEmpty());
+    }
+
+    @Test
+    void a_wait_carries_the_turn_with_what_it_asks_and_what_it_used_so_far() throws InterruptedException {
+        script.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "bash", Map.of()))));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        stopsOf(turnId, 1);
+
+        assertThat(heard).filteredOn(event -> event.is(EventType.WAITING)).singleElement()
+                .satisfies(waiting -> assertThat(waiting.stopOf(turnId)).hasValueSatisfying(turn -> {
+                    assertThat(turn.waitsForAnswer()).isTrue();
+                    assertThat(turn.outcome()).hasValueSatisfying(outcome -> {
+                        assertThat(outcome.interruptions()).hasSize(1);
+                        assertThat(outcome.rounds()).isEqualTo(1);
+                    });
+                }));
+    }
+
+    @Test
     void a_turn_whose_model_fails_breaks_off_once_and_is_failed_when_that_is_heard() throws InterruptedException {
         script.add(new IllegalStateException("the model is down"));
 
@@ -181,9 +215,10 @@ class TurnStopEventTest {
                 .contains(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));
         assertThat(heard).filteredOn(event -> event.is(EventType.FAILED)).singleElement()
                 .satisfies(event -> {
-                    // The shape it always had, the kind one key more.
-                    assertThat(event.details()).isEqualTo(Map.of("status", "FAILED",
-                            "message", "OpenAI rate limit (HTTP 429)", "failureKind", "RATE_LIMITED"));
+                    // The shape it always had, the kind one key more, and the turn it carries.
+                    assertThat(event.details()).containsOnlyKeys("status", "message", "failureKind", "stoppedTurns")
+                            .containsAllEntriesOf(Map.of("status", "FAILED",
+                                    "message", "OpenAI rate limit (HTTP 429)", "failureKind", "RATE_LIMITED"));
                     assertThat(event.event()).isEqualTo(new SessionStreamEvent.Failed(
                             new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)")));
                 });
@@ -252,7 +287,7 @@ class TurnStopEventTest {
         // Told under a kind of its own, with the status CANCELLED it was always kept with.
         assertThat(heard).filteredOn(event -> event.is(EventType.CANCELLED)).singleElement()
                 .satisfies(event -> {
-                    assertThat(event.details()).containsOnlyKeys("status", "message")
+                    assertThat(event.details()).containsOnlyKeys("status", "message", "stoppedTurns")
                             .containsEntry("status", "CANCELLED");
                     assertThat(event.event()).isInstanceOf(SessionStreamEvent.Cancelled.class);
                 });
