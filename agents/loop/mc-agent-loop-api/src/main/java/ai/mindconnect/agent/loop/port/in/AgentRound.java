@@ -2,10 +2,12 @@ package ai.mindconnect.agent.loop.port.in;
 
 import java.util.List;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
@@ -36,7 +38,7 @@ public interface AgentRound {
      * @param turnId    identifies the whole turn (the user's request)
      * @param turnEventListener    where the model call reports the answer it is receiving
      */
-    RoundOutcome execute(String turnId, String sessionId, List<TurnMessage> history,
+    RoundOutcome execute(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
                          TurnEventListener turnEventListener);
 
     /**
@@ -45,14 +47,14 @@ public interface AgentRound {
      * has; whether another round follows is the loop's decision, not this
      * one's.
      */
-    void cancel(String turnId);
+    void cancel(TurnId turnId);
 
     /** The turn is over without waiting for anything: what its rounds kept for it may go. */
-    default void turnEnded(String turnId) {
+    default void turnEnded(TurnId turnId) {
     }
 
     /** The calls of the turn that wait for someone outside; none when every open call waits for a tool. */
-    default List<Interruption> waitingInterruptions(String turnId) {
+    default List<Interruption> waitingInterruptions(TurnId turnId) {
         return List.of();
     }
 

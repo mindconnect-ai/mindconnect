@@ -11,10 +11,10 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
@@ -203,7 +203,7 @@ public final class DefaultTurnService implements TurnService {
         List<TurnMessage> results = TurnHistory.failedResultsForOpenToolCalls(
                         TurnHistory.currentTurn(sessionStore.messages(turn.sessionId())),
                         "Cancelled by user before the tool finished").stream()
-                .map(result -> result.inTurn(turn.id().value()))
+                .map(result -> result.inTurn(turn.id()))
                 .toList();
         if (!results.isEmpty()) {
             sessionStore.append(turn.sessionId(), results);

@@ -14,12 +14,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -62,12 +64,12 @@ class SessionRetentionTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()), Usage.of(1, 1));
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 

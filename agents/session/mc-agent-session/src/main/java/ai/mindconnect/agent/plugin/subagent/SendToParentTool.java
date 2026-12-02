@@ -8,9 +8,9 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 

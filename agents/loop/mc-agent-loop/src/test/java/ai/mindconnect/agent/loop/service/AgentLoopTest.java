@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -17,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
@@ -40,8 +42,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AgentLoopTest {
 
-    private static final String SESSION = "session-1";
-    private static final String REQUEST = "req1";
+    private static final SessionId SESSION = SessionId.of("session-1");
+    private static final TurnId REQUEST = TurnId.of("req1");
 
     // ── fakes ───────────────────────────────────────────────────────────────
 
@@ -90,7 +92,7 @@ class AgentLoopTest {
         private final List<List<TurnMessage>> askedWith = new ArrayList<>();
         /** Runs while the model "answers" — where a test lets the user interrupt. */
         private Runnable whileAnswering = () -> { };
-        private final List<String> cancelled = new ArrayList<>();
+        private final List<TurnId> cancelled = new ArrayList<>();
         int calls;
 
         ScriptedLlm answer(TurnMessage... messages) {
@@ -104,7 +106,7 @@ class AgentLoopTest {
             return this;
         }
 
-        @Override public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt,
+        @Override public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt,
                                        TurnEventListener events) {
             List<TurnMessage> history = prompt.history();
             calls++;
@@ -121,7 +123,7 @@ class AgentLoopTest {
             return answer;
         }
 
-        @Override public void cancel(String requestId) {
+        @Override public void cancel(TurnId requestId) {
             cancelled.add(requestId);
         }
     }
@@ -130,8 +132,8 @@ class AgentLoopTest {
     private static final class HandSteeredExecutor implements AgentRoundToolExecutor {
         private final Map<String, ToolResult> results = new HashMap<>();
         private final List<String> executed = new ArrayList<>();
-        private final List<String> cancelled = new ArrayList<>();
-        private final List<String> ended = new ArrayList<>();
+        private final List<TurnId> cancelled = new ArrayList<>();
+        private final List<TurnId> ended = new ArrayList<>();
 
         void finishes(String callId, String output) {
             results.put(callId, ToolResult.ok(output));
@@ -141,20 +143,20 @@ class AgentLoopTest {
             results.put(callId, new ToolResult.Running());
         }
 
-        @Override public void execute(String requestId, String sessionId, ToolCall call) {
+        @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call) {
             executed.add(call.callId());
             results.putIfAbsent(call.callId(), new ToolResult.Running());
         }
 
-        @Override public ToolResult result(String sessionId, String callId) {
+        @Override public ToolResult result(SessionId sessionId, String callId) {
             return results.getOrDefault(callId, new ToolResult.Lost("unknown callId"));
         }
 
-        @Override public void cancel(String requestId) {
+        @Override public void cancel(TurnId requestId) {
             cancelled.add(requestId);
         }
 
-        @Override public void turnEnded(String requestId) {
+        @Override public void turnEnded(TurnId requestId) {
             ended.add(requestId);
         }
     }
@@ -395,13 +397,13 @@ class AgentLoopTest {
         Fixture f = Fixture.create();
         AgentLoop loop = f.loop(10);
         f.llm.answerCutOff(TurnMessage.assistant("half an ans"));
-        f.llm.whileAnswering = () -> loop.cancel("req1");
+        f.llm.whileAnswering = () -> loop.cancel(TurnId.of("req1"));
 
         TurnOutcome outcome = loop.start(f.turn(), userMessage("do it"));
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.CANCELLED);
-        assertThat(f.llm.cancelled).containsExactly("req1");
-        assertThat(f.executor.cancelled).containsExactly("req1");
+        assertThat(f.llm.cancelled).containsExactly(REQUEST);
+        assertThat(f.executor.cancelled).containsExactly(REQUEST);
         // what the model had said until then stays in the conversation
         assertThat(f.log.last().text()).isEqualTo("half an ans");
         assertThat(outcome.usage().totalTokens()).isEqualTo(15);
@@ -412,7 +414,7 @@ class AgentLoopTest {
         Fixture f = Fixture.create();
         AgentLoop loop = f.loop(10);
         f.llm.answer(modelToolCall("c1", "search"));
-        f.llm.whileAnswering = () -> loop.cancel("req1");
+        f.llm.whileAnswering = () -> loop.cancel(TurnId.of("req1"));
 
         TurnOutcome outcome = loop.start(f.turn(), userMessage("do it"));
 
@@ -426,7 +428,7 @@ class AgentLoopTest {
         Fixture f = Fixture.create();
         AgentLoop loop = f.loop(10);
         f.llm.answer(TurnMessage.assistant("hello"));
-        loop.cancel("another request");
+        loop.cancel(TurnId.of("another request"));
 
         assertThat(loop.start(f.turn(), userMessage("do it")).status()).isEqualTo(TurnOutcome.Status.COMPLETED);
     }
@@ -727,7 +729,7 @@ class AgentLoopTest {
                 .answer(TurnMessage.assistant("to the first")).answer(TurnMessage.assistant("to the second"));
         AgentLoop loop = new DefaultAgentLoop(
                 new DefaultAgentRound(llm, new HandSteeredExecutor(), () -> "", ToolResolver.of(List.of()), ModelSettings.NONE, name -> name), 10);
-        TurnContext other = new TurnContext("req2", "session-2", second.log, second.events::add,
+        TurnContext other = new TurnContext(TurnId.of("req2"), SessionId.of("session-2"), second.log, second.events::add,
                 List::of, List.of());
 
         TurnOutcome one = loop.start(first.turn(), userMessage("first question"));
@@ -736,7 +738,7 @@ class AgentLoopTest {
         assertThat(one.text()).isEqualTo("to the first");
         assertThat(two.text()).isEqualTo("to the second");
         assertThat(first.log.messages).extracting(TurnMessage::turnId).containsOnly(REQUEST);
-        assertThat(second.log.messages).extracting(TurnMessage::turnId).containsOnly("req2");
+        assertThat(second.log.messages).extracting(TurnMessage::turnId).containsOnly(TurnId.of("req2"));
         // An event names no request: each turn's listener hears its own turn and nothing of the other.
         assertThat(second.published()).containsExactlyElementsOf(second.log.messages);
         assertThat(first.published()).containsExactlyElementsOf(first.log.messages);

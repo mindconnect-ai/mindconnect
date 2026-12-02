@@ -15,12 +15,12 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -381,7 +381,7 @@ final class TurnTaskMapper {
         };
     }
 
-    /** A stored {@code WAITING_FOR_TOOLS} reads as waiting. */
+    /** A stored {@code WAITING_FOR_TOOLS} reads as waiting, as the name {@code WAITING} does that once stood for an answer too. */
     private static TurnOutcome.Status outcomeStatus(String stored) {
         return "WAITING_FOR_TOOLS".equals(stored) ? TurnOutcome.Status.WAITING : TurnOutcome.Status.valueOf(stored);
     }

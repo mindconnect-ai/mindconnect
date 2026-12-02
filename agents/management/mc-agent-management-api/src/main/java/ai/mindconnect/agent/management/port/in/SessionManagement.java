@@ -8,6 +8,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
@@ -16,7 +17,6 @@ import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.Subscription;
 

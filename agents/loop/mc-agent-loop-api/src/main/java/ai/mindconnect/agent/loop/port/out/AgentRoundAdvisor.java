@@ -2,7 +2,9 @@ package ai.mindconnect.agent.loop.port.out;
 
 import java.util.List;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 
 /**
@@ -34,7 +36,7 @@ public interface AgentRoundAdvisor {
     }
 
     /** What an advisor may know about the round it wraps. */
-    record RoundContext(String turnId, String sessionId, List<TurnMessage> history) { }
+    record RoundContext(TurnId turnId, SessionId sessionId, List<TurnMessage> history) { }
 
     default RoundOutcome aroundRound(RoundContext context, Execution execution) {
         return execution.proceed();

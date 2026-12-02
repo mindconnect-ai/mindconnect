@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.memory;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,7 +32,6 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -83,7 +83,7 @@ class MemoryPluginTest {
         });
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
                 summaryRequests.add(request);
                 if (failing) {
                     throw new IllegalStateException("provider unavailable");
@@ -100,7 +100,7 @@ class MemoryPluginTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         });
         registry.provide(SessionStore.class, () -> new SessionStore() {
@@ -458,7 +458,7 @@ class MemoryPluginTest {
     void an_old_tool_result_is_shown_as_a_note_and_stays_one_once_it_was() {
         List<TurnMessage> withResult = List.of(
                 said("m1", TurnMessage.Type.USER, "list the files"),
-                new TurnMessage("m2", "t", TurnMessage.Type.TOOL_RESULT,
+                new TurnMessage("m2", TurnId.of("t"), TurnMessage.Type.TOOL_RESULT,
                         List.of(new ContentPart.Text("x".repeat(200))), List.of(), Map.of("callId", "c1")),
                 said("m3", TurnMessage.Type.USER, "and now?"));
 
@@ -470,7 +470,7 @@ class MemoryPluginTest {
 
         // The store hands the message back with the note; shown is the note, however much room there is.
         List<TurnMessage> marked = List.of(withResult.get(0),
-                new TurnMessage("m2", "t", TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text("short")),
+                new TurnMessage("m2", TurnId.of("t"), TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text("short")),
                         List.of(), Map.of(SessionStore.COMPRESSED, remembered.get("m2"))),
                 withResult.get(2));
         assertThat(sent(Map.of("strategy", "window"), 1.0, marked).history().get(1).text())
@@ -589,7 +589,7 @@ class MemoryPluginTest {
     }
 
     private static TurnMessage result(String id, String toolName, String text) {
-        return new TurnMessage(id, "t", TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text(text)), List.of(),
+        return new TurnMessage(id, TurnId.of("t"), TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text(text)), List.of(),
                 Map.of("callId", "c-" + id, "toolName", toolName));
     }
 
@@ -599,6 +599,6 @@ class MemoryPluginTest {
     }
 
     private static TurnMessage said(String turnId, String id, TurnMessage.Type type, String text) {
-        return new TurnMessage(id, turnId, type, List.of(new ContentPart.Text(text)), List.of(), Map.of());
+        return new TurnMessage(id, TurnId.of(turnId), type, List.of(new ContentPart.Text(text)), List.of(), Map.of());
     }
 }

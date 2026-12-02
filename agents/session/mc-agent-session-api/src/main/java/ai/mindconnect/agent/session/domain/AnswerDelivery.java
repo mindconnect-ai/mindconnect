@@ -2,7 +2,9 @@ package ai.mindconnect.agent.session.domain;
 
 import java.util.List;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * What became of answers given to a session tree with

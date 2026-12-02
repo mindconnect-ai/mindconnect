@@ -2,14 +2,15 @@ package ai.mindconnect.agent.loop.domain;
 
 import java.util.Map;
 
+import ai.mindconnect.agent.SessionId;
+
 /**
  * The turn stops to ask somebody and stands still until it is resumed with
  * an answer to {@link #interruptionId}. The loop itself only sees a call that has
  * not answered yet; whoever runs the tools knows that somebody is asked, and
  * tells so with one of these.
  *
- * <p>The id goes out under both {@code requestId} and {@code callId}: an
- * interruption is named by the call that waits.
+ * <p>The id goes out as {@code callId}: an interruption is named by the call that waits.
  */
 public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
 
@@ -29,13 +30,13 @@ public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
      * @param forSession      whether "allow for this session" would count ({@link Interruption#approvableForSession()})
      */
     record ApprovalRequested(String interruptionId, String toolName, Map<String, Object> arguments,
-                             String originSessionId, String turnId, boolean forSession) implements TurnInterruptionEvent {
+                             SessionId originSessionId, TurnId turnId, boolean forSession) implements TurnInterruptionEvent {
         @Override public String kind() {
             return "approval_requested";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("requestId", interruptionId, "callId", interruptionId, "toolName", toolName,
+            return StreamEvent.detailsOf("callId", interruptionId, "toolName", toolName,
                     "arguments", arguments, "originSessionId", originSessionId, "turnId", turnId,
                     "forSession", forSession);
         }
@@ -52,8 +53,7 @@ public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("requestId", interruptionId, "interruptionKind", interruptionKind,
-                    "callId", interruptionId, "toolName", toolName, "details", details);
+            return StreamEvent.detailsOf("callId", interruptionId, "interruptionKind", interruptionKind, "toolName", toolName, "details", details);
         }
     }
 }

@@ -6,13 +6,13 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.cli.agentclient.AgentClient;
@@ -551,8 +551,8 @@ public class CliRunner implements CommandLineRunner {
      * or {@code n}, a question a line of text. Empty when the user leaves it open with a bare enter.
      */
     private Optional<InterruptionAnswer> askAtThePrompt(Scanner scanner, ManagedSession session, Interruption asked) {
-        String where = asked.sessionId().equals(session.id().value()) ? ""
-                : "  \033[90m(sub-agent session " + asked.sessionId().substring(0, 8) + "…)\033[0m";
+        String where = asked.sessionId().equals(session.id()) ? ""
+                : "  \033[90m(sub-agent session " + asked.sessionId().value().substring(0, 8) + "…)\033[0m";
         Optional<ToolCall> approval = asked.toolApproval();
         if (approval.isPresent()) {
             System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "' "

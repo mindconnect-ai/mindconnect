@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.management;
 
-import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import java.nio.file.Path;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -30,7 +30,6 @@ import java.util.Optional;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -495,7 +494,7 @@ class RepositorySessionManagementTest {
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
 
     private static Interruption asked(String kind, SessionId session, String callId) {
-        return new Interruption("t2", session.value(), kind, ToolCall.of(callId, "shell", Map.of()), Map.of());
+        return new Interruption(TurnId.of("t2"), session, kind, ToolCall.of(callId, "shell", Map.of()), Map.of());
     }
 
     private static Object kept(SessionRepository sessions, SessionId id) {
@@ -538,7 +537,7 @@ class RepositorySessionManagementTest {
         open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, below, "c1")));
 
         lifecycle.onEvent(SessionEvent.of(below, Optional.of(TurnId.of("t2")), Optional.of(TurnId.of("t1")), new TurnInterruptionEvent.ApprovalRequested(
-                "c1", "shell", Map.of(), below.value(), "t2", true)));
+                "c1", "shell", Map.of(), below, TurnId.of("t2"), true)));
 
         assertThat(watched.list(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.NEEDS_APPROVAL);
@@ -556,13 +555,13 @@ class RepositorySessionManagementTest {
 
         open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, top, "c2")));
         lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.ApprovalResolved(
-                "c1", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
+                "c1", top, TurnId.of("t1"), SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
         assertThat(kept(sessions, top)).isEqualTo("NEEDS_APPROVAL");
 
         open.remove(top);
         running.put(top, TurnStatus.RUNNING);
         lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.ApprovalResolved(
-                "c2", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
+                "c2", top, TurnId.of("t1"), SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
         assertThat(kept(sessions, top)).isEqualTo("BUSY");
 
         // The approval time limit rejected one asked again, and the turn ended meanwhile.
@@ -571,7 +570,7 @@ class RepositorySessionManagementTest {
         open.remove(top);
         running.remove(top);
         lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.ApprovalResolved(
-                "c3", top.value(), "t1", SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)));
+                "c3", top, TurnId.of("t1"), SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)));
         assertThat(kept(sessions, top)).isNull();
 
         for (int i = 0; i < 200 && told.size() < 4; i++) {

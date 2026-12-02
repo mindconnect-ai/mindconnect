@@ -76,6 +76,22 @@ class StoredTurnShapeTest {
         assertThat(turn.failure()).isEmpty();
     }
 
+    /** The names a waiting outcome was kept under before INTERRUPTED was its own: both read back as waiting. */
+    @Test
+    void an_outcome_stored_under_an_older_name_of_waiting_reads_back_as_waiting() throws Exception {
+        for (String stored : List.of("WAITING", "WAITING_FOR_TOOLS")) {
+            Map<String, Object> state = JSON.readValue("""
+                    {"turnStatus":"COMPLETED",
+                     "outcome":{"status":"%s","incompleteReason":null,"inputTokens":1,
+                                "outputTokens":1,"rounds":1,"answer":null}}""".formatted(stored), new TypeReference<>() { });
+
+            Turn turn = turns.turn(task().withState(state).completed(""));
+
+            assertThat(turn.outcome()).hasValueSatisfying(outcome ->
+                    assertThat(outcome.status()).as(stored).isEqualTo(TurnOutcome.Status.WAITING));
+        }
+    }
+
     @Test
     void a_turn_that_failed_before_the_kind_was_kept_reads_back_as_the_other_kind_with_its_error() {
         Turn turn = turns.turn(task().failed(TaskFailure.of("Anthropic stream error: 401", 1)));

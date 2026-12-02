@@ -4,11 +4,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.TurnId;
 
 /**
  * An event of a session's stream as the view a client shows of one turn — one view, or none for
@@ -47,12 +47,13 @@ public final class TurnEventViewMapper {
             // Whoever asks, the question is the turn's: it stands with the turn.
             case TurnInterruptionEvent.ApprovalRequested asked -> Optional.of(new TurnEventView.ApprovalRequested(
                     asked.interruptionId(), asked.toolName(), asked.arguments(),
-                    asked.originSessionId() == null ? session : asked.originSessionId(), asked.turnId(), asked.forSession()));
+                    asked.originSessionId() == null ? session : asked.originSessionId().value(), value(asked.turnId()),
+                    asked.forSession()));
             // Told once, whoever answered or when the time limit passed: the request goes where it stood.
             case SessionStreamEvent.ApprovalResolved resolved -> Optional.of(new TurnEventView.ApprovalResolved(
                     resolved.interruptionId(),
-                    resolved.originSessionId() == null ? session : resolved.originSessionId(),
-                    resolved.turnId(), resolved.resolution()));
+                    resolved.originSessionId() == null ? session : resolved.originSessionId().value(),
+                    value(resolved.turnId()), resolved.resolution()));
             case TurnStreamEvent.TurnUsage usage -> own
                     ? Optional.of(new TurnEventView.TurnUsage(usage.inputTokens(), usage.outputTokens()))
                     : Optional.empty();
@@ -82,5 +83,9 @@ public final class TurnEventViewMapper {
     /** The task a sub-agent's turn is shown as: the same for every event of that turn. */
     private static String taskId(TurnId turnId) {
         return UUID.nameUUIDFromBytes(turnId.value().getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    private static String value(TurnId turnId) {
+        return turnId == null ? null : turnId.value();
     }
 }

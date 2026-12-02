@@ -15,7 +15,7 @@ import java.util.Set;
  *
  * @param incompleteReason why a turn that ended {@link Status#INCOMPLETE} did; empty otherwise
  * @param rounds     how many model rounds were turned; log and task-manager food
- * @param waitingFor the callIds being waited for — only for {@link Status#WAITING}
+ * @param waitingFor the callIds being waited for — only for {@link Status#WAITING} and {@link Status#INTERRUPTED}
  * @param interruptions of those, the ones that wait for someone outside — a
  *                   question, an approval — to be answered when the turn is
  *                   resumed; the others wait for a tool to finish
@@ -36,10 +36,10 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
 
     /**
      * How the loop says a turn left; a finished turn keeps it by name, so the names stay as they are.
-     * {@link #WAITING} covers waiting for tools and waiting for an answer, told apart by
-     * {@link TurnOutcome#waitsForAnswer()}.
+     * {@link #WAITING} waits for its tools, {@link #INTERRUPTED} for someone to answer what
+     * {@link TurnOutcome#interruptions()} lists — the words a session's turn uses too.
      */
-    public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING }
+    public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING, INTERRUPTED }
 
     public enum IncompleteReason { MAX_ROUNDS, MAX_OUTPUT_TOKENS }
 
@@ -55,9 +55,10 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
         return new TurnOutcome(Status.CANCELLED, Optional.empty(), usage, rounds, Set.of(), List.of(), Optional.empty());
     }
 
-    /** Not the end — the turn resumes when these calls are done. */
+    /** Not the end — the turn resumes when these calls are done; interrupted when one of them asks someone. */
     public static TurnOutcome waiting(Set<String> callIds, List<Interruption> interruptions, Usage usage, int rounds) {
-        return new TurnOutcome(Status.WAITING, Optional.empty(), usage, rounds, callIds, interruptions, Optional.empty());
+        return new TurnOutcome(interruptions.isEmpty() ? Status.WAITING : Status.INTERRUPTED, Optional.empty(), usage,
+                rounds, callIds, interruptions, Optional.empty());
     }
 
     /** The answer's text, empty when the turn did not complete; the whole message is {@link #answer()}. */
@@ -66,7 +67,7 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
     }
 
     public boolean waits() {
-        return status == Status.WAITING;
+        return status == Status.WAITING || status == Status.INTERRUPTED;
     }
 
     /**
@@ -74,13 +75,13 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
      * not a tool.
      */
     public boolean waitsForAnswer() {
-        return waits() && !interruptions.isEmpty();
+        return status == Status.INTERRUPTED;
     }
 
     @Override
     public String toString() {
         if (waits()) {
-            return "WAITING on " + waitingFor + " after " + rounds + " round(s)";
+            return status.name() + " on " + waitingFor + " after " + rounds + " round(s)";
         }
         return status.name() + incompleteReason.map(reason -> ":" + reason.name()).orElse("")
                 + " after " + rounds + " round(s)";

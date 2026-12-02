@@ -23,6 +23,7 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -203,7 +204,7 @@ class SessionForkTest {
     }
 
     /** Follows the turn to its standstill. */
-    private Turn stood(ai.mindconnect.agent.session.domain.TurnId turnId,
+    private Turn stood(ai.mindconnect.agent.loop.domain.TurnId turnId,
                        ai.mindconnect.agent.session.port.in.SessionEventListener listener) {
         return runtime.follow(turnId, listener).join();
     }

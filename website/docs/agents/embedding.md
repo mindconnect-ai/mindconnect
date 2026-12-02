@@ -747,7 +747,8 @@ List<Interruption> open = runtime.turnService().openInterruptions(session.id());
 
 An interruption has one id, `Interruption.id()` — the id of the call that waits — which an answer
 names (`InterruptionAnswer.interruptionId()`) and the events carry as `interruptionId()`. On the
-wire and in the stored events it goes out, as before, under both `requestId` and `callId`.
+wire and in the stored events it goes out as `callId`; an event an older version stored under
+`requestId` reads back as well.
 
 When the answer reaches the turn, `approval_resolved` says how: `APPROVED`,
 `REJECTED` or `TIMED_OUT`. An approval nobody answers is rejected after

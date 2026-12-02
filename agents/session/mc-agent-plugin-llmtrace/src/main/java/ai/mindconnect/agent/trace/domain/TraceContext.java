@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.trace.domain;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * Identifies the agent-runtime context that issued an LLM call: which
@@ -14,8 +15,8 @@ import ai.mindconnect.agent.SessionId;
  */
 public record TraceContext(
         SessionId sessionId,
-        String turnId,
-        String parentTurnId,
+        TurnId turnId,
+        TurnId parentTurnId,
         int depth,
         String agentName
 ) {

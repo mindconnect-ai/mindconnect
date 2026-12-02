@@ -1,5 +1,7 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -7,7 +9,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import org.junit.jupiter.api.Test;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -43,12 +44,12 @@ class DungeonControllerForgetTest {
     /** A runtime needs a model to be built; nothing here asks it. */
     private static final ModelGateway NOBODY = new ModelGateway() {
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
             throw new UnsupportedOperationException("No model is asked in this test");
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     };
 

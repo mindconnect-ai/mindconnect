@@ -3,8 +3,10 @@ package ai.mindconnect.agent.session.domain;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 
 /**
@@ -55,14 +57,14 @@ public sealed interface SessionStreamEvent extends StreamEvent {
      * An approval a turn asked for no longer waits: told once, when the answer reaches the turn,
      * so whoever shows the request can take it away.
      *
-     * <p>The id goes out under both {@code requestId} and {@code callId}.
+     * <p>The id goes out as {@code callId}.
      *
      * @param interruptionId  the interruption that was answered, as in its
      *                        {@link ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested}
      * @param originSessionId the session the call was made in
      * @param turnId          the turn whose call waited
      */
-    record ApprovalResolved(String interruptionId, String originSessionId, String turnId,
+    record ApprovalResolved(String interruptionId, SessionId originSessionId, TurnId turnId,
                             Resolution resolution) implements SessionStreamEvent {
 
         /** How the request was settled. */
@@ -78,7 +80,7 @@ public sealed interface SessionStreamEvent extends StreamEvent {
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("requestId", interruptionId, "callId", interruptionId,
+            return StreamEvent.detailsOf("callId", interruptionId,
                     "originSessionId", originSessionId, "turnId", turnId, "resolution", resolution.name());
         }
     }

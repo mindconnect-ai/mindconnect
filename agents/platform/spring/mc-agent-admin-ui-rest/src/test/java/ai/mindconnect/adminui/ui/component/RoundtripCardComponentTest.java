@@ -1,6 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
@@ -46,7 +47,7 @@ class RoundtripCardComponentTest {
     }
 
     private static String render(String result) throws Exception {
-        var trace = new LlmCallTrace(TraceId.of("t1"), new TraceContext(SessionId.of("s1"), "turn", null, 0, "Scout"),
+        var trace = new LlmCallTrace(TraceId.of("t1"), new TraceContext(SessionId.of("s1"), TurnId.of("turn"), null, 0, "Scout"),
                 Instant.parse("2026-11-01T00:00:00Z"), 10, "default", "model", 1, 1, 0, 0, "TOOL_CALLS", "{}",
                 List.of(), new LlmCallEvent.ResponseSummary(null, List.of(new ToolCall("c1", "query", Map.of()))),
                 null, null);

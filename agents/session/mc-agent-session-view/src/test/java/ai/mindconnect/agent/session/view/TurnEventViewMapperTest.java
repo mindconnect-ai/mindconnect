@@ -12,12 +12,12 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 
 class TurnEventViewMapperTest {
@@ -93,15 +93,15 @@ class TurnEventViewMapperTest {
 
     @Test
     void an_approval_a_sub_agent_asks_for_stands_with_the_turn_and_names_the_turn_that_waits() {
-        assertThat(view(sub(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), "child", "t2", true))))
+        assertThat(view(sub(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), SessionId.of("child"), TurnId.of("t2"), true))))
                 .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "child", "t2", true));
     }
 
     @Test
     void an_approval_without_an_origin_names_the_session_of_its_event() {
-        assertThat(view(own(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), null, "t1", true))))
+        assertThat(view(own(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), null, TurnId.of("t1"), true))))
                 .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "s1", "t1", true));
-        assertThat(view(sub(new SessionStreamEvent.ApprovalResolved("b1", null, "t2", Resolution.TIMED_OUT))))
+        assertThat(view(sub(new SessionStreamEvent.ApprovalResolved("b1", null, TurnId.of("t2"), Resolution.TIMED_OUT))))
                 .contains(new TurnEventView.ApprovalResolved("b1", "child", "t2", Resolution.TIMED_OUT));
     }
 

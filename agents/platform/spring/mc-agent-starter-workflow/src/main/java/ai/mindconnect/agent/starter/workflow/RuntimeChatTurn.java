@@ -6,8 +6,8 @@ import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;

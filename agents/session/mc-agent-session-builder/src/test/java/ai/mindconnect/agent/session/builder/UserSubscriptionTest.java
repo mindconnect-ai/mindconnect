@@ -15,6 +15,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -37,13 +38,13 @@ class UserSubscriptionTest {
     /** Answers every call the same, the background call for a title too. */
     private static final ModelGateway MODEL = new ModelGateway() {
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt,
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt,
                              TurnEventListener events) {
             return LlmAnswer.of(List.of(TurnMessage.assistant("Answered.")), Usage.of(10, 1));
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     };
 

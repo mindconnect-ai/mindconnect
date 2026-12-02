@@ -7,12 +7,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.domain.TurnId;
 
 /**
  * Where sessions are kept, each with its messages — a session is the
@@ -70,7 +70,7 @@ public interface SessionStore {
      */
     default List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
         return messages(sessionId).stream()
-                .filter(message -> turnId.value().equals(message.turnId()))
+                .filter(message -> turnId.equals(message.turnId()))
                 .toList();
     }
 
@@ -97,7 +97,7 @@ public interface SessionStore {
      */
     default List<TurnMessage> copyWholeTurns(SessionId from, SessionId to, Set<TurnId> leftOut) {
         List<TurnMessage> said = messages(from).stream()
-                .filter(message -> message.turnId() == null || !leftOut.contains(TurnId.of(message.turnId())))
+                .filter(message -> message.turnId() == null || !leftOut.contains(message.turnId()))
                 .toList();
         List<TurnMessage> lastTurn = TurnHistory.currentTurn(said);
         List<TurnMessage> whole = TurnHistory.allToolCallDone(lastTurn) ? said

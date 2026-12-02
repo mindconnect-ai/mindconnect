@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.loop.adapter.memory;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.service.ToolPermission;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,14 +41,14 @@ class LoopAgentRunnerTest {
     /** Answers with what it was told, which tools it got and what it was asked, so the test sees all three. */
     private static final ModelGateway ECHO = new ModelGateway() {
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
             return LlmAnswer.of(List.of(TurnMessage.assistant(prompt.instructions() + " / "
                     + prompt.tools().stream().map(ToolDefinition::name).toList() + " / "
                     + prompt.history().getLast().text() + " / " + prompt.history().size())), Usage.of(1, 1));
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     };
 

@@ -13,11 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -113,15 +115,15 @@ class ManagementRuntimeBuilderTest {
         AtomicInteger titleCalls = new AtomicInteger();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
-                if (requestId.startsWith("session-title")) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+                if (requestId.value().startsWith("session-title")) {
                     titleCalls.incrementAndGet();
                 }
                 return LlmAnswer.of(List.of(TurnMessage.assistant(ANSWER)), Usage.of(10, 1));
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)

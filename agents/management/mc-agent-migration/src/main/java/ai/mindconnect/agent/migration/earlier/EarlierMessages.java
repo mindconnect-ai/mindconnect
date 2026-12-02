@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.session.domain.StoredMessage;
@@ -62,7 +63,7 @@ final class EarlierMessages {
         };
         return type.map(turnType -> {
             String id = String.valueOf(stored.get("id"));
-            String turnId = stored.get("turnId") instanceof String value ? value : null;
+            TurnId turnId = stored.get("turnId") instanceof String value ? TurnId.of(value) : null;
             String text = stored.get("content") instanceof String value ? value : "";
             Map<String, Object> metadata = stored.get("metadata") instanceof Map<?, ?> map
                     ? new LinkedHashMap<>((Map<String, Object>) map) : new LinkedHashMap<>();

@@ -2,6 +2,7 @@ package ai.mindconnect.chatui.ui.controller;
 
 import java.util.Optional;
 import java.nio.file.Path;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
@@ -26,7 +27,6 @@ import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.chatui.ui.SessionViewTextFormatter;
 import ai.mindconnect.chatui.ui.component.MessageComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -1207,7 +1207,7 @@ public class ChatUiController {
     /** @param askingSessionId the session whose call waits: the chat's own, or a sub-agent's beneath it */
     private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, String callId,
                                                                     String toolName, Map<String, Object> arguments,
-                                                                    String askingSessionId, boolean forSession) {
+                                                                    SessionId askingSessionId, boolean forSession) {
         String argsJson;
         try {
             argsJson = objectMapper
@@ -1223,13 +1223,13 @@ public class ChatUiController {
     }
 
     /** The sub-agent session's name ({@code operator-1}), else its id; {@code null} when the chat's own agent asks. */
-    private String askingSessionName(SessionId chat, String askingSessionId) {
-        if (askingSessionId == null || askingSessionId.equals(chat.value())) {
+    private String askingSessionName(SessionId chat, SessionId askingSessionId) {
+        if (askingSessionId == null || askingSessionId.equals(chat)) {
             return null;
         }
-        return sessionService.find(SessionId.of(askingSessionId))
+        return sessionService.find(askingSessionId)
                 .flatMap(Session::subAgentSessionName)
-                .orElse(askingSessionId);
+                .orElse(askingSessionId.value());
     }
 
     /**

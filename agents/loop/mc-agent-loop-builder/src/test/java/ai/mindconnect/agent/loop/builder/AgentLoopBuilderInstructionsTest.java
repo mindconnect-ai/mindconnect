@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -17,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -38,7 +40,7 @@ class AgentLoopBuilderInstructionsTest {
             private final AtomicInteger calls = new AtomicInteger();
 
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
                 asked.add(prompt);
                 List<TurnMessage> history = prompt.history();
                 if (calls.getAndIncrement() == 0) {
@@ -49,7 +51,7 @@ class AgentLoopBuilderInstructionsTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
 
@@ -71,13 +73,13 @@ class AgentLoopBuilderInstructionsTest {
         List<String> rendered = new ArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
                 rendered.add(prompt.instructions());
                 return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
 
@@ -103,7 +105,7 @@ class AgentLoopBuilderInstructionsTest {
         };
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
                 TurnMessage last = prompt.history().getLast();
                 return last.type() == TurnMessage.Type.TOOL_RESULT
                         ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), Usage.of(1, 1))
@@ -112,7 +114,7 @@ class AgentLoopBuilderInstructionsTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
         AgentLoop loop = new AgentLoopBuilder().modelGateway(model).instructions("Ask when unsure.")

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.trace.port.out;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.trace.domain.TraceId;
@@ -19,7 +20,7 @@ public interface LlmCallTraceRepository {
     void save(LlmCallTrace trace);
 
     /** All traces of one turn, oldest first. */
-    List<LlmCallTrace> findByTurn(String turn);
+    List<LlmCallTrace> findByTurn(TurnId turn);
 
     /** All traces of the session, oldest first. */
     List<LlmCallTrace> findBySession(SessionId session);
@@ -37,7 +38,7 @@ public interface LlmCallTraceRepository {
      * Every trace whose {@code parentTurnId} chain leads back to {@code root}, oldest first;
      * the root turn's own traces are not included.
      */
-    List<LlmCallTrace> findDescendants(String root);
+    List<LlmCallTrace> findDescendants(TurnId root);
 
     Optional<LlmCallTrace> findById(TraceId id);
 

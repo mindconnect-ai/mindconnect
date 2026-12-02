@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import java.util.ArrayList;
@@ -46,7 +48,6 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -103,12 +104,12 @@ class TaskQueueWithPluginsTest {
         private final Deque<TurnMessage> script = new ArrayDeque<>();
         private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
         /** The request id of each call, in the order of {@code requests}: in a session, the turn's id. */
-        private final List<String> requestIds = new CopyOnWriteArrayList<>();
+        private final List<TurnId> requestIds = new CopyOnWriteArrayList<>();
         /** Answers that come back cut off, as a cancel or the output limit leaves them. */
         private final java.util.Set<String> cutOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         @Override
-        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
             requests.add(request);
             requestIds.add(requestId);
             // Past the script's end it is the title that is asked for, after a turn the test did not follow.
@@ -117,7 +118,7 @@ class TaskQueueWithPluginsTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 
@@ -284,7 +285,7 @@ class TaskQueueWithPluginsTest {
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"));
         Turn interrupted = awaitRest(turnId);
-        TurnId subAgent = TurnId.of(interrupted.interruptions().get(0).turnId());
+        TurnId subAgent = interrupted.interruptions().get(0).turnId();
 
         assertThat(interrupted.parentId()).isEmpty();
         assertThat(turns.find(subAgent)).flatMap(Turn::parentId).contains(turnId);
@@ -475,7 +476,7 @@ class TaskQueueWithPluginsTest {
         assertThat(subAgentCall.history()).extracting(TurnMessage::text)
                 .containsExactly("Find the capital of France.");
         // Its session stands under the caller's and names the call that opened it.
-        Session called = sessions.find(turns.find(TurnId.of(model.requestIds.get(1))).orElseThrow().sessionId()).orElseThrow();
+        Session called = sessions.find(turns.find(model.requestIds.get(1)).orElseThrow().sessionId()).orElseThrow();
         assertThat(called.parentId()).contains(session.id());
         assertThat(called.metadata()).containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
     }
@@ -504,8 +505,8 @@ class TaskQueueWithPluginsTest {
                         + "or give the new one another name",
                 "Error: you have no sub-agent session named nobody. Yours: geo");
         // Both of the sub-agent's turns ran in one session, and the second read what the first said.
-        TurnId first = TurnId.of(model.requestIds.get(1));
-        TurnId second = TurnId.of(model.requestIds.get(3));
+        TurnId first = model.requestIds.get(1);
+        TurnId second = model.requestIds.get(3);
         assertThat(turns.find(second).orElseThrow().sessionId()).isEqualTo(turns.find(first).orElseThrow().sessionId());
         assertThat(model.requests.get(3).history()).extracting(TurnMessage::text)
                 .containsExactly("Capital of France?", "Paris.", "And of Germany?");

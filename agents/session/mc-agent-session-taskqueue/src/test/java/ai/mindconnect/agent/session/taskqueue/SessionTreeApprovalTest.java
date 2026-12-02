@@ -13,6 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -28,6 +29,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -44,7 +46,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionService;
@@ -84,7 +85,7 @@ class SessionTreeApprovalTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
             requests.add(request);
             Deque<TurnMessage> script = scripts.entrySet().stream()
                     .filter(entry -> request.instructions().startsWith(entry.getKey()))
@@ -94,7 +95,7 @@ class SessionTreeApprovalTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 
@@ -159,8 +160,8 @@ class SessionTreeApprovalTest {
 
         ApprovalRequested request = awaitRequest();
         Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
-        assertThat(request.turnId()).isEqualTo(turns.unfinishedTurn(child.id()).orElseThrow().id().value());
-        assertThat(request.originSessionId()).isEqualTo(child.id().value());
+        assertThat(request.turnId()).isEqualTo(turns.unfinishedTurn(child.id()).orElseThrow().id());
+        assertThat(request.originSessionId()).isEqualTo(child.id());
         assertThat(request.interruptionId()).isEqualTo("b1");
         assertThat(turns.openInterruptions(lead.id())).singleElement().satisfies(open -> {
             assertThat(open.turnId()).isEqualTo(request.turnId());
@@ -168,7 +169,7 @@ class SessionTreeApprovalTest {
         });
 
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        turns.resume(TurnId.of(request.turnId()), List.of(InterruptionAnswer.approve(request.interruptionId())));
+        turns.resume(request.turnId(), List.of(InterruptionAnswer.approve(request.interruptionId())));
 
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
         assertThat(turns.openInterruptions(lead.id())).isEmpty();
@@ -200,7 +201,7 @@ class SessionTreeApprovalTest {
         model.add(LEADS, TurnMessage.assistant("The operator could not run it."));
 
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.TIMED_OUT);
-        Turn background = awaitEnd(TurnId.of(request.turnId()));
+        Turn background = awaitEnd(request.turnId());
         assertThat(background.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turns.messages(background.sessionId(), background.id()))
                 .filteredOn(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
@@ -210,7 +211,7 @@ class SessionTreeApprovalTest {
         assertThat(turns.openInterruptions(lead.id())).isEmpty();
 
         // An answer that comes after the time limit finds the call answered: it is passed over.
-        assertThatCode(() -> turns.resume(TurnId.of(request.turnId()),
+        assertThatCode(() -> turns.resume(request.turnId(),
                 List.of(InterruptionAnswer.approve(request.interruptionId())))).doesNotThrowAnyException();
         assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).hasSize(1);
     }

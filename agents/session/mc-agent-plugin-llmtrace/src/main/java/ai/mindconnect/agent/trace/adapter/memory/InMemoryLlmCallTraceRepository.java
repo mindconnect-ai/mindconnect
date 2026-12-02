@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.trace.adapter.memory;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.scope.NamespaceMap;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
@@ -54,7 +55,7 @@ public class InMemoryLlmCallTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findByTurn(String turnId) {
+    public List<LlmCallTrace> findByTurn(TurnId turnId) {
         return store.of(scope.namespace()).values().stream()
                 .filter(t -> Objects.equals(t.context().turnId(), turnId))
                 .toList();
@@ -68,15 +69,15 @@ public class InMemoryLlmCallTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findDescendants(String rootTurnId) {
+    public List<LlmCallTrace> findDescendants(TurnId rootTurnId) {
         // Grow the set of turns reachable from rootTurnId by following parentTurnId links.
-        Set<String> turnsInTree = new HashSet<>();
+        Set<TurnId> turnsInTree = new HashSet<>();
         turnsInTree.add(rootTurnId);
         boolean changed = true;
         while (changed) {
             changed = false;
             for (LlmCallTrace t : store.of(scope.namespace()).values()) {
-                String parent = t.context().parentTurnId();
+                TurnId parent = t.context().parentTurnId();
                 if (parent != null && turnsInTree.contains(parent) && turnsInTree.add(t.context().turnId())) {
                     changed = true;
                 }

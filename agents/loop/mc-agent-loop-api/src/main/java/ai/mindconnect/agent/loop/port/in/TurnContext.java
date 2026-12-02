@@ -1,8 +1,9 @@
 package ai.mindconnect.agent.loop.port.in;
 
 import java.util.List;
-import java.util.UUID;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
 import ai.mindconnect.agent.loop.port.out.SteeringInbox;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
@@ -29,8 +30,8 @@ import ai.mindconnect.agent.loop.port.out.TurnJournal;
  *                  first advisor outermost
  */
 public record TurnContext(
-        String turnId,
-        String sessionId,
+        TurnId turnId,
+        SessionId sessionId,
         TurnJournal journal,
         TurnEventListener events,
         SteeringInbox steering,
@@ -46,7 +47,7 @@ public record TurnContext(
      * session {@code local}, no steering and no advisors.
      */
     public static TurnContext of(TurnJournal journal, TurnEventListener turnEventListener) {
-        return new TurnContext(UUID.randomUUID().toString(), "local", journal, turnEventListener, List::of, List.of());
+        return new TurnContext(TurnId.random(), SessionId.of("local"), journal, turnEventListener, List::of, List.of());
     }
 
     /** As {@link #of(TurnJournal, TurnEventListener)}, for a program that reads the answer when the turn is over. */

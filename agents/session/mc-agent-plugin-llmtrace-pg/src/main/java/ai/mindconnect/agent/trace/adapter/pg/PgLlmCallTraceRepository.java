@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.trace.adapter.pg;
 
 import ai.mindconnect.agent.EntityId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
@@ -45,8 +46,8 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
                 .partitionKey("namespace", "TEXT", t -> scope.namespace().value())
                 .id("id", "TEXT", t -> t.id().value())
                 .column("session_id", "TEXT", t -> value(t.context().sessionId()))
-                .column("turn_id", "TEXT", t -> t.context().turnId())
-                .column("parent_turn_id", "TEXT", t -> t.context().parentTurnId())
+                .column("turn_id", "TEXT", t -> value(t.context().turnId()))
+                .column("parent_turn_id", "TEXT", t -> value(t.context().parentTurnId()))
                 .column("started_at", "TIMESTAMPTZ", LlmCallTrace::startedAt)
                 .column("depth", "INTEGER", t -> t.context().depth())
                 .column("agent_name", "TEXT", t -> t.context().agentName())
@@ -69,6 +70,10 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
         return id == null ? null : id.value();
     }
 
+    private static String value(TurnId id) {
+        return id == null ? null : id.value();
+    }
+
     public PgLlmCallTraceRepository initSchema() {
         traces.createSchema();
         return this;
@@ -87,8 +92,8 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findByTurn(String turn) {
-        return traces.find("WHERE namespace = ? AND turn_id = ? " + ORDER, scope.namespace().value(), turn);
+    public List<LlmCallTrace> findByTurn(TurnId turn) {
+        return traces.find("WHERE namespace = ? AND turn_id = ? " + ORDER, scope.namespace().value(), turn.value());
     }
 
     @Override
@@ -112,8 +117,8 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
     private static Header header(Row row) throws SQLException {
         TraceContext context = new TraceContext(
                 id(row.string("session_id"), SessionId::of),
-                row.string("turn_id"),
-                row.string("parent_turn_id"),
+                id(row.string("turn_id"), TurnId::of),
+                id(row.string("parent_turn_id"), TurnId::of),
                 orZero(row.integer("depth")), row.string("agent_name"));
         Long duration = row.longValue("duration_ms");
         return new Header(TraceId.of(row.string("id")), context, row.instant("started_at"),
@@ -132,7 +137,7 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findDescendants(String root) {
+    public List<LlmCallTrace> findDescendants(TurnId root) {
         return sql.query("""
                 WITH RECURSIVE tree AS (
                     SELECT id, turn_id, started_at, doc FROM mc_llm_call_trace
@@ -143,7 +148,7 @@ public final class PgLlmCallTraceRepository implements LlmCallTraceRepository {
                     WHERE t.namespace = ?
                 )
                 SELECT doc FROM tree ORDER BY started_at NULLS LAST, id
-                """, traces.mapper(), scope.namespace().value(), root, scope.namespace().value());
+                """, traces.mapper(), scope.namespace().value(), root.value(), scope.namespace().value());
     }
 
     @Override

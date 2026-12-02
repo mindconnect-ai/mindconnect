@@ -14,12 +14,14 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -49,7 +51,7 @@ class LlmChatGatewayProviderTest {
                 TurnMessage.dispatched("c1"),
                 TurnMessage.toolResult("c1", "current_time", "12:00", false));
 
-        LlmChatModelGateway.of(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "Be brief.", List.of(CLOCK), history), event -> { });
+        LlmChatModelGateway.of(chat, "mini").ask(TurnId.of("r1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.NONE, "Be brief.", List.of(CLOCK), history), event -> { });
 
         LlmChatGatewayRequest request = asked.get();
         assertThat(request.configName()).isEqualTo("mini");
@@ -75,7 +77,7 @@ class LlmChatGatewayProviderTest {
                 ContentPart.Image.of(new ContentPart.MediaSource.Inline("aW1n", "image/png")),
                 new ContentPart.Document(new ContentPart.MediaSource.Inline("cGRm", "application/pdf"), "a.pdf")));
 
-        LlmChatModelGateway.of(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(withMedia)), event -> { });
+        LlmChatModelGateway.of(chat, "mini").ask(TurnId.of("r1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(withMedia)), event -> { });
 
         assertThat(asked.get().messages().get(0).parts()).containsExactly(
                 new LlmContent.Text("What is in these?"),
@@ -90,7 +92,7 @@ class LlmChatGatewayProviderTest {
                 ContentPart.Image.of(new ContentPart.MediaSource.Url("https://example.com/cat.png"))));
         LlmChatModelGateway provider = LlmChatModelGateway.of(chat, "mini");
 
-        assertThatThrownBy(() -> provider.ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(byUrl)), event -> { }))
+        assertThatThrownBy(() -> provider.ask(TurnId.of("r1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(byUrl)), event -> { }))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Image from Url");
     }
@@ -101,7 +103,7 @@ class LlmChatGatewayProviderTest {
         LlmChatGateway chat = (request, handler, cancellation, listener) -> asked.set(request);
 
         LlmChatModelGateway.of(chat, "mini")
-                .ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
+                .ask(TurnId.of("r1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
 
         assertThat(asked.get().messages()).extracting(LlmMessage::role).containsExactly(MessageRole.USER);
     }
@@ -115,7 +117,7 @@ class LlmChatGatewayProviderTest {
         };
         List<TurnStreamEvent> events = new ArrayList<>();
 
-        LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), events::add);
+        LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask(TurnId.of("r1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), events::add);
 
         assertThat(answer.messages()).extracting(TurnMessage::type, TurnMessage::text)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(TurnMessage.Type.ASSISTANT, "Twelve o'clock."));
@@ -134,7 +136,7 @@ class LlmChatGatewayProviderTest {
                     List.of(), new LlmCallEvent.ResponseSummary("", List.of(call)), null, null));
         };
 
-        LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(CLOCK), List.of()), e -> { });
+        LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask(TurnId.of("r1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.NONE, "", List.of(CLOCK), List.of()), e -> { });
 
         assertThat(answer.messages()).hasSize(1);
         assertThat(answer.messages().get(0).type()).isEqualTo(TurnMessage.Type.TOOL_CALL);
@@ -149,7 +151,7 @@ class LlmChatGatewayProviderTest {
             handler.accept(new LlmChatStreamChunk.Done(FinishReason.LENGTH, 4, 100, 0, 0));
         };
 
-        LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), e -> { });
+        LlmAnswer answer = LlmChatModelGateway.of(chat, "mini").ask(TurnId.of("r1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), e -> { });
 
         assertThat(answer.truncated()).isTrue();
     }
@@ -170,9 +172,9 @@ class LlmChatGatewayProviderTest {
         LlmChatModelGateway provider = LlmChatModelGateway.of(chat, "mini");
 
         CompletableFuture<LlmAnswer> answer = CompletableFuture.supplyAsync(
-                () -> provider.ask("r1", "s1", new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), e -> { }));
+                () -> provider.ask(TurnId.of("r1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of()), e -> { }));
         assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
-        provider.cancel("r1");
+        provider.cancel(TurnId.of("r1"));
 
         assertThat(aborted.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(answer.get(5, TimeUnit.SECONDS).messages()).isEmpty();
@@ -180,6 +182,6 @@ class LlmChatGatewayProviderTest {
 
     @Test
     void cancelOfARequestNotInFlightDoesNothing() {
-        LlmChatModelGateway.of((request, handler, cancellation, listener) -> { }, "mini").cancel("r9");
+        LlmChatModelGateway.of((request, handler, cancellation, listener) -> { }, "mini").cancel(TurnId.of("r9"));
     }
 }

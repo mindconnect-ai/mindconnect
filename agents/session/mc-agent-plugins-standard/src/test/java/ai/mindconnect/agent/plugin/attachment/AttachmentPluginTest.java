@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.plugin.attachment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.plugin.memory.MessageAsSent;
 
 import java.time.Instant;
@@ -27,7 +28,6 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
@@ -150,7 +150,7 @@ class AttachmentPluginTest {
         assertThat(first.metadata()).containsEntry(AttachmentPlugin.ANNOUNCED, List.of("owl.png", "notes.docx"));
 
         // What was announced is in the history; the next turn says nothing again, a removal is said once.
-        history.add(new TurnMessage("m1", "t1", TurnMessage.Type.USER, first.input(), List.of(), first.metadata()));
+        history.add(new TurnMessage("m1", TurnId.of("t1"), TurnMessage.Type.USER, first.input(), List.of(), first.metadata()));
         assertThat(admitted(session(OWL, NOTES), "And now?").metadata()).isEmpty();
         TurnRequest afterRemoval = admitted(session(OWL), "Still there?");
         assertThat(afterRemoval.input()).hasSize(1);
@@ -160,7 +160,7 @@ class AttachmentPluginTest {
     @Test
     void whoever_inspects_the_session_reads_the_same_notice_without_a_model_call() {
         TurnRequest first = admitted(session(OWL, NOTES), "What is this?");
-        TurnMessage stored = new TurnMessage("m1", "t1", TurnMessage.Type.USER, first.input(), List.of(),
+        TurnMessage stored = new TurnMessage("m1", TurnId.of("t1"), TurnMessage.Type.USER, first.input(), List.of(),
                 first.metadata());
 
         TurnMessage read = registry.all(MessageAsSent.class)
@@ -174,7 +174,7 @@ class AttachmentPluginTest {
     @Test
     void the_model_reads_a_notice_ahead_of_the_users_text_for_what_still_holds() {
         TurnRequest first = admitted(session(OWL, NOTES), "What is this?");
-        history.add(new TurnMessage("m1", "t1", TurnMessage.Type.USER, first.input(), List.of(), first.metadata()));
+        history.add(new TurnMessage("m1", TurnId.of("t1"), TurnMessage.Type.USER, first.input(), List.of(), first.metadata()));
 
         TurnMessage read = asked(session(OWL, NOTES), "t1", List.of()).get(0);
         assertThat(((ContentPart.Text) read.content().get(0)).text())
@@ -203,15 +203,15 @@ class AttachmentPluginTest {
     void a_file_asked_for_again_follows_the_results_of_the_round_in_the_turn_underway() {
         history.add(TurnMessage.toolCalls(List.of(
                 ToolCall.of("c1", "view_attachment", Map.of("name", "owl.png")),
-                ToolCall.of("c2", "bash", Map.of()))).inTurn("t2"));
-        history.add(TurnMessage.toolResult("c1", "view_attachment", "Showing 'owl.png'", false).inTurn("t2"));
-        history.add(TurnMessage.toolResult("c2", "bash", "done", false).inTurn("t2"));
+                ToolCall.of("c2", "bash", Map.of()))).inTurn(TurnId.of("t2")));
+        history.add(TurnMessage.toolResult("c1", "view_attachment", "Showing 'owl.png'", false).inTurn(TurnId.of("t2")));
+        history.add(TurnMessage.toolResult("c2", "bash", "done", false).inTurn(TurnId.of("t2")));
 
         List<TurnMessage> sent = asked(session(OWL), "t2", List.of());
 
         assertThat(sent).hasSize(4);
         assertThat(sent.get(3).type()).isEqualTo(TurnMessage.Type.USER);
-        assertThat(sent.get(3).turnId()).isEqualTo("t2");
+        assertThat(sent.get(3).turnId()).isEqualTo(TurnId.of("t2"));
         assertThat(sent.get(3).content()).contains(OWL_PART);
         assertThat(asked(session(OWL), "t3", List.of())).as("a later turn").hasSize(3);
     }
@@ -220,8 +220,8 @@ class AttachmentPluginTest {
     void a_file_asked_for_under_an_alias_of_the_viewer_follows_the_results_too() {
         AgentDefinition aliasing = HELPER.withToolBindings(ToolBinding.of("show_file").forTool(AttachmentPlugin.VIEW_TOOL));
         history.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "show_file", Map.of("name", "owl.png"),
-                AttachmentPlugin.VIEW_TOOL))).inTurn("t2"));
-        history.add(TurnMessage.toolResult("c1", "show_file", "Showing 'owl.png'", false).inTurn("t2"));
+                AttachmentPlugin.VIEW_TOOL))).inTurn(TurnId.of("t2")));
+        history.add(TurnMessage.toolResult("c1", "show_file", "Showing 'owl.png'", false).inTurn(TurnId.of("t2")));
 
         List<TurnMessage> sent = asked(session(OWL), aliasing, "t2", List.of());
 

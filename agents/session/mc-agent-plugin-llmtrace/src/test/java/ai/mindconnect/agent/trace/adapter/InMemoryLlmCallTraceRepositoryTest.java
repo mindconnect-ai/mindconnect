@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.trace.adapter;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.trace.adapter.memory.InMemoryLlmCallTraceRepository;
 import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
@@ -32,7 +33,7 @@ class InMemoryLlmCallTraceRepositoryTest {
 
         assertThat(repo.findBySession(SESSION))
                 .extracting(t -> t.context().turnId())
-                .containsExactlyInAnyOrder("t2", "t3", "t4");
+                .containsExactlyInAnyOrder(TurnId.of("t2"), TurnId.of("t3"), TurnId.of("t4"));
         assertThat(repo.findBySession(OTHER)).hasSize(1);   // another session's cap is its own
     }
 
@@ -63,7 +64,7 @@ class InMemoryLlmCallTraceRepositoryTest {
     }
 
     private static LlmCallTrace trace(SessionId session, String turn, Instant startedAt) {
-        var context = new TraceContext(session, turn, null, 0, "agent");
+        var context = new TraceContext(session, TurnId.of(turn), null, 0, "agent");
         return new LlmCallTrace(TraceId.random(), context, startedAt, 1, "cfg", "model", 1, 1, 0, 0, "stop",
                 "{}", List.of(), null, null, null);
     }

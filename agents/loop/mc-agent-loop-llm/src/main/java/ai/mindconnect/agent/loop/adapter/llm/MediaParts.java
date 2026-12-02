@@ -4,6 +4,7 @@ import java.util.Base64;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import java.util.List;
 
@@ -32,14 +33,14 @@ final class MediaParts {
 
     private final MediaReader media;
     private final LlmConfig model;
-    private final String turnId;
+    private final TurnId turnId;
     private final boolean viewerOffered;
 
     /**
      * @param model  the configuration of the model asked; {@code null} where nothing is known of it
      * @param turnId the request id of the call, which in a session is the turn's id
      */
-    MediaParts(MediaReader media, LlmConfig model, String turnId, List<ToolDefinition> tools) {
+    MediaParts(MediaReader media, LlmConfig model, TurnId turnId, List<ToolDefinition> tools) {
         this.media = media;
         this.model = model;
         this.turnId = turnId;

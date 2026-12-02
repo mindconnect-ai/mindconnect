@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
  */
 public record TurnMessage(
         String id,
-        String turnId,
+        TurnId turnId,
         Type type,
         List<ContentPart> content,
         List<ToolCall> toolCalls,
@@ -190,7 +190,7 @@ public record TurnMessage(
     }
 
     /** Copy as part of the turn that writes it. */
-    public TurnMessage inTurn(String turnId) {
+    public TurnMessage inTurn(TurnId turnId) {
         return new TurnMessage(id, turnId, type, content, toolCalls, metadata);
     }
 

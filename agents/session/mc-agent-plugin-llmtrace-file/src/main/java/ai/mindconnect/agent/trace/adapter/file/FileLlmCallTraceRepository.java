@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.trace.adapter.file;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.common.util.AtomicFiles;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
@@ -69,12 +70,12 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findByTurn(String turnId) {
+    public List<LlmCallTrace> findByTurn(TurnId turnId) {
         List<LlmCallTrace> result = new ArrayList<>();
         if (!Files.isDirectory(conversationsDir())) return result;
         try (DirectoryStream<Path> convs = Files.newDirectoryStream(conversationsDir())) {
             for (Path conv : convs) {
-                Path turnDir = conv.resolve("traces").resolve(turnId);
+                Path turnDir = conv.resolve("traces").resolve(turnId.value());
                 if (Files.isDirectory(turnDir)) {
                     result.addAll(loadTurnDir(turnDir));
                 }
@@ -88,19 +89,19 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findDescendants(String rootTurnId) {
-        java.util.Map<String, List<LlmCallTrace>> byParent = new java.util.HashMap<>();
+    public List<LlmCallTrace> findDescendants(TurnId rootTurnId) {
+        java.util.Map<TurnId, List<LlmCallTrace>> byParent = new java.util.HashMap<>();
         for (LlmCallTrace t : allTraces()) {
-            String parent = t.context() != null ? t.context().parentTurnId() : null;
+            TurnId parent = t.context() != null ? t.context().parentTurnId() : null;
             if (parent == null) continue;
             byParent.computeIfAbsent(parent, k -> new ArrayList<>()).add(t);
         }
         List<LlmCallTrace> out = new ArrayList<>();
-        java.util.ArrayDeque<String> frontier = new java.util.ArrayDeque<>();
-        java.util.Set<String> visited = new java.util.HashSet<>();
+        java.util.ArrayDeque<TurnId> frontier = new java.util.ArrayDeque<>();
+        java.util.Set<TurnId> visited = new java.util.HashSet<>();
         frontier.add(rootTurnId);
         while (!frontier.isEmpty()) {
-            String parent = frontier.poll();
+            TurnId parent = frontier.poll();
             if (!visited.add(parent)) continue; // protect against pathological cycles
             List<LlmCallTrace> children = byParent.get(parent);
             if (children == null) continue;
@@ -163,8 +164,8 @@ public class FileLlmCallTraceRepository implements LlmCallTraceRepository {
         Files.delete(directory);
     }
 
-    private Path turnDirFor(SessionId sessionId, String turnId) {
-        return conversationsDir().resolve(sessionId.value()).resolve("traces").resolve(turnId);
+    private Path turnDirFor(SessionId sessionId, TurnId turnId) {
+        return conversationsDir().resolve(sessionId.value()).resolve("traces").resolve(turnId.value());
     }
 
     private String filenameFor(LlmCallTrace trace) {

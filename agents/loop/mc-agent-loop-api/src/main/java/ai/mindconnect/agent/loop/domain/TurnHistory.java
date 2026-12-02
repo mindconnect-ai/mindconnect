@@ -63,7 +63,7 @@ public final class TurnHistory {
      * @throws TurnFailedException of kind {@link TurnFailure.Kind#ANSWER_NOT_GIVEN} when the turn gave
      *                             no such answer
      */
-    public static <T> T answer(List<TurnMessage> turn, String turnId, Class<T> type) {
+    public static <T> T answer(List<TurnMessage> turn, TurnId turnId, Class<T> type) {
         Set<String> accepted = turn.stream()
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT && !message.failed()
                         && message.toolName().filter(ANSWER_TOOL::equals).isPresent())

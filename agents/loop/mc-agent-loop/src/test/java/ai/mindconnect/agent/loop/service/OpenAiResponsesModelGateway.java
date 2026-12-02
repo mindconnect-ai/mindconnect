@@ -20,9 +20,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -49,8 +51,8 @@ final class OpenAiResponsesModelGateway implements ModelGateway {
     private final String model;
     private final String instructions;
     private final List<Map<String, Object>> tools;
-    private final Map<String, CompletableFuture<HttpResponse<String>>> inFlight = new ConcurrentHashMap<>();
-    private final Set<String> aborted = ConcurrentHashMap.newKeySet();
+    private final Map<TurnId, CompletableFuture<HttpResponse<String>>> inFlight = new ConcurrentHashMap<>();
+    private final Set<TurnId> aborted = ConcurrentHashMap.newKeySet();
 
     /** @param tools function tools in the Responses wire shape ({@code type: function, name, parameters}) */
     OpenAiResponsesModelGateway(String apiKey, String model, String instructions, List<Map<String, Object>> tools) {
@@ -61,7 +63,7 @@ final class OpenAiResponsesModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("instructions", instructions);
@@ -80,7 +82,7 @@ final class OpenAiResponsesModelGateway implements ModelGateway {
     }
 
     @Override
-    public void cancel(String requestId) {
+    public void cancel(TurnId requestId) {
         CompletableFuture<HttpResponse<String>> call = inFlight.get(requestId);
         if (call != null) {
             aborted.add(requestId);
@@ -145,7 +147,7 @@ final class OpenAiResponsesModelGateway implements ModelGateway {
 
     // ── HTTP ────────────────────────────────────────────────────────────────
 
-    private JsonNode post(String requestId, Map<String, Object> body) {
+    private JsonNode post(TurnId requestId, Map<String, Object> body) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.openai.com/v1/responses"))
                     .timeout(Duration.ofMinutes(2))

@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.scope.Namespace;
@@ -27,7 +28,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 
 /** A called agent is told of with where it came from, so a client need not look its session up. */
@@ -69,15 +69,15 @@ class SessionEventTranslatorTest {
         SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id()), Optional.empty());
 
         translator.interrupted(List.of(
-                new Interruption("t2", "child", Interruption.TOOL_APPROVAL, ToolCall.of("c1", "bash", Map.of()),
+                new Interruption(TurnId.of("t2"), SessionId.of("child"), Interruption.TOOL_APPROVAL, ToolCall.of("c1", "bash", Map.of()),
                         Map.of()),
-                new Interruption("t2", "child", Interruption.USER_INPUT, ToolCall.of("c2", "ask_user", Map.of()),
+                new Interruption(TurnId.of("t2"), SessionId.of("child"), Interruption.USER_INPUT, ToolCall.of("c2", "ask_user", Map.of()),
                         Map.of(Interruption.QUESTION, "Which one?"))));
 
         assertThat(told).extracting(SessionEvent::event).containsExactly(
-                new TurnInterruptionEvent.ApprovalRequested("c1", "bash", Map.of(), "child", "t2", true),
+                new TurnInterruptionEvent.ApprovalRequested("c1", "bash", Map.of(), SessionId.of("child"), TurnId.of("t2"), true),
                 new TurnInterruptionEvent.InputRequested("c2", Interruption.USER_INPUT, "ask_user",
                         Map.of(Interruption.QUESTION, "Which one?")));
-        assertThat(told.get(0).details()).containsEntry("requestId", "c1").containsEntry("callId", "c1");
+        assertThat(told.get(0).details()).containsEntry("callId", "c1").doesNotContainKey("requestId");
     }
 }

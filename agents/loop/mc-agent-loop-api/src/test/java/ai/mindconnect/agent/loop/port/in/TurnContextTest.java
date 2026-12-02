@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 
@@ -22,8 +23,8 @@ class TurnContextTest {
         TurnContext first = TurnContext.of(journal, event -> { });
         TurnContext second = TurnContext.of(journal, event -> { });
 
-        assertThat(first.turnId()).isNotBlank().isNotEqualTo(second.turnId());
-        assertThat(first.sessionId()).isEqualTo("local");
+        assertThat(first.turnId().value()).isNotBlank().isNotEqualTo(second.turnId());
+        assertThat(first.sessionId()).isEqualTo(SessionId.of("local"));
         assertThat(first.journal()).isSameAs(journal);
         assertThat(first.steering().drain()).isEmpty();
         assertThat(first.advisors()).isEmpty();

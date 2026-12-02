@@ -4,6 +4,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
+
 /**
  * A tool call that cannot go on without someone outside: whether a tool may
  * run, a question to the user, a hand-off to a human colleague, a login. The
@@ -28,7 +30,7 @@ import java.util.Optional;
  * @param details   what whoever answers needs to know — the reason a tool
  *                  needs approval, the question to the user
  */
-public record Interruption(String turnId, String sessionId, String kind, ToolCall call,
+public record Interruption(TurnId turnId, SessionId sessionId, String kind, ToolCall call,
                            Map<String, Object> details) {
 
     /** A tool may not run unasked: the answer says whether it runs. */

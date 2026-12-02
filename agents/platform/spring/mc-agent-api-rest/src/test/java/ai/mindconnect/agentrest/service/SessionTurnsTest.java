@@ -16,9 +16,9 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -98,7 +98,7 @@ class SessionTurnsTest {
     }
 
     private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {
-        return new Interruption(turnId.value(), sessionId.value(), Interruption.TOOL_APPROVAL,
+        return new Interruption(turnId, sessionId, Interruption.TOOL_APPROVAL,
                 ToolCall.of(callId, "bash", Map.of()), Map.of());
     }
 

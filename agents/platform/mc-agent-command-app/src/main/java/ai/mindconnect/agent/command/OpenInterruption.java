@@ -14,7 +14,7 @@ record OpenInterruption(String id, String kind, String sessionId, String tool, M
                         String question) {
 
     static OpenInterruption of(Interruption interruption) {
-        return new OpenInterruption(interruption.id(), interruption.kind(), interruption.sessionId(),
+        return new OpenInterruption(interruption.id(), interruption.kind(), interruption.sessionId().value(),
                 interruption.call().toolName(), interruption.call().arguments(), interruption.question().orElse(null));
     }
 

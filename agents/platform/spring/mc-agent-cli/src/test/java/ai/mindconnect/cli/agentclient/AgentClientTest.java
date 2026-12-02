@@ -26,6 +26,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -63,7 +64,7 @@ class AgentClientTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request,
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
                                           TurnEventListener events) {
             prompts.add(request);
             Deque<TurnMessage> script = scripts.entrySet().stream()
@@ -74,7 +75,7 @@ class AgentClientTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 
@@ -156,7 +157,7 @@ class AgentClientTest {
             assertThat(asked.id()).isEqualTo("q1");
             assertThat(asked.question()).contains("Which city?");
             assertThat(asked.toolApproval()).isEmpty();
-            assertThat(asked.sessionId()).isEqualTo(lead.value());
+            assertThat(asked.sessionId()).isEqualTo(lead);
         });
         assertThat(seen).noneMatch(TurnEventView.Done.class::isInstance);
 

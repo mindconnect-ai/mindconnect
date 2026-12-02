@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.service.SessionCostService;
@@ -228,7 +229,7 @@ class SessionDialogAccessTest {
 
     private TraceId trace(SessionId sessionId) {
         TraceId id = TraceId.random();
-        traceRepository.save(new LlmCallTrace(id, new TraceContext(sessionId, "turn-1", null, 0, "helper"),
+        traceRepository.save(new LlmCallTrace(id, new TraceContext(sessionId, TurnId.of("turn-1"), null, 0, "helper"),
                 Instant.parse("2026-11-01T00:00:00Z"), 10, "default", "model", 1, 1, 0, 0, "stop",
                 "{}", List.of(), null, null, null));
         return id;

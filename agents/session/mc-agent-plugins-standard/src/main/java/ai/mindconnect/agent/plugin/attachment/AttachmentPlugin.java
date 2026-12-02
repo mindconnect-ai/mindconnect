@@ -13,6 +13,7 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.domain.ToolOffer;
@@ -215,7 +216,7 @@ public final class AttachmentPlugin implements Plugin {
         }
         Session session = call.context().session();
         List<Attachment> attached = Attachment.of(session);
-        String turnId = call.context().turnId().value();
+        TurnId turnId = call.context().turnId();
         List<TurnMessage> messages = new ArrayList<>();
         List<TurnMessage> shownAgain = new ArrayList<>();
         Map<String, String> askedFor = new LinkedHashMap<>();

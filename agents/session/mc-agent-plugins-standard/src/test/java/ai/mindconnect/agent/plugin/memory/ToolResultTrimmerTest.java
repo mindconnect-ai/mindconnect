@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.service.SkillToolResolver;
 
@@ -30,7 +31,7 @@ class ToolResultTrimmerTest {
     }
 
     private static TurnMessage result(String id, String toolName, String text) {
-        return new TurnMessage(id, "t", TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text(text)), List.of(),
+        return new TurnMessage(id, TurnId.of("t"), TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text(text)), List.of(),
                 Map.of("callId", "c-" + id, "toolName", toolName));
     }
 }

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.loop.builder;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -11,6 +12,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -32,14 +34,14 @@ class AgentLoopAskTest {
     /** Answers with how many user messages it has seen, so a continued conversation shows. */
     private final ModelGateway counting = new ModelGateway() {
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
             long said = prompt.history().stream().filter(m -> m.type() == TurnMessage.Type.USER).count();
             return LlmAnswer.of(List.of(TurnMessage.assistant(said + ": " + prompt.history().getLast().text())),
                     Usage.of(1, 1));
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     };
 
@@ -68,7 +70,7 @@ class AgentLoopAskTest {
         };
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
                 TurnMessage last = prompt.history().getLast();
                 return last.type() == TurnMessage.Type.TOOL_RESULT
                         ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), Usage.of(1, 1))
@@ -77,7 +79,7 @@ class AgentLoopAskTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
         AgentLoop loop = new AgentLoopBuilder().modelGateway(model).instructions("Ask when unsure.")
@@ -87,7 +89,7 @@ class AgentLoopAskTest {
         TurnNotCompletedException unanswered = catchThrowableOfType(TurnNotCompletedException.class,
                 () -> loop.ask(conversation, "Weather?"));
 
-        assertThat(unanswered.outcome().status()).isEqualTo(TurnOutcome.Status.WAITING);
+        assertThat(unanswered.outcome().status()).isEqualTo(TurnOutcome.Status.INTERRUPTED);
         Interruption question = unanswered.outcome().interruptions().get(0);
         TurnOutcome answered = loop.resume(TurnContext.of(conversation), InterruptionAnswer.text(question.id(), "Berlin"));
         assertThat(answered.text()).isEqualTo("Weather in Berlin");

@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -26,7 +27,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -52,10 +52,10 @@ class ToolResultPluginTest {
             Instant.EPOCH);
     private static final String LONG = "0123456789abcdefghijklmnopqrstuvwxyz";
     private static final List<TurnMessage> HISTORY = List.of(
-            new TurnMessage("m1", "t", TurnMessage.Type.USER, List.of(new ContentPart.Text("list the files")),
+            new TurnMessage("m1", TurnId.of("t"), TurnMessage.Type.USER, List.of(new ContentPart.Text("list the files")),
                     List.of(), Map.of()),
             // As the store hands it out: the result in full, the note memory shows in its place beside it.
-            new TurnMessage("m2", "t", TurnMessage.Type.TOOL_RESULT,
+            new TurnMessage("m2", TurnId.of("t"), TurnMessage.Type.TOOL_RESULT,
                     List.of(new ContentPart.Text("a.txt\nb.txt\nc.txt")), List.of(),
                     Map.of(SessionStore.COMPRESSED, "[Tool result removed to save context: 6 tokens, id=m2]")),
             result("m3", "web_search", LONG),
@@ -145,7 +145,7 @@ class ToolResultPluginTest {
     }
 
     private static TurnMessage result(String id, String tool, String text) {
-        return new TurnMessage(id, "t", TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text(text)),
+        return new TurnMessage(id, TurnId.of("t"), TurnMessage.Type.TOOL_RESULT, List.of(new ContentPart.Text(text)),
                 List.of(), Map.of("callId", "c-" + id, "toolName", tool));
     }
 

@@ -6,8 +6,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -59,7 +61,7 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
             new EventType<>("approval_requested", details -> new TurnInterruptionEvent.ApprovalRequested(
                     interruptionId(details), text(details, "toolName"),
                     map(details, "arguments"),
-                    text(details, "originSessionId"), text(details, "turnId"),
+                    sessionId(details, "originSessionId"), turnId(details, "turnId"),
                     // An event stored before it said so came from an approval for which the session counted.
                     !Boolean.FALSE.equals(details.get("forSession"))));
 
@@ -76,8 +78,8 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<SessionStreamEvent.ApprovalResolved> APPROVAL_RESOLVED =
             new EventType<>("approval_resolved", details -> new SessionStreamEvent.ApprovalResolved(
-                    interruptionId(details), text(details, "originSessionId"),
-                    text(details, "turnId"),
+                    interruptionId(details), sessionId(details, "originSessionId"),
+                    turnId(details, "turnId"),
                     SessionStreamEvent.ApprovalResolved.Resolution.valueOf(text(details, "resolution"))));
 
     public static final EventType<SessionStreamEvent.Done> DONE = new EventType<>("done",
@@ -119,13 +121,21 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
         return details.get(key) instanceof String text ? text : null;
     }
 
+    private static SessionId sessionId(Map<String, Object> details, String key) {
+        return details.get(key) instanceof String id ? SessionId.of(id) : null;
+    }
+
+    private static TurnId turnId(Map<String, Object> details, String key) {
+        return details.get(key) instanceof String id ? TurnId.of(id) : null;
+    }
+
     /**
-     * The id of the interruption an event is about: stored under {@code requestId} and, with the
-     * same value, under {@code callId}; either one is enough to read it back.
+     * The id of the interruption an event is about, under {@code callId}; an event an older version
+     * wrote may carry it under {@code requestId} alone.
      */
     private static String interruptionId(Map<String, Object> details) {
-        String requestId = text(details, "requestId");
-        return requestId != null ? requestId : text(details, "callId");
+        String callId = text(details, "callId");
+        return callId != null ? callId : text(details, "requestId");
     }
 
     private static long number(Map<String, Object> details, String key) {

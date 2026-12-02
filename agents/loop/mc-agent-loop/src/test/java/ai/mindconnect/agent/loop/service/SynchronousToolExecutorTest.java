@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.service;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +19,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 
@@ -64,45 +66,45 @@ class SynchronousToolExecutorTest {
 
     @Test
     void theToolsAnswerIsTheResult() {
-        executor.execute("r1", "s1", call("c1", "echo", Map.of("text", "hi")));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "echo", Map.of("text", "hi")));
 
-        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("you said hi"));
+        assertThat(executor.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("you said hi"));
     }
 
     @Test
     void whatTheToolThrowsIsAFailedResult() {
-        executor.execute("r1", "s1", call("c1", "broken", Map.of()));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "broken", Map.of()));
 
-        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed("out of order"));
+        assertThat(executor.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed("out of order"));
     }
 
     @Test
     void aToolTheResolverDoesNotKnowFails() {
-        executor.execute("r1", "s1", call("c1", "missing", Map.of()));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "missing", Map.of()));
 
-        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed("No tool named missing"));
+        assertThat(executor.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed("No tool named missing"));
     }
 
     @Test
     void aResultIsHandedOutOnce() {
-        executor.execute("r1", "s1", call("c1", "echo", Map.of("text", "hi")));
-        executor.result("s1", "c1");
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "echo", Map.of("text", "hi")));
+        executor.result(SessionId.of("s1"), "c1");
 
-        assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Lost.class);
+        assertThat(executor.result(SessionId.of("s1"), "c1")).isInstanceOf(ToolResult.Lost.class);
     }
 
     @Test
     void a_call_whose_tool_asks_runs_until_it_is_answered_and_the_answer_is_its_result() {
-        executor.execute("r1", "s1", call("c1", "ask", Map.of("question", "Which year?")));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "ask", Map.of("question", "Which year?")));
 
-        assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
-        assertThat(executor.waitingInterruptions("r1")).containsExactly(new Interruption("r1", "s1", "user_input",
+        assertThat(executor.result(SessionId.of("s1"), "c1")).isInstanceOf(ToolResult.Running.class);
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).containsExactly(new Interruption(TurnId.of("r1"), SessionId.of("s1"), "user_input",
                 ToolCall.of("c1", "ask", Map.of("question", "Which year?")), Map.of("question", "Which year?")));
 
         executor.answer(InterruptionAnswer.text("c1", "2026"));
 
-        assertThat(executor.waitingInterruptions("r1")).isEmpty();
-        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("2026"));
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).isEmpty();
+        assertThat(executor.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("2026"));
     }
 
     @Test
@@ -115,24 +117,24 @@ class SynchronousToolExecutorTest {
         SynchronousToolExecutor withoutAgent = new SynchronousToolExecutor(ToolResolver.of(List.of(DELEGATE)), task -> {
             throw new IllegalArgumentException("this loop cannot hand a task to other agents");
         }, name -> ToolPermission.decide(List.of(), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
-        withoutAgent.execute("r1", "s1", call("c1", "delegate", Map.of()));
+        withoutAgent.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delegate", Map.of()));
 
-        assertThat(withoutAgent.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class,
+        assertThat(withoutAgent.result(SessionId.of("s1"), "c1")).isInstanceOfSatisfying(ToolResult.Finished.class,
                 finished -> assertThat(finished.failed()).isTrue());
     }
 
     @Test
     void the_answer_of_the_agent_a_call_is_handed_to_is_its_result() {
-        executor.execute("r1", "s1", call("c1", "delegate", Map.of()));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delegate", Map.of()));
 
-        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("reviewed: review it"));
+        assertThat(executor.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("reviewed: review it"));
     }
 
     @Test
     void several_agents_answer_together_and_one_that_fails_does_not_fail_the_call() {
-        executor.execute("r1", "s1", call("c1", "delegate", Map.of("both", true)));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delegate", Map.of("both", true)));
 
-        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok(
+        assertThat(executor.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok(
                 "## 1. reviewer\nreviewed: review it\n\n## 2. nobody\nError: no agent nobody"));
     }
 

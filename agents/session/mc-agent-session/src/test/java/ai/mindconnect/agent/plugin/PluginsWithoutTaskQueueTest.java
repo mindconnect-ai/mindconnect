@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.service.DefaultSessionService;
@@ -38,7 +39,6 @@ import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.ToolInvocation;

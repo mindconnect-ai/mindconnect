@@ -22,6 +22,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -32,6 +33,7 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -46,7 +48,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -78,7 +79,7 @@ class SessionIdleTest {
         }
 
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
             prompts.add(request);
             String agent = scripts.keySet().stream().filter(request.instructions()::startsWith).findFirst().orElse("");
             holds.getOrDefault(agent, CompletableFuture.completedFuture(null)).join();
@@ -91,7 +92,7 @@ class SessionIdleTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 
@@ -226,7 +227,7 @@ class SessionIdleTest {
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_ANSWER);
         // No turn of the lead runs: the caller follows the sub-agent's turn that was answered.
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id())))
-                .contains(TurnId.of(open.turnId()));
+                .contains(open.turnId());
 
         assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(runtime.messages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
@@ -291,7 +292,7 @@ class SessionIdleTest {
     }
 
     /** Completes at the turn's standstill. */
-    private java.util.concurrent.CompletableFuture<Turn> stopped(ai.mindconnect.agent.session.domain.TurnId turnId) {
+    private java.util.concurrent.CompletableFuture<Turn> stopped(ai.mindconnect.agent.loop.domain.TurnId turnId) {
         return runtime.follow(turnId, event -> { });
     }
 }

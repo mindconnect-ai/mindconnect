@@ -157,7 +157,6 @@
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-tool-api</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-tool</classpathDependencyExclude>
-                                <classpathDependencyExclude>ai.mindconnect:mc-agent-domain</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-jackson</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-scope</classpathDependencyExclude>

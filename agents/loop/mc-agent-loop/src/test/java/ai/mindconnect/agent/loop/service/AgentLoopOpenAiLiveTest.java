@@ -9,10 +9,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -33,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIf("openAiEnabled")
 class AgentLoopOpenAiLiveTest {
 
-    private static final String SESSION = "session-1";
+    private static final SessionId SESSION = SessionId.of("session-1");
 
     private static final Map<String, Object> WEATHER_TOOL = Map.of(
             "type", "function",
@@ -86,17 +88,17 @@ class AgentLoopOpenAiLiveTest {
             this.tools = tools;
         }
 
-        @Override public void execute(String requestId, String sessionId, ToolCall call) {
+        @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call) {
             executed.add(call);
             whileExecuting.run();
             results.put(call.callId(), ToolResult.ok(tools.get(call.toolName()).apply(call.arguments())));
         }
 
-        @Override public ToolResult result(String sessionId, String callId) {
+        @Override public ToolResult result(SessionId sessionId, String callId) {
             return results.getOrDefault(callId, new ToolResult.Lost("unknown callId"));
         }
 
-        @Override public void cancel(String requestId) {
+        @Override public void cancel(TurnId requestId) {
             // every tool has finished before execute returns
         }
     }
@@ -131,7 +133,7 @@ class AgentLoopOpenAiLiveTest {
     }
 
     private TurnContext turn() {
-        return new TurnContext("req1", SESSION, log, events::add, this::drainInbox, List.of());
+        return new TurnContext(TurnId.of("req1"), SESSION, log, events::add, this::drainInbox, List.of());
     }
 
     // ── tests ───────────────────────────────────────────────────────────────
@@ -185,7 +187,7 @@ class AgentLoopOpenAiLiveTest {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
-            loop.cancel("req1");
+            loop.cancel(TurnId.of("req1"));
         });
 
         long startedAt = System.nanoTime();

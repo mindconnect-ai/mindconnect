@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
@@ -26,7 +27,6 @@ import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.common.Facade;
@@ -333,7 +333,7 @@ public interface SessionRuntime extends AutoCloseable {
     default <T> T ask(SessionId sessionId, List<ContentPart> content, Class<T> answerType) {
         TurnId turnId = turnService().submit(TurnRequest.answering(sessionId, content, answerType));
         follow(turnId, event -> { }).join().answered();
-        return TurnHistory.answer(turnService().messages(sessionId, turnId), turnId.value(), answerType);
+        return TurnHistory.answer(turnService().messages(sessionId, turnId), turnId, answerType);
     }
 
     /** As {@link #ask(SessionId, List, Class)}, for a message that is text only. */

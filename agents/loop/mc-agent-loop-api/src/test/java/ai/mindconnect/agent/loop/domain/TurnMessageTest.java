@@ -53,12 +53,12 @@ class TurnMessageTest {
     void storing_and_extending_a_message_keep_its_parts() {
         ContentPart image = ContentPart.Image.of(new ContentPart.MediaSource.FileId("file-1"));
         TurnMessage stored = user(new ContentPart.Text("look"), image)
-                .inTurn("turn-1")
+                .inTurn(TurnId.of("turn-1"))
                 .stored("m1")
                 .with("durationMs", 12L);
 
         assertThat(stored.id()).isEqualTo("m1");
-        assertThat(stored.turnId()).isEqualTo("turn-1");
+        assertThat(stored.turnId()).isEqualTo(TurnId.of("turn-1"));
         assertThat(stored.content()).containsExactly(new ContentPart.Text("look"), image);
         assertThat(stored.metadata()).containsEntry("durationMs", 12L);
     }
@@ -110,7 +110,7 @@ class TurnMessageTest {
     @Test
     void a_new_text_keeps_id_turn_metadata_and_media_and_stands_where_the_first_text_stood() {
         ContentPart image = ContentPart.Image.of(new ContentPart.MediaSource.Url("https://example.org/a.png"));
-        TurnMessage said = new TurnMessage("m1", "t1", TurnMessage.Type.USER,
+        TurnMessage said = new TurnMessage("m1", TurnId.of("t1"), TurnMessage.Type.USER,
                 List.of(image, new ContentPart.Text("first"), new ContentPart.Text("second")), List.of(),
                 Map.of("source", "mail"));
 
@@ -118,7 +118,7 @@ class TurnMessageTest {
 
         assertThat(changed.content()).containsExactly(image, new ContentPart.Text("rewritten"));
         assertThat(changed.id()).isEqualTo("m1");
-        assertThat(changed.turnId()).isEqualTo("t1");
+        assertThat(changed.turnId()).isEqualTo(TurnId.of("t1"));
         assertThat(changed.metadata()).isEqualTo(Map.of("source", "mail"));
         assertThat(user(image).withText("caption").content()).containsExactly(image, new ContentPart.Text("caption"));
     }

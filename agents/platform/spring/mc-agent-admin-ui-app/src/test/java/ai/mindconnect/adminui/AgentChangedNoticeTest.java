@@ -17,6 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -67,8 +68,8 @@ class AgentChangedNoticeTest {
             ManagedAgent agent = agents.create(ManagedAgent.of(
                     AgentDefinition.of("notice-test", "Tests.", "First instructions.")));
             ManagedSession chat = sessions.openOn(DEV_USER, agent.id());
-            registry.get(SessionStore.class).append(chat.id(), List.of(TurnMessage.user("Hello.").inTurn("t1"),
-                    TurnMessage.assistant("Hi.").inTurn("t1")));
+            registry.get(SessionStore.class).append(chat.id(), List.of(TurnMessage.user("Hello.").inTurn(TurnId.of("t1")),
+                    TurnMessage.assistant("Hi.").inTurn(TurnId.of("t1"))));
             assertThat(page(chat)).doesNotContain("chat-agent-notice");
 
             agents.update(agent.id(), agent.version(), stored -> stored.withDefinition(

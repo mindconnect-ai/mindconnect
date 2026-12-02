@@ -13,11 +13,11 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 
@@ -172,7 +172,7 @@ public interface TurnService {
             }
             TurnId waiting = unfinished.filter(turn -> turn.interruptions().contains(asked.get()))
                     .map(Turn::id)
-                    .orElse(TurnId.of(asked.get().turnId()));
+                    .orElse(asked.get().turnId());
             byTurn.computeIfAbsent(waiting, any -> new ArrayList<>()).add(answer);
         }
         byTurn.forEach(this::resume);

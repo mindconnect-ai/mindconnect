@@ -6,8 +6,8 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.SessionEventTranslator;
@@ -57,7 +57,7 @@ final class InterruptionAnswerDispatcher {
         for (int i = 0; i < inTime.size(); i++) {
             // To the task of the turn that asked — a sub-agent's when the
             // call is one of its; the turns above it are woken as it ends.
-            queue.notify(answered.get(i).turnId(), TurnWorker.interruptionAnswer(inTime.get(i)));
+            queue.notify(answered.get(i).turnId().value(), TurnWorker.interruptionAnswer(inTime.get(i)));
             if (Interruption.TOOL_APPROVAL.equals(answered.get(i).kind())) {
                 ApprovalTimeLimit.withdraw(queue, answered.get(i).turnId(), answered.get(i).id());
             }
