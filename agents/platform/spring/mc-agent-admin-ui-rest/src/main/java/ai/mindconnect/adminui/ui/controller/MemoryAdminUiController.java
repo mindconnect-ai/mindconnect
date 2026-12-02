@@ -22,7 +22,6 @@ import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
 import ai.mindconnect.ui.model.UiToast;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -66,18 +65,11 @@ public class MemoryAdminUiController {
     private final Oversight oversight;
     private final CurrentUsers currentUsers;
 
-    @Autowired
     public MemoryAdminUiController(ObjectProvider<PluginRegistry> registry, Oversight oversight,
                                    CurrentUsers currentUsers) {
-        this(registry.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null),
-                registry.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null),
-                oversight, currentUsers);
-    }
-
-    MemoryAdminUiController(UserMemoryService memory, AgentManagement agentManagement, Oversight oversight,
-                            CurrentUsers currentUsers) {
-        this.memory = memory;
-        this.agentManagement = agentManagement;
+        this.memory = registry.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null);
+        this.agentManagement = registry.stream().findFirst().flatMap(found -> found.find(AgentManagement.class))
+                .orElse(null);
         this.oversight = oversight;
         this.currentUsers = currentUsers;
     }

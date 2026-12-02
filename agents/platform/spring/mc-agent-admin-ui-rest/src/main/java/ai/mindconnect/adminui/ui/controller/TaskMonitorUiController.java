@@ -32,7 +32,7 @@ public class TaskMonitorUiController {
     @GetMapping
     public UiPatch open(@CurrentUser UserId user) {
         UiDialog dialog = UiDialog.of("Task queue", null,
-                TaskMonitorComponent.body(monitor.snapshot().in(scope.namespace()), user.value()));
+                TaskMonitorComponent.body(monitor.seenBy(monitor.snapshot(), user, scope.namespace()), user.value()));
         dialog.setId(TaskMonitorComponent.DIALOG_ID);
         return UiPatch.of()
                 .patch(UiPatch.Operation.remove(TaskMonitorComponent.DIALOG_ID))

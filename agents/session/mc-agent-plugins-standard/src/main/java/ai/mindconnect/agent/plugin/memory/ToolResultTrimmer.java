@@ -5,7 +5,9 @@ import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import java.util.List;
 import java.util.function.BiConsumer;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -30,14 +32,17 @@ final class ToolResultTrimmer {
     private static final int TURNS_LEFT_ALONE = 2;
 
     private final TokenCounter counter;
+    private final AgentDefinition agent;
     private final BiConsumer<TurnMessage, String> remember;
 
     /**
+     * @param agent    whose history it is: its bindings say under which name it calls the skill tool
      * @param remember told each result that is newly shown as a note, and
      *                 the note
      */
-    ToolResultTrimmer(TokenCounter counter, BiConsumer<TurnMessage, String> remember) {
+    ToolResultTrimmer(TokenCounter counter, AgentDefinition agent, BiConsumer<TurnMessage, String> remember) {
         this.counter = counter;
+        this.agent = agent;
         this.remember = remember;
     }
 
@@ -104,13 +109,14 @@ final class ToolResultTrimmer {
     }
 
     /** The tool results before {@code end} that may become a note, oldest first. */
-    private static List<Integer> prunable(List<TurnMessage> messages, int end) {
+    private List<Integer> prunable(List<TurnMessage> messages, int end) {
         List<Integer> prunable = new ArrayList<>();
         for (int i = 0; i < end; i++) {
             TurnMessage message = messages.get(i);
             if (message.type() == TurnMessage.Type.TOOL_RESULT
                     && !(message.metadata().get(SessionStore.COMPRESSED) instanceof String)
-                    && message.toolName().filter(SkillToolResolver.TOOL::equals).isEmpty()) {
+                    && message.toolName().filter(name -> SkillToolResolver.TOOL.equals(AliasTool.registryName(agent, name)))
+                            .isEmpty()) {
                 prunable.add(i);
             }
         }

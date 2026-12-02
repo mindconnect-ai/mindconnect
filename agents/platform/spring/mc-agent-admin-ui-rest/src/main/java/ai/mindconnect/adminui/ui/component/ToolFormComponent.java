@@ -71,7 +71,7 @@ public final class ToolFormComponent implements UiComponent {
 
         // A stored name the registry no longer knows is still offered, so the row stays editable.
         java.util.SortedMap<String, java.util.SortedSet<String>> byGroup = new java.util.TreeMap<>();
-        // Without the derived tools: a definition drops them on the way in, so a row for one would never save.
+        // Without the derived tools: the plugins offer them anyway; one is shaped under "(custom name)".
         toolRegistry.toolNamesByGroup().forEach((g, names) -> names.stream()
                 .filter(n -> !derived.contains(n))
                 .forEach(n -> byGroup.computeIfAbsent(g, k -> new java.util.TreeSet<>()).add(n)));

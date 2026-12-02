@@ -22,6 +22,7 @@ import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import java.time.Clock;
@@ -146,7 +147,7 @@ class MemoryAdminUiControllerTest {
 
     @Test
     void withoutTheMemoryThePageSaysSo() throws Exception {
-        assertThat(json(new MemoryAdminUiController((UserMemoryService) null, null, oversight(openDefault(), false),
+        assertThat(json(new MemoryAdminUiController(runtimeWith(null), oversight(openDefault(), false),
                 currentUsers()).list(null, null))).contains("keeps no memory");
     }
 
@@ -189,7 +190,19 @@ class MemoryAdminUiControllerTest {
     }
 
     private MemoryAdminUiController controller(NamespaceService namespaces, boolean authEnabled) {
-        return new MemoryAdminUiController(memory, null, oversight(namespaces, authEnabled), currentUsers());
+        return new MemoryAdminUiController(runtimeWith(memory), oversight(namespaces, authEnabled), currentUsers());
+    }
+
+    /** The runtime as the controller finds it: with {@code memory}, or without any for null. */
+    private static ObjectProvider<PluginRegistry> runtimeWith(UserMemoryService memory) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        if (memory != null) {
+            registry.provide(UserMemoryService.class, () -> memory);
+        }
+        registry.start();
+        var beans = new StaticListableBeanFactory();
+        beans.addBean("registry", registry);
+        return beans.getBeanProvider(PluginRegistry.class);
     }
 
     private static DefaultNamespaceService openDefault() {

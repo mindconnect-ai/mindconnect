@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.protocol.runtime;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +38,7 @@ class ResponseAssemblerTest {
     private static final String TURN = "turn-1";
 
     private final ResponseAssembler assembler =
-            new ResponseAssembler("resp_1", "conv_1", "sess_1", "test-agent");
+            new ResponseAssembler("resp_1", "conv_1", "sess_1", AgentDefinition.of("test-agent", "Tests.", "You test."));
 
     private static <T extends StreamEvent> SessionEvent said(EventType<T> type, T payload) {
         return SessionEvent.of(SessionId.of("sess_1"), Optional.of(TurnId.of(TURN)), Optional.empty(), payload);
@@ -179,6 +181,21 @@ class ResponseAssemblerTest {
     }
 
     @Test
+    void theCallThatHandsATaskToAnAgentUnderAnAliasIsNotAFunctionCallEither() {
+        ResponseAssembler aliasing = new ResponseAssembler("resp_2", "conv_1", "sess_1",
+                AgentDefinition.of("lead", "Leads.", "You lead.").withToolBindings(
+                        ToolBinding.of("delegate").forTool("run_agent")));
+        aliasing.accept(called("c1", "delegate", Map.of("name", "researcher", "message", "find X")));
+        aliasing.subAgentStarted("turn-2", "researcher", "sub-session");
+        aliasing.subAgentEnded("turn-2", "X found");
+        aliasing.accept(result("c1", "delegate", "X found"));
+        ended(aliasing, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
+
+        assertThat(aliasing.snapshot().output()).extracting(entry -> entry.item().getClass().getSimpleName())
+                .containsExactly("AgentCall", "FunctionCallOutput");
+    }
+
+    @Test
     void anAnswerThatWasNotStreamedIsHeardWhenItIsStored() {
         assembler.accept(written(TurnMessage.assistant("whole answer")));
         ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
@@ -252,7 +269,7 @@ class ResponseAssemblerTest {
     @Test
     void liveEventsNeverOvertakeTheReplayedBacklog() throws Exception {
         for (int run = 0; run < 50; run++) {
-            ResponseAssembler a = new ResponseAssembler("resp_" + run, "conv", "sess", "agent");
+            ResponseAssembler a = new ResponseAssembler("resp_" + run, "conv", "sess", AgentDefinition.of("agent", "Tests.", "You test."));
             for (int i = 0; i < 200; i++) {
                 a.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("t" + i)));
             }

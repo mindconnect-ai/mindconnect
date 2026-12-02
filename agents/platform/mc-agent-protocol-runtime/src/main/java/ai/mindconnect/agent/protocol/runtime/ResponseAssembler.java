@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.protocol.runtime;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -48,7 +50,7 @@ public final class ResponseAssembler {
     private final String responseId;
     private final String conversationId;
     private final String sessionId;
-    private final String agentName;
+    private final AgentDefinition agent;
     private final Instant createdAt = Instant.now();
 
     private final List<ConversationItemRecord> items = new ArrayList<>();
@@ -99,12 +101,13 @@ public final class ResponseAssembler {
         }
     }
 
+    /** @param agent the agent of the response's session: its bindings say under which names it delegates */
     public ResponseAssembler(String responseId, String conversationId,
-                             String sessionId, String agentName) {
+                             String sessionId, AgentDefinition agent) {
         this.responseId = responseId;
         this.conversationId = conversationId;
         this.sessionId = sessionId;
-        this.agentName = agentName;
+        this.agent = agent;
         emit(new ResponseEvent.Created(responseId, ++seq));
         emit(new ResponseEvent.InProgress(responseId, ++seq));
     }
@@ -153,7 +156,7 @@ public final class ResponseAssembler {
     private void onMessage(TurnMessage message) {
         switch (message.type()) {
             case TOOL_CALL -> message.toolCalls().forEach(call -> {
-                if (DELEGATION_TOOLS.contains(call.toolName())) {
+                if (DELEGATION_TOOLS.contains(AliasTool.registryName(agent, call.toolName()))) {
                     delegatingCalls.add(call.callId());
                 } else {
                     onToolCall(call.callId(), call.toolName(), call.arguments());
@@ -241,7 +244,7 @@ public final class ResponseAssembler {
     }
 
     public synchronized Response snapshot() {
-        return new Response(responseId, conversationId, sessionId, agentName,
+        return new Response(responseId, conversationId, sessionId, agent.name(),
                 status, incompleteReason, null, null, List.copyOf(items),
                 usage, error, Map.copyOf(metadata), createdAt, completedAt);
     }

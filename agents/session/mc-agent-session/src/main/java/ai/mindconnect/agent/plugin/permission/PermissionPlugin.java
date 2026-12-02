@@ -28,6 +28,7 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -90,9 +91,11 @@ public final class PermissionPlugin implements Plugin {
                 SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));
 
         // What a tool says of itself decides between running and asking, never whether it is offered.
+        // First in order, so last of the after-hooks: the final offer, with the tools plugins add and
+        // the names bindings give them.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> tools.stream()
                 .filter(tool -> effect(registry, tool.name(), context, () -> false) != PermissionEffect.DENY)
-                .toList());
+                .toList(), Ordered.FIRST);
 
         SessionToolResolver everyTool = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
         registry.before(SessionHook.TOOL_CALL, invocation ->

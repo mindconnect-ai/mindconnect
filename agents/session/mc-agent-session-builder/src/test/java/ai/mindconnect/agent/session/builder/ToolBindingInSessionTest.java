@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Timeout;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -194,6 +195,30 @@ class ToolBindingInSessionTest {
         assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
                 .contains("search_orders").doesNotContain("run_agent", "run_agents", "list_agents", "read_howto",
                         SkillToolResolver.TOOL);
+    }
+
+    @Test
+    void a_rule_that_denies_a_tool_a_plugin_offers_takes_it_from_the_offer() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
+                .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
+                .agent(AgentDefinition.of("helper", "Helps.", "You help."))
+                .permissionRule(PermissionRule.deny(SkillToolResolver.TOOL), PermissionRule.deny("run_agent")))) {
+            runtime.ask(runtime.openSession(agent(SEARCH_ORDERS).withSubAgents(List.of("helper"))).id(), "Find it.");
+        }
+        assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
+                .contains("search_orders", "run_agents").doesNotContain(SkillToolResolver.TOOL, "run_agent");
+    }
+
+    @Test
+    void a_rule_that_denies_the_alias_of_a_tool_a_plugin_offers_takes_the_alias_from_the_offer() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
+                .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
+                .permissionRule(PermissionRule.deny("read_howto")))) {
+            runtime.ask(runtime.openSession(agent(SEARCH_ORDERS,
+                    ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL))).id(), "Find it.");
+        }
+        assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
+                .contains("search_orders").doesNotContain("read_howto", SkillToolResolver.TOOL);
     }
 
     private SessionRuntime runtime(SessionRuntimeBuilder builder) {

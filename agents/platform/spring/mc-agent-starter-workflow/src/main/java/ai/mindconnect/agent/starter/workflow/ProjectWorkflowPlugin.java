@@ -18,6 +18,8 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.loop.tool.AliasTool;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
@@ -39,14 +41,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 public final class ProjectWorkflowPlugin implements Plugin {
 
-    /**
-     * Ahead of the tool registry, so the project's {@code run_workflow} is the one a call reaches, and
-     * ahead of the permission filter of the offer, so a rule that denies the tool still takes it away.
-     */
+    /** Ahead of the tool registry, so the project's {@code run_workflow} is the one a call reaches. */
     static final int FIRST = -100;
-
-    /** What steers the agent's own toolset, or asks the user, is nothing a workflow step calls. */
-    private static final Set<String> NOT_FOR_WORKFLOWS = Set.of(ProjectWorkflowFiles.TOOL, "tool_search", "ask_user");
 
     @Override
     public String name() {
@@ -55,6 +51,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.contribute(PluginTool.class, PluginTool.offered(ProjectWorkflowFiles.TOOL));
         registry.contribute(SessionToolResolver.class, (agent, session) -> new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinitions() {
@@ -66,6 +63,8 @@ public final class ProjectWorkflowPlugin implements Plugin {
                 return ProjectWorkflowFiles.TOOL.equals(name) ? tool(registry, agent, session) : Optional.empty();
             }
         }, FIRST);
+        // At the default order, as the other plugins that add a tool of their own: the agent's bindings
+        // then shape it, and the permission filter rules on it.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             if (tools.stream().anyMatch(tool -> ProjectWorkflowFiles.TOOL.equals(tool.name()))) {
                 return tools;
@@ -77,7 +76,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
             List<ToolDefinition> offered = new ArrayList<>(tools);
             offered.add(workflows.get().definition());
             return offered;
-        }, FIRST);
+        });
     }
 
     /** The project's {@code run_workflow} for this agent; empty where the project keeps no workflow. */
@@ -91,9 +90,12 @@ public final class ProjectWorkflowPlugin implements Plugin {
         List<PermissionRule> rules = registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(session).stream()).toList();
         Optional<PermissionEffect> unruled = registry.findSetting(PermissionPlugin.UNRULED);
+        // A step reaches its tools through the tool registry: a tool a plugin brings of its own, run_workflow,
+        // tool_search or ask_user say, is none it can call, under whatever name the agent binds it.
+        Set<String> pluginTools = PluginTool.names(registry);
         List<Map<String, Object>> callerTools = new ArrayList<>();
         for (ToolBinding binding : bound(registry, agent, session)) {
-            if (NOT_FOR_WORKFLOWS.contains(binding.name())) continue;
+            if (pluginTools.contains(AliasTool.registryName(binding))) continue;
             // As the permission plugin rules on a call of the agent's: the rules, the setting for un-ruled
             // tools, what the tool says of itself; a binding that asks makes an allowed tool ask.
             PermissionEffect effect = PermissionRule.effectOf(rules, binding.name(), unruled,

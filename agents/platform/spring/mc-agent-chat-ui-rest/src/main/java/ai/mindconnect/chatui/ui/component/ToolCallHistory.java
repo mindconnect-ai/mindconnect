@@ -2,6 +2,8 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.tool.AliasTool;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,12 +26,16 @@ public final class ToolCallHistory {
     /** Whose messages these are: a long result is downloaded from that session. */
     private final ai.mindconnect.agent.SessionId sessionId;
     private final ObjectMapper json;
+    /** Whose calls these are, null when unknown: its bindings may show a sub-agent tool under an alias. */
+    private final ManagedAgent agent;
 
     public ToolCallHistory(ai.mindconnect.agent.SessionId sessionId,
-                           MessageListComponent.SubAgentTreeProvider subAgentTree, ObjectMapper json) {
+                           MessageListComponent.SubAgentTreeProvider subAgentTree, ObjectMapper json,
+                           ManagedAgent agent) {
         this.sessionId = sessionId;
         this.subAgentTree = subAgentTree;
         this.json = json;
+        this.agent = agent;
     }
 
     /**
@@ -71,7 +77,7 @@ public final class ToolCallHistory {
                 String result   = m.message().text();
                 long   duration = m.durationMillis().orElse(0L);
 
-                boolean isSubAgent = "run_agent".equals(toolName) || "run_agents".equals(toolName);
+                boolean isSubAgent = isSubAgent(toolName);
                 // The flag is what the runtime records; results without it carry the prefix.
                 boolean failed     = "true".equals(String.valueOf(m.message().metadata().get("failed")))
                         || result.startsWith("Error:");
@@ -117,7 +123,7 @@ public final class ToolCallHistory {
                 for (ToolCall call : m.message().toolCalls()) {
                     String id   = call.callId() == null ? "" : call.callId();
                     String name = call.toolName();
-                    boolean isSubAgent = "run_agent".equals(name) || "run_agents".equals(name);
+                    boolean isSubAgent = isSubAgent(name);
                     if (!isSubAgent || id.isEmpty() || !byCallId.getOrDefault(id, List.of()).isEmpty()) continue;
                     List<TaskCardComponent> subCards = subAgentTree.cardsFor(
                             id, true, argsByCallId.get(id), null);
@@ -144,5 +150,10 @@ public final class ToolCallHistory {
         } catch (Exception e) {
             return java.util.Optional.empty();
         }
+    }
+
+    private boolean isSubAgent(String toolName) {
+        String tool = agent == null ? toolName : AliasTool.registryName(agent.definition(), toolName);
+        return "run_agent".equals(tool) || "run_agents".equals(tool);
     }
 }

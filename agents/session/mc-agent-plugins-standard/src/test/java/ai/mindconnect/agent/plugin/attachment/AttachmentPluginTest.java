@@ -21,6 +21,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
@@ -127,7 +128,11 @@ class AttachmentPluginTest {
     }
 
     private List<TurnMessage> asked(Session session, String turnId, List<ToolDefinition> tools) {
-        ModelCall call = new ModelCall(new AgentContext(session, HELPER, TurnId.of(turnId)),
+        return asked(session, HELPER, turnId, tools);
+    }
+
+    private List<TurnMessage> asked(Session session, AgentDefinition agent, String turnId, List<ToolDefinition> tools) {
+        ModelCall call = new ModelCall(new AgentContext(session, agent, TurnId.of(turnId)),
                 new LlmPrompt(ModelSettings.NONE, "You help.", tools, history), ModelCall.TURN, event -> { });
         List<TurnMessage> sent = new ArrayList<>();
         registry.run(SessionHook.MODEL_CALL, call, reached -> {
@@ -209,5 +214,17 @@ class AttachmentPluginTest {
         assertThat(sent.get(3).turnId()).isEqualTo("t2");
         assertThat(sent.get(3).content()).contains(OWL_PART);
         assertThat(asked(session(OWL), "t3", List.of())).as("a later turn").hasSize(3);
+    }
+
+    @Test
+    void a_file_asked_for_under_an_alias_of_the_viewer_follows_the_results_too() {
+        AgentDefinition aliasing = HELPER.withToolBindings(ToolBinding.of("show_file").forTool(AttachmentPlugin.VIEW_TOOL));
+        history.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "show_file", Map.of("name", "owl.png")))).inTurn("t2"));
+        history.add(TurnMessage.toolResult("c1", "show_file", "Showing 'owl.png'", false).inTurn("t2"));
+
+        List<TurnMessage> sent = asked(session(OWL), aliasing, "t2", List.of());
+
+        assertThat(sent).hasSize(3);
+        assertThat(sent.get(2).content()).contains(OWL_PART);
     }
 }

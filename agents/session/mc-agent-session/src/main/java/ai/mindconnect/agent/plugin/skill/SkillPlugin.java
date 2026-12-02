@@ -95,10 +95,10 @@ public final class SkillPlugin implements Plugin {
      */
     private static Optional<String> loadedSkill(ToolInvocation invocation) {
         ToolCall call = invocation.call();
-        Optional<ToolBinding> binding = invocation.context().agent().binding(call.toolName());
-        if (!SkillToolResolver.TOOL.equals(binding.map(AliasTool::registryName).orElse(call.toolName()))) {
+        if (!SkillToolResolver.TOOL.equals(AliasTool.registryName(invocation.context().agent(), call.toolName()))) {
             return Optional.empty();
         }
+        Optional<ToolBinding> binding = invocation.context().agent().binding(call.toolName());
         Map<String, Object> arguments = new HashMap<>(call.arguments());
         binding.ifPresent(bound -> arguments.putAll(bound.fixedParameters()));
         return Optional.of(String.valueOf(arguments.get("name")));

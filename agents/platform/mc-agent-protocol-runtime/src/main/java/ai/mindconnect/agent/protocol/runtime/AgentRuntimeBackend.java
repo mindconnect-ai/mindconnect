@@ -217,8 +217,10 @@ public final class AgentRuntimeBackend {
                     new RuntimeBackendException("Unknown session " + request.sessionId()));
 
             String responseId = "resp_" + UUID.randomUUID();
+            AgentDefinition agent = sessionManagement().agentOf(session.id()).orElseThrow(() ->
+                    new RuntimeBackendException("Session " + request.sessionId() + " has no agent"));
             ResponseAssembler assembler = new ResponseAssembler(responseId,
-                    conversationOf(session), request.sessionId(), agentNameOf(session));
+                    conversationOf(session), request.sessionId(), agent);
             // Settled: the response has ended, or its own turn stopped to ask.
             CompletableFuture<Void> settled = new CompletableFuture<>();
             AtomicReference<TurnId> own = new AtomicReference<>();

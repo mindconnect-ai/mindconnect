@@ -6,6 +6,8 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.taskqueue.service.SessionTask;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
 import ai.mindconnect.channel.Subscription;
@@ -91,6 +93,13 @@ public class TaskMonitor implements TaskListener {
                     recent.stream().filter(v -> v.namespace().map(namespace::equals).orElse(true)).toList(),
                     at);
         }
+        /** The board with the tasks of {@code owner}'s sessions only; a task whose owner is unknown is nobody's. */
+        Snapshot ownedBy(UserId owner) {
+            return new Snapshot(
+                    active.stream().filter(v -> owner != null && owner.value().equals(v.owner())).toList(),
+                    recent.stream().filter(v -> owner != null && owner.value().equals(v.owner())).toList(),
+                    at);
+        }
         public int runningCount() { return count(TaskStatus.RUNNING); }
         /** Queued and due: a task set for later, such as an approval's time limit, is no work waiting. */
         public int queuedCount() {
@@ -139,15 +148,25 @@ public class TaskMonitor implements TaskListener {
      */
     private final NamespaceService namespaceService;
 
+    /** Who sees whose tasks: their own, and others' only where they oversee others, as in the session dialogs. */
+    private final Oversight oversight;
+
+    /** Who asks for the badge's numbers. */
+    private final CurrentUsers callers;
+
     /** Without a scope or a namespace service (a host without namespaces) lookups run wherever the repositories are bound. */
     public TaskMonitor(LocalTaskQueue queue,
                        PluginRegistry registry,
                        org.springframework.beans.factory.ObjectProvider<ScopeSupplier> scope,
-                       org.springframework.beans.factory.ObjectProvider<NamespaceService> namespaces) {
+                       org.springframework.beans.factory.ObjectProvider<NamespaceService> namespaces,
+                       Oversight oversight,
+                       CurrentUsers callers) {
         this.queue = queue;
         this.registry = registry;
         this.scope = scope.getIfAvailable();
         this.namespaceService = namespaces.getIfAvailable();
+        this.oversight = oversight;
+        this.callers = callers;
         queue.addListener(this);
     }
 
@@ -191,21 +210,43 @@ public class TaskMonitor implements TaskListener {
     /** The badge's numbers right now, for the page render. */
     @TestOnly
     public Counts counts() {
-        return counts(null);
+        return countsOf(null, null);
     }
 
-    /** The badge's numbers as one namespace sees them; null counts everything. */
+    /**
+     * The badge's numbers as the caller of the request sees them in {@code namespace}: their own tasks, by
+     * who submitted them, and everyone's where they oversee others; null counts every namespace.
+     */
     public Counts counts(ai.mindconnect.agent.scope.Namespace namespace) {
-        int running = countIn(TaskStatus.RUNNING, namespace);
-        int waiting = countIn(TaskStatus.QUEUED, namespace) + countIn(TaskStatus.SUSPENDED, namespace);
+        Optional<UserId> caller = callers.current();
+        if (caller.isEmpty()) return new Counts(0, 0);
+        return countsOf(namespace, oversees(caller.get(), namespace) ? null : caller.get());
+    }
+
+    /** {@code board} as {@code viewer} sees it in {@code namespace}: their own tasks, everyone's where they oversee others. */
+    public Snapshot seenBy(Snapshot board, UserId viewer, ai.mindconnect.agent.scope.Namespace namespace) {
+        Snapshot in = board.in(namespace);
+        return viewer != null && oversees(viewer, namespace) ? in : in.ownedBy(viewer);
+    }
+
+    private boolean oversees(UserId viewer, ai.mindconnect.agent.scope.Namespace namespace) {
+        return oversight.overseesOthers(viewer, namespace);
+    }
+
+    /** @param submitter null counts every user's tasks */
+    private Counts countsOf(ai.mindconnect.agent.scope.Namespace namespace, UserId submitter) {
+        int running = countIn(TaskStatus.RUNNING, namespace, submitter);
+        int waiting = countIn(TaskStatus.QUEUED, namespace, submitter) + countIn(TaskStatus.SUSPENDED, namespace, submitter);
         return new Counts(running, waiting);
     }
 
-    private int countIn(TaskStatus status, ai.mindconnect.agent.scope.Namespace namespace) {
+    private int countIn(TaskStatus status, ai.mindconnect.agent.scope.Namespace namespace, UserId submitter) {
         Instant now = Instant.now();
         return (int) queue.byStatus(status, QUERY_LIMIT).stream()
                 .filter(task -> status != TaskStatus.QUEUED || task.isDue(now))
                 .filter(task -> namespace == null || inNamespace(task, namespace))
+                .filter(task -> submitter == null || SessionTask.of(task).map(SessionTask::user)
+                        .filter(submitter.value()::equals).isPresent())
                 .count();
     }
 

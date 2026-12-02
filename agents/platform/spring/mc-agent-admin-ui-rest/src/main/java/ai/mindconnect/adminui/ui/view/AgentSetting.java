@@ -62,10 +62,20 @@ public final class AgentSetting {
         return agent.definition().tools().stream().map(ToolBindingId::entry).toList();
     }
 
-    /** The agent with these tools, without the ones the session's plugins offer by themselves ({@code derived}). */
+    /**
+     * The agent with these tools, without a bare binding of one the session's plugins offer by themselves
+     * ({@code derived}): the name alone adds nothing to what the plugin offers, while a binding that gives
+     * such a tool a description, an alias, parameters or an approval is the user's shaping and stays.
+     */
     public static ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools, Set<String> derived) {
         return agent.withDefinition(agent.definition().withToolBindings(
-                tools.stream().filter(tool -> !derived.contains(tool.name()))
+                tools.stream().filter(tool -> !derived.contains(tool.name()) || shaped(tool))
                         .map(ToolBindingId::entry).toList()));
+    }
+
+    private static boolean shaped(ToolBinding tool) {
+        return tool.description().filter(description -> !description.isBlank()).isPresent()
+                || !tool.overrides().isEmpty() || tool.needsApproval() || tool.deferred()
+                || tool.maxResultChars().isPresent();
     }
 }
