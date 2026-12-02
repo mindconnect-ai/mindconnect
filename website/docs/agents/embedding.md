@@ -811,9 +811,7 @@ whose `follow(sessionId, listener, starting)` follows a turn that something else
 session-wide `turnService().answer(...)`, say — and `follow(turnId, listener)` a turn already under
 way, from now to its next standstill. This follow is the one way a turn is followed: `start`,
 `resume` and `attach` block on it, and the CLI, the REST and chat streams and the protocol backend
-use it too. A host that keeps one connection open while the turn waits — the answer comes in on
-another request — uses `followToEnd(sessionId, listener, starting)`: the same follow, through every
-wait to the turn's end; when the connection closes first, cancelling the future lets go of the listener.
+use it too.
 
 ### Following a session
 
