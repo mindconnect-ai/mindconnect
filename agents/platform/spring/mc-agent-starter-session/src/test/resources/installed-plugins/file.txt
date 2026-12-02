@@ -178,7 +178,7 @@ agent.approval.time-limit
 agent.instructions.user-dir
 agent.skills.user-dir
 agent.sub-agents.max-depth
-agent.tools.unruled
+agent.tools.permission-mode
 agent.trace.max-per-session
 code-exec.cpus
 code-exec.idle-seconds

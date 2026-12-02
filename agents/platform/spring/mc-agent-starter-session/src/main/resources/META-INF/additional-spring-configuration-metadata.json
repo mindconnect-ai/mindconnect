@@ -40,6 +40,16 @@
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
     },
     {
+      "name": "mindconnect.agent.tools.unruled",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.agent.tools.permission-mode (ASK_EVERY_TIME is now ASK); still read in 0.9.0 where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.agent.tools.permission-mode"
+      }
+    },
+    {
       "name": "mindconnect.agent.approval.time-limit",
       "type": "java.time.Duration",
       "description": "How long a tool approval waits for an answer before the call is rejected; 0s rejects at once, a negative value sets no limit.",

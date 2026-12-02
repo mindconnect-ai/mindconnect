@@ -1218,10 +1218,10 @@ public class ChatUiController {
         } catch (Exception e) {
             argsJson = String.valueOf(arguments);
         }
-        return ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(
-                sessionId, callId, toolName, argsJson,
+        return ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(sessionId, callId,
+                new ai.mindconnect.chatui.ui.component.ApprovalCardComponent.ApprovalCall(toolName, argsJson, forSession),
                 SessionViewTextFormatter.DT_FMT.format(java.time.Instant.now()),
-                askingSessionName(sessionId, askingSessionId), forSession);
+                askingSessionName(sessionId, askingSessionId));
     }
 
     /** The sub-agent session's name ({@code operator-1}), else its id; {@code null} when the chat's own agent asks. */

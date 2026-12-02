@@ -120,7 +120,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_the_builder_asks_about_every_time_waits_though_the_settings_file_allows_it(
+    void a_registry_tool_the_builder_says_to_ask_about_waits_though_the_settings_file_allows_it(
             @TempDir Path home) throws IOException, InterruptedException {
         Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
@@ -130,21 +130,6 @@ class RegistryToolPermissionTest {
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
-        }
-    }
-
-    /** Outside a project the file's top-level allow is where "allow always" lands: it satisfies an ask. */
-    @Test
-    void a_registry_tool_the_builder_says_to_ask_about_runs_where_the_settings_file_allowed_it_for_good(
-            @TempDir Path home) throws IOException, InterruptedException {
-        Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .settingsFiles(home).tool(deploy).agent(OPERATOR)
-                .permissionRule(PermissionRule.ask("deploy")).build()) {
-            Turn turn = deployOnce(runtime.sessionRuntime());
-
-            assertThat(turn.waitsForAnswer()).isFalse();
-            assertThat(deployed).hasValue(1);
         }
     }
 

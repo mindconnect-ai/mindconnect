@@ -152,7 +152,7 @@ class DirectorySessionRuntimeBuilderTest {
     }
 
     @Test
-    void always_lands_in_the_homes_settings_under_the_project_and_holds_after_a_rebuild() throws IOException {
+    void an_approval_for_the_session_holds_in_it_and_writes_nothing_into_the_homes_settings() throws IOException {
         AgentDefinition writer = new AgentDefinition("writer", "Writes.", "You write.", ModelSettings.NONE,
                 ToolBinding.allOf("file_write"), 5, Map.of());
         List<Integer> calls = new CopyOnWriteArrayList<>();
@@ -175,21 +175,19 @@ class DirectorySessionRuntimeBuilderTest {
             }
         };
 
-        try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
-                .permissionRule(PermissionRule.ask("file_write")).build()) {
+        // file_write changes things: it asks, and an approval for the session counts.
+        try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
             Turn asking = runtime.start(session.id(), "Take a note.");
             assertThat(asking.waitsForAnswer()).isTrue();
             runtime.resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()));
-        }
-        try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
-                .permissionRule(PermissionRule.ask("file_write")).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
             assertThat(runtime.ask(session.id(), "Another note.")).isEqualTo("Written.");
+
+            Session other = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
+            assertThat(runtime.start(other.id(), "A note elsewhere.").waitsForAnswer()).as("another session asks").isTrue();
         }
 
-        assertThat(home.resolve("settings.json")).content().contains("\"projects\"",
-                project.toAbsolutePath().normalize().toString(), "file_write");
+        assertThat(home.resolve("settings.json")).doesNotExist();
         assertThat(project.resolve(".mindconnect/settings.json")).doesNotExist();
     }
 

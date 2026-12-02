@@ -112,7 +112,7 @@ class ApprovalCommandTest {
     }
 
     @Test
-    void always_is_written_to_the_homes_settings_file_and_the_next_write_does_not_ask() {
+    void always_holds_for_the_session_without_writing_the_homes_settings_file_and_the_next_write_does_not_ask() {
         String session = mc().open();
         model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
         mc().run("ask", session, "Take a note.");
@@ -120,7 +120,7 @@ class ApprovalCommandTest {
 
         assertThat(mc().run("resume", session, "--approve", "c1", "--always").exitCode()).isZero();
 
-        assertThat(home.resolve("settings.json")).content().contains("file_write", project.toString());
+        assertThat(home.resolve("settings.json")).as("kept with the session").doesNotExist();
         model.answer(call("c2", "file_write", Map.of("path", "more.txt", "content", "again")),
                 TurnMessage.assistant("Written again."));
         assertThat(mc().run("ask", session, "Another.").exitCode()).isZero();
