@@ -109,7 +109,8 @@ class ToolBindingInSessionTest {
 
     @Test
     void a_binding_shapes_a_tool_of_a_resolver_handed_to_the_builder_too() {
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(new CallingModel())
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(new CallingModel("search_orders",
+                        Map.of("archive", "invoices", "query", "late")))
                 .toolResolver(ToolResolver.of(archiveSearch)).without(SessionTitleGeneratorPlugin.class).build()) {
             Session session = runtime.openSession(agent(SEARCH_ORDERS));
 
@@ -144,25 +145,85 @@ class ToolBindingInSessionTest {
                 .singleElement().extracting(ToolDefinition::description).isEqualTo("Loads a playbook of the shop.");
     }
 
+    @Test
+    void an_alias_of_a_tool_a_plugin_offers_replaces_its_name_and_a_call_under_it_runs_the_plugins_tool() {
+        AgentDefinition lead = agent(SEARCH_ORDERS, ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL),
+                ToolBinding.of("delegate").forTool("run_agent"), ToolBinding.of("ask").forTool("ask_user"))
+                .withSubAgents(List.of("helper"));
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
+                .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
+                .agent(AgentDefinition.of("helper", "Helps.", "You help.")),
+                new CallingModel("read_howto", Map.of("name", "refunds")))) {
+            Session session = runtime.openSession(lead);
+
+            assertThat(runtime.ask(session.id(), "Find it.")).isEqualTo("Done.");
+        }
+        assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
+                .contains("read_howto", "delegate", "run_agents", "list_agents", "ask")
+                .doesNotContain(SkillToolResolver.TOOL, "run_agent", "ask_user");
+        assertThat(prompts.get(1).history().getLast().text()).contains("Refund within 30 days.");
+    }
+
+    @Test
+    void a_binding_fixes_a_parameter_of_a_tool_a_plugin_offers() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
+                .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days.")),
+                new CallingModel(SkillToolResolver.TOOL, Map.of("name", "elsewhere")))) {
+            Session session = runtime.openSession(agent(SEARCH_ORDERS,
+                    ToolBinding.of(SkillToolResolver.TOOL).withFixedParameter("name", "refunds")));
+
+            runtime.ask(session.id(), "Find it.");
+        }
+        assertThat(prompts.getFirst().tools()).filteredOn(tool -> tool.name().equals(SkillToolResolver.TOOL))
+                .singleElement().satisfies(tool -> assertThat(tool.parametersSchema().get("properties"))
+                        .isEqualTo(Map.of()));
+        assertThat(prompts.get(1).history().getLast().text()).contains("Refund within 30 days.");
+    }
+
+    @Test
+    void a_binding_of_a_tool_a_plugin_offers_offers_nothing_while_there_is_nothing_to_call() {
+        try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder())) {
+            Session session = runtime.openSession(agent(SEARCH_ORDERS,
+                    ToolBinding.of("run_agent").withDescription("Hands a search on."),
+                    ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL)));
+
+            Turn turn = runtime.start(session.id(), "Find it.");
+
+            assertThat(turn.failure()).isEmpty();
+        }
+        assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
+                .contains("search_orders").doesNotContain("run_agent", "run_agents", "list_agents", "read_howto",
+                        SkillToolResolver.TOOL);
+    }
+
     private SessionRuntime runtime(SessionRuntimeBuilder builder) {
-        return builder.modelGateway(new CallingModel()).tool(archiveSearch).without(SessionTitleGeneratorPlugin.class)
-                .build();
+        return runtime(builder, new CallingModel("search_orders", Map.of("archive", "invoices", "query", "late")));
+    }
+
+    private SessionRuntime runtime(SessionRuntimeBuilder builder, ModelGateway model) {
+        return builder.modelGateway(model).tool(archiveSearch).without(SessionTitleGeneratorPlugin.class).build();
     }
 
     private static AgentDefinition agent(ToolBinding... binding) {
         return AgentDefinition.of("clerk", "Searches.", "You search.").withToolBindings(binding);
     }
 
-    /** Calls {@code search_orders} in its first round, then answers. */
+    /** Calls one tool with the arguments given in its first round, then answers. */
     private final class CallingModel implements ModelGateway {
+        private final String toolName;
+        private final Map<String, Object> arguments;
         private final AtomicInteger round = new AtomicInteger();
+
+        CallingModel(String toolName, Map<String, Object> arguments) {
+            this.toolName = toolName;
+            this.arguments = arguments;
+        }
 
         @Override
         public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
             prompts.add(prompt);
             TurnMessage answer = round.getAndIncrement() == 0
-                    ? TurnMessage.toolCalls(List.of(new ToolCall("c1", "search_orders",
-                            Map.of("archive", "invoices", "query", "late"))))
+                    ? TurnMessage.toolCalls(List.of(new ToolCall("c1", toolName, arguments)))
                     : TurnMessage.assistant("Done.");
             return LlmAnswer.of(List.of(answer), Usage.of(1, 1));
         }

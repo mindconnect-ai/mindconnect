@@ -22,6 +22,7 @@ import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.GuardResolver;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
@@ -29,6 +30,7 @@ import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.taskqueue.TaskQueue;
 
@@ -79,14 +81,17 @@ final class SessionPluginList {
                     Stream.concat(Stream.of(context.agent()), subAgents.stream()).toList()));
             // The first point where both the agent and every tool source are known; after the plugins that
             // add tools of their own to the offer, since after-hooks run in reverse order.
+            BoundPluginToolResolver pluginTools = new BoundPluginToolResolver(() -> into.all(SessionToolResolver.class),
+                    () -> into.all(PluginTool.class));
             ToolBindingCheck bindingCheck = new ToolBindingCheck(() -> into.all(SessionToolResolver.class),
-                    () -> into.find(ToolRegistry.class), LoggerFactory.getLogger(ToolBindingCheck.class));
+                    () -> into.find(ToolRegistry.class), pluginTools::names, LoggerFactory.getLogger(ToolBindingCheck.class));
             into.after(SessionHook.TOOL_OFFER, bindingCheck::check);
-            into.after(SessionHook.TOOL_OFFER, (context, offered) ->
-                    BoundSessionToolResolver.described(context.agent(), offered));
+            into.after(SessionHook.TOOL_OFFER, pluginTools::offered);
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(agentResolver));
             into.contribute(SessionSkillResolver.class, SessionSkillResolver.of(skillResolver));
             into.contribute(SessionToolResolver.class, new BoundSessionToolResolver(SessionToolResolver.of(toolResolver)));
+            // Ahead of the plugins' own resolvers: a binding by a plugin tool's own name shapes that tool.
+            into.contribute(SessionToolResolver.class, pluginTools, Ordered.FIRST);
             into.contribute(GuardResolver.class, guardResolver);
         }));
         plugins.add(Plugin.of("prompt-renderer", into -> {

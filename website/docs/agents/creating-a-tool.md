@@ -194,6 +194,12 @@ same wrappers (`BoundToolResolver` in `mc-agent-loop`): where a tool is made for
 **tool registry** — in an installation (`ManagementRuntimeBuilder`, the Spring starters, the Admin UI)
 and in a session runtime with the tool registry plugin — and for the tools a loop (`AgentLoopBuilder`)
 or a `SessionRuntimeBuilder` is handed (`tool(…)`, `toolResolver(…)`, `mcpServer(…)`, `builtInTools(…)`).
+They shape the tools a loop or a session brings of its own the same way — the skill tool and the sub-agent
+tools, in a session also `fetch_tool_result`, `tool_search`, `view_attachment` and `ask_user`: an alias
+replaces the tool's name in the offer (its own name stays only where a binding names it too), a call under
+the alias runs the tool, and permission rules and approvals see the alias. A binding of such a tool offers
+nothing while there is nothing to call — `run_agent` without sub-agents, `skill` without skills — and fails
+nothing.
 Where the tools handed to the builder are the whole truth — a loop, or a session runtime without the
 tool registry plugin — a binding that renames, fixes, requires or describes a tool there is not fails:
 the loop's `build()`, or in a session the agent's first turn, where every source of tools is known; the
