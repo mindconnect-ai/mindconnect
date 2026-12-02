@@ -3,7 +3,6 @@ package ai.mindconnect.agent.session.port.in;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -17,13 +16,11 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
-import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
@@ -37,9 +34,10 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
  * still; {@link #followUp} and {@link TurnService#submit} return at once, and so do
  * {@link #submit(SessionId, List, SessionEventListener)} and {@link #submitAnswer}, which subscribe a
  * listener first and hand back a future ({@link SubscribedStart}). The parameters stand in one
- * order: the target — session or turn — then the input, then the listener.
+ * order: the target — session or turn — then the input, then the listener. What a session holds —
+ * its messages, its usage, its unfinished turn — is read as {@link SessionLookup} says.
  */
-public interface SessionRuntime extends SubscribedStart, AutoCloseable {
+public interface SessionRuntime extends SessionLookup, SubscribedStart, AutoCloseable {
 
     SessionService sessionService();
 
@@ -87,26 +85,6 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
     }
 
     /**
-     * The session with this id as it is stored, to continue it — after a restart, where the store
-     * keeps sessions durably; the in-memory default only knows what this process opened.
-     * {@link SessionService#find} is the way that does not throw.
-     *
-     * @throws IllegalArgumentException if there is no such session
-     */
-    default Session session(SessionId sessionId) {
-        return sessionService().find(sessionId).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + sessionId.value()));
-    }
-
-    /**
-     * The session's turn that has not ended yet — one that runs, waits for its tools or waits
-     * for an answer — as it stands now; empty when the session is idle.
-     */
-    default Optional<Turn> unfinishedTurn(SessionId sessionId) {
-        return turnService().unfinishedTurn(sessionId);
-    }
-
-    /**
      * Waits until the session and every session beneath it no longer work — no turn runs or stands
      * in line, no message waits, no sub-agent in the background still works or has its answer on
      * the way — or until {@code timeout} has passed. What a program calls before it reads the
@@ -141,28 +119,6 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
      * @throws IllegalArgumentException if there is no such turn
      */
     Turn attach(TurnId turnId, SessionEventListener listener);
-
-    /**
-     * The messages stored in the session, oldest first: what every turn of it wrote — the user's
-     * messages, the tool calls and results, the answers — as the session keeps them. A hook on the
-     * model call changes what the model reads, not this.
-     */
-    List<TurnMessage> messages(SessionId sessionId);
-
-    /**
-     * What the model calls of the session's own turns used, in all and per model and day: each
-     * round of each turn, as the message it produced records it. Not the calls of its sub-agents,
-     * which are in their own sessions ({@link #usageIncludingChildSessions}); not the history a
-     * fork started with, which its source's turns wrote; not what the runtime asks on its own,
-     * such as a session's title, which writes no message.
-     */
-    SessionUsage usage(SessionId sessionId);
-
-    /**
-     * As {@link #usage}, together with that of every session under this one, however deep: the
-     * sessions of its sub-agents and its forks taken as children.
-     */
-    SessionUsage usageIncludingChildSessions(SessionId sessionId);
 
     /**
      * Says {@code content} into the turn that runs in the session now — text, and images or
@@ -284,7 +240,7 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
     }
 
     /**
-     * As {@link #ask(SessionId, String)}, with the answer as a value of {@code answerType} — a record or a
+     * As {@link #ask(SessionId, List)}, with the answer as a value of {@code answerType} — a record or a
      * simple class of strings, numbers, booleans, enums and lists ({@code TypeSchema}). The turn is offered
      * the {@link TurnHistory#ANSWER_TOOL}, whose parameters are the type's schema, and gives its answer by
      * calling it; tools and sub-agents work before that as in any turn. Arguments that do not fit the schema
@@ -300,9 +256,14 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
      * @throws TurnRefusedException      if a guard refuses the message
      * @throws IllegalArgumentException  for a type no schema describes
      */
-    default <T> T ask(SessionId sessionId, String message, Class<T> answerType) {
-        TurnId turnId = turnService().submit(AnsweredTurn.request(sessionId, message, answerType));
+    default <T> T ask(SessionId sessionId, List<ContentPart> content, Class<T> answerType) {
+        TurnId turnId = turnService().submit(AnsweredTurn.request(sessionId, content, answerType));
         return AnsweredTurn.of(turnService(), attach(turnId, event -> { })).value(answerType);
+    }
+
+    /** As {@link #ask(SessionId, List, Class)}, for a message that is text only. */
+    default <T> T ask(SessionId sessionId, String message, Class<T> answerType) {
+        return ask(sessionId, List.of(new ContentPart.Text(message)), answerType);
     }
 
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */

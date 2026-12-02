@@ -229,18 +229,25 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
             } catch (RuntimeException e) {
                 // As for any listener: one that throws loses its event, the turn goes on.
             }
-            if (event.endsTurn() && event.turnId().filter(own::equals).isPresent()) {
+            boolean ofOwn = event.turnId().filter(own::equals).isPresent();
+            if (toTheEnd && ofOwn && !event.is(EventType.WAITING) && heardOnlyAWait()) {
+                // The turn goes on after a wait: its end is heard by a wait of its own, in place before it.
+                seenStopping = seenStopping(own);
+            }
+            if (event.endsTurn() && ofOwn) {
                 Optional<Turn> ended = turnService.find(own);
                 if (ended.isPresent() && ended.get().status().isFinal()) {
                     standStill(ended.get());
-                } else if (ended.isPresent()) {
-                    turnService.whenStopped(own).thenAccept(this::standStill);
                 } else {
+                    // The stop heard, not a lookup now: the queue may forget the turn before one could read it.
                     seenStopping.whenComplete((seen, failure) -> {
-                        if (failure == null) {
+                        if (failure != null) {
+                            stopped.completeExceptionally(failure);
+                        } else if (isOver(seen)) {
                             standStill(seen);
                         } else {
-                            stopped.completeExceptionally(failure);
+                            stopped.completeExceptionally(new IllegalStateException("The turn " + own.value()
+                                    + " was forgotten under the task queue's retention before its end was read"));
                         }
                     });
                 }
@@ -249,6 +256,12 @@ public final class SubscribedStarter implements SubscribedStart, AutoCloseable {
                 // Something in the tree asks: a standstill only where this turn waits for the answer too.
                 turnService.find(own).filter(Turn::waitsForAnswer).ifPresent(this::standStill);
             }
+        }
+
+        /** Whether the stop heard so far is a wait for an answer, which a follow to the end goes on through. */
+        private boolean heardOnlyAWait() {
+            CompletableFuture<Turn> wait = seenStopping;
+            return wait != null && wait.isDone() && !wait.isCompletedExceptionally() && !wait.join().status().isFinal();
         }
 
         /** The follow is over at the first standstill: a turn nobody answers keeps no subscription open. */

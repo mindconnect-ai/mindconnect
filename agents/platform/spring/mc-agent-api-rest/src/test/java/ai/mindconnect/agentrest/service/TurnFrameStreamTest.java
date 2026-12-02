@@ -62,19 +62,17 @@ class TurnFrameStreamTest {
         }
     };
 
-    private TurnFrameStream streamFollowingTheTurn() {
+    private ai.mindconnect.agent.session.port.in.Subscription streamFollowingTheTurn() {
         SessionService sessions = mock(SessionService.class);
         when(sessions.subscribeIncludingChildSessions(eq(SESSION), any())).thenAnswer(call -> {
             listener.set(call.getArgument(1));
-            return (ai.mindconnect.agent.session.port.in.Subscription) () -> { };
+            return (ai.mindconnect.agent.session.port.in.Subscription) () -> listener.set(null);
         });
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionService.class, () -> sessions);
         registry.provide(TurnService.class, () -> turns);
         when(turns.whenStopped(TURN)).thenReturn(new CompletableFuture<>());
-        TurnFrameStream stream = new TurnFrameStream(registry);
-        stream.stream(SESSION, () -> Optional.of(TURN), sink);
-        return stream;
+        return new TurnFrameStream(registry).stream(SESSION, () -> Optional.of(TURN), sink);
     }
 
     private void turnStands(TurnStatus status, Optional<TurnFailure> failure) {
@@ -117,5 +115,15 @@ class TurnFrameStreamTest {
 
         assertThat(frames).isEmpty();
         assertThat(ends).containsExactly("error: The model broke off");
+    }
+
+    @Test
+    void a_stream_let_go_of_before_its_turn_ends_stops_following_it_and_tells_no_end() {
+        ai.mindconnect.agent.session.port.in.Subscription following = streamFollowingTheTurn();
+
+        following.close();
+
+        assertThat(listener.get()).as("the turn's events are heard no more").isNull();
+        assertThat(ends).isEmpty();
     }
 }

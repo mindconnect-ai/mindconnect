@@ -1,6 +1,7 @@
 package ai.mindconnect.agentrest.service;
 
 import java.util.Optional;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -51,13 +52,14 @@ public class TurnFrameStream {
     }
 
     /**
-     * Streams the turn that {@code start} submits or continues, to its first standstill: its end, or
-     * a question it waits on — once answered, the turn goes on on the session's stream.
+     * Streams the turn that {@code start} sets going, to its first standstill: its end, or a question
+     * it waits on — once answered, the turn goes on on the session's stream.
      *
-     * @param start submits or resumes the turn; empty when there was nothing to continue
-     * @return whether a turn was started
+     * @param start submits the turn and names it; empty when it set nothing going
+     * @return lets go of the turn before its standstill, for a client that went away: the turn runs on,
+     *         {@code sink} hears nothing more, its end included
      */
-    public boolean stream(SessionId sessionId, Supplier<Optional<TurnId>> start, Sink sink) {
+    public Subscription stream(SessionId sessionId, Supplier<Optional<TurnId>> start, Sink sink) {
         AtomicReference<TurnId> own = new AtomicReference<>();
         // Followed before the turn goes on, and from now: a turn that is continued has said things
         // before, and those were streamed to whoever asked then.
@@ -74,6 +76,9 @@ public class TurnFrameStream {
                     return started;
                 });
         stopped.ifPresent(standstill -> standstill.whenComplete((turn, failure) -> {
+            if (failure instanceof CancellationException) {
+                return;     // let go of: nobody reads the stream any more
+            }
             if (failure != null) {
                 sink.ended(failure.getMessage());
             } else if (turn.waitsForAnswer()) {
@@ -85,7 +90,7 @@ public class TurnFrameStream {
                         ? turn.failure().map(TurnFailure::message).orElse("The turn failed") : null);
             }
         }));
-        return stopped.isPresent();
+        return stopped.<Subscription>map(standstill -> () -> standstill.cancel(false)).orElse(() -> { });
     }
 
     /**

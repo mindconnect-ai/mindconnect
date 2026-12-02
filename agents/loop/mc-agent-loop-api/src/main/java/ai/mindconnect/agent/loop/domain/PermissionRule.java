@@ -56,7 +56,18 @@ public record PermissionRule(String toolName, PermissionEffect effect) {
      */
     public static PermissionEffect effectOf(List<PermissionRule> rules, String toolName,
                                             Optional<PermissionEffect> unruled, BooleanSupplier toolAsks) {
-        return rules.stream().filter(each -> each.covers(toolName)).map(PermissionRule::effect)
+        return effectOf(rules, toolName, toolName, unruled, toolAsks);
+    }
+
+    /**
+     * As {@link #effectOf(List, String, Optional, BooleanSupplier)}, for a call under {@code name} of the
+     * tool {@code toolName} — the name an agent's binding gives the tool, its alias, or the tool's own:
+     * a rule is for the tool, not for a name, so a rule naming the tool covers each of its aliases, and
+     * a rule naming an alias covers that alias alone.
+     */
+    public static PermissionEffect effectOf(List<PermissionRule> rules, String name, String toolName,
+                                            Optional<PermissionEffect> unruled, BooleanSupplier toolAsks) {
+        return rules.stream().filter(each -> each.covers(name) || each.covers(toolName)).map(PermissionRule::effect)
                 .max(Comparator.naturalOrder())
                 .or(() -> unruled)
                 .orElseGet(() -> toolAsks.getAsBoolean() ? PermissionEffect.ASK : PermissionEffect.ALLOW);

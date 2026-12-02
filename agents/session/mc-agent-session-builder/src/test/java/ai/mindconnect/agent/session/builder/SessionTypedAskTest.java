@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Timeout;
 
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
@@ -68,6 +69,22 @@ class SessionTypedAskTest {
         }
         assertThat(model.requests().get(0).toolNames()).contains("in_stock", TurnHistory.ANSWER_TOOL);
         assertThat(model.requests().get(2).toolNames()).doesNotContain(TurnHistory.ANSWER_TOOL);
+    }
+
+    @Test
+    void a_question_of_several_parts_is_said_as_it_is_and_its_answer_comes_back_as_the_value() {
+        model.callTool(TurnHistory.ANSWER_TOOL, Map.of("item", "desk", "count", 3, "warehouses", List.of("Bremen")));
+
+        try (SessionRuntime runtime = runtime()) {
+            Stock stock = runtime.ask(runtime.openSession(CLERK).id(),
+                    List.of(new ContentPart.Text("How many desks?"), new ContentPart.Text("Only Bremen counts.")),
+                    Stock.class);
+
+            assertThat(stock).isEqualTo(new Stock("desk", 3, List.of("Bremen")));
+        }
+        assertThat(String.join(" ", model.requests().get(0).userTexts()))
+                .contains("How many desks?").contains("Only Bremen counts.");
+        assertThat(model.requests().get(0).toolNames()).contains(TurnHistory.ANSWER_TOOL);
     }
 
     @Test

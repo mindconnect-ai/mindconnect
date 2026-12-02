@@ -126,6 +126,24 @@ class PluginsWithoutTaskQueueTest {
     }
 
     @Test
+    void a_held_back_tool_found_under_its_own_name_is_offered_under_the_alias_the_agent_binds_it_by() {
+        AgentDefinition aliasing = new AgentDefinition("reader", "Reads.", "You read.", ModelSettings.NONE,
+                List.of(ToolBinding.deferred("pdf").forTool("read_pdf")), 5, Map.of());
+        AgentContext context = new AgentContext(SESSION, aliasing, TurnId.of("t1"));
+        ToolDefinition pdf = new ToolDefinition("pdf", "Reads a PDF.", Map.of("type", "object"));
+
+        List<String> before = registry.run(SessionHook.TOOL_OFFER, context, asked -> List.of(pdf)).stream()
+                .map(ToolDefinition::name).toList();
+        registry.get(ai.mindconnect.agent.session.port.out.ToolActivation.class).activate(SESSION.id(),
+                List.of("read_pdf"));
+        List<String> after = registry.run(SessionHook.TOOL_OFFER, context, asked -> List.of(pdf)).stream()
+                .map(ToolDefinition::name).toList();
+
+        assertThat(before).doesNotContain("pdf");
+        assertThat(after).contains("pdf");
+    }
+
+    @Test
     void the_catalog_shows_the_sub_agent_tools_as_an_agent_in_a_session_gets_them() {
         List<ToolDefinition> offered = offered();
 

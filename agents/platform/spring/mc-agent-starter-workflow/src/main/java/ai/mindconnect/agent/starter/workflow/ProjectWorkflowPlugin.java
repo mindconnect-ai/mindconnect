@@ -98,7 +98,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
             if (pluginTools.contains(AliasTool.registryName(binding))) continue;
             // As the permission plugin rules on a call of the agent's: the rules, the setting for un-ruled
             // tools, what the tool says of itself; a binding that asks makes an allowed tool ask.
-            PermissionEffect effect = PermissionRule.effectOf(rules, binding.name(), unruled,
+            PermissionEffect effect = PermissionRule.effectOf(rules, binding.name(), AliasTool.registryName(binding), unruled,
                     () -> toolRegistry.get().resolve(binding, caller).map(Tool::needsApproval).orElse(false));
             if (effect == PermissionEffect.DENY) continue;
             boolean asks = effect != PermissionEffect.ALLOW || binding.needsApproval();

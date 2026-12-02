@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * Keeps the streams that have no end of their own open — a session's, a user's: a comment written
+ * Keeps the streams open that have no time limit — a session's, a user's, a turn's that may take long: a comment written
  * to each now and then keeps a proxy from closing a quiet connection, and a client that went away
  * is noticed by the write that fails, which lets go of what its stream holds.
  */

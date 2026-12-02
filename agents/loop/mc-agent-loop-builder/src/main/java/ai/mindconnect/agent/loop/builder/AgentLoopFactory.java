@@ -65,14 +65,16 @@ final class AgentLoopFactory {
      */
     AgentLoop loopFor(AgentDefinition runner) {
         ToolResolver ofRunner = toolsOf(runner);
+        UnaryOperator<String> toolNameOf = name -> AliasTool.registryName(runner, name);
         // A binding that says to ask makes a tool ask that would run; a denied one stays denied.
         List<PermissionRule> rules = new ArrayList<>();
         runner.tools().stream().filter(ToolBinding::needsApproval)
-                .filter(binding -> !denied(binding.name()))
+                .filter(binding -> !denied(binding.name(), toolNameOf))
                 .forEach(binding -> rules.add(PermissionRule.ask(binding.name())));
         rules.addAll(permissionRules);
         return loop(runner.instructions(), runner.modelSettings(), runner.maxRounds(),
-                new ToolChoice(ofRunner, runner::uses, rules, runner.tools()), pickedBy(runner), callableBy(runner));
+                new ToolChoice(ofRunner, runner::uses, rules, runner.tools(), toolNameOf), pickedBy(runner),
+                callableBy(runner));
     }
 
     private SkillResolver pickedBy(AgentDefinition agent) {
@@ -88,7 +90,8 @@ final class AgentLoopFactory {
     /** The loop of a program that names no agent: these instructions, and every tool, skill and agent there is. */
     AgentLoop loopFor(String instructions) {
         return loop(instructions, ModelSettings.NONE, AgentDefinition.DEFAULT_MAX_ROUNDS,
-                new ToolChoice(toolResolver, name -> true, permissionRules, List.of()), skillResolver, agentResolver);
+                new ToolChoice(toolResolver, name -> true, permissionRules, List.of(), UnaryOperator.identity()),
+                skillResolver, agentResolver);
     }
 
     private AgentLoop loop(String instructions, ModelSettings settings, int maxRounds, ToolChoice choice,
@@ -96,18 +99,18 @@ final class AgentLoopFactory {
         SkillToolResolver skillTool = new SkillToolResolver(picked);
         // A rule that denies a tool of the loop's own takes it from the offer, as it does a tool of the builder.
         ToolResolver own = only(ToolResolver.combined(skillTool, new SubAgentToolResolver(callable, false)),
-                name -> !denied(name));
-        boolean skillsListed = !denied(SkillToolResolver.TOOL);
+                name -> !denied(name, choice.toolNameOf()));
+        boolean skillsListed = !denied(SkillToolResolver.TOOL, choice.toolNameOf());
         // A binding brings no tool of the loop's own that is not there, a skill tool without skills say;
         // an alias replaces the name it shows, as it does for a tool of the builder.
         ToolResolver listed = only(own, name -> own.toolDefinitions().stream().anyMatch(tool -> tool.name().equals(name)));
-        ToolResolver offered = ToolResolver.combined(allowed(choice.toolResolver(), choice.named()),
+        ToolResolver offered = ToolResolver.combined(allowed(choice),
                 BoundToolResolver.of(choice.bindings(), listed), only(own, name -> !aliasedAway(choice.bindings(), name)));
         // What a sub-agent leaves open of its model settings it runs with its caller's, as in a session.
         LoopAgentRunner runner = new LoopAgentRunner(callable,
                 subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));
         return new DefaultAgentLoop(new DefaultAgentRound(model,
-                new SynchronousToolExecutor(offered, runner, choice.rules(), unruled),
+                new SynchronousToolExecutor(offered, runner, choice.rules(), choice.toolNameOf(), unruled),
                 () -> withListing(instructionRenderer.apply(instructions), skillsListed ? skillTool.listing() : ""), offered, settings),
                 maxRounds);
     }
@@ -133,9 +136,9 @@ final class AgentLoopFactory {
         return bound;
     }
 
-    /** The tools as far as {@code named} lets them through and no rule forbids them. */
-    private ToolResolver allowed(ToolResolver given, Predicate<String> named) {
-        return only(given, name -> named.test(name) && !denied(name));
+    /** The tools of the choice as far as it names them and no rule forbids them. */
+    private ToolResolver allowed(ToolChoice choice) {
+        return only(choice.toolResolver(), name -> choice.named().test(name) && !denied(name, choice.toolNameOf()));
     }
 
     /** Whether a binding shows the tool {@code name} under another name and none shows it under its own. */
@@ -160,17 +163,22 @@ final class AgentLoopFactory {
         };
     }
 
-    /** Whether a rule takes the tool away; whether the tool asks makes no difference to that. */
-    private boolean denied(String toolName) {
-        return PermissionRule.effectOf(permissionRules, toolName, unruled, () -> false) == PermissionEffect.DENY;
+    /**
+     * Whether a rule takes away what {@code name} offers — a rule naming it, or naming the tool it is an
+     * alias of ({@code toolNameOf}); whether the tool asks makes no difference to that.
+     */
+    private boolean denied(String name, UnaryOperator<String> toolNameOf) {
+        return PermissionRule.effectOf(permissionRules, name, toolNameOf.apply(name), unruled, () -> false)
+                == PermissionEffect.DENY;
     }
 
     /**
      * Which tools a loop takes and the rules its calls are asked by: the program's, behind what the
-     * agent's own bindings say; {@code bindings} also shape the tools the loop offers of its own.
+     * agent's own bindings say; {@code bindings} also shape the tools the loop offers of its own, and
+     * {@code toolNameOf} says which tool a name they give stands for.
      */
     private record ToolChoice(ToolResolver toolResolver, Predicate<String> named, List<PermissionRule> rules,
-                              List<ToolBinding> bindings) { }
+                              List<ToolBinding> bindings, UnaryOperator<String> toolNameOf) { }
 
     private static String withListing(String instructions, String skillListing) {
         return skillListing.isBlank() ? instructions : instructions + "\n\n" + skillListing;

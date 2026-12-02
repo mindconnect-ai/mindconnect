@@ -3,12 +3,10 @@ package ai.mindconnect.agent.plugin.permission;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import java.time.Duration;
 import java.util.List;
-import java.util.function.Supplier;
 import java.util.Locale;
 import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
@@ -16,16 +14,13 @@ import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.tool.AskUserTool;
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
-import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Ordered;
@@ -69,7 +64,7 @@ public final class PermissionPlugin implements Plugin {
     /** The value of {@link #APPROVAL_TIME_LIMIT} for an approval that waits until it is answered. */
     public static final Duration NO_APPROVAL_TIME_LIMIT = Duration.ofSeconds(-1);
 
-    private Supplier<ApprovalMemory> approvals;
+    private ToolApproval approval;
 
     @Override
     public String name() {
@@ -86,7 +81,7 @@ public final class PermissionPlugin implements Plugin {
         registry.contribute(PluginTool.class, PluginTool.whenBound(AskUserTool.NAME));
         // "Allow for this session" is kept with the session, wherever the sessions are kept.
         registry.provideDefault(ApprovalMemory.class, () -> new SessionApprovalMemory(registry.supplier(SessionStore.class)));
-        approvals = registry.supplier(ApprovalMemory.class);
+        approval = new ToolApproval(registry.supplier(ApprovalMemory.class));
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));
 
@@ -105,49 +100,26 @@ public final class PermissionPlugin implements Plugin {
                     case ALLOW -> BeforeOutcome.proceed(invocation);
                     case DENY -> BeforeOutcome.stop(ToolOutput.failed(
                             "Error: " + invocation.call().toolName() + " is not permitted here"));
-                    case ASK -> asked(invocation, true);
-                    case ASK_EVERY_TIME -> asked(invocation, false);
+                    case ASK -> approval.ask(invocation, true);
+                    case ASK_EVERY_TIME -> approval.ask(invocation, false);
                 });
     }
 
     /**
-     * Asks the user, unless an approval is remembered and {@code rememberedCounts} lets it count; an answer
-     * "allow always" is remembered only where it does — for {@link PermissionEffect#ASK_EVERY_TIME} the
-     * same question comes again at the next call.
+     * What holds for a tool the agent calls by {@code name}, decided as a bare loop decides it
+     * ({@link PermissionRule#effectOf(List, String, String, Optional, BooleanSupplier)}): the strongest of
+     * the rules of every source — those naming the tool and those naming the alias it is called by — the
+     * setting for un-ruled tools and what the tool says of itself. Last, an agent binding that says to ask
+     * makes a tool that would run ask; it never lets a denied tool through, nor turns asking every time
+     * into asking once.
      */
-    private BeforeOutcome<ToolInvocation, ToolOutput> asked(ToolInvocation invocation, boolean rememberedCounts) {
-        Session session = invocation.context().session();
-        String toolName = invocation.call().toolName();
-        if (rememberedCounts && approvals.get().approved(session.id(), toolName)) {
-            return BeforeOutcome.proceed(invocation);
-        }
-        if (invocation.answer().isEmpty()) {
-            return BeforeOutcome.stop(ToolOutput.interrupt(Interruption.TOOL_APPROVAL,
-                    Map.of("tool", toolName, "arguments", invocation.call().arguments())));
-        }
-        InterruptionAnswer answer = invocation.answer().get();
-        if (!answer.approved()) {
-            return BeforeOutcome.stop(ToolOutput.failed(answer.refusal()));
-        }
-        if (rememberedCounts && answer.remember()) {
-            approvals.get().remember(session.id(), toolName);
-        }
-        return BeforeOutcome.proceed(invocation);
-    }
-
-    /**
-     * What holds for a tool, decided as a bare loop decides it ({@link PermissionRule#effectOf(List,
-     * String, Optional, BooleanSupplier)}): the strongest of the rules of every source, the setting for
-     * un-ruled tools and
-     * what the tool says of itself. Last, an agent binding that says to ask makes a tool that would
-     * run ask; it never lets a denied tool through, nor turns asking every time into asking once.
-     */
-    private PermissionEffect effect(PluginRegistry registry, String toolName, AgentContext context,
+    private PermissionEffect effect(PluginRegistry registry, String name, AgentContext context,
                                     BooleanSupplier toolAsks) {
-        boolean bindingAsks = context.agent().binding(toolName).map(ToolBinding::needsApproval).orElse(false);
+        boolean bindingAsks = context.agent().binding(name).map(ToolBinding::needsApproval).orElse(false);
         PermissionEffect effect = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(context.session()).stream())
-                .toList(), toolName, registry.findSetting(UNRULED), toolAsks);
+                .toList(), name, AliasTool.registryName(context.agent(), name), registry.findSetting(UNRULED),
+                toolAsks);
         return effect == PermissionEffect.ALLOW && bindingAsks ? PermissionEffect.ASK : effect;
     }
 }

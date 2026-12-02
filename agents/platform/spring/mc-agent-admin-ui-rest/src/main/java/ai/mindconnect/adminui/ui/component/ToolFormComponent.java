@@ -7,6 +7,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.chatui.ui.UiComponent;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.ui.model.UiAction;
@@ -63,7 +64,7 @@ public final class ToolFormComponent implements UiComponent {
     public UiNode render() {
         boolean isNew = tool == null;
 
-        // run_agent / run_agents come from the sub-agent plugin, not the registry.
+        // run_agent / run_agents come from the sub-agent plugin, not the registry — also under an alias.
         Map<String, ToolDefinition> inlineDefs = new LinkedHashMap<>();
         for (var def : SubAgentPlugin.catalogued()) {
             inlineDefs.put(def.name(), def);
@@ -104,8 +105,8 @@ public final class ToolFormComponent implements UiComponent {
             if (resolved.isPresent()) {
                 schema = resolved.get().definition().parametersSchema();
                 asksByDefault = resolved.get().needsApproval();
-            } else if (inlineDefs.containsKey(tool.name())) {
-                schema = inlineDefs.get(tool.name()).parametersSchema();
+            } else if (inlineDefs.containsKey(AliasTool.registryName(tool))) {
+                schema = inlineDefs.get(AliasTool.registryName(tool)).parametersSchema();
             }
         }
 

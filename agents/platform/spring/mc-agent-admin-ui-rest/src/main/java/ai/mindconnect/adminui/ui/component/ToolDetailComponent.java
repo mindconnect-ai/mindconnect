@@ -8,6 +8,7 @@ import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.ui.model.UiAction;
@@ -52,14 +53,14 @@ public final class ToolDetailComponent implements UiComponent {
             catch (JsonProcessingException ignored) {}
         }
 
-        // run_agent / run_agents come from the sub-agent plugin, not the registry.
+        // run_agent / run_agents come from the sub-agent plugin, not the registry — also under an alias.
         Object schema = null;
         var resolved = toolRegistry.resolve(tool, Optional.empty());
         if (resolved.isPresent()) {
             schema = resolved.get().definition().parametersSchema();
         } else {
             schema = SubAgentPlugin.catalogued().stream()
-                    .filter(d -> d.name().equals(tool.name()))
+                    .filter(d -> d.name().equals(AliasTool.registryName(tool)))
                     .map(d -> (Object) d.parametersSchema())
                     .findFirst().orElse(null);
         }
