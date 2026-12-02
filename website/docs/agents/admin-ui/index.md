@@ -297,8 +297,22 @@ creator. `creator: <address>` is the short form of a single admin.
 It is created the first time somebody arrives under one of that brand's hosts,
 and **never changed from configuration afterwards** — who is in a namespace is
 its admins' business, not that of a file edited later. Somebody listed in it
-lands there on their first sign-in; somebody listed anywhere also gets a
-namespace of their own, with them as its admin.
+lands there on their first sign-in.
+
+### A namespace of your own
+
+Signing in creates no namespace for anybody. Somebody who is listed in at
+least one namespace (the open default namespace does not count) and has none
+of their own under this address's brand is offered one: the **Namespaces**
+page shows **Create a namespace of your own**. The click creates an empty
+namespace with them as its admin, belonging to the address's brand, and
+switches to it. Its id is their user id, with the brand's id in front under a
+brand (`erni_david` on `erni.mindconnect.ai`, `david` on an address without a
+brand). A name that is taken is left alone; then there is no offer.
+
+Somebody turned away because no namespace of theirs is served under this
+address, though they work in others, sees the same offer on the *no access*
+page.
 
 ## The main sections
 

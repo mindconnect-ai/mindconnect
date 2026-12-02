@@ -1,6 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.adminui.namespaces.PersonalNamespace;
 import ai.mindconnect.adminui.service.NamespaceMembers;
 import ai.mindconnect.adminui.ui.component.EnvironmentVariables;
 import ai.mindconnect.adminui.ui.page.NamespacesPage;
@@ -60,9 +61,11 @@ public class NamespaceUiController {
     private final ScopeSupplier scope;
     private final HostNamespaces hosts;
     private final MembershipAnswers.NamespaceOffer offer;
+    private final PersonalNamespace personal;
 
     public NamespaceUiController(NamespaceService namespaceService, UserRepository userRepository, UserService userService,
-                                 NamespaceMembers members, ScopeSupplier scope, HostNamespaces hosts) {
+                                 NamespaceMembers members, ScopeSupplier scope, HostNamespaces hosts,
+                                 PersonalNamespace personal) {
         this.namespaceService = namespaceService;
         this.userRepository = userRepository;
         this.userService = userService;
@@ -70,6 +73,7 @@ public class NamespaceUiController {
         this.scope = scope;
         this.hosts = hosts;
         this.offer = new MembershipAnswers.NamespaceOffer(namespaceService, hosts);
+        this.personal = personal;
     }
 
     @GetMapping
@@ -128,6 +132,24 @@ public class NamespaceUiController {
             return ResponseEntity.ok(dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(e.getMessage())));
         }
         enter(request, user, created.id());
+        return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
+    }
+
+    /**
+     * Creates the namespace of their own the page offers, as one of this address's brand, and enters it
+     * like a created one. Without an offer (any more) — the name is taken, or it exists already — the
+     * page is shown again with the reason.
+     */
+    @PostMapping("/personal")
+    public ResponseEntity<Object> createPersonal(@CurrentUser UserId me, HttpServletRequest request) {
+        Namespace brand = hosts.namespaceOf(request.getServerName()).orElse(null);
+        NamespaceDefinition created = personal.create(me, brand).orElse(null);
+        if (created == null) {
+            return ResponseEntity.ok(pageFor(me).toast(MembershipAnswers.refused(
+                    "There is no namespace of your own to create here: you have one, or its name is taken.",
+                    "Not created")));
+        }
+        enter(request, me, created.id());
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(AFTER_SWITCH).build();
     }
 
@@ -280,8 +302,10 @@ public class NamespaceUiController {
     }
 
     private UiPage pageFor(UserId me) {
+        Namespace brand = offer.brand().orElse(null);
         return new NamespacesPage(namespaceService.actor(me), scope.namespace(), namespaceService.defaultNamespace(),
-                namespaceService.defaultIsOpen(), offer.servedFor(me), userRepository.findAll()).render();
+                namespaceService.defaultIsOpen(), offer.servedFor(me), userRepository.findAll(),
+                personal.offer(me, brand).orElse(null)).render();
     }
 
     private static UiPatch dialog(String id, String title, UiNode body) {

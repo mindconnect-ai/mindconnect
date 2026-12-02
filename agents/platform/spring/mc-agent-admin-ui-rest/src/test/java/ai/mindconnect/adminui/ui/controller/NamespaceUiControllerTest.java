@@ -2,6 +2,7 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.user.service.DefaultUserService;
+import ai.mindconnect.adminui.namespaces.PersonalNamespace;
 import ai.mindconnect.adminui.service.NamespaceMembers;
 import ai.mindconnect.adminui.ui.page.NamespacesPage;
 import ai.mindconnect.agent.scope.Namespace;
@@ -37,8 +38,9 @@ class NamespaceUiControllerTest {
     private final InMemoryUserRepository userStore = new InMemoryUserRepository();
     private final UserService users = new DefaultUserService(userStore);
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+    private final PersonalNamespace personal = new PersonalNamespace(namespaces, users);
     private final NamespaceUiController controller = new NamespaceUiController(namespaces, userStore, users,
-            new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)), ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none());
+            new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)), ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), personal);
 
     @Test
     void aMemberSwitchesAndTheChoiceIsRememberedOnSessionAndUser() {
@@ -159,7 +161,7 @@ class NamespaceUiControllerTest {
     private NamespaceUiController underBrand() {
         return new NamespaceUiController(namespaces, userStore, users,
                 new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
-                ScopeSupplier.fixed(BRAND), BRAND_HOST);
+                ScopeSupplier.fixed(BRAND), BRAND_HOST, personal);
     }
 
     private static MockHttpServletRequest atBrandHost(String method, String path) {
@@ -214,7 +216,7 @@ class NamespaceUiControllerTest {
         namespaces.create("acme", null, UserId.of("alice"));
         NamespaceUiController inAcme = new NamespaceUiController(namespaces, userStore, users,
                 new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
-                ScopeSupplier.fixed(ACME), ai.mindconnect.agent.starter.namespace.HostNamespaces.none());
+                ScopeSupplier.fixed(ACME), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(), personal);
         String switchToDefault = "switch-" + Namespace.DEFAULT.value();
 
         assertThat(json(inAcme.page(user("alice")))).contains(switchToDefault).doesNotContain("switch-acme");
@@ -249,13 +251,60 @@ class NamespaceUiControllerTest {
         namespaces.invite(new Namespace("team"), UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
         NamespaceUiController inTeam = new NamespaceUiController(namespaces, userStore, users,
                 new NamespaceMembers(namespaces, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
-                ScopeSupplier.fixed(new Namespace("team")), BRAND_HOST);
+                ScopeSupplier.fixed(new Namespace("team")), BRAND_HOST, personal);
         MockHttpServletRequest request = atBrandHost("POST", NamespacesPage.API + "/team/leave");
 
         assertThat(inTeam.leave(user("bob"), "team", request).getStatusCode().value()).isEqualTo(303);
 
         assertThat(NamespaceSelection.selected(request)).contains(BRAND);
         assertThat(users.activeNamespace(UserId.of("bob"))).contains(BRAND);
+    }
+
+    /** Listed in a namespace but with none of their own: the page offers it, and nothing exists before the click. */
+    @Test
+    void the_page_offers_a_namespace_of_ones_own_to_a_member_without_one_and_the_click_creates_and_enters_it()
+            throws Exception {
+        namespaces.create("acme", null, UserId.of("alice"));
+        namespaces.invite(ACME, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
+
+        assertThat(json(controller.page(user("bob")))).contains("Create a namespace of your own").contains("'bob'");
+        assertThat(namespaces.find(new Namespace("bob"))).isEmpty();
+        assertThat(json(controller.page(user("stranger")))).as("somebody in no namespace is offered nothing")
+                .doesNotContain("Create a namespace of your own");
+
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", NamespacesPage.API + "/personal");
+        ResponseEntity<Object> created = controller.createPersonal(user("bob"), request);
+
+        assertThat(created.getStatusCode().value()).isEqualTo(303);
+        assertThat(namespaces.find(new Namespace("bob"))).get().satisfies(ns -> {
+            assertThat(ns.admins()).containsExactly(namespaces.address("bob"));
+            assertThat(ns.brand()).isNull();
+        });
+        assertThat(NamespaceSelection.selected(request)).contains(new Namespace("bob"));
+        assertThat(json(controller.page(user("bob")))).as("who has one is offered nothing")
+                .doesNotContain("Create a namespace of your own");
+        ResponseEntity<Object> again = controller.createPersonal(user("bob"), request);
+        assertThat(again.getStatusCode().value()).isEqualTo(200);
+        assertThat(json(again.getBody())).contains("Not created");
+    }
+
+    /** At a brand's address the offer and the click are the brand's: its id in front, and it belongs to the brand. */
+    @Test
+    void at_a_brand_host_the_namespace_of_ones_own_is_the_brands() throws Exception {
+        namespaces.create("brand", "Brand", UserId.of("alice"), BRAND);
+        org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(
+                new org.springframework.web.context.request.ServletRequestAttributes(atBrandHost("GET", NamespacesPage.API)));
+        try {
+            assertThat(json(underBrand().page(user("alice")))).contains("'brand_alice'");
+        } finally {
+            org.springframework.web.context.request.RequestContextHolder.resetRequestAttributes();
+        }
+
+        underBrand().createPersonal(user("alice"), atBrandHost("POST", NamespacesPage.API + "/personal"));
+
+        assertThat(namespaces.find(new Namespace("brand_alice"))).get()
+                .satisfies(ns -> assertThat(ns.brand()).isEqualTo(BRAND));
+        assertThat(namespaces.find(new Namespace("alice"))).isEmpty();
     }
 
     private static void signIn(String user) {

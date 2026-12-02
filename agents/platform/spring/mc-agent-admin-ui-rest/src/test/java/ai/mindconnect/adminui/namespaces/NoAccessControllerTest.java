@@ -3,12 +3,24 @@ package ai.mindconnect.adminui.namespaces;
 import ai.mindconnect.adminui.branding.BrandingProperties;
 import ai.mindconnect.adminui.branding.BrandingShellController;
 import ai.mindconnect.adminui.branding.BrandingVariant;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
+import ai.mindconnect.namespace.domain.Email;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
+import ai.mindconnect.user.port.in.UserService;
+import ai.mindconnect.user.service.DefaultUserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.time.Clock;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,8 +37,14 @@ class NoAccessControllerTest {
         return request;
     }
 
-    private static NoAccessController controller(BrandingProperties branding) {
-        return new NoAccessController(branding, new BrandingShellController(branding, null));
+    private final UserService users = new DefaultUserService(new InMemoryUserRepository());
+    private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
+            Namespace.DEFAULT, Clock.systemUTC(), List.of(), id -> Optional.empty(), "example.com",
+            List.of(Email.of("chief@example.com")));
+
+    private NoAccessController controller(BrandingProperties branding) {
+        return new NoAccessController(branding, new BrandingShellController(branding, null),
+                new PersonalNamespace(namespaces, users), users);
     }
 
     private static BrandingProperties erni() {
@@ -42,11 +60,39 @@ class NoAccessControllerTest {
         return branding;
     }
 
+    private static final UserId STRANGER = UserId.of("stranger");
+
+    @Test
+    void somebodyListedElsewhereIsOfferedANamespaceOfTheirOwn_createdOnlyByTheClick() {
+        UserId david = UserId.of("david");
+        namespaces.ensure("erni", "ERNI AI", List.of(namespaces.actor(david).email()), new Namespace("erni"));
+
+        String page = controller(new BrandingProperties()).noAccess(david, from("app.example.com"),
+                new MockHttpServletResponse()).getBody();
+
+        assertThat(page).contains("Create a namespace of your own").contains("<code>david</code>")
+                .contains("action=\"" + NoAccessController.PERSONAL + "\"");
+        assertThat(namespaces.find(new Namespace("david"))).as("the page creates nothing").isEmpty();
+        assertThat(controller(new BrandingProperties()).noAccess(STRANGER, from("app.example.com"),
+                new MockHttpServletResponse()).getBody()).as("somebody in no namespace is offered nothing")
+                .doesNotContain("Create a namespace of your own");
+
+        MockHttpServletRequest click = new MockHttpServletRequest("POST", NoAccessController.PERSONAL);
+        click.setServerName("app.example.com");
+        ResponseEntity<Void> answer = controller(new BrandingProperties()).createPersonal(david, click);
+
+        assertThat(answer.getStatusCode().value()).isEqualTo(303);
+        assertThat(answer.getHeaders().getLocation()).hasToString("/");
+        assertThat(namespaces.find(new Namespace("david"))).get()
+                .satisfies(ns -> assertThat(ns.brand()).as("this address wears no brand").isNull());
+        assertThat(users.activeNamespace(david)).contains(new Namespace("david"));
+    }
+
     @Test
     void thePageSaysWhatHappenedAndOffersTheWayBack() {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        ResponseEntity<String> answer = controller(new BrandingProperties()).noAccess(from("localhost"), response);
+        ResponseEntity<String> answer = controller(new BrandingProperties()).noAccess(STRANGER, from("localhost"), response);
 
         assertThat(answer.getStatusCode().value()).as("not a page that pretends to be fine").isEqualTo(403);
         assertThat(answer.getBody())
@@ -62,7 +108,7 @@ class NoAccessControllerTest {
     void itLeavesTheNoteThatSendsTheNextRequestStraightToTheProvider() {
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        controller(new BrandingProperties()).noAccess(from("localhost"), response);
+        controller(new BrandingProperties()).noAccess(STRANGER, from("localhost"), response);
 
         assertThat(response.getCookie(NamespaceOnboardingFilter.RELOGIN_COOKIE)).isNotNull()
                 .satisfies(note -> {
@@ -76,13 +122,13 @@ class NoAccessControllerTest {
     void itWearsTheBrandOfTheHostItWasAskedUnder() {
         BrandingProperties branding = erni();
 
-        String page = controller(branding).noAccess(from("erni.mindconnect.ai"), new MockHttpServletResponse())
+        String page = controller(branding).noAccess(STRANGER, from("erni.mindconnect.ai"), new MockHttpServletResponse())
                 .getBody();
 
         assertThat(page).contains("<title>No access \u2014 ERNI AI</title>")
                 .contains("<h1 id=\"brand-title\">ERNI AI</h1>")
                 .contains("href=\"/branding/erni.css\"");
-        assertThat(controller(branding).noAccess(from("app.example.com"), new MockHttpServletResponse()).getBody())
+        assertThat(controller(branding).noAccess(STRANGER, from("app.example.com"), new MockHttpServletResponse()).getBody())
                 .as("an unbranded host keeps the shipped name").contains("Mindconnect Agent Runtime");
     }
 
@@ -91,7 +137,7 @@ class NoAccessControllerTest {
         BrandingProperties branding = new BrandingProperties();
         branding.setTitle("<script>alert(1)</script>");
 
-        String page = controller(branding).noAccess(from("localhost"), new MockHttpServletResponse()).getBody();
+        String page = controller(branding).noAccess(STRANGER, from("localhost"), new MockHttpServletResponse()).getBody();
 
         assertThat(page).doesNotContain("<script>alert(1)</script>")
                 .contains("&lt;script&gt;alert(1)&lt;/script&gt;");
