@@ -23,6 +23,7 @@ import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -52,6 +53,7 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.TurnAdmission;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -418,22 +420,16 @@ class TaskQueueWithPluginsTest {
     }
 
     @Test
-    void whoever_follows_a_turn_is_told_its_end_also_when_coming_late() throws InterruptedException {
+    void whoever_follows_a_turn_that_ended_before_is_given_it_at_once() throws Exception {
         model.script.add(TurnMessage.assistant("Hello."));
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
         awaitRest(turnId);
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
 
-        turns.subscribe(turnId, heard::add);
+        Turn followed = new SubscribedStarter(sessions, turns).follow(turnId, event -> { })
+                .get(10, java.util.concurrent.TimeUnit.SECONDS);
 
-        for (int i = 0; i < 200 && heard.stream().noneMatch(event -> event.is(EventType.DONE)); i++) {
-            Thread.sleep(10);
-        }
-        // The end comes once and last, whatever of the turn the channel still keeps.
-        assertThat(heard).filteredOn(event -> event.is(EventType.DONE)).singleElement()
-                .satisfies(event -> assertThat(event.as(EventType.DONE).orElseThrow())
-                        .isEqualTo(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Hello.", java.util.Optional.empty())));
-        assertThat(heard.get(heard.size() - 1).kind()).isEqualTo("done");
+        assertThat(followed.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(followed.text()).isEqualTo("Hello.");
     }
 
     @Test
@@ -515,6 +511,23 @@ class TaskQueueWithPluginsTest {
         Session called = sessions.find(turns.find(second).orElseThrow().sessionId()).orElseThrow();
         assertThat(called.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "geo")
                 .containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
+    }
+
+    @Test
+    void a_steering_message_with_an_image_reaches_the_model_once_the_waiting_turn_goes_on() throws InterruptedException {
+        model.script.add(call("c1", "bash", Map.of()));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it."));
+        assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.INTERRUPTED);
+        ContentPart.Image chart = ContentPart.Image.of(new byte[]{1, 2, 3}, "image/png");
+
+        assertThat(turns.steer(turnId, List.of(ContentPart.text("Mind this chart."), chart))).isTrue();
+        model.script.add(TurnMessage.assistant("Ran it, minding the chart."));
+        turns.resume(turnId, List.of(InterruptionAnswer.approve("c1")));
+
+        assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
+        // The model call after the resume reads it last; a title asked afterwards does not count.
+        assertThat(model.requests).anySatisfy(request -> assertThat(request.history().getLast().content())
+                .containsExactly(ContentPart.text("Mind this chart."), chart));
     }
 
     @Test

@@ -7,7 +7,6 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -17,7 +16,6 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -127,114 +125,57 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public Turn start(SessionId sessionId, List<ContentPart> content, SessionEventListener listener) {
-        return untilItStops(sessionId, listener, true,
-                () -> turnService().submit(new TurnRequest(sessionId, content, Map.of())));
+        AtomicReference<TurnId> own = new AtomicReference<>();
+        return stopped(starter().follow(sessionId, ofItsSession(sessionId, own, listener), () -> {
+            own.set(turnService().submit(new TurnRequest(sessionId, content, Map.of())));
+            return Optional.of(own.get());
+        }).orElseThrow());
     }
 
     @Override
     public Turn resume(TurnId turnId, List<InterruptionAnswer> answers, SessionEventListener listener) {
-        return untilItStops(sessionOf(turnId), listener, !answers.isEmpty(), () -> {
-            turnService().resume(turnId, answers);
-            return turnId;
-        });
+        Turn turn = turn(turnId);
+        return stopped(starter().submitAnswer(turnId, answers,
+                ofItsSession(turn.sessionId(), new AtomicReference<>(turnId), listener)));
     }
 
     @Override
     public Turn attach(TurnId turnId, SessionEventListener listener) {
-        // Nothing is set going: a turn that already stands still is looked at once, any other waited for.
-        return untilItStops(sessionOf(turnId), listener, false, () -> turnId);
+        Turn turn = turn(turnId);
+        return stopped(starter().follow(turnId, ofItsSession(turn.sessionId(), new AtomicReference<>(turnId), listener)));
     }
 
-    /** The session the turn runs in, whose stream the wait follows. */
-    private SessionId sessionOf(TurnId turnId) {
-        return turnService().find(turnId).map(Turn::sessionId).orElseThrow(() ->
+    private Turn turn(TurnId turnId) {
+        return turnService().find(turnId).orElseThrow(() ->
                 new IllegalArgumentException("There is no turn " + turnId.value()));
     }
 
     /**
-     * Follows the session's stream while {@code starting} sets the turn going and returns it once it
-     * stands still; a stop on the stream wakes the wait, decided on the stream's thread so every
-     * event is handed on first. A turn that nothing sets going — a resume with no answer — may stand
-     * still already, and no stop will come: it is looked at once. A turn the queue forgot under its
-     * retention before its stop was heard here is taken as the turn service's wait saw it stop.
+     * What a blocking call's listener hears of the session tree a follow hears: the session's own
+     * events, and that a sub-agent the turn called began or is done — not what the sub-agents say
+     * in their own sessions. The follow hands on nothing before the turn is named, so {@code own} is set.
      */
-    private Turn untilItStops(SessionId sessionId, SessionEventListener listener, boolean setsGoing,
-                              Supplier<TurnId> starting) {
-        CompletableFuture<Turn> stopped = new CompletableFuture<>();
-        AtomicReference<TurnId> started = new AtomicReference<>();
-        AtomicReference<CompletableFuture<Turn>> seenStopping = new AtomicReference<>();
-        Object beingStarted = new Object();
-        try (Subscription following = sessionService().subscribeIncludingChildSessions(sessionId, event -> {
-            if (event.sessionId().equals(sessionId) && !event.ofSubAgent()
-                    || calledByIt(event, started, beingStarted)) {
+    private static SessionEventListener ofItsSession(SessionId sessionId, AtomicReference<TurnId> own,
+                                                     SessionEventListener listener) {
+        return event -> {
+            boolean calledByIt = (event.is(EventType.SUB_AGENT_STARTED) || event.is(EventType.SUB_AGENT_DONE))
+                    && event.parentTurnId().filter(own.get()::equals).isPresent();
+            if (event.sessionId().equals(sessionId) && !event.ofSubAgent() || calledByIt) {
                 listener.onEvent(event);
             }
-            boolean stops = event.endsTurn() || event.is(EventType.WAITING);
-            if (stops) {
-                // Waits while the turn is set going: a stop heard before its id is known is not lost.
-                synchronized (beingStarted) {
-                    // A turn below that ends is no stop of this one; one that asks leaves it waiting too.
-                    if (event.is(EventType.WAITING) || event.turnId().filter(started.get()::equals).isPresent()) {
-                        Optional<Turn> turn = turnService().find(started.get());
-                        if (turn.isPresent()) {
-                            turn.filter(Turn::standsStill).ifPresent(stopped::complete);
-                        } else {
-                            seenStopping.get().whenComplete((seen, failure) -> {
-                                if (failure == null) {
-                                    stopped.complete(seen);
-                                } else {
-                                    stopped.completeExceptionally(failure);
-                                }
-                            });
-                        }
-                    }
-                }
-            }
-        })) {
-            synchronized (beingStarted) {
-                started.set(starting.get());
-                seenStopping.set(seenStopping(started.get()));
-                if (!setsGoing) {
-                    standingStill(started.get()).ifPresent(stopped::complete);
-                }
-            }
-            return stopped.get();
+        };
+    }
+
+    /** Waits for the follow's standstill. */
+    private static Turn stopped(CompletableFuture<Turn> following) {
+        try {
+            return following.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while waiting for the turn", e);
         } catch (ExecutionException e) {
             throw new IllegalStateException("The wait for the turn failed", e.getCause());
-        } finally {
-            Optional.ofNullable(seenStopping.get()).ifPresent(wait -> wait.cancel(false));
         }
-    }
-
-    /** The turn service's wait for the turn, which outlasts the queue forgetting it; failed for a turn gone already. */
-    private CompletableFuture<Turn> seenStopping(TurnId turnId) {
-        try {
-            return turnService().whenStopped(turnId);
-        } catch (IllegalArgumentException e) {
-            return CompletableFuture.failedFuture(new IllegalStateException(
-                    "The turn " + turnId.value() + " was forgotten under the task queue's retention before it was read", e));
-        }
-    }
-
-    /**
-     * Whether the event tells that a sub-agent this turn called began or is done. Waits while the
-     * turn is set going, as a stop does: the sub-agent's turn names its caller by the id not yet known.
-     */
-    private static boolean calledByIt(SessionEvent event, AtomicReference<TurnId> started, Object beingStarted) {
-        if (!event.is(EventType.SUB_AGENT_STARTED) && !event.is(EventType.SUB_AGENT_DONE)) {
-            return false;
-        }
-        synchronized (beingStarted) {
-            return event.parentTurnId().filter(started.get()::equals).isPresent();
-        }
-    }
-
-    /** The turn when it is over or waits for an answer; empty while it still goes on. */
-    private Optional<Turn> standingStill(TurnId turnId) {
-        return Optional.ofNullable(turnId).flatMap(turnService()::find).filter(Turn::standsStill);
     }
 
     @Override

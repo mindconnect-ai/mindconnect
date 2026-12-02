@@ -21,7 +21,7 @@ public final class TurnMessageConverter {
         json.put("id", message.id());
         json.put("turnId", message.turnId());
         json.put("type", message.type().name());
-        json.put("content", message.content().stream().map(TurnMessageConverter::partToJson).toList());
+        json.put("content", contentToJson(message.content()));
         json.put("toolCalls", message.toolCalls().stream().map(call -> {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("callId", call.callId());
@@ -39,13 +39,22 @@ public final class TurnMessageConverter {
                 (String) json.get("id"),
                 (String) json.get("turnId"),
                 TurnMessage.Type.valueOf((String) json.get("type")),
-                ((List<Map<String, Object>>) json.get("content")).stream()
-                        .map(TurnMessageConverter::partFromJson).toList(),
+                contentFromJson((List<Map<String, Object>>) json.get("content")),
                 ((List<Map<String, Object>>) json.get("toolCalls")).stream()
                         .map(call -> new ToolCall((String) call.get("callId"),
                                 (String) call.get("name"), (Map<String, Object>) call.get("arguments")))
                         .toList(),
                 (Map<String, Object>) json.get("metadata"));
+    }
+
+    /** Content parts as JSON objects, each with its {@code kind}: what a message's {@code content} holds. */
+    public List<Map<String, Object>> contentToJson(List<ContentPart> content) {
+        return content.stream().map(TurnMessageConverter::partToJson).toList();
+    }
+
+    /** The parts {@link #contentToJson} wrote. */
+    public List<ContentPart> contentFromJson(List<Map<String, Object>> parts) {
+        return parts.stream().map(TurnMessageConverter::partFromJson).toList();
     }
 
     private static Map<String, Object> partToJson(ContentPart part) {

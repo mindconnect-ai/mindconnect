@@ -341,7 +341,7 @@ are right on every node.
 A tool marked "needs approval" parks its call and the turn waits for a human.
 The chat stream says so twice: `approval_requested` in the moment a question
 is raised, then an `incomplete` frame listing every question the turn waits
-on:
+on, with which the chat stream ends:
 
 ```json
 {"type":"incomplete","turnId":"6f1c…",
@@ -371,9 +371,8 @@ curl -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID?app
 rule for that tool in this conversation, which also releases sibling calls of
 the same tool that are already parked. 204 means the decision was delivered,
 404 means the card was stale and its task is gone. The call id is enough: the
-server answers the turn whose call waits, a sub-agent's when one asks. The turn never ended, so
-the stream that was already open — the chat stream or the session stream —
-carries it on.
+server answers the turn whose call waits, a sub-agent's when one asks. The turn goes on
+at once; the session stream shows it, for a client that has it open.
 
 The other one answers and streams the turn on in the same response:
 
@@ -384,8 +383,7 @@ curl -N -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID/
 It picks the turn up where the stream reported the question, including
 whatever happened in between, and ends with `done` — or with another
 `incomplete` frame when the turn still waits, for instance on a second call
-made in parallel. Answer that one the same way. A client that works like
-this can close its chat stream at the first `incomplete` frame.
+made in parallel. Answer that one the same way.
 
 A new message on a session whose turn waits for an approval ends that turn:
 its parked calls are closed as not approved ("superseded by a new message"),

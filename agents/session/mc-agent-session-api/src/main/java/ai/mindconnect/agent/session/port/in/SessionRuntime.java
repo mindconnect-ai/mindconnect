@@ -8,20 +8,15 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
-import ai.mindconnect.agent.loop.domain.TurnOutcome;
-import ai.mindconnect.agent.loop.domain.TurnProgress;
-import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -169,8 +164,8 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
     SessionUsage usageIncludingChildSessions(SessionId sessionId);
 
     /**
-     * Says {@code message} into the turn that runs in the session now: it becomes part of that
-     * turn, taken up after the tool calls underway, before the model is asked again. A session runs
+     * Says {@code content} into the turn that runs in the session now — text, and images or
+     * documents beside it, as {@link #start} takes them: it becomes part of that turn, taken up after the tool calls underway, before the model is asked again. A session runs
      * one turn at a time, so the session names the turn — also from inside a listener of
      * {@link #start}, which has no turn in hand yet. A turn that waits for an answer takes it up
      * once resumed.
@@ -178,8 +173,13 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
      * @return {@code false} when no turn runs in the session, or it ended meanwhile; then
      *         {@link #followUp} is the way
      */
+    default boolean steer(SessionId sessionId, List<ContentPart> content) {
+        return unfinishedTurn(sessionId).map(turn -> turnService().steer(turn.id(), content)).orElse(false);
+    }
+
+    /** As {@link #steer(SessionId, List)}, for a message that is text only. */
     default boolean steer(SessionId sessionId, String message) {
-        return unfinishedTurn(sessionId).map(turn -> turnService().steer(turn.id(), message)).orElse(false);
+        return steer(sessionId, List.of(new ContentPart.Text(message)));
     }
 
     /**
@@ -279,7 +279,7 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
             throw new TurnFailedException(turn.failure().get(), null);
         }
         if (turn.status() != TurnStatus.COMPLETED) {
-            throw new TurnNotCompletedException(outcomeOf(turn));
+            throw new TurnNotCompletedException(StandstillOutcome.of(turn, turnService()));
         }
         return turn.text();
     }
@@ -292,19 +292,4 @@ public interface SessionRuntime extends SubscribedStart, AutoCloseable {
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */
     @Override
     void close();
-
-    /**
-     * A waiting turn's outcome names what it asks, also where the runtime has recorded none yet — a
-     * parked turn keeps no outcome, so its rounds and usage are counted from what it wrote; a turn
-     * cancelled while its model was asked has recorded none either.
-     */
-    private TurnOutcome outcomeOf(Turn turn) {
-        if (!turn.waitsForAnswer()) {
-            return turn.outcome().orElseGet(() -> TurnOutcome.cancelled(Usage.ZERO, 0));
-        }
-        TurnProgress soFar = TurnProgress.of(turnService().messages(turn.id()));
-        return TurnOutcome.waiting(
-                turn.interruptions().stream().map(Interruption::id).collect(Collectors.toUnmodifiableSet()),
-                turn.interruptions(), soFar.usage(), soFar.modelRounds());
-    }
 }

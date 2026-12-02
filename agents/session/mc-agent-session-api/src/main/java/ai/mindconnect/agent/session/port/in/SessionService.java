@@ -75,8 +75,8 @@ public interface SessionService {
      * <p>From now on: what happened before is in the session, not replayed.
      * Whether a turn runs in it at the moment of subscribing,
      * {@link TurnService#unfinishedTurn} says. Whoever follows one turn it
-     * submitted, from its first event, subscribes to the turn instead
-     * ({@link TurnService#subscribe}).
+     * submits, from its first event, follows it instead
+     * ({@link SubscribedStarter#follow}).
      */
     Subscription subscribe(SessionId sessionId, SessionEventListener listener);
 

@@ -2,6 +2,7 @@ package ai.mindconnect.agentrest.service;
 
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -9,8 +10,11 @@ import ai.mindconnect.agentrest.stream.SessionStreamFrame;
 import ai.mindconnect.agentrest.stream.StreamAttachment;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.domain.EventType;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.view.TurnEventView;
@@ -47,59 +51,41 @@ public class TurnFrameStream {
     }
 
     /**
-     * Streams the turn that {@code start} submits or continues, to its end.
+     * Streams the turn that {@code start} submits or continues, to its first standstill: its end, or
+     * a question it waits on, after which whoever answers streams it on with a call of its own.
      *
-     * @param start      submits or resumes the turn; empty when there was nothing to continue
-     * @param untilAsked whether the stream ends when the turn has to ask — for a caller that is answered
-     *                   with a stream of its own for every answer it gives
+     * @param start submits or resumes the turn; empty when there was nothing to continue
      * @return whether a turn was started
      */
-    public boolean stream(SessionId sessionId, Supplier<Optional<TurnId>> start, boolean untilAsked, Sink sink) {
-        CompletableFuture<TurnId> turn = new CompletableFuture<>();
-        CompletableFuture<Void> over = new CompletableFuture<>();
+    public boolean stream(SessionId sessionId, Supplier<Optional<TurnId>> start, Sink sink) {
+        AtomicReference<TurnId> own = new AtomicReference<>();
         // Followed before the turn goes on, and from now: a turn that is continued has said things
         // before, and those were streamed to whoever asked then.
-        Subscription following = registry.get(SessionService.class).subscribeIncludingChildSessions(sessionId, event -> {
-            TurnId turnId = turn.join();
-            if (over.isDone() || turnId == null) {
-                return;
-            }
-            // A failed turn is told by how its stream ends (Sink.ended with the error, which writes the
-            // one error frame); a cancelled one closes with its done frame, as a turn that came to its end.
-            new TurnEventViewMapper(turnId).view(event)
-                    .filter(view -> !(view instanceof TurnEventView.Failed))
-                    .map(TurnFrame::from).ifPresent(sink::frame);
-            if (event.is(EventType.WAITING)) {
-                sink.asked(event.turnId().orElseThrow());
-                if (untilAsked && over.complete(null)) {
-                    sink.ended(null);
-                }
-            } else if (event.turnId().filter(turnId::equals).isPresent()
-                    && (event.is(EventType.DONE) || event.is(EventType.CANCELLED))) {
+        Optional<CompletableFuture<Turn>> stopped = new SubscribedStarter(registry.get(SessionService.class),
+                registry.get(TurnService.class)).follow(sessionId,
+                // A failed turn is told by how its stream ends (Sink.ended with the error, which writes the
+                // one error frame); a cancelled one closes with its done frame, as a turn that came to its end.
+                event -> new TurnEventViewMapper(own.get()).view(event)
+                        .filter(view -> !(view instanceof TurnEventView.Failed))
+                        .map(TurnFrame::from).ifPresent(sink::frame),
+                () -> {
+                    Optional<TurnId> started = start.get();
+                    started.ifPresent(own::set);
+                    return started;
+                });
+        stopped.ifPresent(standstill -> standstill.whenComplete((turn, failure) -> {
+            if (failure != null) {
+                sink.ended(failure.getMessage());
+            } else if (turn.waitsForAnswer()) {
+                sink.asked(turn.id());
+                sink.ended(null);
+            } else {
                 // A cancelled turn ends as one that came to its end: no failure, what was asked for.
-                if (over.complete(null)) {
-                    sink.ended(null);
-                }
-            } else if (event.turnId().filter(turnId::equals).isPresent() && event.is(EventType.FAILED)) {
-                if (over.complete(null)) {
-                    sink.ended(event.as(EventType.FAILED).orElseThrow().message());
-                }
+                sink.ended(turn.status() == TurnStatus.FAILED
+                        ? turn.failure().map(TurnFailure::message).orElse("The turn failed") : null);
             }
-        });
-        over.whenComplete((done, failure) -> following.close());
-        Optional<TurnId> started;
-        try {
-            started = start.get();
-        } catch (RuntimeException e) {
-            turn.complete(null);
-            over.complete(null);
-            throw e;
-        }
-        turn.complete(started.orElse(null));
-        if (started.isEmpty()) {
-            over.complete(null);
-        }
-        return started.isPresent();
+        }));
+        return stopped.isPresent();
     }
 
     /**

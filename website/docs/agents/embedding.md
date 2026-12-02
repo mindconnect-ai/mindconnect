@@ -99,8 +99,8 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
              .build()) {
     Session session = runtime.openSession(SessionSpec.of(assistant));
     TurnId turn = runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"));
-    // the turn runs in the background: runtime.turnService().subscribe(turn, listener) follows it,
-    // runtime.turnService().find(turn) says how it stands and, once it ended, what it answered
+    // the turn runs in the background: runtime.submit(session.id(), "Weather?", listener) would have
+    // followed it; runtime.turnService().find(turn) says how it stands and, once it ended, what it answered
 }
 ```
 
@@ -139,7 +139,11 @@ runtime.cancel(turn.id());                                         // stop it; i
   they survive a restart. A session runs one turn at a time, so `steer` names the
   session, not the turn — a listener of `start`, which has no `Turn` in hand yet,
   steers the turn it follows (`SteeringDemo`). `steer` returns `false` when no
-  turn runs in the session; `followUp` is then the way.
+  turn runs in the session; `followUp` is then the way. Like `start`, `steer`
+  also takes content parts — text with an image or a document beside it,
+  `runtime.steer(session, List.of(ContentPart.text("Use this chart."), ContentPart.Image.of(Path.of("chart.png"))))`;
+  the string form is the text-only shorthand. The `steered` event carries the
+  message's text.
 - `followUp` submits the next turn: the turns of a session run one after the
   other, so it starts once the turn under way has ended, at once when none is.
   It returns without waiting; `attach` follows it. Unlike a steered message, the
@@ -149,7 +153,7 @@ runtime.cancel(turn.id());                                         // stop it; i
   `MODEL_CALL` changes what the model reads, not this.
 
 `runtime.turnService().waitingMessages(sessionId)` lists the steering messages
-and follow-ups that wait; `withdraw(sessionId, messageId)` and
+and follow-ups that wait, each with its `content` (`text()` joins its text parts); `withdraw(sessionId, messageId)` and
 `withdrawAll(sessionId)` take them back. Withdrawing returns `false` for a
 message already taken up or a follow-up that has started.
 
@@ -783,9 +787,9 @@ The listener hears the session and every session beneath it, the sub-agents' too
 turn starts. The future completes at the turn's first standstill: it has ended — completed, failed or
 cancelled, all of them as a normal result — or the turn itself waits for an answer. A sub-agent in
 the background that asks does not count; the turn above it runs on. Every event up to the standstill
-has reached the listener by then. The same listener goes on hearing the turn after it is resumed,
-and is let go once the turn is over. A message a guard refuses is thrown by `submit` itself, and no
-listener stays behind.
+has reached the listener by then, and the listener is let go there, also where the turn waits:
+whoever answers follows the turn on with a listener of its own. A message a guard refuses is thrown
+by `submit` itself, and no listener stays behind.
 
 `submitAnswer(turnId, answers, listener)` answers a waiting turn where nobody listens any more — a
 new request, a process started again — and completes at its next standstill.
@@ -793,7 +797,10 @@ new request, a process started again — and completes at its next standstill.
 both as a `SubscribedSession`; that subscription is the caller's to close. A program that holds only
 the services (`SessionService`, `TurnService`) gets the same from `new SubscribedStarter(sessions, turns)`,
 whose `follow(sessionId, listener, starting)` follows a turn that something else sets going — the
-session-wide `turnService().answer(...)`, say.
+session-wide `turnService().answer(...)`, say — and `follow(turnId, listener)` a turn already under
+way, from now to its next standstill. This follow is the one way a turn is followed: `start`,
+`resume` and `attach` block on it, and the CLI, the REST and chat streams and the protocol backend
+use it too.
 
 ### Following a session
 
@@ -850,10 +857,8 @@ same stream; a client that does not know the kind passes it by
 The stream tells what happens from now on. A client that opens while a turn
 runs asks `runtime.turnService().unfinishedTurn(sessionId)`: the turn that has not
 ended, with its status. Over REST a session carries that as `turnId` and
-`turnStatus`. Whoever submitted a turn and follows that one turn to its end
-subscribes to the turn (`runtime.turnService().subscribe(turnId, …)`): the same
-events, of that turn and the turns it starts, from the first — also for a
-listener that comes late.
+`turnStatus`. Whoever sets a turn going and follows that one turn does it with
+`submit` or `follow` (above), whose listener is subscribed before the turn starts.
 
 Events are told inside the process that runs the turn. With a task queue
 shared by several nodes, a listener on another node hears nothing;

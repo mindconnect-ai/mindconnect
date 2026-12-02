@@ -185,6 +185,8 @@ store neither makes ids nor sorts. What remains the store's:
   two callers take turns instead of overwriting each other — one transaction, or a lock;
 - `delete` removes the session's waiting steering messages too; `findSteering` answers
   `SessionSteering.none(id)` for a session that has none;
+- a waiting steering message keeps its content parts — an image, a document — as they were said;
+  a store that writes JSON writes `StoredSteering`, whose parts name their kind;
 - `append` gives each message the session's **next place**, as one step per session, and a place
   once given — appended, restored, then removed — is **never given again**; `restore` keeps the
   places it is given and raises the last one;

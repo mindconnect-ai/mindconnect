@@ -43,7 +43,8 @@ class StoredSteeringInboxTest {
     }
 
     private void said(String id, TurnId turnId, String text) {
-        WaitingMessage message = new WaitingMessage(id, WaitingMessage.Kind.STEERING, turnId, text, Instant.now());
+        WaitingMessage message = new WaitingMessage(id, WaitingMessage.Kind.STEERING, turnId,
+                List.of(ai.mindconnect.agent.loop.domain.ContentPart.text(text)), Instant.now());
         store.updateSteering(SESSION, steering -> steering.with(message));
     }
 

@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
@@ -36,12 +37,12 @@ final class SessionInbox {
      * Keeps the message for the turn; refused for a turn that has ended. The store refuses it
      * too once the turn has closed its steering, which covers a turn that ends right now.
      */
-    boolean steer(Turn turn, String text) {
+    boolean steer(Turn turn, List<ContentPart> content) {
         if (turn.status().isFinal()) {
             return false;
         }
         WaitingMessage message = new WaitingMessage(UUID.randomUUID().toString(), WaitingMessage.Kind.STEERING,
-                turn.id(), text, Instant.now());
+                turn.id(), content, Instant.now());
         return sessionStore.updateSteering(turn.sessionId(),
                         steering -> steering.accepts(turn.id()) ? steering.with(message) : steering)
                 .waiting().stream().anyMatch(kept -> kept.id().equals(message.id()));
@@ -93,7 +94,7 @@ final class SessionInbox {
         turnTaskMapper.unfinishedTurns(sessionId).stream().skip(1).forEach(turn -> queue.get(turn.id().value())
                 .filter(task -> !task.cancelRequested())
                 .ifPresent(task -> waiting.add(new WaitingMessage(task.id(), WaitingMessage.Kind.FOLLOW_UP,
-                        TurnId.of(task.id()), TurnTaskMapper.userMessage(task).text(), task.submittedAt()))));
+                        TurnId.of(task.id()), TurnTaskMapper.userMessage(task).content(), task.submittedAt()))));
         return waiting;
     }
 }

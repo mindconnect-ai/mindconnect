@@ -42,6 +42,7 @@ import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SubscribedSession;
+import ai.mindconnect.agent.session.port.in.SubscribedStarter;
 
 /**
  * Starting with a listener subscribed first: the listener hears the session tree from the start,
@@ -242,6 +243,38 @@ class SubscribedStartTest {
 
         assertThat(heard.subList(0, before)).contains("asking_llm", "done");
         assertThat(heard).hasSize(before);
+    }
+
+    @Test
+    void a_turn_under_way_is_followed_from_now_to_its_first_standstill() throws Exception {
+        Session session = open();
+        CompletableFuture<Void> modelMayAnswer = hold();
+        say(LEADS, () -> {
+            modelMayAnswer.join();
+            return call("c1", "bash", Map.of());
+        });
+        runtime.submit(session.id(), "Run it.", event -> { });
+        Turn running = awaitUnfinished(session);
+        List<String> heard = new CopyOnWriteArrayList<>();
+
+        CompletableFuture<Turn> stopped = new SubscribedStarter(runtime.sessionService(), runtime.turnService())
+                .follow(running.id(), event -> heard.add(event.kind()));
+        modelMayAnswer.complete(null);
+
+        assertThat(stopped.get(10, TimeUnit.SECONDS).waitsForAnswer()).isTrue();
+        assertThat(heard).last().isEqualTo("waiting");
+    }
+
+    @Test
+    void following_a_turn_that_stands_still_already_completes_at_once() throws Exception {
+        Session session = open();
+        say(LEADS, TurnMessage.assistant("Hello."));
+        Turn ended = runtime.start(session.id(), "Hi");
+
+        Turn followed = new SubscribedStarter(runtime.sessionService(), runtime.turnService())
+                .follow(ended.id(), event -> { }).get(10, TimeUnit.SECONDS);
+
+        assertThat(followed.status()).isEqualTo(TurnStatus.COMPLETED);
     }
 
     @Test
