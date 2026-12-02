@@ -18,6 +18,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
@@ -42,9 +43,6 @@ public final class ProjectWorkflowPlugin implements Plugin {
 
     /** Ahead of the tool registry, so the project's {@code run_workflow} is the one a call reaches. */
     static final int FIRST = -100;
-
-    /** What steers the agent's own toolset, or asks the user, is nothing a workflow step calls. */
-    private static final Set<String> NOT_FOR_WORKFLOWS = Set.of(ProjectWorkflowFiles.TOOL, "tool_search", "ask_user");
 
     @Override
     public String name() {
@@ -92,9 +90,12 @@ public final class ProjectWorkflowPlugin implements Plugin {
         List<PermissionRule> rules = registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(session).stream()).toList();
         Optional<PermissionEffect> unruled = registry.findSetting(PermissionPlugin.UNRULED);
+        // A step reaches its tools through the tool registry: a tool a plugin brings of its own, run_workflow,
+        // tool_search or ask_user say, is none it can call, under whatever name the agent binds it.
+        Set<String> pluginTools = PluginTool.names(registry);
         List<Map<String, Object>> callerTools = new ArrayList<>();
         for (ToolBinding binding : bound(registry, agent, session)) {
-            if (NOT_FOR_WORKFLOWS.contains(binding.name())) continue;
+            if (pluginTools.contains(AliasTool.registryName(binding))) continue;
             // As the permission plugin rules on a call of the agent's: the rules, the setting for un-ruled
             // tools, what the tool says of itself; a binding that asks makes an allowed tool ask.
             PermissionEffect effect = PermissionRule.effectOf(rules, binding.name(), unruled,

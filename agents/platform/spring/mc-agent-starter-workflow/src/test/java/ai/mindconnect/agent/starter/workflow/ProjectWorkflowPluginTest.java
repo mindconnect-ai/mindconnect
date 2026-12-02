@@ -195,6 +195,19 @@ class ProjectWorkflowPluginTest {
     }
 
     @Test
+    void a_tool_a_plugin_brings_is_none_a_step_calls_under_an_alias_either() throws IOException {
+        workflow("ask", """
+                steps:
+                  - tool: ask
+                    args: {question: sure}
+                """);
+        AgentDefinition asking = lead().withToolBindings(ToolBinding.of("lookup"),
+                ToolBinding.of("ask").forTool("ask_user"));
+
+        assertThat(runWorkflow(asking, "ask")).contains("tool 'ask' is not one of the calling agent's tools");
+    }
+
+    @Test
     void a_tool_that_would_ask_for_an_approval_is_refused_with_the_reason() throws IOException {
         workflow("write", """
                 steps:
