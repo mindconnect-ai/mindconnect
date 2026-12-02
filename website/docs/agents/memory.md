@@ -16,6 +16,12 @@ works on the request of that one call and never on the session: the session
 keeps every message, so nothing is lost and another strategy can be tried on
 the same history. Each agent picks one strategy in its `memory` setting.
 
+Memory is a plugin of the session level and of everything built on it. The
+loop level has none: a plain loop (`AgentLoopBuilder`) sends the whole
+conversation its `TurnJournal` holds with every model call, and the `memory`
+setting means nothing there. A conversation that outgrows the model's window
+is the program's to shorten.
+
 | Strategy | What it does | Use when |
 |----------|--------------|----------|
 | **`compact`** | The newest turns that fit, and what is no longer sent is summarised first; the summary travels with every later call. Old tool results are shortened first. | **The default** when an agent sets nothing: the session is the agent's memory. A summary costs a model call only once the history no longer fits. |
