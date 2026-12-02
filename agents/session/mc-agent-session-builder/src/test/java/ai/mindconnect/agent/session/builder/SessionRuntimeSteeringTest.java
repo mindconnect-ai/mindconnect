@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Timeout;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -197,6 +198,22 @@ class SessionRuntimeSteeringTest {
         SessionStreamEvent.Steered told = heard.get(steered).as(EventType.STEERED).orElseThrow();
         assertThat(heard.get(steered - 1).as(EventType.MESSAGE_WRITTEN).orElseThrow().message().id())
                 .isEqualTo(told.messageId());
+    }
+
+    @Test
+    void a_steering_message_with_an_image_reaches_the_model_in_the_running_turn() throws Exception {
+        Session session = runtime.openSession(ASSISTANT);
+        Turn turn = runtime.followUp(session.id(), "Compare the vendors.");
+        model.nextRequest();
+        ContentPart.Image chart = ContentPart.Image.of(new byte[]{1, 2, 3}, "image/png");
+
+        assertThat(runtime.steer(session.id(), List.of(ContentPart.text("Use this chart."), chart))).isTrue();
+        model.answer(calls("lookup"));
+
+        ScriptedModel.Request next = model.nextRequest();
+        assertThat(next.messages().getLast().content()).containsExactly(ContentPart.text("Use this chart."), chart);
+        model.answer(TurnMessage.assistant("Compared with the chart."));
+        assertThat(runtime.attach(turn.id(), event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
     }
 
     @Test

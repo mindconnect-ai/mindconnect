@@ -139,7 +139,11 @@ runtime.cancel(turn.id());                                         // stop it; i
   they survive a restart. A session runs one turn at a time, so `steer` names the
   session, not the turn — a listener of `start`, which has no `Turn` in hand yet,
   steers the turn it follows (`SteeringDemo`). `steer` returns `false` when no
-  turn runs in the session; `followUp` is then the way.
+  turn runs in the session; `followUp` is then the way. Like `start`, `steer`
+  also takes content parts — text with an image or a document beside it,
+  `runtime.steer(session, List.of(ContentPart.text("Use this chart."), ContentPart.Image.of(Path.of("chart.png"))))`;
+  the string form is the text-only shorthand. The `steered` event carries the
+  message's text.
 - `followUp` submits the next turn: the turns of a session run one after the
   other, so it starts once the turn under way has ended, at once when none is.
   It returns without waiting; `attach` follows it. Unlike a steered message, the
@@ -149,7 +153,7 @@ runtime.cancel(turn.id());                                         // stop it; i
   `MODEL_CALL` changes what the model reads, not this.
 
 `runtime.turnService().waitingMessages(sessionId)` lists the steering messages
-and follow-ups that wait; `withdraw(sessionId, messageId)` and
+and follow-ups that wait, each with its `content` (`text()` joins its text parts); `withdraw(sessionId, messageId)` and
 `withdrawAll(sessionId)` take them back. Withdrawing returns `false` for a
 message already taken up or a follow-up that has started.
 

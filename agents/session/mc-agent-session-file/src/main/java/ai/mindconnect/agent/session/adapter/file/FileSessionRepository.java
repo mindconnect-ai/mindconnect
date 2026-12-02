@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
+import ai.mindconnect.agent.session.domain.StoredSteering;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
@@ -35,7 +36,7 @@ public final class FileSessionRepository implements SessionRepository {
 
     private final Documents<SessionId, Session> sessions;
     /** Beside the session's file, so a turn that takes its steering messages locks this file and not the session's. */
-    private final Documents<SessionId, SessionSteering> steering;
+    private final Documents<SessionId, StoredSteering> steering;
     private final Path base;
     private final ScopeSupplier scope;
 
@@ -46,7 +47,7 @@ public final class FileSessionRepository implements SessionRepository {
                 .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + FILE_NAME)
                 // The partition of the namespace the current call works in.
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
-        this.steering = Documents.of(SessionSteering.class)
+        this.steering = Documents.of(StoredSteering.class)
                 .path((SessionId id) -> SESSIONS + "/" + id.value() + "/" + STEERING_FILE_NAME)
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
     }
@@ -102,11 +103,12 @@ public final class FileSessionRepository implements SessionRepository {
 
     @Override
     public SessionSteering findSteering(SessionId id) {
-        return steering.find(id).orElseGet(() -> SessionSteering.none(id));
+        return steering.find(id).map(StoredSteering::steering).orElseGet(() -> SessionSteering.none(id));
     }
 
     @Override
     public SessionSteering updateSteering(SessionId id, UnaryOperator<SessionSteering> change) {
-        return steering.compute(id, kept -> change.apply(kept.orElseGet(() -> SessionSteering.none(id))));
+        return steering.compute(id, kept -> StoredSteering.of(change.apply(
+                kept.map(StoredSteering::steering).orElseGet(() -> SessionSteering.none(id))))).steering();
     }
 }

@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
-import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.SteeringInbox;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
@@ -40,7 +39,7 @@ final class StoredSteeringInbox implements SteeringInbox {
         });
         return taken.get().stream()
                 .map(message -> new TurnMessage(message.id(), null, TurnMessage.Type.USER,
-                        List.of(new ContentPart.Text(message.text())), List.of(),
+                        message.content(), List.of(),
                         Map.of(SessionStreamEvent.Steered.STEERING, true)))
                 .toList();
     }

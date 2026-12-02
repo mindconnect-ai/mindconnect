@@ -270,8 +270,24 @@ public abstract class SessionStoreContract {
     }
 
     private static WaitingMessage aSteering(String id, String turnId, String text) {
-        return new WaitingMessage(id, WaitingMessage.Kind.STEERING, TurnId.of(turnId), text,
+        return new WaitingMessage(id, WaitingMessage.Kind.STEERING, TurnId.of(turnId), List.of(ai.mindconnect.agent.loop.domain.ContentPart.text(text)),
                 Instant.parse("2026-11-29T10:00:00Z"));
+    }
+
+    @Test
+    void a_steering_message_with_an_image_is_kept_as_it_was_said() {
+        SessionStore store = store();
+        Session session = aSession("s1");
+        store.create(session);
+        List<ai.mindconnect.agent.loop.domain.ContentPart> said = List.of(ai.mindconnect.agent.loop.domain.ContentPart.text("Mind this chart."),
+                ai.mindconnect.agent.loop.domain.ContentPart.Image.of(new byte[]{1, 2, 3}, "image/png"),
+                new ai.mindconnect.agent.loop.domain.ContentPart.Document(new ai.mindconnect.agent.loop.domain.ContentPart.MediaSource.FileId("f1"), "terms.pdf"));
+        WaitingMessage message = new WaitingMessage("m1", WaitingMessage.Kind.STEERING, TurnId.of("t1"), said,
+                Instant.parse("2026-11-29T10:00:00Z"));
+
+        store.updateSteering(session.id(), steering -> steering.with(message));
+
+        assertThat(store.findSteering(session.id()).waiting()).containsExactly(message);
     }
 
     @Test

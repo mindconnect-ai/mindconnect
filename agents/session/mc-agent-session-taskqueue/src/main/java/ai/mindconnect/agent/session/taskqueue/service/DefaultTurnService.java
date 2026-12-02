@@ -7,6 +7,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
@@ -112,9 +113,9 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public boolean steer(TurnId turnId, String message) {
+    public boolean steer(TurnId turnId, List<ContentPart> content) {
         return inbox.steer(turnTaskMapper.turn(turnId).orElseThrow(() ->
-                new IllegalArgumentException("There is no turn " + turnId)), message);
+                new IllegalArgumentException("There is no turn " + turnId)), content);
     }
 
     @Override

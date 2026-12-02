@@ -96,12 +96,37 @@ class FileSessionStoreContractTest extends SessionStoreContract {
         SessionId id = SessionId.of("s1");
         before.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-29T10:00:00Z")));
         WaitingMessage message = new WaitingMessage("m1", WaitingMessage.Kind.STEERING, TurnId.of("t1"),
-                "Skip vendor C.", Instant.parse("2026-11-29T10:01:00Z"));
+                List.of(ai.mindconnect.agent.loop.domain.ContentPart.text("Skip vendor C.")), Instant.parse("2026-11-29T10:01:00Z"));
         before.updateSteering(id, steering -> steering.with(message).closedFor(TurnId.of("t0")));
 
         SessionSteering after = store().findSteering(id);
 
         assertThat(after.waiting()).containsExactly(message);
         assertThat(after.accepts(TurnId.of("t0"))).isFalse();
+    }
+
+    @Test
+    void a_steering_message_stored_as_text_before_steering_took_content_parts_is_read() throws Exception {
+        SessionStore store = store();
+        SessionId id = SessionId.of("s1");
+        store.create(new Session(id, UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.parse("2026-11-29T10:00:00Z")));
+        ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create()
+                .registerModule(new JavaTimeModule());
+        Map<String, Object> waiting = new java.util.LinkedHashMap<>();
+        waiting.put("id", "m1");
+        waiting.put("kind", "STEERING");
+        waiting.put("turnId", "t1");
+        waiting.put("text", "Skip vendor C.");
+        waiting.put("createdAt", Instant.parse("2026-11-29T10:01:00Z"));
+        Map<String, Object> old = new java.util.LinkedHashMap<>();
+        old.put("sessionId", "s1");
+        old.put("waiting", List.of(waiting));
+        old.put("closedTurn", null);
+        json.writeValue(directory.resolve("test").resolve("sessions").resolve("s1").resolve("steering.json").toFile(), old);
+
+        assertThat(store.findSteering(id).waiting()).containsExactly(new WaitingMessage("m1",
+                WaitingMessage.Kind.STEERING, TurnId.of("t1"),
+                List.of(ai.mindconnect.agent.loop.domain.ContentPart.text("Skip vendor C.")),
+                Instant.parse("2026-11-29T10:01:00Z")));
     }
 }

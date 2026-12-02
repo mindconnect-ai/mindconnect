@@ -6,6 +6,7 @@ import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
+import ai.mindconnect.agent.session.domain.StoredSteering;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -24,7 +25,7 @@ public final class PgSessionRepository implements SessionRepository {
 
     private final DocumentTable<Session> sessions;
     /** A row of its own per session, so a turn that takes its steering messages locks that row and not the session's. */
-    private final DocumentTable<SessionSteering> steering;
+    private final DocumentTable<StoredSteering> steering;
     private final ScopeSupplier scope;
 
     public PgSessionRepository(Sql sql, ScopeSupplier scope) {
@@ -39,7 +40,7 @@ public final class PgSessionRepository implements SessionRepository {
                 .index("namespace", "user_id", "created_at")
                 .index("namespace", "parent_id")
                 .build(sql);
-        this.steering = DocumentTable.of(SessionSteering.class)
+        this.steering = DocumentTable.of(StoredSteering.class)
                 .table("mc_session_steering")
                 .partitionKey("namespace", "TEXT", stored -> scope.namespace().value())
                 .id("session_id", "TEXT", stored -> stored.sessionId().value())
@@ -98,13 +99,14 @@ public final class PgSessionRepository implements SessionRepository {
 
     @Override
     public SessionSteering findSteering(SessionId id) {
-        return steering.findById(scope.namespace().value(), id.value()).orElseGet(() -> SessionSteering.none(id));
+        return steering.findById(scope.namespace().value(), id.value()).map(StoredSteering::steering)
+                .orElseGet(() -> SessionSteering.none(id));
     }
 
     /** An existing row is read {@code FOR UPDATE} and written in the same transaction; a missing one is inserted. */
     @Override
     public SessionSteering updateSteering(SessionId id, UnaryOperator<SessionSteering> change) {
-        return steering.compute(scope.namespace().value(), id.value(),
-                kept -> change.apply(kept.orElseGet(() -> SessionSteering.none(id))));
+        return steering.compute(scope.namespace().value(), id.value(), kept -> StoredSteering.of(change.apply(
+                kept.map(StoredSteering::steering).orElseGet(() -> SessionSteering.none(id))))).steering();
     }
 }

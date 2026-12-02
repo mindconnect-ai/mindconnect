@@ -23,6 +23,7 @@ import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -510,6 +511,23 @@ class TaskQueueWithPluginsTest {
         Session called = sessions.find(turns.find(second).orElseThrow().sessionId()).orElseThrow();
         assertThat(called.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "geo")
                 .containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
+    }
+
+    @Test
+    void a_steering_message_with_an_image_reaches_the_model_once_the_waiting_turn_goes_on() throws InterruptedException {
+        model.script.add(call("c1", "bash", Map.of()));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it."));
+        assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.INTERRUPTED);
+        ContentPart.Image chart = ContentPart.Image.of(new byte[]{1, 2, 3}, "image/png");
+
+        assertThat(turns.steer(turnId, List.of(ContentPart.text("Mind this chart."), chart))).isTrue();
+        model.script.add(TurnMessage.assistant("Ran it, minding the chart."));
+        turns.resume(turnId, List.of(InterruptionAnswer.approve("c1")));
+
+        assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
+        // The model call after the resume reads it last; a title asked afterwards does not count.
+        assertThat(model.requests).anySatisfy(request -> assertThat(request.history().getLast().content())
+                .containsExactly(ContentPart.text("Mind this chart."), chart));
     }
 
     @Test

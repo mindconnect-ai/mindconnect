@@ -215,7 +215,7 @@ class SessionForkTest {
         ManagedSession source = chat();
         turn(source.id(), "t1", "List the vendors.", "A, B, C.");
         store.updateSteering(source.id(), steering -> steering.with(new WaitingMessage(
-                "m1", WaitingMessage.Kind.STEERING, TurnId.of("t1"), "Skip C.",
+                "m1", WaitingMessage.Kind.STEERING, TurnId.of("t1"), java.util.List.of(ai.mindconnect.agent.loop.domain.ContentPart.text("Skip C.")),
                 Instant.now())));
 
         ManagedSession fork = management.fork(source.id());
