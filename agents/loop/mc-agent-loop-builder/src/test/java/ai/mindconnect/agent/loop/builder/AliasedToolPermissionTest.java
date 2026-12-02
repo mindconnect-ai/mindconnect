@@ -29,7 +29,7 @@ import ai.mindconnect.schema.Schema;
 
 /**
  * A rule is for the tool, not for a name, in a loop as in a session: a rule naming the tool covers
- * every alias an agent's binding gives it; a rule naming an alias covers that alias alone.
+ * every alias an agent's binding gives it; a rule naming an alias names no tool and covers nothing.
  */
 class AliasedToolPermissionTest {
 

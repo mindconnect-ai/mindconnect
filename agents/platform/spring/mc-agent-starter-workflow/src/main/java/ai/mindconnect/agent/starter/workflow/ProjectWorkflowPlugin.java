@@ -61,8 +61,8 @@ public final class ProjectWorkflowPlugin implements Plugin {
                 return ProjectWorkflowFiles.TOOL.equals(name) ? tool(registry, agent, session) : Optional.empty();
             }
         }, FIRST);
-        // At the default order, as the other plugins that add a tool of their own: the agent's bindings
-        // then shape it, and the permission filter rules on it.
+        // As the other plugins that add a tool of their own: the runtime then shapes it by the agent's
+        // bindings and rules on it.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             if (tools.stream().anyMatch(tool -> ProjectWorkflowFiles.TOOL.equals(tool.name()))) {
                 return tools;

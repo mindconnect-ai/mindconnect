@@ -361,10 +361,11 @@ class PluginsWithoutTaskQueueTest {
 
     private List<String> offeredNames() {
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
-        return registry.run(SessionHook.TOOL_OFFER, CONTEXT, context ->
+        // The hooks, then the step the runtime takes after them.
+        return PermissionPlugin.withoutDenied(registry, CONTEXT, registry.run(SessionHook.TOOL_OFFER, CONTEXT, context ->
                         tools.forSession(context.agent(), context.session()).toolDefinitions().stream()
                         .filter(tool -> context.agent().uses(tool.name()))
-                        .toList())
+                        .toList()))
                 .stream().map(ToolDefinition::name).toList();
     }
 

@@ -38,6 +38,7 @@ import ai.mindconnect.agent.session.port.out.GuardResolver;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.agent.session.port.out.ToolOfferPolicy;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.jackson.JacksonPlugin;
 import ai.mindconnect.plugin.Ordered;
@@ -89,14 +90,14 @@ final class SessionPluginList {
         plugins.add(Plugin.of("source-in-memory", into -> {
             into.listen(SessionHook.TOOL_OFFER, (context, offered) -> unnamed.check(
                     Stream.concat(Stream.of(context.agent()), subAgents.stream()).toList()));
-            // The first point where both the agent and every tool source are known; after the plugins that
-            // add tools of their own to the offer, since after-hooks run in reverse order.
             BoundPluginToolResolver pluginToolResolver = new BoundPluginToolResolver(() -> into.all(SessionToolResolver.class),
                     () -> into.all(PluginTool.class));
             ToolBindingCheck bindingCheck = new ToolBindingCheck(() -> into.all(SessionToolResolver.class),
                     () -> into.find(ToolRegistry.class), pluginToolResolver::names, LoggerFactory.getLogger(ToolBindingCheck.class));
             into.after(SessionHook.TOOL_OFFER, bindingCheck::check);
-            into.after(SessionHook.TOOL_OFFER, pluginToolResolver::offered);
+            // After every hook: the bindings shape the tools the plugins added, then the decision takes out what it denies.
+            into.provide(ToolOfferPolicy.class, () -> (context, offered) ->
+                    PermissionPlugin.withoutDenied(into, context, pluginToolResolver.offered(context, offered)));
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(agentResolver));
             into.contribute(SessionSkillResolver.class, SessionSkillResolver.of(skillResolver));
             into.contribute(SessionToolResolver.class, new BoundSessionToolResolver(SessionToolResolver.of(toolResolver)));

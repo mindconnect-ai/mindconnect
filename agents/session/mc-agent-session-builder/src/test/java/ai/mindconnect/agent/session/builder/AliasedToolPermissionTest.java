@@ -34,7 +34,7 @@ import ai.mindconnect.schema.Schema;
 
 /**
  * A rule is for the tool, not for a name: a rule naming the tool covers every alias an agent's binding
- * gives it; a rule naming an alias covers that alias alone. Offer, call and approval alike.
+ * gives it; a rule naming an alias names no tool and covers nothing. Offer, call and approval alike.
  */
 @Timeout(30)
 class AliasedToolPermissionTest {

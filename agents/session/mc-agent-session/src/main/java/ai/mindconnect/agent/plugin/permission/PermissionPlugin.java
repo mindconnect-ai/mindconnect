@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.service.ToolPermission;
 import ai.mindconnect.agent.loop.tool.AskUserTool;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.domain.PluginTool;
@@ -21,15 +22,15 @@ import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.plugin.BeforeOutcome;
-import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Permissions: which tools a session sees and which calls wait for the user.
- * One set of rules, asked twice — when tools are offered, by name, and when
- * a tool is called. A tool being installed therefore says nothing about it
- * being usable.
+ * Permissions: the rules of every source, the setting for unruled tools, the
+ * question a call that has to ask puts to the user and the approvals remembered
+ * for a session. The decision is asked twice — when the runtime finishes the
+ * offer ({@code ToolOfferPolicy}) and when a tool is called. A tool being
+ * installed therefore says nothing about it being usable.
  */
 public final class PermissionPlugin implements Plugin {
 
@@ -83,13 +84,6 @@ public final class PermissionPlugin implements Plugin {
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(new AskUserTool()))));
 
-        // What a tool says of itself decides between running and asking, never whether it is offered.
-        // First in order, so last of the after-hooks: the final offer, with the tools plugins add and
-        // the names bindings give them.
-        registry.after(SessionHook.TOOL_OFFER, (context, tools) -> tools.stream()
-                .filter(tool -> decision(registry, tool.name(), context, () -> false) != ToolPermission.Decision.DENY)
-                .toList(), Ordered.FIRST);
-
         SessionToolResolver everyTool = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
         registry.before(SessionHook.TOOL_CALL, invocation ->
                 switch (decision(registry, invocation.call().toolName(), invocation.context(),
@@ -103,9 +97,17 @@ public final class PermissionPlugin implements Plugin {
                 });
     }
 
+    /** {@code offered} without the tools the decision denies: the last step of the offer, which the runtime takes. */
+    public static List<ToolDefinition> withoutDenied(PluginRegistry registry, AgentContext context,
+                                                     List<ToolDefinition> offered) {
+        return offered.stream()
+                .filter(tool -> decision(registry, tool.name(), context, () -> false) != ToolPermission.Decision.DENY)
+                .toList();
+    }
+
     /** What a call of the agent under {@code name} does, ruled on with the rules of every source. */
-    private ToolPermission.Decision decision(PluginRegistry registry, String name, AgentContext context,
-                                             BooleanSupplier toolChangesThings) {
+    private static ToolPermission.Decision decision(PluginRegistry registry, String name, AgentContext context,
+                                                    BooleanSupplier toolChangesThings) {
         return ToolPermission.decide(registry.all(PermissionRuleSource.class).stream()
                         .flatMap(source -> source.rules(context.session()).stream()).toList(),
                 registry.findSetting(UNRULED), context.agent().binding(name).orElse(ToolBinding.of(name)),
