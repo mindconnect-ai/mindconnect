@@ -57,9 +57,9 @@ final class AgentForm {
             case AgentSetting.SPECIFIC -> agentDefinition.withSkills(body.strList("skills"));
             default -> agentDefinition.withEverySkill();
         };
-        Optional<Map<String, Object>> memory = memory(body);
-        if (memory.isPresent()) {
-            agentDefinition = agentDefinition.withMetadata(MemoryPlugin.MEMORY, memory.get());
+        String memoryJson = body.str(AgentFormComponent.MEMORY_CONFIG);
+        if (memoryJson != null) {
+            agentDefinition = agentDefinition.withMetadata(MemoryPlugin.MEMORY, memory(memoryJson));
         }
         ModelSettings model = stored.modelSettings();
         String llm = body.str("llmConfigName");
@@ -75,8 +75,10 @@ final class AgentForm {
                 agentDefinition.metadata());
         String group = body.str("group");
         String icon = body.str("icon");
+        // The group shown for an agent that names none is the default one: sent back, it is still none.
         return agent.withDefinition(definition).shownAs(
-                group == null ? agent.group() : Optional.ofNullable(AgentSetting.machineName(group)),
+                group == null || group.equals(AgentSetting.group(agent)) ? agent.group()
+                        : Optional.ofNullable(AgentSetting.machineName(group)),
                 icon == null ? agent.icon() : Optional.ofNullable(AgentSetting.machineName(icon)),
                 Optional.ofNullable(body.str("welcomeMessage")).or(agent::welcomeMessage));
     }
@@ -86,12 +88,11 @@ final class AgentForm {
     }
 
     /**
-     * The form's Memory (JSON) field: blank keeps the stored setting, content
-     * must be a JSON object the memory capability can read.
+     * The setting the form's Memory (JSON) field holds: blank is none, so the agent gets the default,
+     * a later default included; content must be a JSON object the memory capability can read.
      */
-    private Optional<Map<String, Object>> memory(FormBody body) {
-        String json = body.str("memoryConfig");
-        if (json == null || json.isBlank()) return Optional.empty();
+    private Map<String, Object> memory(String json) {
+        if (json.isBlank()) return null;
         Map<String, Object> memory;
         try {
             memory = mapper.readValue(json, new TypeReference<>() {});
@@ -99,7 +100,7 @@ final class AgentForm {
             throw new IllegalArgumentException("Invalid memory config: " + e.getMessage(), e);
         }
         MemoryPlugin.check(memory);
-        return Optional.of(memory);
+        return memory;
     }
 
     /** The tool the form describes, under {@code toolId} — a fresh id for a new tool. */

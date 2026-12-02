@@ -89,10 +89,12 @@ every message with whether it is sent and whether it is shortened.
 The setting is the `memory` object in the agent's metadata. Three ways to set
 it:
 
-- **Admin UI** — the agent edit form has a *Memory (JSON)* field, pre-filled
-  with the setting the agent carries (`{"strategy": "compact"}` for an agent
-  that carries none; saved, it is stored as the agent's setting). Leave it blank to keep the stored setting; invalid JSON
-  and a strategy there is none of are rejected on save. The agent detail page
+- **Admin UI** — the agent edit form has a *Memory (JSON)* field, filled
+  with the setting the agent carries and blank for an agent that carries
+  none. Blank means no setting of its own: the agent runs with the default,
+  and saving the form untouched stores nothing. Emptying the field removes
+  the stored setting. Invalid JSON and a strategy there is none of are
+  rejected on save. The agent detail page
   shows the active strategy at a glance.
 - **Agent JSON file** — `definition.metadata.memory` in the stored shape, or
   the `memoryConfig` object of the flat shape (see

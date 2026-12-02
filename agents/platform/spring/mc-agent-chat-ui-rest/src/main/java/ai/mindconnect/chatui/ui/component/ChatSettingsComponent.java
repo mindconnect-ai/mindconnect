@@ -171,9 +171,13 @@ public final class ChatSettingsComponent implements UiComponent {
     }
 
     private UiField modelField() {
-        List<UiField.Option> options = llmConfigs.stream()
-                .map(c -> UiField.Option.of(c.name(), c.label()))
-                .toList();
+        List<UiField.Option> options = new ArrayList<>();
+        // An agent that names no model runs on the installation's: a select would show the first config
+        // instead, and Apply untouched would make the chat's settings its own, with that config.
+        if (currentLlmConfigName == null || currentLlmConfigName.isBlank()) {
+            options.add(UiField.Option.of("", "Installation default"));
+        }
+        llmConfigs.forEach(c -> options.add(UiField.Option.of(c.name(), c.label())));
         return UiField.select("llmConfigName", "Model", currentLlmConfigName, options)
                 .asEditable()
                 .hint("Provider, key and context window come with the config");

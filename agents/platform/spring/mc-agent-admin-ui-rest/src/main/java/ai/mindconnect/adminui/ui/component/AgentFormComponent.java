@@ -64,9 +64,13 @@ public final class AgentFormComponent implements UiComponent {
     public UiNode render() {
         boolean isNew = agent == null;
 
-        List<UiField.Option> llmOptions = llmConfigRepository.findAll().stream()
-                .map(c -> UiField.Option.of(c.name(), c.label()))
-                .toList();
+        List<UiField.Option> llmOptions = new java.util.ArrayList<>();
+        // An agent that names no model runs on the installation's: a select would show the first config
+        // instead, and saving untouched would pin it.
+        if (!isNew && definition.modelSettings().model() == null) {
+            llmOptions.add(UiField.Option.of("", "Installation default"));
+        }
+        llmConfigRepository.findAll().forEach(c -> llmOptions.add(UiField.Option.of(c.name(), c.label())));
 
         // Rubrics come from the agents; the seeded ones and the current one are always
         // offered, so opening the form cannot silently refile the agent.
@@ -128,16 +132,18 @@ public final class AgentFormComponent implements UiComponent {
                                 + ToolResultPlugin.DEFAULT_PAGE_CHARS + "). A longer result ends with a line "
                                 + "saying how to read on with fetch_tool_result; the chat keeps it whole. "
                                 + "A tool can have a limit of its own in the Tools tab"))
-                .field(UiField.textarea("memoryConfig", "Memory (JSON)",
-                        isNew ? null : memoryJson())
+                // An agent without a setting shows the default as a placeholder: saved untouched, it still has none.
+                .field(UiField.textarea(MEMORY_CONFIG, "Memory (JSON)", isNew ? null : memoryJson())
                         .asEditable()
+                        .placeholder("{\"strategy\": \"compact\"}")
                         .hint("How the history is fitted into the model's context. \"strategy\": compact "
                                 + "(default — the newest turns that fit, what is left out is summarised first), "
                                 + "window (as compact, without the summary), full, none (only the turn "
                                 + "underway: for a stateless helper). Also \"maxConversationRatio\" "
                                 + "(share of the context window, 0.8), \"maxMessages\" (window only), "
                                 + "\"summaryPlacement\": system_prompt or user_message. "
-                                + "Leave blank to keep the current setting"))
+                                + "Blank: no setting of its own, the default applies — today "
+                                + "{\"strategy\": \"compact\"}"))
                 .field(UiField.select(SKILLS_MODE, "Skills", skillsMode, List.of(
                                 UiField.Option.of("NONE", "None"),
                                 UiField.Option.of("ALL", "All skills"),
@@ -210,6 +216,8 @@ public final class AgentFormComponent implements UiComponent {
 
     public static final String SKILLS_MODE = "skillsMode";
 
+    public static final String MEMORY_CONFIG = "memoryConfig";
+
     /** The form field for the agent's page of a tool result; the tool form has a field of the stored name. */
     public static final String MAX_TOOL_RESULT_CHARS = "maxToolResultChars";
 
@@ -242,18 +250,16 @@ public final class AgentFormComponent implements UiComponent {
         return AgentSetting.SPECIFIC.equals(mode) ? field : field.<UiField>hidden();
     }
 
-    /**
-     * Pre-filled with the effective setting, so the knobs are discoverable
-     * instead of doc-only knowledge.
-     */
+    /** The agent's own setting; {@code null} for none. */
     private String memoryJson() {
-        Object memory = definition.metadata().get(MemoryPlugin.MEMORY);
+        if (!(definition.metadata().get(MemoryPlugin.MEMORY) instanceof java.util.Map<?, ?> memory)) {
+            return null;
+        }
         try {
-            return objectMapper.writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(memory instanceof java.util.Map<?, ?> ? memory
-                            : java.util.Map.of("strategy", "compact"));
-        } catch (Exception e) {
-            return "";
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(memory);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            // Not blank: a blank field saved would take the setting away.
+            throw new IllegalStateException("The memory setting of " + definition.name() + " cannot be shown", e);
         }
     }
 }
