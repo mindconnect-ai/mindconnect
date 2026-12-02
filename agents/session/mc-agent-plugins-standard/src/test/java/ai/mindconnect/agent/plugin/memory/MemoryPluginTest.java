@@ -59,6 +59,8 @@ class MemoryPluginTest {
     private final List<LlmPrompt> summaryRequests = new ArrayList<>();
     /** Whether the model fails what it is asked, as a provider that is down does. */
     private boolean failing;
+    /** Whether the model's answer comes back cut off, as one does that a cancel of the turn broke off. */
+    private boolean cutOff;
     /** The notes the plugin asked the store to keep, by message id. */
     private final Map<String, String> remembered = new HashMap<>();
     /** The session the store finds; none until a test puts one there. */
@@ -85,6 +87,9 @@ class MemoryPluginTest {
                 summaryRequests.add(request);
                 if (failing) {
                     throw new IllegalStateException("provider unavailable");
+                }
+                if (cutOff) {
+                    return new LlmAnswer(List.of(TurnMessage.assistant("SUMM")), Usage.of(1, 1), true);
                 }
                 return LlmAnswer.of(List.of(TurnMessage.assistant("SUMMARY " + summaryRequests.size())), Usage.of(1, 1));
             }
@@ -310,6 +315,21 @@ class MemoryPluginTest {
     }
 
     @Test
+    void a_summary_that_came_back_cut_off_is_not_kept() {
+        cutOff = true;
+
+        LlmPrompt sent = sent(Map.of(), 0.9);
+
+        assertThat(summaryRequests).hasSize(1);
+        assertThat(sent.instructions()).as("no half a summary").isEqualTo("You help.");
+        assertThat(texts(sent)).as("as a window sends it").containsExactly("third question .....");
+        assertThat(stored).as("no summary kept").isNull();
+
+        cutOff = false;
+        assertThat(sent(Map.of(), 0.9).instructions()).as("the next round summarises").endsWith("SUMMARY 2");
+    }
+
+    @Test
     void a_model_call_on_the_side_is_never_fitted_nor_summarised() {
         AgentDefinition agent = new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE,
                 List.of(), 5, Map.of(MemoryPlugin.MEMORY, Map.of("maxConversationRatio", 0.1)));
@@ -347,6 +367,25 @@ class MemoryPluginTest {
         summaryRequests.clear();
         sent(Map.of("strategy", "compact"), 0.9);
         assertThat(summaryRequests.get(0).modelSettings().model()).isEqualTo("small");
+    }
+
+    @Test
+    void what_is_summarised_is_sized_by_the_window_of_the_model_that_writes_the_summary() {
+        // The agent's model reads 1000, the summarising one 100: a budget's worth of the agent's
+        // (80 of 1000) is more than the summariser's share (8 of 100), so only the newest turn that has to go is sent.
+        registry.provide(BackgroundModel.class, () -> BackgroundModel.named("small"));
+        AgentDefinition agent = new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.ofModel("large"),
+                List.of(), 5, Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.08)));
+
+        registry.run(SessionHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
+                        new LlmPrompt(ModelSettings.ofModel("large"), "You help.", List.of(), HISTORY), ModelCall.TURN,
+                        event -> { }),
+                call -> LlmAnswer.of(List.of(), Usage.of(0, 0)));
+
+        assertThat(summaryRequests).hasSize(1);
+        assertThat(summaryRequests.get(0).modelSettings().model()).isEqualTo("small");
+        assertThat(summaryRequests.get(0).history().get(0).text()).contains("second question", "second answer")
+                .doesNotContain("first");
     }
 
     @Test

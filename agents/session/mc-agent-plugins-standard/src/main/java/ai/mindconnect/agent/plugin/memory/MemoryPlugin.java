@@ -82,7 +82,7 @@ public final class MemoryPlugin implements Plugin {
                 () -> registry.find(BackgroundModel.class));
         Supplier<SessionStore> sessions = registry.supplier(SessionStore.class);
         registry.provide(MemoryCompaction.class, () -> sessionId -> compact(registry, sessions.get(), sessionId, summarizer));
-        registry.provide(MemoryInspection.class, () -> sessionId -> inspect(registry, sessionId));
+        registry.provide(MemoryInspection.class, () -> sessionId -> inspect(registry, sessionId, summarizer));
         registry.before(SessionHook.MODEL_CALL, call -> BeforeOutcome.proceed(call.with(fitted(call,
                 registry.get(TokenCounter.class), registry.get(ModelGateway.class), summarizer,
                 // Kept on the message, so the result is shown as this note from now on.
@@ -125,10 +125,10 @@ public final class MemoryPlugin implements Plugin {
 
     /**
      * The conversation of one session as memory fits it: how its agent wants
-     * it kept, the model it goes to, and what was said.
+     * it kept, the model it goes to, the model that summarises it, and what was said.
      */
     private record Conversation(SessionId sessionId, MemoryConfig config, ModelSettings settings,
-                                List<TurnMessage> said) { }
+                                ModelSettings summarizing, List<TurnMessage> said) { }
 
     private LlmPrompt fitted(ModelCall call, TokenCounter counter, ModelGateway model,
                                 ConversationSummarizer summarizer, BiConsumer<TurnMessage, String> remember) {
@@ -141,8 +141,8 @@ public final class MemoryPlugin implements Plugin {
         if (config.strategy() == MemoryConfig.Strategy.FULL) {
             return prompt;
         }
-        Fit fit = fit(new Conversation(call.context().session().id(), config, prompt.modelSettings(), prompt.history()),
-                counter, model, remember);
+        Fit fit = fit(new Conversation(call.context().session().id(), config, prompt.modelSettings(),
+                summarizer.settings(prompt.modelSettings()), prompt.history()), counter, model, remember);
         Optional<ConversationSummary> summary = fit.summary();
         if (!fit.toSummarise().isEmpty()) {
             List<TurnMessage> left = fit.toSummarise();
@@ -174,8 +174,7 @@ public final class MemoryPlugin implements Plugin {
             return new Fit(Optional.empty(), said.subList(firstTurnWhere(said, from -> true), said.size()),
                     List.of());
         }
-        int budget = (int) (config.maxConversationRatio()
-                * model.contextWindowTokens(conversation.settings()).orElse(DEFAULT_CONTEXT_WINDOW_TOKENS));
+        int budget = budget(config, model, conversation.settings());
         boolean compact = config.strategy() == MemoryConfig.Strategy.COMPACT;
         Optional<ConversationSummary> summary = compact ? summaries.get().find(conversation.sessionId()) : Optional.empty();
 
@@ -193,10 +192,12 @@ public final class MemoryPlugin implements Plugin {
             List<TurnMessage> counted = messages;
             int kept = firstTurnWhere(counted, from -> counter.count(counted.subList(from, counted.size())) > room);
             if (compact && kept > 0) {
-                // At most a budget's worth is summarised: a history that grew under another strategy is more
-                // than the summarising model reads, and what is older still is left out as a window leaves it.
+                // At most a budget's worth of the summarising model is summarised: a history that grew under
+                // another strategy is more than it reads, and what is older still is left out as a window leaves it.
+                int summarisable = budget(config, model, conversation.summarizing());
                 List<TurnMessage> left = messages.subList(0, kept);
-                int from = firstTurnWhere(left, start -> counter.count(left.subList(start, left.size())) > budget);
+                int from = firstTurnWhere(left,
+                        start -> counter.count(left.subList(start, left.size())) > summarisable);
                 toSummarise = List.copyOf(left.subList(from, left.size()));
             }
             messages = messages.subList(kept, messages.size());
@@ -209,7 +210,13 @@ public final class MemoryPlugin implements Plugin {
         return new Fit(summary, messages, toSummarise);
     }
 
-    private WorkingMemory inspect(PluginRegistry registry, SessionId sessionId) {
+    /** The share of {@code settings}' context window the conversation may take. */
+    private static int budget(MemoryConfig config, ModelGateway model, ModelSettings settings) {
+        return (int) (config.maxConversationRatio()
+                * model.contextWindowTokens(settings).orElse(DEFAULT_CONTEXT_WINDOW_TOKENS));
+    }
+
+    private WorkingMemory inspect(PluginRegistry registry, SessionId sessionId, ConversationSummarizer summarizer) {
         Session session = registry.get(SessionStore.class).find(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId.value()));
         AgentDefinition agent = session.agent();
@@ -234,8 +241,8 @@ public final class MemoryPlugin implements Plugin {
             return asSent;
         }).toList();
         ModelSettings settings = effectiveSettings(registry, session, agent);
-        Fit fit = fit(new Conversation(sessionId, MemoryConfig.of(agent).in(session), settings, said), counter, model,
-                (message, note) -> { });
+        Fit fit = fit(new Conversation(sessionId, MemoryConfig.of(agent).in(session), settings,
+                summarizer.settings(settings), said), counter, model, (message, note) -> { });
         // What would be summarised first is not sent as said either.
         Map<String, TurnMessage> sent = new HashMap<>();
         fit.sent().forEach(message -> sent.put(message.id(), message));

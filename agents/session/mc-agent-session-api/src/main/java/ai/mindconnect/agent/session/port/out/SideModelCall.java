@@ -29,9 +29,19 @@ public final class SideModelCall {
      */
     public static String ask(PluginRegistry registry, AgentContext context, LlmPrompt prompt, String purpose,
                              String callId) {
-        LlmAnswer answer = registry.run(SessionHook.MODEL_CALL, new ModelCall(context, prompt, purpose, event -> { }),
+        return text(answer(registry, context, prompt, purpose, callId));
+    }
+
+    /** The answer as it came, for a caller that must know whether it was {@linkplain LlmAnswer#truncated() cut off}. */
+    public static LlmAnswer answer(PluginRegistry registry, AgentContext context, LlmPrompt prompt, String purpose,
+                                   String callId) {
+        return registry.run(SessionHook.MODEL_CALL, new ModelCall(context, prompt, purpose, event -> { }),
                 call -> registry.get(ModelGateway.class).ask(callId, context.session().id().value(),
                         call.prompt(), call.listener()::accept));
+    }
+
+    /** The answer's messages joined by line breaks. */
+    public static String text(LlmAnswer answer) {
         return answer.messages().stream().map(TurnMessage::text).collect(Collectors.joining("\n"));
     }
 }

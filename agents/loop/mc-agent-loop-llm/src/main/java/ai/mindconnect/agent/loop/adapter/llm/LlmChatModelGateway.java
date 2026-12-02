@@ -304,11 +304,14 @@ public final class LlmChatModelGateway implements ModelGateway {
                     .toList();
         }
 
-        /** What a call that was told to stop had said — text only: a tool call cut off must not run. */
+        /**
+         * What a call that was told to stop had said, as cut off — text only: a tool call cut off must not run,
+         * and text cut off must not pass for a whole answer, such as a summary.
+         */
         LlmAnswer interrupted() {
             return text.isEmpty()
-                    ? new LlmAnswer(List.of(), usage, false)
-                    : new LlmAnswer(List.of(TurnMessage.assistant(text.toString().trim())), usage, false);
+                    ? new LlmAnswer(List.of(), usage, true)
+                    : new LlmAnswer(List.of(TurnMessage.assistant(text.toString().trim())), usage, true);
         }
     }
 

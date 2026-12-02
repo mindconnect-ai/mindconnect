@@ -16,6 +16,12 @@ works on the request of that one call and never on the session: the session
 keeps every message, so nothing is lost and another strategy can be tried on
 the same history. Each agent picks one strategy in its `memory` setting.
 
+Memory is a plugin of the session level and of everything built on it. The
+loop level has none: a plain loop (`AgentLoopBuilder`) sends the whole
+conversation its `TurnJournal` holds with every model call, and the `memory`
+setting means nothing there. A conversation that outgrows the model's window
+is the program's to shorten.
+
 | Strategy | What it does | Use when |
 |----------|--------------|----------|
 | **`compact`** | The newest turns that fit, and what is no longer sent is summarised first; the summary travels with every later call. Old tool results are shortened first. | **The default** when an agent sets nothing: the session is the agent's memory. A summary costs a model call only once the history no longer fits. |
@@ -73,10 +79,13 @@ that setting, the agent's own. It needs nothing else configured.
 
 A summary is asked for only in a round whose history no longer fits its
 share, and only of what has to go: at most a budget's worth of the newest of
-it — a history that grew under another strategy is more than the summarising
-model reads, and what is older still is left out as `window` leaves it. If the
-summary call fails, the turn goes on: that round leaves out what does not fit
-as `window` does, logs a warning, and a later round summarises. The summary
+it, measured against the window of the model that writes the summary — a
+history that grew under another strategy is more than the summarising model
+reads, and what is older still is left out as `window` leaves it. If the
+summary call fails, comes back cut off (the output limit, or a cancel of the
+turn) or empty, nothing is kept and the turn goes on: that round leaves out
+what does not fit as `window` does, logs a warning, and a later round
+summarises. The summary
 is asked for only for a round of the turn: a title, a review or the summary
 itself is never fitted nor summarised, so nothing recurses.
 
@@ -89,10 +98,12 @@ every message with whether it is sent and whether it is shortened.
 The setting is the `memory` object in the agent's metadata. Three ways to set
 it:
 
-- **Admin UI** — the agent edit form has a *Memory (JSON)* field, pre-filled
-  with the setting the agent carries (`{"strategy": "compact"}` for an agent
-  that carries none; saved, it is stored as the agent's setting). Leave it blank to keep the stored setting; invalid JSON
-  and a strategy there is none of are rejected on save. The agent detail page
+- **Admin UI** — the agent edit form has a *Memory (JSON)* field, filled
+  with the setting the agent carries and blank for an agent that carries
+  none. Blank means no setting of its own: the agent runs with the default,
+  and saving the form untouched stores nothing. Emptying the field removes
+  the stored setting. Invalid JSON and a strategy there is none of are
+  rejected on save. The agent detail page
   shows the active strategy at a glance.
 - **Agent JSON file** — `definition.metadata.memory` in the stored shape, or
   the `memoryConfig` object of the flat shape (see
