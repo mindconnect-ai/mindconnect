@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.skill;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -9,7 +10,11 @@ import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.tool.AliasTool;
+import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.AgentContext;
@@ -71,17 +76,32 @@ public final class SkillPlugin implements Plugin {
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> ToolOffer.adding(tools,
                 new SkillToolResolver(picked(context.agent(), every.forSession(context.session()))).toolDefinitions()));
         registry.after(SessionHook.TOOL_CALL, (invocation, output) -> {
-            if (SkillToolResolver.TOOL.equals(invocation.call().toolName())
-                    && output instanceof ToolOutput.Completed done && !done.failed()) {
+            Optional<String> loaded = loadedSkill(invocation);
+            if (loaded.isPresent() && output instanceof ToolOutput.Completed done && !done.failed()) {
                 AgentContext context = invocation.context();
                 picked(context.agent(), every.forSession(context.session()))
-                        .resolve(String.valueOf(invocation.call().arguments().get("name")))
+                        .resolve(loaded.get())
                         .ifPresent(skill -> registry.find(SessionEventPublisher.class).ifPresent(events ->
                                 events.publish(SessionEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(),
                                         new SkillLoaded(skill.name(), skill.origin())))));
             }
             return output;
         });
+    }
+
+    /**
+     * The skill a call loads, empty for a call of another tool: the call may come under the name an agent's
+     * binding gives the skill tool, with the skill's name fixed by that binding.
+     */
+    private static Optional<String> loadedSkill(ToolInvocation invocation) {
+        ToolCall call = invocation.call();
+        Optional<ToolBinding> binding = invocation.context().agent().binding(call.toolName());
+        if (!SkillToolResolver.TOOL.equals(binding.map(AliasTool::registryName).orElse(call.toolName()))) {
+            return Optional.empty();
+        }
+        Map<String, Object> arguments = new HashMap<>(call.arguments());
+        binding.ifPresent(bound -> arguments.putAll(bound.fixedParameters()));
+        return Optional.of(String.valueOf(arguments.get("name")));
     }
 
     private static String text(Map<String, Object> details, String key) {

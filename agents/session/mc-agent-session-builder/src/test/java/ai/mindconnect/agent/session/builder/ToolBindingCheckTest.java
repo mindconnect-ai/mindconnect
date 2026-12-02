@@ -7,6 +7,7 @@ import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -54,7 +55,7 @@ class ToolBindingCheckTest {
     @Test
     void with_a_registry_a_missing_tool_leaves_the_offer_as_it_is_and_is_checked_once_per_agent() {
         ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), () -> Optional.of(registry(Optional.empty())),
-                logger());
+                Set::of, logger());
         AgentContext context = new AgentContext(null, AGENT, null);
 
         assertThat(check.check(context, OFFERED)).isSameAs(OFFERED);
@@ -65,7 +66,7 @@ class ToolBindingCheckTest {
     @Test
     void a_variant_of_the_agent_with_the_same_bindings_is_not_checked_again() {
         ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), () -> Optional.of(registry(Optional.empty())),
-                logger());
+                Set::of, logger());
 
         for (int rounds = 1; rounds <= 5; rounds++) {
             check.check(new AgentContext(null, AGENT.withMaxRounds(rounds), null), OFFERED);
@@ -77,7 +78,7 @@ class ToolBindingCheckTest {
 
     @Test
     void without_a_registry_a_shaping_binding_to_an_unknown_tool_fails() {
-        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), Optional::empty, logger());
+        ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), Optional::empty, Set::of, logger());
 
         assertThatThrownBy(() -> check.check(new AgentContext(null, AGENT, null), OFFERED))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("'mail_send'");
@@ -86,7 +87,7 @@ class ToolBindingCheckTest {
     @Test
     void a_missing_tool_is_told_once_per_agent_name_and_tool_though_the_agents_settings_change() {
         ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver), () -> Optional.of(registry(Optional.empty())),
-                logger());
+                Set::of, logger());
 
         check.check(new AgentContext(null, AGENT, null), OFFERED);
         check.check(new AgentContext(null, AGENT.withMaxRounds(3), null), OFFERED);
@@ -97,9 +98,21 @@ class ToolBindingCheckTest {
     @Test
     void a_tool_the_registry_cannot_make_for_a_reason_of_its_own_is_left_to_the_registry_to_tell() {
         ToolBindingCheck check = new ToolBindingCheck(() -> List.of(resolver),
-                () -> Optional.of(registry(Optional.of("mail.host is not set"))), logger());
+                () -> Optional.of(registry(Optional.of("mail.host is not set"))), Set::of, logger());
 
         check.check(new AgentContext(null, AGENT, null), OFFERED);
+
+        assertThat(lines).isEmpty();
+    }
+
+    @Test
+    void a_binding_of_a_tool_a_plugin_brings_is_left_to_the_plugin() {
+        AgentDefinition lead = AGENT.withToolBindings(ToolBinding.of("delegate").forTool("run_agent"));
+
+        new ToolBindingCheck(() -> List.of(resolver), Optional::empty, () -> Set.of("run_agent"), logger())
+                .check(new AgentContext(null, lead, null), OFFERED);
+        new ToolBindingCheck(() -> List.of(resolver), () -> Optional.of(registry(Optional.empty())),
+                () -> Set.of("run_agent"), logger()).check(new AgentContext(null, lead, null), OFFERED);
 
         assertThat(lines).isEmpty();
     }

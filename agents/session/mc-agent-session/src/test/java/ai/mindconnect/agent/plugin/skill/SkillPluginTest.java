@@ -14,6 +14,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
@@ -55,6 +56,25 @@ class SkillPluginTest {
             assertThat(event.as(SkillPlugin.SKILL_LOADED))
                     .contains(new SkillPlugin.SkillLoaded("java-test", "this project"));
         });
+    }
+
+    @Test
+    void a_skill_loaded_under_a_bindings_alias_with_its_name_fixed_is_told_too() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
+                SkillDefinition.of("java-test", "How tests are written.", "Write a main."))));
+        registry.provide(SessionEventPublisher.class, () -> told::add);
+        registry.install(new SkillPlugin());
+        registry.start();
+        AgentContext reader = new AgentContext(SESSION, AgentDefinition.of("coder", "Codes.", "You code.")
+                .withToolBindings(ToolBinding.of("read_howto").forTool("skill").withFixedParameter("name", "java-test")),
+                TurnId.of("t1"));
+
+        registry.run(SessionHook.TOOL_CALL, new ToolInvocation(reader,
+                new ToolCall("c1", "read_howto", Map.of()), Optional.empty()), running -> ToolOutput.ok("Write a main."));
+
+        assertThat(told).singleElement().satisfies(event -> assertThat(event.as(SkillPlugin.SKILL_LOADED))
+                .contains(new SkillPlugin.SkillLoaded("java-test", null)));
     }
 
     private static void load(PluginRegistry registry, String skill, ToolOutput output) {

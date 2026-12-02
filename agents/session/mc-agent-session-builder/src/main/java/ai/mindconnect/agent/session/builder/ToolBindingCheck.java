@@ -26,22 +26,26 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
  * With a registry the installation decides which tools there are: a tool it switched off is left out
  * with an info line, a tool no source knows at all with a warning, and the agent runs with the rest. Each
  * is said once per agent name and tool, however often the agent's settings change; a tool the registry
- * cannot make for a reason of its own, such as a key nobody set, the registry says itself.
+ * cannot make for a reason of its own, such as a key nobody set, the registry says itself. A binding of a
+ * tool a plugin brings of its own is left to that plugin, which offers the tool only where there is something to call.
  */
 final class ToolBindingCheck {
 
     private final Supplier<List<SessionToolResolver>> toolResolvers;
     private final Supplier<Optional<ToolRegistry>> toolRegistry;
+    private final Supplier<Set<String>> pluginTools;
     private final Logger log;
     /** The bindings last checked, per agent name: a change of another setting does not add an entry or check again. */
     private final Map<String, List<ToolBinding>> checked = new ConcurrentHashMap<>();
     /** Agent name and tool name of each line said. */
     private final Set<List<String>> told = ConcurrentHashMap.newKeySet();
 
+    /** @param pluginTools the names of the tools the plugins of the runtime bring of their own */
     ToolBindingCheck(Supplier<List<SessionToolResolver>> toolResolvers, Supplier<Optional<ToolRegistry>> toolRegistry,
-                     Logger log) {
+                     Supplier<Set<String>> pluginTools, Logger log) {
         this.toolResolvers = toolResolvers;
         this.toolRegistry = toolRegistry;
+        this.pluginTools = pluginTools;
         this.log = log;
     }
 
@@ -52,11 +56,14 @@ final class ToolBindingCheck {
             return offered;
         }
         ToolResolver toolResolver = SessionToolResolver.combinedEachTime(toolResolvers).forSession(agent, context.session());
+        Set<String> ofPlugins = pluginTools.get();
+        AgentDefinition checkedAgent = agent.withToolBindings(agent.tools().stream()
+                .filter(binding -> !ofPlugins.contains(AliasTool.registryName(binding))).toList());
         Optional<ToolRegistry> registry = toolRegistry.get();
         if (registry.isEmpty()) {
-            BoundToolResolver.requireTools(agent, toolResolver, "the tools of the runtime");
+            BoundToolResolver.requireTools(checkedAgent, toolResolver, "the tools of the runtime");
         } else {
-            missing(agent, toolResolver, offered).forEach(binding -> tellLeftOut(agent, binding, registry.get()));
+            missing(checkedAgent, toolResolver, offered).forEach(binding -> tellLeftOut(agent, binding, registry.get()));
         }
         checked.put(agent.name(), agent.tools());
         return offered;
