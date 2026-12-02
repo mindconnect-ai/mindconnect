@@ -28,8 +28,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The first request of a session, with an installation that lists its people:
- * the brand's namespace comes into being, whoever is listed gets one of their
- * own and lands in the brand's, and whoever is listed nowhere is turned away.
+ * the brand's namespace comes into being, whoever is listed lands in the
+ * brand's, and whoever is listed nowhere is turned away. Nobody gets a
+ * namespace of their own by signing in: that is offered ({@link PersonalNamespace}).
  */
 class NamespaceOnboardingTest {
 
@@ -52,6 +53,9 @@ class NamespaceOnboardingTest {
             new ai.mindconnect.adminui.namespaces.BrandHostNamespaces(branding());
 
     private final NamespaceOnboarding onboarding = new NamespaceOnboarding(namespaces, users, branding(), hosts);
+
+    /** What the page offers and creates on a click. */
+    private final PersonalNamespace personal = new PersonalNamespace(namespaces, users);
 
     private static BrandingProperties branding() {
         BrandingProperties properties = new BrandingProperties();
@@ -98,24 +102,21 @@ class NamespaceOnboardingTest {
 
         // He went to another address and worked in his own namespace; coming
         // back here puts him back into this address's namespace.
-        users.selectNamespace(david, new Namespace("david"));
+        users.selectNamespace(david, new Namespace("elsewhere"));
         onboarding.onboard(david, HOST);
         assertThat(users.activeNamespace(david)).contains(ERNI);
     }
 
     @Test
-    void whoeverIsListedGetsANamespaceOfTheirOwn() {
+    void signingInCreatesNoNamespaceOfTheirOwn_neitherUnderTheBrandNorElsewhere() {
         UserId david = signIn("david", "david@erni.example");
 
         onboarding.onboard(david, HOST);
+        onboarding.onboard(david, "app.example.com");
 
-        assertThat(store.findById(new Namespace("erni_david"))).get().satisfies(ns -> {
-            assertThat(ns.admins()).as("their own to shape").containsExactly(DAVID);
-            assertThat(ns.label()).isEqualTo("david");
-            assertThat(ns.brand()).as("and it belongs to the brand they made it under").isEqualTo(ERNI);
-        });
-        assertThat(namespaces.forUser(david)).extracting(NamespaceDefinition::id)
-                .containsExactlyInAnyOrder(ERNI, new Namespace("erni_david"));
+        assertThat(store.findById(new Namespace("erni_david"))).isEmpty();
+        assertThat(store.findById(new Namespace("david"))).isEmpty();
+        assertThat(namespaces.forUser(david)).extracting(NamespaceDefinition::id).containsExactly(ERNI);
     }
 
     @Test
@@ -143,8 +144,8 @@ class NamespaceOnboardingTest {
 
         assertThat(namespaces.role(guest, ERNI)).contains(NamespaceRole.USER);
         assertThat(users.activeNamespace(guest)).contains(ERNI);
-        assertThat(store.findById(new Namespace("erni_guest"))).as("and a place of their own, in this brand")
-                .isPresent();
+        assertThat(store.findById(new Namespace("erni_guest"))).as("a place of their own is only offered")
+                .isEmpty();
     }
 
     @Test
@@ -172,7 +173,7 @@ class NamespaceOnboardingTest {
         assertThat(store.findById(ERNI)).isEmpty();
         assertThat(users.activeNamespace(chief)).as("the namespace this address serves")
                 .contains(Namespace.DEFAULT);
-        assertThat(store.findById(new Namespace("chief"))).as("and a place of their own").isPresent();
+        assertThat(store.findById(new Namespace("chief"))).as("a place of their own is only offered").isEmpty();
     }
 
     @Test
@@ -185,17 +186,6 @@ class NamespaceOnboardingTest {
         assertThat(local.onboard(dev, "localhost")).isEqualTo(NamespaceOnboarding.Outcome.ALLOWED);
 
         assertThat(open.findAll()).extracting(NamespaceDefinition::id).containsExactly(Namespace.DEFAULT);
-    }
-
-    @Test
-    void aUserIdThatCouldNotBeANamespaceIdSimplyHasNoPersonalNamespace() {
-        assertThat(NamespaceOnboarding.personalId(UserId.of("David.Beisert@erni.example"), null))
-                .isEqualTo("david.beisert_erni.example".replace(".", "_"));
-        assertThat(NamespaceOnboarding.personalId(UserId.of("alice"), ERNI))
-                .as("one of their own per brand, and each only offered there").isEqualTo("erni_alice");
-        assertThat(NamespaceOnboarding.personalId(UserId.of("system"), null)).isNull();
-        assertThat(NamespaceOnboarding.personalId(UserId.of("__"), null)).isNull();
-        assertThat(NamespaceOnboarding.personalId(UserId.of("-alice"), null)).isEqualTo("alice");
     }
 
     @Test
@@ -212,9 +202,9 @@ class NamespaceOnboardingTest {
     @Test
     void underABrandsHostSomebodyWhoIsNotInItIsTurnedAway_evenWithANamespaceOfTheirOwn() {
         UserId david = signIn("david", "david@erni.example");
-        onboarding.onboard(david, HOST);                      // creates erni, and david's own
+        onboarding.onboard(david, HOST);                      // creates erni
         UserId chief = signIn("chief", "chief@erni.example"); // an admin of the default namespace
-        onboarding.onboard(chief, "app.example.com");         // and so has one of their own
+        personal.create(chief, null);                         // who made one of their own
 
         assertThat(onboarding.onboard(chief, HOST))
                 .as("this address is that namespace, and chief is not in it")
@@ -224,9 +214,14 @@ class NamespaceOnboardingTest {
     @Test
     void awayFromItsAddressABrandsNamespaceIsNotWhereSomebodyLands() {
         UserId david = signIn("david", "david@erni.example");
-        onboarding.onboard(david, HOST);                       // lands in erni, and gets his own
+        onboarding.onboard(david, HOST);                       // lands in erni
 
         assertThat(users.activeNamespace(david)).contains(ERNI);
+        assertThat(onboarding.onboard(david, "app.example.com"))
+                .as("nothing of his is served here until he asks for his own")
+                .isEqualTo(NamespaceOnboarding.Outcome.NO_NAMESPACE);
+        assertThat(store.findById(new Namespace("david"))).isEmpty();
+        personal.create(david, null);
         assertThat(onboarding.onboard(david, "app.example.com"))
                 .as("his own namespace is served here, so he may work").isEqualTo(NamespaceOnboarding.Outcome.ALLOWED);
         assertThat(users.activeNamespace(david))
@@ -244,6 +239,7 @@ class NamespaceOnboardingTest {
 
         assertThat(users.activeNamespace(guest)).contains(ERNI);
 
+        personal.create(guest, null);
         assertThat(onboarding.onboard(guest, "app.example.com"))
                 .as("their own namespace is served here").isEqualTo(NamespaceOnboarding.Outcome.ALLOWED);
         assertThat(users.activeNamespace(guest))

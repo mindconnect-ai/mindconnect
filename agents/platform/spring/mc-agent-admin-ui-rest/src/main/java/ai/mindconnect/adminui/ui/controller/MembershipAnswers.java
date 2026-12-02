@@ -72,6 +72,12 @@ final class MembershipAnswers {
             return hosts.servedOf(currentHost(), service.forUser(me), service);
         }
 
+        /** The brand this request's address wears, as its namespace; empty off a request thread or without one. */
+        Optional<Namespace> brand() {
+            String host = currentHost();
+            return host == null ? Optional.empty() : hosts.namespaceOf(host);
+        }
+
         /** The host in the address bar, or null off a request thread. */
         private static String currentHost() {
             return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes servlet

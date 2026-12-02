@@ -41,10 +41,13 @@ public final class NamespacesPage extends AdminPage {
      * is named in {@code mindconnect.namespace-admins}.
      */
     private final boolean defaultOpen;
+    /** The id of the namespace of their own the user may create under this address; null when there is none to offer. */
+    private final String personalOffer;
 
     public NamespacesPage(Actor me, Namespace active, Namespace defaultNamespace, boolean defaultOpen,
-                          List<NamespaceDefinition> namespaces, List<User> users) {
+                          List<NamespaceDefinition> namespaces, List<User> users, String personalOffer) {
         this.me = me;
+        this.personalOffer = personalOffer;
         this.active = active;
         this.defaultNamespace = defaultNamespace;
         this.defaultOpen = defaultOpen;
@@ -63,10 +66,24 @@ public final class NamespacesPage extends AdminPage {
         UiStack head = UiStack.of("namespaces-actions").direction(UiStack.Direction.HORIZONTAL).gap(8);
         head.child(UiAction.primary("namespace-create", "New namespace").icon("add").dispatch("GET", API + "/new"));
         root.child(head);
+        if (personalOffer != null) {
+            root.child(personalOffer());
+        }
         for (NamespaceDefinition ns : namespaces) {
             root.child(namespaceCard(ns));
         }
         return UiPage.of(NAVIGATE, root);
+    }
+
+    /** Created only on request: arriving under an address is no reason to have another namespace. */
+    private UiNode personalOffer() {
+        UiStack offer = UiStack.of("namespace-personal-offer").direction(UiStack.Direction.HORIZONTAL).gap(8);
+        offer.child(UiText.of("namespace-personal-offer-text",
+                "You have no namespace of your own under this address. Create '" + personalOffer
+                        + "' — empty, with you as its admin — to work next to the shared namespaces."));
+        offer.child(UiAction.secondary("namespace-personal-create", "Create a namespace of your own").icon("add")
+                .dispatch("POST", API + "/personal"));
+        return offer;
     }
 
     private UiNode namespaceCard(NamespaceDefinition ns) {

@@ -1,6 +1,5 @@
 package ai.mindconnect.adminui.namespaces;
 
-import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.starter.namespace.HostNamespaces;
@@ -14,13 +13,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 /**
  * What happens the first time somebody arrives: the brand's namespace is
- * brought into being, and whoever is listed somewhere gets a namespace of
- * their own to work in.
+ * brought into being, and they land in a namespace this address serves.
  *
  * <p>There is no login event in this application — no success handler, no
  * event — so this runs on the first request that carries an authenticated
@@ -40,14 +37,14 @@ import java.util.Objects;
  *       ({@code mindconnect.branding.switch.<brand>.namespace}) — that
  *       namespace is created when it does not exist yet, with those admins.
  *       An existing one is never changed from configuration.</li>
- *   <li>Somebody who is in at least one namespace also gets their own, empty
- *       one, with them as its admin: a place of their own next to the shared
- *       work. Somebody who is in none gets nothing — their own namespace would
- *       be a membership nobody granted.</li>
  *   <li>The namespace they land in: the brand's when they are in it and have
  *       not chosen anywhere yet, so that the first sign-in under a brand opens
  *       that brand's work rather than an empty namespace.</li>
  * </ol>
+ *
+ * <p>A namespace of their own is not created here but offered — see
+ * {@link PersonalNamespace}: arriving under another address is no reason to
+ * have another namespace.
  */
 @Service
 public class NamespaceOnboarding {
@@ -96,10 +93,6 @@ public class NamespaceOnboarding {
             log.info("{} is in no namespace — nobody has invited them", user.value());
             return Outcome.NO_NAMESPACE;
         }
-        // The open default namespace is not a membership: it is what a
-        // single-user installation works in, and nobody put anybody there.
-        boolean listed = mine.stream().anyMatch(ns -> !isOpenDefault(ns));
-        if (listed) personalNamespace(user, brand);
         List<NamespaceDefinition> here = namespaceService.forUser(user, brand);
         if (here.isEmpty()) {
             log.info("{} has no namespace that is reachable under '{}'", user.value(), host);
@@ -107,10 +100,6 @@ public class NamespaceOnboarding {
         }
         land(user, brand, here);
         return Outcome.ALLOWED;
-    }
-
-    private boolean isOpenDefault(NamespaceDefinition ns) {
-        return ns.id().equals(namespaceService.defaultNamespace()) && namespaceService.defaultIsOpen();
     }
 
     /**
@@ -133,24 +122,6 @@ public class NamespaceOnboarding {
     }
 
     /**
-     * A namespace of their own for somebody who already works somewhere: the id
-     * from their user id, their address as its admin. A name that is taken — by
-     * a brand, by another installation-wide namespace — is left alone rather
-     * than fought over; then they simply have no personal one.
-     */
-    private void personalNamespace(UserId user, Namespace brand) {
-        String id = personalId(user, brand);
-        if (id == null) return;
-        Email mine = namespaceService.actor(user).email();
-        NamespaceService.Created personal = namespaceService.ensure(id, userService.find(user)
-                .map(stored -> stored.label()).orElse(user.value()), List.of(mine), brand);
-        if (personal.fresh()) {
-            log.info("Namespace '{}' created for {} under brand {}", id, user.value(),
-                    brand == null ? "-" : brand.value());
-        }
-    }
-
-    /**
      * Where they start. The brand's namespace when this address names one, and
      * otherwise their remembered choice — unless that one belongs to another
      * address, in which case it is no use here and the first namespace this
@@ -164,27 +135,5 @@ public class NamespaceOnboarding {
         if (remembered == null || !landing.equals(remembered)) {
             userService.selectNamespace(user, landing);
         }
-    }
-
-    /**
-     * A user id as a namespace id: lower-case, anything else an underscore, and
-     * nothing that a namespace may not be called. Null when what is left could
-     * not be one.
-     *
-     * <p>Under a brand the brand's id goes in front, because the same person
-     * working under two brands has a namespace of their own in each — and each
-     * of them is only ever offered under its own brand's addresses.
-     */
-    static String personalId(UserId user, Namespace brand) {
-        String name = brand == null ? user.value() : brand.value() + "_" + user.value();
-        String raw = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_-]", "_");
-        while (raw.startsWith("_") || raw.startsWith("-")) {
-            raw = raw.substring(1);
-        }
-        String id = raw.length() > 64 ? raw.substring(0, 64) : raw;
-        if (id.isEmpty() || NamespaceService.RESERVED.contains(id) || !NamespaceService.ID.matcher(id).matches()) {
-            return null;
-        }
-        return id;
     }
 }
