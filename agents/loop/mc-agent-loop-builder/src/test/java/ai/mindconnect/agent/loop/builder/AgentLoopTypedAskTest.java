@@ -3,6 +3,7 @@ package ai.mindconnect.agent.loop.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -41,8 +42,11 @@ class AgentLoopTypedAskTest {
 
     @Test
     void the_answer_is_the_value_the_model_gives_to_the_answer_tool_after_using_a_tool() {
-        model.callTool("in_stock", Map.of("item", "desk"))
-                .callTool(TurnHistory.ANSWER_TOOL, Map.of("item", "desk", "count", 3, "reorder", true));
+        Map<String, Object> given = new LinkedHashMap<>();
+        given.put("item", "desk");
+        given.put("count", 3);
+        given.put("reorder", true);
+        model.callTool("in_stock", Map.of("item", "desk")).callTool(TurnHistory.ANSWER_TOOL, given);
         InMemoryTurnJournal conversation = new InMemoryTurnJournal();
 
         Stock stock = loop().ask(conversation, "How many desks are there?", Stock.class);

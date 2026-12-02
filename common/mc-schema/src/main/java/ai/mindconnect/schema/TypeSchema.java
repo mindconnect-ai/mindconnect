@@ -71,7 +71,7 @@ public final class TypeSchema<T> {
     private static final class Mapping {
 
         private final String root;
-        private final Set<Class<?>> enclosing = new HashSet<>();
+        private final Set<Class<?>> enclosingTypes = new HashSet<>();
 
         Mapping(String root) {
             this.root = root;
@@ -106,7 +106,7 @@ public final class TypeSchema<T> {
         }
 
         private Schema objectSchema(Class<?> type, String path) {
-            if (!enclosing.add(type)) {
+            if (!enclosingTypes.add(type)) {
                 throw new IllegalArgumentException(path + " refers to itself (" + type.getSimpleName()
                         + "), which a schema here cannot describe");
             }
@@ -117,7 +117,7 @@ public final class TypeSchema<T> {
                 if (!optional) object.require(property.name());
             }
             object.getExtra().put("additionalProperties", false);
-            enclosing.remove(type);
+            enclosingTypes.remove(type);
             return object;
         }
 

@@ -93,6 +93,7 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 |---|---|---|---|---|---|
 | Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | also `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`): `start(…, listener)`, `subscribe(sessionId, …)`, `subscribe(userId, …)` | same | also `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): `sessionManagement().subscribe(user, …)` | same; over SSE in the REST API |
 | The answer's text | `TurnOutcome.text()`, `loop.ask(…)` | `Turn.text()` (empty without an answer), `ask(sessionId, …)` | same | same | same |
+| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `ask(sessionId, message, Type.class)` | same | same, through `sessionRuntime()` | same, on the `SessionRuntime` bean |
 | Start and listen at once | — | `submit(sessionId, …, listener)`, `submitAnswer(turnId, answers, listener)`, `openSession(spec, listener)`: the listener hears the session and its child sessions from before the start; the future completes when the turn ends or itself waits for an answer | same | same, through `sessionRuntime()` | same |
 | Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(sessionId, text)` | same | same | same |
 | Follow-up queued behind the running turn | — | `followUp(sessionId, …)` | same | same | same |
@@ -100,6 +101,48 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 | Turn waiting for an answer, same process | `loop.resume(turn, answers)` with the same journal | `resume(turnId, answers…)`, `turnService().answer(sessionId, …)` | same | same | same |
 | Turn waiting for an answer, after a restart | — | with `dataDirectory(...)` and `plugin(new FileTaskQueuePlugin())` | — (the queue is in memory) | yes, on files; one process per data directory | `mindconnect.task-queue.persistence=file` or `postgres` |
 | Finished turns cleaned up | — | their task-queue records are forgotten after `task-queue.retention`: 1 hour by default, in memory, on files and in Postgres; `0` keeps them | same | same | `mindconnect.task-queue.retention`, same default |
+
+### The answer as a value
+
+`ask` with a type returns the answer as a value of it, the same at every
+level:
+
+```java
+record Stock(String item, int count, List<String> warehouses) { }
+
+Stock fromLoop = loop.ask(conversation, "How many desks are in stock?", Stock.class);
+Stock fromSession = runtime.ask(session.id(), "How many desks are in stock?", Stock.class);
+Stock fromManagement = management.sessionRuntime().ask(session.id(), "How many desks are in stock?", Stock.class);
+```
+
+The type is a record, or a class with a no-argument constructor, of `String`,
+`int`, `long`, `double`, `boolean`, enums, lists and further such types; every
+component is required but one declared `Optional`. Another type fails at once
+with an `IllegalArgumentException` that names the part.
+
+- **How the model gives it.** The turn is offered one more tool,
+  `structured_output`, whose parameters are the type's JSON schema, and is told
+  to give its answer by calling it. Until then the turn runs as any other: the
+  agent's tools, its sub-agents and its skills work as usual. A tool is how
+  every provider of the gateway can be asked for a fixed form, so the program
+  does not care which model answers; the call runs nowhere and needs no
+  approval, and the agent does not have to name the tool.
+- **What is stored.** The schema rides on the user's message (metadata
+  `answerSchema`), so a turn resumed after an approval or a restart still
+  knows it. The answer is the turn's final message, as JSON text; the session
+  goes on from it as from any other answer.
+- **An answer that does not fit.** Arguments that do not fit the schema are
+  the call's error, with what is wrong, and the model tries again in the same
+  turn, as after any failed tool call — up to the agent's round cap. An answer
+  in plain text is followed by one reminder within the turn (a user message
+  the runtime writes); a second one ends the turn, and `ask` throws a
+  `TurnFailedException` of kind `ANSWER_NOT_GIVEN` naming the turn and what it
+  said instead.
+- **A turn that does not end.** As with the text `ask`: a turn that waits for
+  an approval or a question, reaches the round cap or is cancelled is thrown as
+  a `TurnNotCompletedException` with its outcome, and a failed turn as a
+  `TurnFailedException`. The turn resumed with `resume(...)` still gives its
+  answer through the tool; its `text()` is then the answer's JSON.
 
 ## Sessions
 
