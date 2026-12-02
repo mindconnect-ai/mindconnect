@@ -10,7 +10,7 @@ import java.util.Set;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -87,14 +87,14 @@ public final class ProjectWorkflowPlugin implements Plugin {
         Optional<ToolCallScope> caller = Optional.of(scope(agent, session));
         List<PermissionRule> rules = registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(session).stream()).toList();
-        Optional<PermissionEffect> unruled = registry.findSetting(PermissionPlugin.UNRULED);
+        PermissionMode mode = registry.setting(PermissionPlugin.PERMISSION_MODE);
         // A step reaches its tools through the tool registry: a tool a plugin brings of its own, run_workflow,
         // tool_search or ask_user say, is none it can call, under whatever name the agent binds it.
         Set<String> pluginTools = PluginTool.names(registry);
         List<Map<String, Object>> callerTools = new ArrayList<>();
         for (ToolBinding binding : agent.tools()) {
             if (pluginTools.contains(binding.toolName())) continue;
-            ToolPermission.Decision decision = ToolPermission.decide(rules, unruled, binding,
+            ToolPermission.Decision decision = ToolPermission.decide(rules, mode, binding,
                     () -> toolRegistry.get().resolve(binding, caller).map(Tool::needsApproval).orElse(false));
             if (decision == ToolPermission.Decision.DENY) continue;
             // A step has nobody to ask: the binding it gets says whether a call would ask, and the step refuses it then.

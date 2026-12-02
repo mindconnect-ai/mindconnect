@@ -7,7 +7,6 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
@@ -41,7 +40,7 @@ public final class SettingsFilePlugin implements Plugin {
     /** Where a project keeps its settings, relative to the working directory. */
     public static final String PROJECT_SETTINGS = DIRECTORY_NAME + "/" + FILE_NAME;
 
-    /** The directory of the user's settings file. Required: "allow always" needs a file even outside a project. */
+    /** The directory of the user's settings file. */
     public static final Setting<String> USER_SETTINGS = Setting.text("agent.settings.user-dir",
             "the directory of the user's settings.json");
 
@@ -61,8 +60,6 @@ public final class SettingsFilePlugin implements Plugin {
                 registry.supplier(SessionStore.class), registry.supplier(ObjectMapper.class));
         registry.contribute(PermissionRuleSource.class, files);
         registry.contribute(ModelSettingsResolver.class, files);
-        // In place of the memory kept with the session: an approval for good is a rule in the file.
-        registry.provide(ApprovalMemory.class, () -> files);
     }
 
     /**

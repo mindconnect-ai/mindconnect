@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.workflow;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -88,7 +89,7 @@ class RuntimeAgentInvokerTest {
                 .modelGateway(model)
                 .tool(sendMail())
                 // A tool nobody ruled on asks first: what the server does for a tool that needs approval.
-                .unruledTools(PermissionEffect.ASK)
+                .permissionMode(PermissionMode.ASK)
                 .permissionRule(PermissionRule.allow("run_agent"))
                 .plugin(new Plugin() {
                     @Override

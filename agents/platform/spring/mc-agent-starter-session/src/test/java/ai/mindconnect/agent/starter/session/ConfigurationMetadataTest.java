@@ -55,7 +55,7 @@ class ConfigurationMetadataTest {
         List<String> settings = pluginSettings().stream().map(key -> "mindconnect." + key).toList();
 
         assertThat(described).contains(LlmConfigPropertyReader.PREFIX, LlmConfigPropertyReader.DEFAULT_CONFIG,
-                "mindconnect.persistence", "mindconnect.data.base-dir", "mindconnect.agent.tools.unruled",
+                "mindconnect.persistence", "mindconnect.data.base-dir", "mindconnect.agent.tools.permission-mode",
                 "mindconnect.task-queue.run-workers", "mindconnect.task-queue.persistence").doesNotHaveDuplicates();
         assertThat(deprecated).containsExactlyInAnyOrderElementsOf(FORMER);
         assertThat(described).allMatch(key -> settings.contains(key) || READ_BY_THE_STARTER.contains(key));

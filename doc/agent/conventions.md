@@ -153,7 +153,7 @@ parts by hand. The builders are `LlmGatewayBuilder` (`llm/mc-llm-builder`),
 2. **`build()` returns the port**, the interface of the API the user would hold without
    the builder (`AgentLoop`, `SessionRuntime`), not a facade.
 3. **The same part has the same name in every builder:** `model`, `tool`,
-   `toolResolver`, `skill`, `skillResolver`, `agentResolver`, `permissionRule`, `unruledTools`,
+   `toolResolver`, `skill`, `skillResolver`, `agentResolver`, `permissionRule`, `permissionMode`,
    `promptRenderer`, `mcpServer`. A part there is one of is set, one there are many of is added.
    A different part gets a different name: `turnAgent` is the agent a loop runs, `agent` an agent
    other agents find by name (a sub-agent, a reviewer), as `agentDirectory` gives them from files. The directory and the management builder offer the session

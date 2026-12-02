@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.service;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -59,7 +60,7 @@ class SynchronousToolExecutorTest {
             new SynchronousToolExecutor(ToolResolver.of(List.of(ECHO, BROKEN, ASK, DELEGATE)), task -> {
                 if (!task.agentName().equals("reviewer")) throw new IllegalArgumentException("no agent " + task.agentName());
                 return "reviewed: " + task.task();
-            }, name -> ToolPermission.decide(List.of(), Optional.empty(), ToolBinding.of(name), () -> false));
+            }, name -> ToolPermission.decide(List.of(), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
 
     @Test
     void theToolsAnswerIsTheResult() {
@@ -113,7 +114,7 @@ class SynchronousToolExecutorTest {
     void a_call_handed_to_other_agents_fails_while_the_loop_cannot_run_them() {
         SynchronousToolExecutor withoutAgent = new SynchronousToolExecutor(ToolResolver.of(List.of(DELEGATE)), task -> {
             throw new IllegalArgumentException("this loop cannot hand a task to other agents");
-        }, name -> ToolPermission.decide(List.of(), Optional.empty(), ToolBinding.of(name), () -> false));
+        }, name -> ToolPermission.decide(List.of(), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
         withoutAgent.execute("r1", "s1", call("c1", "delegate", Map.of()));
 
         assertThat(withoutAgent.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class,

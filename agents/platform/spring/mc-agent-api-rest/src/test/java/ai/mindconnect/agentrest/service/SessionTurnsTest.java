@@ -82,7 +82,7 @@ class SessionTurnsTest {
 
         assertThat(sessionTurns.answerApproval(SESSION, "b1", true, true)).contains(TURN);
 
-        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.approveAlways("b1")));
+        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.approveForSession("b1")));
     }
 
     @Test

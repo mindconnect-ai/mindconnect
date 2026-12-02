@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -124,7 +125,7 @@ class RegistryToolPermissionTest {
         Files.writeString(home.resolve("settings.json"), "{\"permissions\": {\"allow\": [\"deploy\"]}}");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .settingsFiles(home).tool(deploy).agent(OPERATOR)
-                .permissionRule(PermissionRule.askEveryTime("deploy")).build()) {
+                .permissionRule(PermissionRule.ask("deploy")).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
             assertThat(turn.waitsForAnswer()).isTrue();
@@ -209,7 +210,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_that_changes_things_runs_where_unruled_tools_are_allowed() throws InterruptedException {
         try (ManagementRuntime runtime = installationOf(changingDeploy())
-                .unruledTools(PermissionEffect.ALLOW).build()) {
+                .permissionMode(PermissionMode.ALLOW).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
             assertThat(turn.waitsForAnswer()).isFalse();
@@ -219,7 +220,7 @@ class RegistryToolPermissionTest {
 
     @Test
     void a_registry_tool_the_agent_names_is_refused_where_unruled_tools_are_denied() throws InterruptedException {
-        try (ManagementRuntime runtime = installationOf(deploy).unruledTools(PermissionEffect.DENY).build()) {
+        try (ManagementRuntime runtime = installationOf(deploy).permissionMode(PermissionMode.DENY).build()) {
             deployOnce(runtime.sessionRuntime());
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
@@ -235,7 +236,7 @@ class RegistryToolPermissionTest {
                 List.of(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 OPERATOR.maxRounds(), OPERATOR.metadata());
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .tool(deploy).agent(asking).unruledTools(PermissionEffect.ALLOW).build()) {
+                .tool(deploy).agent(asking).permissionMode(PermissionMode.ALLOW).build()) {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(runtime.sessionRuntime(), session);
 
@@ -262,7 +263,7 @@ class RegistryToolPermissionTest {
             throws InterruptedException {
         AgentDefinition asking = OPERATOR.withToolBindings(ToolBinding.of("deploy").withNeedsApproval(true));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
-                .tool(deploy).agent(asking).unruledTools(PermissionEffect.DENY).build()) {
+                .tool(deploy).agent(asking).permissionMode(PermissionMode.DENY).build()) {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(runtime.sessionRuntime(), session);
 

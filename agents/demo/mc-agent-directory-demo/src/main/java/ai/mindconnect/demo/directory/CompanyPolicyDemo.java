@@ -58,7 +58,7 @@ public final class CompanyPolicyDemo {
     public static void main(String[] args) throws IOException {
         Path companyFile = Files.createTempDirectory("company").resolve("company-policy.json");
         Files.writeString(companyFile, """
-                {"permissions": {"deny": ["bash"], "askEveryTime": ["file_write"]}}""");
+                {"permissions": {"deny": ["bash"], "ask": ["file_write"]}}""");
         companyFile.toFile().setReadOnly();
         Path home = Files.createTempDirectory("home");
         Files.writeString(home.resolve("settings.json"), """
@@ -102,7 +102,7 @@ public final class CompanyPolicyDemo {
             for (Interruption waiting : turn.interruptions()) {
                 System.out.println("  asks: " + waiting.call().toolName() + " " + waiting.call().arguments()
                         + " -> allow always (answered by the demo)");
-                answers.add(InterruptionAnswer.approveAlways(waiting.id()));
+                answers.add(InterruptionAnswer.approveForSession(waiting.id()));
             }
             turn = runtime.resume(turn.id(), answers, CompanyPolicyDemo::print);
         }

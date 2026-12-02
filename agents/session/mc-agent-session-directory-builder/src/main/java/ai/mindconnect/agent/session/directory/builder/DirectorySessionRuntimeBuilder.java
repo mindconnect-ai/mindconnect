@@ -8,7 +8,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -224,9 +224,9 @@ public final class DirectorySessionRuntimeBuilder {
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#unruledTools}: for a tool neither the settings files nor {@link #permissionRule} cover. */
-    public DirectorySessionRuntimeBuilder unruledTools(PermissionEffect effect) {
-        sessionRuntimeBuilder.unruledTools(effect);
+    /** As {@link SessionRuntimeBuilder#permissionMode}: for a tool neither the settings files nor {@link #permissionRule} decide. */
+    public DirectorySessionRuntimeBuilder permissionMode(PermissionMode mode) {
+        sessionRuntimeBuilder.permissionMode(mode);
         return this;
     }
 

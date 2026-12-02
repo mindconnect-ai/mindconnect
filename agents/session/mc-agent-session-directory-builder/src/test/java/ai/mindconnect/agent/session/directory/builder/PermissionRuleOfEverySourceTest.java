@@ -127,7 +127,7 @@ class PermissionRuleOfEverySourceTest {
 
             Turn turn = runtime.start(session.id(), "Write notes.txt.");
             assertThat(turn.waitsForAnswer()).as("the home's allow does not satisfy an ask").isTrue();
-            runtime.resume(turn.id(), InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
+            runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
 
             assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer()).isFalse();
         }
@@ -139,14 +139,14 @@ class PermissionRuleOfEverySourceTest {
         model.answers.add(writeNotes("c1"));
         model.answers.add(TurnMessage.assistant("Done."));
         model.answers.add(writeNotes("c2"));
-        try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT, PermissionRule.askEveryTime("file_write")))) {
+        try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT, PermissionRule.ask("file_write")))) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
             Turn turn = runtime.start(session.id(), "Write notes.txt.");
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(turn.interruptions().getFirst().call().toolName()).isEqualTo("file_write");
 
-            turn = runtime.resume(turn.id(), InterruptionAnswer.approveAlways(turn.interruptions().getFirst().id()));
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
@@ -160,7 +160,7 @@ class PermissionRuleOfEverySourceTest {
         ScriptedModel model = new ScriptedModel();
         model.answers.add(TurnMessage.assistant("Done."));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT,
-                PermissionRule.askEveryTime("bash"), PermissionRule.deny("bash")))) {
+                PermissionRule.ask("bash"), PermissionRule.deny("bash")))) {
             Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
             runtime.ask(session.id(), "Hello?");

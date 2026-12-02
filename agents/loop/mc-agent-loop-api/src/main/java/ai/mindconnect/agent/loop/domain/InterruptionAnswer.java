@@ -40,10 +40,10 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
     }
 
     /**
-     * The call may run, and the tool is not to be asked about again — how
-     * long and where that is remembered is the permission policy's business.
+     * The call may run, and the tool is not to be asked about again in this session — under whatever
+     * name it is called. Counts only where a remembered approval does; an {@code ask} rule asks again.
      */
-    public static InterruptionAnswer approveAlways(String interruptionId) {
+    public static InterruptionAnswer approveForSession(String interruptionId) {
         return new InterruptionAnswer(interruptionId, Map.of(APPROVED, true, REMEMBER, true));
     }
 
@@ -56,8 +56,8 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
     }
 
     /**
-     * The answer to a tool approval as a client takes it — allowed or not, and whether for good:
-     * {@link #approveAlways} when {@code approved} and {@code remember}, {@link #approve} when only
+     * The answer to a tool approval as a client takes it — allowed or not, and whether for the session:
+     * {@link #approveForSession} when {@code approved} and {@code remember}, {@link #approve} when only
      * {@code approved}, else {@link #reject} without a note; {@code remember} counts only with
      * {@code approved}.
      */
@@ -65,7 +65,7 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         if (!approved) {
             return reject(interruptionId, "");
         }
-        return remember ? approveAlways(interruptionId) : approve(interruptionId);
+        return remember ? approveForSession(interruptionId) : approve(interruptionId);
     }
 
     /** A reply in words — to a question, a hand-off — which becomes the call's result. */
@@ -75,12 +75,12 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         return new InterruptionAnswer(interruptionId, answer);
     }
 
-    /** Whether the call may run: {@code true} for {@link #approve} and {@link #approveAlways}. */
+    /** Whether the call may run: {@code true} for {@link #approve} and {@link #approveForSession}. */
     public boolean approved() {
         return Boolean.TRUE.equals(answer.get(APPROVED));
     }
 
-    /** Whether the tool is not to be asked about again: {@code true} for {@link #approveAlways}. */
+    /** Whether the tool is not to be asked about again in the session: {@code true} for {@link #approveForSession}. */
     public boolean remember() {
         return Boolean.TRUE.equals(answer.get(REMEMBER));
     }

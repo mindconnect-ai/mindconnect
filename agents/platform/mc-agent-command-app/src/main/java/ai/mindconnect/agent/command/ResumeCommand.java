@@ -28,7 +28,7 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
             switch (word) {
                 case "--approve" -> {
                     String id = arguments.next("interruption id after --approve");
-                    answers.add(arguments.nextIs("--always") ? InterruptionAnswer.approveAlways(id)
+                    answers.add(arguments.nextIs("--always") ? InterruptionAnswer.approveForSession(id)
                             : InterruptionAnswer.approve(id));
                 }
                 case "--reject" -> answers.add(InterruptionAnswer.reject(arguments.next("interruption id after --reject"),

@@ -80,7 +80,7 @@ class SettingsFilesTest {
     }
 
     @Test
-    void an_ask_every_time_list_in_either_file_beats_ask_and_allow_and_gives_way_to_deny() throws IOException {
+    void an_ask_every_time_list_of_a_file_from_before_reads_as_ask_and_gives_way_to_deny() throws IOException {
         write(home.resolve("settings.json"), """
                 {"permissions": {"allow": ["file_write"], "deny": ["bash"]}}""");
         write(project.resolve(".mindconnect/settings.json"), """
@@ -88,7 +88,7 @@ class SettingsFilesTest {
         Session session = session(project);
 
         assertThat(effect(session, "bash")).isEqualTo(PermissionEffect.DENY);
-        assertThat(effect(session, "file_write")).isEqualTo(PermissionEffect.ASK_EVERY_TIME);
+        assertThat(effect(session, "file_write")).isEqualTo(PermissionEffect.ASK);
     }
 
     @Test
@@ -131,35 +131,6 @@ class SettingsFilesTest {
     }
 
     @Test
-    void allowed_always_lands_in_the_users_file_under_the_project_and_survives_a_rebuild() throws IOException {
-        write(home.resolve("settings.json"), "{\"model\": \"m\", \"permissions\": {\"ask\": [\"grep\"]}}");
-        write(project.resolve(".mindconnect/settings.json"), "{\"permissions\": {\"ask\": [\"bash\"]}}");
-        Session session = session(project);
-
-        files.remember(session.id(), "bash");
-
-        SettingsFiles rebuilt = files();
-        assertThat(rebuilt.approved(session.id(), "bash")).isTrue();
-        assertThat(rebuilt.approved(session(null).id(), "bash")).as("only for that project").isFalse();
-        Map<String, Object> written = mappers.create().readValue(home.resolve("settings.json").toFile(), new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() { });
-        assertThat(written).containsEntry("model", "m")
-                .containsEntry("permissions", Map.of("ask", java.util.List.of("grep")))
-                .containsEntry("projects", Map.of(project.toAbsolutePath().normalize().toString(),
-                        Map.of("permissions", Map.of("allow", java.util.List.of("bash")))));
-        assertThat(project.resolve(".mindconnect/settings.json")).content().doesNotContain("allow");
-    }
-
-    @Test
-    void allowed_always_outside_a_project_is_written_to_the_users_top_level_allow_list() {
-        Session session = session(null);
-
-        files.remember(session.id(), "bash");
-
-        assertThat(files().approved(session.id(), "bash")).isTrue();
-        assertThat(files.rules(session)).containsExactly(PermissionRule.allow("bash"));
-    }
-
-    @Test
     void the_model_of_the_users_file_is_read_before_a_runtime_is_built() throws IOException {
         write(home.resolve("settings.json"), "{\"model\": \"home-model\"}");
 
@@ -175,7 +146,7 @@ class SettingsFilesTest {
                  "projects": {"/srv/shop": {"permissions": {"allow": ["bash"]}}}}""");
 
         assertThat(SettingsFilePlugin.permissionRules(company)).containsExactly(PermissionRule.deny("bash"),
-                PermissionRule.askEveryTime("file_write"), PermissionRule.allow("grep"));
+                PermissionRule.ask("file_write"), PermissionRule.allow("grep"));
         assertThat(SettingsFilePlugin.permissionRules(home.resolve("missing.json"))).isEmpty();
     }
 

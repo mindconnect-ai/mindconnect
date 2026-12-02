@@ -44,13 +44,13 @@ mindconnect:
     username: ${MC_POSTGRES_USER:}
     password: ${MC_POSTGRES_PASSWORD:}
   agent:
-    # What holds for a tool no permission rule covers (MINDCONNECT_AGENT_TOOLS_UNRULED).
-    # Unset: a tool that changes something — bash, file_write, mail_send, an MCP
+    # The permission mode, for a tool no rule decides (MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE).
+    # DEFAULT: a tool that changes something — bash, file_write, mail_send, an MCP
     # tool — waits for the user's approval, every other runs. ALLOW runs every
     # un-ruled tool unasked, changing ones included; ASK asks
     # for every tool; DENY offers none.
     # tools:
-    #   unruled: ALLOW
+    #   permission-mode: ALLOW
   tools:
     # Tavily API key for web_search tool (leave empty to disable)
     tavily-api-key: ${TAVILY_API_KEY:}

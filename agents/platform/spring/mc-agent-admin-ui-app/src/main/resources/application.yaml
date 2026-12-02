@@ -72,12 +72,12 @@ mindconnect:
     # anywhere under your home. On a server set MC_WORKING_DIR_ROOT to the
     # users' tree — /srv/mindconnect/home/{user} — so nobody leaves their own.
     working-dir-root: ${MC_WORKING_DIR_ROOT:${user.home}}
-  # What holds for a tool no permission rule covers (MINDCONNECT_AGENT_TOOLS_UNRULED).
-  # Unset: a tool that changes something — bash, file_write, mail_send, an MCP
+  # The permission mode, for a tool no rule decides (MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE).
+  # DEFAULT: a tool that changes something — bash, file_write, mail_send, an MCP
   # tool — waits for the user's approval, every other runs. ALLOW runs every
   # un-ruled tool unasked, changing ones included; ASK asks
   # for every tool; DENY offers none. An agent's binding can still ask per tool.
-  # agent.tools.unruled: ALLOW
+  # agent.tools.permission-mode: ALLOW
   mcp:
     # MCP servers this installation starts itself. A "process" target runs a
     # command, a "docker" target a container — both with the rights of this

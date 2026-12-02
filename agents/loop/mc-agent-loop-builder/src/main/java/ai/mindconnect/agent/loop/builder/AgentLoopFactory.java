@@ -9,7 +9,7 @@ import java.util.function.BooleanSupplier;
 import ai.mindconnect.agent.loop.adapter.memory.LoopAgentRunner;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -40,20 +40,20 @@ final class AgentLoopFactory {
     private final SkillResolver skillResolver;
     private final AgentResolver agentResolver;
     private final List<PermissionRule> permissionRules;
-    private final Optional<PermissionEffect> unruled;
+    private final PermissionMode permissionMode;
     private final UnaryOperator<String> instructionRenderer;
 
     /** @param instructionRenderer turns an agent's instructions into what the model reads, asked on every call */
     AgentLoopFactory(ModelGateway model, ToolResolver toolResolver, SkillResolver skillResolver,
                      AgentResolver agentResolver,
-                     List<PermissionRule> permissionRules, Optional<PermissionEffect> unruled,
+                     List<PermissionRule> permissionRules, PermissionMode permissionMode,
                      UnaryOperator<String> instructionRenderer) {
         this.model = model;
         this.toolResolver = toolResolver;
         this.skillResolver = skillResolver;
         this.agentResolver = agentResolver;
         this.permissionRules = List.copyOf(permissionRules);
-        this.unruled = unruled;
+        this.permissionMode = permissionMode;
         this.instructionRenderer = instructionRenderer;
     }
 
@@ -158,7 +158,7 @@ final class AgentLoopFactory {
 
     /** What a call under {@code name} does, the binding of the choice of that name ruled on with the program's rules. */
     private ToolPermission.Decision decision(ToolChoice choice, String name, BooleanSupplier toolChangesThings) {
-        return ToolPermission.decide(permissionRules, unruled, binding(choice, name), toolChangesThings);
+        return ToolPermission.decide(permissionRules, permissionMode, binding(choice, name), toolChangesThings);
     }
 
     /** The binding of the choice that offers {@code name}; the plain name where none does. */

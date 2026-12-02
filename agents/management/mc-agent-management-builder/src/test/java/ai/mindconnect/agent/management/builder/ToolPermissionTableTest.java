@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -21,6 +20,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -44,7 +44,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
 
 /**
- * One table of binding, setting for unruled tools and rule, and a bare loop, a session and an
+ * One table of binding, permission mode and rule, and a bare loop, a session and an
  * installation each give the result the table says: the one decision, made in one place.
  */
 @Timeout(60)
@@ -63,7 +63,7 @@ class ToolPermissionTableTest {
         return "deployed";
     });
 
-    @ParameterizedTest(name = "binding asks {0}, unruled {1}, rule {2}: {3}")
+    @ParameterizedTest(name = "binding asks {0}, mode {1}, rule {2}: {3}")
     @CsvSource({
             "false, , , RUN",
             "false, , ALLOW, RUN",
@@ -87,7 +87,7 @@ class ToolPermissionTableTest {
             "true, DENY, ALLOW, WAIT",
             "true, DENY, DENY, DENY",
     })
-    void a_loop_a_session_and_an_installation_decide_alike(boolean bindingAsks, PermissionEffect unruled,
+    void a_loop_a_session_and_an_installation_decide_alike(boolean bindingAsks, PermissionMode given,
                                                            PermissionEffect rule, Result expected)
             throws InterruptedException {
         AgentDefinition agent = AgentDefinition.of("operator", "Operates.", "You operate.")
@@ -95,41 +95,43 @@ class ToolPermissionTableTest {
         PermissionRule[] rules = rule == null ? new PermissionRule[0]
                 : new PermissionRule[] {new PermissionRule("deploy", rule)};
 
-        assertThat(inLoop(agent, Optional.ofNullable(unruled), rules)).as("loop").isEqualTo(expected);
-        assertThat(inSession(agent, Optional.ofNullable(unruled), rules)).as("session").isEqualTo(expected);
-        assertThat(inInstallation(agent, Optional.ofNullable(unruled), rules)).as("installation").isEqualTo(expected);
+        PermissionMode mode = given == null ? PermissionMode.DEFAULT : given;
+
+        assertThat(inLoop(agent, mode, rules)).as("loop").isEqualTo(expected);
+        assertThat(inSession(agent, mode, rules)).as("session").isEqualTo(expected);
+        assertThat(inInstallation(agent, mode, rules)).as("installation").isEqualTo(expected);
     }
 
-    private Result inLoop(AgentDefinition agent, Optional<PermissionEffect> unruled, PermissionRule[] rules) {
+    private Result inLoop(AgentDefinition agent, PermissionMode mode, PermissionRule[] rules) {
         ran.set(0);
         DeployingModel model = new DeployingModel();
         AgentLoopBuilder builder = new AgentLoopBuilder().modelGateway(model).tool(deploy).turnAgent(agent)
                 .permissionRule(rules);
-        unruled.ifPresent(builder::unruledTools);
+        builder.permissionMode(mode);
         TurnOutcome outcome = builder.build().start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
         return resultOf(model, outcome.waitsForAnswer());
     }
 
-    private Result inSession(AgentDefinition agent, Optional<PermissionEffect> unruled, PermissionRule[] rules)
+    private Result inSession(AgentDefinition agent, PermissionMode mode, PermissionRule[] rules)
             throws InterruptedException {
         ran.set(0);
         DeployingModel model = new DeployingModel();
         SessionRuntimeBuilder builder = new SessionRuntimeBuilder().modelGateway(model).tool(deploy).agent(agent)
                 .permissionRule(rules).without(SessionTitleGeneratorPlugin.class);
-        unruled.ifPresent(builder::unruledTools);
+        builder.permissionMode(mode);
         try (SessionRuntime runtime = builder.build()) {
             return resultOf(model, once(runtime, agent).waitsForAnswer());
         }
     }
 
-    private Result inInstallation(AgentDefinition agent, Optional<PermissionEffect> unruled, PermissionRule[] rules)
+    private Result inInstallation(AgentDefinition agent, PermissionMode mode, PermissionRule[] rules)
             throws InterruptedException {
         ran.set(0);
         DeployingModel model = new DeployingModel();
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().modelGateway(model)
                 .dataDirectory(data.resolve("installation-" + System.nanoTime())).tool(deploy).agent(agent)
                 .permissionRule(rules);
-        unruled.ifPresent(builder::unruledTools);
+        builder.permissionMode(mode);
         try (ManagementRuntime runtime = builder.build()) {
             return resultOf(model, once(runtime.sessionRuntime(), agent).waitsForAnswer());
         }

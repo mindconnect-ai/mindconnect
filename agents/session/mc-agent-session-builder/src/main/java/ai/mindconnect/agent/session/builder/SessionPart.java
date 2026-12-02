@@ -16,7 +16,7 @@ import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.adapter.tool.ToolRegistryResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
@@ -86,9 +86,9 @@ final class SessionPart {
         });
     }
 
-    /** What holds for a tool no rule covers: the permission plugin's setting. */
-    void unruledTools(PermissionEffect effect) {
-        settingValues.put(PermissionPlugin.UNRULED, effect);
+    /** What holds for a tool where no rule decides: the permission plugin's setting. */
+    void permissionMode(PermissionMode mode) {
+        settingValues.put(PermissionPlugin.PERMISSION_MODE, mode);
     }
 
     /** Closes {@code resolver} with the runtime where it can be closed. */

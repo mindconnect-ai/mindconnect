@@ -93,14 +93,14 @@ class TurnEventViewMapperTest {
 
     @Test
     void an_approval_a_sub_agent_asks_for_stands_with_the_turn_and_names_the_turn_that_waits() {
-        assertThat(view(sub(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), "child", "t2"))))
-                .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "child", "t2"));
+        assertThat(view(sub(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), "child", "t2", true))))
+                .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "child", "t2", true));
     }
 
     @Test
     void an_approval_without_an_origin_names_the_session_of_its_event() {
-        assertThat(view(own(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), null, "t1"))))
-                .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "s1", "t1"));
+        assertThat(view(own(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), null, "t1", true))))
+                .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "s1", "t1", true));
         assertThat(view(sub(new SessionStreamEvent.ApprovalResolved("b1", null, "t2", Resolution.TIMED_OUT))))
                 .contains(new TurnEventView.ApprovalResolved("b1", "child", "t2", Resolution.TIMED_OUT));
     }

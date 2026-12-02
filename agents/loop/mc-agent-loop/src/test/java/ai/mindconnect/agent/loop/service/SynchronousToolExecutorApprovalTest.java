@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.service;
 
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,7 +34,7 @@ class SynchronousToolExecutorApprovalTest {
             })));
     private final SynchronousToolExecutor executor = new SynchronousToolExecutor(plain, task -> {
         throw new IllegalArgumentException("no agents here");
-    }, name -> ToolPermission.decide(List.of(PermissionRule.ask("delete_file")), Optional.empty(), ToolBinding.of(name), () -> false));
+    }, name -> ToolPermission.decide(List.of(PermissionRule.ask("delete_file")), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
 
     @Test
     void aCallThatNeedsNoApprovalRunsAtOnce() {
@@ -99,7 +100,7 @@ class SynchronousToolExecutorApprovalTest {
     @Test
     void a_tool_approved_for_good_is_not_asked_about_again() {
         executor.execute("r1", "s1", call("c1", "delete_file"));
-        executor.answer(InterruptionAnswer.approveAlways("c1"));
+        executor.answer(InterruptionAnswer.approveForSession("c1"));
 
         executor.execute("r1", "s1", call("c2", "delete_file"));
 
@@ -110,9 +111,9 @@ class SynchronousToolExecutorApprovalTest {
     void a_tool_that_asks_every_time_is_asked_about_again_after_approved_for_good() {
         SynchronousToolExecutor everyTime = new SynchronousToolExecutor(plain, task -> {
             throw new IllegalArgumentException("no agents here");
-        }, name -> ToolPermission.decide(List.of(PermissionRule.askEveryTime("delete_file")), Optional.empty(), ToolBinding.of(name), () -> false));
+        }, name -> ToolPermission.decide(List.of(PermissionRule.ask("delete_file")), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
         everyTime.execute("r1", "s1", call("c1", "delete_file"));
-        everyTime.answer(InterruptionAnswer.approveAlways("c1"));
+        everyTime.answer(InterruptionAnswer.approveForSession("c1"));
 
         everyTime.execute("r1", "s1", call("c2", "delete_file"));
 
@@ -125,7 +126,7 @@ class SynchronousToolExecutorApprovalTest {
     void an_ask_beats_an_allow_for_every_tool_whatever_their_order() {
         SynchronousToolExecutor asking = new SynchronousToolExecutor(plain, task -> {
             throw new IllegalArgumentException("no agents here");
-        }, name -> ToolPermission.decide(List.of(PermissionRule.allow(PermissionRule.ANY), PermissionRule.ask("delete_file")), Optional.empty(), ToolBinding.of(name), () -> false));
+        }, name -> ToolPermission.decide(List.of(PermissionRule.allow(PermissionRule.ANY), PermissionRule.ask("delete_file")), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
 
         asking.execute("r1", "s1", call("c1", "delete_file"));
         asking.execute("r1", "s1", call("c2", "list_files"));
@@ -138,7 +139,7 @@ class SynchronousToolExecutorApprovalTest {
     void what_holds_for_unruled_tools_does_not_touch_a_tool_a_rule_covers() {
         SynchronousToolExecutor askingUnruled = new SynchronousToolExecutor(plain, task -> {
             throw new IllegalArgumentException("no agents here");
-        }, name -> ToolPermission.decide(List.of(PermissionRule.allow("delete_file")), Optional.of(PermissionEffect.ASK), ToolBinding.of(name), () -> false));
+        }, name -> ToolPermission.decide(List.of(PermissionRule.allow("delete_file")), PermissionMode.ASK, ToolBinding.of(name), () -> false));
 
         askingUnruled.execute("r1", "s1", call("c1", "delete_file"));
         askingUnruled.execute("r1", "s1", call("c2", "list_files"));

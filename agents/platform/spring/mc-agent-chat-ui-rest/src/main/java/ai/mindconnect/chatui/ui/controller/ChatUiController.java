@@ -1203,13 +1203,13 @@ public class ChatUiController {
 
     private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, Interruption interruption) {
         return approvalCard(sessionId, interruption.call().callId(), interruption.call().toolName(),
-                interruption.call().arguments(), interruption.sessionId());
+                interruption.runsWith(), interruption.sessionId(), interruption.approvableForSession());
     }
 
     /** @param askingSessionId the session whose call waits: the chat's own, or a sub-agent's beneath it */
     private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, String callId,
                                                                     String toolName, Map<String, Object> arguments,
-                                                                    String askingSessionId) {
+                                                                    String askingSessionId, boolean forSession) {
         String argsJson;
         try {
             argsJson = objectMapper
@@ -1221,7 +1221,7 @@ public class ChatUiController {
         return ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(
                 sessionId, callId, toolName, argsJson,
                 SessionViewTextFormatter.DT_FMT.format(java.time.Instant.now()),
-                askingSessionName(sessionId, askingSessionId));
+                askingSessionName(sessionId, askingSessionId), forSession);
     }
 
     /** The sub-agent session's name ({@code operator-1}), else its id; {@code null} when the chat's own agent asks. */
@@ -1686,7 +1686,7 @@ public class ChatUiController {
                 closeThinking(thinkingFor(thinkings, sessionId, null), liveView, bus, false);
                 // Durable already; this is the live mirror.
                 publishPatch(bus, liveView.appendApprovalCard(approvalCard(sessionId, approval.interruptionId(),
-                        approval.toolName(), approval.arguments(), approval.originSessionId())));
+                        approval.toolName(), approval.arguments(), approval.originSessionId(), approval.forSession())));
             }
         };
         // Answered here, in another client, or by nobody in time: the card goes wherever it stands.

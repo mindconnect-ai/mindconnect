@@ -40,7 +40,7 @@ class StreamEventTest {
                 new Told<>(EventType.TOOL_CALL_RESULT, new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt")),
                 new Told<>(EventType.TOOL_CALL_FAILED, new TurnStreamEvent.ToolCallFailed("c1", "bash", "no such file")),
                 new Told<>(EventType.APPROVAL_REQUESTED, new TurnInterruptionEvent.ApprovalRequested("c1", "bash",
-                        Map.of("command", "rm"), "s2", "t2")),
+                        Map.of("command", "rm"), "s2", "t2", true)),
                 new Told<>(EventType.APPROVAL_RESOLVED, new SessionStreamEvent.ApprovalResolved("c1", "s2", "t2",
                         SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)),
                 new Told<>(EventType.INPUT_REQUESTED, new TurnInterruptionEvent.InputRequested("c2", "user_input",
@@ -83,7 +83,8 @@ class StreamEventTest {
         TurnInterruptionEvent.ApprovalRequested read = event.as(EventType.APPROVAL_REQUESTED).orElseThrow();
 
         assertThat(read.interruptionId()).isEqualTo("c1");
-        assertThat(read.toDetails()).isEqualTo(stored);
+        assertThat(read.forSession()).as("stored before it was said: the session counted").isTrue();
+        assertThat(read.toDetails()).containsAllEntriesOf(stored).containsEntry("forSession", true);
         assertThat(new SessionStreamEvent.ApprovalResolved("c1", "s2", "t2",
                 SessionStreamEvent.ApprovalResolved.Resolution.APPROVED).toDetails())
                 .isEqualTo(Map.of("requestId", "c1", "callId", "c1", "originSessionId", "s2", "turnId", "t2",

@@ -8,7 +8,7 @@ import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
@@ -207,12 +207,11 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
-     * What holds for a tool no rule covers. Unless said otherwise a tool that says it changes things
-     * ({@code Tool.needsApproval()}) asks and every other runs; {@link PermissionEffect#ALLOW} lets the
-     * changing ones run unasked too.
+     * What holds for a tool where no rule decides; {@link PermissionMode#DEFAULT} unless said otherwise: a
+     * tool that says it changes things ({@code Tool.needsApproval()}) asks and every other runs.
      */
-    public SessionRuntimeBuilder unruledTools(PermissionEffect effect) {
-        part.unruledTools(effect);
+    public SessionRuntimeBuilder permissionMode(PermissionMode mode) {
+        part.permissionMode(mode);
         return this;
     }
 

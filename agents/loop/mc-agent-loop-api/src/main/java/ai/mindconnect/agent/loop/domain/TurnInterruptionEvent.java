@@ -25,16 +25,19 @@ public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
      * @param originSessionId the session the call was made in — a sub-agent's, when one asks
      * @param turnId          the turn whose call waits, which is resumed with the answer — a sub-agent's,
      *                        when one asks
+     * @param arguments       the arguments the tool runs with ({@link Interruption#runsWith()})
+     * @param forSession      whether "allow for this session" would count ({@link Interruption#approvableForSession()})
      */
     record ApprovalRequested(String interruptionId, String toolName, Map<String, Object> arguments,
-                             String originSessionId, String turnId) implements TurnInterruptionEvent {
+                             String originSessionId, String turnId, boolean forSession) implements TurnInterruptionEvent {
         @Override public String kind() {
             return "approval_requested";
         }
 
         @Override public Map<String, Object> toDetails() {
             return StreamEvent.detailsOf("requestId", interruptionId, "callId", interruptionId, "toolName", toolName,
-                    "arguments", arguments, "originSessionId", originSessionId, "turnId", turnId);
+                    "arguments", arguments, "originSessionId", originSessionId, "turnId", turnId,
+                    "forSession", forSession);
         }
     }
 

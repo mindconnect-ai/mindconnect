@@ -34,9 +34,9 @@
       "defaultValue": "local"
     },
     {
-      "name": "mindconnect.agent.tools.unruled",
+      "name": "mindconnect.agent.tools.permission-mode",
       "type": "java.lang.String",
-      "description": "What holds for a tool no permission rule covers: ALLOW, ASK, ASK_EVERY_TIME or DENY; unset, a tool that changes things asks and every other runs.",
+      "description": "What holds for a tool no permission rule decides: DEFAULT, ALLOW, ASK or DENY; DEFAULT asks for a tool that changes things and runs every other. Formerly mindconnect.agent.tools.unruled, still read.",
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
     },
     {

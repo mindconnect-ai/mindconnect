@@ -9,7 +9,7 @@ import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.service.ToolPermission;
@@ -26,7 +26,7 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Permissions: the rules of every source, the setting for unruled tools, the
+ * Permissions: the rules of every source, the permission mode, the
  * question a call that has to ask puts to the user and the approvals remembered
  * for a session. The decision is asked twice — when the runtime finishes the
  * offer ({@code ToolOfferPolicy}) and when a tool is called. A tool being
@@ -35,17 +35,16 @@ import ai.mindconnect.plugin.PluginRegistry;
 public final class PermissionPlugin implements Plugin {
 
     /**
-     * What holds for a tool no rule covers. Nothing set is the safe default: a tool that says it
-     * changes things ({@code Tool.needsApproval()}) asks, every other runs. {@link PermissionEffect#ALLOW}
-     * is the explicit choice to let every un-ruled tool run unasked, the changing ones included;
-     * {@link PermissionEffect#ASK} asks for every one, {@link PermissionEffect#ASK_EVERY_TIME} does
-     * so without counting a remembered approval, {@link PermissionEffect#DENY} offers none.
+     * What holds for a tool where no rule decides ({@link PermissionMode}); {@link PermissionMode#DEFAULT}
+     * is the safe default: a tool that changes things ({@code Tool.needsApproval()}) asks, every other runs.
+     * Formerly {@code agent.tools.unruled}, whose {@code ASK_EVERY_TIME} reads as {@code ASK}.
      */
-    public static final Setting<PermissionEffect> UNRULED = Setting.of("agent.tools.unruled",
-            "what holds for a tool no permission rule covers: ALLOW, ASK, ASK_EVERY_TIME or DENY; unset, a tool that "
-                    + "changes things asks and every other runs",
-            text -> PermissionEffect.valueOf(text.strip().toUpperCase(Locale.ROOT)))
-            .whenNeeded();
+    public static final Setting<PermissionMode> PERMISSION_MODE = Setting.of("agent.tools.permission-mode",
+            "what holds for a tool no permission rule decides: DEFAULT, ALLOW, ASK or DENY; DEFAULT asks for a tool "
+                    + "that changes things and runs every other",
+            text -> PermissionMode.valueOf(text.strip().toUpperCase(Locale.ROOT)))
+            .formerly("agent.tools.unruled").formerValue("ask_every_time", "ASK")
+            .defaultsTo(PermissionMode.DEFAULT);
 
     /**
      * How long a tool approval waits for an answer before the call is rejected as by a user, with a
@@ -72,7 +71,7 @@ public final class PermissionPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(UNRULED, APPROVAL_TIME_LIMIT);
+        return List.of(PERMISSION_MODE, APPROVAL_TIME_LIMIT);
     }
 
     @Override
@@ -110,7 +109,7 @@ public final class PermissionPlugin implements Plugin {
                                                     BooleanSupplier toolChangesThings) {
         return ToolPermission.decide(registry.all(PermissionRuleSource.class).stream()
                         .flatMap(source -> source.rules(context.session()).stream()).toList(),
-                registry.findSetting(UNRULED), context.agent().binding(name).orElse(ToolBinding.of(name)),
+                registry.setting(PERMISSION_MODE), context.agent().binding(name).orElse(ToolBinding.of(name)),
                 toolChangesThings);
     }
 }

@@ -16,7 +16,7 @@ class InterruptionAnswerTest {
     @Test
     void each_factory_writes_the_shape_that_is_stored() {
         assertThat(InterruptionAnswer.approve("c1").answer()).isEqualTo(Map.of("approved", true));
-        assertThat(InterruptionAnswer.approveAlways("c1").answer())
+        assertThat(InterruptionAnswer.approveForSession("c1").answer())
                 .isEqualTo(Map.of("approved", true, "remember", true));
         assertThat(InterruptionAnswer.reject("c1", "Not now.").answer())
                 .isEqualTo(Map.of("approved", false, "text", "Not now."));
@@ -26,7 +26,7 @@ class InterruptionAnswerTest {
     @Test
     void the_readers_say_what_each_answer_means() {
         InterruptionAnswer approve = InterruptionAnswer.approve("c1");
-        InterruptionAnswer always = InterruptionAnswer.approveAlways("c1");
+        InterruptionAnswer always = InterruptionAnswer.approveForSession("c1");
         InterruptionAnswer reject = InterruptionAnswer.reject("c1", "Not now.");
         InterruptionAnswer reply = InterruptionAnswer.text("c1", "Bremen");
 
@@ -44,7 +44,7 @@ class InterruptionAnswerTest {
     @Test
     void an_approval_as_a_client_takes_it_is_one_of_the_three_approval_answers() {
         assertThat(InterruptionAnswer.approval("c1", true, false)).isEqualTo(InterruptionAnswer.approve("c1"));
-        assertThat(InterruptionAnswer.approval("c1", true, true)).isEqualTo(InterruptionAnswer.approveAlways("c1"));
+        assertThat(InterruptionAnswer.approval("c1", true, true)).isEqualTo(InterruptionAnswer.approveForSession("c1"));
         assertThat(InterruptionAnswer.approval("c1", false, false)).isEqualTo(InterruptionAnswer.reject("c1", ""));
         assertThat(InterruptionAnswer.approval("c1", false, true)).as("remember counts only with approved")
                 .isEqualTo(InterruptionAnswer.reject("c1", ""));
@@ -55,7 +55,7 @@ class InterruptionAnswerTest {
         // The map a parked turn kept for an "approve always", as JSON reads it back.
         InterruptionAnswer stored = new InterruptionAnswer("c1", Map.of("approved", true, "remember", true));
 
-        assertThat(stored).isEqualTo(InterruptionAnswer.approveAlways("c1"));
+        assertThat(stored).isEqualTo(InterruptionAnswer.approveForSession("c1"));
         assertThat(stored.approved()).isTrue();
         assertThat(stored.remember()).isTrue();
     }

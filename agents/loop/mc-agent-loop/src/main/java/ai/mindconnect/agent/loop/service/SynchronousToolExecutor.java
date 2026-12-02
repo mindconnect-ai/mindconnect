@@ -78,7 +78,8 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         if (decision == ToolPermission.Decision.ASK
                 || decision == ToolPermission.Decision.CONFIRM && !alwaysApproved.contains(call.tool())) {
             waiting.put(call.callId(), new Interruption(turnId, sessionId, Interruption.TOOL_APPROVAL, call,
-                    Map.of("tool", call.toolName(), "arguments", call.arguments())));
+                    Map.of("tool", call.toolName(), Interruption.ARGUMENTS, call.arguments(),
+                            Interruption.FOR_SESSION, decision == ToolPermission.Decision.CONFIRM)));
             return;
         }
         run(turnId, sessionId, call);

@@ -538,7 +538,7 @@ class RepositorySessionManagementTest {
         open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, below, "c1")));
 
         lifecycle.onEvent(SessionEvent.of(below, Optional.of(TurnId.of("t2")), Optional.of(TurnId.of("t1")), new TurnInterruptionEvent.ApprovalRequested(
-                "c1", "shell", Map.of(), below.value(), "t2")));
+                "c1", "shell", Map.of(), below.value(), "t2", true)));
 
         assertThat(watched.list(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.NEEDS_APPROVAL);

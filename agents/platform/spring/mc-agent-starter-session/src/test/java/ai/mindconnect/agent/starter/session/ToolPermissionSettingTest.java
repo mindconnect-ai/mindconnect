@@ -45,7 +45,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
 
 /**
- * What an application sets under {@code mindconnect.agent.tools.unruled} holds for the tools of the
+ * What an application sets under {@code mindconnect.agent.tools.permission-mode} holds for the tools of the
  * installation's registry an agent names; unset, a tool that changes things asks and one that only
  * reads runs.
  */
@@ -86,14 +86,14 @@ class ToolPermissionSettingTest {
 
     @Test
     void allowed_a_registry_tool_that_changes_things_runs() {
-        Turn turn = once("deploy", "mindconnect.agent.tools.unruled=ALLOW");
+        Turn turn = once("deploy", "mindconnect.agent.tools.permission-mode=ALLOW");
 
         assertThat(turn.waitsForAnswer()).isFalse();
         assertThat(ran).hasValue(1);
     }
 
     @Test
-    void denied_a_registry_tool_the_agent_names_is_not_offered() {
+    void denied_under_the_former_key_a_registry_tool_the_agent_names_is_not_offered() {
         CallingModel model = new CallingModel("clock");
         once(model, "mindconnect.agent.tools.unruled=DENY");
 
@@ -102,10 +102,10 @@ class ToolPermissionSettingTest {
     }
 
     @Test
-    void an_ask_of_the_applications_rule_source_beats_its_allow_for_every_tool_and_the_unruled_allow() {
+    void an_ask_of_the_applications_rule_source_beats_its_allow_for_every_tool_and_the_mode_allow() {
         applicationRules.addAll(List.of(PermissionRule.allow(PermissionRule.ANY), PermissionRule.ask("clock")));
 
-        Turn turn = once("clock", "mindconnect.agent.tools.unruled=ALLOW");
+        Turn turn = once("clock", "mindconnect.agent.tools.permission-mode=ALLOW");
 
         assertThat(turn.waitsForAnswer()).isTrue();
         assertThat(ran).hasValue(0);

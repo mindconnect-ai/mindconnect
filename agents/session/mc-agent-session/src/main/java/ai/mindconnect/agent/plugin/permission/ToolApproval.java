@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.permission;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -23,7 +24,7 @@ final class ToolApproval {
 
     /**
      * Asks the user, unless an approval is remembered and {@code rememberedCounts} lets it count; an answer
-     * "allow always" is remembered only where it does — for {@link ToolPermission.Decision#ASK} the
+     * "allow for this session" is remembered only where it does — for {@link ToolPermission.Decision#ASK} the
      * same question comes again at the next call.
      */
     BeforeOutcome<ToolInvocation, ToolOutput> ask(ToolInvocation invocation, boolean rememberedCounts) {
@@ -34,8 +35,13 @@ final class ToolApproval {
             return BeforeOutcome.proceed(invocation);
         }
         if (invocation.answer().isEmpty()) {
-            return BeforeOutcome.stop(ToolOutput.interrupt(Interruption.TOOL_APPROVAL,
-                    Map.of("tool", invocation.call().toolName(), "arguments", invocation.call().arguments())));
+            // What the person approves is what runs: the binding's fixed parameters over the model's.
+            Map<String, Object> runsWith = new LinkedHashMap<>(invocation.call().arguments());
+            invocation.context().agent().binding(invocation.call().toolName())
+                    .ifPresent(binding -> runsWith.putAll(binding.fixedParameters()));
+            return BeforeOutcome.stop(ToolOutput.interrupt(Interruption.TOOL_APPROVAL, Map.of("tool",
+                    invocation.call().toolName(), Interruption.ARGUMENTS, runsWith,
+                    Interruption.FOR_SESSION, rememberedCounts)));
         }
         InterruptionAnswer answer = invocation.answer().get();
         if (!answer.approved()) {

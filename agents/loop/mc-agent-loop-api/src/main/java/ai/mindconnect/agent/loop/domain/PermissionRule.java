@@ -5,7 +5,7 @@ package ai.mindconnect.agent.loop.domain;
  * person, or is not there at all. The same rule for a bare loop and for a
  * session — where a session's rules come from is the session's business.
  *
- * @param toolName the tool's name, or {@link #ANY} for every tool
+ * @param toolName the tool's name — never a name a binding shows it under — or {@link #ANY} for every tool
  */
 public record PermissionRule(String toolName, PermissionEffect effect) {
 
@@ -16,17 +16,9 @@ public record PermissionRule(String toolName, PermissionEffect effect) {
         return new PermissionRule(toolName, PermissionEffect.ALLOW);
     }
 
-    /** Every call of the tool waits for a person to allow it, unless an approval for good is remembered. */
+    /** Every call of the tool waits for a person to allow it; no approval remembered for the session counts. */
     public static PermissionRule ask(String toolName) {
         return new PermissionRule(toolName, PermissionEffect.ASK);
-    }
-
-    /**
-     * Every call of the tool waits for a person, also after they answered "allow always": no
-     * remembered approval counts. Beats {@link #ask} and {@link #allow} for the same tool.
-     */
-    public static PermissionRule askEveryTime(String toolName) {
-        return new PermissionRule(toolName, PermissionEffect.ASK_EVERY_TIME);
     }
 
     /** The tool is not offered: the model does not learn it exists. */

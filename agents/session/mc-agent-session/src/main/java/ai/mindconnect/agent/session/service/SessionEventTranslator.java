@@ -90,8 +90,8 @@ public final class SessionEventTranslator {
     public void interrupted(List<Interruption> interruptions) {
         for (Interruption asked : interruptions) {
             if (Interruption.TOOL_APPROVAL.equals(asked.kind())) {
-                publish(new TurnInterruptionEvent.ApprovalRequested(asked.id(),
-                        asked.call().toolName(), asked.call().arguments(), asked.sessionId(), asked.turnId()));
+                publish(new TurnInterruptionEvent.ApprovalRequested(asked.id(), asked.call().toolName(),
+                        asked.runsWith(), asked.sessionId(), asked.turnId(), asked.approvableForSession()));
             } else {
                 publish(new TurnInterruptionEvent.InputRequested(asked.id(), asked.kind(),
                         asked.call().toolName(), asked.details()));

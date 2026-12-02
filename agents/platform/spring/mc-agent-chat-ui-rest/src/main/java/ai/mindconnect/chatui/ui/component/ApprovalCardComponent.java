@@ -1,7 +1,11 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
+import java.util.ArrayList;
+import java.util.List;
+
 import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
 
@@ -60,10 +64,12 @@ public final class ApprovalCardComponent {
     /**
      * @param askingSessionName the sub-agent session whose call waits, as the chat's agent knows it
      *                          ({@code operator-1}); {@code null} when the chat's own agent asks
+     * @param argsJson          the arguments the tool runs with, its binding's fixed ones in
+     * @param forSession        whether "allow for this session" would count: offered only then
      */
     public static UiList.Item approvalCard(SessionId sessionId, String callId,
                                            String toolName, String argsJson, String time,
-                                           String askingSessionName) {
+                                           String askingSessionName, boolean forSession) {
 
         // Buttons live IN the card body (a plain stack renders them as real,
         // always-visible buttons — item.action() would make them hover icons);
@@ -77,13 +83,17 @@ public final class ApprovalCardComponent {
                 .collapsible("show", false)
                 .content(UiMarkdown.of("approval-args-" + callId,
                         MarkdownText.fenced("json", argsJson))));
-        var buttons = ai.mindconnect.ui.model.UiStack.of(
-                        UiAction.danger("approval-deny-" + callId, "Deny")
-                                .onClick(answer(sessionId, callId, false, "once")),
-                        UiAction.secondary("approval-once-" + callId, "Allow once")
-                                .onClick(answer(sessionId, callId, true, "once")),
-                        UiAction.primary("approval-session-" + callId, "Allow for this session")
-                                .onClick(answer(sessionId, callId, true, "session")))
+        // "Reject" answers this one call; a rule that denies a tool is something else.
+        List<UiAction> choices = new ArrayList<>(List.of(
+                UiAction.danger("approval-deny-" + callId, "Reject")
+                        .onClick(answer(sessionId, callId, false, "once")),
+                UiAction.secondary("approval-once-" + callId, "Allow once")
+                        .onClick(answer(sessionId, callId, true, "once"))));
+        if (forSession) {
+            choices.add(UiAction.primary("approval-session-" + callId, "Allow for this session")
+                    .onClick(answer(sessionId, callId, true, "session")));
+        }
+        var buttons = ai.mindconnect.ui.model.UiStack.of(choices.toArray(UiNode[]::new))
                 .direction(ai.mindconnect.ui.model.UiStack.Direction.HORIZONTAL)
                 .gap(8);
         var bodyStack = ai.mindconnect.ui.model.UiStack.of(intro, params, buttons);

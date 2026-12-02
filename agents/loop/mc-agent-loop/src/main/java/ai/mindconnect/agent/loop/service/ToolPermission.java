@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.loop.service;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
@@ -12,10 +12,9 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
  * Whether a tool on offer runs, asks or is not there: the one decision a bare loop, a session and an
  * installation make alike, when the tools are offered and again when one is called. Rules name a tool,
  * never the name a binding shows it under. From the strongest down: a rule that denies; a rule that
- * asks every time; the setting {@code unruled} {@link PermissionEffect#DENY} where no rule covers the
- * tool; a rule that asks, or the agent's binding that asks; a rule that allows; else {@code unruled},
- * and where nothing was chosen, what the tool says of itself. So a binding raises approval but never lets
- * a denied tool through, and no rule loosens another.
+ * asks; the mode {@link PermissionMode#DENY} where no rule allows the tool; the agent's binding that
+ * asks; a rule that allows; else the mode, and in {@link PermissionMode#DEFAULT} what the tool says of
+ * itself. So a binding raises approval but never lets a denied tool through, and no rule loosens another.
  */
 public final class ToolPermission {
 
@@ -41,34 +40,33 @@ public final class ToolPermission {
     /**
      * @param binding           how the agent offers the tool; {@code ToolBinding.of(name)} for a tool it has
      *                          no binding of
-     * @param unruled           what was chosen for a tool no rule covers; empty when nothing was
      * @param toolChangesThings whether the tool says it changes things, asked only when it decides
      */
-    public static Decision decide(List<PermissionRule> rules, Optional<PermissionEffect> unruled,
-                                  ToolBinding binding, BooleanSupplier toolChangesThings) {
+    public static Decision decide(List<PermissionRule> rules, PermissionMode mode, ToolBinding binding,
+                                  BooleanSupplier toolChangesThings) {
         List<PermissionEffect> effects = rules.stream().filter(rule -> rule.covers(binding.toolName()))
                 .map(PermissionRule::effect).toList();
         if (effects.contains(PermissionEffect.DENY)) {
             return Decision.DENY;
         }
-        if (effects.contains(PermissionEffect.ASK_EVERY_TIME)) {
+        if (effects.contains(PermissionEffect.ASK)) {
             return Decision.ASK;
         }
-        if (effects.isEmpty() && unruled.equals(Optional.of(PermissionEffect.DENY))) {
+        boolean allowed = effects.contains(PermissionEffect.ALLOW);
+        if (mode == PermissionMode.DENY && !allowed) {
             return Decision.DENY;
         }
-        if (effects.contains(PermissionEffect.ASK) || binding.needsApproval()) {
+        if (binding.needsApproval()) {
             return Decision.CONFIRM;
         }
-        if (!effects.isEmpty()) {
+        if (allowed) {
             return Decision.RUN;
         }
-        return switch (unruled.orElse(null)) {
+        return switch (mode) {
             case ALLOW -> Decision.RUN;
             case ASK -> Decision.CONFIRM;
-            case ASK_EVERY_TIME -> Decision.ASK;
             case DENY -> Decision.DENY;
-            case null -> toolChangesThings.getAsBoolean() ? Decision.CONFIRM : Decision.RUN;
+            case DEFAULT -> toolChangesThings.getAsBoolean() ? Decision.CONFIRM : Decision.RUN;
         };
     }
 }

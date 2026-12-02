@@ -196,19 +196,21 @@ To keep the old behaviour:
 
 | Where | Setting |
 |---|---|
-| Spring Boot | `mindconnect.agent.tools.unruled=ALLOW` (environment `MINDCONNECT_AGENT_TOOLS_UNRULED=ALLOW`) |
-| a builder | `.unruledTools(PermissionEffect.ALLOW)` |
+| Spring Boot | `mindconnect.agent.tools.permission-mode=ALLOW` (environment `MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE=ALLOW`) |
+| a builder | `.permissionMode(PermissionMode.ALLOW)` |
 | one tool | `.permissionRule(PermissionRule.allow("bash"))`, or `"permissions": {"allow": ["bash"]}` in a `settings.json` |
 
-`agent.tools.unruled` takes `ALLOW`, `ASK`, `ASK_EVERY_TIME` or `DENY`; unset,
-a tool that changes things asks and every other runs.
+`agent.tools.permission-mode` (formerly `agent.tools.unruled`, still read) takes
+`DEFAULT`, `ALLOW`, `ASK` or `DENY`; `DEFAULT` asks for a tool that changes things
+and runs every other.
 
-**Permission order.** Of all rules that cover a tool the strongest holds —
-deny, then ask every time, then ask, then allow — whatever their order or
-source. `allow("*")` beside `deny("bash")` denies `bash`; a settings file's
-`allow` no longer lets through a tool a rule in code asks about or denies;
-`ask("*")` asks for every tool (use `unruled=ASK` to ask only for tools no rule
-covers).
+**Permissions.** Three effects: deny before ask before allow, whatever the order
+or source of the rules; `allow("*")` beside `deny("bash")` denies `bash`. An `ask`
+rule asks at every call (`askEveryTime` is gone; a settings file's `askEveryTime`
+list is read as `ask`). A rule names a tool, never an alias. "Allow for this
+session" (`approveForSession`, formerly `approveAlways`) is remembered for the
+session everywhere, also in the directory runtime, which no longer writes it into
+`settings.json`. The whole decision: [who may call a tool](./embedding.md#which-calls-ask).
 
 ## Renamed setting keys
 

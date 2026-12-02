@@ -65,8 +65,8 @@ that changes something outside the conversation — `bash`, `file_write`,
 `file_edit`, `code_execute`, `mail_send`, `calendar_create`, a workflow, every
 MCP tool ([the list](../built-in-tools.md#which-tools-ask-first)) — asks
 anyway, flag or not, unless the installation allows it: set
-`mindconnect.agent.tools.unruled=ALLOW` (environment
-`MINDCONNECT_AGENT_TOOLS_UNRULED=ALLOW`) to let every tool no permission rule
+`mindconnect.agent.tools.permission-mode=ALLOW` (environment
+`MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE=ALLOW`) to let every tool no permission rule
 covers run unasked, as all of them did before; `DENY` offers no such tool at
 all. Unset, a tool that only reads runs and one that changes things asks.
 

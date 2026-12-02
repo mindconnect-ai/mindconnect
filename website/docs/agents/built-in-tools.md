@@ -24,7 +24,7 @@ Most tools need **no** configuration. The ones that do are called out in the
 A tool that changes something outside the conversation says so
 (`Tool.needsApproval()`), and a call of it waits for a person's approval unless
 a permission rule allows it or the installation chose to let un-ruled tools run
-(`unruledTools(ALLOW)`, `mindconnect.agent.tools.unruled=ALLOW`). Every other
+(`permissionMode(PermissionMode.ALLOW)`, `mindconnect.agent.tools.permission-mode=ALLOW`). Every other
 tool runs unasked. An agent's binding marked `needsApproval` makes any tool ask.
 The whole rule is on [embedding](./embedding.md#which-calls-ask).
 
