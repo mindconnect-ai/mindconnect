@@ -16,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.domain.ToolOffer;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.ModelCall;
@@ -62,6 +63,7 @@ public final class AttachmentPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.contribute(PluginTool.class, PluginTool.offered(VIEW_TOOL));
         Supplier<SessionStore> sessions = registry.supplier(SessionStore.class);
         registry.contribute(SessionToolResolver.class,
                 (agent, session) -> ToolResolver.of(List.of(new ViewAttachmentTool(session))));

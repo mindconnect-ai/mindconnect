@@ -37,7 +37,7 @@ class BoundToolAvailabilityTest {
     };
 
     private final BoundToolAvailability availability =
-            BoundToolAvailability.of(ConfiguredToolRegistry.of(installed, "bash"));
+            BoundToolAvailability.of(ConfiguredToolRegistry.of(installed, "bash"), Set.of("fetch_tool_result", "run_agent", "summon_helper"));
 
     @Test
     void each_bound_tool_is_marked_by_whether_this_installation_has_it() {
@@ -52,5 +52,6 @@ class BoundToolAvailabilityTest {
         assertThat(availability.apply(ToolBinding.of("read_notes").forTool("file_read"))).isEmpty();
         assertThat(availability.apply(ToolBinding.of("fetch_tool_result"))).isEmpty();
         assertThat(availability.apply(ToolBinding.of("run_agent"))).isEmpty();
+        assertThat(availability.apply(ToolBinding.of("summon_helper"))).isEmpty();
     }
 }

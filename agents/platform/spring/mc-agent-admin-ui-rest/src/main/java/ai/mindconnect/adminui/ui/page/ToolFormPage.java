@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.page;
 
+import java.util.Set;
+
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.ToolFormComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -17,15 +19,19 @@ public final class ToolFormPage extends AdminPage {
     private final ManagedAgent agent;
     private final ToolBinding tool;
     private final ToolRegistry toolRegistry;
+    private final Set<String> derived;
     private final ObjectMapper json;
 
     /**
-     * @param tool {@code null} for the new-tool form
+     * @param tool    {@code null} for the new-tool form
+     * @param derived the tools the session's plugins offer by themselves, which the form does not offer
      */
-    public ToolFormPage(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, ObjectMapper json) {
+    public ToolFormPage(ManagedAgent agent, ToolBinding tool, ToolRegistry toolRegistry, Set<String> derived,
+                        ObjectMapper json) {
         this.agent = agent;
         this.tool = tool;
         this.toolRegistry = toolRegistry;
+        this.derived = derived;
         this.json = json;
     }
 
@@ -35,6 +41,6 @@ public final class ToolFormPage extends AdminPage {
                 ? "/admin/agents/" + agent.id().value() + "/tools/new"
                 : "/admin/agents/" + agent.id().value() + "/tools/" + ToolBindingId.ofOrRandom(tool).value() + "/edit";
         return UiPage.of(url,
-                new ToolFormComponent(agent, tool, toolRegistry, json).render());
+                new ToolFormComponent(agent, tool, toolRegistry, derived, json).render());
     }
 }

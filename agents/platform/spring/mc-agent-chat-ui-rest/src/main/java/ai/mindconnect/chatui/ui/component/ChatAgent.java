@@ -12,7 +12,6 @@ import ai.mindconnect.common.DomainException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * What the chat reads and sets of the agent a chat runs on: the definition
@@ -24,14 +23,6 @@ public final class ChatAgent {
 
     /** The symbol of an agent that names none. */
     public static final String DEFAULT_ICON = "bot";
-
-    /**
-     * Tools the runtime gives an agent by itself — the delegation tools with
-     * the sub-agents it may call, the search with the deferred tools, the loader with the
-     * skills — and that no chat switches.
-     */
-    public static final Set<String> DERIVED_TOOLS = Set.of(
-            "run_agent", "run_agents", "list_agents", "tool_search", "skill");
 
     private ChatAgent() {
     }

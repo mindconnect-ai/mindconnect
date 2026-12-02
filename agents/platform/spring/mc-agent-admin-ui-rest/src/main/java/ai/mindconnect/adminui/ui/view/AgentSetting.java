@@ -26,10 +26,6 @@ public final class AgentSetting {
     /** The symbol of an agent that names none. */
     public static final String DEFAULT_ICON = "bot";
 
-    /** Tools the runtime gives an agent by itself, and that no agent lists. */
-    public static final Set<String> DERIVED_TOOLS = Set.of(
-            "run_agent", "run_agents", "list_agents", "tool_search", "skill");
-
     /** The skills modes of the form: every skill, none, or the ones ticked. */
     public static final String ALL = "ALL";
     public static final String NONE = "NONE";
@@ -66,10 +62,10 @@ public final class AgentSetting {
         return agent.definition().tools().stream().map(ToolBindingId::entry).toList();
     }
 
-    /** The agent with these tools, without the ones the runtime derives. */
-    public static ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools) {
+    /** The agent with these tools, without the ones the session's plugins offer by themselves ({@code derived}). */
+    public static ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools, Set<String> derived) {
         return agent.withDefinition(agent.definition().withToolBindings(
-                tools.stream().filter(tool -> !DERIVED_TOOLS.contains(tool.name()))
+                tools.stream().filter(tool -> !derived.contains(tool.name()))
                         .map(ToolBindingId::entry).toList()));
     }
 }

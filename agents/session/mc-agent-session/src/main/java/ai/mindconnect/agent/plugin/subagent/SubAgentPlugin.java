@@ -16,6 +16,7 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.session.domain.ToolOffer;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -76,6 +77,7 @@ public final class SubAgentPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        catalogued().forEach(tool -> registry.contribute(PluginTool.class, PluginTool.offered(tool.name())));
         SessionAgentResolver sessionAgentResolver = SessionAgentResolver.combinedEachTime(() -> registry.all(SessionAgentResolver.class));
         Supplier<List<SessionSubAgentSource>> projects = () -> registry.all(SessionSubAgentSource.class);
         Supplier<TurnService> turns = registry.supplier(TurnService.class);
