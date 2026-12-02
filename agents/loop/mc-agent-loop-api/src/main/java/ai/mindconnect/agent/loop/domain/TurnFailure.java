@@ -29,6 +29,12 @@ public record TurnFailure(Kind kind, String message) {
         MODEL_NOT_CONFIGURED,
 
         /**
+         * The turn was asked for its answer as a value of a type and ended without giving one that
+         * fits, also after being reminded once; its last answer is the text it gave instead.
+         */
+        ANSWER_NOT_GIVEN,
+
+        /**
          * Anything the runtime does not tell apart: a provider error that is no rate limit or
          * overload (a rejected key among them), a fault in the runtime. Also what a stored
          * failure without a kind reads back as.

@@ -2,7 +2,9 @@ package ai.mindconnect.agent.loop.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -34,7 +36,8 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * </pre>
  *
  * <p>The instructions and the tools the {@link ToolResolver} offers are put
- * together anew for every call.
+ * together anew for every call; a turn asked for a structured answer is
+ * offered its answer tool beside them ({@link AnswerTool}).
  *
  * <p>Cancellation needs nothing here: it is checked between rounds, and into
  * the one long model call the {@link ModelGateway} implementation carries it.
@@ -97,13 +100,20 @@ public final class DefaultAgentRound implements AgentRound {
     private RoundOutcome askModel(String turnId, String sessionId, List<TurnMessage> history,
                                   TurnEventListener turnEventListener) {
         turnEventListener.onEvent(new TurnStreamEvent.AskingLlm());
-        LlmAnswer answer = llm.ask(turnId, sessionId, prompt(history), turnEventListener);
-        return new RoundOutcome(answer.messages(), outcomeOf(answer), answer.usage(), List.of());
+        List<TurnMessage> turn = TurnHistory.currentTurn(history);
+        Optional<AnswerTool> answerTool = AnswerTool.of(turn);
+        LlmAnswer answer = llm.ask(turnId, sessionId, prompt(history, answerTool), turnEventListener);
+        RoundOutcome.Outcome outcome = outcomeOf(answer);
+        return answerTool.map(tool -> tool.roundOutcome(answer, outcome, turn))
+                .orElseGet(() -> new RoundOutcome(answer.messages(), outcome, answer.usage(), List.of()));
     }
 
-    private LlmPrompt prompt(List<TurnMessage> history) {
+    private LlmPrompt prompt(List<TurnMessage> history, Optional<AnswerTool> answerTool) {
         String text = instructions.get();
-        return new LlmPrompt(modelSettings, text == null ? "" : text, toolResolver.toolDefinitions(), history);
+        LlmPrompt prompt = new LlmPrompt(modelSettings, text == null ? "" : text, toolResolver.toolDefinitions(),
+                history);
+        return answerTool.map(tool -> new LlmPrompt(modelSettings, tool.instructions(prompt.instructions()),
+                Stream.concat(prompt.tools().stream(), Stream.of(tool.definition())).toList(), history)).orElse(prompt);
     }
 
     private static RoundOutcome.Outcome outcomeOf(LlmAnswer answer) {
