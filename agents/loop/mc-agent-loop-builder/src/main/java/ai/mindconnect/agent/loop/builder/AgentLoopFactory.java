@@ -24,6 +24,7 @@ import ai.mindconnect.agent.loop.service.DefaultAgentRound;
 import ai.mindconnect.agent.loop.service.SkillToolResolver;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
+import ai.mindconnect.agent.loop.tool.AliasTool;
 import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 
 /**
@@ -94,8 +95,11 @@ final class AgentLoopFactory {
                            SkillResolver picked, AgentResolver callable) {
         SkillToolResolver skillTool = new SkillToolResolver(picked);
         ToolResolver own = ToolResolver.combined(skillTool, new SubAgentToolResolver(callable, false));
+        // A binding brings no tool of the loop's own that is not there, a skill tool without skills say;
+        // an alias replaces the name it shows, as it does for a tool of the builder.
+        ToolResolver listed = only(own, name -> own.toolDefinitions().stream().anyMatch(tool -> tool.name().equals(name)));
         ToolResolver offered = ToolResolver.combined(allowed(choice.toolResolver(), choice.named()),
-                BoundToolResolver.of(choice.bindings(), own), own);
+                BoundToolResolver.of(choice.bindings(), listed), only(own, name -> !aliasedAway(choice.bindings(), name)));
         // What a sub-agent leaves open of its model settings it runs with its caller's, as in a session.
         LoopAgentRunner runner = new LoopAgentRunner(callable,
                 subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));
@@ -128,7 +132,18 @@ final class AgentLoopFactory {
 
     /** The tools as far as {@code named} lets them through and no rule forbids them. */
     private ToolResolver allowed(ToolResolver given, Predicate<String> named) {
-        Predicate<String> offered = name -> named.test(name) && !denied(name);
+        return only(given, name -> named.test(name) && !denied(name));
+    }
+
+    /** Whether a binding shows the tool {@code name} under another name and none shows it under its own. */
+    private static boolean aliasedAway(List<ToolBinding> bindings, String name) {
+        return bindings.stream().anyMatch(binding -> AliasTool.registryName(binding).equals(name)
+                && !binding.name().equals(name))
+                && bindings.stream().noneMatch(binding -> binding.name().equals(name));
+    }
+
+    /** The tools of {@code given} whose names {@code offered} lets through. */
+    private static ToolResolver only(ToolResolver given, Predicate<String> offered) {
         return new ToolResolver() {
             @Override
             public List<ToolDefinition> toolDefinitions() {

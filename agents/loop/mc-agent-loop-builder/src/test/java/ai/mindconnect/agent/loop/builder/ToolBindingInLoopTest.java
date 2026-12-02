@@ -142,6 +142,33 @@ class ToolBindingInLoopTest {
     }
 
     @Test
+    void a_binding_of_a_tool_the_loop_offers_of_its_own_offers_nothing_while_there_is_nothing_to_call() {
+        AgentDefinition loner = AgentDefinition.of("loner", "Alone.", "You work alone.")
+                .withToolBindings(ToolBinding.of("run_agent").withDescription("Hands a search on."),
+                        ToolBinding.of("skill").withDescription("Reads a how-to."));
+        new AgentLoopBuilder().modelGateway(new CallingModel("x", Map.of())).tool(archiveSearch)
+                .agent(agent(ToolBinding.of("archive_search"))).turnAgent(loner).build()
+                .ask(new InMemoryTurnJournal(), "Find it.");
+
+        assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
+                .doesNotContain("run_agent", "run_agents", "list_agents", "skill");
+    }
+
+    @Test
+    void an_alias_of_a_tool_the_loop_offers_of_its_own_replaces_its_name() {
+        AgentDefinition lead = AgentDefinition.of("lead", "Leads.", "You lead.").withSubAgents(List.of("clerk"))
+                .withToolBindings(ToolBinding.of("delegate").forTool("run_agent"),
+                        ToolBinding.of("read_howto").forTool("skill"));
+        new AgentLoopBuilder().modelGateway(new CallingModel("x", Map.of())).tool(archiveSearch)
+                .skill(SkillDefinition.of("citations", "How to cite.", "Cite like this."))
+                .agent(agent(ToolBinding.of("archive_search"))).turnAgent(lead).build()
+                .ask(new InMemoryTurnJournal(), "Find it.");
+
+        assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
+                .contains("delegate", "read_howto", "run_agents", "list_agents").doesNotContain("run_agent", "skill");
+    }
+
+    @Test
     void a_binding_by_name_alone_may_name_a_tool_from_elsewhere_as_before() {
         AgentLoop loop = loop(agent(ToolBinding.of("archive_search"), ToolBinding.of("from_an_mcp_server")),
                 new CallingModel("archive_search", Map.of("archive", "a")));
