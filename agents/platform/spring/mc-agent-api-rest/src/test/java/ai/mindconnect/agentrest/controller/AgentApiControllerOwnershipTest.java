@@ -8,6 +8,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agentrest.auth.SessionAccess;
+import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -67,7 +68,7 @@ class AgentApiControllerOwnershipTest {
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 sessionTurns, frameStream, sessions.runtime(), compaction, opener,
                 new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule()))),
-                new SessionAccess(sessions.runtime()), new ObjectMapper(), null);
+                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)), new ObjectMapper(), null);
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
     }
 

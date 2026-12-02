@@ -96,28 +96,29 @@ admins; its users chat with it (see
 
 Out of the box the default namespace (`mindconnect.namespace`, `local` unless
 configured) is **open**: every signed-in user works in it, and every one of
-them is an **admin** there. That is right for a single-user installation and
-the dev mode, and wrong for an installation several people sign in to,
-because an admin of a namespace also inspects what others do in it:
+them is an **admin** of its configuration there. What a user leaves behind
+stays theirs, though: being admin of an open namespace is not overseeing the
+other people who sign in to it.
 
 | What | Who sees it in an open default namespace |
 |---|---|
 | Their own sessions, chat, history, files, uploads, API tokens | only the owner, as everywhere |
 | Agents, LLM configs, workflows, skills, MCP servers, LLM prices — read and change | every signed-in user |
-| The long-term memory of every user (Admin UI **Memories**) — read and delete | every signed-in user |
-| A session's usage and cost, working memory (also compress it), LLM traces with the full prompts and answers, to-do list (also clear it) | the owner and every signed-in user who has the session's id |
+| The long-term memory agents keep about a user (Admin UI **Memories**, an agent's **Memory** tab) — read and delete | only that user |
+| A session's usage and cost, working memory (also compress it), LLM traces with the full prompts and answers, to-do list (also clear it) | only the session's owner |
 
-Session ids are not listed to others, but they appear in URLs, logs and shared
-links, so an id is no protection.
+Without sign-in (`mindconnect.auth.enabled=false`, the dev mode) every request
+runs as the one dev user, who still sees all of it, sessions of other owners
+included — for example those a command-line runtime opened on the same data.
 
 **To close it**, name the default namespace's admins — `MC_NAMESPACE_ADMINS`
 (property `mindconnect.namespace-admins`), a comma-separated list of e-mail
 addresses ([Environment variables](./environment-variables.md)). From then on
 only the named people and those an admin invites get in, as admins or as
 users; an account listed nowhere is shown `/no-access` (the API answers `403`).
-A user who is no admin there sees neither the **Memories** page nor the usage,
-memory or traces of anybody else's session, and does not change the
-configuration.
+An admin sees the **Memories** of every user and the usage, memory and traces
+of anybody's session; a user who is no admin there sees none of that and does
+not change the configuration.
 Existing data stays where it is: whoever is let in finds it as before.
 
 A chat's upload store (`session-…`) is not configuration: it holds what one

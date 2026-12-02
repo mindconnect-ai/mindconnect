@@ -64,7 +64,8 @@ class SignedOutCallerTest {
                 new InMemoryLlmPriceRepository(LlmScopeSupplier.local()),
                 new InMemoryLlmConfigRepository(LlmScopeSupplier.local()));
         var usageController = new SessionUsageUiController(registry, costs,
-                new CallerSessionAccess(new ai.mindconnect.agentrest.auth.SessionAccess(registry), nobody));
+                new CallerSessionAccess(new ai.mindconnect.agentrest.auth.SessionAccess(registry,
+                        new ai.mindconnect.agentrest.auth.Oversight(registry, true)), nobody));
 
         mvc = MockMvcBuilders.standaloneSetup(skillController, usageController)
                 .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(nobody),

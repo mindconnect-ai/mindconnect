@@ -3,6 +3,9 @@ package ai.mindconnect.adminui.ui.controller;
 import ai.mindconnect.adminui.ui.component.UserMemoryComponent;
 import ai.mindconnect.adminui.ui.component.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryReach;
@@ -43,7 +46,8 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
 
 /**
  * The admin's view of the memory of every user in the current namespace, and
- * the "Memory" tab of an agent's page. For admins of the namespace only.
+ * the "Memory" tab of an agent's page. For admins of the namespace only; one
+ * who does not oversee others there ({@link Oversight}) sees only their own.
  */
 @RestController
 @RequestMapping(MemoryAdminUiController.API)
@@ -59,16 +63,23 @@ public class MemoryAdminUiController {
     /** Null on a runtime without the memory. */
     private final UserMemoryService memory;
     private final AgentManagement agentManagement;
+    private final Oversight oversight;
+    private final CurrentUsers currentUsers;
 
     @Autowired
-    public MemoryAdminUiController(ObjectProvider<PluginRegistry> registry) {
+    public MemoryAdminUiController(ObjectProvider<PluginRegistry> registry, Oversight oversight,
+                                   CurrentUsers currentUsers) {
         this(registry.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null),
-                registry.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null));
+                registry.stream().findFirst().flatMap(found -> found.find(AgentManagement.class)).orElse(null),
+                oversight, currentUsers);
     }
 
-    MemoryAdminUiController(UserMemoryService memory, AgentManagement agentManagement) {
+    MemoryAdminUiController(UserMemoryService memory, AgentManagement agentManagement, Oversight oversight,
+                            CurrentUsers currentUsers) {
         this.memory = memory;
         this.agentManagement = agentManagement;
+        this.oversight = oversight;
+        this.currentUsers = currentUsers;
     }
 
     @GetMapping
@@ -86,6 +97,7 @@ public class MemoryAdminUiController {
     public UiPatch view(@PathVariable("row") String row) {
         if (memory == null) return notFound();
         return Row.parse(row)
+                .filter(r -> visible(r.userId()))
                 .flatMap(r -> memory.read(r.userId(), r.agentId(), r.name()))
                 .map(entry -> UserMemoryUiController.dialog(entry.name(),
                         UserMemoryComponent.detail(entry, agentNames())))
@@ -97,7 +109,7 @@ public class MemoryAdminUiController {
     public UiPatch delete(@PathVariable("row") String row,
                           @RequestParam(value = "agent", required = false) String agent) {
         if (memory == null) return notFound();
-        boolean deleted = Row.parse(row).map(r -> memory.delete(r.userId(), r.agentId(), r.name())).orElse(false);
+        boolean deleted = Row.parse(row).filter(r -> visible(r.userId())).map(r -> memory.delete(r.userId(), r.agentId(), r.name())).orElse(false);
         UiNode table = agent == null || agent.isBlank()
                 ? adminTable(null, null)
                 : agentTable(AgentId.of(agent));
@@ -137,6 +149,11 @@ public class MemoryAdminUiController {
                         + "memory tools sees; an agent's memory only that agent sees. Users see and delete "
                         + "their own entries on their profile; an agent's page shows what it keeps."))
                 .child(searchForm(user, agent));
+        if (!currentUsers.current().map(oversight::overseesOthers).orElse(false)) {
+            body.child(UiText.of("admin-memory-own",
+                    "You see only your own entries: until this namespace names its admins, nobody sees "
+                    + "what agents remember about other users."));
+        }
         if (memory == null) {
             body.child(UiText.of("admin-memory-off", "This runtime keeps no memory."));
         } else {
@@ -146,7 +163,7 @@ public class MemoryAdminUiController {
     }
 
     private UiNode adminTable(String user, String agent) {
-        List<MemoryEntry> entries = memory == null ? List.of() : memory.listAll();
+        List<MemoryEntry> entries = memory == null ? List.of() : visibleEntries();
         if (user != null && !user.isBlank()) {
             String needle = user.strip().toLowerCase(Locale.ROOT);
             entries = entries.stream()
@@ -171,7 +188,19 @@ public class MemoryAdminUiController {
     }
 
     private List<MemoryEntry> ownEntries(AgentId agentId) {
-        return memory.listAll().stream().filter(e -> agentId.equals(e.agentId())).toList();
+        return visibleEntries().stream().filter(e -> agentId.equals(e.agentId())).toList();
+    }
+
+    /** Every entry the caller may see: all of them, or their own while they oversee nobody else. */
+    private List<MemoryEntry> visibleEntries() {
+        Optional<UserId> caller = currentUsers.current();
+        List<MemoryEntry> all = memory.listAll();
+        if (caller.isPresent() && oversight.overseesOthers(caller.get())) return all;
+        return all.stream().filter(e -> caller.map(e.userId()::equals).orElse(false)).toList();
+    }
+
+    private boolean visible(UserId owner) {
+        return currentUsers.current().map(caller -> oversight.sees(caller, owner)).orElse(false);
     }
 
     /** The reach of the agent's memory tools — the write tool's binding decides, as in the prompt. */
@@ -198,7 +227,7 @@ public class MemoryAdminUiController {
         Function<AgentId, String> names = agentNames();
         if (memory != null) {
             List<AgentId> owners = new ArrayList<>();
-            memory.listAll().stream().filter(e -> !e.shared()).map(MemoryEntry::agentId)
+            visibleEntries().stream().filter(e -> !e.shared()).map(MemoryEntry::agentId)
                     .distinct().forEach(owners::add);
             for (AgentId owner : owners) {
                 String name = names.apply(owner);

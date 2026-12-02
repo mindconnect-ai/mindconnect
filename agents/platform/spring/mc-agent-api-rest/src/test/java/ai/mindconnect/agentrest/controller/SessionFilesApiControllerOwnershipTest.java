@@ -5,6 +5,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.SessionAccess;
+import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
@@ -47,7 +48,7 @@ class SessionFilesApiControllerOwnershipTest {
     @BeforeEach
     void setUp() {
         store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
-        var controller = new SessionFilesApiController(store, null, new SessionAccess(sessions.runtime()));
+        var controller = new SessionFilesApiController(store, null, new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
     }
 

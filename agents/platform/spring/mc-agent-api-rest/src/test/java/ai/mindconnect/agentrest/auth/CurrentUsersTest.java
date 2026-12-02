@@ -51,7 +51,7 @@ class CurrentUsersTest {
         var sessions = new ai.mindconnect.agentrest.SessionFixture();
         var alices = sessions.open("alice", null);
         var id = alices.id();
-        var access = new SessionAccess(sessions.runtime());
+        var access = new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false));
 
         assertThat(access.requireOwned(id, UserId.of("alice"))).isEqualTo(alices);
         assertThat(access.owned(id, UserId.of("bob"))).isEmpty();

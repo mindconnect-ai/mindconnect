@@ -11,19 +11,42 @@ import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.NewMemory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agentrest.auth.CurrentUserResolver;
+import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.agentrest.auth.Oversight;
+import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
+import ai.mindconnect.namespace.domain.Email;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static ai.mindconnect.adminui.ui.controller.UserMemoryUiControllerTest.json;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The admin sees every user's entries in the namespace, filters them by user, and deletes any. */
+/**
+ * The admin sees every user's entries in the namespace, filters them by user, and deletes any —
+ * the one user of an installation without sign-in too. In the open default namespace with
+ * sign-in on, each user sees and deletes only their own.
+ */
 class MemoryAdminUiControllerTest {
 
+    private static final UserId ALICE = UserId.of("alice");
+    private static final UserId BOB = UserId.of("bob");
+    private static final UserId CAROL = UserId.of("carol");
+
     private final UserMemoryService memory = new UserMemoryService(new InMemoryUserMemoryRepository(ScopeSupplier.local()));
-    private final MemoryAdminUiController controller = new MemoryAdminUiController(memory, null);
+    private final AtomicReference<UserId> caller = new AtomicReference<>(ALICE);
+    private final MemoryAdminUiController controller = controller(openDefault(), false);
 
     @Test
     void thePageListsEveryUsersEntriesWithTheUser() throws Exception {
@@ -123,6 +146,67 @@ class MemoryAdminUiControllerTest {
 
     @Test
     void withoutTheMemoryThePageSaysSo() throws Exception {
-        assertThat(json(new MemoryAdminUiController((UserMemoryService) null, null).list(null, null))).contains("keeps no memory");
+        assertThat(json(new MemoryAdminUiController((UserMemoryService) null, null, oversight(openDefault(), false),
+                currentUsers()).list(null, null))).contains("keeps no memory");
+    }
+
+    @Test
+    void inTheOpenDefaultNamespaceWithSignInEachUserSeesOnlyTheirOwnEntries() throws Exception {
+        MemoryAdminUiController signedIn = controller(openDefault(), true);
+        Agent secretary = agent("secretary", "agent");
+        MemoryEntry alices = memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
+                .forAgent(secretary.id()).content("c").build()).entry();
+        MemoryEntry bobs = memory.write(NewMemory.of(BOB, "hotel", MemoryType.PROJECT, "Marriott")
+                .forAgent(secretary.id()).content("c").build()).entry();
+
+        caller.set(ALICE);
+        assertThat(json(signedIn.list(null, null))).contains("Egencia", "only your own").doesNotContain("Marriott");
+        assertThat(json(signedIn.agentTab(secretary.id(), secretary.tools()).orElseThrow()))
+                .contains("Egencia").doesNotContain("Marriott");
+        assertThat(json(signedIn.view(Row.of(bobs).id()))).contains("Not found").doesNotContain("Marriott");
+        assertThat(json(signedIn.delete(Row.of(bobs).id(), null))).contains("Not found");
+        assertThat(memory.list(BOB)).as("Bob's entry is untouched").hasSize(1);
+
+        caller.set(BOB);
+        assertThat(json(signedIn.list(null, null))).contains("Marriott").doesNotContain("Egencia");
+        assertThat(json(signedIn.delete(Row.of(alices).id(), null))).contains("Not found");
+        assertThat(json(signedIn.delete(Row.of(bobs).id(), null))).contains("Memory deleted");
+    }
+
+    @Test
+    void onceTheDefaultNamespaceNamesItsAdminsAnAdminSeesEveryUsersEntriesAgain() throws Exception {
+        Email carols = openDefault().actor(CAROL).email();
+        MemoryAdminUiController signedIn = controller(new DefaultNamespaceService(new InMemoryNamespaceRepository(),
+                Namespace.DEFAULT, Clock.systemUTC(), List.of(), id -> Optional.empty(),
+                DefaultNamespaceService.DEFAULT_EMAIL_DOMAIN, List.of(carols)), true);
+        memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing").content("c").build());
+        memory.write(NewMemory.of(BOB, "stack", MemoryType.PROJECT, "Java 21").content("c").build());
+
+        caller.set(CAROL);
+
+        assertThat(json(signedIn.list(null, null))).contains("Head of purchasing", "Java 21")
+                .doesNotContain("only your own");
+    }
+
+    private MemoryAdminUiController controller(NamespaceService namespaces, boolean authEnabled) {
+        return new MemoryAdminUiController(memory, null, oversight(namespaces, authEnabled), currentUsers());
+    }
+
+    private static DefaultNamespaceService openDefault() {
+        return new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+    }
+
+    private static Oversight oversight(NamespaceService namespaces, boolean authEnabled) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(NamespaceService.class, () -> namespaces);
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(Namespace.DEFAULT));
+        registry.start();
+        return new Oversight(registry, authEnabled);
+    }
+
+    private CurrentUsers currentUsers() {
+        var beans = new StaticListableBeanFactory();
+        beans.addBean("resolver", (CurrentUserResolver) () -> Optional.ofNullable(caller.get()));
+        return new CurrentUsers(beans.getBeanProvider(CurrentUserResolver.class), true, "dev");
     }
 }

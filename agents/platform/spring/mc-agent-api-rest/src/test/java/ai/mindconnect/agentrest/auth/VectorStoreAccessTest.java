@@ -19,7 +19,7 @@ class VectorStoreAccessTest {
     private static final UserId BOB = UserId.of("bob");
 
     private final SessionFixture sessions = new SessionFixture();
-    private final VectorStoreAccess access = new VectorStoreAccess(new SessionAccess(sessions.runtime()));
+    private final VectorStoreAccess access = new VectorStoreAccess(new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)));
 
     private static VectorStoreInstance store(String name, VectorStoreInstance.Scope scope, String scopeRef, String owner) {
         return new VectorStoreInstance(name, "default", "embeddings", null, Map.of(), scope, scopeRef, owner,

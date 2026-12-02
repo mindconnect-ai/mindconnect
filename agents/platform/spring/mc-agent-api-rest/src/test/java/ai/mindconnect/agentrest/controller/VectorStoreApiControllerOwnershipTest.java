@@ -2,6 +2,7 @@ package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agentrest.auth.SessionAccess;
+import ai.mindconnect.agentrest.auth.Oversight;
 import ai.mindconnect.agentrest.auth.VectorStoreAccess;
 import ai.mindconnect.agentrest.service.VectorStoreService;
 import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
@@ -63,7 +64,7 @@ class VectorStoreApiControllerOwnershipTest {
         when(service.instance("handbook")).thenReturn(Optional.of(knowledgeBase));
 
         VectorStoreApiController controller =
-                new VectorStoreApiController(service, new VectorStoreAccess(new SessionAccess(sessions.runtime())));
+                new VectorStoreApiController(service, new VectorStoreAccess(new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false))));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
     }
 
