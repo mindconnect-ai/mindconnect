@@ -52,7 +52,8 @@ public final class TurnAcceptor {
         }
         TurnRequest request = ((TurnAdmission.Admitted) admission).request();
         // Read again: a hook may have brought the session up to date.
-        AgentDefinition agent = agentOf(sessionStore.find(session.id()).orElse(session));
+        AgentDefinition agent = hookRunner.run(SessionHook.TURN_AGENT, sessionStore.find(session.id()).orElse(session),
+                TurnAcceptor::agentOf);
         Turn turn = new Turn(TurnId.of(UUID.randomUUID().toString()), Optional.empty(), session.id(),
                 agent.withModelSettings(ModelSettingsResolver.effective(agent.modelSettings(), session,
                         modelSettings.get())),

@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.domain;
 
 import java.util.List;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -20,6 +21,13 @@ public final class SessionHook {
 
     /** A turn is submitted. A {@code before} hook that stops it refuses the input. */
     public static final HookPoint<TurnInput, TurnAdmission> TURN_INPUT = HookPoint.of("turn.input");
+
+    /**
+     * The agent a turn runs as is settled, once, when the turn is accepted: the session's, with what an
+     * {@code after} hook lays over it, such as the tools the session's user keeps. Every later hook of
+     * the turn reads this agent as {@link AgentContext#agent()}.
+     */
+    public static final HookPoint<Session, AgentDefinition> TURN_AGENT = HookPoint.of("turn.agent");
 
     /** The agent's instructions are put together. An {@code after} hook adds to them. */
     public static final HookPoint<AgentContext, String> INSTRUCTIONS = HookPoint.of("instructions");

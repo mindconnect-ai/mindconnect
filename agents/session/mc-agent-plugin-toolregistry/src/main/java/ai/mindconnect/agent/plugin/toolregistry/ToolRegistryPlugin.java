@@ -4,13 +4,11 @@ import java.util.ArrayList;
 import ai.mindconnect.plugin.Setting;
 import java.util.List;
 
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
-import ai.mindconnect.agent.loop.domain.PermissionRule;
-import ai.mindconnect.agent.session.domain.ToolOffer;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
-import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
@@ -96,17 +94,23 @@ public final class ToolRegistryPlugin implements Plugin {
         // containers. Not at the end of a turn: the next turn of the session reuses them.
         registry.contribute(SessionCleanup.class,
                 session -> registry.get(ToolRegistry.class).releaseSession(session.id()));
-        // Whoever keeps tools in their own account: a service of the runtime or of the host, or nobody.
-        ManagedToolResolver resolver = new ManagedToolResolver(registry.supplier(ToolRegistry.class),
-                () -> registry.get(ToolEnvironment.class).get(UserToolSource.class).orElseGet(UserToolSource::none));
-        registry.contribute(SessionToolResolver.class, resolver);
-        // An offer starts from what the agent names; what its user brought along is added here.
-        registry.after(SessionHook.TOOL_OFFER, (context, tools) ->
-                ToolOffer.adding(tools, resolver.added(context.agent(), context.session())));
-        // A tool the session's user wants to be asked about asks, whatever the agent's entry says.
-        registry.contribute(PermissionRuleSource.class, session -> session.agent() == null ? List.of()
-                : resolver.asking(session.agent(), session).stream()
-                        .map(tool -> new PermissionRule(tool, PermissionEffect.ASK)).toList());
+        registry.contribute(SessionToolResolver.class, new ManagedToolResolver(registry.supplier(ToolRegistry.class)));
+        // The user's own tools join the agent a turn runs as, so the offer, the rules and every hook of the
+        // turn see one agent. Whoever keeps them: a service of the runtime or of the host, or nobody.
+        registry.after(SessionHook.TURN_AGENT, (session, agent) -> withUserTools(agent, session,
+                registry.get(ToolEnvironment.class).get(UserToolSource.class).orElseGet(UserToolSource::none)));
+    }
+
+    /**
+     * {@code agent} with the tools the session's user keeps laid over its own, in a session that user chats
+     * in. A sub-agent keeps its own, since somebody chose them for a narrow job.
+     */
+    static AgentDefinition withUserTools(AgentDefinition agent, Session session, UserToolSource userToolSource) {
+        if (session.parentId().isPresent() || session.userId() == null) {
+            return agent;
+        }
+        return agent.withToolBindings(userToolSource.apply(session.userId(), ManagedToolResolver.agentId(agent),
+                agent.tools()));
     }
 
     /** Every plugin is installed: the services the providers bind to are there. */

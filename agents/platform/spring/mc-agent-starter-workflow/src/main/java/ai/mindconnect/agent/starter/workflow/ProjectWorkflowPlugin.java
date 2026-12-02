@@ -23,9 +23,7 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.port.out.UserToolSource;
 import ai.mindconnect.agent.tools.workflow.project.ProjectWorkflowFiles;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -93,7 +91,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
         // tool_search or ask_user say, is none it can call, under whatever name the agent binds it.
         Set<String> pluginTools = PluginTool.names(registry);
         List<Map<String, Object>> callerTools = new ArrayList<>();
-        for (ToolBinding binding : bound(registry, agent, session)) {
+        for (ToolBinding binding : agent.tools()) {
             if (pluginTools.contains(binding.toolName())) continue;
             // As the permission plugin rules on a call of the agent's: the rules, the setting for un-ruled
             // tools, what the tool says of itself; a binding that asks makes an allowed tool ask.
@@ -107,16 +105,6 @@ public final class ProjectWorkflowPlugin implements Plugin {
         overrides.put(ProjectWorkflowFiles.CALLER_TOOLS, List.copyOf(callerTools));
         overrides.put(ProjectWorkflowFiles.CALLER_AGENTS, List.copyOf(agent.subAgents()));
         return toolRegistry.get().resolve(ToolBinding.of(ProjectWorkflowFiles.TOOL).withOverrides(overrides), caller);
-    }
-
-    /** What the agent binds, with the user's own laid over it in a session that user chats in. */
-    private static List<ToolBinding> bound(PluginRegistry registry, AgentDefinition agent, Session session) {
-        if (session.parentId().isPresent() || session.userId() == null) {
-            return agent.tools();
-        }
-        return registry.find(ToolEnvironment.class).flatMap(env -> env.get(UserToolSource.class))
-                .map(source -> source.apply(session.userId(), agentId(agent), agent.tools()))
-                .orElse(agent.tools());
     }
 
     private static ToolCallScope scope(AgentDefinition agent, Session session) {
