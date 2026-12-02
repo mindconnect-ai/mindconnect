@@ -1153,7 +1153,7 @@
     border: 1px solid var(--sui-color-warn-border, #fcd34d);
     border-radius: var(--sui-radius-md);
     background: var(--sui-color-warn-bg, #fef3c7);
-    color: var(--sui-color-text);
+    color: var(--sui-color-warn, #92400e);
     font-size: var(--sui-text-sm, 13px);
     line-height: 1.5;
 }
