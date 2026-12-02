@@ -5,7 +5,7 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.service.ToolPermission;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
@@ -23,7 +23,7 @@ final class ToolApproval {
 
     /**
      * Asks the user, unless an approval is remembered and {@code rememberedCounts} lets it count; an answer
-     * "allow always" is remembered only where it does — for {@link PermissionEffect#ASK_EVERY_TIME} the
+     * "allow always" is remembered only where it does — for {@link ToolPermission.Decision#ASK} the
      * same question comes again at the next call.
      */
     BeforeOutcome<ToolInvocation, ToolOutput> ask(ToolInvocation invocation, boolean rememberedCounts) {

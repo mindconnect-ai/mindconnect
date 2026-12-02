@@ -7,13 +7,12 @@ import java.util.Locale;
 import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
-import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
-import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.service.ToolPermission;
 import ai.mindconnect.agent.loop.tool.AskUserTool;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
@@ -88,37 +87,28 @@ public final class PermissionPlugin implements Plugin {
         // First in order, so last of the after-hooks: the final offer, with the tools plugins add and
         // the names bindings give them.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> tools.stream()
-                .filter(tool -> effect(registry, tool.name(), context, () -> false) != PermissionEffect.DENY)
+                .filter(tool -> decision(registry, tool.name(), context, () -> false) != ToolPermission.Decision.DENY)
                 .toList(), Ordered.FIRST);
 
         SessionToolResolver everyTool = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
         registry.before(SessionHook.TOOL_CALL, invocation ->
-                switch (effect(registry, invocation.call().toolName(), invocation.context(),
+                switch (decision(registry, invocation.call().toolName(), invocation.context(),
                         () -> everyTool.forSession(invocation.context().agent(), invocation.context().session())
                                 .resolve(invocation.call().toolName()).map(Tool::needsApproval).orElse(false))) {
-                    case ALLOW -> BeforeOutcome.proceed(invocation);
+                    case RUN -> BeforeOutcome.proceed(invocation);
                     case DENY -> BeforeOutcome.stop(ToolOutput.failed(
                             "Error: " + invocation.call().toolName() + " is not permitted here"));
-                    case ASK -> approval.ask(invocation, true);
-                    case ASK_EVERY_TIME -> approval.ask(invocation, false);
+                    case CONFIRM -> approval.ask(invocation, true);
+                    case ASK -> approval.ask(invocation, false);
                 });
     }
 
-    /**
-     * What holds for a tool the agent calls by {@code name}, decided as a bare loop decides it
-     * ({@link PermissionRule#effectOf(List, String, String, Optional, BooleanSupplier)}): the strongest of
-     * the rules of every source — those naming the tool and those naming the alias it is called by — the
-     * setting for un-ruled tools and what the tool says of itself. Last, an agent binding that says to ask
-     * makes a tool that would run ask; it never lets a denied tool through, nor turns asking every time
-     * into asking once.
-     */
-    private PermissionEffect effect(PluginRegistry registry, String name, AgentContext context,
-                                    BooleanSupplier toolAsks) {
-        boolean bindingAsks = context.agent().binding(name).map(ToolBinding::needsApproval).orElse(false);
-        PermissionEffect effect = PermissionRule.effectOf(registry.all(PermissionRuleSource.class).stream()
-                .flatMap(source -> source.rules(context.session()).stream())
-                .toList(), name, context.agent().toolNameOf(name), registry.findSetting(UNRULED),
-                toolAsks);
-        return effect == PermissionEffect.ALLOW && bindingAsks ? PermissionEffect.ASK : effect;
+    /** What a call of the agent under {@code name} does, ruled on with the rules of every source. */
+    private ToolPermission.Decision decision(PluginRegistry registry, String name, AgentContext context,
+                                             BooleanSupplier toolChangesThings) {
+        return ToolPermission.decide(registry.all(PermissionRuleSource.class).stream()
+                        .flatMap(source -> source.rules(context.session()).stream()).toList(),
+                registry.findSetting(UNRULED), context.agent().binding(name).orElse(ToolBinding.of(name)),
+                toolChangesThings);
     }
 }

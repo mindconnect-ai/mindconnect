@@ -16,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
+import ai.mindconnect.agent.loop.service.ToolPermission;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.PluginTool;
@@ -93,13 +94,12 @@ public final class ProjectWorkflowPlugin implements Plugin {
         List<Map<String, Object>> callerTools = new ArrayList<>();
         for (ToolBinding binding : agent.tools()) {
             if (pluginTools.contains(binding.toolName())) continue;
-            // As the permission plugin rules on a call of the agent's: the rules, the setting for un-ruled
-            // tools, what the tool says of itself; a binding that asks makes an allowed tool ask.
-            PermissionEffect effect = PermissionRule.effectOf(rules, binding.name(), binding.toolName(), unruled,
+            ToolPermission.Decision decision = ToolPermission.decide(rules, unruled, binding,
                     () -> toolRegistry.get().resolve(binding, caller).map(Tool::needsApproval).orElse(false));
-            if (effect == PermissionEffect.DENY) continue;
-            boolean asks = effect != PermissionEffect.ALLOW || binding.needsApproval();
-            callerTools.add(ProjectWorkflowFiles.callerTool(binding.withNeedsApproval(asks)));
+            if (decision == ToolPermission.Decision.DENY) continue;
+            // A step has nobody to ask: the binding it gets says whether a call would ask, and the step refuses it then.
+            callerTools.add(ProjectWorkflowFiles.callerTool(
+                    binding.withNeedsApproval(decision != ToolPermission.Decision.RUN)));
         }
         Map<String, Object> overrides = new LinkedHashMap<>();
         overrides.put(ProjectWorkflowFiles.CALLER_TOOLS, List.copyOf(callerTools));

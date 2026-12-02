@@ -3,16 +3,13 @@ package ai.mindconnect.agent.loop.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.UnaryOperator;
+import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
-import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolResult;
@@ -29,7 +26,7 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  * answer.
  *
  * <p>A call that waits for a person is held as an {@link Interruption}: one a
- * {@link PermissionRule} says to ask about waits before it runs ({@link Interruption#TOOL_APPROVAL}),
+ * {@link ToolPermission} says to ask about waits before it runs ({@link Interruption#TOOL_APPROVAL}),
  * one whose tool asked instead of answering waits after. Either reads as
  * running, so the turn ends waiting for tools; the caller answers each and
  * resumes the turn. An approval runs the call or refuses it, every other
@@ -43,9 +40,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     private final ToolResolver toolResolver;
     private final AgentRunner agentRunner;
-    private final List<PermissionRule> permissionRules;
-    private final UnaryOperator<String> toolNameOf;
-    private final Optional<PermissionEffect> unruled;
+    private final Function<String, ToolPermission.Decision> permission;
     private final Map<String, ToolResult> results = new ConcurrentHashMap<>();
     private final Map<String, Interruption> waiting = new ConcurrentHashMap<>();
     /** The tools a person allowed for good: theirs is asked about no more while this executor lives. */
@@ -59,22 +54,12 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         }
     }
 
-    /**
-     * @param permissionRules which calls wait for a person to allow them, the strongest that covers a tool
-     *                        holding ({@link PermissionRule#effectOf})
-     * @param toolNameOf      the tool a called name stands for — the target of an alias, else the name itself —
-     *                        so that a rule naming the tool covers a call under its alias
-     * @param unruled        what holds for a tool no rule covers; empty: it runs, unless it says it changes
-     *                       things ({@link Tool#needsApproval()}): then it asks
-     */
+    /** @param permission what a call under a name on offer does ({@link ToolPermission#decide}) */
     public SynchronousToolExecutor(ToolResolver toolResolver, AgentRunner agentRunner,
-                                   List<PermissionRule> permissionRules, UnaryOperator<String> toolNameOf,
-                                   Optional<PermissionEffect> unruled) {
+                                   Function<String, ToolPermission.Decision> permission) {
         this.toolResolver = toolResolver;
         this.agentRunner = agentRunner;
-        this.permissionRules = List.copyOf(permissionRules);
-        this.toolNameOf = toolNameOf;
-        this.unruled = unruled;
+        this.permission = permission;
     }
 
     @Override
@@ -84,10 +69,14 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
             results.put(call.callId(), refusal);
             return;
         }
-        PermissionEffect effect = effect(call.toolName());
-        // "Allow always" counts for a tool that asks, never for one that asks every time.
-        if (effect == PermissionEffect.ASK_EVERY_TIME
-                || effect == PermissionEffect.ASK && !alwaysApproved.contains(call.toolName())) {
+        ToolPermission.Decision decision = permission.apply(call.toolName());
+        if (decision == ToolPermission.Decision.DENY) {
+            results.put(call.callId(), notOffered(call));
+            return;
+        }
+        // "Allow always" counts for a tool that confirms, never for one that asks every time.
+        if (decision == ToolPermission.Decision.ASK
+                || decision == ToolPermission.Decision.CONFIRM && !alwaysApproved.contains(call.toolName())) {
             waiting.put(call.callId(), new Interruption(turnId, sessionId, Interruption.TOOL_APPROVAL, call,
                     Map.of("tool", call.toolName(), "arguments", call.arguments())));
             return;
@@ -146,7 +135,11 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
                     long started = System.nanoTime();
                     keep(turnId, sessionId, call, outputOf(tool, call), started);
                 },
-                () -> results.put(call.callId(), ToolResult.failed("No tool named " + call.toolName())));
+                () -> results.put(call.callId(), notOffered(call)));
+    }
+
+    private static ToolResult notOffered(ToolCall call) {
+        return ToolResult.failed("No tool named " + call.toolName());
     }
 
     /** @param started when the call began, as {@link System#nanoTime}: a result carries how long it took, sub-agents included */
@@ -178,11 +171,6 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     private static long millisSince(long started) {
         return (System.nanoTime() - started) / 1_000_000;
-    }
-
-    private PermissionEffect effect(String toolName) {
-        return PermissionRule.effectOf(permissionRules, toolName, toolNameOf.apply(toolName), unruled,
-                () -> toolResolver.resolve(toolName).map(Tool::needsApproval).orElse(false));
     }
 
     private static ToolOutput outputOf(Tool tool, ToolCall call) {

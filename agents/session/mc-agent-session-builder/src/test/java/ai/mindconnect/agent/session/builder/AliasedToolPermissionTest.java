@@ -80,13 +80,13 @@ class AliasedToolPermissionTest {
     }
 
     @Test
-    void a_rule_denying_an_alias_leaves_the_tool_under_its_own_name() throws InterruptedException {
+    void a_rule_names_a_tool_never_an_alias() throws InterruptedException {
         CallingModel model = new CallingModel("clock");
         Turn turn = once(builder(clock).permissionRule(PermissionRule.deny("time")),
                 agent(ToolBinding.of("clock"), ToolBinding.of("time").forTool("clock")), model);
 
         assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name)
-                .contains("clock").doesNotContain("time");
+                .as("a rule naming an alias names no tool").contains("clock", "time");
         assertThat(turn.waitsForAnswer()).isFalse();
         assertThat(ran).hasValue(1);
     }

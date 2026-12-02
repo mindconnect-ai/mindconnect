@@ -210,10 +210,10 @@ class ToolBindingInSessionTest {
     }
 
     @Test
-    void a_rule_that_denies_the_alias_of_a_tool_a_plugin_offers_takes_the_alias_from_the_offer() {
+    void a_rule_that_denies_a_tool_a_plugin_offers_takes_its_alias_from_the_offer() {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
-                .permissionRule(PermissionRule.deny("read_howto")))) {
+                .permissionRule(PermissionRule.deny(SkillToolResolver.TOOL)))) {
             runtime.ask(runtime.openSession(agent(SEARCH_ORDERS,
                     ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL))).id(), "Find it.");
         }

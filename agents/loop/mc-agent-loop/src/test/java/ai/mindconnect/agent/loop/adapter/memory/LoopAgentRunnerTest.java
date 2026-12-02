@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.adapter.memory;
 
+import ai.mindconnect.agent.loop.service.ToolPermission;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -58,7 +59,7 @@ class LoopAgentRunnerTest {
         AgentRunner nobody = agentTask -> {
             throw new IllegalArgumentException("no sub-agents here");
         };
-        return new DefaultAgentLoop(new DefaultAgentRound(ECHO, new SynchronousToolExecutor(tools, nobody, List.of(), name -> name, Optional.empty()),
+        return new DefaultAgentLoop(new DefaultAgentRound(ECHO, new SynchronousToolExecutor(tools, nobody, name -> ToolPermission.decide(List.of(), Optional.empty(), ToolBinding.of(name), () -> false)),
                 () -> instructions, tools, ModelSettings.NONE), AgentDefinition.DEFAULT_MAX_ROUNDS);
     }
 

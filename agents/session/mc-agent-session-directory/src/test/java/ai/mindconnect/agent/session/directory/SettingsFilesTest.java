@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
 
@@ -202,7 +203,9 @@ class SettingsFilesTest {
     }
 
     private PermissionEffect effect(Session session, String toolName) {
-        return PermissionRule.effectOf(files.rules(session), toolName, Optional.of(PermissionEffect.ASK), () -> false);
+        // The strongest rule of the files that covers the tool; ask where none does.
+        return files.rules(session).stream().filter(rule -> rule.covers(toolName)).map(PermissionRule::effect)
+                .max(Comparator.naturalOrder()).orElse(PermissionEffect.ASK);
     }
 
     private Session session(Path workingDirectory) {

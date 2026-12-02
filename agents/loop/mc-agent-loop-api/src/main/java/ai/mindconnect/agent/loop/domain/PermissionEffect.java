@@ -2,7 +2,7 @@ package ai.mindconnect.agent.loop.domain;
 
 /**
  * What a rule says about a tool, from the weakest to the strongest: of several rules that cover a
- * tool the strongest holds ({@link PermissionRule#effectOf}), so the order of the constants is the rule.
+ * tool the strongest holds ({@code ToolPermission}), so the order of the constants is the rule.
  */
 public enum PermissionEffect {
 
