@@ -28,9 +28,8 @@ public final class ChatAgent {
     }
 
     /**
-     * The agent the chat's next turn runs on: the stored agent it refers to,
-     * or the definition of its own under the id and the looks of the stored
-     * agent it was taken from.
+     * The agent the chat's next turn runs on: the chat's copy, under the id
+     * and the looks of the stored agent it was taken from.
      */
     public static ManagedAgent effective(SessionManagement sessionManagement, AgentManagement agentManagement, ManagedSession chat) {
         AgentDefinition agentDefinition = sessionManagement.agentOf(chat.id()).orElseThrow(() -> DomainException.notFound(

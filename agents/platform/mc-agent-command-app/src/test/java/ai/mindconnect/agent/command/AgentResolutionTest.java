@@ -130,7 +130,7 @@ class AgentResolutionTest {
     }
 
     @Test
-    void an_edit_of_a_stored_agent_between_two_asks_is_seen_by_the_second() {
+    void an_edit_of_a_stored_agent_between_two_asks_does_not_reach_the_session() {
         store(new AgentDefinition("keeper", "Keeps.", "You keep as stored.", ModelSettings.NONE,
                 ToolBinding.allOf("file_read"), 10, Map.of()));
         String session = mc().open("--agent", "keeper");
@@ -148,9 +148,9 @@ class AgentResolutionTest {
         }
         mc().run("ask", session, "Again.");
 
-        assertThat(model.prompts.getLast().instructions()).startsWith("You keep as edited.");
-        assertThat(model.prompts.getLast().tools()).extracting(ToolDefinition::name)
-                .contains("file_read", "grep");
+        assertThat(model.prompts.getLast().instructions()).startsWith("You keep as stored.");
+        assertThat(model.prompts.getLast().tools()).extracting(ToolDefinition::name).contains("file_read")
+                .doesNotContain("grep");
     }
 
     @Test

@@ -13,15 +13,14 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
- * A session that follows its stored agent. The agent is stored with {@code AgentManagement.create}, and
- * the session is opened on it by id ({@code SessionManagement.specOn(user, agentId)}) instead of on a copy
- * of its definition. Then the stored agent's instructions change — from English to German — and the
- * next question in the same session is answered in German: every turn of the session runs on the
- * agent as it stands when the turn begins, whichever way the turn starts ({@code SessionRuntime.ask}
- * here).
+ * A session keeps the agent it began with. The agent is stored with {@code AgentManagement.create}, and
+ * the session is opened on it by id ({@code SessionManagement.specOn(user, agentId)}): it takes the
+ * agent's definition as it is then. Then the stored agent's instructions change — from English to German
+ * — and the next question in the same session is still answered in English, while the session now says
+ * that its agent changed ({@code SessionAgent.outdated()}). A fork of the session taken up on the agent as
+ * it is now ({@code SessionManagement.fork}, then {@code useAgent}) has the history and answers in German.
  *
- * <p>Prints the two answers, the first in English, the second in German, and the version of the stored
- * agent before and after the change.
+ * <p>Prints the three answers and what the first session says about its agent.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-management-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.management.StoredAgentDemo}
@@ -47,13 +46,17 @@ public final class StoredAgentDemo {
                     "explainer", "Explains household things.", "Answer in one short sentence, in English.")));
             SessionId sessionId = runtime.sessionManagement().openOn(ada, agent.id()).id();
 
-            System.out.println("1. agent version " + agent.version() + ": " + runtime.sessionRuntime().ask(sessionId, question));
+            System.out.println("1. " + runtime.sessionRuntime().ask(sessionId, question));
 
-            ManagedAgent changed = runtime.agentManagement().update(agent.id(), agent.version(), stored ->
+            runtime.agentManagement().update(agent.id(), agent.version(), stored ->
                     stored.withDefinition(stored.definition().withInstructions("Answer in one short sentence, in German.")));
 
-            System.out.println("2. agent version " + changed.version() + ", same session: "
-                    + runtime.sessionRuntime().ask(sessionId, question));
+            System.out.println("2. same session: " + runtime.sessionRuntime().ask(sessionId, question));
+            System.out.println("   its agent: " + runtime.sessionManagement().find(sessionId).orElseThrow().agent()
+                    .orElseThrow().outdated().map(Enum::name).orElse("current"));
+            SessionId fork = runtime.sessionManagement().useAgent(
+                    runtime.sessionManagement().fork(sessionId).id(), agent.id()).id();
+            System.out.println("3. new session with the history: " + runtime.sessionRuntime().ask(fork, question));
         }
     }
 }

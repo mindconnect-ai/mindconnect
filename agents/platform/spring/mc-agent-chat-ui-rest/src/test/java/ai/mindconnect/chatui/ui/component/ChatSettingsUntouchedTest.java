@@ -14,8 +14,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Apply on the chat's settings as they were opened leaves the chat on its agent: the installation's
- * model, which an agent that names none runs on, is not written into a definition of the chat's own.
+ * Apply on the chat's settings as they were opened changes nothing: the installation's model, which an
+ * agent that names none runs on, is not written into the chat's copy of its agent.
  */
 class ChatSettingsUntouchedTest {
 
@@ -32,13 +32,13 @@ class ChatSettingsUntouchedTest {
     }
 
     @Test
-    void anAgentOnTheInstallationsModelIsStillReferredToAfterAnUntouchedApply() {
+    void anAgentOnTheInstallationsModelIsUnchangedAfterAnUntouchedApply() {
         var dialog = new ChatSettingsComponent(SessionId.of("s-1"), List.of(CHEAP), List.of(ON_THE_DEFAULT),
                 ChatAgent.model(ON_THE_DEFAULT), ChatAgent.id(ON_THE_DEFAULT), "You help.");
 
         var applied = ChatSettingsComponent.applied(ON_THE_DEFAULT, ChatAgent.id(ON_THE_DEFAULT), ON_THE_DEFAULT,
                 new Values(sentModel(dialog), "You help."));
 
-        assertThat(applied).isEqualTo(new ChatSettingsComponent.Applied(ChatAgent.id(ON_THE_DEFAULT), null));
+        assertThat(applied).isEqualTo(new ChatSettingsComponent.Applied(null, null));
     }
 }

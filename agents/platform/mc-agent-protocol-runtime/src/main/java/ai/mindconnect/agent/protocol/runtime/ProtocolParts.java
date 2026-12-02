@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.protocol.runtime;
 
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.domain.SessionAgent;
+import ai.mindconnect.agent.protocol.Session;
+
 import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.Role;
@@ -12,12 +16,24 @@ import java.util.List;
 /**
  * Between the protocol's content parts and the runtime's: a stored image
  * becomes a part of a turn's input that references it by file id; a message
- * of a session reads back as a protocol message with the same parts. Text is
- * text on both sides.
+ * of a session reads back as a protocol message with the same parts, and a
+ * session as the protocol's session. Text is text on both sides.
  */
 final class ProtocolParts {
 
     private ProtocolParts() {
+    }
+
+    /** The protocol's conversation of a session: the session itself, under its id. */
+    static String conversationOf(ManagedSession session) {
+        return session.id().value();
+    }
+
+    /** The session as the protocol reads it, with whether its agent changed since it began. */
+    static Session session(ManagedSession session) {
+        return new Session(session.id().value(), conversationOf(session),
+                session.agent().map(agent -> agent.definition().name()).orElse("unknown"), session.createdAt(),
+                session.agent().flatMap(SessionAgent::outdated).map(Enum::name).orElse(null));
     }
 
     /** The part of a turn's input for a stored image. */

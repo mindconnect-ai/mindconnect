@@ -414,9 +414,20 @@ definition of its own is `sessionManagement().open(SessionSpec.of(user, definiti
 spec without an agent. The spec
 also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
 …)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is
-started with `sessionManagement().submitOnCurrentAgent(TurnRequest.text(sessionId, text))`, so it
-runs on the stored agent as last edited; `TurnService.submit` keeps the definition the session
-last ran on.
+started with `sessionManagement().submit(TurnRequest.text(sessionId, text))` or `TurnService.submit`;
+either runs on the definition the session keeps.
+
+A session keeps the stored agent's definition as it was when the session began; what is changed in
+the session — `changeAgent(sessionId, definition)` — changes the session's copy, never the stored
+agent. `sessionManagement().find(sessionId).orElseThrow().agent()` is a `SessionAgent`: the copy,
+`changedInSession()` (the copy differs from what the session began with) and `outdated()` —
+`AGENT_CHANGED` once the stored agent was edited since, `AGENT_DELETED` once it is gone, empty
+otherwise. Continuing the history on the agent as it is now is a fork taken up on it:
+`useAgent(fork(sessionId).id(), agentId)`. What is resolved by name at each turn is not part of the
+copy and stays live: whether a tool exists and is switched on, the permission rules, the LLM config
+behind the model's name, the skills' content and the MCP servers. A session stored by an earlier
+version that followed its agent takes the agent as it is at its next turn or when it is read, from
+then on as any other.
 
 The plugins, in the one order the server installs them too — the Spring starter builds its runtime
 with this builder: `MigrationPlugin`, `LlmCallTracePlugin`, `ToolRegistryPlugin`, the directory

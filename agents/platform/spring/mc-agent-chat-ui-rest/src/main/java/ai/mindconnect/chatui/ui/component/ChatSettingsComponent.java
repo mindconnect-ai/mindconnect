@@ -23,7 +23,8 @@ import ai.mindconnect.agent.SessionId;
  * other.
  *
  * <p>The agent field can be empty: a chat may be its own agent, assembled from
- * the two fields below it.
+ * the two fields below it. Whatever is applied changes the chat's own copy of
+ * its agent; the stored agent stays as it is.
  *
  * <p>Tools and sub-agents are switched behind the composer's "+"
  * ({@link ChatToolsPickerComponent}, {@link ChatSubAgentsComponent}); the
@@ -63,37 +64,31 @@ public final class ChatSettingsComponent implements UiComponent {
     /**
      * What Apply does.
      *
-     * @param referTo the agent the chat refers to from now on; {@code null} to leave that as it is
-     * @param own     the definition the chat runs on as its own, under the agent it was taken from;
-     *                {@code null} when the chat follows {@code referTo}
+     * @param switchTo another stored agent the chat runs on from now on, as that agent is now;
+     *                 {@code null} to stay with the agent the chat has
+     * @param changed  the chat's copy with what the form changed, under the agent it was taken from;
+     *                 {@code null} when the form changes nothing of it
      */
-    public record Applied(AgentId referTo, ManagedAgent own) { }
+    public record Applied(AgentId switchTo, ManagedAgent changed) { }
 
     /**
-     * The picked agent is referred to while the form says what that agent says. A model or a prompt
-     * that differs makes the chat's definition its own: the picked agent's when it is another one, else
-     * the one the chat runs on, each with what the form changed.
+     * A picked agent other than the chat's takes over with its own definition; the model and the
+     * prompt are then applied to whichever definition the chat runs on, and change its copy where they
+     * differ from it.
      *
      * @param picked    the agent picked, {@code null} for none
-     * @param bound     the agent the chat refers to now, {@code null} for none
+     * @param current   the stored agent the chat was taken from, {@code null} for none
      * @param effective what the chat runs on now
-     * @param submitted what the fields hold; a blank field keeps what the agent has
+     * @param submitted what the fields hold; a blank field keeps what the definition has
      */
-    public static Applied applied(ManagedAgent picked, AgentId bound, ManagedAgent effective, Values submitted) {
-        if (picked != null && !differs(submitted.systemPrompt(), picked.definition().instructions())
-                && !differs(submitted.llmConfigName(), ChatAgent.model(picked))) {
-            return new Applied(picked.id(), null);
-        }
-        boolean another = picked != null && !ChatAgent.id(picked).equals(bound);
+    public static Applied applied(ManagedAgent picked, AgentId current, ManagedAgent effective, Values submitted) {
+        boolean another = picked != null && !ChatAgent.id(picked).equals(current);
         ManagedAgent base = another ? picked : effective;
-        ManagedAgent own = base.withDefinition(ChatAgent.withPromptAndModel(base.definition(),
+        ManagedAgent changed = base.withDefinition(ChatAgent.withPromptAndModel(base.definition(),
                 orKeep(submitted.systemPrompt(), base.definition().instructions()),
                 orKeep(submitted.llmConfigName(), ChatAgent.model(base))));
-        return new Applied(another ? picked.id() : null, own);
-    }
-
-    private static boolean differs(String submitted, String agentsOwn) {
-        return submitted != null && !submitted.isBlank() && !submitted.strip().equals(String.valueOf(agentsOwn).strip());
+        return new Applied(another ? picked.id() : null,
+                changed.definition().equals(base.definition()) ? null : changed);
     }
 
     private static String orKeep(String submitted, String current) {
@@ -136,13 +131,12 @@ public final class ChatSettingsComponent implements UiComponent {
 
     /**
      * The agent, first because it overrules the other two: picking a different
-     * one hands the chat over completely. A chat that changed anything runs on
-     * settings of its own and is shown on the first entry: there is no agent
-     * it still follows.
+     * one hands the chat over completely. A chat taken from no stored agent is
+     * shown on the first entry.
      */
     private UiField agentField() {
         List<UiField.Option> options = new ArrayList<>();
-        options.add(UiField.Option.of("", "— this chat's own settings: the model and prompt below —"));
+        options.add(UiField.Option.of("", "— no stored agent: the model and prompt below —"));
         agents.forEach(a -> options.add(UiField.Option.of(a.id().value(), label(a))));
         return UiField.select("agentId", "Agent",
                         currentAgentId == null ? "" : currentAgentId.value(), options)
@@ -152,9 +146,9 @@ public final class ChatSettingsComponent implements UiComponent {
                 .onChange(trigger(on(ChatUiController.class)
                         .settingsAgentPicked(sessionId.value(), null, null), id()))
                 .hint("An agent brings its own prompt, model and tools. Switch to a different "
-                        + "one and it takes over. Change the model or the prompt below and this "
-                        + "chat keeps its own settings: what is changed on the agent later no "
-                        + "longer reaches it");
+                        + "one and it takes over, as it is now. The model and the prompt below change "
+                        + "this chat alone; the agent stays as it is, and so does this chat when the "
+                        + "agent is changed later");
     }
 
     /** An agent reads as what it is for, not just what it is called. */

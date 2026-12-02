@@ -393,7 +393,7 @@ public final class OpenAiResponsesBackend {
 
     private Session bind(String conversationId, PseudoAgent agent) {
         Session session = new Session("sess_" + UUID.randomUUID(),
-                conversationId, agent.name(), Instant.now());
+                conversationId, agent.name(), Instant.now(), null);
         sessions.put(session.id(), new SessionState(session, agent));
         return session;
     }

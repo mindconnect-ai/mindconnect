@@ -127,9 +127,9 @@ public class AgentClient {
         return sessions().deleteRange(sessionId, fromSeq, toSeq);
     }
 
-    /** Starts a turn with the message, as the agent the session has now; {@link #follow} shows it. */
+    /** Starts a turn with the message, on the agent the session keeps; {@link #follow} shows it. */
     public TurnId submit(SessionId sessionId, String userMessage) {
-        return sessions().submitOnCurrentAgent(TurnRequest.text(sessionId, userMessage));
+        return sessions().submit(TurnRequest.text(sessionId, userMessage));
     }
 
     /**

@@ -42,7 +42,8 @@ public final class ChatFixture {
     public static ManagedSession session(String user, ManagedAgent agent, String workingDirectory,
                                          List<String> additionalDirectories) {
         return new ManagedSession(SessionId.of(UUID.randomUUID().toString()), UserId.of(user), Optional.empty(),
-                agent == null ? Optional.empty() : Optional.of(new SessionAgent.Ref(agent.id())), Optional.empty(), ManagedSession.CHAT,
+                agent == null ? Optional.empty() : Optional.of(new SessionAgent(agent.definition(), false, Optional.empty())),
+                Optional.empty(), ManagedSession.CHAT,
                 ManagedSession.Status.IDLE, new SessionDirectories(Optional.ofNullable(workingDirectory).map(java.nio.file.Path::of),
                         additionalDirectories.stream().map(java.nio.file.Path::of).toList()),
                 Instant.now(), agent == null ? Map.of() : Map.of(ManagedSession.AGENT_ID, agent.id().value()));

@@ -170,17 +170,8 @@ public final class AgentRuntimeBackend {
         return Optional.of(kept.assembler());
     }
 
-    private String agentNameOf(ManagedSession session) {
-        return sessionManagement().agentOf(session.id()).map(AgentDefinition::name).orElse("unknown");
-    }
-
-    /** The protocol's conversation of a session: the session itself, under its id. */
     private static String conversationOf(ManagedSession session) {
-        return session.id().value();
-    }
-
-    private Session toProtocol(ManagedSession session) {
-        return new Session(session.id().value(), conversationOf(session), agentNameOf(session), session.createdAt());
+        return ProtocolParts.conversationOf(session);
     }
 
     private final Sessions sessionsApi = new Sessions() {
@@ -189,7 +180,7 @@ public final class AgentRuntimeBackend {
         public Session open(String agentName) {
             ManagedAgent agent = registry.get(AgentManagement.class).findByName(agentName)
                     .orElseThrow(() -> new RuntimeBackendException("No agent named '" + agentName + "'"));
-            return toProtocol(sessionManagement().openOn(caller.get(), agent.id()));
+            return ProtocolParts.session(sessionManagement().openOn(caller.get(), agent.id()));
         }
 
         @Override
@@ -201,7 +192,7 @@ public final class AgentRuntimeBackend {
 
         @Override
         public Optional<Session> get(String sessionId) {
-            return ownedSession(sessionId).map(AgentRuntimeBackend.this::toProtocol);
+            return ownedSession(sessionId).map(ProtocolParts::session);
         }
     };
 
@@ -261,9 +252,9 @@ public final class AgentRuntimeBackend {
             return assembler.snapshot();
         }
 
-        /** A new turn of the session, on its agent as it stands now. */
+        /** A new turn of the session, on the agent the session keeps. */
         private TurnId submitted(ManagedSession session, List<ai.mindconnect.agent.loop.domain.ContentPart> input) {
-            return sessionManagement().submitOnCurrentAgent(new TurnRequest(session.id(), input, Map.of()));
+            return sessionManagement().submit(new TurnRequest(session.id(), input, Map.of()));
         }
 
         /** The turn that waits for this answer, going on with it. */

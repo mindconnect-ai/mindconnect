@@ -162,9 +162,8 @@ tools of a coding harness: `file_read`, `file_write`, `file_edit`, `file_list`,
 sub-agent tools) once the project or the home keeps an agent to hand a task to,
 and `skill` once there is a skill to load.
 
-A session follows its agent where `session open` found it: each `ask` runs its
-turn on the agent as it stands then. A stored agent runs as last edited; an
-agent file (`<dir>/.mindconnect/agents/NAME.md` in the session's working
+A session keeps a stored agent as it was when `session open` found it: an edit
+of the stored agent later does not reach the session. An agent file (`<dir>/.mindconnect/agents/NAME.md` in the session's working
 directory, or `<home>/agents/NAME.md`) is read again before the turn, so an
 edit between two calls holds from the next `ask` on; the built-in `assistant`
 runs as the installed `mc` defines it. A file that is gone or cannot be read

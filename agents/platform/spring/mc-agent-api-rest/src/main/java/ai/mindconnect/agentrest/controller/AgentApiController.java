@@ -318,6 +318,17 @@ public class AgentApiController {
                 .flatMap(turnService -> turnService.unfinishedTurn(session.id())));
     }
 
+    @Operation(tags = "Sessions", summary = "Read one of the caller's sessions",
+            description = "The session as a list shows it, read anew: also whether the stored agent it was "
+                    + "opened on changed since (agentOutdated: AGENT_CHANGED, AGENT_DELETED, or null) and "
+                    + "whether the session changed its own copy of the agent (agentChangedInSession). A "
+                    + "session keeps the agent's definition as it was when it began. 404 when the session is "
+                    + "not the caller's.")
+    @GetMapping("/sessions/{sessionId}")
+    public SessionResponse getSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
+        return answered(management.find(owned(sessionId, caller)).orElseThrow());
+    }
+
     @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent")
     @GetMapping("/sessions")
     public List<SessionResponse> listSessions(@RequestParam String agentId, @CurrentUser UserId caller) {

@@ -45,6 +45,9 @@ public final class MessageListComponent implements UiComponent {
         SubAgentTreeProvider NONE = (id, running, in, out) -> List.of();
     }
 
+    /** What the header's badge says of a chat that changed its copy of the agent. */
+    public static final String CHANGED_IN_SESSION = "changed in this chat";
+
     private final SessionId sessionId;
     private final ManagedAgent agent;
     private final List<ManagedMessage> history;
@@ -54,8 +57,8 @@ public final class MessageListComponent implements UiComponent {
     /** Set for a sub-agent session. */
     private SessionId parentSessionId;
     private String sessionTitle;
-    /** Whether this chat runs on settings of its own, taken from its agent and changed since. */
-    private boolean ownSettings;
+    /** Whether this chat changed its copy of the agent since it began. */
+    private boolean changedInSession;
     /** Open sub-agent approval cards, rendered after the history. */
     private List<UiList.Item> bubbledApprovalCards = List.of();
     /** {@code null} when the host contributes nothing. */
@@ -78,12 +81,9 @@ public final class MessageListComponent implements UiComponent {
         return this;
     }
 
-    /**
-     * The badge then says so: the agent's name alone would be misleading, since
-     * what is changed on that agent no longer reaches this chat.
-     */
-    public MessageListComponent withOwnSettings(boolean ownSettings) {
-        this.ownSettings = ownSettings;
+    /** The badge then says so: the agent's name alone would claim the agent's own settings. */
+    public MessageListComponent withChangedInSession(boolean changedInSession) {
+        this.changedInSession = changedInSession;
         return this;
     }
 
@@ -135,10 +135,10 @@ public final class MessageListComponent implements UiComponent {
                 .direction(ai.mindconnect.ui.model.UiStack.Direction.HORIZONTAL)
                 .<ai.mindconnect.ui.model.UiStack>withCssClass("chat-header-tools");
         // Untitled, the header already names the agent; the badge then only
-        // says "own settings", where the header would otherwise claim the agent's.
+        // says "changed in this chat", where the header would otherwise claim the agent's settings.
         String badge = titled
-                ? (ownSettings ? agentName + " · own settings" : agentName)
-                : (ownSettings ? "own settings" : null);
+                ? (changedInSession ? agentName + " · " + CHANGED_IN_SESSION : agentName)
+                : (changedInSession ? CHANGED_IN_SESSION : null);
         if (badge != null) {
             tools.child(ai.mindconnect.ui.model.UiText.of(id() + "-agent", badge)
                     .<ai.mindconnect.ui.model.UiText>withCssClass("chat-agent-badge"));

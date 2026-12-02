@@ -20,8 +20,8 @@ import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
  * then the user's in the home's {@code agents/}, then the stored agents, then the built-in
  * {@link #DEFAULT_AGENT}. The first of a name is the one a session is opened with; a later one of
  * the same name is shadowed by it. Looked up by name when the session is opened; from then on a
- * session follows its agent where it was found ({@link #current}): a stored agent as last edited, an
- * agent file as it reads before each turn, the built-in one as this program has it.
+ * session runs on a stored agent as it was then, and follows an agent file where it was found
+ * ({@link #current}): as it reads before each turn, the built-in one as this program has it.
  */
 final class LocalAgentResolver {
 
@@ -97,7 +97,7 @@ final class LocalAgentResolver {
     /**
      * The agent file or built-in agent of the session's {@link #SOURCE_METADATA} as it reads now: the
      * project's in the session's working directory, or the home's, of the name the session's agent
-     * has. Empty for a session on a stored agent, which the session management follows itself, for
+     * has. Empty for a session on a stored agent, which keeps the definition it was opened with, for
      * one opened without the metadata, and when the file is gone or cannot be read: the session then
      * keeps the definition it last ran on.
      */
