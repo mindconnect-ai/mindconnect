@@ -2,6 +2,7 @@ package ai.mindconnect.agent.loop.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -57,6 +58,19 @@ class InterruptionAnswerTest {
         assertThat(stored).isEqualTo(InterruptionAnswer.approveAlways("c1"));
         assertThat(stored.approved()).isTrue();
         assertThat(stored.remember()).isTrue();
+    }
+
+    @Test
+    void an_answer_without_a_note_or_reply_is_an_answer_without_text() {
+        assertThat(InterruptionAnswer.reject("c1", null).answer()).isEqualTo(Map.of("approved", false));
+        assertThat(InterruptionAnswer.reject("c1", null).refusal())
+                .startsWith("The user did not approve this call. Do not request it again;");
+        assertThat(InterruptionAnswer.text("c1", null).text()).isEmpty();
+        Map<String, Object> sent = new HashMap<>();
+        sent.put("approved", false);
+        sent.put("text", null);
+        assertThat(new InterruptionAnswer("c1", sent).answer()).as("a client's null note")
+                .isEqualTo(Map.of("approved", false));
     }
 
     @Test

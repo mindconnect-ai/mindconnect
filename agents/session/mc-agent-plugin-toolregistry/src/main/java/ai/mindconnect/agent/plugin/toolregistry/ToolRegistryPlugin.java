@@ -123,6 +123,14 @@ public final class ToolRegistryPlugin implements Plugin {
         spiToolRegistry.warmUp();
     }
 
+    /** Stops the warm-up and lets go of what the tools hold: pooled connections, started containers. */
+    @Override
+    public void close() {
+        if (spiToolRegistry != null) {
+            spiToolRegistry.close();
+        }
+    }
+
     private static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text;
     }
