@@ -79,6 +79,7 @@ public final class NamespacesPage extends AdminPage {
             UiTable table = UiTable.of("namespace-" + id + "-members", title).stackOnMobile(true).icon("layers")
                     .column(UiTable.Column.text("user", "Members"));
             table.row(Map.of("id", "everyone", "user", "Every signed-in user — the default namespace is open to all."));
+            switchAction(table, ns);
             card.child(table);
             card.child(UiText.of("namespace-" + id + "-environment-note",
                     "The default namespace has no variables of its own: a ${VAR} here takes your own value, "
@@ -103,10 +104,7 @@ public final class NamespacesPage extends AdminPage {
                             .confirm("Remove this member from the namespace? Their sessions there stay.")
                             .dispatch("DELETE", API + "/" + id + "/members/{id}"));
         }
-        if (!ns.id().equals(active)) {
-            table.action(UiAction.secondary("switch-" + id, "Switch to").icon("arrow-right")
-                    .dispatch("POST", API + "/switch/" + id));
-        }
+        switchAction(table, ns);
         if (ns.isCreator(me)) {
             table.action(UiAction.danger("delete-" + id, "Delete namespace").icon("delete")
                     .confirm("Delete '" + ns.label() + "' with everything in it — agents, sessions, files, workflows, "
@@ -129,6 +127,14 @@ public final class NamespacesPage extends AdminPage {
             card.child(EnvironmentVariables.namespaceTable(ns, API));
         }
         return card;
+    }
+
+    /** Every listed namespace but the current one: the list holds only those this address serves. */
+    private void switchAction(UiTable table, NamespaceDefinition ns) {
+        if (ns.id().equals(active)) return;
+        String id = ns.id().value();
+        table.action(UiAction.secondary("switch-" + id, "Switch to").icon("arrow-right")
+                .dispatch("POST", API + "/switch/" + id));
     }
 
     private static UiForm inviteForm(NamespaceDefinition ns) {
