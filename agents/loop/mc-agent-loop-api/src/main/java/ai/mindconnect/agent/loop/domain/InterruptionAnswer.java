@@ -24,7 +24,14 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
     private static final String TEXT = "text";
 
     public InterruptionAnswer {
-        answer = Map.copyOf(answer);
+        // A key without a value — a refusal without a note, a client's "text": null — is left out.
+        Map<String, Object> given = new LinkedHashMap<>();
+        answer.forEach((key, value) -> {
+            if (value != null) {
+                given.put(key, value);
+            }
+        });
+        answer = Map.copyOf(given);
     }
 
     /** The call may run, this once. */
@@ -40,7 +47,7 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         return new InterruptionAnswer(interruptionId, Map.of(APPROVED, true, REMEMBER, true));
     }
 
-    /** The call may not run; {@code note} is what the model reads instead of a result. */
+    /** The call may not run; {@code note}, which may be {@code null}, is what the model reads instead of a result. */
     public static InterruptionAnswer reject(String interruptionId, String note) {
         Map<String, Object> answer = new LinkedHashMap<>();
         answer.put(APPROVED, false);
@@ -63,7 +70,9 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
 
     /** A reply in words — to a question, a hand-off — which becomes the call's result. */
     public static InterruptionAnswer text(String interruptionId, String text) {
-        return new InterruptionAnswer(interruptionId, Map.of(TEXT, text));
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put(TEXT, text);
+        return new InterruptionAnswer(interruptionId, answer);
     }
 
     /** Whether the call may run: {@code true} for {@link #approve} and {@link #approveAlways}. */
