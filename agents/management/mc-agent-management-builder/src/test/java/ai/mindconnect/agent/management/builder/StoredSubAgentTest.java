@@ -11,11 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -128,8 +130,8 @@ class StoredSubAgentTest {
         private final List<String> instructions = new CopyOnWriteArrayList<>();
 
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
-            if (requestId.startsWith("session-title")) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            if (requestId.value().startsWith("session-title")) {
                 return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
             instructions.add(prompt.instructions());
@@ -141,7 +143,7 @@ class StoredSubAgentTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 }

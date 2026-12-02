@@ -16,6 +16,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -31,7 +32,6 @@ import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;

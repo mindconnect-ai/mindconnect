@@ -13,9 +13,9 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;

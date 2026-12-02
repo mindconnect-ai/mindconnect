@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -21,6 +22,7 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -57,7 +59,7 @@ class SessionStateAfterRestartTest {
     private volatile String summary = SUMMARY;
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
             if (prompt.instructions().startsWith("Summarise the conversation")) {
                 summarised.add(prompt.history().stream().map(TurnMessage::text).toList().toString());
                 return LlmAnswer.of(List.of(TurnMessage.assistant(summary)), Usage.of(1, 1));
@@ -67,7 +69,7 @@ class SessionStateAfterRestartTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     };
 

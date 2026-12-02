@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.builder;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,6 +19,7 @@ import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -132,7 +134,7 @@ class ChangingToolPermissionTest {
         }
 
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
             TurnMessage answer = round.getAndIncrement() == 0
                     ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", toolName, Map.of())))
                     : TurnMessage.assistant("Done.");
@@ -140,7 +142,7 @@ class ChangingToolPermissionTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 }

@@ -50,7 +50,7 @@ class UsersAndNamespacesTest {
 
     /** Answers every turn the same; the title a session gets after its first turn has a script of its own. */
     private final ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.")
-            .forRequests(request -> request.turnId().startsWith("session-title"),
+            .forRequests(request -> request.turnId().value().startsWith("session-title"),
                     new ScriptedModel().alwaysAnswer("A title"));
 
     private ManagementRuntime runtime() {

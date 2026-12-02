@@ -3,9 +3,9 @@ package ai.mindconnect.agent.session.taskqueue.service;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnFollow;

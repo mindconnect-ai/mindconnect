@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -23,6 +24,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -60,13 +62,13 @@ class PermissionRuleOfEverySourceTest {
         final Queue<TurnMessage> answers = new ArrayDeque<>();
 
         @Override
-        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
             prompts.add(prompt);
             return LlmAnswer.of(List.of(answers.remove()), Usage.ZERO);
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
 
         List<String> offered() {

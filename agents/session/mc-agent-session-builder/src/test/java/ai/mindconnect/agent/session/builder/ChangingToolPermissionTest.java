@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.builder;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,6 +20,7 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -27,7 +29,6 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -165,8 +166,8 @@ class ChangingToolPermissionTest {
         }
 
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
-            if (requestId.startsWith("session-title")) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            if (requestId.value().startsWith("session-title")) {
                 return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
             prompts.add(prompt);
@@ -177,7 +178,7 @@ class ChangingToolPermissionTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.session;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.plugin.Plugin;
 import java.nio.file.Files;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -28,7 +29,6 @@ import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionService;

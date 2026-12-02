@@ -3,6 +3,7 @@ package ai.mindconnect.adminui.ui.component;
 import ai.mindconnect.adminui.service.SessionCostService;
 import ai.mindconnect.adminui.service.SessionRuntimeStub;
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
 import ai.mindconnect.agent.trace.domain.TraceContext;
 import ai.mindconnect.agent.trace.domain.TraceId;
@@ -77,7 +78,7 @@ class TraceTableCostColumnTest {
 
     private static LlmCallTrace call(String id, Instant at, String config, String model, int in, int out,
                                      int cached) {
-        return new LlmCallTrace(TraceId.of(id), new TraceContext(SESSION, "turn", null, 0, "Scout"), at, 1200,
+        return new LlmCallTrace(TraceId.of(id), new TraceContext(SESSION, TurnId.of("turn"), null, 0, "Scout"), at, 1200,
                 config, model, in, out, cached, 0, "STOP", "{}", List.of(), null, null, null);
     }
 }

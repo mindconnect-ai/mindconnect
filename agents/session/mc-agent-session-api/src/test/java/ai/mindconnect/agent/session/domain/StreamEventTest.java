@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
@@ -40,8 +41,8 @@ class StreamEventTest {
                 new Told<>(EventType.TOOL_CALL_RESULT, new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt")),
                 new Told<>(EventType.TOOL_CALL_FAILED, new TurnStreamEvent.ToolCallFailed("c1", "bash", "no such file")),
                 new Told<>(EventType.APPROVAL_REQUESTED, new TurnInterruptionEvent.ApprovalRequested("c1", "bash",
-                        Map.of("command", "rm"), "s2", "t2", true)),
-                new Told<>(EventType.APPROVAL_RESOLVED, new SessionStreamEvent.ApprovalResolved("c1", "s2", "t2",
+                        Map.of("command", "rm"), SessionId.of("s2"), TurnId.of("t2"), true)),
+                new Told<>(EventType.APPROVAL_RESOLVED, new SessionStreamEvent.ApprovalResolved("c1", SessionId.of("s2"), TurnId.of("t2"),
                         SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)),
                 new Told<>(EventType.INPUT_REQUESTED, new TurnInterruptionEvent.InputRequested("c2", "user_input",
                         "ask_user", Map.of("question", "Which one?"))),
@@ -85,7 +86,7 @@ class StreamEventTest {
         assertThat(read.interruptionId()).isEqualTo("c1");
         assertThat(read.forSession()).as("stored before it was said: the session counted").isTrue();
         assertThat(read.toDetails()).containsAllEntriesOf(stored).containsEntry("forSession", true);
-        assertThat(new SessionStreamEvent.ApprovalResolved("c1", "s2", "t2",
+        assertThat(new SessionStreamEvent.ApprovalResolved("c1", SessionId.of("s2"), TurnId.of("t2"),
                 SessionStreamEvent.ApprovalResolved.Resolution.APPROVED).toDetails())
                 .isEqualTo(Map.of("requestId", "c1", "callId", "c1", "originSessionId", "s2", "turnId", "t2",
                         "resolution", "APPROVED"));

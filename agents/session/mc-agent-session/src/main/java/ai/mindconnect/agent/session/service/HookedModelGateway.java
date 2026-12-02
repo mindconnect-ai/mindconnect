@@ -4,11 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.domain.AgentContext;
@@ -39,7 +41,7 @@ public final class HookedModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener listener) {
+    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener listener) {
         String instructions = hookRunner.run(SessionHook.INSTRUCTIONS, context, asked -> prompt.instructions());
         // Starts from what exists and the agent names; who may see what is the hooks' business. The answer
         // tool is the turn's, not the agent's: no hook may take it from a turn that has to give its answer.
@@ -60,7 +62,7 @@ public final class HookedModelGateway implements ModelGateway {
     }
 
     @Override
-    public void cancel(String turnId) {
+    public void cancel(TurnId turnId) {
         gateway.cancel(turnId);
     }
 }

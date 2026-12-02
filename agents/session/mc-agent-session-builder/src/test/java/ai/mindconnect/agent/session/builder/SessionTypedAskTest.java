@@ -111,7 +111,7 @@ class SessionTypedAskTest {
                     () -> runtime.ask(session.id(), "How many desks?", Stock.class));
 
             assertThat(failed.failure().kind()).isEqualTo(TurnFailure.Kind.ANSWER_NOT_GIVEN);
-            assertThat(failed.getMessage()).contains(runtime.messages(session.id()).getFirst().turnId())
+            assertThat(failed.getMessage()).contains(runtime.messages(session.id()).getFirst().turnId().value())
                     .contains("Three, really.");
         }
         assertThat(model.requests().get(1).userTexts().getLast()).contains(TurnHistory.ANSWER_TOOL);

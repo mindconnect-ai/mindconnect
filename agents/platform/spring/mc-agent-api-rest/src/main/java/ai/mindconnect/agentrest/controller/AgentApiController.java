@@ -2,7 +2,7 @@ package ai.mindconnect.agentrest.controller;
 
 import java.nio.file.Path;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -675,7 +675,7 @@ public class AgentApiController {
         return sessionTurns.open(sessionId).stream()
                 .filter(open -> open.toolApproval().isPresent())
                 .map(open -> new ToolApproval(open.id(), open.call().callId(), open.call().toolName(),
-                        callJson(open), SessionId.of(open.sessionId()), sessionId, null, null))
+                        callJson(open), open.sessionId(), sessionId, null, null))
                 .toList();
     }
 

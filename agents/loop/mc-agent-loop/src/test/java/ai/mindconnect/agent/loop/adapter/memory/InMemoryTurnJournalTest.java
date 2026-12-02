@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 
 class InMemoryTurnJournalTest {
@@ -21,14 +22,14 @@ class InMemoryTurnJournalTest {
     @Test
     void appendGivesEachMessageItsPositionAsId() {
         InMemoryTurnJournal journal = new InMemoryTurnJournal();
-        TurnMessage answer = TurnMessage.assistant("Same text").inTurn("t1");
+        TurnMessage answer = TurnMessage.assistant("Same text").inTurn(TurnId.of("t1"));
 
         List<TurnMessage> first = journal.append(List.of(answer, answer));
         List<TurnMessage> second = journal.append(List.of(TurnMessage.assistant("Later")));
 
         assertThat(first).extracting(TurnMessage::id).containsExactly("1", "2");
         assertThat(second).extracting(TurnMessage::id).containsExactly("3");
-        assertThat(first.get(0).turnId()).isEqualTo("t1");
+        assertThat(first.get(0).turnId()).isEqualTo(TurnId.of("t1"));
     }
 
     @Test

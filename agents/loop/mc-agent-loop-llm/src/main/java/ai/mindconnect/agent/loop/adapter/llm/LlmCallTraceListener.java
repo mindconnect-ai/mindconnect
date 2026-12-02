@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.adapter.llm;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.llm.model.domain.LlmCallEvent;
 
 /**
@@ -18,5 +19,5 @@ public interface LlmCallTraceListener {
     /** For a runtime that keeps no such traces. */
     LlmCallTraceListener NONE = (turnId, event) -> { };
 
-    void onCall(String turnId, LlmCallEvent event);
+    void onCall(TurnId turnId, LlmCallEvent event);
 }

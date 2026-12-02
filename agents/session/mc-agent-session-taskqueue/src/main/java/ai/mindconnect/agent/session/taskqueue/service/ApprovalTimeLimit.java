@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -57,7 +57,7 @@ final class ApprovalTimeLimit implements TaskWorker {
             return;
         }
         Map<String, Object> payload = new LinkedHashMap<>(CallerBoundWorker.callerOf(turnTask));
-        payload.put(TURN_ID, approval.turnId());
+        payload.put(TURN_ID, approval.turnId().value());
         payload.put(CALL_ID, approval.id());
         payload.put(LIMIT, limit.toString());
         queue.submit(TaskSubmission.of(TYPE, payload).after(limit).withId(idOf(approval.turnId(), approval.id())));
@@ -69,12 +69,12 @@ final class ApprovalTimeLimit implements TaskWorker {
     }
 
     /** Withdraws the time limit of the approval of call {@code callId} of turn {@code turnId}, if it waits. */
-    static void withdraw(TaskQueue queue, String turnId, String callId) {
+    static void withdraw(TaskQueue queue, TurnId turnId, String callId) {
         queue.cancel(idOf(turnId, callId));
     }
 
-    private static String idOf(String turnId, String callId) {
-        return TYPE + "/" + turnId + "/" + callId;
+    private static String idOf(TurnId turnId, String callId) {
+        return TYPE + "/" + turnId.value() + "/" + callId;
     }
 
     @Override

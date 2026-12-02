@@ -17,12 +17,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 
@@ -75,14 +75,14 @@ class TurnFrameWireFormatTest {
                 sub(new TurnStreamEvent.ToolCallStarted("c4", "glob", Map.of("pattern", "*.java"), 1)),
                 sub(new TurnStreamEvent.ToolCallResult("c3", "grep", "Main.java")),
                 sub(new TurnStreamEvent.ToolCallFailed("c4", "glob", "timed out")),
-                sub(new TurnInterruptionEvent.ApprovalRequested("c5", "bash", Map.of("command", "rm x"), "child",
-                        "t2", true)),
+                sub(new TurnInterruptionEvent.ApprovalRequested("c5", "bash", Map.of("command", "rm x"), SessionId.of("child"),
+                        TurnId.of("t2"), true)),
                 own(new TurnInterruptionEvent.ApprovalRequested("c6", "write_file", Map.of("path", "b.txt"), null,
-                        "t1", true)),
+                        TurnId.of("t1"), true)),
                 sub(new TurnInterruptionEvent.InputRequested("c7", "question", "ask_user", Map.of("text", "Why?"))),
                 sub(new SessionStreamEvent.Waiting()),
-                sub(new SessionStreamEvent.ApprovalResolved("c5", null, "t2", Resolution.TIMED_OUT)),
-                own(new SessionStreamEvent.ApprovalResolved("c6", "s1", "t1", Resolution.APPROVED)),
+                sub(new SessionStreamEvent.ApprovalResolved("c5", null, TurnId.of("t2"), Resolution.TIMED_OUT)),
+                own(new SessionStreamEvent.ApprovalResolved("c6", SessionId.of("s1"), TurnId.of("t1"), Resolution.APPROVED)),
                 sub(new SessionStreamEvent.Resumed()),
                 sub(new SessionStreamEvent.Steered("m0", "Not there.")),
                 sub(new TurnStreamEvent.TurnUsage(3, 4, 0, 0)),

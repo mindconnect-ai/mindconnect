@@ -7,9 +7,11 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.common.assembly.CloseableGroup;
@@ -38,7 +40,7 @@ class LoopAdapterFactoryTest {
     void an_agent_without_a_model_runs_on_the_default_config_through_the_runtime_behind_it() {
         List<AutoCloseable> closing = new ArrayList<>();
 
-        LlmAnswer answer = echoModel(closing).ask("r1", "s1",
+        LlmAnswer answer = echoModel(closing).ask(TurnId.of("r1"), SessionId.of("s1"),
                 new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(TurnMessage.user("Hi"))), event -> { });
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("gpt-test with secret");

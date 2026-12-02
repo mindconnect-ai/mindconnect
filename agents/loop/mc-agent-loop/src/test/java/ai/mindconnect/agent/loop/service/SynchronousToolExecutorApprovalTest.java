@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.service;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +20,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 
@@ -38,44 +40,44 @@ class SynchronousToolExecutorApprovalTest {
 
     @Test
     void aCallThatNeedsNoApprovalRunsAtOnce() {
-        executor.execute("r1", "s1", call("c1", "list_files"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "list_files"));
 
-        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("a.tmp"));
-        assertThat(executor.waitingInterruptions("r1")).isEmpty();
+        assertThat(executor.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("a.tmp"));
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).isEmpty();
     }
 
     @Test
     void aCallThatNeedsApprovalWaitsAndDoesNotRun() {
-        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
 
-        assertThat(executor.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
-        assertThat(executor.waitingInterruptions("r1")).singleElement().satisfies(waiting -> {
+        assertThat(executor.result(SessionId.of("s1"), "c1")).isInstanceOf(ToolResult.Running.class);
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).singleElement().satisfies(waiting -> {
             assertThat(waiting.id()).isEqualTo("c1");
             assertThat(waiting.kind()).isEqualTo(Interruption.TOOL_APPROVAL);
-            assertThat(waiting.turnId()).isEqualTo("r1");
-            assertThat(waiting.sessionId()).isEqualTo("s1");
+            assertThat(waiting.turnId()).isEqualTo(TurnId.of("r1"));
+            assertThat(waiting.sessionId()).isEqualTo(SessionId.of("s1"));
         });
         assertThat(deletions).hasValue(0);
     }
 
     @Test
     void anApprovedCallRunsAndItsResultIsThere() {
-        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
 
         executor.answer(InterruptionAnswer.approve("c1"));
 
-        assertThat(executor.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
-        assertThat(executor.waitingInterruptions("r1")).isEmpty();
+        assertThat(executor.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).isEmpty();
         assertThat(deletions).hasValue(1);
     }
 
     @Test
     void aDeniedCallFailsWithTheReasonAndNeverRuns() {
-        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
 
         executor.answer(InterruptionAnswer.reject("c1", "keep it"));
 
-        assertThat(executor.result("s1", "c1"))
+        assertThat(executor.result(SessionId.of("s1"), "c1"))
                 .usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.failed(
                         "The user did not approve this call: keep it. Do not request it again; go on without it, "
                                 + "or ask the user what to do instead."));
@@ -84,27 +86,27 @@ class SynchronousToolExecutorApprovalTest {
 
     @Test
     void the_same_call_again_in_the_same_turn_is_refused_without_asking() {
-        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
         executor.answer(InterruptionAnswer.reject("c1", ""));
 
-        executor.execute("r1", "s1", call("c2", "delete_file"));
-        executor.execute("r1", "s1", ToolCall.of("c3", "delete_file", Map.of("path", "b.tmp")));
-        executor.execute("r2", "s1", call("c4", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c2", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), ToolCall.of("c3", "delete_file", Map.of("path", "b.tmp")));
+        executor.execute(TurnId.of("r2"), SessionId.of("s1"), call("c4", "delete_file"));
 
-        assertThat(executor.result("s1", "c2")).usingRecursiveComparison().ignoringFields("durationMs")
-                .isEqualTo(executor.result("s1", "c1"));
-        assertThat(executor.waitingInterruptions("r1")).extracting(Interruption::id).containsExactly("c3");
-        assertThat(executor.waitingInterruptions("r2")).extracting(Interruption::id).containsExactly("c4");
+        assertThat(executor.result(SessionId.of("s1"), "c2")).usingRecursiveComparison().ignoringFields("durationMs")
+                .isEqualTo(executor.result(SessionId.of("s1"), "c1"));
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).extracting(Interruption::id).containsExactly("c3");
+        assertThat(executor.waitingInterruptions(TurnId.of("r2"))).extracting(Interruption::id).containsExactly("c4");
     }
 
     @Test
     void a_tool_approved_for_good_is_not_asked_about_again() {
-        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
         executor.answer(InterruptionAnswer.approveForSession("c1"));
 
-        executor.execute("r1", "s1", call("c2", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c2", "delete_file"));
 
-        assertThat(executor.result("s1", "c2")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(executor.result(SessionId.of("s1"), "c2")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
     }
 
     @Test
@@ -112,13 +114,13 @@ class SynchronousToolExecutorApprovalTest {
         SynchronousToolExecutor everyTime = new SynchronousToolExecutor(plain, task -> {
             throw new IllegalArgumentException("no agents here");
         }, name -> ToolPermission.decide(List.of(PermissionRule.ask("delete_file")), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
-        everyTime.execute("r1", "s1", call("c1", "delete_file"));
+        everyTime.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
         everyTime.answer(InterruptionAnswer.approveForSession("c1"));
 
-        everyTime.execute("r1", "s1", call("c2", "delete_file"));
+        everyTime.execute(TurnId.of("r1"), SessionId.of("s1"), call("c2", "delete_file"));
 
-        assertThat(everyTime.result("s1", "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
-        assertThat(everyTime.result("s1", "c2")).isInstanceOf(ToolResult.Running.class);
+        assertThat(everyTime.result(SessionId.of("s1"), "c1")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("deleted a.tmp"));
+        assertThat(everyTime.result(SessionId.of("s1"), "c2")).isInstanceOf(ToolResult.Running.class);
         assertThat(deletions).hasValue(1);
     }
 
@@ -128,11 +130,11 @@ class SynchronousToolExecutorApprovalTest {
             throw new IllegalArgumentException("no agents here");
         }, name -> ToolPermission.decide(List.of(PermissionRule.allow(PermissionRule.ANY), PermissionRule.ask("delete_file")), PermissionMode.DEFAULT, ToolBinding.of(name), () -> false));
 
-        asking.execute("r1", "s1", call("c1", "delete_file"));
-        asking.execute("r1", "s1", call("c2", "list_files"));
+        asking.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
+        asking.execute(TurnId.of("r1"), SessionId.of("s1"), call("c2", "list_files"));
 
-        assertThat(asking.result("s1", "c1")).isInstanceOf(ToolResult.Running.class);
-        assertThat(asking.result("s1", "c2")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("a.tmp"));
+        assertThat(asking.result(SessionId.of("s1"), "c1")).isInstanceOf(ToolResult.Running.class);
+        assertThat(asking.result(SessionId.of("s1"), "c2")).usingRecursiveComparison().ignoringFields("durationMs").isEqualTo(ToolResult.ok("a.tmp"));
     }
 
     @Test
@@ -141,14 +143,14 @@ class SynchronousToolExecutorApprovalTest {
             throw new IllegalArgumentException("no agents here");
         }, name -> ToolPermission.decide(List.of(PermissionRule.allow("delete_file")), PermissionMode.ASK, ToolBinding.of(name), () -> false));
 
-        askingUnruled.execute("r1", "s1", call("c1", "delete_file"));
-        askingUnruled.execute("r1", "s1", call("c2", "list_files"));
+        askingUnruled.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
+        askingUnruled.execute(TurnId.of("r1"), SessionId.of("s1"), call("c2", "list_files"));
 
-        assertThat(askingUnruled.result("s1", "c1")).isInstanceOfSatisfying(ToolResult.Finished.class, finished -> {
+        assertThat(askingUnruled.result(SessionId.of("s1"), "c1")).isInstanceOfSatisfying(ToolResult.Finished.class, finished -> {
             assertThat(finished.output()).isEqualTo("deleted a.tmp");
             assertThat(finished.failed()).isFalse();
         });
-        assertThat(askingUnruled.result("s1", "c2")).isInstanceOf(ToolResult.Running.class);
+        assertThat(askingUnruled.result(SessionId.of("s1"), "c2")).isInstanceOf(ToolResult.Running.class);
     }
 
     @Test
@@ -159,22 +161,22 @@ class SynchronousToolExecutorApprovalTest {
 
     @Test
     void a_refusal_is_forgotten_when_its_turn_ends() {
-        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
         executor.answer(InterruptionAnswer.reject("c1", ""));
 
-        executor.turnEnded("r1");
-        executor.execute("r1", "s1", call("c2", "delete_file"));
+        executor.turnEnded(TurnId.of("r1"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c2", "delete_file"));
 
-        assertThat(executor.result("s1", "c2")).isInstanceOf(ToolResult.Running.class);
+        assertThat(executor.result(SessionId.of("s1"), "c2")).isInstanceOf(ToolResult.Running.class);
     }
 
     @Test
     void cancellingTheTurnDropsItsWaitingCalls() {
-        executor.execute("r1", "s1", call("c1", "delete_file"));
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
 
-        executor.cancel("r1");
+        executor.cancel(TurnId.of("r1"));
 
-        assertThat(executor.waitingInterruptions("r1")).isEmpty();
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).isEmpty();
         assertThat(deletions).hasValue(0);
     }
 

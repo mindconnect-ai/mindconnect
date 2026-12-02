@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.trace.adapter.pg;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -32,7 +33,7 @@ class PgLlmCallTraceRepositoryTest {
         repo = new PgLlmCallTraceRepository(sql, LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), ScopeSupplier.fixed(NS)).initSchema();
     }
 
-    private LlmCallTrace trace(String turn, String parentTurn, long atMillis) {
+    private LlmCallTrace trace(TurnId turn, TurnId parentTurn, long atMillis) {
         return new LlmCallTrace(TraceId.random(),
                 new TraceContext(session, turn, parentTurn, parentTurn == null ? 0 : 1, "agent"),
                 Instant.ofEpochMilli(atMillis), 12L, "agent-default", "claude-sonnet-5", 100, 20, 0, 0, "stop",
@@ -41,7 +42,7 @@ class PgLlmCallTraceRepositoryTest {
 
     @Test
     void aTraceSurvivesTheRoundTripAndIsFoundEveryWay() {
-        String turn = turn();
+        TurnId turn = turn();
         LlmCallTrace t = trace(turn, null, 1_000);
         repo.save(t);
 
@@ -52,9 +53,9 @@ class PgLlmCallTraceRepositoryTest {
 
     @Test
     void descendantsAreTheWholeSubtreeInStartOrder() {
-        String root = turn();
-        String childTurn = turn();
-        String grandchildTurn = turn();
+        TurnId root = turn();
+        TurnId childTurn = turn();
+        TurnId grandchildTurn = turn();
         LlmCallTrace rootCall = trace(root, null, 1_000);
         LlmCallTrace child = trace(childTurn, root, 3_000);
         LlmCallTrace grandchild = trace(grandchildTurn, childTurn, 2_000);
@@ -84,7 +85,7 @@ class PgLlmCallTraceRepositoryTest {
     @Test
     void aSessionKeepsOnlyItsNewestTraces() {
         PgLlmCallTraceRepository small = new PgLlmCallTraceRepository(sql, 3, ScopeSupplier.fixed(NS));
-        String turn = turn();
+        TurnId turn = turn();
         IntStream.rangeClosed(1, 5).forEach(i -> small.save(trace(turn, null, i * 1_000L)));
 
         assertThat(small.findBySession(session))
@@ -106,7 +107,7 @@ class PgLlmCallTraceRepositoryTest {
         assertThat(repo.findBySession(otherSession)).containsExactly(theirs);
     }
 
-    private static String turn() {
-        return java.util.UUID.randomUUID().toString();
+    private static TurnId turn() {
+        return TurnId.random();
     }
 }

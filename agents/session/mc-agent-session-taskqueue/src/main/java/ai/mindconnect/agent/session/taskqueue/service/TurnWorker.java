@@ -16,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
@@ -24,7 +25,6 @@ import ai.mindconnect.agent.loop.service.DefaultAgentRound;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -131,9 +131,9 @@ final class TurnWorker implements TaskWorker {
                         () -> instructionRenderer.render(agentContext), sessionToolResolver.forSession(turn.agent(), session),
                         turn.agent().modelSettings(), turn.agent()::toolNameOf),
                 turn.agent().maxRounds());
-        taskContext.onCancel(() -> loop.cancel(turnId.value()));
+        taskContext.onCancel(() -> loop.cancel(turnId));
         StoredSteeringInbox steering = new StoredSteeringInbox(sessionStore, turn);
-        TurnContext context = new TurnContext(turnId.value(), turn.sessionId().value(),
+        TurnContext context = new TurnContext(turnId, turn.sessionId(),
                 new StoredTurnJournal(sessionStore, turn.sessionId(), taskContext::cancelRequested),
                 sessionEventTranslator::report, steering, List.of(new AnswerHookAdvisor(hookRunner, agentContext)));
 
@@ -256,7 +256,7 @@ final class TurnWorker implements TaskWorker {
                         ? Resolution.TIMED_OUT
                         : answer.approved() ? Resolution.APPROVED
                         : Resolution.REJECTED);
-                QueuedToolExecutor.startTool(taskContext, TurnId.of(interruption.turnId()), SessionId.of(interruption.sessionId()),
+                QueuedToolExecutor.startTool(taskContext, interruption.turnId(), interruption.sessionId(),
                         interruption.call(),
                         Optional.of(answer));
             } else {

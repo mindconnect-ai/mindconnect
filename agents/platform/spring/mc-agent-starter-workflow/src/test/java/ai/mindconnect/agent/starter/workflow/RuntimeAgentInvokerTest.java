@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -58,7 +59,7 @@ class RuntimeAgentInvokerTest {
     private final Map<String, Deque<Function<SessionId, TurnMessage>>> scripts = new ConcurrentHashMap<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
             Function<SessionId, TurnMessage> next;
             synchronized (script) {
                 Optional<Deque<Function<SessionId, TurnMessage>>> own = scripts.entrySet().stream()
@@ -69,11 +70,11 @@ class RuntimeAgentInvokerTest {
                 }
                 next = own.get().pop();
             }
-            return LlmAnswer.of(List.of(next.apply(SessionId.of(sessionId))), Usage.of(10, 1));
+            return LlmAnswer.of(List.of(next.apply(sessionId)), Usage.of(10, 1));
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     };
 

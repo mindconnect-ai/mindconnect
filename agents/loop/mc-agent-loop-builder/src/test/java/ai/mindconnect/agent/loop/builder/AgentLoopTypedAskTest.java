@@ -94,7 +94,7 @@ class AgentLoopTypedAskTest {
         TurnFailedException failed = catchThrowableOfType(TurnFailedException.class,
                 () -> loop().ask(conversation, "How many desks?", Stock.class));
 
-        String turnId = conversation.load().getFirst().turnId();
+        String turnId = conversation.load().getFirst().turnId().value();
         assertThat(failed.getMessage()).contains(turnId).contains("Stock");
         assertThat(conversation.load().getLast().text()).isEqualTo("Still three.");
     }

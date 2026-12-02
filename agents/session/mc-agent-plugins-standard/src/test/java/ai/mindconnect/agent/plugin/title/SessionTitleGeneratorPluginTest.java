@@ -18,6 +18,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -101,7 +102,7 @@ class SessionTitleGeneratorPluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
                 asked.add(prompt);
                 return new LlmAnswer(List.of(TurnMessage.assistant("Greeting [NAME_1]")), Usage.of(1, 1), cutOff);
             }
@@ -112,7 +113,7 @@ class SessionTitleGeneratorPluginTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         });
         registry.provide(SessionEventPublisher.class, () -> event -> { });

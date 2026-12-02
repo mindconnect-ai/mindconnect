@@ -11,12 +11,14 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.function.Predicate;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -62,7 +64,7 @@ public final class ScriptedModel implements ModelGateway {
      * @param turnId who the call is for: the turn's id, or the name of a background task with
      *               the session's id, such as {@code session-title-<session>}
      */
-    public record Request(String turnId, String sessionId, LlmPrompt prompt) {
+    public record Request(TurnId turnId, SessionId sessionId, LlmPrompt prompt) {
 
         public String instructions() {
             return prompt.instructions();
@@ -224,7 +226,7 @@ public final class ScriptedModel implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener turnEventListener) {
+    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener) {
         Request request = new Request(turnId, sessionId, prompt);
         for (Route route : routes) {
             if (route.which().test(request)) {
@@ -244,7 +246,7 @@ public final class ScriptedModel implements ModelGateway {
 
     /** Nothing to abort: a call answers at once, and one that is held stays held. */
     @Override
-    public void cancel(String turnId) {
+    public void cancel(TurnId turnId) {
     }
 
     private ScriptedModel add(Step step) {

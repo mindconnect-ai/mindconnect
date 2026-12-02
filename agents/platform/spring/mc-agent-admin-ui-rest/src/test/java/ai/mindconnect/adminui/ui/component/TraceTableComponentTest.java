@@ -2,6 +2,7 @@ package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.adminui.ui.component.TraceTableComponent.Query;
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
 import ai.mindconnect.agent.trace.domain.TraceContext;
 import ai.mindconnect.agent.trace.domain.TraceId;
@@ -37,7 +38,7 @@ class TraceTableComponentTest {
 
     private static LlmCallTrace call(String id, Instant at, String turn, String parentTurn,
                                      int depth, String agent, String model, Integer errorStatus) {
-        var ctx = new TraceContext(SESSION, turn, parentTurn, depth, agent);
+        var ctx = new TraceContext(SESSION, TurnId.of(turn), parentTurn == null ? null : TurnId.of(parentTurn), depth, agent);
         return new LlmCallTrace(TraceId.of(id), ctx, at, 1200, "default", model,
                 100, 20, 0, 0, errorStatus == null ? "STOP" : null, "{}", List.of(), null,
                 errorStatus, errorStatus == null ? null : "boom");

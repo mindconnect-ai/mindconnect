@@ -1,0 +1,1 @@
+{"sequence":2,"storedAt":1796030100.000000000,"message":{"id":"m-2","turnId":"5d0b6c1e-2f4a-4e8b-a3c9-71e2d4b6f0a8","type":"TOOL_CALL","content":[],"toolCalls":[{"callId":"call_7Qx2","name":"read_file","arguments":{"path":"notes.md"},"tool":"read_file"}],"metadata":{"callIds":["call_7Qx2"]}}}

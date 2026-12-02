@@ -3,7 +3,6 @@ package ai.mindconnect.agent.session.service;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import ai.mindconnect.agent.session.domain.TurnId;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
@@ -23,6 +22,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
@@ -80,10 +80,10 @@ public abstract class SessionStoreContract {
         store.create(session);
 
         List<TurnMessage> first = store.append(session.id(), List.of(
-                TurnMessage.user(List.of(new ContentPart.Text("Hello"))).inTurn("t1"),
-                TurnMessage.assistant("Hello back").inTurn("t1")));
+                TurnMessage.user(List.of(new ContentPart.Text("Hello"))).inTurn(TurnId.of("t1")),
+                TurnMessage.assistant("Hello back").inTurn(TurnId.of("t1"))));
         List<TurnMessage> second = store.append(session.id(), List.of(
-                TurnMessage.user(List.of(new ContentPart.Text("Again"))).inTurn("t2")));
+                TurnMessage.user(List.of(new ContentPart.Text("Again"))).inTurn(TurnId.of("t2"))));
 
         assertThat(first).extracting(TurnMessage::id).doesNotContainNull().doesNotHaveDuplicates();
         assertThat(store.messages(session.id())).extracting(TurnMessage::id).containsExactly(
@@ -100,11 +100,11 @@ public abstract class SessionStoreContract {
         List<TurnMessage> written = List.of(
                 TurnMessage.user(List.of(new ContentPart.Text("What is on this?"),
                         ContentPart.Image.of(new ContentPart.MediaSource.Url("https://example.org/a.png"))))
-                        .inTurn("t1"),
+                        .inTurn(TurnId.of("t1")),
                 TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of("command", "ls"))))
-                        .inTurn("t1"),
-                TurnMessage.toolResult("c1", "bash", "a.png", false).inTurn("t1"),
-                TurnMessage.assistant("A picture.").inTurn("t1"));
+                        .inTurn(TurnId.of("t1")),
+                TurnMessage.toolResult("c1", "bash", "a.png", false).inTurn(TurnId.of("t1")),
+                TurnMessage.assistant("A picture.").inTurn(TurnId.of("t1")));
 
         List<TurnMessage> stored = store.append(session.id(), written);
 
@@ -118,9 +118,9 @@ public abstract class SessionStoreContract {
         Session session = aSession("s1");
         store.create(session);
         store.append(session.id(), List.of(
-                TurnMessage.user(List.of(new ContentPart.Text("one"))).inTurn("t1"),
-                TurnMessage.user(List.of(new ContentPart.Text("two"))).inTurn("t2"),
-                TurnMessage.assistant("two back").inTurn("t2")));
+                TurnMessage.user(List.of(new ContentPart.Text("one"))).inTurn(TurnId.of("t1")),
+                TurnMessage.user(List.of(new ContentPart.Text("two"))).inTurn(TurnId.of("t2")),
+                TurnMessage.assistant("two back").inTurn(TurnId.of("t2"))));
 
         assertThat(store.messages(session.id(), TurnId.of("t2")))
                 .extracting(TurnMessage::text).containsExactly("two", "two back");

@@ -19,7 +19,7 @@ public final class TurnMessageConverter {
     public Map<String, Object> toJson(TurnMessage message) {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("id", message.id());
-        json.put("turnId", message.turnId());
+        json.put("turnId", message.turnId() == null ? null : message.turnId().value());
         json.put("type", message.type().name());
         json.put("content", contentToJson(message.content()));
         json.put("toolCalls", message.toolCalls().stream().map(call -> {
@@ -38,7 +38,7 @@ public final class TurnMessageConverter {
     public TurnMessage fromJson(Map<String, Object> json) {
         return new TurnMessage(
                 (String) json.get("id"),
-                (String) json.get("turnId"),
+                json.get("turnId") instanceof String turnId ? TurnId.of(turnId) : null,
                 TurnMessage.Type.valueOf((String) json.get("type")),
                 contentFromJson((List<Map<String, Object>>) json.get("content")),
                 ((List<Map<String, Object>>) json.get("toolCalls")).stream()

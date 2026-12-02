@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.service;
 
 import java.util.Optional;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,7 +20,6 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.plugin.DefaultPluginRegistry;

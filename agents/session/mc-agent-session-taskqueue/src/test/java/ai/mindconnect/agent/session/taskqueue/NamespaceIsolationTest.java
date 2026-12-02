@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.taskqueue;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskQueue;
 import java.util.function.Consumer;
 import java.util.concurrent.Callable;
@@ -30,7 +31,6 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionService;
@@ -85,14 +85,14 @@ class NamespaceIsolationTest {
             into.provide(ScopeSupplier.class, () -> namespaces);
             into.provide(ModelGateway.class, () -> new ModelGateway() {
                 @Override
-                public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+                public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
                     requests.add(request);
                     organisations.add(namespaces.get().attribute("organisation").orElse("none"));
                     return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
                 }
 
                 @Override
-                public void cancel(String requestId) {
+                public void cancel(TurnId requestId) {
                 }
             });
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));

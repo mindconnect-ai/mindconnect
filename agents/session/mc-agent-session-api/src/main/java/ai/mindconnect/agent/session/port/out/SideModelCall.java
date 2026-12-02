@@ -4,6 +4,7 @@ import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.domain.AgentContext;
@@ -36,7 +37,7 @@ public final class SideModelCall {
     public static LlmAnswer answer(PluginRegistry registry, AgentContext context, LlmPrompt prompt, String purpose,
                                    String callId) {
         return registry.run(SessionHook.MODEL_CALL, new ModelCall(context, prompt, purpose, event -> { }),
-                call -> registry.get(ModelGateway.class).ask(callId, context.session().id().value(),
+                call -> registry.get(ModelGateway.class).ask(TurnId.of(callId), context.session().id(),
                         call.prompt(), call.listener()::accept));
     }
 

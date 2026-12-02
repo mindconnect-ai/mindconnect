@@ -20,6 +20,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -91,7 +92,7 @@ class EffectiveConfigurationTest {
                     LlmCallTraceRepository traces = registry.get(LlmCallTraceRepository.class);
                     for (int i = 0; i < 5; i++) {
                         traces.save(new LlmCallTrace(TraceId.random(),
-                                new TraceContext(root.id(), "turn-" + i, null, 0, "helper"),
+                                new TraceContext(root.id(), TurnId.of("turn-" + i), null, 0, "helper"),
                                 Instant.now(), 1, "any", "any", 0, 0, 0, 0, "stop", "{}", List.of(), null, null, null));
                     }
                     assertThat(traces.findBySession(root.id())).hasSize(3);

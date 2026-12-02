@@ -2,14 +2,13 @@ package ai.mindconnect.agent.session.service;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -54,7 +53,7 @@ public final class TurnAcceptor {
         // Read again: a hook may have brought the session up to date.
         AgentDefinition agent = hookRunner.run(SessionHook.TURN_AGENT, sessionStore.find(session.id()).orElse(session),
                 TurnAcceptor::agentOf);
-        Turn turn = new Turn(TurnId.of(UUID.randomUUID().toString()), Optional.empty(), session.id(),
+        Turn turn = new Turn(TurnId.random(), Optional.empty(), session.id(),
                 agent.withModelSettings(ModelSettingsResolver.effective(agent.modelSettings(), session,
                         modelSettings.get())),
                 TurnStatus.QUEUED, List.of(), Optional.empty(), Optional.empty());

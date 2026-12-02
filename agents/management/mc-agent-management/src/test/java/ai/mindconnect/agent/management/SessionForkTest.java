@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management;
 
 import java.nio.file.Path;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,7 +38,6 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
@@ -93,7 +93,7 @@ class SessionForkTest {
         }
     }
 
-    private void turn(SessionId session, String turn, String asked, String answered) {
+    private void turn(SessionId session, TurnId turn, String asked, String answered) {
         store.append(session, List.of(TurnMessage.user(asked).inTurn(turn), TurnMessage.assistant(answered).inTurn(turn)));
     }
 
@@ -104,8 +104,8 @@ class SessionForkTest {
     @Test
     void a_fork_starts_with_every_whole_turn_and_is_the_same_kind_of_session() {
         ManagedSession source = chat();
-        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
-        turn(source.id(), "t2", "Which is cheapest?", "B.");
+        turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
+        turn(source.id(), TurnId.of("t2"), "Which is cheapest?", "B.");
         told.clear();
 
         ManagedSession fork = management.fork(source.id());
@@ -122,9 +122,9 @@ class SessionForkTest {
     @Test
     void a_turn_still_under_way_is_not_taken_along() {
         ManagedSession source = chat();
-        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
-        store.append(source.id(), List.of(TurnMessage.user("Check B's terms.").inTurn("t2"),
-                TurnMessage.toolCalls(List.of(ToolCall.of("c1", "web_search", Map.of()))).inTurn("t2")));
+        turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
+        store.append(source.id(), List.of(TurnMessage.user("Check B's terms.").inTurn(TurnId.of("t2")),
+                TurnMessage.toolCalls(List.of(ToolCall.of("c1", "web_search", Map.of()))).inTurn(TurnId.of("t2"))));
         running.put(source.id(), new Turn(TurnId.of("t2"), Optional.empty(), source.id(), HELPER, TurnStatus.RUNNING,
                 List.of(), Optional.empty(), Optional.empty()));
 
@@ -136,11 +136,11 @@ class SessionForkTest {
     @Test
     void fork_and_source_go_their_own_ways() {
         ManagedSession source = chat();
-        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
         ManagedSession fork = management.fork(source.id());
 
-        turn(source.id(), "t2", "Drop A.", "B, C.");
-        turn(fork.id(), "t3", "Drop C.", "A, B.");
+        turn(source.id(), TurnId.of("t2"), "Drop A.", "B, C.");
+        turn(fork.id(), TurnId.of("t3"), "Drop C.", "A, B.");
 
         assertThat(texts(source.id())).containsExactly("List the vendors.", "A, B, C.", "Drop A.", "B, C.");
         assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.", "Drop C.", "A, B.");
@@ -149,7 +149,7 @@ class SessionForkTest {
     @Test
     void a_fork_as_child_has_its_source_as_parent_and_is_among_its_children() {
         ManagedSession source = chat();
-        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
         told.clear();
 
         ManagedSession child = management.forkAsChild(source.id());
@@ -182,7 +182,7 @@ class SessionForkTest {
         ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
         ManagedSession source = management.open(management.specOn(ADA, stored.id()));
-        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
         management.changeAgent(source.id(), HELPER.withModel("gpt-other"));
         AgentDefinition edited = HELPER.withInstructions("Help in German.");
         agents.update(stored.id(), agent -> agent.withDefinition(edited));
@@ -200,7 +200,7 @@ class SessionForkTest {
     @Test
     void the_summary_goes_along_only_where_the_fork_has_what_it_sums_up() {
         ManagedSession source = chat();
-        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
         String through = store.messages(source.id()).get(1).id();
         SessionSummaryStore summaries = new SessionSummaryStore(() -> store);
         summaries.save(source.id(), new ConversationSummary("Vendors listed.", through));
@@ -234,7 +234,7 @@ class SessionForkTest {
     @Test
     void what_waits_for_the_source_stays_with_it() {
         ManagedSession source = chat();
-        turn(source.id(), "t1", "List the vendors.", "A, B, C.");
+        turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
         store.updateSteering(source.id(), steering -> steering.with(new WaitingMessage(
                 "m1", WaitingMessage.Kind.STEERING, TurnId.of("t1"), java.util.List.of(ai.mindconnect.agent.loop.domain.ContentPart.text("Skip C.")),
                 Instant.now())));

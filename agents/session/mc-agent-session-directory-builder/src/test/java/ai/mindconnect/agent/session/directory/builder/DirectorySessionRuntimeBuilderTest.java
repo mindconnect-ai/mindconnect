@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.directory.builder;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -21,6 +22,7 @@ import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
@@ -121,8 +123,8 @@ class DirectorySessionRuntimeBuilderTest {
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
-                if (requestId.startsWith("session-title")) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+                if (requestId.value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
                 asked.add(request);
@@ -135,7 +137,7 @@ class DirectorySessionRuntimeBuilderTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
 
@@ -158,8 +160,8 @@ class DirectorySessionRuntimeBuilderTest {
         List<Integer> calls = new CopyOnWriteArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
-                if (requestId.startsWith("session-title")) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+                if (requestId.value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
                 calls.add(1);
@@ -171,7 +173,7 @@ class DirectorySessionRuntimeBuilderTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
 
@@ -375,15 +377,15 @@ class DirectorySessionRuntimeBuilderTest {
     /** Answers every turn the same; the title a session gets after its first turn has a script of its own. */
     private static ScriptedModel answering() {
         return new ScriptedModel().alwaysAnswer(ANSWER)
-                .forRequests(request -> request.turnId().startsWith("session-title"),
+                .forRequests(request -> request.turnId().value().startsWith("session-title"),
                         new ScriptedModel().alwaysAnswer("A title"));
     }
 
     private static ModelGateway callingFirst(ToolCall call, List<LlmPrompt> asked) {
         return new ModelGateway() {
             @Override
-            public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
-                if (requestId.startsWith("session-title")) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+                if (requestId.value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
                 asked.add(request);
@@ -394,7 +396,7 @@ class DirectorySessionRuntimeBuilderTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
     }

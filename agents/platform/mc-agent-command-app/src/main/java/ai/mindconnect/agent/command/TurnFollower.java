@@ -8,11 +8,11 @@ import java.util.Set;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
@@ -74,7 +74,7 @@ final class TurnFollower {
         List<TurnMessage> messages = context.runtime().sessionRuntime().messages(session.id());
         Set<TurnId> ran = new LinkedHashSet<>();
         messages.subList(Math.min(said, messages.size()), messages.size()).stream()
-                .map(TurnMessage::turnId).filter(Objects::nonNull).map(TurnId::of).forEach(ran::add);
+                .map(TurnMessage::turnId).filter(Objects::nonNull).forEach(ran::add);
         TurnService turnService = context.runtime().sessionRuntime().turnService();
         return Stream.concat(first.filter(turnId -> !ran.contains(turnId)).stream(), ran.stream())
                 .map(turnService::find).flatMap(Optional::stream).toList();

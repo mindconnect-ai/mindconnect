@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.loop.adapter.llm;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,11 +13,13 @@ import java.util.function.Function;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -29,14 +30,11 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.model.domain.Cancellation;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmCallEvent;
-import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
-import ai.mindconnect.llm.model.domain.ThinkingBlock;
 import ai.mindconnect.llm.model.domain.ToolCall;
-import ai.mindconnect.llm.model.domain.ToolDefinition;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 
 /**
@@ -65,7 +63,7 @@ import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 public final class LlmChatModelGateway implements ModelGateway {
 
     private static final Logger log = LoggerFactory.getLogger(LlmChatModelGateway.class);
-    private static final String THOUGHT_SIGNATURES = "llm.thoughtSignatures";
+    static final String THOUGHT_SIGNATURES = "llm.thoughtSignatures";
 
     private final LlmChatGateway chat;
     private final String defaultConfig;
@@ -73,7 +71,7 @@ public final class LlmChatModelGateway implements ModelGateway {
     private final Function<String, Optional<LlmConfig>> configurations;
     private final MediaReader media;
     /** The calls underway, each with the handle that closes its connection. */
-    private final Map<String, Cancellation> inFlight = new ConcurrentHashMap<>();
+    private final Map<TurnId, Cancellation> inFlight = new ConcurrentHashMap<>();
 
     /**
      * @param defaultConfig  the config an agent runs on when its model settings name none; {@code null} where
@@ -102,7 +100,7 @@ public final class LlmChatModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener turnEventListener) {
+    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener) {
         Cancellation cancellation = new Cancellation();
         inFlight.put(turnId, cancellation);
         StreamedAnswer answer = new StreamedAnswer(turnEventListener);
@@ -166,7 +164,7 @@ public final class LlmChatModelGateway implements ModelGateway {
     }
 
     @Override
-    public void cancel(String turnId) {
+    public void cancel(TurnId turnId) {
         Cancellation cancellation = inFlight.get(turnId);
         if (cancellation != null) {
             cancellation.cancel();
@@ -178,52 +176,10 @@ public final class LlmChatModelGateway implements ModelGateway {
         return model == null ? Optional.empty() : configurations.apply(model);
     }
 
-    private LlmChatGatewayRequest gatewayRequest(String turnId, LlmPrompt prompt) {
-        ModelSettings settings = prompt.modelSettings();
-        List<LlmMessage> messages = new ArrayList<>();
-        if (!prompt.instructions().isBlank()) {
-            messages.add(LlmMessage.system(prompt.instructions()));
-        }
-        MediaParts mediaParts = new MediaParts(media, configuration(settings).orElse(null), turnId, prompt.tools());
-        prompt.history().forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
-
-        return LlmChatGatewayRequestMapper.request(settings, defaultConfig, messages, prompt.tools().stream()
-                .map(tool -> ToolDefinition.of(tool.name(), tool.description(), tool.parametersSchema()))
-                .toList());
-    }
-
-    /** One history message as the model reads it; empty for a marker the model never sees. */
-    private static Optional<LlmMessage> llmMessage(TurnMessage message, MediaParts mediaParts) {
-        return switch (message.type()) {
-            case USER -> Optional.of(LlmMessage.user(message.content().stream()
-                    .map(part -> mediaParts.llmContent(part, message)).toList()));
-            case ASSISTANT -> Optional.of(LlmMessage.assistant(message.text()));
-            case TOOL_CALL -> Optional.of(LlmMessage.assistantWithToolCalls(
-                    thinkingBlocks(message), toolCalls(message)));
-            case TOOL_RESULT -> Optional.of(LlmMessage.tool(
-                    String.valueOf(message.callId().orElse(null)), message.text()));
-            case TOOL_DISPATCHED -> Optional.empty();
-        };
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<ToolCall> toolCalls(TurnMessage message) {
-        Map<String, String> signatures =
-                (Map<String, String>) message.metadata().getOrDefault(THOUGHT_SIGNATURES, Map.of());
-        return message.toolCalls().stream()
-                .map(call -> new ToolCall(call.callId(), call.toolName(), call.arguments(),
-                        signatures.get(call.callId())))
-                .toList();
-    }
-
-    @SuppressWarnings("unchecked")
-    private static List<ThinkingBlock> thinkingBlocks(TurnMessage message) {
-        List<Map<String, String>> stored =
-                (List<Map<String, String>>) message.metadata().getOrDefault(TurnMessage.THINKING_BLOCKS, List.of());
-        return stored.stream()
-                .map(block -> new ThinkingBlock(block.get("type"), block.get("text"),
-                        block.get("data"), block.get("signature")))
-                .toList();
+    private LlmChatGatewayRequest gatewayRequest(TurnId turnId, LlmPrompt prompt) {
+        MediaParts mediaParts = new MediaParts(media, configuration(prompt.modelSettings()).orElse(null), turnId,
+                prompt.tools());
+        return LlmChatGatewayRequestMapper.request(prompt, defaultConfig, mediaParts);
     }
 
     /** One call's stream, put together chunk by chunk. */

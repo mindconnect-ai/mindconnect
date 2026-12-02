@@ -3,12 +3,12 @@ package ai.mindconnect.agentrest.service;
 import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agentrest.stream.SessionStreamFrame;
 import ai.mindconnect.agentrest.stream.StreamAttachment;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnFollow;

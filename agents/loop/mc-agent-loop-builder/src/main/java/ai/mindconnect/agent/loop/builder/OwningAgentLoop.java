@@ -3,6 +3,7 @@ package ai.mindconnect.agent.loop.builder;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
@@ -35,7 +36,7 @@ final class OwningAgentLoop implements AgentLoop {
     }
 
     @Override
-    public void cancel(String turnId) {
+    public void cancel(TurnId turnId) {
         loop.cancel(turnId);
     }
 

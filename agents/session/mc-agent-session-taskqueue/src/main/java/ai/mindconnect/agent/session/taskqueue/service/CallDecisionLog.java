@@ -9,7 +9,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.session.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * What a turn has decided about its tool calls that no task says: which were
@@ -110,7 +110,7 @@ final class CallDecisionLog {
                                              SessionId sessionId) {
         ToolCall call = new ToolCall(callId, (String) decision.get("toolName"),
                 (Map<String, Object>) decision.get("arguments"), (String) decision.get("tool"));
-        return new Interruption(turnId.value(), sessionId.value(), (String) decision.get("interruptionKind"), call,
+        return new Interruption(turnId, sessionId, (String) decision.get("interruptionKind"), call,
                 (Map<String, Object>) decision.get("details"));
     }
 }

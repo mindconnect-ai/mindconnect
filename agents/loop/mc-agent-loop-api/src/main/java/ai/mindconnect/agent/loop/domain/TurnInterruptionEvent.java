@@ -2,6 +2,8 @@ package ai.mindconnect.agent.loop.domain;
 
 import java.util.Map;
 
+import ai.mindconnect.agent.SessionId;
+
 /**
  * The turn stops to ask somebody and stands still until it is resumed with
  * an answer to {@link #interruptionId}. The loop itself only sees a call that has
@@ -29,7 +31,7 @@ public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
      * @param forSession      whether "allow for this session" would count ({@link Interruption#approvableForSession()})
      */
     record ApprovalRequested(String interruptionId, String toolName, Map<String, Object> arguments,
-                             String originSessionId, String turnId, boolean forSession) implements TurnInterruptionEvent {
+                             SessionId originSessionId, TurnId turnId, boolean forSession) implements TurnInterruptionEvent {
         @Override public String kind() {
             return "approval_requested";
         }

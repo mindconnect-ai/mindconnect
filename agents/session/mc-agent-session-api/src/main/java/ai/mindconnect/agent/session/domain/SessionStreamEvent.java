@@ -3,8 +3,10 @@ package ai.mindconnect.agent.session.domain;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 
 /**
@@ -62,7 +64,7 @@ public sealed interface SessionStreamEvent extends StreamEvent {
      * @param originSessionId the session the call was made in
      * @param turnId          the turn whose call waited
      */
-    record ApprovalResolved(String interruptionId, String originSessionId, String turnId,
+    record ApprovalResolved(String interruptionId, SessionId originSessionId, TurnId turnId,
                             Resolution resolution) implements SessionStreamEvent {
 
         /** How the request was settled. */

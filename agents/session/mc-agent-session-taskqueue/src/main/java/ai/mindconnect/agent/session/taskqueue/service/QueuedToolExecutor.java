@@ -10,10 +10,10 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
@@ -45,7 +45,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public void execute(String turnId, String sessionId, ToolCall call) {
+    public void execute(TurnId turnId, SessionId sessionId, ToolCall call) {
         if (callDecisionLog.knows(call.callId()) || childOf(call.callId()).isPresent()) {
             return;     // started or decided before: a call is not started twice
         }
@@ -96,7 +96,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public ToolResult result(String sessionId, String callId) {
+    public ToolResult result(SessionId sessionId, String callId) {
         Optional<String> refusal = callDecisionLog.refusal(callId);
         if (refusal.isPresent()) {
             return new ToolResult.Finished(refusal.get(), true, 0);
@@ -159,12 +159,12 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public List<Interruption> waitingInterruptions(String turnId) {
+    public List<Interruption> waitingInterruptions(TurnId turnId) {
         return callDecisionLog.interruptions(turn.id(), session.id());
     }
 
     @Override
-    public void cancel(String turnId) {
+    public void cancel(TurnId turnId) {
         // Cancelling the turn's task cancels its children: the queue walks the tree.
     }
 }

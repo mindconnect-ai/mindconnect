@@ -17,7 +17,7 @@
     <description>
         The agent loop's API: the single message type a turn is made of, the loop
         and round it runs (port.in) and the ports storage, the model and tool
-        execution sit behind (port.out). Depends on mc-schema and mc-common only; the
+        execution sit behind (port.out). Depends on mc-schema, mc-common and mc-agent-domain only; the
         loop itself is mc-agent-loop.
     </description>
 
@@ -26,6 +26,12 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-schema</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- A turn names its session by the area's SessionId. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-domain</artifactId>
             <version>${project.version}</version>
         </dependency>
         <!-- CloseableGroup closes the parts of a combined tool resolver. -->

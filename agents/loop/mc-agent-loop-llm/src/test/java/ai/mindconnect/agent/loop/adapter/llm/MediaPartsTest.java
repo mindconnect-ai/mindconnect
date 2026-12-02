@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.llm.management.domain.LlmCapability;
@@ -33,27 +34,27 @@ class MediaPartsTest {
     }
 
     private static TurnMessage inTurn(String turnId) {
-        return TurnMessage.user(List.of(OWL)).inTurn(turnId);
+        return TurnMessage.user(List.of(OWL)).inTurn(TurnId.of(turnId));
     }
 
     @Test
     void a_stored_image_of_the_turn_underway_goes_to_a_model_that_reads_images() {
-        MediaParts parts = new MediaParts(STORE, model(Set.of(LlmCapability.VISION)), "t2", List.of());
+        MediaParts parts = new MediaParts(STORE, model(Set.of(LlmCapability.VISION)), TurnId.of("t2"), List.of());
 
         assertThat(parts.llmContent(OWL, inTurn("t2"))).isEqualTo(new LlmContent.Image("b3ds", "image/png"));
     }
 
     @Test
     void a_note_stands_in_for_what_the_model_is_not_shown() {
-        MediaParts reads = new MediaParts(STORE, model(Set.of(LlmCapability.VISION)), "t2", List.of());
+        MediaParts reads = new MediaParts(STORE, model(Set.of(LlmCapability.VISION)), TurnId.of("t2"), List.of());
 
         assertThat(text(reads.llmContent(OWL, inTurn("t1")))).as("an earlier turn's")
                 .isEqualTo("[System note — image attached: owl.png — sent in an earlier turn, not resent.]");
-        assertThat(text(new MediaParts(STORE, model(Set.of()), "t2", List.of()).llmContent(OWL, inTurn("t2"))))
+        assertThat(text(new MediaParts(STORE, model(Set.of()), TurnId.of("t2"), List.of()).llmContent(OWL, inTurn("t2"))))
                 .contains("this model does not read images");
-        assertThat(text(new MediaParts(STORE, null, "t2", List.of()).llmContent(OWL, inTurn("t2"))))
+        assertThat(text(new MediaParts(STORE, null, TurnId.of("t2"), List.of()).llmContent(OWL, inTurn("t2"))))
                 .as("a model nothing is known of").contains("does not read images");
-        assertThat(text(new MediaParts(MediaReader.none(), model(Set.of(LlmCapability.VISION)), "t2", List.of())
+        assertThat(text(new MediaParts(MediaReader.none(), model(Set.of(LlmCapability.VISION)), TurnId.of("t2"), List.of())
                 .llmContent(OWL, inTurn("t2")))).contains("no longer available");
     }
 

@@ -16,7 +16,7 @@ class TurnHistoryTest {
 
     // ── message fixtures ────────────────────────────────────────────────────
 
-    private static TurnMessage user(String text, String turnId) {
+    private static TurnMessage user(String text, TurnId turnId) {
         return new TurnMessage(null, turnId, TurnMessage.Type.USER,
                 List.of(new ContentPart.Text(text)), List.of(), Map.of());
     }
@@ -45,8 +45,8 @@ class TurnHistoryTest {
 
     @Test
     void a_turn_starts_at_a_user_message_of_a_new_turn_and_not_at_one_steered_into_it() {
-        List<TurnMessage> history = List.of(user("first", "t1"), TurnMessage.assistant("one"),
-                user("brief", "t2"), toolCall("c1", "search"), toolResult("c1"), user("steered", "t2"),
+        List<TurnMessage> history = List.of(user("first", TurnId.of("t1")), TurnMessage.assistant("one"),
+                user("brief", TurnId.of("t2")), toolCall("c1", "search"), toolResult("c1"), user("steered", TurnId.of("t2")),
                 user("untagged"));
 
         assertThat(TurnHistory.turnStarts(history)).containsExactly(0, 2, 6);
@@ -162,7 +162,7 @@ class TurnHistoryTest {
         // The runtime inserts a user message within a turn (an attachment
         // shown again): the call before it is still this turn's to run.
         List<TurnMessage> history = List.of(
-                user("A", "turn-1"), toolCall("c1", "show"), user("attachment again", "turn-1"));
+                user("A", TurnId.of("turn-1")), toolCall("c1", "show"), user("attachment again", TurnId.of("turn-1")));
 
         assertThat(runnable(TurnHistory.currentTurn(history))).containsExactly("c1");
     }
@@ -170,7 +170,7 @@ class TurnHistoryTest {
     @Test
     void a_user_message_of_another_turn_starts_a_new_turn() {
         List<TurnMessage> history = List.of(
-                user("A", "turn-1"), toolCall("old", "search"), user("B", "turn-2"));
+                user("A", TurnId.of("turn-1")), toolCall("old", "search"), user("B", TurnId.of("turn-2")));
 
         assertThat(TurnHistory.currentTurn(history)).hasSize(1);
         assertThat(runnable(TurnHistory.currentTurn(history))).isEmpty();

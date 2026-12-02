@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 import java.util.ArrayDeque;
@@ -38,7 +40,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionService;
@@ -86,7 +87,7 @@ class TurnStopEventTest {
     void assemble_the_engine() {
         ModelGateway model = new ModelGateway() {
             @Override
-            public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request,
+            public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
                                               TurnEventListener events) {
                 Object next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
                 if (next instanceof RuntimeException failure) {
@@ -96,7 +97,7 @@ class TurnStopEventTest {
             }
 
             @Override
-            public void cancel(String requestId) {
+            public void cancel(TurnId requestId) {
             }
         };
         registry.install(plugin("host", into -> {

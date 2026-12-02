@@ -3,6 +3,7 @@ package ai.mindconnect.agent.loop.port.out;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -63,6 +64,6 @@ class SchemaToolTest {
         });
 
         assertThat(turn.events()).isNotNull();
-        assertThat(turn.sessionId()).isEqualTo("local");
+        assertThat(turn.sessionId()).isEqualTo(SessionId.of("local"));
     }
 }

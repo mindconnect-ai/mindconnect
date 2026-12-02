@@ -8,10 +8,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
@@ -43,9 +45,9 @@ public final class DefaultAgentLoop implements AgentLoop {
     private final AgentRound round;
     private final int maxRounds;
     /** The requests a call of this loop is working on right now. */
-    private final Set<String> running = ConcurrentHashMap.newKeySet();
+    private final Set<TurnId> running = ConcurrentHashMap.newKeySet();
     /** Those of them told to stop — set from any thread, read by the one that runs the turn. */
-    private final Set<String> cancelled = ConcurrentHashMap.newKeySet();
+    private final Set<TurnId> cancelled = ConcurrentHashMap.newKeySet();
 
     /**
      * @param maxRounds the model rounds a turn may turn before its tool calls
@@ -82,7 +84,7 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     @Override
-    public void cancel(String turnId) {
+    public void cancel(TurnId turnId) {
         if (!running.contains(turnId)) {
             return;
         }
@@ -111,7 +113,7 @@ public final class DefaultAgentLoop implements AgentLoop {
 
     /** Runs the rounds as the request underway here and reports how the turn left. */
     private TurnOutcome turnToItsEnd(TurnContext turn, List<TurnMessage> history) {
-        String turnId = turn.turnId();
+        TurnId turnId = turn.turnId();
         // A cancel that raced the end of an earlier call of this request is not this call's.
         cancelled.remove(turnId);
         running.add(turnId);
@@ -132,8 +134,8 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     private TurnOutcome turnRounds(TurnContext turn, List<TurnMessage> history) {
-        String turnId = turn.turnId();
-        String sessionId = turn.sessionId();
+        TurnId turnId = turn.turnId();
+        SessionId sessionId = turn.sessionId();
         List<AgentRoundAdvisor> advisors = turn.advisors();
 
         // Where the turn stands is the journal's knowledge, not a caller's.

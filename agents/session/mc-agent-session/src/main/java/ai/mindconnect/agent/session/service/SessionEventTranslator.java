@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.service;
 
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import java.util.List;
 import java.util.Optional;
@@ -14,7 +15,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 
 /**
  * Puts one turn on its session's stream: what the agent loop reports of it

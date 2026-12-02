@@ -11,6 +11,7 @@ import java.util.concurrent.ExecutionException;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -18,7 +19,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -84,7 +84,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public SessionUsage usage(SessionId sessionId) {
-        Map<String, Boolean> ofThisSession = new HashMap<>();
+        Map<TurnId, Boolean> ofThisSession = new HashMap<>();
         return SessionUsage.of(registry.get(SessionStore.class).history(sessionId).stream()
                 .filter(stored -> stored.message().turnId() == null || ofThisSession.computeIfAbsent(
                         stored.message().turnId(), turnId -> isTurnOf(sessionId, turnId)))
@@ -105,8 +105,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
      * service does not know counts as the session's: what a fork was given stays counted once its
      * source is gone.
      */
-    private boolean isTurnOf(SessionId sessionId, String turnId) {
-        return turnService().find(TurnId.of(turnId)).map(turn -> turn.sessionId().equals(sessionId)).orElse(true);
+    private boolean isTurnOf(SessionId sessionId, TurnId turnId) {
+        return turnService().find(turnId).map(turn -> turn.sessionId().equals(sessionId)).orElse(true);
     }
 
     @Override

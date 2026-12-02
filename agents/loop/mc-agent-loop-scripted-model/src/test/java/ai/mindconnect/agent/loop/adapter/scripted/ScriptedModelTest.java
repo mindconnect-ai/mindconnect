@@ -12,12 +12,14 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -45,7 +47,7 @@ class ScriptedModelTest {
         ScriptedModel model = new ScriptedModel().answer("Default.").usage(120, 30).answer("Counted.");
 
         LlmAnswer first = ask(model, "You help.", "Hi");
-        LlmAnswer second = model.ask("t2", "s1", new LlmPrompt(ModelSettings.ofModel("fast"), "You help.",
+        LlmAnswer second = model.ask(TurnId.of("t2"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("fast"), "You help.",
                 List.of(), List.of(TurnMessage.user("Hi"))), event -> { });
 
         assertThat(first.usage()).isEqualTo(Usage.of(10, 1));
@@ -69,7 +71,7 @@ class ScriptedModelTest {
         ScriptedModel model = new ScriptedModel().streamAnswer("Streamed words here.");
         List<TurnStreamEvent> heard = new ArrayList<>();
 
-        LlmAnswer answer = model.ask("t1", "s1", prompt("You help.", "Hi"), heard::add);
+        LlmAnswer answer = model.ask(TurnId.of("t1"), SessionId.of("s1"), prompt("You help.", "Hi"), heard::add);
 
         assertThat(heard).containsExactly(new TurnStreamEvent.TextDelta("Streamed "),
                 new TurnStreamEvent.TextDelta("words "), new TurnStreamEvent.TextDelta("here."));
@@ -123,7 +125,7 @@ class ScriptedModelTest {
     }
 
     private static LlmAnswer ask(ScriptedModel model, String instructions, String said) {
-        return model.ask("t1", "s1", prompt(instructions, said), event -> { });
+        return model.ask(TurnId.of("t1"), SessionId.of("s1"), prompt(instructions, said), event -> { });
     }
 
     private static LlmPrompt prompt(String instructions, String said) {

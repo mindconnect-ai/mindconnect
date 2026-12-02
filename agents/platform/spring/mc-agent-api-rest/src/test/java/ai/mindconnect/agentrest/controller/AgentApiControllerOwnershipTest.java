@@ -1,6 +1,7 @@
 package ai.mindconnect.agentrest.controller;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
@@ -152,10 +153,10 @@ class AgentApiControllerOwnershipTest {
         String alices = sessions.openOn(AGENT, "alice").id().value();
         sessions.store().append(SessionId.of(alices), List.of(
                 ai.mindconnect.agent.loop.domain.TurnMessage.user(List.of(
-                        new ai.mindconnect.agent.loop.domain.ContentPart.Text("What time is it?"))).inTurn("t1"),
+                        new ai.mindconnect.agent.loop.domain.ContentPart.Text("What time is it?"))).inTurn(TurnId.of("t1")),
                 ai.mindconnect.agent.loop.domain.TurnMessage.toolCalls(List.of(
                         ai.mindconnect.agent.loop.domain.ToolCall.of("call_1", "clock", java.util.Map.of())))
-                        .inTurn("t1")));
+                        .inTurn(TurnId.of("t1"))));
         callers.actAs("alice");
 
         mvc.perform(get("/api/sessions/{id}/history", alices))

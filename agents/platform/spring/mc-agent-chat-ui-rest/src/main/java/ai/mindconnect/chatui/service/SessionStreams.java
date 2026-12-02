@@ -1,6 +1,5 @@
 package ai.mindconnect.chatui.service;
 
-import ai.mindconnect.agent.session.domain.TurnId;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,6 +18,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
+
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * One live {@link StreamBus} per chat session, outliving the turns that

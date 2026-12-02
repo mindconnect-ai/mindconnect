@@ -2,10 +2,12 @@ package ai.mindconnect.agent.loop.port.out;
 
 import java.util.List;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * Executes tool calls — asynchronously. {@link #execute} only starts and
@@ -29,19 +31,19 @@ public interface AgentRoundToolExecutor {
      * crash — only idempotency here keeps a non-repeatable tool from running
      * twice.
      */
-    void execute(String turnId, String sessionId, ToolCall call);
+    void execute(TurnId turnId, SessionId sessionId, ToolCall call);
 
     /** The state of a started execution. */
-    ToolResult result(String sessionId, String callId);
+    ToolResult result(SessionId sessionId, String callId);
 
     /**
      * Tells the executions started for {@code turnId} to stop. Their calls
      * stay open in the conversation; the turn that asked for them is over.
      */
-    void cancel(String turnId);
+    void cancel(TurnId turnId);
 
     /** The turn is over without waiting for anything: what was kept for it may go. */
-    default void turnEnded(String turnId) {
+    default void turnEnded(TurnId turnId) {
     }
 
     /**
@@ -49,7 +51,7 @@ public interface AgentRoundToolExecutor {
      * a tool that asked instead of answering, a call that needs approval
      * first. They read as running until answered.
      */
-    default List<Interruption> waitingInterruptions(String turnId) {
+    default List<Interruption> waitingInterruptions(TurnId turnId) {
         return List.of();
     }
 

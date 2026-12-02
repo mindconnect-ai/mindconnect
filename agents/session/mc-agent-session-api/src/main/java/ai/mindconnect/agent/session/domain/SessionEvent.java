@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * Something that happened in a session, in the one form it has everywhere:

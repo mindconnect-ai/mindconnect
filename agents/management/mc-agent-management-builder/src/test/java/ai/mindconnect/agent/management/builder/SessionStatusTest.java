@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -27,6 +28,7 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -36,7 +38,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
@@ -59,9 +60,9 @@ class SessionStatusTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(String requestId, String sessionId, LlmPrompt request,
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
                                           TurnEventListener events) {
-            if (requestId.startsWith("session-title")) {
+            if (requestId.value().startsWith("session-title")) {
                 return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
             prompts.add(request);
@@ -73,7 +74,7 @@ class SessionStatusTest {
         }
 
         @Override
-        public void cancel(String requestId) {
+        public void cancel(TurnId requestId) {
         }
     }
 
@@ -145,7 +146,7 @@ class SessionStatusTest {
         await(() -> listed() == ManagedSession.Status.NEEDS_APPROVAL);
 
         Interruption open = turns.openInterruptions(lead.id()).getFirst();
-        turns.resume(TurnId.of(open.turnId()), List.of(InterruptionAnswer.approve(open.id())));
+        turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
         await(() -> turns.find(turn).orElseThrow().status().isFinal());
         await(() -> listed() == ManagedSession.Status.IDLE);
         assertThat(turns.find(turn).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Deployed.");
@@ -166,7 +167,7 @@ class SessionStatusTest {
 
         Interruption open = turns.openInterruptions(lead.id()).getFirst();
         assertThat(open.sessionId()).isNotEqualTo(lead.id().value());
-        turns.resume(TurnId.of(open.turnId()), List.of(InterruptionAnswer.approve(open.id())));
+        turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
 
         // The report reaches the lead as a turn of its own; once that one ended, nothing goes on in the tree.
         await(() -> model.prompts.stream().anyMatch(prompt -> prompt.instructions().startsWith(LEADS)

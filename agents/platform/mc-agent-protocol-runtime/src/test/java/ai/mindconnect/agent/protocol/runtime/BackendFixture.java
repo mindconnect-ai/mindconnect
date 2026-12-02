@@ -8,8 +8,10 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -57,7 +59,7 @@ final class BackendFixture implements AutoCloseable {
                 .registry(pluginRegistry)
                 .modelGateway(new ModelGateway() {
                     @Override
-                    public LlmAnswer ask(String requestId, String sessionId, LlmPrompt request, TurnEventListener events) {
+                    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
                         Optional<Supplier<TurnMessage>> own;
                         synchronized (script) {
                             own = scripts.entrySet().stream()
@@ -71,7 +73,7 @@ final class BackendFixture implements AutoCloseable {
                     }
 
                     @Override
-                    public void cancel(String requestId) {
+                    public void cancel(TurnId requestId) {
                     }
                 })
                 .plugin(new Plugin() {

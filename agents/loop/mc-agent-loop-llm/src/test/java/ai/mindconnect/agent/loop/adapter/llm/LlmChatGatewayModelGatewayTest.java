@@ -10,10 +10,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
@@ -41,7 +43,7 @@ class LlmChatGatewayModelGatewayTest {
                 (requestId, event) -> heard.add(requestId + " " + event.requestJson()),
                 model -> java.util.Optional.empty(), MediaReader.none());
 
-        LlmAnswer answer = gateway.ask("t1", "s1", new LlmPrompt(ModelSettings.ofModel("model"),
+        LlmAnswer answer = gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"),
                 "You help.", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Hello.");
@@ -71,7 +73,7 @@ class LlmChatGatewayModelGatewayTest {
         java.util.concurrent.atomic.AtomicReference<LlmChatModelGateway> self = new java.util.concurrent.atomic.AtomicReference<>();
         self.set(LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
             handler.accept(new LlmChatStreamChunk.TextDelta("Half a summ"));
-            self.get().cancel("t1");
+            self.get().cancel(TurnId.of("t1"));
         }, null));
 
         LlmAnswer answer = ask(self.get());
@@ -117,7 +119,7 @@ class LlmChatGatewayModelGatewayTest {
     }
 
     private static LlmAnswer ask(LlmChatModelGateway gateway) {
-        return gateway.ask("t1", "s1", new LlmPrompt(ModelSettings.ofModel("model"),
+        return gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"),
                 "You help.", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
     }
 }

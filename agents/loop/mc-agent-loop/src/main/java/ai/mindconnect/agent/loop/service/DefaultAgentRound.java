@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -16,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -74,7 +76,7 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     @Override
-    public RoundOutcome execute(String turnId, String sessionId, List<TurnMessage> history,
+    public RoundOutcome execute(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
                                 TurnEventListener turnEventListener) {
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
         return TurnHistory.allToolCallDone(turn)
@@ -83,18 +85,18 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     @Override
-    public void cancel(String turnId) {
+    public void cancel(TurnId turnId) {
         llm.cancel(turnId);
         agentRoundToolExecutor.cancel(turnId);
     }
 
     @Override
-    public void turnEnded(String turnId) {
+    public void turnEnded(TurnId turnId) {
         agentRoundToolExecutor.turnEnded(turnId);
     }
 
     @Override
-    public List<Interruption> waitingInterruptions(String turnId) {
+    public List<Interruption> waitingInterruptions(TurnId turnId) {
         return agentRoundToolExecutor.waitingInterruptions(turnId);
     }
 
@@ -103,7 +105,7 @@ public final class DefaultAgentRound implements AgentRound {
         agentRoundToolExecutor.answer(answer);
     }
 
-    private RoundOutcome askModel(String turnId, String sessionId, List<TurnMessage> history,
+    private RoundOutcome askModel(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
                                   TurnEventListener turnEventListener) {
         turnEventListener.onEvent(new TurnStreamEvent.AskingLlm());
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
@@ -136,7 +138,7 @@ public final class DefaultAgentRound implements AgentRound {
         return callsRequested ? RoundOutcome.Outcome.CALLS_REQUESTED : RoundOutcome.Outcome.ANSWERED;
     }
 
-    private RoundOutcome advanceCalls(String turnId, String sessionId, List<TurnMessage> turn) {
+    private RoundOutcome advanceCalls(TurnId turnId, SessionId sessionId, List<TurnMessage> turn) {
         List<TurnMessage> added = new ArrayList<>();
         List<String> running = new ArrayList<>();
         boolean advanced = false;
@@ -163,7 +165,7 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     /** Collect a result. {@code null} means: still running, the next round asks again. */
-    private TurnMessage collect(String sessionId, ToolCall call) {
+    private TurnMessage collect(SessionId sessionId, ToolCall call) {
         return switch (agentRoundToolExecutor.result(sessionId, call.callId())) {
             case ToolResult.Finished finished ->
                     TurnMessage.toolResult(call.callId(), call.toolName(), finished.output(), finished.failed())

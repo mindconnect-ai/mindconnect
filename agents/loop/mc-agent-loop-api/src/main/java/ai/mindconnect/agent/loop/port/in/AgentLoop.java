@@ -6,6 +6,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -121,7 +122,7 @@ public interface AgentLoop extends AutoCloseable {
      * elsewhere — is not reached by this call. It is cancelled through its
      * journal, which every start and resume asks first.
      */
-    void cancel(String turnId);
+    void cancel(TurnId turnId);
 
     /** Lets go of what the loop holds; nothing for a loop that holds nothing. A turn underway is not waited for. */
     @Override

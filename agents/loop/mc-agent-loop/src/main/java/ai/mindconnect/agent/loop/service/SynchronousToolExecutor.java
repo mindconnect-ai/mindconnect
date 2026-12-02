@@ -7,12 +7,14 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentTask;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.AgentRunner;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -48,8 +50,8 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     /** The calls a person refused, with the refusal: the same call again in the same turn is not asked about. */
     private final Map<Refused, ToolResult> refused = new ConcurrentHashMap<>();
 
-    private record Refused(String turnId, String tool, Map<String, Object> arguments) {
-        static Refused of(String turnId, ToolCall call) {
+    private record Refused(TurnId turnId, String tool, Map<String, Object> arguments) {
+        static Refused of(TurnId turnId, ToolCall call) {
             return new Refused(turnId, call.tool(), call.canonicalArguments());
         }
     }
@@ -63,7 +65,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public void execute(String turnId, String sessionId, ToolCall call) {
+    public void execute(TurnId turnId, SessionId sessionId, ToolCall call) {
         ToolResult refusal = refused.get(Refused.of(turnId, call));
         if (refusal != null) {
             results.put(call.callId(), refusal);
@@ -86,26 +88,26 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public ToolResult result(String sessionId, String callId) {
+    public ToolResult result(SessionId sessionId, String callId) {
         if (waiting.containsKey(callId)) return new ToolResult.Running();
         ToolResult result = results.remove(callId);
         return result == null ? new ToolResult.Lost("never dispatched") : result;
     }
 
     @Override
-    public void cancel(String turnId) {
+    public void cancel(TurnId turnId) {
         // A call is over when execute returns; one that waits for an answer waits no longer.
         waiting.values().removeIf(interruption -> interruption.turnId().equals(turnId));
         turnEnded(turnId);
     }
 
     @Override
-    public void turnEnded(String turnId) {
+    public void turnEnded(TurnId turnId) {
         refused.keySet().removeIf(call -> call.turnId().equals(turnId));
     }
 
     @Override
-    public List<Interruption> waitingInterruptions(String turnId) {
+    public List<Interruption> waitingInterruptions(TurnId turnId) {
         return waiting.values().stream().filter(interruption -> interruption.turnId().equals(turnId)).toList();
     }
 
@@ -130,7 +132,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         }
     }
 
-    private void run(String turnId, String sessionId, ToolCall call) {
+    private void run(TurnId turnId, SessionId sessionId, ToolCall call) {
         toolResolver.resolve(call.toolName()).ifPresentOrElse(
                 tool -> {
                     long started = System.nanoTime();
@@ -144,7 +146,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     }
 
     /** @param started when the call began, as {@link System#nanoTime}: a result carries how long it took, sub-agents included */
-    private void keep(String turnId, String sessionId, ToolCall call, ToolOutput output, long started) {
+    private void keep(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput output, long started) {
         switch (output) {
             case ToolOutput.Completed completed -> results.put(call.callId(),
                     new ToolResult.Finished(completed.text(), completed.failed(), millisSince(started)));

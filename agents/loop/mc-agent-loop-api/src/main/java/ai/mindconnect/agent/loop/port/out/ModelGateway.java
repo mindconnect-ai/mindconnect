@@ -2,9 +2,11 @@ package ai.mindconnect.agent.loop.port.out;
 
 import java.util.OptionalInt;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * The one way to the model, for the bare loop and the session alike.
@@ -30,7 +32,7 @@ public interface ModelGateway {
      *               {@code TurnStreamEvent.Thinking}. The complete answer is
      *               still what this method returns.
      */
-    LlmAnswer ask(String turnId, String sessionId, LlmPrompt prompt, TurnEventListener turnEventListener);
+    LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener);
 
     /**
      * How many tokens the model these settings name can read at once; empty
@@ -49,5 +51,5 @@ public interface ModelGateway {
      * never a tool call it did not receive completely. Nothing in flight:
      * nothing to do.
      */
-    void cancel(String turnId);
+    void cancel(TurnId turnId);
 }
