@@ -5,7 +5,6 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.workflow.step.ToolCallData;
-import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -111,17 +110,9 @@ class WorkflowToolProviderTest {
         repository.save("probing", wf);
 
         List<ToolCallScope> scopes = new ArrayList<>();
-        ToolInvokers.set(new ToolInvoker() {
-            @Override
-            public String call(String tool, Map<String, Object> args) {
-                return call(tool, args, null);
-            }
-
-            @Override
-            public String call(String tool, Map<String, Object> args, ToolCallScope scope) {
-                scopes.add(scope);
-                return "probed";
-            }
+        ToolInvokers.set((binding, args, scope) -> {
+            scopes.add(scope);
+            return "probed";
         });
         try {
             ToolCallScope alice = ToolCallScope.ofSession(UserId.of("alice"), SessionId.random());

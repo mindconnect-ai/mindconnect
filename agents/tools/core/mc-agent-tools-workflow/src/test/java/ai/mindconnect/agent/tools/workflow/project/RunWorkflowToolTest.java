@@ -9,7 +9,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.AfterEach;
@@ -44,21 +43,13 @@ class RunWorkflowToolTest {
 
     @BeforeEach
     void setUp() {
-        ToolInvokers.set(new ToolInvoker() {
-            @Override
-            public String call(String toolName, Map<String, Object> arguments) {
-                toolCalls.add(toolName);
-                if ("code_execute".equals(toolName)) {
-                    return runLocally((String) arguments.get("language"), (String) arguments.get("code"));
-                }
-                return "echo " + arguments;
+        ToolInvokers.set((binding, arguments, scope) -> {
+            bindings.add(binding);
+            toolCalls.add(binding.name());
+            if ("code_execute".equals(binding.name())) {
+                return runLocally((String) arguments.get("language"), (String) arguments.get("code"));
             }
-
-            @Override
-            public String call(ToolBinding binding, Map<String, Object> arguments, ToolCallScope scope) {
-                bindings.add(binding);
-                return call(binding.name(), arguments);
-            }
+            return "echo " + arguments;
         });
     }
 

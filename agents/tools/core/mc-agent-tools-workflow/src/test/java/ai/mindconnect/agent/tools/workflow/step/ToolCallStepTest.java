@@ -51,8 +51,8 @@ class ToolCallStepTest {
     @Test
     void callsTheToolWithResolvedJsonArgumentsAndYieldsItsResult() {
         List<Call> calls = new ArrayList<>();
-        ToolInvokers.set((tool, args) -> {
-            calls.add(new Call(tool, args));
+        ToolInvokers.set((binding, args, scope) -> {
+            calls.add(new Call(binding.name(), args));
             return "3 results";
         });
 
@@ -69,8 +69,8 @@ class ToolCallStepTest {
     @Test
     void argumentsResolvingToAMapArePassedThroughUnparsed() {
         List<Call> calls = new ArrayList<>();
-        ToolInvokers.set((tool, args) -> {
-            calls.add(new Call(tool, args));
+        ToolInvokers.set((binding, args, scope) -> {
+            calls.add(new Call(binding.name(), args));
             return "ok";
         });
 
@@ -88,8 +88,8 @@ class ToolCallStepTest {
     @Test
     void missingArgumentsMeanAnEmptyArgumentMap() {
         List<Call> calls = new ArrayList<>();
-        ToolInvokers.set((tool, args) -> {
-            calls.add(new Call(tool, args));
+        ToolInvokers.set((binding, args, scope) -> {
+            calls.add(new Call(binding.name(), args));
             return "ok";
         });
 
@@ -102,7 +102,7 @@ class ToolCallStepTest {
 
     @Test
     void invalidArgumentJsonFailsDescriptively() {
-        ToolInvokers.set((tool, args) -> "unused");
+        ToolInvokers.set((binding, args, scope) -> "unused");
 
         WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(new JsonMapperFactory(List.of())))
                 .executeWorkflow(workflow("not json"), Map.of("topic", "unused"));
@@ -116,7 +116,7 @@ class ToolCallStepTest {
         // Tools report failure as text ("Error: …") — the step must propagate
         // that as a FAILED workflow, not hand the error string on as a result
         // (this is how file ingestion once "succeeded" with zero chunks).
-        ToolInvokers.set((tool, args) -> "Error: no embeddings model configured");
+        ToolInvokers.set((binding, args, scope) -> "Error: no embeddings model configured");
 
         WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(new JsonMapperFactory(List.of())))
                 .executeWorkflow(workflow("{}"), Map.of("topic", "unused"));
@@ -129,7 +129,7 @@ class ToolCallStepTest {
 
     @Test
     void failOnErrorFalseHandsTheErrorTextThroughAsBefore() {
-        ToolInvokers.set((tool, args) -> "Error: inspect me downstream");
+        ToolInvokers.set((binding, args, scope) -> "Error: inspect me downstream");
 
         ToolCallData call = new ToolCallData();
         call.setName("search");
@@ -156,17 +156,9 @@ class ToolCallStepTest {
     @Test
     void theScopeOnTheRunReachesTheInvoker() {
         List<ToolCallScope> scopes = new ArrayList<>();
-        ToolInvokers.set(new ToolInvoker() {
-            @Override
-            public String call(String tool, Map<String, Object> args) {
-                return call(tool, args, null);
-            }
-
-            @Override
-            public String call(String tool, Map<String, Object> args, ToolCallScope scope) {
-                scopes.add(scope);
-                return "ok";
-            }
+        ToolInvokers.set((binding, args, scope) -> {
+            scopes.add(scope);
+            return "ok";
         });
         ToolCallScope alice = ToolCallScope.ofSession(UserId.of("alice"), SessionId.random());
         WorkflowExecutorService service = new WorkflowExecutorService(SpiWorkflowContextFactory.create(new JsonMapperFactory(List.of())));

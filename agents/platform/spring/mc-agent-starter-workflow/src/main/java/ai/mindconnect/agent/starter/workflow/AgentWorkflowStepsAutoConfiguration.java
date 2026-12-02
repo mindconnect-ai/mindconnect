@@ -64,17 +64,6 @@ public class AgentWorkflowStepsAutoConfiguration {
         WorkflowCaller workflowCaller = new WorkflowCaller(scope.getIfAvailable());
         ToolInvoker invoker = new ToolInvoker() {
             @Override
-            public String call(String toolName, java.util.Map<String, Object> arguments) {
-                return call(toolName, arguments, null);
-            }
-
-            @Override
-            public String call(String toolName, java.util.Map<String, Object> arguments,
-                               ToolCallScope scope) {
-                return call(ToolBinding.of(toolName), arguments, scope);
-            }
-
-            @Override
             public String call(ToolBinding binding, java.util.Map<String, Object> arguments,
                                ToolCallScope scope) {
                 String toolName = binding.name();

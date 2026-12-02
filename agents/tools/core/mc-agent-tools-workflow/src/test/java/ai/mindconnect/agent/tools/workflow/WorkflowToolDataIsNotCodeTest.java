@@ -8,7 +8,6 @@ import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.step.ToolCallData;
-import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.workflow.domain.AssignVariablesData;
@@ -96,7 +95,7 @@ class WorkflowToolDataIsNotCodeTest {
         repository.save("fetching", wf);
 
         // A web page, a mail, another agent's answer — whatever the tool returns.
-        ToolInvokers.set((tool, args) -> PAYLOAD);
+        ToolInvokers.set((binding, args, scope) -> PAYLOAD);
 
         assertThat(answer(tool("fetching"), Map.of())).isEqualTo(PAYLOAD);
     }
