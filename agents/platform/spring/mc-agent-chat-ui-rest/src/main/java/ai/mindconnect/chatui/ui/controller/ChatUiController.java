@@ -1645,8 +1645,12 @@ public class ChatUiController {
                 case SessionStreamEvent.Waiting stood when event.stopOf(turn)
                         .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent() -> waits();
                 case SessionStreamEvent.Resumed resumed -> resumed();
-                case SessionStreamEvent.Done done when own -> ended(done);
-                case SessionStreamEvent.BrokenOff brokenOff when own -> ended(brokenOff);
+                // A turn stopped while the model wrote keeps what it said: its end is a done, cancelled.
+                case SessionStreamEvent.Done done when own -> ended(done.status(), null);
+                case SessionStreamEvent.Cancelled cancelled when own ->
+                        ended(ai.mindconnect.agent.session.domain.TurnStatus.CANCELLED, null);
+                case SessionStreamEvent.Failed failed when own ->
+                        ended(ai.mindconnect.agent.session.domain.TurnStatus.FAILED, failed.failure().message());
                 case SessionStreamEvent.SubAgentStarted started when !own ->
                         subAgentStarted(event.sessionId(), started.agentName());
                 case SessionStreamEvent.Other other when own -> review(event);
@@ -1768,26 +1772,27 @@ public class ChatUiController {
          * The turn's end, as its last event tells it. A completed one is redrawn from what is stored;
          * a failed or cancelled one keeps what was drawn, since no result comes any more for what it
          * cut short, and says how it ended.
+         *
+         * @param failure what went wrong, for a failed turn
          */
-        private void ended(StreamEvent end) {
+        private void ended(ai.mindconnect.agent.session.domain.TurnStatus status, String failure) {
             // First: the page after the turn is one with no turn under way.
             activeStreams.deregister(handle);
             try {
                 for (LiveThinking open : thinkings.values()) closeThinking(open, false);
-                switch (end) {
-                    case SessionStreamEvent.Cancelled cancelled -> {
+                switch (status) {
+                    case CANCELLED -> {
                         // Stop is the user's choice: no error in the log, no failure in the chat.
                         log.info("Chat turn {} cancelled in session {}", turn.value(), chat.value());
                         failOpenTasks("Cancelled by user before the tool finished");
                         publish(view.streamCancelled(typingId));
                     }
-                    case SessionStreamEvent.Failed failed -> {
+                    case FAILED -> {
                         // The failure's own words: where the turn ran, the queue's line says it.
-                        String message = failed.failure().message();
-                        log.debug("Chat turn {} failed in session {}: {}", turn.value(), chat.value(), message);
-                        failOpenTasks("The turn failed before the tool finished: " + message);
-                        publish(view.streamError(message, typingId));
-                        bus.publish("error", message);
+                        log.debug("Chat turn {} failed in session {}: {}", turn.value(), chat.value(), failure);
+                        failOpenTasks("The turn failed before the tool finished: " + failure);
+                        publish(view.streamError(failure, typingId));
+                        bus.publish("error", failure);
                     }
                     default -> {
                         ChatPage done = storedPage(chat);

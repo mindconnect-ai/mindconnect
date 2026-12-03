@@ -90,7 +90,7 @@ class ChatTurnDrawingTest {
     /** Holds the slow tool until the test lets it finish. */
     private final CountDownLatch slowMayFinish = new CountDownLatch(1);
     private final CountDownLatch slowRuns = new CountDownLatch(1);
-    private final PluginRegistry registry = new DefaultPluginRegistry();
+    private PluginRegistry registry;
     private final SessionStreams sessionStreams = new SessionStreams();
     private ManagementRuntime runtime;
     private ChatUiController controller;
@@ -98,7 +98,12 @@ class ChatTurnDrawingTest {
 
     @BeforeEach
     void setUp() {
-        runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(dir)
+        start(new ManagementRuntimeBuilder().modelGateway(model));
+    }
+
+    private void start(ManagementRuntimeBuilder builder) {
+        registry = new DefaultPluginRegistry();
+        runtime = builder.registry(registry).dataDirectory(dir.resolve(java.util.UUID.randomUUID().toString()))
                 .tool(Tool.of(new ToolDefinition("slow", "Takes its time.", Map.of("type", "object")), arguments -> {
                     slowRuns.countDown();
                     try {
@@ -243,6 +248,38 @@ class ChatTurnDrawingTest {
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         assertThat(page.since(stoppedAt)).anyMatch(frame -> frame.contains("Cancelled by user before the tool finished"))
                 .anyMatch(frame -> frame.contains("The turn was cancelled.") && frame.contains("\"cssClass\":\"chat-form\""));
+    }
+
+    /** Stopped while the model writes, the turn keeps what it said and ends as a done whose status is cancelled. */
+    @Test
+    void a_turn_stopped_while_the_answer_streams_keeps_it_and_says_it_was_cancelled() throws Exception {
+        runtime.close();
+        CountDownLatch streaming = new CountDownLatch(1);
+        start(new ManagementRuntimeBuilder().defaultModel("fast").chatGateway((request, handler, cancellation, listener) -> {
+            CountDownLatch aborted = new CountDownLatch(1);
+            cancellation.registerAbort(aborted::countDown);
+            handler.accept(new ai.mindconnect.llm.model.domain.LlmChatStreamChunk.TextDelta("Once upon a time"));
+            streaming.countDown();
+            try {
+                aborted.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IllegalStateException("connection closed");
+        }));
+        Page page = attach();
+        controller.chatStream(chat.value(), Map.of("message", "Tell me a long story."), ALICE);
+        assertThat(streaming.await(10, TimeUnit.SECONDS)).isTrue();
+        page.waitFor(frame -> frame.contains("Once upon a time"));
+
+        int stoppedAt = page.frames.size();
+        controller.cancelChat(chat.value(), ALICE);
+
+        page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
+        assertThat(page.since(stoppedAt)).anyMatch(frame -> frame.contains("The turn was cancelled."))
+                .noneMatch(frame -> frame.contains("\"op\":\"REPLACE\",\"targetId\":\"msg-list-"));
+        assertThat(runtime.sessionManagement().messages(chat)).extracting(message -> message.message().text())
+                .contains("Once upon a time");
     }
 
     @Test
