@@ -1,0 +1,1 @@
+- **chat-ui:** The hint that a session's agent changed or was deleted keeps its own place above a long conversation instead of sliding under the chat header, and its buttons wrap on a phone.

@@ -60,8 +60,9 @@
 }
 
 /* Inside the conversation column: the message list takes whatever is left,
-   the attachment chips and the composer keep their own height. The panel ids
-   are the section keys ChatPage builds (messages / files / input). */
+   the agent notice, the attachment chips and the composer keep their own
+   height. The panel ids are the section keys ChatPage builds
+   (notice / messages / files / input). */
 .chat-conversation .sui-section,
 .chat-conversation .sui-panels,
 .chat-conversation .sui-panel {
@@ -75,9 +76,31 @@
     flex: 1 1 auto;
 }
 
+.chat-conversation #notice,
 .chat-conversation #files,
 .chat-conversation #input {
     flex: 0 0 auto;
+}
+
+/* The hint over a chat whose stored agent changed since the chat began. */
+.chat-agent-notice {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    margin: .5rem 1rem 0;
+    padding: .6rem .95rem;
+    border: 1px solid var(--sui-color-warn-border, #fcd34d);
+    border-radius: var(--sui-radius-md);
+    background: var(--sui-color-warn-bg, #fef3c7);
+    color: var(--sui-color-warn, #92400e);
+    font-size: var(--sui-text-sm, 13px);
+    line-height: 1.5;
+}
+
+/* On a phone the two buttons do not fit side by side: Dismiss wraps under
+   the start button instead of running out of the hint. */
+.chat-agent-notice > .sui-stack--horizontal {
+    flex-wrap: wrap;
 }
 
 /* The only scroller in the column — and the reason the composer below it
@@ -1143,21 +1166,6 @@
    PRIMARY action in the model — see ChatToolsPickerComponent.toggle and
    ChatToolsPickerComponent.segments. */
 .chat-picker-empty,
-/* The hint over a chat whose stored agent changed since the chat began. */
-.chat-agent-notice {
-    display: flex;
-    flex-direction: column;
-    gap: .5rem;
-    margin: .5rem 1rem 0;
-    padding: .6rem .95rem;
-    border: 1px solid var(--sui-color-warn-border, #fcd34d);
-    border-radius: var(--sui-radius-md);
-    background: var(--sui-color-warn-bg, #fef3c7);
-    color: var(--sui-color-warn, #92400e);
-    font-size: var(--sui-text-sm, 13px);
-    line-height: 1.5;
-}
-
 .chat-picker-hint {
     color: var(--sui-color-text-muted);
     font-size: var(--sui-text-sm, 13px);
