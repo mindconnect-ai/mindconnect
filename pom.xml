@@ -246,6 +246,7 @@
         <module>agents/platform/spring/mc-agent-registry-admin-ui-rest</module>
         <module>agents/platform/spring/mc-agent-admin-ui-rest</module>
         <module>agents/platform/spring/mc-agent-admin-ui-app</module>
+        <module>agents/platform/spring/mc-agent-starter-scripted-model</module>
 
         <!-- Entry bundles: no code, one dependency per use case or add-on. -->
         <module>agents/session/mc-agent-bundle</module>
