@@ -80,12 +80,12 @@ class AgentFormReviewerOptionsTest {
     }
 
     @Test
-    void aReviewerWhoseAgentIsGoneIsDropped() {
-        // The agent was deleted: keeping its name would have every turn try
-        // it and log a failed reviewer, with no way to clear it but unticking.
+    void aReviewerWhoseAgentIsGoneStaysTickedAndIsShownAsMissing() {
+        // The agent was deleted: the form shows the name it still holds, so
+        // a save that changes the list drops it only when it is unticked.
         ManagedAgent edited = agent("scout", "assistants", List.of("tone-reviewer"));
 
-        assertThat(reviewerOptions(edited, edited)).isEmpty();
+        assertThat(reviewerOptions(edited, edited)).containsExactly("tone-reviewer");
     }
 
     @Test

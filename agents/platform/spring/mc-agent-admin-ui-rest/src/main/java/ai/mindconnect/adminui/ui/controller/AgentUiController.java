@@ -132,8 +132,10 @@ public class AgentUiController {
         }
         ManagedAgent created;
         try {
+            // Compared with the form of a new agent: what the user left as shown stays unset.
             created = agentManagement.create(form.agent(ManagedAgent.of(new AgentDefinition(name, "", "",
-                    ModelSettings.NONE, List.of(), AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of())), body));
+                    ModelSettings.NONE, List.of(), AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of())),
+                    formComponent(null).render(), body));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -155,7 +157,7 @@ public class AgentUiController {
         }
         ManagedAgent changed;
         try {
-            changed = form.agent(existing, body);
+            changed = form.agent(existing, formComponent(existing).render(), body);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -180,10 +182,15 @@ public class AgentUiController {
         var body = new FormBody(raw);
         ManagedAgent agent = idValue == null || idValue.isBlank() ? null
                 : agentManagement.find(AgentId.of(idValue)).orElse(null);
-        var picker = new AgentFormComponent(agent, llmConfigRepository, agentManagement.list(), objectMapper, skills());
+        var picker = formComponent(agent);
         return UiPatch.of().patch(UiPatch.Operation.replace("skills",
                 picker.skillsField(AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE)),
                         body.strList("skills"))));
+    }
+
+    /** The form of {@code agent} as the edit page shows it; {@code null} for a new one. */
+    private AgentFormComponent formComponent(ManagedAgent agent) {
+        return new AgentFormComponent(agent, llmConfigRepository, agentManagement.list(), objectMapper, skills());
     }
 
     private SkillRepository skills() {

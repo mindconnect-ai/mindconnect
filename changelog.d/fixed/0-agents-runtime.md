@@ -16,3 +16,4 @@
 - **workflow:** The admin UI saves the variable assignments typed into an assign step.
 - **agents:** `run_agent`'s description names no tools the caller may lack.
 - **agents:** A turn stopped while the model writes keeps what the model had said, and stopping it logs no warning.
+- **admin UI:** Saving the agent or the tool form changes only the fields you changed; a new agent runs on the installation's model unless you pick one.

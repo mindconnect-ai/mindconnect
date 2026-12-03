@@ -166,6 +166,13 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-extension</artifactId>
         </dependency>
+        <!-- The shipped agents, for the test that saves each one untouched. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-seeds</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
             <artifactId>spring-test</artifactId>

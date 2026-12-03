@@ -1,115 +1,188 @@
 package ai.mindconnect.adminui.ui.controller;
 
-import ai.mindconnect.adminui.ui.component.AgentFormComponent;
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.chatui.ui.controller.FormBody;
-import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
-import ai.mindconnect.ui.model.UiField;
-import ai.mindconnect.ui.model.UiForm;
-import ai.mindconnect.ui.model.UiStack;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Test;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+import ai.mindconnect.adminui.ui.component.AgentFormComponent;
+import ai.mindconnect.adminui.ui.component.ToolFormComponent;
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.initialdata.SeedReader;
+import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.chatui.ui.controller.FormBody;
+import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
+import ai.mindconnect.ui.model.UiForm;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiStack;
 
 /**
- * Saving the agent form as it was opened changes nothing: a default the form shows for a setting the
- * agent does not have is not written as the agent's own. Emptying the memory field takes the setting away.
+ * Saving a form as it was opened changes nothing, whatever the form could not show of the agent or
+ * the tool; what the user changes is applied, and only that.
  */
 class AgentFormUntouchedTest {
 
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create()
+            .registerModule(new JavaTimeModule()).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private final SeedReader seeds = new SeedReader(json,
+            pattern -> InitialDataPatternResolver.resolve("classpath*:initial-data/" + pattern));
     private final InMemoryLlmConfigRepository llmConfigs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
 
+    private static ManagedAgent agent(AgentDefinition definition) {
+        return new ManagedAgent(AgentId.random(), definition, Optional.empty(), Optional.empty(), Optional.empty(),
+                ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 3);
+    }
+
     private static ManagedAgent agent(ModelSettings model, Map<String, Object> metadata) {
-        return new ManagedAgent(AgentId.random(),
-                new AgentDefinition("scout", "d", "prompt", model, List.of(), 5, metadata),
-                Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(),
-                Optional.empty(), 0);
+        return agent(new AgentDefinition("scout", "d", "prompt", model, List.of(), 5, metadata));
     }
 
-    /** What a browser sends for the form as rendered: a select without a value sends its first option. */
-    private Map<String, Object> untouched(ManagedAgent agent) {
-        var rendered = (UiStack) new AgentFormComponent(agent, llmConfigs, List.of(agent), json, null).render();
-        UiForm form = rendered.getChildren().stream()
+    private UiNode form(ManagedAgent agent, List<ManagedAgent> all) {
+        return new AgentFormComponent(agent, llmConfigs, all, json, null).render();
+    }
+
+    /** What a browser sends for the form as rendered, untouched. */
+    private static Map<String, Object> untouched(UiNode rendered) {
+        UiForm form = rendered instanceof UiForm f ? f : ((UiStack) rendered).getChildren().stream()
                 .filter(UiForm.class::isInstance).map(UiForm.class::cast).findFirst().orElseThrow();
-        Map<String, Object> body = new HashMap<>();
-        for (UiField field : form.getFields()) {
-            Object value = field.getValue();
-            if (field.getFieldType() == UiField.FieldType.SELECT) {
-                List<String> options = field.getOptions().stream().map(UiField.Option::getValue).toList();
-                value = options.contains(String.valueOf(value)) ? value : options.isEmpty() ? "" : options.get(0);
-            } else if (field.getFieldType() == UiField.FieldType.MULTISELECT) {
-                value = field.selectedValues();
-            } else if (value == null && field.getFieldType() != UiField.FieldType.BOOLEAN) {
-                value = "";
-            }
-            body.put(field.getId(), value);
+        return new HashMap<>(FormChanges.shown(form));
+    }
+
+    private ManagedAgent saved(ManagedAgent agent, List<ManagedAgent> all, Map<String, Object> body) {
+        return new AgentForm(json).agent(agent, form(agent, all), new FormBody(body));
+    }
+
+    private ManagedAgent savedUntouched(ManagedAgent agent, List<ManagedAgent> all) {
+        return saved(agent, all, untouched(form(agent, all)));
+    }
+
+    @Test
+    void every_shipped_agent_saved_untouched_is_the_agent_it_was() {
+        seeds.llmConfigs().forEach(llmConfigs::save);
+        List<ManagedAgent> shipped = seeds.agents();
+        assertThat(shipped).hasSizeGreaterThan(10);
+
+        for (ManagedAgent agent : shipped) {
+            assertThat(savedUntouched(agent, shipped)).as(agent.definition().name()).isEqualTo(agent);
         }
-        return body;
-    }
-
-    private ManagedAgent saved(ManagedAgent agent, Map<String, Object> body) {
-        return new AgentForm(json).agent(agent, new FormBody(body));
     }
 
     @Test
-    void anAgentWithoutAMemorySettingStillHasNoneAfterAnUntouchedSave() {
-        ManagedAgent agent = agent(ModelSettings.ofModel("cfg"), Map.of());
+    void a_new_agent_saved_as_shown_runs_on_the_installations_model_and_names_nothing_it_was_not_given() {
+        llmConfigs.save(LlmConfig.builder().name("cheap")
+                .provider(StandardLlmModelProvider.ANTHROPIC).model("m").apiKey("k").build());
+        ManagedAgent blank = ManagedAgent.of(new AgentDefinition("scout", "", "", ModelSettings.NONE, List.of(),
+                AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of()));
+        UiNode newForm = new AgentFormComponent(null, llmConfigs, List.of(), json, null).render();
+        Map<String, Object> body = untouched(newForm);
+        body.put("name", "scout");
 
-        assertThat(saved(agent, untouched(agent)).definition().metadata()).doesNotContainKey("memory");
+        ManagedAgent created = new AgentForm(json).agent(blank, newForm, new FormBody(body));
+
+        assertThat(created).isEqualTo(blank);
     }
 
     @Test
-    void aMemorySettingOfItsOwnIsKeptByAnUntouchedSave() {
-        ManagedAgent agent = agent(ModelSettings.ofModel("cfg"),
-                Map.of("memory", Map.of("strategy", "window", "maxMessages", 12)));
+    void what_the_form_cannot_show_is_kept_by_an_untouched_save() {
+        ManagedAgent agent = agent(new AgentDefinition("scout", "Finds things.\nCarefully.", "prompt",
+                ModelSettings.ofModel("deleted-config"), List.of(), 5, Map.of()))
+                .shownAs(Optional.empty(), Optional.of("TelescopeBig"), Optional.of("Hello!\nWhat shall I find?"));
+        AgentDefinition named = agent.definition().withSkills(List.of("zeta", "alpha")).withSubAgents(List.of("gone"));
+        agent = agent.withDefinition(ResponseReviewPlugin.withReviewers(named, List.of("gone-critic")));
 
-        assertThat(saved(agent, untouched(agent)).definition().metadata())
-                .containsEntry("memory", Map.of("strategy", "window", "maxMessages", 12));
+        assertThat(savedUntouched(agent, List.of(agent))).isEqualTo(agent);
     }
 
     @Test
-    void emptyingTheMemoryFieldTakesTheSettingAway() {
+    void an_agent_without_sub_agents_reviewers_welcome_or_description_keeps_none() {
+        ManagedAgent agent = agent(new AgentDefinition("scout", "", "prompt", ModelSettings.NONE, List.of(), 5,
+                Map.of()));
+
+        ManagedAgent saved = savedUntouched(agent, List.of(agent));
+
+        assertThat(saved).isEqualTo(agent);
+        assertThat(saved.definition().metadata()).isEmpty();
+    }
+
+    @Test
+    void a_changed_field_is_applied_and_the_others_stay() {
+        ManagedAgent agent = agent(ModelSettings.ofModel("deleted-config"), Map.of())
+                .shownAs(Optional.empty(), Optional.of("TelescopeBig"), Optional.of("Hi\nthere"));
+        Map<String, Object> body = untouched(form(agent, List.of(agent)));
+        body.put("maxIterations", 12);
+        body.put("welcomeMessage", "Hello\nagain");
+
+        ManagedAgent saved = saved(agent, List.of(agent), body);
+
+        assertThat(saved.definition().maxRounds()).isEqualTo(12);
+        assertThat(saved.welcomeMessage()).contains("Hello\nagain");
+        assertThat(saved.definition().modelSettings().model()).isEqualTo("deleted-config");
+        assertThat(saved.icon()).contains("TelescopeBig");
+    }
+
+    @Test
+    void emptying_the_memory_field_takes_the_setting_away() {
         ManagedAgent agent = agent(ModelSettings.ofModel("cfg"), Map.of("memory", Map.of("strategy", "window")));
-        Map<String, Object> body = untouched(agent);
-        body.put("memoryConfig", "  ");
+        Map<String, Object> body = untouched(form(agent, List.of(agent)));
+        body.put("memoryConfig", null);
 
-        assertThat(saved(agent, body).definition().metadata()).doesNotContainKey("memory");
+        assertThat(saved(agent, List.of(agent), body).definition().metadata()).doesNotContainKey("memory");
     }
 
     @Test
-    void aFormThatSendsNoMemoryFieldLeavesTheSettingAsItIs() {
+    void a_form_that_sends_no_memory_field_leaves_the_setting_as_it_is() {
         ManagedAgent agent = agent(ModelSettings.ofModel("cfg"), Map.of("memory", Map.of("strategy", "full")));
 
-        assertThat(saved(agent, Map.of("name", "scout")).definition().metadata())
+        assertThat(saved(agent, List.of(agent), Map.of("name", "scout")).definition().metadata())
                 .containsEntry("memory", Map.of("strategy", "full"));
     }
 
     @Test
-    void anAgentWithoutAGroupStillHasNoneAfterAnUntouchedSave() {
-        ManagedAgent agent = agent(ModelSettings.ofModel("cfg"), Map.of());
+    void a_tool_saved_untouched_keeps_every_entry_of_its_binding() {
+        ToolRegistry registry = (binding, caller) -> Optional.empty();
+        ToolBinding stored = ToolBinding.of("web_search").withMetadata(ToolBindingId.METADATA_KEY, "t1")
+                .withOverrides(Map.of("params", Map.of("count", 3))).withDescription("Search.\nThe web.")
+                .withMetadata("note", "kept although no field shows it").withNeedsApproval(true);
+        ManagedAgent agent = agent(ModelSettings.NONE, Map.of());
+        UiNode toolForm = new ToolFormComponent(agent, stored, registry, Set.of(), json).render();
 
-        assertThat(saved(agent, untouched(agent)).group()).isEmpty();
+        ToolBinding saved = new AgentForm(json).tool(stored, toolForm, new FormBody(untouched(toolForm)));
+
+        assertThat(saved).isEqualTo(stored);
     }
 
     @Test
-    void anAgentOnTheInstallationsModelStaysOnItAfterAnUntouchedSave() {
-        llmConfigs.save(LlmConfig.builder().name("cheap")
-                .provider(StandardLlmModelProvider.ANTHROPIC).model("m").apiKey("k").build());
+    void overrides_that_are_no_json_are_refused_with_a_message_instead_of_emptied() {
+        ToolRegistry registry = (binding, caller) -> Optional.empty();
+        ToolBinding stored = ToolBinding.of("web_search").withOverrides(Map.of("params", Map.of("count", 3)));
         ManagedAgent agent = agent(ModelSettings.NONE, Map.of());
+        UiNode toolForm = new ToolFormComponent(agent, stored, registry, Set.of(), json).render();
+        Map<String, Object> body = untouched(toolForm);
+        body.put("overrides", "{ not json");
 
-        assertThat(saved(agent, untouched(agent)).definition().modelSettings().model()).isNull();
+        assertThatThrownBy(() -> new AgentForm(json).tool(stored, toolForm, new FormBody(body)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("overrides");
     }
 }

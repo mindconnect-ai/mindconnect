@@ -1,5 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
+import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import java.util.Optional;
 
 import ai.mindconnect.agent.scope.Namespace;
@@ -71,7 +73,8 @@ class AgentUiControllerTest {
         registry.provide(SessionManagement.class, () -> sessions);
         registry.start();
         var beans = new StaticListableBeanFactory();
-        controller = new AgentUiController(registry, null, json,
+        controller = new AgentUiController(registry,
+                new InMemoryLlmConfigRepository(LlmScopeSupplier.local()), json,
                 beans.getBeanProvider(ai.mindconnect.agent.skill.port.out.SkillRepository.class),
                 new AgentDetailView(registry, beans.getBeanProvider(MemoryAdminUiController.class),
                         new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()));
