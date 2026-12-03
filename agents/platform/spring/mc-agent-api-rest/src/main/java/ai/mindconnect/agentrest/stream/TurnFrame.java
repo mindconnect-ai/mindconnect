@@ -96,6 +96,16 @@ public record TurnFrame(String type, String text, String toolName,
                 null, null, done.roundCap().orElse(null), null);
     }
 
+    /**
+     * This {@code done} frame with the turn's answer as its {@code text}: for a client that did not
+     * hear the answer while it was written.
+     */
+    public TurnFrame withText(String answer) {
+        return new TurnFrame(type, answer, toolName, arguments, result, durationMs, reviewerName, verdict, reason,
+                blocked, taskId, agentName, depth, error, subSessionId, inner, inputTokens, outputTokens, turnId,
+                roundCap, forSession);
+    }
+
     /** The turn was cancelled: a {@code done} frame whose {@code reason} is {@code CANCELLED}. */
     private static TurnFrame cancelled() {
         return new TurnFrame("done", null, null, null, null, null, null, null, "CANCELLED", null, null, null,

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
@@ -44,12 +45,11 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
-import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.management.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -57,8 +57,10 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -86,13 +88,22 @@ class AgentApiControllerSessionStreamTest {
     Path dir;
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
+    /** Why the model breaks off instead of answering; null while it answers. */
+    private volatile String broken;
     private final ModelGateway model = new ModelGateway() {
         @Override
         public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
                              BooleanSupplier cancelRequested) {
+            if (broken != null) {
+                throw new IllegalStateException(broken);
+            }
             synchronized (script) {
-                return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()),
-                        Usage.of(10, 1));
+                TurnMessage message = script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop();
+                if (message.type() == TurnMessage.Type.ASSISTANT) {
+                    // Written piece by piece, as a model that streams does.
+                    events.onEvent(new TurnStreamEvent.TextDelta(message.text()));
+                }
+                return LlmAnswer.of(List.of(message), Usage.of(10, 1));
             }
         }
 
@@ -119,7 +130,7 @@ class AgentApiControllerSessionStreamTest {
         // The chat submits through the management; here the runtime's turn service stands behind it.
         when(management.submit(any())).thenAnswer(call ->
                 registry.get(TurnService.class).submit(call.<TurnRequest>getArgument(0)));
-        when(management.subscribe(any(), any())).thenAnswer(call -> {
+        when(management.listen(any(), any())).thenAnswer(call -> {
             SessionLifecycleListener listener = call.getArgument(1);
             lifecycle.add(listener);
             return (Subscription) () -> lifecycle.remove(listener);
@@ -185,10 +196,48 @@ class AgentApiControllerSessionStreamTest {
         assertThat(isClosed(stream)).as("still open after all of it").isFalse();
         assertThat(isClosed(late)).isFalse();
 
-        lifecycle.forEach(listener -> listener.onEvent(new SessionLifecycleEvent.Deleted(session.id())));
+        lifecycle.forEach(listener -> listener.session(new SessionLifecycleEvent.Deleted(session.id())));
         awaitClosed(stream);
         awaitClosed(late);
         assertThat(lifecycle).as("a closed stream listens no more").isEmpty();
+    }
+
+    @Test
+    void a_session_stream_without_deltas_carries_no_token_frame_and_the_answer_with_the_done_frame() throws Exception {
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.assistant("Hello there."));
+        MvcResult whole = mvc.perform(get("/api/sessions/{id}/stream", id))
+                .andExpect(request().asyncStarted()).andReturn();
+        MvcResult coarse = mvc.perform(get("/api/sessions/{id}/stream", id).param("deltas", "false"))
+                .andExpect(request().asyncStarted()).andReturn();
+
+        mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN).content("Hi."))
+                .andExpect(request().asyncStarted());
+        await(whole, content -> content.contains("\"type\":\"done\""));
+        await(coarse, content -> content.contains("\"type\":\"done\""));
+
+        assertThat(contentOf(whole)).as("as before: the answer in pieces, the end without it")
+                .contains("\"type\":\"token\",\"text\":\"Hello there.\"").contains("\"type\":\"done\",\"text\":null");
+        assertThat(contentOf(coarse)).doesNotContain("\"type\":\"token\"").doesNotContain("\"type\":\"thinking\"")
+                .containsSubsequence("\"type\":\"asking_llm\"", "\"type\":\"turn_usage\"",
+                        "\"type\":\"done\",\"text\":\"Hello there.\"");
+    }
+
+    @Test
+    void a_failed_turn_ends_its_stream_after_the_error_frame_and_hands_the_container_no_error() throws Exception {
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        broken = "The model broke off";
+
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", session.id().value())
+                .contentType(MediaType.TEXT_PLAIN).content("Run it.")).andExpect(request().asyncStarted()).andReturn();
+        awaitClosed(turn);
+
+        assertThat(contentOf(turn)).contains("\"type\":\"error\"").contains("The model broke off");
+        assertThat(count(contentOf(turn), "\"type\":\"error\"")).as("told once").isEqualTo(1);
+        // The request ends as one that was answered: an error handed on here would have the container
+        // answer a second time, into a response that is an event stream already.
+        mvc.perform(asyncDispatch(turn)).andExpect(status().isOk());
     }
 
     @Test

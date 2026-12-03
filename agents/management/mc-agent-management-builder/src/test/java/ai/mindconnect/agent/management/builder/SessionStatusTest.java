@@ -40,6 +40,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
@@ -131,11 +132,11 @@ class SessionStatusTest {
 
         TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Hold on."));
         assertThat(held.await(10, TimeUnit.SECONDS)).isTrue();
-        await(() -> listed() == ManagedSession.Status.BUSY);
+        await(() -> listed() == SessionStatus.BUSY);
 
         release.countDown();
         await(() -> turns.find(turn).orElseThrow().status().isFinal());
-        await(() -> listed() == ManagedSession.Status.IDLE);
+        await(() -> listed() == SessionStatus.IDLE);
     }
 
     @Test
@@ -146,12 +147,12 @@ class SessionStatusTest {
         model.add(LEADS, TurnMessage.assistant("Deployed."));
 
         TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Deploy."));
-        await(() -> listed() == ManagedSession.Status.NEEDS_APPROVAL);
+        await(() -> listed() == SessionStatus.NEEDS_APPROVAL);
 
         Interruption open = turns.openInterruptions(lead.id()).getFirst();
         turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
         await(() -> turns.find(turn).orElseThrow().status().isFinal());
-        await(() -> listed() == ManagedSession.Status.IDLE);
+        await(() -> listed() == SessionStatus.IDLE);
         assertThat(turns.find(turn).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Deployed.");
     }
 
@@ -166,7 +167,7 @@ class SessionStatusTest {
 
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it deployed."));
         await(() -> turns.find(leadTurn).orElseThrow().status().isFinal());
-        await(() -> listed() == ManagedSession.Status.NEEDS_APPROVAL);
+        await(() -> listed() == SessionStatus.NEEDS_APPROVAL);
 
         Interruption open = turns.openInterruptions(lead.id()).getFirst();
         assertThat(open.sessionId()).isNotEqualTo(lead.id().value());
@@ -176,13 +177,13 @@ class SessionStatusTest {
         await(() -> model.prompts.stream().anyMatch(prompt -> prompt.instructions().startsWith(LEADS)
                 && prompt.history().getLast().text().endsWith("Deployed it.")));
         await(() -> turns.unfinishedTurn(lead.id()).isEmpty() && turns.openInterruptions(lead.id()).isEmpty());
-        await(() -> listed() == ManagedSession.Status.IDLE);
+        await(() -> listed() == SessionStatus.IDLE);
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
     /** The status the list shows for the lead: the one kept, not found anew. */
-    private ManagedSession.Status listed() {
+    private SessionStatus listed() {
         return runtime.sessionManagement().list(ADA).stream()
                 .filter(session -> session.id().equals(lead.id()))
                 .map(ManagedSession::status).findFirst().orElseThrow();

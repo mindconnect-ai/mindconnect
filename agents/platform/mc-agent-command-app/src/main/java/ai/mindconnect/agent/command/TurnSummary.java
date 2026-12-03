@@ -9,7 +9,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 
@@ -30,9 +30,9 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 record TurnSummary(String turnId, String status, String text, Usage usage, String error, String errorKind) {
 
     static final String DONE = "done";
-    static final String BUSY = name(ManagedSession.Status.BUSY);
-    static final String NEEDS_APPROVAL = name(ManagedSession.Status.NEEDS_APPROVAL);
-    static final String NEEDS_INPUT = name(ManagedSession.Status.NEEDS_INPUT);
+    static final String BUSY = name(SessionStatus.BUSY);
+    static final String NEEDS_APPROVAL = name(SessionStatus.NEEDS_APPROVAL);
+    static final String NEEDS_INPUT = name(SessionStatus.NEEDS_INPUT);
 
     /** @param messages what the turn has written into its session */
     static TurnSummary of(Turn turn, List<TurnMessage> messages) {
@@ -41,9 +41,10 @@ record TurnSummary(String turnId, String status, String text, Usage usage, Strin
                 turn.failure().map(failure -> name(failure.kind())).orElse(null));
     }
 
-    /** {@code needs_approval} when one of them is an approval, else {@code needs_input}: as management decides it. */
-    static String waitingFor(List<Interruption> interruptions) {
-        return name(ManagedSession.Status.waitingFor(interruptions).orElse(ManagedSession.Status.NEEDS_INPUT));
+    /** {@code needs_approval} when one of them is an approval, else {@code needs_input}: as the session's status decides it. */
+    private static String waitingFor(List<Interruption> interruptions) {
+        return interruptions.stream().anyMatch(asked -> asked.toolApproval().isPresent())
+                ? NEEDS_APPROVAL : NEEDS_INPUT;
     }
 
     private static String status(Turn turn) {

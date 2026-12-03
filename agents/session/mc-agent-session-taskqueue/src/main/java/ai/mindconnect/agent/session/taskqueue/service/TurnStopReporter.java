@@ -6,12 +6,14 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnProgress;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
@@ -25,7 +27,7 @@ import ai.mindconnect.taskqueue.TaskRecord;
  * and that it waits for an answer. Told after the fact, so whoever hears a stop and asks for
  * the turn finds it stopped; and told for every way a turn task stops, so no stop goes unsaid.
  * Each stop carries the turn as the transition left it, and the submitted turn it runs under
- * ({@link SessionEvent#stopOf}): what a follower needs is read here, at the transition, not
+ * ({@link TurnEvent#stopOf}): what a follower needs is read here, at the transition, not
  * afterwards from a record the queue may have moved on or forgotten. A turn's end is also where
  * the steering messages it never read are handed on ({@link SteeringHandOver}).
  *
@@ -64,7 +66,7 @@ final class TurnStopReporter implements TaskListener {
             approvalsAsked(task, turn).forEach(approvalTimeLimit::withdraw);
             scope.runIn(CallerBoundWorker.scopeOf(task), () -> {
                 List<WaitingMessage> left = steeringHandOver.close(turn);
-                tell(task, turn, SessionEventHub.endOf(turn));
+                tell(task, turn, endOf(turn));
                 steeringHandOver.handOn(turn, left);
             });
         }
@@ -82,7 +84,7 @@ final class TurnStopReporter implements TaskListener {
             List<Interruption> asked = CallDecisionLog.fromState(task.state().get(TurnTaskMapper.DECISIONS))
                     .interruptions(turn.id(), turn.sessionId());
             if (!asked.isEmpty()) {
-                tell(task, turn, SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(),
+                tell(task, turn, TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(),
                         new SessionStreamEvent.Waiting()));
             }
             approvalsAsked(task, turn).forEach(approval -> approvalTimeLimit.watch(task, approval));
@@ -95,7 +97,23 @@ final class TurnStopReporter implements TaskListener {
                 .filter(open -> Interruption.TOOL_APPROVAL.equals(open.kind())).toList();
     }
 
-    private void tell(TaskRecord task, Turn turn, SessionEvent event) {
+    /**
+     * The end of a turn as its event, made from the turn as it stands: {@code done} for a turn
+     * that came to an outcome, {@code error} for one that failed, {@code cancelled} for one that was cancelled.
+     */
+    private static TurnEvent endOf(Turn turn) {
+        if (turn.outcome().isEmpty()) {
+            return TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), turn.status() == TurnStatus.CANCELLED
+                    ? new SessionStreamEvent.Cancelled(turn.failure().map(TurnFailure::message).orElse("The turn was cancelled"))
+                    : new SessionStreamEvent.Failed(turn.failure().orElse(
+                            new TurnFailure(TurnFailure.Kind.OTHER, "The turn failed"))));
+        }
+        TurnOutcome outcome = turn.outcome().get();
+        return TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Done(
+                turn.status(), outcome.text(), outcome.incompleteReason(), outcome.roundCap()));
+    }
+
+    private void tell(TaskRecord task, Turn turn, TurnEvent event) {
         scope.runIn(CallerBoundWorker.scopeOf(task), () -> {
             List<TurnId> turns = turnTaskMapper.withTurnsAbove(task);
             List<Turn> stopped = new ArrayList<>(List.of(asStopped(turn)));

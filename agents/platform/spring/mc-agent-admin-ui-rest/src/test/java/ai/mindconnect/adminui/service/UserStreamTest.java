@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.service;
 
+import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
@@ -85,8 +86,7 @@ class UserStreamTest {
                 new DefaultSessionStore(stored, messages),
                 new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ScopeSupplier.local()),
                 ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy.unrestricted(), List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> Optional.empty(), session -> java.util.List.of(),
-                request -> { throw new UnsupportedOperationException("no turns here"); }));
+                LifecycleWithoutRuntime.over(stored));
         stream = new UserStream(Optional.of(monitor), sessions, new ObjectMapper());
     }
 

@@ -47,6 +47,27 @@ class SessionSmokeTest extends RunningApplication {
     }
 
     @Test
+    void the_stream_of_a_turn_queued_behind_a_running_one_carries_nothing_of_the_earlier_turn() throws Exception {
+        String session = api.openSession(api.createAgent("queued", SmokeTools.WAIT));
+        try (SseStream first = api.chat(session, script("call smoke_wait {\"millis\":\"400\"}",
+                "stream 4 50 The first turn's answer."))) {
+            first.await(type("tool_call_started"));
+            try (SseStream second = api.chat(session, script("answer The follow-up."))) {
+                first.awaitClosed();
+                second.awaitClosed();
+
+                assertThat(first.types()).contains("tool_call_result").endsWith("done(COMPLETED)");
+                assertThat(second.types()).as("its own turn and nothing else")
+                        .doesNotContain("sub_agent_event", "tool_call_started", "tool_call_result")
+                        .startsWith("asking_llm").endsWith("done(COMPLETED)");
+                assertThat(second.types().stream().filter("asking_llm"::equals)).hasSize(1);
+                assertThat(second.types().stream().filter(told -> told.startsWith("done"))).hasSize(1);
+                assertThat(tokens(second.frames())).isEqualTo("The follow-up.");
+            }
+        }
+    }
+
+    @Test
     void a_client_that_connects_in_the_middle_of_a_turn_sees_it_from_the_beginning_to_its_end() throws Exception {
         String session = api.openSession(api.createAgent("reconnect"));
         try (SseStream turn = api.chat(session, script("stream 10 100 " + SLOW))) {

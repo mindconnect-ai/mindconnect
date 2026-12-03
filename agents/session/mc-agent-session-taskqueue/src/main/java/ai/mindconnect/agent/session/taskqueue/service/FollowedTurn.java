@@ -4,24 +4,27 @@ import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 
 /**
- * A {@link TurnFollow} on the hub of this process: the stops the turn tells there complete it, and
- * a look every {@link StopWaiters#RECHECK} completes it with a stop no event here tells — one made
- * in another process. The look takes a stop it finds only once it has found it twice in a row: a
- * stop made here is told by its event within moments, which keeps the listener complete.
+ * A {@link TurnFollow} on the hub of this process, standing between the hub and the caller's
+ * listener: what the hub says of the turn is passed on, and each stop — the hub's, the one the
+ * turn stood at when the follow was set up, or one no event here tells, made in another process
+ * and found by a look every {@link StopWaiters#RECHECK} — is told to the listener once and then
+ * completes the futures. The look takes a stop it finds only once it has found it twice in a row:
+ * a stop made here is told by its event within moments, which keeps the listener complete.
  */
-final class FollowedTurn implements TurnFollow, SessionEventListener {
+final class FollowedTurn implements TurnFollow, TurnListener {
 
     private final TurnId turnId;
-    private final SessionEventListener listener;
+    private final TurnListener listener;
     private final TurnService turnService;
     private final CompletableFuture<Turn> standstill = new CompletableFuture<>();
     private final CompletableFuture<Turn> end = new CompletableFuture<>();
@@ -33,7 +36,7 @@ final class FollowedTurn implements TurnFollow, SessionEventListener {
     /** A stop the last look found and nobody told yet. */
     private volatile Turn found;
 
-    FollowedTurn(Turn turn, SessionEventListener listener, TurnService turnService) {
+    FollowedTurn(Turn turn, TurnListener listener, TurnService turnService) {
         this.turnId = turn.id();
         this.turn = turn;
         this.listener = listener;
@@ -74,18 +77,27 @@ final class FollowedTurn implements TurnFollow, SessionEventListener {
     }
 
     @Override
-    public void onEvent(SessionEvent event) {
-        if (end.isDone()) {
-            return;
+    public void event(TurnEvent event) {
+        if (!end.isDone()) {
+            listener.event(event);
         }
-        try {
-            listener.onEvent(event);
-        } catch (RuntimeException e) {
-            // As for any listener: one that throws loses its event, the turn goes on.
+    }
+
+    @Override
+    public void delta(TurnDelta delta) {
+        if (!end.isDone()) {
+            listener.delta(delta);
         }
-        // Its own stop, or a sub-agent's it waits for as the turn above it; a sub-agent in the
-        // background that asks carries no standstill of this turn.
-        event.stopOf(turnId).filter(Turn::standsStill).ifPresent(this::tell);
+    }
+
+    @Override
+    public void waiting(Turn stop) {
+        tell(stop);
+    }
+
+    @Override
+    public void ended(Turn stop) {
+        tell(stop);
     }
 
     /** In the scope the follow was set up in, off the hub's thread. */
@@ -99,8 +111,21 @@ final class FollowedTurn implements TurnFollow, SessionEventListener {
         }
     }
 
-    private void tell(Turn stop) {
+    /** One stop at a time, and each once: the hub, the look and the set-up may all find the same one. */
+    private synchronized void tell(Turn stop) {
+        if (end.isDone() || sameStop(stop, told)) {
+            return;
+        }
         told = stop;
+        try {
+            if (stop.status().isFinal()) {
+                listener.ended(stop);
+            } else {
+                listener.waiting(stop);
+            }
+        } catch (RuntimeException e) {
+            // As for any listener: one that throws loses that call, the follow goes on.
+        }
         standstill.complete(stop);
         if (stop.status().isFinal()) {
             end.complete(stop);

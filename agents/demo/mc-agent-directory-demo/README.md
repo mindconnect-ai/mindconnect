@@ -53,9 +53,10 @@ sub-agent started, with where it came from — read off the events (`SkillPlugin
 
 [`ParallelSessionsDemo`](src/main/java/ai/mindconnect/demo/directory/ParallelSessionsDemo.java)
 opens three sessions for the one user of the machine (`SessionSpec.LOCAL_USER`) and sets a question going in each without waiting
-(`runAsync`). One subscription for the user, `runtime.subscribe(SessionSpec.LOCAL_USER, listener)`,
-hears all three; each line is an event prefixed with the first characters of its session's id, so the
-turns are seen to interleave, and each session's answer is printed as one line when its turn ends. It ends once the subscription has heard each turn end.
+(`runAsync`). One `SessionListener`, handed to each `runtime.open(spec, listener)`, hears all three;
+each line is prefixed with the first characters of its session's id, so the turns are seen to
+interleave: each session's status as it changes, what its turn does, and its answer when the turn has
+ended (`ended(turn)`). It ends once the listener has heard each turn end.
 
 ## The company's harness
 

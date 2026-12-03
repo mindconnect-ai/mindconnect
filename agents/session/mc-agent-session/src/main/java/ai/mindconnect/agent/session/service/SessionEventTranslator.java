@@ -12,13 +12,15 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 
 /**
  * Puts one turn on its session's stream: what the agent loop reports of it
- * goes there as it is, and around it what only the turn service knows — that the
+ * goes there — the pieces of a message as {@link TurnDelta}s, every whole step as a
+ * {@link TurnEvent} — and around it what only the turn service knows — that the
  * turn is a sub-agent's, that it stops to ask, how it ended. One object per
  * execution of a turn.
  */
@@ -55,11 +57,16 @@ public final class SessionEventTranslator {
     }
 
     /**
-     * One event of the loop: it is the session's as it is. A steering message the turn took is
-     * told as such once it is written, so a client shows it where the model reads it.
+     * One event of the loop: a piece of text or of thinking is told as a piece, anything else is
+     * the session's as it is. A steering message the turn took is told as such once it is written,
+     * so a client shows it where the model reads it.
      */
     public void report(TurnStreamEvent event) {
-        publish(event);
+        switch (event) {
+            case TurnStreamEvent.TextDelta piece -> publish(TurnDelta.Kind.TEXT, piece.text());
+            case TurnStreamEvent.Thinking piece -> publish(TurnDelta.Kind.THINKING, piece.text());
+            default -> publish(event);
+        }
         if (event instanceof TurnStreamEvent.MessageWritten written
                 && Boolean.TRUE.equals(written.message().metadata().get(SessionStreamEvent.Steered.STEERING))) {
             publish(new SessionStreamEvent.Steered(written.message().id(), written.message().text()));
@@ -78,8 +85,8 @@ public final class SessionEventTranslator {
     }
 
     /** Something the turn stood still for has been answered: it goes on, though no worker of it is awake yet. */
-    public static SessionEvent resumed(Session session, Turn turn) {
-        return SessionEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Resumed());
+    public static TurnEvent resumed(Session session, Turn turn) {
+        return TurnEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Resumed());
     }
 
     /**
@@ -106,7 +113,11 @@ public final class SessionEventTranslator {
     }
 
     private void publish(StreamEvent event) {
-        hub.publish(session, turns, SessionEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), event));
+        hub.publish(session, turns, TurnEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), event));
+    }
+
+    private void publish(TurnDelta.Kind kind, String text) {
+        hub.publish(session, turns, new TurnDelta(kind, session.id(), turn.id(), turn.parentId(), text));
     }
 
     /**
@@ -117,6 +128,6 @@ public final class SessionEventTranslator {
     private void publishForCaller(StreamEvent event) {
         List<TurnId> heardBy = turns.contains(caller.orElseThrow()) ? turns
                 : Stream.concat(turns.stream(), caller.stream()).toList();
-        hub.publish(session, heardBy, SessionEvent.of(session.id(), Optional.of(turn.id()), caller, event));
+        hub.publish(session, heardBy, TurnEvent.of(session.id(), Optional.of(turn.id()), caller, event));
     }
 }

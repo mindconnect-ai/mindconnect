@@ -2,11 +2,14 @@ package ai.mindconnect.chatui.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
 import java.util.Optional;
@@ -24,11 +27,11 @@ import java.util.Optional;
  */
 public final class TurnWatch implements AutoCloseable {
 
-    /** Makes the drawing of one turn: what it returns hears every event from here up to the turn's end. */
+    /** Makes the drawing of one turn: what it returns hears every event and piece from here up to the turn's end. */
     @FunctionalInterface
     public interface Drawer {
         /** @param late the watch did not hear the turn begin */
-        SessionEventListener draw(TurnId turn, boolean late);
+        TurnListener draw(TurnId turn, boolean late);
     }
 
     private final SessionId chat;
@@ -39,7 +42,7 @@ public final class TurnWatch implements AutoCloseable {
     private final TurnId missed;
     /** The turn drawn now, and its drawing; both null while none is. */
     private TurnId drawn;
-    private SessionEventListener drawing;
+    private TurnListener drawing;
 
     public TurnWatch(SessionService sessionService, TurnService turnService, SessionId chat, Drawer drawer) {
         this.chat = chat;
@@ -47,12 +50,27 @@ public final class TurnWatch implements AutoCloseable {
         this.drawer = drawer;
         // Subscribed first: a turn that begins after the look is heard from its beginning.
         synchronized (this) {
-            this.subscription = sessionService.subscribeIncludingChildSessions(chat, this::heard);
+            this.subscription = sessionService.listen(chat, new SessionListener() {
+                @Override
+                public void event(TurnEvent event) {
+                    heard(event);
+                }
+
+                @Override
+                public void delta(TurnDelta delta) {
+                    heard(delta);
+                }
+
+                @Override
+                public void session(SessionLifecycleEvent event) {
+                    // The watch draws turns; what changes about the sessions the user's stream tells.
+                }
+            });
             this.missed = turnService.unfinishedTurn(chat).map(Turn::id).orElse(null);
         }
     }
 
-    private synchronized void heard(SessionEvent event) {
+    private synchronized void heard(TurnEvent event) {
         Optional<TurnId> ownTurn = event.sessionId().equals(chat) && !event.ofSubAgent()
                 ? event.turnId() : Optional.empty();
         if (drawing == null && ownTurn.isPresent() && !event.endsTurn()) {
@@ -61,10 +79,19 @@ public final class TurnWatch implements AutoCloseable {
         if (drawing == null) {
             return;
         }
-        drawing.onEvent(event);
+        drawing.event(event);
         if (event.endsTurn() && ownTurn.filter(turn -> turn.equals(drawn)).isPresent()) {
             drawn = null;
             drawing = null;
+        }
+    }
+
+    private synchronized void heard(TurnDelta delta) {
+        if (drawing == null && delta.sessionId().equals(chat) && !delta.ofSubAgent()) {
+            begin(delta.turnId());
+        }
+        if (drawing != null) {
+            drawing.delta(delta);
         }
     }
 

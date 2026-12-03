@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskQueue;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.SessionListener;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import java.util.ArrayList;
 import ai.mindconnect.agent.session.domain.BackgroundModel;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +45,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
@@ -230,8 +231,8 @@ class TaskQueueWithPluginsTest {
         assertThat(interrupted.status()).isEqualTo(TurnStatus.INTERRUPTED);
         Interruption interruption = interrupted.interruptions().get(0);
         assertThat(interruption.kind()).isEqualTo(Interruption.TOOL_APPROVAL);
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        sessions.subscribe(session.id(), heard::add);
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+        sessions.listen(session.id(), SessionRecording.ofEvents(heard::add));
 
         turns.resume(turnId, List.of(InterruptionAnswer.approve(interruption.id())));
         Turn ended = awaitRest(turnId);
@@ -239,7 +240,7 @@ class TaskQueueWithPluginsTest {
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(turnId)).containsExactly("ran bash");
         // That the turn goes on is told with the answer, before the tool has run and the model is asked again.
-        assertThat(heard).extracting(SessionEvent::kind)
+        assertThat(heard).extracting(TurnEvent::kind)
                 .containsSubsequence("resumed", "tool_call_result", "asking_llm", "done");
     }
 
@@ -407,9 +408,9 @@ class TaskQueueWithPluginsTest {
 
     @Test
     void a_listener_a_plugin_contributes_hears_sessions_it_did_not_subscribe_to() throws InterruptedException {
-        List<SessionEvent> heard =
+        List<TurnEvent> heard =
                 new CopyOnWriteArrayList<>();
-        registry.contribute(SessionEventListener.class, heard::add);
+        registry.contribute(SessionListener.class, SessionRecording.ofEvents(heard::add));
         model.script.add(TurnMessage.assistant("Hello."));
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
@@ -421,16 +422,16 @@ class TaskQueueWithPluginsTest {
 
     @Test
     void whoever_follows_a_session_hears_what_its_turns_report() throws InterruptedException {
-        List<SessionEvent> heard =
+        List<TurnEvent> heard =
                 new CopyOnWriteArrayList<>();
-        registry.get(SessionService.class).subscribe(session.id(), heard::add);
+        registry.get(SessionService.class).listen(session.id(), SessionRecording.ofEvents(heard::add));
         model.script.add(call("c1", "bash", Map.of()));
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
         awaitRest(turnId);
 
         // The one stream tells all of it: the question, the model being asked, the tool it calls, the stop to ask.
-        assertThat(heard).extracting(SessionEvent::kind)
+        assertThat(heard).extracting(TurnEvent::kind)
                 .containsSubsequence("message", "asking_llm", "tool_call_started", "approval_requested");
         // The model was asked once: a turn that is woken and only goes on waiting does not say it is asking.
         assertThat(heard).filteredOn(event -> event.is(EventType.ASKING_LLM)).hasSize(1);
@@ -463,20 +464,22 @@ class TaskQueueWithPluginsTest {
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"));
         awaitRest(turnId);
         SessionEventHub events = registry.get(SessionEventHub.class);
-        List<SessionEventHub.Numbered> all = new CopyOnWriteArrayList<>();
-        List<SessionEventHub.Numbered> rest = new CopyOnWriteArrayList<>();
+        List<SessionEventHub.Numbered<TurnEvent>> all = new CopyOnWriteArrayList<>();
+        List<SessionEventHub.Numbered<TurnEvent>> rest = new CopyOnWriteArrayList<>();
 
-        events.replay(session.id(), 0, all::add);
+        events.replay(session.id(), 0, all::add, piece -> { });
         Thread.sleep(50);
         long seen = all.get(2).seq();
-        events.replay(session.id(), seen, rest::add);
+        events.replay(session.id(), seen, rest::add, piece -> { });
         Thread.sleep(50);
 
-        assertThat(all.get(all.size() - 1).seq()).isEqualTo(events.lastSeq(session.id()));
+        // The stream also numbers what changes about its sessions, which a replay of the turns leaves out.
+        assertThat(all.get(all.size() - 1).seq()).isLessThanOrEqualTo(events.lastSeq(session.id()));
+        assertThat(all).last().satisfies(last -> assertThat(last.told().endsTurn()).isTrue());
         assertThat(all).extracting(SessionEventHub.Numbered::seq).isSorted();
         assertThat(rest).containsExactlyElementsOf(all.subList(3, all.size()));
         // What a sub-agent says is on the stream too, under the turn that was submitted.
-        assertThat(all).filteredOn(numbered -> numbered.event().ofSubAgent()).isNotEmpty()
+        assertThat(all).filteredOn(numbered -> numbered.told().ofSubAgent()).isNotEmpty()
                 .extracting(SessionEventHub.Numbered::submittedTurn).containsOnly(turnId);
     }
 
@@ -647,21 +650,22 @@ class TaskQueueWithPluginsTest {
 
     @Test
     void a_session_gets_a_title_in_the_background_and_its_listeners_hear_of_it() throws InterruptedException {
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        sessions.subscribe(session.id(), heard::add);
+        SessionRecording recording = new SessionRecording();
+        List<TurnEvent> heard = recording.events;
+        sessions.listen(session.id(), recording);
         model.script.add(TurnMessage.assistant("Hello."));
         model.script.add(TurnMessage.assistant("A greeting"));
 
         awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi")));
         long deadline = System.currentTimeMillis() + 5_000;
-        while (heard.stream().noneMatch(event -> event.kind().equals("session.title"))
+        while (recording.lifecycle.stream().noneMatch(SessionLifecycleEvent.Renamed.class::isInstance)
                 && System.currentTimeMillis() < deadline) {
             Thread.sleep(10);
         }
 
-        assertThat(heard).filteredOn(event -> event.kind().equals("session.title")).singleElement()
-                .isEqualTo(new SessionEvent("session.title", session.id(), Optional.empty(), Optional.empty(),
-                        Map.of("title", "A greeting")));
+        assertThat(recording.lifecycle).filteredOn(SessionLifecycleEvent.Renamed.class::isInstance).singleElement()
+                .isEqualTo(new SessionLifecycleEvent.Renamed(session.id(), "A greeting"));
+        assertThat(heard).as("a title is no event of a turn").noneMatch(event -> event.turnId().isEmpty());
         assertThat(sessions.find(session.id()).orElseThrow().metadata()).containsEntry("title", "A greeting");
         // Asked of the session agent's own model: the assembly names none for such tasks.
         assertThat(model.requests.get(model.requests.size() - 1).modelSettings()).isEqualTo(LEAD.modelSettings());
@@ -734,8 +738,8 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Buy."));
         model.script.add(TurnMessage.assistant("`PASS`"));
         model.script.add(TurnMessage.assistant("Buy. This is not investment advice."));
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        sessions.subscribe(session.id(), heard::add);
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+        sessions.listen(session.id(), SessionRecording.ofEvents(heard::add));
 
         Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
 
@@ -780,8 +784,8 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Buy."));
         model.script.add(TurnMessage.assistant("Buy. This is"));
         model.cutOff.add("Buy. This is");
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        sessions.subscribe(session.id(), heard::add);
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+        sessions.listen(session.id(), SessionRecording.ofEvents(heard::add));
 
         Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
 

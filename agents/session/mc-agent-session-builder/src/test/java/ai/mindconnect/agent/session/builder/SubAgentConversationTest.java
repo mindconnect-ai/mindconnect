@@ -25,7 +25,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -57,8 +57,8 @@ class SubAgentConversationTest {
             throws InterruptedException {
         try (SessionRuntime runtime = runtime(memory, 5)) {
             Session lead = runtime.open(SessionSpec.of(LEAD));
-            List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-            runtime.listen(lead.id(), heard::add);
+            List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+            runtime.listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                     .callTool("send_to_agent", Map.of("session", "operator-1", "message", "Use -v."))
                     .answer("Started it.");
@@ -82,8 +82,8 @@ class SubAgentConversationTest {
     void a_turn_resumed_after_an_approval_still_has_its_brief(String memory) throws InterruptedException {
         try (SessionRuntime runtime = runtime(memory, 5)) {
             Session lead = runtime.open(SessionSpec.of(LEAD));
-            List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-            runtime.listen(lead.id(), heard::add);
+            List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+            runtime.listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                     .answer("Started it.");
             operator.callTool("bash", Map.of());
@@ -169,7 +169,7 @@ class SubAgentConversationTest {
     }
 
     /** The background sub-agent's turn, once it waits for the approval of its bash call. */
-    private Turn waitingBackgroundTurn(List<SessionEvent> heard)
+    private Turn waitingBackgroundTurn(List<TurnEvent> heard)
             throws InterruptedException {
         await(() -> heard.stream().anyMatch(event -> event.is(EventType.SUB_AGENT_STARTED)));
         TurnService turnService = registry.get(TurnService.class);

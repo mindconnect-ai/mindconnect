@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
@@ -10,7 +11,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.management.RepositorySessionManagement;
-import ai.mindconnect.agent.management.SessionLifecycle;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -104,8 +104,7 @@ class SessionDialogAccessTest {
         var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
                 new InMemoryAgentRepository(scope), SessionDirectoryPolicy.unrestricted(), List.of(),
-                new SessionLifecycle(sessions, session -> Optional.empty(), session -> List.of(),
-                        request -> { throw new UnsupportedOperationException("no turns here"); }));
+                LifecycleWithoutRuntime.over(sessions));
         var store = new DefaultSessionStore(sessions, messages);
         store.create(new Session(ALICES, ALICE, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         store.create(new Session(BOBS, BOB, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));

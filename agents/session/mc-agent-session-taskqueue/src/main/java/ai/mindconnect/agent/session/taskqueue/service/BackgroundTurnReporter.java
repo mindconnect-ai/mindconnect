@@ -63,6 +63,12 @@ final class BackgroundTurnReporter implements TaskWorker {
         return TYPE + ":" + turnId.value();
     }
 
+    /** The session a report task reports into; empty for any other task. */
+    static Optional<SessionId> callerSessionOf(TaskRecord task) {
+        return TYPE.equals(task.type())
+                ? Optional.of(SessionId.of((String) task.payload().get(CALLER_SESSION_ID))) : Optional.empty();
+    }
+
     @Override
     public TaskOutcome execute(TaskContext taskContext) {
         Map<String, Object> payload = taskContext.task().payload();
@@ -74,7 +80,7 @@ final class BackgroundTurnReporter implements TaskWorker {
         String answer = turn.map(DelegatedCallDispatcher::answerOf)
                 .orElse("Error: the agent's turn is gone, its answer with it");
         String report = DelegatedCallDispatcher.SESSION_HEADER.formatted(payload.get(SESSION_NAME)) + "\n\n" + answer;
-        SessionId callerSession = SessionId.of((String) payload.get(CALLER_SESSION_ID));
+        SessionId callerSession = callerSessionOf(taskContext.task()).orElseThrow();
         Optional<Turn> running = turnService.unfinishedTurn(callerSession);
         if (running.isEmpty()
                 || turnService.steer(running.get().id(), List.of(ContentPart.text(report))) == Steering.TURN_NOT_RUNNING) {

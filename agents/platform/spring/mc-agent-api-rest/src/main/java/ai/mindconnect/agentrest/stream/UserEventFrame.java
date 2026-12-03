@@ -1,6 +1,7 @@
 package ai.mindconnect.agentrest.stream;
 
-import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 
 /**
  * One frame of the user stream ({@code GET /api/users/{userId}/stream}):
@@ -30,8 +31,10 @@ public record UserEventFrame(String type, String sessionId, String status, Strin
     public static UserEventFrame of(SessionLifecycleEvent event) {
         String session = event.sessionId().value();
         return switch (event) {
+            // The stored agent and the kind of session are what the management wrote into the metadata.
             case SessionLifecycleEvent.Opened opened -> new UserEventFrame("session_started", session, null, null,
-                    opened.agentId() == null ? null : opened.agentId().value(), opened.type());
+                    opened.session().metadata().get(ManagedSession.AGENT_ID) instanceof String agentId ? agentId : null,
+                    String.valueOf(opened.session().metadata().getOrDefault(ManagedSession.TYPE, ManagedSession.CHAT)));
             case SessionLifecycleEvent.Renamed renamed ->
                     new UserEventFrame("session_titled", session, null, renamed.title(), null, null);
             case SessionLifecycleEvent.StatusChanged changed ->

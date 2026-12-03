@@ -18,6 +18,7 @@ import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 
 /**
@@ -224,12 +225,12 @@ public interface SessionManagement {
     int deleteRange(SessionId sessionId, long from, long to);
 
     /**
-     * Hears what changes about this user's sessions, in whichever namespace
-     * they are, until the subscription is closed: one is opened, renamed or
-     * deleted, a turn in one begins, asks or ends. What a list of sessions
-     * follows.
+     * Hears what changes about this user's sessions that stand under no other, in whichever
+     * namespace they are, until the subscription is closed: one is opened, renamed or deleted, or
+     * its status changed — what goes on in the sessions beneath it shows in that status. Never what
+     * a turn says. What a list of sessions follows, each listener on a thread of its own.
      *
      * <p>From now on: how the sessions stand is read with {@link #list}.
      */
-    Subscription subscribe(UserId user, SessionLifecycleListener listener);
+    Subscription listen(UserId user, SessionLifecycleListener listener);
 }

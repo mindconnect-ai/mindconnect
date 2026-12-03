@@ -38,7 +38,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -227,10 +227,8 @@ class BackgroundSubAgentTest {
     @Test
     void the_start_and_the_end_of_a_background_sub_agent_are_heard_on_the_lead_once_each_in_order()
             throws InterruptedException {
-        List<SessionEvent> tree = new CopyOnWriteArrayList<>();
-        List<SessionEvent> user = new CopyOnWriteArrayList<>();
-        sessions.subscribeIncludingChildSessions(lead.id(), tree::add);
-        registry.get(SessionEventHub.class).subscribe(UserId.of("ada"), user::add);
+        List<TurnEvent> tree = new CopyOnWriteArrayList<>();
+        sessions.listen(lead.id(), SessionRecording.ofEvents(tree::add));
         model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
         model.add(LEADS, TurnMessage.assistant("Started it."));
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
@@ -251,23 +249,21 @@ class BackgroundSubAgentTest {
 
         turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
         assertThat(awaitRest(background.id()).status()).isEqualTo(TurnStatus.COMPLETED);
-        await(() -> subAgentEvents(tree).size() == 2 && subAgentEvents(user).size() == 2);
+        await(() -> subAgentEvents(tree).size() == 2);
 
-        for (List<SessionEvent> heard : List.of(tree, user)) {
-            assertThat(subAgentEvents(heard)).extracting(SessionEvent::kind)
-                    .containsExactly("sub_agent_started", "sub_agent_done");
-            SessionEvent done = subAgentEvents(heard).get(1);
-            assertThat(done.details()).containsEntry("agentName", "operator").containsEntry("text", "Ran it.");
-            assertThat(done.turnId()).contains(background.id());
-            assertThat(done.parentTurnId()).contains(leadTurn);
-        }
+        assertThat(subAgentEvents(tree)).extracting(TurnEvent::kind)
+                .containsExactly("sub_agent_started", "sub_agent_done");
+        TurnEvent done = subAgentEvents(tree).get(1);
+        assertThat(done.details()).containsEntry("agentName", "operator").containsEntry("text", "Ran it.");
+        assertThat(done.turnId()).contains(background.id());
+        assertThat(done.parentTurnId()).contains(leadTurn);
         // A replayed stream, as the REST API's session stream reads it, shows both under the lead's turn.
-        List<SessionEventHub.Numbered> replayed = new CopyOnWriteArrayList<>();
+        List<SessionEventHub.Numbered<TurnEvent>> replayed = new CopyOnWriteArrayList<>();
         registry.get(SessionEventHub.class).replay(lead.id(), 0, numbered -> {
-            if (numbered.event().is(EventType.SUB_AGENT_STARTED) || numbered.event().is(EventType.SUB_AGENT_DONE)) {
+            if (numbered.told().is(EventType.SUB_AGENT_STARTED) || numbered.told().is(EventType.SUB_AGENT_DONE)) {
                 replayed.add(numbered);
             }
-        });
+        }, piece -> { });
         await(() -> replayed.size() == 2);
         assertThat(replayed).extracting(SessionEventHub.Numbered::submittedTurn).containsExactly(leadTurn, leadTurn);
     }
@@ -298,7 +294,7 @@ class BackgroundSubAgentTest {
         }
     }
 
-    private static List<SessionEvent> subAgentEvents(List<SessionEvent> heard) {
+    private static List<TurnEvent> subAgentEvents(List<TurnEvent> heard) {
         return heard.stream()
                 .filter(event -> event.is(EventType.SUB_AGENT_STARTED) || event.is(EventType.SUB_AGENT_DONE))
                 .toList();

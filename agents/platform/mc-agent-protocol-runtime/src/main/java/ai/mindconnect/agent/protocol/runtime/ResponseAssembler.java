@@ -2,7 +2,8 @@ package ai.mindconnect.agent.protocol.runtime;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.protocol.IncompleteReason;
@@ -114,12 +115,19 @@ public final class ResponseAssembler {
     /** The tools through which an agent hands a task to another one. */
     private static final Set<String> DELEGATION_TOOLS = Set.of("run_agent", "run_agents");
 
+    /** A piece the response's own turn writes. */
+    public synchronized void accept(TurnDelta delta) {
+        if (status.terminal()) return;
+        switch (delta.kind()) {
+            case TEXT -> onToken(delta.text());
+            case THINKING -> onThinking(delta.text());
+        }
+    }
+
     /** An event of the response's own turn. */
-    public synchronized void accept(SessionEvent event) {
+    public synchronized void accept(TurnEvent event) {
         if (status.terminal()) return;
         switch (event.event()) {
-            case TurnStreamEvent.TextDelta token -> onToken(token.text());
-            case TurnStreamEvent.Thinking thinking -> onThinking(thinking.text());
             case TurnStreamEvent.MessageWritten written -> onMessage(written.message());
             case TurnStreamEvent.TurnUsage spent -> usage = new Usage(spent.inputTokens(), spent.outputTokens());
             // A message of the user that entered the running turn: an item of the user's, where it came in.

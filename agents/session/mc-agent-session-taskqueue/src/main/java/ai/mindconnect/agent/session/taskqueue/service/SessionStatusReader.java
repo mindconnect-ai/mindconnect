@@ -14,8 +14,9 @@ import ai.mindconnect.taskqueue.TaskStatus;
 
 /**
  * Reads where a session tree stands from what the queue and the turn service say right now,
- * keeping nothing: whether anything in it still works, else whether something waits for an
- * answer. Busy outweighs a question, since the work that goes on may end, or ask, by itself.
+ * keeping nothing — the one place that knows the rule: something in the tree waits for an
+ * approval, else for another answer, else something in it works, else it is idle. A question
+ * outweighs work that goes on elsewhere in the tree: whoever looks at the session is asked first.
  */
 final class SessionStatusReader {
 
@@ -46,28 +47,41 @@ final class SessionStatusReader {
     SessionStatus status(SessionId sessionId) {
         SessionStatus status = ownStatus(sessionId);
         for (SessionId child : childSessions.apply(sessionId)) {
-            if (status == SessionStatus.BUSY) {
+            if (status == SessionStatus.NEEDS_APPROVAL) {
                 return status;
             }
             status = weightier(status, status(child));
         }
-        return status == SessionStatus.BUSY ? status : weightier(status, ownStatus(sessionId));
+        return status == SessionStatus.NEEDS_APPROVAL ? status : weightier(status, ownStatus(sessionId));
     }
 
-    /** Busy outweighs a question, a question outweighs idle. */
+    /** An approval outweighs another question, a question outweighs work, work outweighs idle. */
     private static SessionStatus weightier(SessionStatus one, SessionStatus other) {
-        return one == SessionStatus.BUSY || other == SessionStatus.IDLE ? one
-                : other == SessionStatus.BUSY || one == SessionStatus.IDLE ? other : one;
+        return weight(one) >= weight(other) ? one : other;
+    }
+
+    private static int weight(SessionStatus status) {
+        return switch (status) {
+            case IDLE -> 0;
+            case BUSY -> 1;
+            case NEEDS_INPUT -> 2;
+            case NEEDS_APPROVAL -> 3;
+        };
     }
 
     /**
-     * The session alone. Messages that wait behind a turn that waits for an answer wait for that
-     * answer too; with no turn underway they are about to start one.
+     * The session alone. Its turn that waits for an answer lists what it asks, a sub-agent's
+     * question it waits for included. Messages that wait behind a turn that waits for an answer
+     * wait for that answer too; with no turn underway they are about to start one.
      */
     private SessionStatus ownStatus(SessionId sessionId) {
         Optional<Turn> running = turnService.unfinishedTurn(sessionId);
         if (running.isPresent()) {
-            return running.get().waitsForAnswer() ? SessionStatus.NEEDS_ANSWER : SessionStatus.BUSY;
+            if (!running.get().waitsForAnswer()) {
+                return SessionStatus.BUSY;
+            }
+            return running.get().interruptions().stream().anyMatch(asked -> asked.toolApproval().isPresent())
+                    ? SessionStatus.NEEDS_APPROVAL : SessionStatus.NEEDS_INPUT;
         }
         return !turnService.waitingMessages(sessionId).isEmpty() || reportUnderway(sessionId)
                 ? SessionStatus.BUSY : SessionStatus.IDLE;

@@ -19,7 +19,7 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
  *
  * <p>A closed family, so a {@code switch} over it needs no {@code default}. A
  * kind the runtime does not know — a plugin's — is an {@link Other}, read in
- * its typed form with {@link SessionEvent#as} and the plugin's
+ * its typed form with {@link TurnEvent#as} and the plugin's
  * {@link EventType}.
  */
 public sealed interface SessionStreamEvent extends StreamEvent {
@@ -211,7 +211,7 @@ public sealed interface SessionStreamEvent extends StreamEvent {
     }
 
     /** An event of a kind the runtime does not know. */
-    record Other(SessionEvent event) implements SessionStreamEvent {
+    record Other(TurnEvent event) implements SessionStreamEvent {
         @Override public String kind() {
             return event.kind();
         }

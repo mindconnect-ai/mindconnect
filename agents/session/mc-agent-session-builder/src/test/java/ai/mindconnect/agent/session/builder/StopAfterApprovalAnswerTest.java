@@ -28,7 +28,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -70,11 +70,11 @@ class StopAfterApprovalAnswerTest {
             })))
             .plugin(Plugin.of("stop-at", into -> {
                 into.provide(TaskQueue.class, () -> queue);
-                into.contribute(SessionEventListener.class, event -> {
+                into.contribute(SessionListener.class, SessionRecording.ofEvents(event -> {
                     if (event.kind().equals(EventType.APPROVAL_RESOLVED.kind())) {
                         stopAt("the worker applies the answer");
                     }
-                });
+                }));
                 into.around(SessionHook.MODEL_CALL, (call, next) -> {
                     stopAt("the model call is on its way");
                     return next.apply(call);
@@ -165,7 +165,7 @@ class StopAfterApprovalAnswerTest {
         model.callTool("c1", "deploy", Map.of("to", "production"));
         TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Deploy it."));
         model.nextRequest();
-        assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         stop.set(() -> turnService.cancel(turnId));
         return turnId;
     }

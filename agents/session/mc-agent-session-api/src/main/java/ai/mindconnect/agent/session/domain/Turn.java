@@ -32,7 +32,7 @@ import ai.mindconnect.agent.loop.domain.Usage;
  *                      empty exactly when the status is
  *                      {@link TurnStatus#INTERRUPTED}
  * @param outcome       how the turn ended; empty until it has come to an outcome, and for a
- *                      turn that failed. The turn a stop event carries ({@link SessionEvent#stopOf})
+ *                      turn that failed. The turn a stop event carries ({@link TurnEvent#stopOf})
  *                      while it waits for an answer has one too: what it asks, with what it used so far
  * @param failure       why the turn failed; empty unless its status is {@link TurnStatus#FAILED}
  */

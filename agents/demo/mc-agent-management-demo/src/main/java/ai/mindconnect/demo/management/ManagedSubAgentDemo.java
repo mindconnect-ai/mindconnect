@@ -21,7 +21,10 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -97,17 +100,33 @@ public final class ManagedSubAgentDemo {
             SessionRuntime sessionRuntime = runtime.sessionRuntime();
             SessionId sessionId = runtime.sessionManagement().openOn(UserId.of("ada"), lead.id()).id();
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
-            try (Subscription subscription = sessionRuntime.listen(sessionId, event -> {
+            try (Subscription subscription = sessionRuntime.listen(sessionId, new SessionListener() {
+                @Override
+                public void event(TurnEvent event) {
+                    switch (event.event()) {
+                        case TurnStreamEvent.ToolCallStarted call -> System.out.println(
+                                "  [" + who(event.sessionId()) + "] calls " + call.toolName() + " " + call.arguments());
+                        case TurnStreamEvent.MessageWritten written when written.message().text().startsWith("[sub-agent") ->
+                                System.out.println("  [" + who(event.sessionId()) + "] receives: "
+                                        + written.message().text().replace("\n\n", " "));
+                        default -> { }
+                    }
+                }
+
+                // Told for every turn of the tree, the researcher's in the background too.
+                @Override
+                public void ended(Turn turn) {
+                    System.out.println("  [" + who(turn.sessionId()) + "] answers: " + turn.text());
+                }
+
+                @Override
+                public void session(SessionLifecycleEvent event) {
+                    // Opened, renamed, status changed: what a list of sessions would show, not this demo.
+                }
+
                 // A sub-agent's session, in the foreground or the background, names its agent and its session.
-                String who = labels.computeIfAbsent(event.sessionId(), id -> labelOf(sessionRuntime.getSession(id)));
-                switch (event.event()) {
-                    case TurnStreamEvent.ToolCallStarted call ->
-                            System.out.println("  [" + who + "] calls " + call.toolName() + " " + call.arguments());
-                    case TurnStreamEvent.MessageWritten written when written.message().text().startsWith("[sub-agent") ->
-                            System.out.println("  [" + who + "] receives: " + written.message().text().replace("\n\n", " "));
-                    case SessionStreamEvent.Done done ->
-                            System.out.println("  [" + who + "] answers: " + done.text());
-                    default -> { }
+                private String who(SessionId session) {
+                    return labels.computeIfAbsent(session, id -> labelOf(sessionRuntime.getSession(id)));
                 }
             })) {
                 String alone = "When was Nordlicht founded, and by whom?";

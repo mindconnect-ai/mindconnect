@@ -1,260 +1,254 @@
 package ai.mindconnect.agent.session.service;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
- * Hands the events of sessions to whoever listens, through channels: one for
- * each tree of sessions, a session with every session under it. The turn
- * workers publish here; the session service and the turn service subscribe
- * here — to a session, or to one turn of it from where it last stood still.
+ * Hands what happens in sessions to whoever listens — the turns' events and pieces and the
+ * sessions' lifecycle — through channels: one for each tree of sessions, a session with every
+ * session under it. The turn workers publish here; the session service and the turn service
+ * listen here, and this is the one place that says who hears what: a session's listener its
+ * whole tree, a turn's listener that turn and the turns that run under it.
  *
  * <p>A channel numbers what it is given, keeps the newest of it and gives
  * each listener a queue and a thread of its own, so a slow listener costs
  * the turn nothing: it is the listener that falls behind, and one that falls
  * too far behind loses the oldest of what waited for it. A channel nobody
- * listens to is given up after ten idle minutes.
+ * listens to is given up after ten idle minutes. The listeners plugins contribute hear every
+ * session, on the thread of whoever publishes.
  *
- * <p>Events live in this object: a listener in another process hears
+ * <p>What is told lives in this object: a listener in another process hears
  * nothing.
  */
 public final class SessionEventHub implements SessionEventPublisher {
 
-    private static final Logger log = LoggerFactory.getLogger(SessionEventHub.class);
     private static final Duration IDLE = Duration.ofMinutes(10);
 
-    /** What travels on a stream channel. */
-    private sealed interface Carried { }
+    /**
+     * What travels on a tree's channel, with what a listener is chosen by: the session it is
+     * about, the sessions above that one, and the turn it belongs to with the turns that one
+     * runs under — none for what is about the session as a whole.
+     */
+    private sealed interface Carried {
+
+        Session session();
+
+        List<SessionId> sessionsAbove();
+
+        List<TurnId> turns();
+    }
+
+    private record Told(Session session, List<SessionId> sessionsAbove, List<TurnId> turns,
+                        TurnEvent event) implements Carried { }
+
+    private record Written(Session session, List<SessionId> sessionsAbove, List<TurnId> turns,
+                           TurnDelta delta) implements Carried { }
+
+    private record Changed(Session session, List<SessionId> sessionsAbove,
+                           SessionLifecycleEvent event) implements Carried {
+        @Override public List<TurnId> turns() {
+            return List.of();
+        }
+    }
 
     /**
-     * An event with what a listener is chosen by: the session it happened
-     * in, the sessions above that one, and the turn it belongs to with the
-     * tasks that one runs under.
+     * The listeners plugins contributed, which hear every session.
+     *
+     * @param sessionListeners   hear the turns and the lifecycle
+     * @param lifecycleListeners hear the lifecycle alone
      */
-    private record Happened(String namespace, Session session, List<SessionId> sessionsAbove, List<TurnId> turns,
-                            SessionEvent event) implements Carried { }
+    public record Contributed(Supplier<List<SessionListener>> sessionListeners,
+                              Supplier<List<SessionLifecycleListener>> lifecycleListeners) { }
 
-    private final SessionStore sessionStore;
+    private final SessionAncestry ancestry;
     private final ScopeSupplier scope;
-    private final Supplier<List<SessionEventListener>> contributed;
+    private final Contributed contributed;
+    private final Function<TurnId, List<TurnId>> turnsAbove;
     private final ChannelRegistry channelRegistry = new ChannelRegistry().withIdleEviction(IDLE);
-    /** For each session, the sessions it is under, nearest first. A session's parent never changes. */
-    private final Map<String, List<SessionId>> ancestors = new ConcurrentHashMap<>();
+    /** What each contributed session listener was told of the turns that wait, see {@link TurnListenerFeed}. */
+    private final Map<SessionListener, TurnListenerFeed> contributedFeeds = new ConcurrentHashMap<>();
 
     /**
-     * @param sessionStore    where a session's parent is looked up
-     * @param contributed the listeners plugins contributed, which hear every session
+     * @param sessionStore where a session's parent is looked up
+     * @param turnsAbove   a turn with the turns it runs under, nearest first: whom an event a
+     *                     plugin publishes for that turn is also for
      */
-    public SessionEventHub(SessionStore sessionStore, ScopeSupplier scope,
-                           Supplier<List<SessionEventListener>> contributed) {
-        this.sessionStore = sessionStore;
+    public SessionEventHub(SessionStore sessionStore, ScopeSupplier scope, Contributed contributed,
+                           Function<TurnId, List<TurnId>> turnsAbove) {
+        this.ancestry = new SessionAncestry(sessionStore, scope);
         this.scope = scope;
         this.contributed = contributed;
-    }
-
-    /** Hears one session as it happens, and with {@code includingChildSessions} every session under it, from now on. */
-    Subscription stream(SessionId sessionId, boolean includingChildSessions, SessionEventListener listener) {
-        Channel<Carried> channel = streamChannel(rootOf(sessionId));
-        return channel.subscribe(channel.lastSeq(),
-                carried -> carried instanceof Happened happened && isUnder(happened, sessionId, includingChildSessions),
-                asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
+        this.turnsAbove = turnsAbove;
     }
 
     /**
-     * Hears every session of this user as it happens — one opened later, a sub-agent's, which
-     * belongs to the caller's user — from now on.
+     * Hears a session and every session under it from now on: every turn of the tree with its
+     * waits and its end, and the lifecycle of its sessions.
      */
-    public Subscription subscribe(UserId user, SessionEventListener listener) {
-        Channel<Carried> channel = userChannel(user);
-        return channel.subscribe(channel.lastSeq(), carried -> carried instanceof Happened,
-                asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
-    }
-
-    /**
-     * An event with its number on the stream of its session tree.
-     *
-     * @param submittedTurn the turn that was submitted, under which the event's own turn runs;
-     *                      {@code null} for an event of no turn
-     */
-    public record Numbered(long seq, TurnId submittedTurn, SessionEvent event) { }
-
-    /**
-     * Hears a session and every session under it from after {@code afterSeq}:
-     * what the stream still keeps is told first, then it goes on as it happens.
-     * For a caller that reconnects and names the last number it saw — the
-     * numbers are this process's own, which is why the API has none.
-     */
-    public Subscription replay(SessionId sessionId, long afterSeq, Consumer<Numbered> listener) {
-        return streamChannel(rootOf(sessionId)).subscribe(afterSeq,
-                carried -> carried instanceof Happened happened && isUnder(happened, sessionId, true),
-                asSubscriber(event -> {
-                    Happened happened = (Happened) event.value();
-                    List<TurnId> turns = happened.turns();
-                    listener.accept(new Numbered(event.seq(),
-                            turns.isEmpty() ? null : turns.get(turns.size() - 1), happened.event()));
+    Subscription listen(SessionId sessionId, SessionListener listener) {
+        Channel<Carried> channel = streamChannel(ancestry.rootOf(sessionId));
+        TurnListenerFeed feed = new TurnListenerFeed(listener, turn -> true);
+        return channel.subscribe(channel.lastSeq(), carried -> isUnder(carried, sessionId),
+                asSubscriber(carried -> {
+                    switch (carried.value()) {
+                        case Told told -> feed.event(told.event());
+                        case Written written -> feed.delta(written.delta());
+                        case Changed changed -> listener.session(changed.event());
+                    }
                 }))::close;
     }
 
     /**
-     * Hears a session and every session under it from where the turn last stood still — after its
-     * newest stop the stream still keeps — or, for a turn that has not stood still, from its first
-     * event; for a turn that has said nothing yet, from now. So a follow set up once the turn was set
-     * going, or answered, misses nothing of what it says, and tells nothing it said before its last
-     * standstill. What the stream no longer keeps is not told.
+     * Something of a turn with its number on the stream of its session tree.
+     *
+     * @param submittedTurn the turn that was submitted, under which the turn it is of runs;
+     *                      {@code null} for an event of no turn
+     * @param told          the event or the piece
      */
-    public Subscription follow(SessionId sessionId, TurnId turnId, SessionEventListener listener) {
-        Channel<Carried> channel = streamChannel(rootOf(sessionId));
+    public record Numbered<T>(long seq, TurnId submittedTurn, T told) { }
+
+    /**
+     * Hears the turns of a session and of every session under it from after {@code afterSeq}:
+     * what the stream still keeps is told first, then it goes on as it happens.
+     * For a caller that reconnects and names the last number it saw — the
+     * numbers are this process's own, which is why the API has none.
+     */
+    public Subscription replay(SessionId sessionId, long afterSeq, Consumer<Numbered<TurnEvent>> events,
+                               Consumer<Numbered<TurnDelta>> deltas) {
+        return streamChannel(ancestry.rootOf(sessionId)).subscribe(afterSeq,
+                carried -> !(carried instanceof Changed) && isUnder(carried, sessionId),
+                asSubscriber(carried -> {
+                    List<TurnId> turns = carried.value().turns();
+                    TurnId submitted = turns.isEmpty() ? null : turns.get(turns.size() - 1);
+                    if (carried.value() instanceof Told told) {
+                        events.accept(new Numbered<>(carried.seq(), submitted, told.event()));
+                    } else if (carried.value() instanceof Written written) {
+                        deltas.accept(new Numbered<>(carried.seq(), submitted, written.delta()));
+                    }
+                }))::close;
+    }
+
+    /**
+     * Hears a turn and the turns that run under it — nothing else of its session tree — from where
+     * the turn last stood still — after its newest stop the stream still keeps — or, for a turn
+     * that has not stood still, from its first event; for a turn that has said nothing yet, from
+     * now. So a follow set up once the turn was set going, or answered, misses nothing of what it
+     * says, and tells nothing it said before its last standstill. What the stream no longer keeps
+     * is not told. The turn's own waits and its end are told as such.
+     */
+    public Subscription follow(SessionId sessionId, TurnId turnId, TurnListener listener) {
+        Channel<Carried> channel = streamChannel(ancestry.rootOf(sessionId));
         // Read before what is kept: whatever is said after this number is told, kept or not.
         long after = channel.lastSeq();
         long firstOfTurn = -1;
         long lastStop = -1;
         for (Channel.Event<Carried> kept : channel.buffered()) {
-            if (kept.value() instanceof Happened happened && happened.turns().contains(turnId)) {
+            if (kept.value().turns().contains(turnId)) {
                 firstOfTurn = firstOfTurn < 0 ? kept.seq() : firstOfTurn;
-                if (happened.event().stopOf(turnId).filter(Turn::standsStill).isPresent()) {
+                if (kept.value() instanceof Told told
+                        && told.event().stopOf(turnId).filter(Turn::standsStill).isPresent()) {
                     lastStop = kept.seq();
                 }
             }
         }
         long from = lastStop >= 0 ? lastStop : firstOfTurn >= 0 ? firstOfTurn - 1 : after;
-        return channel.subscribe(from,
-                carried -> carried instanceof Happened happened && isUnder(happened, sessionId, true),
-                asSubscriber(event -> listener.onEvent(((Happened) event.value()).event())))::close;
+        TurnListenerFeed feed = new TurnListenerFeed(listener, turnId::equals);
+        return channel.subscribe(from, carried -> carried.turns().contains(turnId),
+                asSubscriber(carried -> {
+                    if (carried.value() instanceof Told told) {
+                        feed.event(told.event());
+                    } else if (carried.value() instanceof Written written) {
+                        feed.delta(written.delta());
+                    }
+                }))::close;
     }
 
     /** The number of the newest event on the session's stream. */
     public long lastSeq(SessionId sessionId) {
-        return streamChannel(rootOf(sessionId)).lastSeq();
+        return streamChannel(ancestry.rootOf(sessionId)).lastSeq();
     }
 
     /** The number of the oldest event the session's stream still keeps. */
     public long earliestBufferedSeq(SessionId sessionId) {
-        return streamChannel(rootOf(sessionId)).earliestBufferedSeq();
-    }
-
-    /**
-     * The end of a turn as its event, made from the turn as it stands: {@code done} for a turn
-     * that came to an outcome, {@code error} for one that failed, {@code cancelled} for one that was cancelled.
-     */
-    public static SessionEvent endOf(Turn turn) {
-        if (turn.outcome().isEmpty()) {
-            return SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), turn.status() == TurnStatus.CANCELLED
-                    ? new SessionStreamEvent.Cancelled(turn.failure().map(TurnFailure::message).orElse("The turn was cancelled"))
-                    : new SessionStreamEvent.Failed(turn.failure().orElse(
-                            new TurnFailure(TurnFailure.Kind.OTHER, "The turn failed"))));
-        }
-        TurnOutcome outcome = turn.outcome().get();
-        return SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Done(
-                turn.status(), outcome.text(), outcome.incompleteReason(), outcome.roundCap()));
+        return streamChannel(ancestry.rootOf(sessionId)).earliestBufferedSeq();
     }
 
     @Override
-    public void publish(SessionEvent event) {
-        // Whoever follows the turn it names hears it too.
-        sessionStore.find(event.sessionId()).ifPresent(session -> publish(session,
-                event.turnId().map(List::of).orElse(List.of()), event));
+    public void publish(TurnEvent event) {
+        ancestry.find(event.sessionId()).ifPresent(session -> publish(session,
+                event.turnId().map(turnsAbove).orElse(List.of()), event));
     }
 
     /**
-     * @param turns the turn the event belongs to and the tasks that one runs
+     * @param turns the turn the event belongs to and the turns that one runs
      *              under, nearest first; empty for an event of no turn
      */
-    public void publish(Session session, List<TurnId> turns, SessionEvent event) {
-        contributed.get().forEach(listener -> tell(() -> listener.onEvent(event)));
-        Happened happened = new Happened(scope.namespace().value(), session, ancestorsOf(session),
-                List.copyOf(turns), event);
-        streamChannel(rootOf(session)).publish(happened);
-        // Nobody listens to the user: no channel is made for them.
-        if (session.userId() != null) {
-            channelRegistry.<Carried>find(userKey(session.userId())).ifPresent(channel -> channel.publish(happened));
-        }
+    public void publish(Session session, List<TurnId> turns, TurnEvent event) {
+        contributed.sessionListeners().get().forEach(listener -> contributedFeeds
+                .computeIfAbsent(listener, added -> new TurnListenerFeed(added, turn -> true)).event(event));
+        streamChannel(ancestry.rootOf(session)).publish(
+                new Told(session, ancestry.above(session), List.copyOf(turns), event));
     }
 
-    private static boolean isUnder(Happened happened, SessionId sessionId, boolean includingChildSessions) {
-        return happened.session().id().equals(sessionId)
-                || (includingChildSessions && happened.sessionsAbove().contains(sessionId));
+    /** A piece the turn's model writes; {@code turns} as for {@link #publish(Session, List, TurnEvent)}. */
+    public void publish(Session session, List<TurnId> turns, TurnDelta delta) {
+        contributed.sessionListeners().get().forEach(listener ->
+                TurnListenerFeed.tell(() -> listener.delta(delta)));
+        streamChannel(ancestry.rootOf(session)).publish(
+                new Written(session, ancestry.above(session), List.copyOf(turns), delta));
+    }
+
+    @Override
+    public void publish(SessionLifecycleEvent event) {
+        contributed.sessionListeners().get().forEach(listener ->
+                TurnListenerFeed.tell(() -> listener.session(event)));
+        contributed.lifecycleListeners().get().forEach(listener ->
+                TurnListenerFeed.tell(() -> listener.session(event)));
+        ancestry.find(event.sessionId()).ifPresent(session -> streamChannel(ancestry.rootOf(session))
+                .publish(new Changed(session, ancestry.above(session), event)));
+    }
+
+    /** Whether it is about this session or a session under it. */
+    private static boolean isUnder(Carried carried, SessionId sessionId) {
+        return carried.session().id().equals(sessionId) || carried.sessionsAbove().contains(sessionId);
     }
 
     /** Runs what a listener is told as whoever subscribed, on the listener's own thread. */
-    private <E> Consumer<Channel.Event<E>> asSubscriber(Consumer<Channel.Event<E>> told) {
+    private Consumer<Channel.Event<Carried>> asSubscriber(Consumer<Channel.Event<Carried>> told) {
         Scope subscriber = scope.get();
-        return event -> scope.runIn(subscriber, () -> tell(() -> told.accept(event)));
-    }
-
-    private static void tell(Runnable listener) {
-        try {
-            listener.run();
-        } catch (RuntimeException e) {
-            log.warn("A session event listener failed: {}", e.toString());
-        }
+        return carried -> scope.runIn(subscriber, () -> TurnListenerFeed.tell(() -> told.accept(carried)));
     }
 
     /** Lets go of what is kept for a session that is gone, in the namespace current now. */
     public void forget(Session session) {
-        ancestors.remove(scope.namespace().value() + "/" + session.id().value());
+        ancestry.forget(session);
     }
 
     /** Keyed by the namespace: the same session id elsewhere is another session. */
     private Channel<Carried> streamChannel(SessionId root) {
         return channelRegistry.channel("stream/" + scope.namespace().value() + "/" + root.value());
-    }
-
-    /** Keyed by the user alone: a user hears their sessions in every namespace. */
-    private Channel<Carried> userChannel(UserId user) {
-        return channelRegistry.channel(userKey(user));
-    }
-
-    private static String userKey(UserId user) {
-        return "user/" + user.value();
-    }
-
-    /** The session at the top of the tree this one is in. */
-    private SessionId rootOf(Session session) {
-        List<SessionId> above = ancestorsOf(session);
-        return above.isEmpty() ? session.id() : above.get(above.size() - 1);
-    }
-
-    /** As {@link #rootOf(Session)}; the session itself, for one nobody knows. */
-    private SessionId rootOf(SessionId sessionId) {
-        return sessionStore.find(sessionId).map(this::rootOf).orElse(sessionId);
-    }
-
-    private List<SessionId> ancestorsOf(Session session) {
-        return ancestors.computeIfAbsent(scope.namespace().value() + "/" + session.id().value(), id -> {
-            List<SessionId> above = new ArrayList<>();
-            Optional<SessionId> parentId = session.parentId();
-            while (parentId.isPresent()) {
-                above.add(parentId.get());
-                parentId = parentId.flatMap(sessionStore::find).flatMap(Session::parentId);
-            }
-            return List.copyOf(above);
-        });
     }
 }

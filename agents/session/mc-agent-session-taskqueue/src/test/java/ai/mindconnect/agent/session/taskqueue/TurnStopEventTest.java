@@ -38,7 +38,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -79,7 +79,7 @@ class TurnStopEventTest {
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
     private final PluginRegistry registry = new DefaultPluginRegistry();
     /** The session's events, each with how its turn stood when the event was heard. */
-    private final List<SessionEvent> heard = new CopyOnWriteArrayList<>();
+    private final List<TurnEvent> heard = new CopyOnWriteArrayList<>();
     private final List<TurnStatus> statusAtStop = new CopyOnWriteArrayList<>();
     private TurnService turns;
     private Session session;
@@ -133,12 +133,12 @@ class TurnStopEventTest {
         turns = registry.get(TurnService.class);
         SessionService sessions = registry.get(SessionService.class);
         session = sessions.open(SessionSpec.of(UserId.of("ada"), AGENT));
-        sessions.subscribe(session.id(), event -> {
+        sessions.listen(session.id(), SessionRecording.ofEvents(event -> {
             if (STOP.contains(event.kind())) {
                 statusAtStop.add(turns.find(event.turnId().orElseThrow()).orElseThrow().status());
             }
             heard.add(event);
-        });
+        }));
     }
 
     @AfterEach
@@ -167,7 +167,7 @@ class TurnStopEventTest {
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
         stopsOf(turnId, 1);
 
-        assertThat(heard).filteredOn(SessionEvent::endsTurn).singleElement()
+        assertThat(heard).filteredOn(TurnEvent::endsTurn).singleElement()
                 .satisfies(done -> assertThat(done.stopOf(turnId)).hasValueSatisfying(turn -> {
                     assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
                     assertThat(turn.text()).isEqualTo("Hello.");
@@ -321,7 +321,7 @@ class TurnStopEventTest {
     }
 
     private List<String> kindsOf(TurnId turnId) {
-        return heard.stream().filter(event -> event.turnId().filter(turnId::equals).isPresent()).map(SessionEvent::kind).toList();
+        return heard.stream().filter(event -> event.turnId().filter(turnId::equals).isPresent()).map(TurnEvent::kind).toList();
     }
 
     private String lastKindOf(TurnId turnId) {

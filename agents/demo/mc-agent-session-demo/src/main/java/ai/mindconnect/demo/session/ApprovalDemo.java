@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -63,8 +64,15 @@ public final class ApprovalDemo {
             CompletableFuture<Turn> over = new CompletableFuture<>();
             runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
-                public void event(SessionEvent event) {
+                public void event(TurnEvent event) {
                     print(event);
+                }
+
+                @Override
+                public void delta(TurnDelta delta) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT) {
+                        System.out.print(delta.text());
+                    }
                 }
 
                 // Told after everything the turn said up to its stop; the answers set it going again.
@@ -89,9 +97,8 @@ public final class ApprovalDemo {
         }
     }
 
-    private static void print(SessionEvent event) {
+    private static void print(TurnEvent event) {
         switch (event.event()) {
-            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallResult result -> System.out.println("  " + result.toolName() + " -> " + result.result().strip());
             case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  " + failed.toolName() + " failed: " + failed.error());
             default -> { }

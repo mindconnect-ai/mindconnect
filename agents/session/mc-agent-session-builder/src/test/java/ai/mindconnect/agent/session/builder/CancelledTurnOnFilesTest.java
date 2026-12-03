@@ -19,10 +19,13 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -59,7 +62,7 @@ class CancelledTurnOnFilesTest {
         throw new IllegalStateException("connection closed");
     };
 
-    /** For each event a contributed listener heard: whether its thread was interrupted, as a write would find it. */
+    /** For each event and piece a contributed listener heard: whether its thread was interrupted, as a write would find it. */
     private final PluginRegistry services = new DefaultPluginRegistry();
     private final List<String> heard = new CopyOnWriteArrayList<>();
 
@@ -72,8 +75,21 @@ class CancelledTurnOnFilesTest {
                 .chatGateway(model).defaultModel("fast")
                 .plugin(new FileSessionRepositoryPlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, directory)
-                .plugin(Plugin.of("listening", registry -> registry.contribute(SessionEventListener.class,
-                        event -> heard.add(event.kind() + (Thread.currentThread().isInterrupted() ? ":interrupted" : "")))))
+                .plugin(Plugin.of("listening", registry -> registry.contribute(SessionListener.class, new SessionListener() {
+                    @Override
+                    public void event(TurnEvent event) {
+                        heard(event.kind());
+                    }
+
+                    @Override
+                    public void delta(TurnDelta delta) {
+                        heard("delta");
+                    }
+
+                    @Override
+                    public void session(SessionLifecycleEvent event) {
+                    }
+                })))
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             TurnService turnService = services.get(TurnService.class);
             Session session = runtime.open(SessionSpec.of(STORYTELLER));
@@ -88,7 +104,11 @@ class CancelledTurnOnFilesTest {
                     .filteredOn(message -> message.type() == TurnMessage.Type.ASSISTANT)
                     .extracting(TurnMessage::text)
                     .containsExactly("Once upon a time");
-            assertThat(heard).isNotEmpty().noneMatch(kind -> kind.endsWith(":interrupted"));
+            assertThat(heard).contains("delta", "done").noneMatch(kind -> kind.endsWith(":interrupted"));
         }
+    }
+
+    private void heard(String kind) {
+        heard.add(kind + (Thread.currentThread().isInterrupted() ? ":interrupted" : ""));
     }
 }

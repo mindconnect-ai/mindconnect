@@ -18,7 +18,7 @@ import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
@@ -81,7 +81,7 @@ public final class SkillPlugin implements Plugin {
                 picked(context.agent(), every.forSession(context.session()))
                         .resolve(loaded.get())
                         .ifPresent(skill -> registry.find(SessionEventPublisher.class).ifPresent(events ->
-                                events.publish(SessionEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(),
+                                events.publish(TurnEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(),
                                         new SkillLoaded(skill.name(), skill.origin())))));
             }
             return output;

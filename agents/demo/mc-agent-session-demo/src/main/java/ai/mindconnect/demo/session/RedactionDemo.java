@@ -9,7 +9,6 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -18,7 +17,8 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 
 /**
@@ -80,8 +80,12 @@ public final class RedactionDemo {
             CompletableFuture<Turn> over = new CompletableFuture<>();
             runtime.runAsync(TurnRequest.text(session.id(), again), new TurnListener() {
                 @Override
-                public void event(SessionEvent event) {
-                    if (event.event() instanceof TurnStreamEvent.TextDelta delta) {
+                public void event(TurnEvent event) {
+                }
+
+                @Override
+                public void delta(TurnDelta delta) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT) {
                         System.out.print(delta.text());
                     }
                 }

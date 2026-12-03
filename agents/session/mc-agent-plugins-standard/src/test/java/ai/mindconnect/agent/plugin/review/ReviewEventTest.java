@@ -11,8 +11,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin.ReviewFinished;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin.ReviewStarted;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin.Verdict;
-import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 
 class ReviewEventTest {
 
@@ -20,8 +19,8 @@ class ReviewEventTest {
 
     @Test
     void aReviewIsToldUnderTheKindsAndKeysItAlwaysHad_andReadBackTyped() {
-        SessionEvent started = SessionEvent.of(SESSION, Optional.empty(), Optional.empty(), new ReviewStarted("critic"));
-        SessionEvent finished = SessionEvent.of(SESSION, Optional.empty(), Optional.empty(),
+        TurnEvent started = TurnEvent.of(SESSION, Optional.empty(), Optional.empty(), new ReviewStarted("critic"));
+        TurnEvent finished = TurnEvent.of(SESSION, Optional.empty(), Optional.empty(),
                 new ReviewFinished("critic", Verdict.MODIFIED));
 
         assertThat(started.kind()).isEqualTo("review.started");
@@ -36,20 +35,9 @@ class ReviewEventTest {
 
     @Test
     void aVerdictThisVersionDoesNotKnowReadsAsFailed() {
-        SessionEvent stored = new SessionEvent("review.finished", SESSION, Optional.empty(), Optional.empty(),
+        TurnEvent stored = new TurnEvent("review.finished", SESSION, Optional.empty(), Optional.empty(),
                 Map.of("reviewer", "critic", "verdict", "SHRUGGED"));
 
         assertThat(stored.as(ResponseReviewPlugin.REVIEW_FINISHED)).contains(new ReviewFinished("critic", Verdict.FAILED));
-    }
-
-    @Test
-    void aTitleIsToldAsSessionTitle_andReadBackTyped() {
-        SessionEvent found = SessionEvent.of(SESSION, Optional.empty(), Optional.empty(),
-                new SessionTitleGeneratorPlugin.TitleFound("Owls at night"));
-
-        assertThat(found.kind()).isEqualTo("session.title");
-        assertThat(found.details()).isEqualTo(Map.of("title", "Owls at night"));
-        assertThat(found.as(SessionTitleGeneratorPlugin.TITLE_FOUND))
-                .contains(new SessionTitleGeneratorPlugin.TitleFound("Owls at night"));
     }
 }

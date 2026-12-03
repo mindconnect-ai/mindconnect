@@ -21,7 +21,8 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
@@ -37,14 +38,24 @@ class SkillPluginTest {
     private static final AgentContext CODER = new AgentContext(SESSION,
             AgentDefinition.of("coder", "Codes.", "You code."), TurnId.of("t1"));
 
-    private final List<SessionEvent> told = new CopyOnWriteArrayList<>();
+    private final List<TurnEvent> told = new CopyOnWriteArrayList<>();
+    private final SessionEventPublisher publisher = new SessionEventPublisher() {
+        @Override
+        public void publish(TurnEvent event) {
+            told.add(event);
+        }
+
+        @Override
+        public void publish(SessionLifecycleEvent event) {
+        }
+    };
 
     @Test
     void a_loaded_skill_is_told_with_its_origin_and_a_failed_load_not_at_all() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
                 SkillDefinition.of("java-test", "How tests are written.", "Write a main.").withOrigin("this project"))));
-        registry.provide(SessionEventPublisher.class, () -> told::add);
+        registry.provide(SessionEventPublisher.class, () -> publisher);
         registry.install(new SkillPlugin());
         registry.start();
 
@@ -63,7 +74,7 @@ class SkillPluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
                 SkillDefinition.of("java-test", "How tests are written.", "Write a main."))));
-        registry.provide(SessionEventPublisher.class, () -> told::add);
+        registry.provide(SessionEventPublisher.class, () -> publisher);
         registry.install(new SkillPlugin());
         registry.start();
         AgentContext reader = new AgentContext(SESSION, AgentDefinition.of("coder", "Codes.", "You code.")

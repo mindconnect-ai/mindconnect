@@ -23,12 +23,13 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.chatui.ui.SessionViewTextFormatter;
 import ai.mindconnect.chatui.ui.component.MessageComponent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.tools.todo.TodoListService;
@@ -1391,7 +1392,7 @@ public class ChatUiController {
     }
 
     /** The drawing of one turn of the chat on the session's stream; nothing for a chat that is gone. */
-    private SessionEventListener drawTurn(SessionId chat, TurnId turn, boolean late) {
+    private TurnListener drawTurn(SessionId chat, TurnId turn, boolean late) {
         var session = sessionManagement.find(chat).orElse(null);
         if (session == null) {
             return event -> { };
@@ -1557,10 +1558,10 @@ public class ChatUiController {
     /**
      * One turn of the chat as its page shows it while it runs: the patches that draw it on the
      * session's stream, from its beginning through every wait for an answer to its end, and what they
-     * need to know of it — the open cards, the reply so far, whether it waits. Its events come one at
+     * need to know of it — the open cards, the reply so far, whether it waits. Its events and pieces come one at
      * a time from the session's {@link ai.mindconnect.chatui.service.TurnWatch}.
      */
-    private final class TurnDrawing implements SessionEventListener {
+    private final class TurnDrawing implements TurnListener {
 
         private final SessionId chat;
         private final TurnId turn;
@@ -1632,7 +1633,7 @@ public class ChatUiController {
         }
 
         @Override
-        public void onEvent(SessionEvent event) {
+        public void event(TurnEvent event) {
             boolean own = event.sessionId().equals(chat);
             switch (event.event()) {
                 // Whoever asks, the card stands in this chat.
@@ -1661,15 +1662,29 @@ public class ChatUiController {
             }
         }
 
-        private void ownEvent(StreamEvent event) {
-            // Anything that is not more thinking closes the open card of this scope.
-            LiveThinking thinking = thinkingFor(null);
-            if (!(event instanceof TurnStreamEvent.Thinking)) {
-                closeThinking(thinking, event instanceof TurnStreamEvent.TextDelta);
+        @Override
+        public void delta(TurnDelta delta) {
+            if (delta.sessionId().equals(chat)) {
+                ownDelta(delta);
+            } else {
+                subAgentDelta(delta.sessionId(), delta);
             }
-            switch (event) {
-                case TurnStreamEvent.Thinking reasoning when heardStretch -> onThinking(thinking, reasoning.text());
-                case TurnStreamEvent.TextDelta delta when heardStretch -> {
+        }
+
+        private void ownDelta(TurnDelta delta) {
+            LiveThinking thinking = thinkingFor(null);
+            switch (delta.kind()) {
+                case THINKING -> {
+                    if (heardStretch) {
+                        onThinking(thinking, delta.text());
+                    }
+                }
+                case TEXT -> {
+                    // Anything that is not more thinking closes the open card of this scope.
+                    closeThinking(thinking, true);
+                    if (!heardStretch) {
+                        return;
+                    }
                     reply.append(delta.text());
                     if (!replying) {
                         // Kept as the catch-up frame: every later token is a
@@ -1680,20 +1695,24 @@ public class ChatUiController {
                     // Cumulative, so the newest patch alone restores the reply so far.
                     sessionStreams.rememberText(channelId, publish(view.streamToken(pendingId, reply.toString())));
                 }
-                case TurnStreamEvent.MessageWritten written -> {
-                    heardStretch = true;
-                    TurnMessage message = written.message();
-                    if (message.type() == TurnMessage.Type.USER) {
-                        // The message the turn opens with, one that entered it, or what a sub-agent said into it.
-                        publish(userSaid(view, chat, message));
-                    } else if (message.type() == TurnMessage.Type.TOOL_CALL) {
-                        // The message carrying this call carries the thought before it too,
-                        // and history renders it: a joiner must not get the live card as well.
-                        sessionStreams.forgetCardsStartingWith(channelId, "task-think-" + chat.value() + "-");
-                    }
-                    drawToolMessage(message, null);
+            }
+        }
+
+        private void ownEvent(StreamEvent event) {
+            // Anything that is not more thinking closes the open card of this scope.
+            closeThinking(thinkingFor(null), false);
+            if (event instanceof TurnStreamEvent.MessageWritten written) {
+                heardStretch = true;
+                TurnMessage message = written.message();
+                if (message.type() == TurnMessage.Type.USER) {
+                    // The message the turn opens with, one that entered it, or what a sub-agent said into it.
+                    publish(userSaid(view, chat, message));
+                } else if (message.type() == TurnMessage.Type.TOOL_CALL) {
+                    // The message carrying this call carries the thought before it too,
+                    // and history renders it: a joiner must not get the live card as well.
+                    sessionStreams.forgetCardsStartingWith(channelId, "task-think-" + chat.value() + "-");
                 }
-                default -> { }
+                drawToolMessage(message, null);
             }
         }
 
@@ -1741,12 +1760,8 @@ public class ChatUiController {
                 return;
             }
             // Same rule as at the top level, in the sub-agent's nested list.
-            LiveThinking thinking = thinkingFor(scopeOf(taskId));
-            if (!(event instanceof TurnStreamEvent.Thinking)) {
-                closeThinking(thinking, false);
-            }
+            closeThinking(thinkingFor(scopeOf(taskId)), false);
             switch (event) {
-                case TurnStreamEvent.Thinking reasoning -> onThinking(thinking, reasoning.text());
                 case TurnStreamEvent.MessageWritten written -> drawToolMessage(written.message(), taskId);
                 case SessionStreamEvent.SubAgentDone ended -> {
                     log.info("sub-agent done: {}", card.name);
@@ -1756,7 +1771,22 @@ public class ChatUiController {
             }
         }
 
-        private void review(SessionEvent notice) {
+        /** A sub-agent's piece: its thinking shows in its card, its answer comes with its end. */
+        private void subAgentDelta(SessionId subSession, TurnDelta delta) {
+            closeThinking(thinkingFor(null), false);
+            java.util.UUID taskId = taskOf(subSession);
+            if (!tasks.containsKey("sub-" + taskId)) {
+                return;
+            }
+            LiveThinking thinking = thinkingFor(scopeOf(taskId));
+            if (delta.kind() == TurnDelta.Kind.THINKING) {
+                onThinking(thinking, delta.text());
+            } else {
+                closeThinking(thinking, false);
+            }
+        }
+
+        private void review(TurnEvent notice) {
             String nodePrefix = "task-reviewer-" + chat.value() + "-" + turnKey + "-";
             notice.as(ResponseReviewPlugin.REVIEW_STARTED).ifPresent(started -> publish(appendCard(null,
                     TaskCardComponent.runningReviewer(nodePrefix + started.reviewer(), started.reviewer()))));

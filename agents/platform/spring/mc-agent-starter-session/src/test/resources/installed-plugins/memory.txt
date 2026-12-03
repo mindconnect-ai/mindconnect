@@ -126,7 +126,7 @@ java.time.Clock
 == contributions
 ai.mindconnect.agent.plugin.memory.MessageAsSent [ai.mindconnect.agent.plugin.attachment.AttachmentPlugin]
 ai.mindconnect.agent.session.domain.PluginTool [ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool]
-ai.mindconnect.agent.session.port.in.SessionEventListener [ai.mindconnect.agent.management.ManagementPlugin]
+ai.mindconnect.agent.session.port.in.SessionLifecycleListener [ai.mindconnect.agent.management.ManagementPlugin]
 ai.mindconnect.agent.session.port.out.BackgroundWorker [ai.mindconnect.agent.plugin.title.SessionTitleGeneratorWorker]
 ai.mindconnect.agent.session.port.out.GuardResolver [ai.mindconnect.agent.session.port.out.GuardResolver$anonymous, ai.mindconnect.agent.plugin.review.ResponseReviewPlugin$anonymous]
 ai.mindconnect.agent.session.port.out.PermissionRuleSource [ai.mindconnect.agent.session.builder.SessionRuntimeFactory]

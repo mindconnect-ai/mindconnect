@@ -96,7 +96,7 @@ class CancelledTurnOpenCallTest {
         model.callTool("c1", "deploy", Map.of());
         TurnId stopped = turnService.submit(TurnRequest.text(session.id(), "Deploy it."));
         model.nextRequest();
-        assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         TurnId followUp = turnService.submit(TurnRequest.text(session.id(), "And then?"));
 
         turnService.cancel(stopped);

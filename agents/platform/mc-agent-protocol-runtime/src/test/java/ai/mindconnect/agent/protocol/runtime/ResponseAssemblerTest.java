@@ -27,7 +27,8 @@ import ai.mindconnect.agent.protocol.event.ResponseEvent;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 
@@ -39,19 +40,27 @@ class ResponseAssemblerTest {
     private final ResponseAssembler assembler =
             new ResponseAssembler("resp_1", "conv_1", "sess_1", AgentDefinition.of("test-agent", "Tests.", "You test."));
 
-    private static <T extends StreamEvent> SessionEvent said(EventType<T> type, T payload) {
-        return SessionEvent.of(SessionId.of("sess_1"), Optional.of(TurnId.of(TURN)), Optional.empty(), payload);
+    private static <T extends StreamEvent> TurnEvent said(EventType<T> type, T payload) {
+        return TurnEvent.of(SessionId.of("sess_1"), Optional.of(TurnId.of(TURN)), Optional.empty(), payload);
     }
 
-    private static SessionEvent written(TurnMessage message) {
+    private static TurnDelta text(String piece) {
+        return new TurnDelta(TurnDelta.Kind.TEXT, SessionId.of("sess_1"), TurnId.of(TURN), Optional.empty(), piece);
+    }
+
+    private static TurnDelta thinking(String piece) {
+        return new TurnDelta(TurnDelta.Kind.THINKING, SessionId.of("sess_1"), TurnId.of(TURN), Optional.empty(), piece);
+    }
+
+    private static TurnEvent written(TurnMessage message) {
         return said(EventType.MESSAGE_WRITTEN, new TurnStreamEvent.MessageWritten(message));
     }
 
-    private static SessionEvent called(String callId, String tool, Map<String, Object> arguments) {
+    private static TurnEvent called(String callId, String tool, Map<String, Object> arguments) {
         return written(TurnMessage.toolCalls(List.of(ToolCall.of(callId, tool, arguments))));
     }
 
-    private static SessionEvent result(String callId, String tool, String text) {
+    private static TurnEvent result(String callId, String tool, String text) {
         return written(TurnMessage.toolResult(callId, tool, text, false));
     }
 
@@ -67,8 +76,8 @@ class ResponseAssemblerTest {
     void fullTurn_tokensToolsAndAnswer() {
         assembler.accept(called("c1", "web_search", Map.of("q", "lisbon")));
         assembler.accept(result("c1", "web_search", "3 results"));
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("It is ")));
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("sunny.")));
+        assembler.accept(text("It is "));
+        assembler.accept(text("sunny."));
         ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
@@ -87,7 +96,7 @@ class ResponseAssemblerTest {
 
     @Test
     void aTurnThatAnsweredAtItsRoundCapCompletesAndSaysSoInTheMetadata() {
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("What I found so far.")));
+        assembler.accept(text("What I found so far."));
         assembler.accept(said(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "What I found so far.",
                 Optional.empty(), Optional.of(5))));
 
@@ -99,9 +108,9 @@ class ResponseAssemblerTest {
 
     @Test
     void aSteeringMessageBecomesAUserItemWhereItEnteredTheTurn() {
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("Checking vendors.")));
+        assembler.accept(text("Checking vendors."));
         assembler.accept(said(EventType.STEERED, new SessionStreamEvent.Steered("m1", "Skip vendor C.")));
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("Done without C.")));
+        assembler.accept(text("Done without C."));
         ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         List<ConversationItem> items = assembler.snapshot().output().stream().map(ConversationItemRecord::item).toList();
@@ -114,9 +123,9 @@ class ResponseAssemblerTest {
     void thinkingBecomesAReasoningItemAheadOfTheAnswer() {
         List<ResponseEvent> events = new ArrayList<>();
         assembler.subscribe(0, events::add);
-        assembler.accept(said(EventType.THINKING, new TurnStreamEvent.Thinking("Let me ")));
-        assembler.accept(said(EventType.THINKING, new TurnStreamEvent.Thinking("see.")));
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("42")));
+        assembler.accept(thinking("Let me "));
+        assembler.accept(thinking("see."));
+        assembler.accept(text("42"));
         ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
@@ -140,9 +149,9 @@ class ResponseAssemblerTest {
     void reasoningMidAnswerClosesTheMessageFirst() {
         List<ResponseEvent> events = new ArrayList<>();
         assembler.subscribe(0, events::add);
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("Sure. ")));
-        assembler.accept(said(EventType.THINKING, new TurnStreamEvent.Thinking("wait")));
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("42")));
+        assembler.accept(text("Sure. "));
+        assembler.accept(thinking("wait"));
+        assembler.accept(text("42"));
         ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         List<ConversationItemRecord> output = assembler.snapshot().output();
@@ -164,7 +173,7 @@ class ResponseAssemblerTest {
         assembler.subAgentStarted("turn-2", "researcher", "sub-session");
         assembler.subAgentStarted("turn-2", "researcher", "sub-session");   // heard again with its next event
         assembler.subAgentEnded("turn-2", "X found");
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("done")));
+        assembler.accept(text("done"));
         ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
         List<ConversationItem> items = assembler.snapshot().output().stream().map(ConversationItemRecord::item).toList();
@@ -226,7 +235,7 @@ class ResponseAssemblerTest {
 
     @Test
     void reviewerRevisionReplacesStreamedText() {
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("draft answer")));
+        assembler.accept(text("draft answer"));
         assembler.accept(written(TurnMessage.assistant("reviewed answer")));
         ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());
 
@@ -236,7 +245,7 @@ class ResponseAssemblerTest {
     @Test
     void replayDeliversEverythingLiveDeliversRest() {
         List<ResponseEvent> live = new ArrayList<>();
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("Hi")));
+        assembler.accept(text("Hi"));
 
         assembler.subscribe(0, live::add);              // replay: Created, InProgress, ItemAdded, Delta
         ended(assembler, Usage.ZERO, TurnStatus.COMPLETED, java.util.Optional.empty());       // live: ItemDone, Completed
@@ -253,7 +262,7 @@ class ResponseAssemblerTest {
 
     @Test
     void tokenCountsFromTheTurnReachTheResponse() {
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("hi")));
+        assembler.accept(text("hi"));
         ended(assembler, Usage.of(1200, 340), TurnStatus.COMPLETED, java.util.Optional.empty());
 
         Response r = assembler.snapshot();
@@ -282,7 +291,7 @@ class ResponseAssemblerTest {
         for (int run = 0; run < 50; run++) {
             ResponseAssembler a = new ResponseAssembler("resp_" + run, "conv", "sess", AgentDefinition.of("agent", "Tests.", "You test."));
             for (int i = 0; i < 200; i++) {
-                a.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("t" + i)));
+                a.accept(text("t" + i));
             }
 
             List<Long> seen = new ArrayList<>();
@@ -294,7 +303,7 @@ class ResponseAssemblerTest {
                     Thread.currentThread().interrupt();
                 }
                 for (int i = 0; i < 50; i++) {
-                    a.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("late" + i)));
+                    a.accept(text("late" + i));
                 }
             });
             producer.start();
@@ -313,7 +322,7 @@ class ResponseAssemblerTest {
 
     @Test
     void turnFailureAfterPartialText() {
-        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("partial")));
+        assembler.accept(text("partial"));
         assembler.fail("LLM unavailable");
 
         Response r = assembler.snapshot();

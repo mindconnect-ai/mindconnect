@@ -56,26 +56,17 @@ public interface SessionService {
     Session changeAgent(SessionId sessionId, AgentDefinition agent);
 
     /**
-     * Hears one session as it happens, until the subscription is closed:
-     * every turn in it from its beginning to its end — the answer as it is
-     * written, the tool calls, a question a turn stops for — and what a
-     * plugin has to say about the session. Not the sessions under it:
-     * {@link #subscribeIncludingChildSessions} hears those too.
+     * Hears the session and every session under it, however deep — the sessions of its sub-agents
+     * and its forks as children — until the subscription is closed: every turn in them from its
+     * beginning to its end, with each standstill and end told as such, and what changes about the
+     * sessions themselves. Each event says which session and turn it is from; a caller that wants
+     * the session alone passes by the others.
      *
-     * <p>From now on: what happened before is in the session, not replayed.
-     * Whether a turn runs in it at the moment of subscribing,
-     * {@link TurnService#unfinishedTurn} says. Whoever follows one turn it
-     * submits, from its first event, follows it instead
-     * ({@link TurnService#follow}).
+     * <p>From now on: what happened before is in the session, not replayed. Whether a turn runs
+     * in it at the moment of listening, {@link TurnService#unfinishedTurn} says. Whoever follows
+     * one turn it submits, from its first event, follows it instead ({@link TurnService#follow}).
      */
-    Subscription subscribe(SessionId sessionId, SessionEventListener listener);
-
-    /**
-     * As {@link #subscribe}, and also every session under this one, however
-     * deep — the sessions of its sub-agents and its forks as children. Each
-     * event says which session and turn it is from.
-     */
-    Subscription subscribeIncludingChildSessions(SessionId sessionId, SessionEventListener listener);
+    Subscription listen(SessionId sessionId, SessionListener listener);
 
     /**
      * What the model calls of the session's own turns used, in all and per model and day: each

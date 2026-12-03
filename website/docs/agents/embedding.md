@@ -61,35 +61,24 @@ failure only for a turn that failed. A program that shows the turn as it goes ta
 
 ```java
 TurnId turnId = runtime.runAsync(TurnRequest.text(session, "Weather in Paris?"), new TurnListener() {
-    @Override public void event(SessionEvent event) {
-        switch (event.event()) {
-            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
-            case SessionStreamEvent.SubAgentStarted called -> System.out.println("[" + called.agentName() + "]");
-            default -> { }
+    @Override public void event(TurnEvent event) {                     // a whole step
+        if (event.event() instanceof SessionStreamEvent.SubAgentStarted called) {
+            System.out.println("[" + called.agentName() + "]");
         }
     }
+    @Override public void delta(TurnDelta delta) { System.out.print(delta.text()); }   // a piece, as it is written
     @Override public void waiting(Turn turn) {      // the turn asks: turn.interruptions()
         runtime.answerAsync(turn.id(), InterruptionAnswer.approve(turn.interruptions().getFirst().id()));
     }
     @Override public void ended(Turn turn) { System.out.println(); }   // completed, failed or cancelled; told once
 });
-event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> …);   // a plugin's event, by the plugin's EventType
 ```
 
 The `TurnListener` hears the turn to its end, through every wait for an answer, so
-`answerAsync` takes none. `event` hears what the loop reports (text as it is
-written, tool calls, messages, the approvals and questions the turn asks), what the runtime
-adds (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, the start and end of the sub-agents
-it calls, its own `Done`, `Failed` — with the `TurnFailure` — or `Cancelled`) and what plugins
-tell in the session. `event.event()` gives the typed form, `event.as(type)` one kind. A listener
-for a whole session, whichever turn runs in it, goes to `runtime.open(spec, listener)` or
-`runtime.listen(sessionId, listener)`, see [Following a session](#following-a-session).
-
-`TurnStreamEvent` (with `TurnInterruptionEvent`) and `SessionStreamEvent` are each
-sealed, so a `switch` over one needs no `default`; they live in two modules and
-share no sealed root, so a `switch` over `event.event()` has a `TurnStreamEvent`
-case, a `SessionStreamEvent` case and a `default`. A plugin's event comes out of
-`event()` as `SessionStreamEvent.Other` and is read with `as`.
+`answerAsync` takes none; only `event` has to be written. A listener for a whole session,
+whichever turn runs in it, goes to `runtime.open(spec, listener)` or
+`runtime.listen(sessionId, listener)`. Who hears what, and what the events are:
+[Listening](#listening).
 
 `run` waits for its own turn. A program whose sub-agents work in the background waits
 for the whole session tree with `TurnService.awaitIdle(sessionId, timeout)`
@@ -151,7 +140,7 @@ runtime.cancel(turnId);                                             // stop it; 
   an image or a document beside it — between two rounds: after the tool calls of the
   model's current answer are done and before the model is asked again; a model call under
   way is not interrupted (that is `cancel`). Every steering message waiting then goes in
-  together, and the session stream tells each one as a `steered` event, which carries its
+  together, and each is told as a `steered` event, which carries its
   text. A turn that waits for an answer reads the message once it is answered; the message
   answers nothing. Steering messages are kept by the session store, so they survive a restart.
 - `steer` returns `Steering.ACCEPTED` when the turn took the message. An accepted message
@@ -359,7 +348,7 @@ more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, 
 | `LlmGatewayPlugin`, `ModelGatewayPlugin` | the stored LLM configurations as models: a gateway per provider family behind one chat that routes by the configuration's name, embeddings, transcription, credentials encrypted — and the loop's model port over it with a key, a trace of every provider call — and the runtime's model on top |
 | `ToolRegistryPlugin` | the tool registry over the `mc-agent-tools-*` modules on the classpath, less the tools switched off, with the operator's settings laid over them; a tool asks its environment for a service of the runtime, a service of the host, or a setting |
 | `FileStorePlugin` | the file store uploads go into, the vector stores, and the reader that hands a model the bytes of a file |
-| `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`) and what a user is told about their sessions (`SessionManagement.subscribe`) |
+| `ManagementPlugin` | `AgentManagement` and `SessionManagement` over the stores, the stored agents as the agents found by name, a session's status (`IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`) and what a user is told about their sessions (`SessionManagement.listen`) |
 | `DirectoryPlugin` | each user's home, the directories a session may work in, and what the model is told about them |
 | `SkillSourcePlugin` | [skills](./skills.md) from the project, the user's directory (`SkillFilePlugin` of `mc-agent-session-directory`) and the store, in that order |
 | `JtokkitTokenizerPlugin` | token counts from a tokenizer instead of an estimate |
@@ -412,9 +401,8 @@ data directory, `ManagementPlugin` over them, the tool registry with the tools o
 the built-in tools working in each session's working directory. It builds a
 `ManagementRuntime` (`mc-agent-management-api`): `sessionRuntime()`, `agentManagement()`,
 `sessionManagement()`, `userService()`, `userToolService()`, `namespaceService()` and
-`runIn(scope, body)`. `sessionRuntime().subscribe(user, listener)` hears every event of every
-session of one user — in every namespace, those opened later and the sub-agents' too — each naming
-its session.
+`runIn(scope, body)`. `sessionManagement().listen(user, listener)` tells what changes about a
+user's sessions, in every namespace ([Listening](#listening)).
 
 A session on a stored agent is opened through the management, with the same `SessionSpec` the
 session runtime takes, made by the management from the agent's id:
@@ -538,10 +526,7 @@ from code (`agent(…)`), the project and the home.
 ```java
 try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(coder).build()) {
     SessionId session = runtime.open(SessionSpec.of(coder).inDirectory(project)).id();
-    try (Subscription events = runtime.subscribe(SessionSpec.LOCAL_USER, event ->
-            System.out.println(event.sessionId().value() + " " + event.kind()))) {
-        runtime.ask(session, "Fix the failing test.");
-    }
+    System.out.println(runtime.ask(session, "Fix the failing test."));
 }
 ```
 
@@ -743,22 +728,17 @@ for one answer and returns the turn to follow, empty when nothing was delivered.
 
 The same turn goes on from there — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent
-raises reaches the turn you ran. The session's stream tells the moment
-a turn starts to wait: an `approval_requested` for each tool call that asks,
-once, then `waiting`.
+raises reaches the turn you ran. A listener is told the moment a turn starts to
+wait: an `approval_requested` event for each tool call that asks, once, then
+`waiting(turn)`.
 
-A session's events include the approvals of every session beneath it — a
-sub-agent's, also one that runs in the background and belongs to no turn you
-ran. The request carries what the answer needs, so a program answers
-without searching:
-
-```java
-runtime.listen(session.id(), event -> {
-    if (event.event() instanceof TurnInterruptionEvent.ApprovalRequested request) {
-        turnService.answer(session.id(), InterruptionAnswer.approve(request.interruptionId()));
-    }
-});
-```
+A session's listener is told `waiting(turn)` for every turn of its tree — a
+sub-agent's too, also one that runs in the background and belongs to no turn you
+ran. The turn carries what the answer needs, so a program answers without
+searching: `runtime.answerAsync(turn.id(), …)` for a turn without a parent
+(`turn.parentId()`); a sub-agent's turn under another is answered through that
+one, which is told to wait as well. `BackgroundApprovalDemo` shows it, and
+[Listening](#listening) says who is told what.
 
 An interruption has one id, `Interruption.id()` — the id of the call that waits — which an answer
 names (`InterruptionAnswer.interruptionId()`) and the events carry as `interruptionId()`. On the
@@ -778,7 +758,7 @@ A program whose sub-agents work in the background waits for the whole session tr
 
 ```java
 SessionStatus status;
-while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))) == SessionStatus.NEEDS_ANSWER) {
+while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))).needsAnswer()) {
     turnService.answer(session.id(), turnService.openInterruptions(session.id()).stream()
             .map(open -> InterruptionAnswer.approve(open.id())).toList());
 }
@@ -787,108 +767,125 @@ while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))) == 
 
 `awaitIdle(sessionId, timeout)` waits for the session and every session beneath
 it: it returns `IDLE` once no turn runs or stands in line, no message waits, and no sub-agent in the
-background still works or has its answer on the way to the session; `NEEDS_ANSWER` once the rest
-waits for an answer; `BUSY` when the time limit passed first. `sessionStatus(sessionId)`
-says the same without waiting, `whenIdle(sessionId)` is the future `awaitIdle` waits on.
+background still works or has its answer on the way to the session; `NEEDS_APPROVAL` or
+`NEEDS_INPUT` as soon as something in the tree asks, though work may go on elsewhere in it; `BUSY`
+when the time limit passed first. `sessionStatus(sessionId)` says the same without waiting,
+`whenIdle(sessionId)` is the future `awaitIdle` waits on; a `SessionListener` is told each change
+instead ([the status and its rule](#what-changes-about-a-session)).
 Whether a single turn stands still until someone answers is `turn.waitsForAnswer()` (the loop's
 `TurnOutcome.waitsForAnswer()` on its level): the loop says `WAITING` both for a turn that waits for
 its tools and for one that waits for an answer, the session's `TurnStatus` names them `WAITING` and
-`INTERRUPTED`, `SessionStatus` sums a session tree up as `BUSY` or `NEEDS_ANSWER`, and management's
-`ManagedSession.Status` tells a person `NEEDS_APPROVAL` or `NEEDS_INPUT` by the kind of question,
-even while something else in the tree is still busy.
+`INTERRUPTED`.
 The wait is woken by the task queue's transitions in this process; where several processes share a
 queue (Postgres), it also looks again every two seconds for work that ended elsewhere.
 
-### Following a turn
+### Listening
 
-- **What the `TurnListener` of `runAsync` hears**: `event` for the turn's session and every session beneath it, the
-  sub-agents' too (`event.ofSubAgent()` marks theirs); `waiting(turn)` each time the turn stands
-  still with a question; `ended(turn)` once when it is over, also for a turn that was over before
-  anyone listened. A message a guard refuses is thrown by `runAsync` itself, and no listener stays behind.
-- **Standstill**: the turn has ended — completed, failed or cancelled, all of them as a normal result
-  — or it waits for an answer to its own question or to one of a sub-agent it waits for. A sub-agent
-  in the background that asks does not count; the turn above it runs on. Every event up to the
-  standstill has reached the listener by then.
-- **Read from the stop, not afterwards**: `waiting` and `ended` carry the turn as its stop event
-  (`done`, `error`, `cancelled`, `waiting`) told it (`event.stopOf(turnId)`), a waiting turn with what
-  it asks; the queue forgetting a finished turn under its retention does not matter to them.
-- **A turn already under way**: `runtime.getTurn(turnId)` says how it stands. A host that follows
-  one — a connection opened while the turn runs — uses `turnService.follow(turnId, listener)`: the
-  listener hears the session tree from where the turn last stood still, and the `TurnFollow` it
-  returns has `turn()`, `standstill()` and `end()`, which goes on through every wait someone
-  answers meanwhile; the listener is held until the turn has ended or the follow is closed.
+Who listens decides what is heard:
 
-### Following a session
-
-A session has one stream. It tells all of what happens in it — the answer as
-it is written, the tool calls, a question a turn stops for, how a turn ends.
-`runtime.listen(sessionId, listener)` hears the session and every session beneath it — its
-sub-agents' and its forks taken as children — until its `Subscription` is closed, as the listener of
-`open(spec, listener)` does from a session's first moment until the runtime is closed:
+| Who listens | With | Hears |
+|---|---|---|
+| one turn: `runtime.runAsync(request, listener)`, for a host `turnService.follow(turnId, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
+| one session: `runtime.open(spec, listener)`, `runtime.listen(sessionId, listener)`, for a host `sessionService.listen` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `waiting(turn)` and `ended(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
+| all sessions of a user: `SessionManagement.listen(userId, listener)` | `SessionLifecycleListener` | what changes about the user's sessions that stand under no other; never what a turn says |
 
 ```java
-Subscription subscription = runtime.listen(sessionId, event -> {
-    switch (event.event()) {
-        case TurnStreamEvent.TextDelta token -> print(token.text());
-        case TurnStreamEvent.ToolCallStarted call -> show(call.toolName(), call.arguments());
-        case TurnInterruptionEvent.ApprovalRequested asked -> ask(asked);
-        case SessionStreamEvent.Done done -> finish(done.text());
-        case SessionStreamEvent.Failed failed -> fail(failed.failure());  // RATE_LIMITED, MODEL_UNAVAILABLE, …
-        case SessionStreamEvent.Cancelled cancelled -> finish("");
-        default -> { }
-    }
-});
+public interface TurnListener {
+    void event(TurnEvent event);             // a whole step: a tool call, its result, a question, a message, the end
+    default void delta(TurnDelta delta) { }  // a piece of a message while the model writes it
+    default void waiting(Turn turn) { }      // a turn stands still with a question, each time it does
+    default void ended(Turn turn) { }        // a turn is over: completed, failed or cancelled; once per turn
+}
+public interface SessionLifecycleListener { void session(SessionLifecycleEvent event); }  // opened, renamed, …
+public interface SessionListener extends TurnListener, SessionLifecycleListener { }
 ```
 
-An event is a `SessionEvent`: a `kind`, the session and the turn it is from,
-the turn that started that one (`parentTurnId`, set for what a sub-agent
-does), and `details` — plain values, so the event is the same on a channel,
-in a buffer and on the wire. `event.event()` gives the runtime's own kinds in
-their typed form, read with a `switch`; `event.as(…)` with a plugin's own `EventType` constant reads a plugin's event. The typed forms are
-`StreamEvent`s of two families: what the agent loop reports of a turn
-(`TurnStreamEvent` — the model is asked, the answer, tool calls, messages,
-cost, and as a `TurnInterruptionEvent` a question the turn stops for) and
-what the runtime adds about the turn as a whole (`SessionStreamEvent` — it
-stands still, the end, sub-agents). Every one of them
-names its `kind()` and writes its values itself (`toDetails()`).
+What a listener relies on:
+
+- **A thread of its own.** A listener is told on a thread of its own, in the order things happen.
+  `run` does not wait for a session listener and may return before it has heard the turn's last
+  events; a program that reads a turn's stream and then its end gets both in order from the
+  listener of `runAsync`. A listener that throws loses that call and costs the turn nothing.
+- **Stops come last, and carry the turn.** Every event and piece up to a stop has reached the
+  listener before `waiting` or `ended` for that stop. Both carry the turn as the stop told it — a
+  waiting turn with what it asks in `interruptions()` — so the queue forgetting a finished turn
+  under its retention does not matter to them. `ended` is told once per turn, to a turn's listener
+  also for a turn that was over before it listened.
+- **Standstill.** A turn stands still when it has ended or waits for an answer to its own question
+  or to one of a sub-agent it waits for. A session listener is then told `waiting` for the
+  sub-agent's turn and for the submitted turn above it; the one to answer is the turn without a parent
+  (`turn.parentId()`). A sub-agent in the background that asks is no standstill of the turn that
+  started it, which runs on: only the session's listener is told, for the sub-agent's turn.
+- **From now on.** `listen` hears until its `Subscription` is closed, the listener of
+  `open(spec, listener)` from the session's first moment until the runtime is closed. Nothing is
+  replayed: a client that opens while a turn runs asks `turnService.unfinishedTurn(sessionId)`
+  (over REST a session's `turnId` and `turnStatus`), and a host that follows that turn uses
+  `turnService.follow(turnId, listener)`, which hears it from where it last stood still. The
+  `TurnFollow` it returns has `turn()`, `standstill()` and `end()`, and holds the listener until
+  the turn has ended or the follow is closed. A message a guard refuses is thrown by `runAsync`
+  itself, and no listener stays behind.
+- **One process.** Listeners are told inside the process that runs the turn. With a task queue
+  shared by several nodes, a listener on another node hears nothing; `unfinishedTurn` is right on
+  every node, and a follow finds a stop made elsewhere by looking at the turn every few seconds.
+
+#### What a turn tells
+
+A `TurnEvent` is a whole step: a `kind`, the session and the turn it is from, the turn that started
+that one (`parentTurnId`, set for what a sub-agent does), and `details` — plain values, so the
+event is the same in a buffer and on the wire. `event.event()` gives the runtime's own kinds in
+their typed form: what the loop reports (`TurnStreamEvent`, and as a `TurnInterruptionEvent` a
+question the turn stops for) and what the runtime adds about the turn as a whole
+(`SessionStreamEvent`). Each of the two is sealed; they share no sealed root, so a `switch` over
+`event.event()` needs a `default`.
 
 | Kind | Tells |
 |------|-------|
 | `asking_llm` | the model is asked — before every call of the model |
-| `text_delta`, `thinking` | a piece of the answer, a piece of the model's reasoning |
 | `tool_call_started`, `tool_call_result`, `tool_call_failed` | a tool call and how it came out |
 | `approval_requested`, `input_requested` | the turn stops to ask — a tool call that needs an approval, or anything else |
 | `approval_resolved` | an approval has its answer — approved, rejected, or timed out |
 | `waiting` | the turn has asked everything of this stop and stands still |
 | `resumed` | something the turn stood still for has been answered: it goes on |
+| `steered` | a steering message entered the turn |
 | `turn_usage` | what the turn has cost |
-| `done`, `error`, `cancelled` | the turn came to its end, failed, or was cancelled; an event kept as `error` with the status `CANCELLED` (before `cancelled` existed) still reads as `Cancelled` |
+| `done`, `error`, `cancelled` | the turn came to its end, failed (with its `TurnFailure`), or was cancelled; an event kept as `error` with the status `CANCELLED` (before `cancelled` existed) still reads as `Cancelled` |
 | `sub_agent_started`, `sub_agent_done` | a turn another turn started — or a sub-agent another turn started in the background — begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends, with its answer under `text`; `parentTurnId` is the calling turn |
 | `message` | a whole message is in the conversation |
 
+A `TurnDelta` is a piece of a message while the model writes it: its `kind()` is `TEXT` (the
+answer) or `THINKING` (the model's readable reasoning), `text()` the piece. A listener that does
+not show a message as it grows leaves `delta` alone and misses nothing: the whole message comes as
+the `message` event, a turn's answer with `ended(turn)`.
+
 A plugin tells of something of its own with an event of its own kind, through
-`SessionEventPublisher` — `session.title`, `review.started`, `skill.loaded` (a skill and where it was found, read with `event.as(SkillPlugin.SKILL_LOADED)`). It reaches the
-same stream; a client that does not know the kind passes it by
-(`SessionStreamEvent.Other`).
+`SessionEventPublisher` — `review.started`, `skill.loaded` (a skill and where it was found). It
+comes out of `event()` as `SessionStreamEvent.Other` and is read with the plugin's `EventType`:
+`event.as(SkillPlugin.SKILL_LOADED)`.
 
-The stream tells what happens from now on. A client that opens while a turn
-runs asks `turnService.unfinishedTurn(sessionId)`: the turn that has not
-ended, with its status. Over REST a session carries that as `turnId` and
-`turnStatus`. Whoever follows one turn does it as [Following a turn](#following-a-turn) says.
+#### What changes about a session
 
-Events are told inside the process that runs the turn. With a task queue
-shared by several nodes, a listener on another node hears nothing;
-`unfinishedTurn` is right on every node.
+A `SessionLifecycleEvent` is one of `Opened` (with the `Session`; a session's
+listener hears it for the sessions opened beneath it), `Renamed` (a title was found or given),
+`StatusChanged` and `Deleted`. The status is one
+`SessionStatus` for a session and every session beneath it, by one rule in this order:
 
-### Following a user's sessions
+| Status | When |
+|---|---|
+| `NEEDS_APPROVAL` | a tool call somewhere in the tree waits for an approval |
+| `NEEDS_INPUT` | else something in the tree waits for another answer |
+| `BUSY` | else something works: a turn runs, waits for its tools or stands in line, a message waits to be taken up, a sub-agent in the background works or its answer is on its way |
+| `IDLE` | else |
 
-A list of sessions follows no stream. Which sessions are busy and which wait
-is a session's `status`, read with the session
-(`SessionManagement.list`, `find`), and what changes about them the
-management tells:
+A question outweighs work elsewhere in the tree; `needsAnswer()` is true for the first two.
+`StatusChanged` names the session at the top of the tree and is told only when the status differs
+from the one told last; `turnService.sessionStatus(sessionId)` reads it at any time.
+
+A list of sessions follows no turn. The management keeps each session's status with the session
+(`ManagedSession.status()`, read with `SessionManagement.list` and `find`) and tells what changes
+about a user's sessions:
 
 ```java
-registry.get(SessionManagement.class).subscribe(userId, event -> {
+registry.get(SessionManagement.class).listen(userId, event -> {
     switch (event) {
         case SessionLifecycleEvent.Opened opened -> addRow(opened.sessionId());
         case SessionLifecycleEvent.Renamed renamed -> rename(renamed.sessionId(), renamed.title());
@@ -898,10 +895,9 @@ registry.get(SessionManagement.class).subscribe(userId, event -> {
 });
 ```
 
-That is the management's, not the runtime's: it hears every session as a
-plugin does and makes the few things a list shows of it. A runtime without
-`ManagementPlugin` has no such feed — a host that wants one of its own
-contributes a `SessionEventListener`.
+A runtime without `ManagementPlugin` has no such feed, and nobody there deletes a session. A
+plugin that wants every session contributes a `SessionLifecycleListener`, or a `SessionListener`
+to hear the turns too; a contributed listener is told on the thread of whoever reports.
 
 ## Writing a plugin
 

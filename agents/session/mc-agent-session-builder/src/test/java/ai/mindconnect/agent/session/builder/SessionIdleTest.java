@@ -46,7 +46,7 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -63,8 +63,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * Waiting for work to end, on the real task-queue runtime — in memory and on files: a turn is
  * waited for until it stands still, a session tree until nothing in it works any more, a sub-agent
- * in the background included; one that waits for an answer says so, and the answer is given to the
- * session, which finds the turn that waits.
+ * in the background included, or until something in it asks; one that waits for an answer says
+ * which kind, and the answer is given to the session, which finds the turn that waits.
  */
 @Timeout(60)
 class SessionIdleTest {
@@ -203,7 +203,7 @@ class SessionIdleTest {
 
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run it."));
 
-        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Turn waiting = stopped(turnId).get(10, TimeUnit.SECONDS);
         assertThat(waiting.waitsForAnswer()).isTrue();
         Interruption open = turns().openInterruptions(session.id()).getFirst();
@@ -225,15 +225,18 @@ class SessionIdleTest {
         model.add(OPERATES, call("b1", "bash", Map.of()));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        turns().submit(TurnRequest.text(session.id(), "Have it run."));
+        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
 
-        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        // A question outweighs work: the wait is over as soon as the sub-agent asks, whether or not the
+        // lead's turn has ended by then, so the lead's turn is waited for by itself.
+        assertThat(stopped(leadTurn).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Interruption open = turns().openInterruptions(session.id()).getFirst();
         assertThat(open.id()).isEqualTo("b1");
         assertThat(open.sessionId()).isNotEqualTo(session.id().value());
 
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve("nothing-waits-under-this-id"))).isEmpty();
-        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         // No turn of the lead runs: the caller follows the sub-agent's turn that was answered.
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id())))
                 .contains(open.turnId());
@@ -252,12 +255,12 @@ class SessionIdleTest {
         model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
 
         CompletableFuture<Turn> over = new CompletableFuture<>();
         runtime.runAsync(TurnRequest.text(session.id(), "Have it run."), new TurnListener() {
             @Override
-            public void event(SessionEvent event) {
+            public void event(TurnEvent event) {
                 heard.add(event);
             }
 
@@ -268,14 +271,14 @@ class SessionIdleTest {
         });
         Turn ended = over.join();
 
-        assertThat(heard).extracting(SessionEvent::kind)
+        assertThat(heard).extracting(TurnEvent::kind)
                 .contains("sub_agent_started", "sub_agent_done", "tool_call_result")
                 .last().isEqualTo("done");
         assertThat(heard).last().satisfies(done -> assertThat(done.as(EventType.DONE)).hasValueSatisfying(end ->
                 assertThat(end.text()).isEqualTo("The operator ran it.")));
         assertThat(heard).filteredOn(event -> !event.sessionId().equals(session.id()))
-                .extracting(SessionEvent::kind).containsSubsequence("sub_agent_started", "asking_llm", "sub_agent_done");
-        assertThat(heard).filteredOn(SessionEvent::ofSubAgent).extracting(SessionEvent::kind).contains("asking_llm");
+                .extracting(TurnEvent::kind).containsSubsequence("sub_agent_started", "asking_llm", "sub_agent_done");
+        assertThat(heard).filteredOn(TurnEvent::ofSubAgent).extracting(TurnEvent::kind).contains("asking_llm");
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("The operator ran it.");
     }
 
@@ -288,7 +291,7 @@ class SessionIdleTest {
                 ToolCall.of("c2", "bash", Map.of()))));
         model.add(LEADS, TurnMessage.assistant("Ran both."));
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run them."));
-        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(turns().openInterruptions(session.id())).extracting(Interruption::id).containsExactlyInAnyOrder("c1", "c2");
 
         InterruptionAnswer unknown = InterruptionAnswer.approve("nothing-waits-under-this-id");

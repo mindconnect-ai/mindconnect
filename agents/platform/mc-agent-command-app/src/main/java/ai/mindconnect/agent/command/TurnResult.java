@@ -34,7 +34,8 @@ record TurnResult(String sessionId, String turnId, String status, String text, L
                          List<Interruption> open) {
         TurnSummary last = turns.isEmpty() ? null : turns.getLast();
         String status = switch (rest) {
-            case NEEDS_ANSWER -> TurnSummary.waitingFor(open);
+            case NEEDS_APPROVAL -> TurnSummary.NEEDS_APPROVAL;
+            case NEEDS_INPUT -> TurnSummary.NEEDS_INPUT;
             case BUSY -> TurnSummary.BUSY;
             case IDLE -> last == null ? TurnSummary.DONE : last.status();
         };

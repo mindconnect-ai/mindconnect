@@ -163,7 +163,7 @@ class UsersAndNamespacesTest {
     void a_subscriber_hears_the_sessions_of_its_user_in_every_namespace_and_nobody_elses() throws InterruptedException {
         try (ManagementRuntime runtime = runtime()) {
             List<SessionId> heard = new CopyOnWriteArrayList<>();
-            try (Subscription subscription = runtime.sessionRuntime().subscribe(ANNA,
+            try (Subscription subscription = runtime.sessionManagement().listen(ANNA,
                     event -> heard.add(event.sessionId()))) {
                 Session annaInAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> asked(runtime, ANNA));
                 Session annaInGlobex = runtime.runIn(Scope.of(GLOBEX, ANNA), () -> asked(runtime, ANNA));

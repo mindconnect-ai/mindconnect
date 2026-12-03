@@ -220,42 +220,45 @@ public interface TurnService {
     }
 
     /**
-     * Follows the turn: its session tree is heard from where the turn last stood still — or, for a
-     * turn that has not stood still yet, from its beginning — so a follow set up right after
-     * {@link #submit}, {@link #resume} or {@link #answer} misses nothing the turn says, and repeats
-     * nothing it said before its last standstill. See {@link TurnFollow}.
+     * Follows the turn: it and the turns under it are heard from where the turn last stood still —
+     * or, for a turn that has not stood still yet, from its beginning — so a follow set up right
+     * after {@link #submit}, {@link #resume} or {@link #answer} misses nothing the turn says, and
+     * repeats nothing it said before its last standstill. See {@link TurnFollow}.
      *
      * @throws IllegalArgumentException if there is no such turn
      */
-    TurnFollow follow(TurnId turnId, SessionEventListener listener);
+    TurnFollow follow(TurnId turnId, TurnListener listener);
 
     /**
-     * Where the session and every session beneath it stand right now: {@link SessionStatus#BUSY}
-     * while anything in the tree works — a turn that runs or stands in line, a message waiting to be
-     * taken up, a sub-agent's turn in the background or its answer on its way to the session —
-     * else {@link SessionStatus#NEEDS_ANSWER} when something waits for an answer, else
-     * {@link SessionStatus#IDLE}.
+     * Where the session and every session beneath it stand right now:
+     * {@link SessionStatus#NEEDS_APPROVAL} when something in the tree waits for an approval, else
+     * {@link SessionStatus#NEEDS_INPUT} when something waits for another answer, else
+     * {@link SessionStatus#BUSY} while anything in the tree works — a turn that runs or stands in
+     * line, a message waiting to be taken up, a sub-agent's turn in the background or its answer on
+     * its way to the session — else {@link SessionStatus#IDLE}.
      */
     SessionStatus sessionStatus(SessionId sessionId);
 
     /**
-     * Completes once the session tree no longer works ({@link #sessionStatus} is no longer
-     * {@link SessionStatus#BUSY}): with {@link SessionStatus#IDLE}, or {@link SessionStatus#NEEDS_ANSWER}
-     * when the rest waits for an answer — at once for a session that stands so already. The future
-     * is the caller's to drop: cancelling it lets go of the wait; {@link #awaitIdle} waits with a
-     * time limit.
+     * Completes once {@link #sessionStatus} is no longer {@link SessionStatus#BUSY}: with
+     * {@link SessionStatus#IDLE}, or as soon as something in the tree asks
+     * ({@link SessionStatus#needsAnswer()}), though work may go on elsewhere in it — at once for a
+     * session that stands so already. The future is the caller's to drop: cancelling it lets go of
+     * the wait; {@link #awaitIdle} waits with a time limit.
      */
     CompletableFuture<SessionStatus> whenIdle(SessionId sessionId);
 
     /**
      * Waits until the session and every session beneath it no longer work — no turn runs or stands
      * in line, no message waits, no sub-agent in the background still works or has its answer on
-     * the way — or until {@code timeout} has passed. What a program calls before it reads the
-     * outcome of work it set going, or before it closes the runtime.
+     * the way — until something in the tree asks, or until {@code timeout} has passed. What a
+     * program calls before it reads the outcome of work it set going, or before it closes the
+     * runtime; one whose turns may ask answers and waits again.
      *
-     * @return {@link SessionStatus#IDLE} when all is done; {@link SessionStatus#NEEDS_ANSWER} when the
-     *         rest waits for an answer, which {@link #openInterruptions} lists and
-     *         {@link #answer} gives; {@link SessionStatus#BUSY} when the time limit passed first
+     * @return {@link SessionStatus#IDLE} when all is done; {@link SessionStatus#NEEDS_APPROVAL} or
+     *         {@link SessionStatus#NEEDS_INPUT} when something waits for an answer, which
+     *         {@link #openInterruptions} lists and {@link #answer} gives; {@link SessionStatus#BUSY}
+     *         when the time limit passed first
      */
     default SessionStatus awaitIdle(SessionId sessionId, Duration timeout) {
         CompletableFuture<SessionStatus> idle = whenIdle(sessionId);

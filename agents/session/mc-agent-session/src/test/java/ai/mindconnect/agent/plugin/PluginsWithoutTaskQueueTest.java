@@ -94,7 +94,8 @@ class PluginsWithoutTaskQueueTest {
                 new SessionFork(registry.get(SessionStore.class), sessionId -> Optional.empty()),
                 new SessionUsageReader(registry.get(SessionStore.class), registry.get(SessionRepository.class),
                         turnId -> Optional.empty()),
-                new SessionEventHub(registry.get(SessionStore.class), registry.get(ScopeSupplier.class), List::of)));
+                new SessionEventHub(registry.get(SessionStore.class), registry.get(ScopeSupplier.class),
+                        new SessionEventHub.Contributed(List::of, List::of), List::of)));
         registry.install(new ToolSearchPlugin());
         registry.install(new SubAgentPlugin());
         registry.install(new PermissionPlugin());

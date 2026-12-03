@@ -93,7 +93,7 @@ class SteeringHandOverTest {
         model.callTool("bash", Map.of());
         TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Clean up."));
         model.nextRequest();
-        assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(turnService.steer(turnId, SKIP_C)).isEqualTo(Steering.ACCEPTED);
 
         turnService.cancel(turnId);

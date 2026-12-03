@@ -5,7 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -70,8 +71,15 @@ public final class SkillDemo {
             CompletableFuture<Turn> over = new CompletableFuture<>();
             runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
-                public void event(SessionEvent event) {
+                public void event(TurnEvent event) {
                     print(event);
+                }
+
+                @Override
+                public void delta(TurnDelta delta) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT) {
+                        System.out.print(delta.text());
+                    }
                 }
 
                 @Override
@@ -83,9 +91,8 @@ public final class SkillDemo {
         }
     }
 
-    private static void print(SessionEvent event) {
+    private static void print(TurnEvent event) {
         switch (event.event()) {
-            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName() + " " + call.arguments());
             default -> { }
         }

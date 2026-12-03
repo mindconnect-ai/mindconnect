@@ -47,7 +47,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /** The session runtime the way a program would use it: build, open a session, submit a turn. */
@@ -273,7 +273,7 @@ class SessionRuntimeBuilderTest {
             CompletableFuture<Turn> ended = new CompletableFuture<>();
             runtime.runAsync(TurnRequest.text(session.id(), "Weather?"), new TurnListener() {
                 @Override
-                public void event(SessionEvent event) {
+                public void event(TurnEvent event) {
                     said.add(event.event().toString());
                 }
 

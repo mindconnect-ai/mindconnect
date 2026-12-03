@@ -6,7 +6,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -16,7 +15,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
@@ -24,7 +23,6 @@ import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
-import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -65,7 +63,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Session open(SessionSpec spec, SessionEventListener listener) {
+    public Session open(SessionSpec spec, SessionListener listener) {
         Session session = sessionService().open(spec);
         // Nobody knows the session yet: nothing happens in it before the listener is in place.
         listening.add(listen(session.id(), listener));
@@ -73,8 +71,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Subscription listen(SessionId session, SessionEventListener listener) {
-        return sessionService().subscribeIncludingChildSessions(session, listener);
+    public Subscription listen(SessionId session, SessionListener listener) {
+        return sessionService().listen(session, listener);
     }
 
     @Override
@@ -91,18 +89,10 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public TurnId runAsync(TurnRequest request, TurnListener listener) {
         TurnId turnId = turnService().submit(request);
-        TurnListenerAdapter heard = new TurnListenerAdapter(turnId, listener);
-        TurnFollow follow = turnService().follow(turnId, heard);
+        TurnFollow follow = turnService().follow(turnId, listener);
         Subscription held = follow::close;
         listening.add(held);
-        // A turn that waited already when the follow was in place tells that stop by no event.
-        heard.stopped(follow.turn());
-        follow.end().whenComplete((ended, letGo) -> {
-            listening.remove(held);
-            if (ended != null) {
-                listener.ended(ended);
-            }
-        });
+        follow.end().whenComplete((ended, letGo) -> listening.remove(held));
         return turnId;
     }
 
@@ -137,11 +127,6 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public List<TurnMessage> getMessages(SessionId session) {
         return registry.get(SessionStore.class).messages(session);
-    }
-
-    @Override
-    public Subscription subscribe(UserId user, SessionEventListener listener) {
-        return registry.get(SessionEventHub.class).subscribe(user, listener);
     }
 
     /** Follows the turn to its next standstill, nobody listening; closing the runtime fails the wait. */

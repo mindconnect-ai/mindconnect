@@ -17,12 +17,12 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -39,7 +39,7 @@ class TurnFrameStreamTest {
     private static final SessionId SESSION = SessionId.of("s1");
     private static final TurnId TURN = TurnId.of("t1");
 
-    private final AtomicReference<SessionEventListener> listener = new AtomicReference<>();
+    private final AtomicReference<TurnListener> listener = new AtomicReference<>();
     private final List<TurnFrame> frames = new ArrayList<>();
     private final List<String> ends = new ArrayList<>();
     private final List<TurnId> asked = new ArrayList<>();
@@ -97,7 +97,7 @@ class TurnFrameStreamTest {
 
     /** The turn says this, and stands still as it says. */
     private void stops(SessionStreamEvent stop, TurnStatus status, Optional<TurnFailure> failure) {
-        listener.get().onEvent(SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), stop));
+        listener.get().event(TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), stop));
         standstill.complete(stood(status, failure));
     }
 

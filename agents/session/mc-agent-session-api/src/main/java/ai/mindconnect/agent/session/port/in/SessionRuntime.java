@@ -3,7 +3,6 @@ package ai.mindconnect.agent.session.port.in;
 import java.util.List;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
@@ -45,20 +44,21 @@ public interface SessionRuntime extends AutoCloseable {
 
     /**
      * As {@link #open(SessionSpec)}, with {@code listener} hearing the session and every session
-     * beneath it from before anything can happen in it. There is no handle to let it go by: it
-     * listens until the runtime is closed. It is told on a thread of its own, so {@link #run} may
-     * return before it has heard the turn's last events: a program that reads a turn's stream and
-     * then its end hears both, in order, with {@link #runAsync}.
+     * beneath it from before anything can happen in it: every turn of the tree and what changes
+     * about its sessions. There is no handle to let it go by: it listens until the runtime is
+     * closed. It is told on a thread of its own, so {@link #run} may return before it has heard the
+     * turn's last events: a program that reads a turn's stream and then its end hears both, in
+     * order, with {@link #runAsync}.
      */
-    Session open(SessionSpec spec, SessionEventListener listener);
+    Session open(SessionSpec spec, SessionListener listener);
 
     /**
      * Hears an existing session and every session beneath it, however deep — the sessions of its
      * sub-agents and its forks taken as children — from now on, until the subscription is closed.
      * Each event says which session and turn it is from. Told on a thread of its own, as the
-     * listener of {@link #open(SessionSpec, SessionEventListener)} is.
+     * listener of {@link #open(SessionSpec, SessionListener)} is.
      */
-    Subscription listen(SessionId session, SessionEventListener listener);
+    Subscription listen(SessionId session, SessionListener listener);
 
     /**
      * The session with this id as it is stored, to continue it — after a restart, where the store
@@ -150,15 +150,6 @@ public interface SessionRuntime extends AutoCloseable {
      * model call changes what the model reads, not this.
      */
     List<TurnMessage> getMessages(SessionId session);
-
-    /**
-     * Hears every event of every session of {@code user} until the subscription is closed: of the
-     * sessions open now, of those opened later and of their sub-agents' sessions. Each event names the
-     * session it happened in. Told from now on, on a thread of its own, in the order things happened;
-     * a listener in another process hears nothing. One session alone is
-     * {@link #listen(SessionId, SessionEventListener)}.
-     */
-    Subscription subscribe(UserId user, SessionEventListener listener);
 
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */
     @Override

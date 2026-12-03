@@ -2,11 +2,13 @@ package ai.mindconnect.agent.session.domain;
 
 /**
  * What goes on in a session and every session beneath it right now — its sub-agents' sessions,
- * also one whose turn runs in the background — for a program that waits until the work it set
- * going is over. A session that waits for an answer is not working, and not done either: nothing
- * more happens in it until somebody answers.
+ * also one whose turn runs in the background. One rule, in this order: something in the tree
+ * waits for an approval, else for another answer, else something works, else nothing goes on. A
+ * question outweighs work that runs elsewhere in the tree, as a turn reads as interrupted while
+ * another of its tools still runs: whoever looks at the session is asked first.
  *
- * <p>Derived from the {@link TurnStatus} of the turns in the tree.
+ * <p>Derived from the turns in the tree. The names are kept in session metadata by whoever lists
+ * sessions, so they stay as they are.
  */
 public enum SessionStatus {
 
@@ -19,10 +21,18 @@ public enum SessionStatus {
     /** A turn runs, waits for its tools or its turn, a message waits to be taken up, or a sub-agent's answer is on its way. */
     BUSY,
 
+    /** A tool call in the session or a session beneath it waits for an approval. */
+    NEEDS_APPROVAL,
+
+    /** The session or a session beneath it asked something else and waits for the answer. */
+    NEEDS_INPUT;
+
     /**
-     * Something in the session tree waits for an answer, and nothing else goes on: the work goes on
-     * once the interruptions of {@link ai.mindconnect.agent.session.port.in.TurnService#openInterruptions}
+     * Whether something in the tree waits for an answer, of either kind: what waits goes on once
+     * the interruptions of {@link ai.mindconnect.agent.session.port.in.TurnService#openInterruptions}
      * are answered.
      */
-    NEEDS_ANSWER
+    public boolean needsAnswer() {
+        return this == NEEDS_APPROVAL || this == NEEDS_INPUT;
+    }
 }

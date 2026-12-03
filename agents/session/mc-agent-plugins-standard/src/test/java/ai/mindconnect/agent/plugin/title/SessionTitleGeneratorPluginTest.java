@@ -26,6 +26,8 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -44,6 +46,7 @@ class SessionTitleGeneratorPluginTest {
             ModelSettings.NONE, List.of(), 5, Map.of());
 
     private final List<LlmPrompt> asked = new ArrayList<>();
+    private final List<SessionLifecycleEvent> told = new ArrayList<>();
     /** Whether the model's answer comes back cut off, as a cancel or the output limit leaves it. */
     private boolean cutOff;
     private Session stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), HELPER, Map.of(), Instant.EPOCH);
@@ -75,6 +78,16 @@ class SessionTitleGeneratorPluginTest {
     }
 
     @Test
+    void a_title_that_is_found_is_told_as_the_session_renamed_and_as_no_event_of_a_turn() {
+        PluginRegistry registry = registry();
+        registry.start();
+
+        registry.all(BackgroundWorker.class).getFirst().run(Map.of("sessionId", "s1"));
+
+        assertThat(told).containsExactly(new SessionLifecycleEvent.Renamed(SessionId.of("s1"), "Greeting [NAME_1]"));
+    }
+
+    @Test
     void an_agent_that_names_no_model_has_its_title_asked_of_the_model_its_turn_ran_on() {
         PluginRegistry registry = registry();
         // As the runtime contributes its default config: the weakest layer.
@@ -97,6 +110,7 @@ class SessionTitleGeneratorPluginTest {
         registry.all(BackgroundWorker.class).getFirst().run(Map.of("sessionId", "s1"));
 
         assertThat(stored.metadata()).doesNotContainKey(SessionTitleGeneratorPlugin.TITLE);
+        assertThat(told).isEmpty();
     }
 
     private PluginRegistry registry() {
@@ -118,7 +132,17 @@ class SessionTitleGeneratorPluginTest {
             public void cancel(TurnId requestId) {
             }
         });
-        registry.provide(SessionEventPublisher.class, () -> event -> { });
+        registry.provide(SessionEventPublisher.class, () -> new SessionEventPublisher() {
+            @Override
+            public void publish(TurnEvent event) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void publish(SessionLifecycleEvent event) {
+                told.add(event);
+            }
+        });
         registry.provide(SessionStore.class, () -> new SessionStore() {
             @Override
             public Session create(Session session) {

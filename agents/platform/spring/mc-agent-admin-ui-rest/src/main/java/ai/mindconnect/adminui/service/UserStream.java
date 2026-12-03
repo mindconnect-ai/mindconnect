@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit;
  *   <li>the {@link TaskMonitor}'s board, as {@code patch} frames that keep
  *       the header badge and the task dialog current, rendered for the user
  *       on this connection (whether a Cancel appears depends on who looks);</li>
- *   <li>the user's lifecycle ({@link SessionManagement#subscribe}), as {@code user} frames — a
+ *   <li>the user's lifecycle ({@link SessionManagement#listen}), as {@code user} frames — a
  *       session opened or titled, a turn started or finished, a tool waiting
  *       for an answer — so a tab learns what happens in the sessions it is
  *       not looking at.</li>
@@ -154,7 +154,7 @@ public class UserStream {
             }
         });
         UserId user = UserId.of(userId);
-        var sessionSubscription = sessionManagement.subscribe(user, event -> {
+        var sessionSubscription = sessionManagement.listen(user, event -> {
             try {
                 emitter.send(SseEmitter.event().name("user").data(json(UserEventFrame.of(event))));
             } catch (Exception e) {

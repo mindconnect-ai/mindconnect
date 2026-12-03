@@ -38,7 +38,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnAdmission;
@@ -49,18 +49,19 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Following a turn: the listener hears the session tree from where the turn last stood still — from
- * its beginning for a new turn, so a follow set up after the turn was set going misses nothing — the
- * standstill completes at its end or a question the turn itself waits on, not one of a sub-agent in
- * the background, the end goes on through every wait, and a holder that follows to the standstill
- * lets the listener go there.
+ * Following a turn: the listener hears the turn and the sub-agents it waits for from where the turn
+ * last stood still — from its beginning for a new turn, so a follow set up after the turn was set
+ * going misses nothing — and nothing of another turn: not of one before it in its session's line,
+ * and of a sub-agent in the background only that it started and is done. The standstill completes
+ * at its end or a question the turn itself waits on, not one of a sub-agent in the background, the
+ * end goes on through every wait, and a holder that follows to the standstill lets the listener go
+ * there.
  */
 @Timeout(30)
 class TurnFollowTest {
@@ -114,17 +115,17 @@ class TurnFollowTest {
     }
 
     /** Says the message as a new turn and follows it to its standstill, where the listener is let go. */
-    private CompletableFuture<Turn> submit(SessionId sessionId, String message, SessionEventListener listener) {
+    private CompletableFuture<Turn> submit(SessionId sessionId, String message, TurnListener listener) {
         return standstill(turnService.submit(TurnRequest.text(sessionId, message)), listener);
     }
 
     /** Answers the turn and follows it to its next standstill, where the listener is let go. */
-    private Turn answered(TurnId turnId, InterruptionAnswer answer, SessionEventListener listener) {
+    private Turn answered(TurnId turnId, InterruptionAnswer answer, TurnListener listener) {
         turnService.resume(turnId, List.of(answer));
         return standstill(turnId, listener).join();
     }
 
-    private CompletableFuture<Turn> standstill(TurnId turnId, SessionEventListener listener) {
+    private CompletableFuture<Turn> standstill(TurnId turnId, TurnListener listener) {
         TurnFollow follow = turnService.follow(turnId, listener);
         follow.standstill().whenComplete((turn, failure) -> follow.close());
         return follow.standstill();
@@ -158,39 +159,73 @@ class TurnFollowTest {
         say(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
         say(OPERATES, TurnMessage.assistant("Ran it."));
         say(LEADS, TurnMessage.assistant("The operator ran it."));
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
 
         Turn ended = submit(session.id(), "Have it run.", heard::add).get(10, TimeUnit.SECONDS);
 
         assertThat(ended.text()).isEqualTo("The operator ran it.");
         assertThat(heard).filteredOn(event -> !event.sessionId().equals(session.id()))
-                .extracting(SessionEvent::kind).contains("asking_llm", "done");
+                .extracting(TurnEvent::kind).contains("asking_llm", "done");
     }
 
     @Test
-    void a_sub_agent_in_the_background_that_asks_does_not_complete_the_future() throws Exception {
+    void a_sub_agent_in_the_background_that_asks_does_not_complete_the_future_and_is_heard_only_to_have_started()
+            throws Exception {
         Session session = open();
         CompletableFuture<Void> operatorAsked = hold();
         say(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
         say(OPERATES, call("b1", "bash", Map.of()));
-        // The lead goes on only once its sub-agent waits for its answer.
+        // The lead goes on only once its sub-agent waits for its answer, which the session's listener is told.
         say(LEADS, () -> {
             operatorAsked.join();
             return TurnMessage.assistant("Started it.");
         });
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-
-        CompletableFuture<Turn> stopped = submit(session.id(), "Have it run.", event -> {
-            heard.add(event);
-            if (event.kind().equals("waiting") && !event.sessionId().equals(session.id())) {
+        SessionRecording tree = new SessionRecording() {
+            @Override
+            public void waiting(Turn turn) {
+                super.waiting(turn);
                 operatorAsked.complete(null);
             }
-        });
+        };
+        runtime.listen(session.id(), tree);
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+
+        CompletableFuture<Turn> stopped = submit(session.id(), "Have it run.", heard::add);
         Turn turn = stopped.get(10, TimeUnit.SECONDS);
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.text()).isEqualTo("Started it.");
-        assertThat(heard).extracting(SessionEvent::kind).containsSubsequence("waiting", "done");
+        assertThat(tree.waits).singleElement().satisfies(waiting ->
+                assertThat(waiting.sessionId()).isNotEqualTo(session.id()));
+        assertThat(heard).filteredOn(event -> !event.sessionId().equals(session.id()))
+                .extracting(TurnEvent::kind).containsExactly("sub_agent_started");
+        assertThat(heard).extracting(TurnEvent::kind).doesNotContain("waiting").last().isEqualTo("done");
+    }
+
+    @Test
+    void the_listener_of_a_turn_that_stands_in_line_behind_another_hears_nothing_of_the_turn_before_it()
+            throws Exception {
+        Session session = open();
+        CompletableFuture<Void> firstMayAnswer = hold();
+        say(LEADS, () -> {
+            firstMayAnswer.join();
+            return TurnMessage.assistant("First.");
+        });
+        say(LEADS, TurnMessage.assistant("Second."));
+        List<TurnEvent> heardOfFirst = new CopyOnWriteArrayList<>();
+        List<TurnEvent> heardOfSecond = new CopyOnWriteArrayList<>();
+        CompletableFuture<Turn> first = submit(session.id(), "One.", heardOfFirst::add);
+        Turn running = awaitUnfinished(session);
+
+        TurnId queued = turnService.submit(TurnRequest.text(session.id(), "Two."));
+        CompletableFuture<Turn> second = standstill(queued, heardOfSecond::add);
+        firstMayAnswer.complete(null);
+
+        assertThat(second.get(10, TimeUnit.SECONDS).text()).isEqualTo("Second.");
+        assertThat(first.get(10, TimeUnit.SECONDS).text()).isEqualTo("First.");
+        assertThat(heardOfSecond).isNotEmpty().allMatch(event -> event.turnId().orElseThrow().equals(queued));
+        assertThat(heardOfSecond).extracting(TurnEvent::kind).contains("asking_llm").last().isEqualTo("done");
+        assertThat(heardOfFirst).isNotEmpty().allMatch(event -> event.turnId().orElseThrow().equals(running.id()));
     }
 
     @Test
@@ -198,13 +233,13 @@ class TurnFollowTest {
         Session session = open();
         say(LEADS, call("c1", "bash", Map.of()));
         say(LEADS, TurnMessage.assistant("Ran it."));
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
 
         Turn waiting = submit(session.id(), "Run it.", heard::add).get(10, TimeUnit.SECONDS);
 
         assertThat(waiting.waitsForAnswer()).isTrue();
         assertThat(waiting.text()).isEmpty();
-        assertThat(heard).extracting(SessionEvent::kind).last().isEqualTo("waiting");
+        assertThat(heard).extracting(TurnEvent::kind).last().isEqualTo("waiting");
         // Nobody needs to answer for the subscription to end: whoever answers follows on with a listener of its own.
         int before = heard.size();
         List<String> answered = new CopyOnWriteArrayList<>();
@@ -386,7 +421,7 @@ class TurnFollowTest {
         BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
         runtime.runAsync(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
             @Override
-            public void event(SessionEvent event) {
+            public void event(TurnEvent event) {
                 heard.add(event.kind());
             }
 

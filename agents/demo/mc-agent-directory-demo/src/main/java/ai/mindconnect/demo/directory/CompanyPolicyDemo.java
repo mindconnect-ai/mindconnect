@@ -16,7 +16,8 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -102,8 +103,15 @@ public final class CompanyPolicyDemo {
         CompletableFuture<Turn> over = new CompletableFuture<>();
         runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
             @Override
-            public void event(SessionEvent event) {
+            public void event(TurnEvent event) {
                 print(event);
+            }
+
+            @Override
+            public void delta(TurnDelta delta) {
+                if (delta.kind() == TurnDelta.Kind.TEXT) {
+                    System.out.print(delta.text());
+                }
             }
 
             // Told after everything the turn said up to its stop; the answers set it going again.
@@ -126,9 +134,8 @@ public final class CompanyPolicyDemo {
         System.out.printf("%n[%s]%n", over.join().status());
     }
 
-    private static void print(SessionEvent event) {
+    private static void print(TurnEvent event) {
         switch (event.event()) {
-            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallResult result -> System.out.println("  " + result.toolName() + " -> " + result.result().strip());
             case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  " + failed.toolName() + " failed: " + failed.error());
             default -> { }

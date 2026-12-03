@@ -16,7 +16,7 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 
 /**
- * One kind of {@link SessionEvent}: its name, and how the values of an
+ * One kind of {@link TurnEvent}: its name, and how the values of an
  * event are read back as its typed form — the other way, an event writes
  * itself ({@link StreamEvent#toDetails()}). The runtime's own kinds are the
  * constants here; a plugin keeps the constants of its kinds itself —
@@ -29,12 +29,6 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<TurnStreamEvent.AskingLlm> ASKING_LLM = new EventType<>("asking_llm",
             details -> new TurnStreamEvent.AskingLlm());
-
-    public static final EventType<TurnStreamEvent.TextDelta> TEXT_DELTA = new EventType<>("text_delta",
-            details -> new TurnStreamEvent.TextDelta(text(details, "text")));
-
-    public static final EventType<TurnStreamEvent.Thinking> THINKING = new EventType<>("thinking",
-            details -> new TurnStreamEvent.Thinking(text(details, "text")));
 
     public static final EventType<TurnStreamEvent.ToolCallStarted> TOOL_CALL_STARTED =
             new EventType<>("tool_call_started", details -> new TurnStreamEvent.ToolCallStarted(
@@ -109,8 +103,11 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
                     // Told under finalText before the key followed the component's name.
                     details.containsKey("text") ? text(details, "text") : text(details, "finalText")));
 
-    /** The runtime's own kinds: the loop's, then what the runtime adds. */
-    public static final List<EventType<?>> TYPES = List.of(ASKING_LLM, TEXT_DELTA, THINKING, TOOL_CALL_STARTED,
+    /**
+     * The runtime's own kinds: the loop's, then what the runtime adds. Not the loop's text and
+     * thinking pieces, which are told as a {@link TurnDelta}.
+     */
+    public static final List<EventType<?>> TYPES = List.of(ASKING_LLM, TOOL_CALL_STARTED,
             TOOL_CALL_RESULT, TOOL_CALL_FAILED, MESSAGE_WRITTEN, TURN_USAGE, APPROVAL_REQUESTED, INPUT_REQUESTED,
             WAITING, RESUMED, APPROVAL_RESOLVED, DONE, FAILED, CANCELLED, STEERED, SUB_AGENT_STARTED, SUB_AGENT_DONE);
 

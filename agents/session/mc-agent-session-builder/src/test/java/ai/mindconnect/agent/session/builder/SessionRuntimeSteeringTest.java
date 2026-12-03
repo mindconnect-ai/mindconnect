@@ -33,7 +33,7 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -97,9 +97,9 @@ class SessionRuntimeSteeringTest {
     }
 
     /** The session's events as they come, to look at afterwards. */
-    private List<SessionEvent> heard(Session session) {
-        List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-        Subscription ignored = sessionService.subscribe(session.id(), heard::add);
+    private List<TurnEvent> heard(Session session) {
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+        Subscription ignored = sessionService.listen(session.id(), SessionRecording.ofEvents(heard::add));
         return heard;
     }
 
@@ -191,7 +191,7 @@ class SessionRuntimeSteeringTest {
     @Test
     void a_steering_message_is_taken_up_after_the_tool_calls_and_the_model_reads_it_next() throws Exception {
         Session session = runtime.open(SessionSpec.of(ASSISTANT));
-        List<SessionEvent> heard = heard(session);
+        List<TurnEvent> heard = heard(session);
         Turn turn = queued(session.id(), "Compare the vendors.");
         model.nextRequest();
 
@@ -244,7 +244,7 @@ class SessionRuntimeSteeringTest {
         // The listener is told on the session stream's thread, and names the turn by the event it hears.
         runtime.runAsync(TurnRequest.text(session.id(), "Compare the vendors."), new TurnListener() {
             @Override
-            public void event(SessionEvent event) {
+            public void event(TurnEvent event) {
                 if (event.event() instanceof TurnStreamEvent.ToolCallResult) {
                     accepted.add(runtime.steer(event.turnId().orElseThrow(), said("Skip vendor C.")));
                     steered.countDown();
@@ -470,7 +470,7 @@ class SessionRuntimeSteeringTest {
         assertThat(model.isAskedWithin(Duration.ofMillis(500))).isFalse();
     }
 
-    private static int indexOf(List<SessionEvent> events, EventType<?> type) {
+    private static int indexOf(List<TurnEvent> events, EventType<?> type) {
         for (int i = 0; i < events.size(); i++) {
             if (events.get(i).is(type)) {
                 return i;
@@ -487,7 +487,7 @@ class SessionRuntimeSteeringTest {
 
     /** Follows the turn to its standstill. */
     private Turn stood(ai.mindconnect.agent.loop.domain.TurnId turnId,
-                       ai.mindconnect.agent.session.port.in.SessionEventListener listener) {
+                       ai.mindconnect.agent.session.port.in.TurnListener listener) {
         return turnService.follow(turnId, listener).standstill().join();
     }
 }

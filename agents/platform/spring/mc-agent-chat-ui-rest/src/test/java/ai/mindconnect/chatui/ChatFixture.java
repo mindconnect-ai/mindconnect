@@ -10,6 +10,12 @@ import java.util.UUID;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.SessionLifecycle;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -38,13 +44,31 @@ public final class ChatFixture {
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, now, now, 1);
     }
 
+    /**
+     * The management's lifecycle for a test that only reads sessions: no turn is under way, and what
+     * it would say about a session nobody hears.
+     */
+    public static SessionLifecycle lifecycleWithoutTurns(SessionRepository stored) {
+        return new SessionLifecycle(stored, session -> Optional.empty(), session -> SessionStatus.IDLE,
+                request -> { throw new UnsupportedOperationException("no turns here"); },
+                new SessionEventPublisher() {
+                    @Override
+                    public void publish(TurnEvent event) {
+                    }
+
+                    @Override
+                    public void publish(SessionLifecycleEvent event) {
+                    }
+                });
+    }
+
     /** A chat of {@code user} on {@code agent}, in those directories. */
     public static ManagedSession session(String user, ManagedAgent agent, String workingDirectory,
                                          List<String> additionalDirectories) {
         return new ManagedSession(SessionId.of(UUID.randomUUID().toString()), UserId.of(user), Optional.empty(),
                 agent == null ? Optional.empty() : Optional.of(new SessionAgent(agent.definition(), false, Optional.empty())),
                 Optional.empty(), ManagedSession.CHAT,
-                ManagedSession.Status.IDLE, new SessionDirectories(Optional.ofNullable(workingDirectory).map(java.nio.file.Path::of),
+                SessionStatus.IDLE, new SessionDirectories(Optional.ofNullable(workingDirectory).map(java.nio.file.Path::of),
                         additionalDirectories.stream().map(java.nio.file.Path::of).toList()),
                 Instant.now(), agent == null ? Map.of() : Map.of(ManagedSession.AGENT_ID, agent.id().value()));
     }

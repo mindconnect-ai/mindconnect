@@ -8,7 +8,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -77,8 +78,15 @@ public final class ToolboxDemo {
                 CompletableFuture<Turn> over = new CompletableFuture<>();
                 runtime.runAsync(TurnRequest.text(session.id(), question), new TurnListener() {
                     @Override
-                    public void event(SessionEvent event) {
+                    public void event(TurnEvent event) {
                         print(event);
+                    }
+
+                    @Override
+                    public void delta(TurnDelta delta) {
+                        if (delta.kind() == TurnDelta.Kind.TEXT) {
+                            System.out.print(delta.text());
+                        }
                     }
 
                     // Told after everything the turn said up to its stop; the answers set it going again.
@@ -109,9 +117,8 @@ public final class ToolboxDemo {
         return InterruptionAnswer.text(waiting.id(), "the Java team");
     }
 
-    private static void print(SessionEvent event) {
+    private static void print(TurnEvent event) {
         switch (event.event()) {
-            case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName());
             default -> { }
         }

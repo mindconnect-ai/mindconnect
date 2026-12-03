@@ -26,7 +26,7 @@ import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -80,16 +80,16 @@ class BackgroundSubAgentAfterRestartTest {
         Session lead;
         TurnId background;
         try (SessionRuntime before = runtime()) {
-            List<SessionEvent> heard = new CopyOnWriteArrayList<>();
+            List<TurnEvent> heard = new CopyOnWriteArrayList<>();
             lead = before.open(SessionSpec.of(LEAD));
-            before.listen(lead.id(), heard::add);
+            before.listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                     .answer("Started it.");
             operator.callTool("bash", Map.of());
             assertThat(before.run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             await(() -> subAgentEvents(heard).size() == 1);
-            SessionEvent started = subAgentEvents(heard).getFirst();
+            TurnEvent started = subAgentEvents(heard).getFirst();
             assertThat(started.is(EventType.SUB_AGENT_STARTED)).isTrue();
             background = started.turnId().orElseThrow();
             TurnId waiting = background;
@@ -97,8 +97,8 @@ class BackgroundSubAgentAfterRestartTest {
         }
 
         try (SessionRuntime after = runtime()) {
-            List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-            after.listen(lead.id(), heard::add);
+            List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+            after.listen(lead.id(), SessionRecording.ofEvents(heard::add));
             Turn waiting = turnService().find(background).orElseThrow();
             operator.answer("Ran it.");
             model.answer("Noted.");
@@ -117,7 +117,7 @@ class BackgroundSubAgentAfterRestartTest {
         }
     }
 
-    private static List<SessionEvent> subAgentEvents(List<SessionEvent> heard) {
+    private static List<TurnEvent> subAgentEvents(List<TurnEvent> heard) {
         return heard.stream()
                 .filter(event -> event.is(EventType.SUB_AGENT_STARTED) || event.is(EventType.SUB_AGENT_DONE))
                 .toList();

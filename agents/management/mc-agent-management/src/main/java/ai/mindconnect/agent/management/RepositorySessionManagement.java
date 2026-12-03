@@ -24,14 +24,14 @@ import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
-import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.management.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -58,7 +58,10 @@ public final class RepositorySessionManagement implements SessionManagement {
     private final ManagedSessionFork fork;
     private final AgentPin pin;
 
-    /** @param lifecycle where a session's status is found and kept, and its users are told what changes */
+    /**
+     * @param lifecycle where a session's status is read and kept, what is done to a session is said,
+     *                  and a user's listeners hear
+     */
     public RepositorySessionManagement(SessionRepository sessionRepository, SessionStore store,
                                        AgentRepository agentRepository, SessionDirectoryPolicy directoryPolicy,
                                        List<SessionCleanup> cleanups, SessionLifecycle lifecycle) {
@@ -120,12 +123,8 @@ public final class RepositorySessionManagement implements SessionManagement {
                 .distinct().toList());
         Session session = new Session(id, user, Optional.ofNullable(parent), definition, metadata, Instant.now());
         sessionRepository.create(session);
-        ManagedSession opened = managed(session, agentRepository::find);
-        // A session opened under another one is its sub-agent's or its fork's: no list of the user's grows by it.
-        if (parent == null) {
-            lifecycle.tell(user, new SessionLifecycleEvent.Opened(id, opened.agentId().orElse(null), opened.type()));
-        }
-        return opened;
+        lifecycle.opened(session);
+        return managed(session, agentRepository::find);
     }
 
     @Override
@@ -159,7 +158,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     @Override
     public ManagedSession rename(SessionId sessionId, String title) {
         ManagedSession renamed = changed(sessionId, session -> session.withMetadata(ManagedSession.TITLE, title));
-        lifecycle.tell(renamed.userId(), new SessionLifecycleEvent.Renamed(sessionId, title));
+        lifecycle.renamed(sessionId, title);
         return renamed;
     }
 
@@ -267,13 +266,10 @@ public final class RepositorySessionManagement implements SessionManagement {
     public void delete(SessionId sessionId) {
         sessionRepository.findByParent(sessionId).forEach(child -> delete(child.id()));
         sessionRepository.find(sessionId).ifPresent(session -> {
+            lifecycle.deleting(sessionId);
             store.deleteMessages(sessionId);
             sessionRepository.delete(sessionId);
             cleanups.forEach(cleanup -> cleanup.deleted(session));
-            // As with opening: a session under another one was in no list of the user's.
-            if (session.parentId().isEmpty()) {
-                lifecycle.tell(session.userId(), new SessionLifecycleEvent.Deleted(sessionId));
-            }
         });
     }
 
@@ -322,10 +318,10 @@ public final class RepositorySessionManagement implements SessionManagement {
      */
     private ManagedSession managed(Session session, Function<AgentId, Optional<ManagedAgent>> agents) {
         return managed(session, session.parentId().isEmpty()
-                ? SessionLifecycle.storedStatus(session) : lifecycle.statusOf(session.id()), agents);
+                ? SessionLifecycle.storedStatus(session) : lifecycle.status(session.id()), agents);
     }
 
-    private ManagedSession managed(Session session, ManagedSession.Status status,
+    private ManagedSession managed(Session session, SessionStatus status,
                                    Function<AgentId, Optional<ManagedAgent>> agents) {
         return new ManagedSession(
                 session.id(),
@@ -342,7 +338,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public Subscription subscribe(UserId user, SessionLifecycleListener listener) {
-        return lifecycle.subscribe(user, listener);
+    public Subscription listen(UserId user, SessionLifecycleListener listener) {
+        return lifecycle.listen(user, listener);
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.util.stream.Stream;
 import java.util.List;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -13,7 +14,8 @@ import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.BackgroundWork;
@@ -38,6 +40,7 @@ import ai.mindconnect.agent.session.service.SessionFork;
 import ai.mindconnect.agent.session.service.SessionUsageReader;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
@@ -109,9 +112,17 @@ public final class TaskQueuePlugin implements Plugin {
         queue = registry.supplier(TaskQueue.class);
         // The order of a session's turns has to hold for every process on the queue: in memory for one process.
         registry.provideDefault(SharedStateStore.class, InMemorySharedStateStore::new);
+        // Hears every turn before the listeners plugins contributed, and the queue once the turn service is built.
+        SessionStatusPublisher statusPublisher = new SessionStatusPublisher(
+                sessionId -> registry.get(TurnService.class).sessionStatus(sessionId),
+                registry.supplier(SessionStore.class), registry.supplier(SessionEventPublisher.class),
+                registry.supplier(ScopeSupplier.class));
         registry.provide(SessionEventHub.class, () -> new SessionEventHub(
                 registry.get(SessionStore.class), registry.get(ScopeSupplier.class),
-                () -> registry.all(SessionEventListener.class)));
+                new SessionEventHub.Contributed(
+                        () -> Stream.concat(Stream.of(statusPublisher), registry.all(SessionListener.class).stream()).toList(),
+                        () -> registry.all(SessionLifecycleListener.class)),
+                turnId -> turnsAbove(registry, turnId)));
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
         // A session that is deleted takes its unfinished turns, its line of turns and what the hub kept for it along.
         registry.contribute(SessionCleanup.class, session -> {
@@ -159,6 +170,8 @@ public final class TaskQueuePlugin implements Plugin {
             // and never read becomes a new turn, which the turn service submits.
             queue.addListener(new TurnStopReporter(sessionStore, sessionEventHub, turnTaskMapper, scope, approvalTimeLimit,
                     new SteeringHandOver(sessionStore, turnService)));
+            // After the stop reporter: a tree's status is read once a turn's end is told and handed on.
+            queue.addListener(statusPublisher);
             work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
                     new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner), hookRunner, sessionEventHub, turnTaskMapper,
                             new InstructionRenderer(registry.get(PromptRenderer.class),
@@ -182,6 +195,12 @@ public final class TaskQueuePlugin implements Plugin {
         ModelGateway gateway = registry.get(ModelGateway.class);
         ToolOfferPolicy policy = registry.find(ToolOfferPolicy.class).orElse((context, offered) -> offered);
         return context -> new HookedModelGateway(gateway, hookRunner, context, policy);
+    }
+
+    /** The turn and the turns it runs under, nearest first; the turn alone where no task of it is left. */
+    private List<TurnId> turnsAbove(PluginRegistry registry, TurnId turnId) {
+        TurnTaskMapper mapper = turnTaskMapper(registry);
+        return queue.get().get(turnId.value()).map(mapper::withTurnsAbove).orElse(List.of(turnId));
     }
 
     private synchronized TurnTaskMapper turnTaskMapper(PluginRegistry registry) {

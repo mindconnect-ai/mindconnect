@@ -17,9 +17,12 @@ import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
@@ -146,7 +149,18 @@ public class AgentClient {
             return;
         }
         TurnId turnId = started.get();
-        TurnFollow follow = turns().follow(turnId, event -> new TurnEventViewMapper(turnId).view(event).ifPresent(eventHandler));
+        TurnEventViewMapper mapper = new TurnEventViewMapper(turnId);
+        TurnFollow follow = turns().follow(turnId, new TurnListener() {
+            @Override
+            public void event(TurnEvent event) {
+                mapper.view(event).ifPresent(eventHandler);
+            }
+
+            @Override
+            public void delta(TurnDelta delta) {
+                eventHandler.accept(mapper.view(delta));
+            }
+        });
         Turn turn;
         try {
             turn = follow.standstill().join();

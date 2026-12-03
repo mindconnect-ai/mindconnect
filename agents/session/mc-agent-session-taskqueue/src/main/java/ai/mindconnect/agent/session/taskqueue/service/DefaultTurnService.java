@@ -18,8 +18,8 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
@@ -168,7 +168,7 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public TurnFollow follow(TurnId turnId, SessionEventListener listener) {
+    public TurnFollow follow(TurnId turnId, TurnListener listener) {
         Turn turn = find(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
         return stopWaiters.follow(turn, listener, eventHub);
     }

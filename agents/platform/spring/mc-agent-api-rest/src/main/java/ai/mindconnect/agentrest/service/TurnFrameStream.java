@@ -1,7 +1,9 @@
 package ai.mindconnect.agentrest.service;
 
+import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agentrest.stream.SessionStreamFrame;
@@ -9,9 +11,14 @@ import ai.mindconnect.agentrest.stream.StreamAttachment;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.session.domain.EventType;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.agent.session.view.TurnEventViewMapper;
@@ -56,10 +63,20 @@ public class TurnFrameStream {
     public Subscription stream(TurnId turnId, Sink sink) {
         // A failed turn is told by how its stream ends (Sink.ended with the error, which writes the
         // one error frame); a cancelled one closes with its done frame, as a turn that came to its end.
-        TurnFollow follow = registry.get(TurnService.class).follow(turnId, event -> new TurnEventViewMapper(turnId)
-                .view(event)
-                .filter(view -> !(view instanceof TurnEventView.Failed))
-                .map(TurnFrame::from).ifPresent(sink::frame));
+        TurnEventViewMapper mapper = new TurnEventViewMapper(turnId);
+        TurnFollow follow = registry.get(TurnService.class).follow(turnId, new TurnListener() {
+            @Override
+            public void event(TurnEvent event) {
+                mapper.view(event)
+                        .filter(view -> !(view instanceof TurnEventView.Failed))
+                        .map(TurnFrame::from).ifPresent(sink::frame);
+            }
+
+            @Override
+            public void delta(TurnDelta delta) {
+                sink.frame(TurnFrame.from(mapper.view(delta)));
+            }
+        });
         follow.standstill().whenComplete((turn, failure) -> {
             follow.close();
             if (failure instanceof CancellationException) {
@@ -84,19 +101,42 @@ public class TurnFrameStream {
      * still keeps of it is replayed, then it goes on live, across turns. The
      * numbers are the engine's, so a client sees them with gaps: not every
      * event is a frame.
+     *
+     * @param deltas whether the pieces of a message are framed while the model writes it; without
+     *               them a turn's {@code done} frame carries its answer
      */
-    public StreamAttachment attach(SessionId sessionId, long afterSeq, Consumer<SessionStreamFrame> consumer) {
+    public StreamAttachment attach(SessionId sessionId, long afterSeq, boolean deltas,
+                                   Consumer<SessionStreamFrame> consumer) {
         SessionEventHub sessionEventHub = registry.get(SessionEventHub.class);
         long firstBuffered = sessionEventHub.earliestBufferedSeq(sessionId);
         long latest = sessionEventHub.lastSeq(sessionId);
         String liveTurnId = registry.get(TurnService.class).unfinishedTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
-        Subscription attached = sessionEventHub.replay(sessionId, afterSeq, numbered -> {
-            TurnId turnId = numbered.submittedTurn();
-            if (turnId != null) {
-                new TurnEventViewMapper(turnId).view(numbered.event()).map(TurnFrame::from).ifPresent(frame ->
-                        consumer.accept(new SessionStreamFrame(numbered.seq(), turnId.value(), 1, frame)));
-            }
-        });
+        Subscription attached = sessionEventHub.replay(sessionId, afterSeq,
+                numbered -> framed(numbered, mapper -> mapper.view(numbered.told()).map(view ->
+                        deltas ? TurnFrame.from(view) : withAnswer(view, numbered.told())), consumer),
+                numbered -> {
+                    if (deltas) {
+                        framed(numbered, mapper -> Optional.of(TurnFrame.from(mapper.view(numbered.told()))), consumer);
+                    }
+                });
         return new StreamAttachment(attached, liveTurnId, firstBuffered, latest);
+    }
+
+    /** What is told as a frame of the session's stream, under the submitted turn it runs under; nothing of no turn. */
+    private static void framed(SessionEventHub.Numbered<?> numbered,
+                               Function<TurnEventViewMapper, Optional<TurnFrame>> frame,
+                               Consumer<SessionStreamFrame> consumer) {
+        TurnId turnId = numbered.submittedTurn();
+        if (turnId != null) {
+            frame.apply(new TurnEventViewMapper(turnId)).ifPresent(told ->
+                    consumer.accept(new SessionStreamFrame(numbered.seq(), turnId.value(), 1, told)));
+        }
+    }
+
+    /** The frame of a view; the end of the shown turn with the answer its event carries. */
+    private static TurnFrame withAnswer(TurnEventView view, TurnEvent event) {
+        TurnFrame frame = TurnFrame.from(view);
+        return view instanceof TurnEventView.Done
+                ? frame.withText(event.as(EventType.DONE).map(SessionStreamEvent.Done::text).orElse(null)) : frame;
     }
 }

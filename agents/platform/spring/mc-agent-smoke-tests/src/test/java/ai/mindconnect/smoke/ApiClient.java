@@ -93,6 +93,18 @@ final class ApiClient {
                 + afterSeq)).header("Accept", "text/event-stream").GET().build());
     }
 
+    /** Attaches to the session's stream from its beginning, without the pieces of a message while it is written. */
+    SseStream attachWithoutDeltas(String sessionId) {
+        return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId
+                + "/stream?afterSeq=0&deltas=false")).header("Accept", "text/event-stream").GET().build());
+    }
+
+    /** Attaches to the caller's own stream: what changes about their sessions. */
+    SseStream attachUser() {
+        return SseStream.open(client, HttpRequest.newBuilder(uri("/api/users/me/stream"))
+                .header("Accept", "text/event-stream").GET().build());
+    }
+
     /** @return the status: 204 delivered, 404 stale */
     int answerApproval(String sessionId, String callId, boolean approved, String scope) {
         return status("POST", "/api/sessions/" + sessionId + "/approvals/" + callId + "?approved=" + approved

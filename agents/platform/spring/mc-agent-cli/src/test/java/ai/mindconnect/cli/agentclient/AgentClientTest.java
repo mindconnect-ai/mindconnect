@@ -180,7 +180,7 @@ class AgentClientTest {
 
         follow(client, lead, "Have it deployed.");
         // The lead's turn has ended; the operator goes on in the background until it asks.
-        assertThat(turns.whenIdle(lead).get(10, TimeUnit.SECONDS)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turns.whenIdle(lead).get(10, TimeUnit.SECONDS)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
 
         List<Interruption> open = client.openInterruptions(lead);
         assertThat(open).singleElement().satisfies(asked -> {

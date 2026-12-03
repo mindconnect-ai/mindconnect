@@ -21,9 +21,10 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.view.TurnEventViewMapper;
 
@@ -44,25 +45,33 @@ class TurnFrameWireFormatTest {
     @Test
     void every_runtime_event_becomes_the_frame_the_golden_file_holds() throws IOException {
         List<String> lines = new ArrayList<>();
-        for (SessionEvent event : events()) {
-            Optional<TurnFrame> frame = frame(event);
-            lines.add(event.kind() + " " + event.turnId().map(TurnId::value).orElse("-") + ": "
-                    + (frame.isPresent() ? mapper.writeValueAsString(frame.get()) : "-"));
+        for (Told told : told()) {
+            lines.add(told.kind() + " " + told.turnId().map(TurnId::value).orElse("-") + ": "
+                    + (told.frame().isPresent() ? mapper.writeValueAsString(told.frame().get()) : "-"));
         }
         lines.add("error frame: " + mapper.writeValueAsString(TurnFrame.error("The model is unreachable.")));
 
         assertThat(String.join("\n", lines) + "\n").isEqualTo(golden());
     }
 
-    private static Optional<TurnFrame> frame(SessionEvent event) {
-        return new TurnEventViewMapper(TURN).view(event).map(TurnFrame::from);
+    /** What the runtime tells — an event or a piece — under the name the golden file lists it by, and its frame. */
+    private record Told(String kind, Optional<TurnId> turnId, Optional<TurnFrame> frame) {
+
+        static Told of(TurnEvent event) {
+            return new Told(event.kind(), event.turnId(), new TurnEventViewMapper(TURN).view(event).map(TurnFrame::from));
+        }
+
+        static Told of(TurnDelta delta) {
+            return new Told(delta.kind() == TurnDelta.Kind.TEXT ? "text_delta" : "thinking", Optional.of(delta.turnId()),
+                    Optional.of(TurnFrame.from(new TurnEventViewMapper(TURN).view(delta))));
+        }
     }
 
-    private static List<SessionEvent> events() {
+    private static List<Told> told() {
         return List.of(
                 own(new TurnStreamEvent.AskingLlm()),
-                own(new TurnStreamEvent.Thinking("Which files first?")),
-                own(new TurnStreamEvent.TextDelta("Let me look.")),
+                own(TurnDelta.Kind.THINKING, "Which files first?"),
+                own(TurnDelta.Kind.TEXT, "Let me look."),
                 own(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"), 0)),
                 own(new TurnStreamEvent.ToolCallStarted("c2", "read_file", Map.of("path", "a.txt"), 1)),
                 own(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt")),
@@ -70,8 +79,8 @@ class TurnFrameWireFormatTest {
                 own(new SessionStreamEvent.SubAgentStarted("explorer", Optional.empty())),
                 sub(new SessionStreamEvent.SubAgentStarted("explorer", Optional.of("this project"))),
                 sub(new TurnStreamEvent.AskingLlm()),
-                sub(new TurnStreamEvent.Thinking("Search the tree.")),
-                sub(new TurnStreamEvent.TextDelta("Found it.")),
+                sub(TurnDelta.Kind.THINKING, "Search the tree."),
+                sub(TurnDelta.Kind.TEXT, "Found it."),
                 sub(new TurnStreamEvent.ToolCallStarted("c3", "grep", Map.of("pattern", "main"), 0)),
                 sub(new TurnStreamEvent.ToolCallStarted("c4", "glob", Map.of("pattern", "*.java"), 1)),
                 sub(new TurnStreamEvent.ToolCallResult("c3", "grep", "Main.java")),
@@ -91,8 +100,8 @@ class TurnFrameWireFormatTest {
                 sub(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "broken"))),
                 own(new SessionStreamEvent.SubAgentDone("explorer", "ignored")),
                 sub(new SessionStreamEvent.SubAgentDone("explorer", "Main.java holds it.")),
-                new SessionEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of("reviewer", "critic")),
-                SessionEvent.of(SESSION, Optional.empty(), Optional.empty(), new TurnStreamEvent.TextDelta("no turn")),
+                Told.of(new TurnEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(),
+                        Map.of("reviewer", "critic"))),
                 own(new SessionStreamEvent.Steered("m1", "Skip vendor C.")),
                 own(new SessionStreamEvent.Cancelled("cancelled")),
                 own(new TurnStreamEvent.TurnUsage(120, 45, 0, 0)),
@@ -103,12 +112,20 @@ class TurnFrameWireFormatTest {
                 own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty(), Optional.empty())));
     }
 
-    private static SessionEvent own(StreamEvent event) {
-        return SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), event);
+    private static Told own(StreamEvent event) {
+        return Told.of(TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), event));
     }
 
-    private static SessionEvent sub(StreamEvent event) {
-        return SessionEvent.of(CHILD, Optional.of(SUB_TURN), Optional.of(TURN), event);
+    private static Told own(TurnDelta.Kind kind, String text) {
+        return Told.of(new TurnDelta(kind, SESSION, TURN, Optional.empty(), text));
+    }
+
+    private static Told sub(StreamEvent event) {
+        return Told.of(TurnEvent.of(CHILD, Optional.of(SUB_TURN), Optional.of(TURN), event));
+    }
+
+    private static Told sub(TurnDelta.Kind kind, String text) {
+        return Told.of(new TurnDelta(kind, CHILD, SUB_TURN, Optional.of(TURN), text));
     }
 
     private static String golden() throws IOException {

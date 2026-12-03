@@ -1,7 +1,7 @@
 package ai.mindconnect.demo.session;
 
-import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -11,7 +11,12 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
@@ -19,9 +24,6 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * A sub-agent in the background: the lead starts a slow researcher with {@code run_agent} and
@@ -68,10 +70,7 @@ public final class BackgroundSubAgentDemo {
                 """)
                 .withSubAgents("researcher");
 
-        // Whether a whole session tree has come to rest is a host's question: the TurnService of this registry answers it.
-        PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .registry(registry)
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
                         .model("gpt-6-luna")
@@ -85,38 +84,66 @@ public final class BackgroundSubAgentDemo {
             Session session = runtime.open(SessionSpec.of(lead));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             long start = System.currentTimeMillis();
-            try (Subscription subscription = runtime.listen(session.id(), event -> {
-                boolean fromLead = event.sessionId().equals(session.id());
-                String at = String.format("%5.1fs", (System.currentTimeMillis() - start) / 1000.0);
-                if (fromLead) {
-                    event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
-                        leadTurns.put(turnId, leadTurns.size() + 1);
-                        System.out.printf("%n%s [lead's turn %d begins]%n", at, leadTurns.get(turnId));
-                    });
+            CompletableFuture<SessionStatus> idle = new CompletableFuture<>();
+            try (Subscription subscription = runtime.listen(session.id(), new SessionListener() {
+                @Override
+                public void event(TurnEvent event) {
+                    boolean fromLead = event.sessionId().equals(session.id());
+                    if (fromLead) {
+                        event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
+                            leadTurns.put(turnId, leadTurns.size() + 1);
+                            System.out.printf("%n%s [lead's turn %d begins]%n", at(), leadTurns.get(turnId));
+                        });
+                    }
+                    switch (event.event()) {
+                        case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
+                                System.out.printf("%n%s [hand-out] lead -> %s, background=%s: %s%n", at(),
+                                        call.arguments().get("name"), call.arguments().get("background"),
+                                        call.arguments().get("message"));
+                        case TurnStreamEvent.ToolCallResult result when fromLead && result.toolName().equals("run_agent") ->
+                                System.out.printf("%n%s [run_agent returned at once] %s%n", at(), result.result());
+                        case TurnStreamEvent.ToolCallStarted call when !fromLead ->
+                                System.out.printf("%n%s [researcher calls %s]%n", at(), call.toolName());
+                        default -> { }
+                    }
                 }
-                switch (event.event()) {
-                    case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
-                    case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
-                            System.out.printf("%n%s [hand-out] lead -> %s, background=%s: %s%n", at,
-                                    call.arguments().get("name"), call.arguments().get("background"),
-                                    call.arguments().get("message"));
-                    case TurnStreamEvent.ToolCallResult result when fromLead && result.toolName().equals("run_agent") ->
-                            System.out.printf("%n%s [run_agent returned at once] %s%n", at, result.result());
-                    case TurnStreamEvent.ToolCallStarted call when !fromLead ->
-                            System.out.printf("%n%s [researcher calls %s]%n", at, call.toolName());
-                    case SessionStreamEvent.Done done when !fromLead ->
-                            System.out.printf("%n%s [researcher's turn %s, session %s]%n", at, done.status(),
-                                    runtime.getSession(event.sessionId()).subAgentSessionName().orElseThrow());
-                    case SessionStreamEvent.Done done when fromLead -> event.turnId().ifPresent(turnId ->
-                            System.out.printf("%n%s [lead's turn %d %s]%n", at, leadTurns.get(turnId), done.status()));
-                    default -> { }
+
+                @Override
+                public void delta(TurnDelta delta) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.id())) {
+                        System.out.print(delta.text());
+                    }
+                }
+
+                // Told for every turn of the tree: the researcher's in the background as well as the lead's.
+                @Override
+                public void ended(Turn turn) {
+                    if (turn.sessionId().equals(session.id())) {
+                        System.out.printf("%n%s [lead's turn %d %s]%n", at(), leadTurns.get(turn.id()), turn.status());
+                    } else {
+                        System.out.printf("%n%s [researcher's turn %s, session %s]%n", at(), turn.status(),
+                                runtime.getSession(turn.sessionId()).subAgentSessionName().orElseThrow());
+                    }
+                }
+
+                // The status is of the whole tree: idle is once nothing works in it any more.
+                @Override
+                public void session(SessionLifecycleEvent event) {
+                    if (event instanceof SessionLifecycleEvent.StatusChanged changed
+                            && changed.status() == SessionStatus.IDLE) {
+                        idle.complete(changed.status());
+                    }
+                }
+
+                private String at() {
+                    return String.format("%5.1fs", (System.currentTimeMillis() - start) / 1000.0);
                 }
             })) {
                 String task = "Find out in our archive how the company started. Meanwhile: what is 17 times 23?";
                 System.out.println("> " + task);
                 runtime.run(TurnRequest.text(session.id(), task));
                 // The research arrives as a second lead turn: idle is once that one has ended too.
-                System.out.printf("%n[session %s]%n", registry.get(TurnService.class).awaitIdle(session.id(), Duration.ofMinutes(1)));
+                System.out.printf("%n[session %s]%n", idle.join());
             }
         }
     }

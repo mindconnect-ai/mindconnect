@@ -36,7 +36,7 @@ import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -130,14 +130,14 @@ class PurgedTurnRecordsTest {
         Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         TurnId waiting = turns().submit(TurnRequest.text(session.id(), "Run it."));
-        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Turn withdrawn = queued(session.id(), "And then this.");
         assertThat(turns().withdraw(session.id(), withdrawn.id().value())).isTrue();
 
         forgotten(withdrawn.id());
 
         assertThat(turns().unfinishedTurn(session.id())).map(Turn::id).contains(waiting);
-        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(turns().openInterruptions(session.id())).extracting(Interruption::id).containsExactly("c1");
         // The next turn stands behind the one that waits, not beside it.
         Turn next = queued(session.id(), "Now this.");
@@ -170,7 +170,7 @@ class PurgedTurnRecordsTest {
     }
 
     /** A listener that holds the stream at a turn's end until the queue has forgotten the turn. */
-    private void holdUntilForgotten(SessionEvent event) {
+    private void holdUntilForgotten(TurnEvent event) {
         if (event.endsTurn()) {
             try {
                 forgotten(event.turnId().orElseThrow());

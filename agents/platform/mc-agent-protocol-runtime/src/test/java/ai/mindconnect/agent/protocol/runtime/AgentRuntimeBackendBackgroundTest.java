@@ -28,6 +28,9 @@ import ai.mindconnect.agent.protocol.api.ResponseRequest;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.session.domain.EventType;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
 
@@ -68,12 +71,8 @@ class AgentRuntimeBackendBackgroundTest {
         AgentRuntimeBackend backend = fixture.backend(() -> UserId.of("alice"));
         Session session = backend.sessions().open("lead");
         CompletableFuture<Void> operatorWaits = new CompletableFuture<>();
-        try (Subscription watching = fixture.registry().get(SessionService.class).subscribeIncludingChildSessions(
-                SessionId.of(session.id()), event -> {
-                    if (event.is(EventType.WAITING) && !event.sessionId().value().equals(session.id())) {
-                        operatorWaits.complete(null);
-                    }
-                })) {
+        try (Subscription watching = fixture.registry().get(SessionService.class).listen(
+                SessionId.of(session.id()), tellingWhenAnotherSessionWaits(session, operatorWaits))) {
             fixture.says(LEADS, () -> TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                     Map.of("name", "operator", "message", "Echo it.", "background", true)))));
             fixture.says(OPERATES, () -> TurnMessage.toolCalls(List.of(ToolCall.of("b1", ECHO, Map.of()))));
@@ -101,12 +100,8 @@ class AgentRuntimeBackendBackgroundTest {
         AgentRuntimeBackend backend = fixture.backend(() -> UserId.of("alice"));
         Session session = backend.sessions().open("lead");
         CompletableFuture<Void> operatorWaits = new CompletableFuture<>();
-        try (Subscription watching = fixture.registry().get(SessionService.class).subscribeIncludingChildSessions(
-                SessionId.of(session.id()), event -> {
-                    if (event.is(EventType.WAITING) && !event.sessionId().value().equals(session.id())) {
-                        operatorWaits.complete(null);
-                    }
-                })) {
+        try (Subscription watching = fixture.registry().get(SessionService.class).listen(
+                SessionId.of(session.id()), tellingWhenAnotherSessionWaits(session, operatorWaits))) {
             fixture.says(LEADS, () -> TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                     Map.of("name", "operator", "message", "Echo it.", "background", true)))));
             fixture.says(OPERATES, () -> TurnMessage.toolCalls(List.of(ToolCall.of("b1", ECHO, Map.of()))));
@@ -124,5 +119,21 @@ class AgentRuntimeBackendBackgroundTest {
                     .extracting(item -> ((ConversationItem.ApprovalRequest) item).requestId())
                     .containsExactly("c2");
         }
+    }
+
+    /** Hears the session tree and completes {@code waits} once a turn of a session beneath {@code lead} waits. */
+    private static SessionListener tellingWhenAnotherSessionWaits(Session lead, CompletableFuture<Void> waits) {
+        return new SessionListener() {
+            @Override
+            public void event(TurnEvent event) {
+                if (event.is(EventType.WAITING) && !event.sessionId().value().equals(lead.id())) {
+                    waits.complete(null);
+                }
+            }
+
+            @Override
+            public void session(SessionLifecycleEvent event) {
+            }
+        };
     }
 }

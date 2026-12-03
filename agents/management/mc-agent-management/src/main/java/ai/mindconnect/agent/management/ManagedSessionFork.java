@@ -3,10 +3,8 @@ package ai.mindconnect.agent.management;
 import java.time.Instant;
 import java.util.UUID;
 
-import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -37,8 +35,8 @@ final class ManagedSessionFork {
     }
 
     /**
-     * The fork {@code spec} describes ({@link SessionSpec#forkOf}), told as an opened session where
-     * it has no parent.
+     * The fork {@code spec} describes ({@link SessionSpec#forkOf}), told as an opened session once
+     * all of it is there: the session level's fork keeps the copy and says nothing.
      */
     Session open(SessionSpec spec) {
         SessionId source = spec.source().orElseThrow();
@@ -50,11 +48,7 @@ final class ManagedSessionFork {
                         .anyMatch(message -> summary.throughMessageId().equals(message.id())))
                 .ifPresent(summary -> sessionSummaryStore.save(copy.id(), summary));
         Session forked = sessionRepository.find(copy.id()).orElseThrow();
-        // As for open: a session under another one makes no list of the user's grow.
-        if (forked.parentId().isEmpty()) {
-            lifecycle.tell(forked.userId(), new SessionLifecycleEvent.Opened(forked.id(), agentIdOf(forked),
-                    (String) forked.metadata().getOrDefault(ManagedSession.TYPE, ManagedSession.CHAT)));
-        }
+        lifecycle.opened(forked);
         return forked;
     }
 
@@ -67,9 +61,5 @@ final class ManagedSessionFork {
         Session kept = copy.withoutMetadata(SessionSummaryStore.SUMMARY).withoutMetadata(ManagedSession.STATUS);
         return copy.metadata().get(ManagedSession.TITLE) instanceof String title && !title.isBlank()
                 ? kept.withMetadata(ManagedSession.TITLE, title + MARK) : kept;
-    }
-
-    private static AgentId agentIdOf(Session session) {
-        return session.metadata().get(ManagedSession.AGENT_ID) instanceof String id ? AgentId.of(id) : null;
     }
 }

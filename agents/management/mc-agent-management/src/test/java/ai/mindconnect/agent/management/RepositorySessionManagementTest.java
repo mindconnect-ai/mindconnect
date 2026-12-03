@@ -29,15 +29,9 @@ import ai.mindconnect.agent.management.port.out.AgentRepository;
 import java.util.Optional;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.SessionEvent;
-import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
@@ -62,11 +56,18 @@ class RepositorySessionManagementTest {
     private final AgentRepository agents = new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test")));
     /** The sessions a cleanup was told are gone. */
     private final List<Session> cleanedUp = new java.util.ArrayList<>();
-    private final SessionManagement management = new RepositorySessionManagement(sessions, runtime, agents,
-            SessionDirectoryPolicy.unrestricted(), List.of(cleanedUp::add),
-                new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(),
-                        session -> List.of(),
-                request -> { throw new UnsupportedOperationException("no turns here"); }));
+    private final SessionManagement management = management(SessionDirectoryPolicy.unrestricted(),
+            List.of(cleanedUp::add), lifecycle(request -> { throw new UnsupportedOperationException("no turns here"); }));
+
+    /** A lifecycle over a turn service in which nothing goes on. */
+    private SessionLifecycle lifecycle(java.util.function.Function<TurnRequest, TurnId> submit) {
+        return LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(), session -> SessionStatus.IDLE, submit);
+    }
+
+    private SessionManagement management(SessionDirectoryPolicy policy, List<SessionCleanup> cleanups,
+                                         SessionLifecycle lifecycle) {
+        return new RepositorySessionManagement(sessions, runtime, agents, policy, cleanups, lifecycle);
+    }
 
     private Session open(String id, String user, String parent, String createdAt, Map<String, Object> metadata) {
         Session session = new Session(SessionId.of(id), UserId.of(user), Optional.ofNullable(parent == null ? null : SessionId.of(parent)),
@@ -104,17 +105,6 @@ class RepositorySessionManagementTest {
     }
 
     @Test
-    void an_approval_outweighs_a_question_and_nothing_open_waits_for_nobody() {
-        SessionId id = SessionId.of("s1");
-
-        assertThat(ManagedSession.Status.waitingFor(List.of())).isEmpty();
-        assertThat(ManagedSession.Status.waitingFor(List.of(asked(Interruption.USER_INPUT, id, "c1"))))
-                .contains(ManagedSession.Status.NEEDS_INPUT);
-        assertThat(ManagedSession.Status.waitingFor(List.of(asked(Interruption.USER_INPUT, id, "c1"),
-                asked(Interruption.TOOL_APPROVAL, id, "c2")))).contains(ManagedSession.Status.NEEDS_APPROVAL);
-    }
-
-    @Test
     void a_session_shows_what_its_metadata_holds_and_what_it_lacks_reads_as_a_plain_chat() {
         open("plain", "ada", null, "2026-11-01T00:00:00Z", Map.of());
         open("set-up", "ada", null, "2026-11-02T00:00:00Z", Map.of(
@@ -123,10 +113,10 @@ class RepositorySessionManagementTest {
                 Session.ADDITIONAL_DIRECTORIES, List.of("/srv/shared")));
 
         assertThat(management.find(SessionId.of("plain"))).contains(new ManagedSession(SessionId.of("plain"), ADA,
-                Optional.empty(), Optional.of(new SessionAgent(HELPER, false, Optional.empty())), Optional.empty(), ManagedSession.CHAT, ManagedSession.Status.IDLE, SessionDirectories.NONE,
+                Optional.empty(), Optional.of(new SessionAgent(HELPER, false, Optional.empty())), Optional.empty(), ManagedSession.CHAT, SessionStatus.IDLE, SessionDirectories.NONE,
                 Instant.parse("2026-11-01T00:00:00Z"), Map.of()));
         assertThat(management.find(SessionId.of("set-up"))).contains(new ManagedSession(SessionId.of("set-up"), ADA,
-                Optional.empty(), Optional.of(new SessionAgent(HELPER, false, Optional.empty())), Optional.of("Owls"), "research", ManagedSession.Status.IDLE,
+                Optional.empty(), Optional.of(new SessionAgent(HELPER, false, Optional.empty())), Optional.of("Owls"), "research", SessionStatus.IDLE,
                 new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/shared"))), Instant.parse("2026-11-02T00:00:00Z"),
                 Map.of(ManagedSession.TITLE, "Owls", ManagedSession.TYPE, "research",
                         Session.WORKING_DIRECTORY, "/srv/owls",
@@ -262,13 +252,11 @@ class RepositorySessionManagementTest {
         ManagedAgent owl = agentManagement.create(ManagedAgent.of(new AgentDefinition("owl",
                 "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
         List<TurnRequest> submitted = new java.util.ArrayList<>();
-        SessionManagement submitting = new RepositorySessionManagement(sessions, runtime, agents,
-                SessionDirectoryPolicy.unrestricted(), List.of(),
-                new SessionLifecycle(sessions, session -> java.util.Optional.empty(), session -> List.of(),
-                        request -> {
-                            submitted.add(request);
-                            return TurnId.of("t1");
-                        }));
+        SessionManagement submitting = management(SessionDirectoryPolicy.unrestricted(), List.of(),
+                lifecycle(request -> {
+                    submitted.add(request);
+                    return TurnId.of("t1");
+                }));
         SessionId id = submitting.open(submitting.specOn(ADA, owl.id())).id();
         agentManagement.update(owl.id(), owl.version(), agent -> agent.withDefinition(
                 agent.definition().withInstructions("You know barn owls.")));
@@ -319,11 +307,8 @@ class RepositorySessionManagementTest {
                 return Optional.of("/home/" + user.value() + "/" + session.value());
             }
         };
-        SessionManagement placing = new RepositorySessionManagement(sessions, runtime, agents,
-            homes, List.of(cleanedUp::add),
-                new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(),
-                        session -> List.of(),
-                request -> { throw new UnsupportedOperationException("no turns here"); }));
+        SessionManagement placing = management(homes, List.of(cleanedUp::add),
+                lifecycle(request -> { throw new UnsupportedOperationException("no turns here"); }));
 
         ManagedSession referring = placing.open(placing.specOn(ADA, owl.id()));
         assertThat(referring.agent()).contains(new SessionAgent(owl.definition(), false, Optional.empty()));
@@ -395,11 +380,8 @@ class RepositorySessionManagementTest {
                 return Optional.of("/home/" + user.value() + "/" + session.value());
             }
         };
-        SessionManagement guarded = new RepositorySessionManagement(sessions, runtime, agents,
-            underSrv, List.of(cleanedUp::add),
-                new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(),
-                        session -> List.of(),
-                request -> { throw new UnsupportedOperationException("no turns here"); }));
+        SessionManagement guarded = management(underSrv, List.of(cleanedUp::add),
+                lifecycle(request -> { throw new UnsupportedOperationException("no turns here"); }));
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
 
         assertThat(guarded.changeDirectories(id, new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice"))))
@@ -481,122 +463,63 @@ class RepositorySessionManagementTest {
         assertThat(runtime.messages(other)).hasSize(1);
     }
 
-    /** The turn under way, per session, as the turn service would tell. */
-    private final Map<SessionId, TurnStatus> running = new java.util.concurrent.ConcurrentHashMap<>();
-    /** What waits for an answer in a session's tree, per session, as the turn service would tell. */
-    private final Map<SessionId, List<Interruption>> open = new java.util.concurrent.ConcurrentHashMap<>();
-    private final SessionLifecycle lifecycle = new SessionLifecycle(sessions,
-            session -> Optional.ofNullable(running.get(session))
-                    .map(status -> new Turn(TurnId.of("t1"), Optional.empty(), session, HELPER, status, List.of(), Optional.empty(), Optional.empty())),
-            session -> open.getOrDefault(session, List.of()),
-                request -> { throw new UnsupportedOperationException("no turns here"); });
-    private final SessionManagement watched = new RepositorySessionManagement(sessions, runtime, agents,
-            SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
-
-    private static Interruption asked(String kind, SessionId session, String callId) {
-        return new Interruption(TurnId.of("t2"), session, kind, ToolCall.of(callId, "shell", Map.of()), Map.of());
-    }
+    /** Where a session's tree stands, per session, as the turn service would read it: idle where it says nothing. */
+    private final Map<SessionId, SessionStatus> read = new java.util.concurrent.ConcurrentHashMap<>();
+    private final SessionLifecycle lifecycle = LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(),
+            session -> read.getOrDefault(session, SessionStatus.IDLE),
+            request -> { throw new UnsupportedOperationException("no turns here"); });
+    private final SessionManagement watched = management(SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
 
     private static Object kept(SessionRepository sessions, SessionId id) {
         return sessions.find(id).orElseThrow().metadata().get(ManagedSession.STATUS);
     }
 
     @Test
-    void a_sessions_status_is_read_from_its_turn_and_what_waits_beneath_it() {
+    void a_session_read_alone_shows_the_status_the_turn_service_reads_for_its_tree() {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
+        SessionId below = open("below", "ada", "s1", "2026-11-01T00:01:00Z", Map.of()).id();
 
-        assertThat(watched.find(id).orElseThrow().status()).isEqualTo(ManagedSession.Status.IDLE);
-        running.put(id, TurnStatus.RUNNING);
-        assertThat(watched.find(id).orElseThrow().status()).isEqualTo(ManagedSession.Status.BUSY);
-        open.put(id, List.of(asked(Interruption.USER_INPUT, id, "c1")));
-        assertThat(watched.find(id).orElseThrow().status()).isEqualTo(ManagedSession.Status.NEEDS_INPUT);
-        // An approval comes first: whoever answers it lets the rest go on.
-        open.put(id, List.of(asked(Interruption.USER_INPUT, id, "c1"), asked(Interruption.TOOL_APPROVAL, id, "c2")));
-        assertThat(watched.find(id).orElseThrow().status()).isEqualTo(ManagedSession.Status.NEEDS_APPROVAL);
-    }
-
-    @Test
-    void an_approval_a_sub_session_asks_for_is_kept_as_the_status_of_the_session_at_the_top() {
-        SessionId top = open("top", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
-        SessionId below = open("below", "ada", "top", "2026-11-01T00:01:00Z", Map.of()).id();
-        running.put(top, TurnStatus.WAITING);
-        open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, below, "c1")));
-
-        lifecycle.onEvent(SessionEvent.of(below, Optional.of(TurnId.of("t2")), Optional.of(TurnId.of("t1")), new SessionStreamEvent.Waiting()));
-
-        assertThat(kept(sessions, top)).isEqualTo("NEEDS_APPROVAL");
+        assertThat(watched.find(id).orElseThrow().status()).isEqualTo(SessionStatus.IDLE);
+        for (SessionStatus status : SessionStatus.values()) {
+            read.put(id, status);
+            assertThat(watched.find(id).orElseThrow().status()).isEqualTo(status);
+        }
+        // A session beneath another is read anew wherever it is shown, and keeps nothing.
+        read.put(below, SessionStatus.NEEDS_INPUT);
+        assertThat(watched.children(id)).singleElement()
+                .extracting(ManagedSession::status).isEqualTo(SessionStatus.NEEDS_INPUT);
+        assertThat(watched.find(below).orElseThrow().status()).isEqualTo(SessionStatus.NEEDS_INPUT);
         assertThat(kept(sessions, below)).isNull();
-        assertThat(watched.list(ADA)).singleElement()
-                .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.NEEDS_APPROVAL);
     }
 
     @Test
-    void a_sub_agent_in_the_background_that_asks_after_the_top_turn_ended_needs_an_approval() {
-        SessionId top = open("top", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
-        SessionId below = open("below", "ada", "top", "2026-11-01T00:01:00Z", Map.of()).id();
-        open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, below, "c1")));
-
-        lifecycle.onEvent(SessionEvent.of(below, Optional.of(TurnId.of("t2")), Optional.of(TurnId.of("t1")), new TurnInterruptionEvent.ApprovalRequested(
-                "c1", "shell", Map.of(), below, TurnId.of("t2"), true)));
-
-        assertThat(watched.list(ADA)).singleElement()
-                .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.NEEDS_APPROVAL);
-    }
-
-    @Test
-    void a_session_needs_an_approval_until_the_last_one_is_answered_and_is_idle_again_once_nothing_runs()
+    void a_status_told_for_the_session_at_the_top_is_kept_by_its_name_and_shown_in_the_list_and_idle_keeps_none()
             throws InterruptedException {
         SessionId top = open("top", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
+        open("below", "ada", "top", "2026-11-01T00:01:00Z", Map.of());
         List<SessionLifecycleEvent> told = new java.util.concurrent.CopyOnWriteArrayList<>();
-        watched.subscribe(ADA, told::add);
-        running.put(top, TurnStatus.INTERRUPTED);
-        open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, top, "c1"), asked(Interruption.TOOL_APPROVAL, top, "c2")));
-        lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.Waiting()));
+        watched.listen(ADA, told::add);
 
-        open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, top, "c2")));
-        lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.ApprovalResolved(
-                "c1", top, TurnId.of("t1"), SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
-        assertThat(kept(sessions, top)).isEqualTo("NEEDS_APPROVAL");
+        for (SessionStatus status : List.of(SessionStatus.NEEDS_APPROVAL, SessionStatus.BUSY, SessionStatus.NEEDS_INPUT)) {
+            lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, status));
 
-        open.remove(top);
-        running.put(top, TurnStatus.RUNNING);
-        lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.ApprovalResolved(
-                "c2", top, TurnId.of("t1"), SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
-        assertThat(kept(sessions, top)).isEqualTo("BUSY");
-
-        // The approval time limit rejected one asked again, and the turn ended meanwhile.
-        open.put(top, List.of(asked(Interruption.TOOL_APPROVAL, top, "c3")));
-        lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.Waiting()));
-        open.remove(top);
-        running.remove(top);
-        lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.ApprovalResolved(
-                "c3", top, TurnId.of("t1"), SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)));
-        assertThat(kept(sessions, top)).isNull();
+            assertThat(kept(sessions, top)).isEqualTo(status.name());
+            assertThat(watched.list(ADA)).singleElement().extracting(ManagedSession::status).isEqualTo(status);
+        }
+        // Told again what is kept already: nothing changes, and the user is not told twice.
+        lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.NEEDS_INPUT));
+        lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.IDLE));
+        assertThat(sessions.find(top).orElseThrow().metadata()).doesNotContainKey(ManagedSession.STATUS);
+        assertThat(kept(sessions, SessionId.of("below"))).isNull();
 
         for (int i = 0; i < 200 && told.size() < 4; i++) {
             Thread.sleep(10);
         }
         assertThat(told).containsExactly(
-                new SessionLifecycleEvent.StatusChanged(top, ManagedSession.Status.NEEDS_APPROVAL),
-                new SessionLifecycleEvent.StatusChanged(top, ManagedSession.Status.BUSY),
-                new SessionLifecycleEvent.StatusChanged(top, ManagedSession.Status.NEEDS_APPROVAL),
-                new SessionLifecycleEvent.StatusChanged(top, ManagedSession.Status.IDLE));
-    }
-
-    @Test
-    void a_question_to_the_user_needs_input_until_it_is_answered() {
-        SessionId top = open("top", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
-        running.put(top, TurnStatus.INTERRUPTED);
-        open.put(top, List.of(asked(Interruption.USER_INPUT, top, "c1")));
-        lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.Waiting()));
-        assertThat(watched.list(ADA)).singleElement()
-                .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.NEEDS_INPUT);
-
-        open.remove(top);
-        running.put(top, TurnStatus.RUNNING);
-        lifecycle.onEvent(SessionEvent.of(top, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.Resumed()));
-        assertThat(watched.list(ADA)).singleElement()
-                .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.BUSY);
+                new SessionLifecycleEvent.StatusChanged(top, SessionStatus.NEEDS_APPROVAL),
+                new SessionLifecycleEvent.StatusChanged(top, SessionStatus.BUSY),
+                new SessionLifecycleEvent.StatusChanged(top, SessionStatus.NEEDS_INPUT),
+                new SessionLifecycleEvent.StatusChanged(top, SessionStatus.IDLE));
     }
 
     @Test
@@ -606,11 +529,11 @@ class RepositorySessionManagementTest {
 
         // Kept before a crash: nothing waits any more, but a list does not ask.
         assertThat(watched.list(ADA)).singleElement()
-                .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.NEEDS_APPROVAL);
-        assertThat(watched.find(top).orElseThrow().status()).isEqualTo(ManagedSession.Status.IDLE);
+                .extracting(ManagedSession::status).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        assertThat(watched.find(top).orElseThrow().status()).isEqualTo(SessionStatus.IDLE);
         assertThat(kept(sessions, top)).isNull();
         assertThat(watched.list(ADA)).singleElement()
-                .extracting(ManagedSession::status).isEqualTo(ManagedSession.Status.IDLE);
+                .extracting(ManagedSession::status).isEqualTo(SessionStatus.IDLE);
     }
 
     @Test
@@ -618,44 +541,38 @@ class RepositorySessionManagementTest {
         SessionManagement telling = watched;
         List<SessionLifecycleEvent> ada = new java.util.concurrent.CopyOnWriteArrayList<>();
         List<SessionLifecycleEvent> bob = new java.util.concurrent.CopyOnWriteArrayList<>();
-        telling.subscribe(ADA, ada::add);
-        telling.subscribe(UserId.of("bob"), bob::add);
+        telling.listen(ADA, ada::add);
+        telling.listen(UserId.of("bob"), bob::add);
 
         SessionId id = telling.open(SessionSpec.of(ADA, HELPER)).id();
-        SessionId below = open("below", "ada", id.value(), "2026-11-01T00:00:00Z", Map.of()).id();
+        Session opened = sessions.find(id).orElseThrow();
+        // A session under another one is in no list of the user's: nothing of it is told.
+        SessionId below = telling.open(SessionSpec.of(ADA, HELPER).childOf(id)).id();
+        telling.rename(below, "Mice");
         telling.rename(id, "Owls");
-        // What a turn does reaches the list as the status of the session the user sees.
-        running.put(id, TurnStatus.RUNNING);
-        lifecycle.onEvent(SessionEvent.of(id, Optional.of(TurnId.of("t1")), Optional.empty(),
-                new TurnStreamEvent.AskingLlm()));
-        lifecycle.onEvent(SessionEvent.of(id, Optional.of(TurnId.of("t1")), Optional.empty(), new TurnStreamEvent.TextDelta("x")));
-        open.put(id, List.of(asked(Interruption.TOOL_APPROVAL, below, "c1")));
-        lifecycle.onEvent(SessionEvent.of(below, Optional.of(TurnId.of("t2")), Optional.of(TurnId.of("t1")),
-                new SessionStreamEvent.Waiting()));
-        open.remove(id);
-        lifecycle.onEvent(SessionEvent.of(id, Optional.of(TurnId.of("t1")), Optional.empty(), new SessionStreamEvent.Resumed()));
-        // The model being asked again says nothing new: the session is busy already.
-        lifecycle.onEvent(SessionEvent.of(id, Optional.of(TurnId.of("t1")), Optional.empty(), new TurnStreamEvent.AskingLlm()));
-        lifecycle.onEvent(SessionEvent.of(below, Optional.of(TurnId.of("t2")), Optional.of(TurnId.of("t1")),
-                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "", Optional.empty(), Optional.empty())));
-        running.remove(id);
-        lifecycle.onEvent(SessionEvent.of(id, Optional.of(TurnId.of("t1")), Optional.empty(),
-                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty(), Optional.empty())));
-        lifecycle.onEvent(new SessionEvent("session.title", id, Optional.empty(), Optional.empty(), Map.of("title", "Owls at night")));
+        // What the turns of its tree do reaches the list as the status the runtime tells for the session at the top.
+        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
+        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.NEEDS_APPROVAL));
+        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
+        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.IDLE));
+        // A title was found for it: the runtime's title plugin says so.
+        lifecycle.session(new SessionLifecycleEvent.Renamed(id, "Owls at night"));
         telling.delete(id);
 
         for (int i = 0; i < 200 && ada.size() < 8; i++) {
             Thread.sleep(10);
         }
+        assertThat(opened.metadata()).containsEntry(ManagedSession.TYPE, ManagedSession.CHAT);
         assertThat(ada).containsExactly(
-                new SessionLifecycleEvent.Opened(id, null, ManagedSession.CHAT),
+                new SessionLifecycleEvent.Opened(opened),
                 new SessionLifecycleEvent.Renamed(id, "Owls"),
-                new SessionLifecycleEvent.StatusChanged(id, ManagedSession.Status.BUSY),
-                new SessionLifecycleEvent.StatusChanged(id, ManagedSession.Status.NEEDS_APPROVAL),
-                new SessionLifecycleEvent.StatusChanged(id, ManagedSession.Status.BUSY),
-                new SessionLifecycleEvent.StatusChanged(id, ManagedSession.Status.IDLE),
+                new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY),
+                new SessionLifecycleEvent.StatusChanged(id, SessionStatus.NEEDS_APPROVAL),
+                new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY),
+                new SessionLifecycleEvent.StatusChanged(id, SessionStatus.IDLE),
                 new SessionLifecycleEvent.Renamed(id, "Owls at night"),
                 new SessionLifecycleEvent.Deleted(id));
         assertThat(bob).isEmpty();
+        assertThat(telling.find(id)).isEmpty();
     }
 }

@@ -15,8 +15,8 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.taskqueue.TaskListener;
@@ -24,9 +24,10 @@ import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
 
 /**
- * The waits for a session tree to stop working, and the follows of turns. A session can only come
- * to rest when a task ends or parks, so each such transition looks at every wait for rest again,
- * reading the session as it stands then; a follow waits on its turn's stop events instead.
+ * The waits for a session tree to stop working or to ask, and the follows of turns. A session can
+ * only come to rest or to a question when a task ends or parks, so each such transition looks at
+ * every wait again, reading the session as it stands then; a follow waits on its turn's stops
+ * instead.
  *
  * <p>The queue tells a transition only in the process that made it. Where several processes
  * work on one queue — a store in Postgres shared by several nodes — work may end on another
@@ -61,7 +62,7 @@ final class StopWaiters implements TaskListener {
     }
 
     /** Follows the turn on {@code hub}, looking at it every {@link #RECHECK} for a stop made in another process. */
-    TurnFollow follow(Turn turn, SessionEventListener listener, SessionEventHub hub) {
+    TurnFollow follow(Turn turn, TurnListener listener, SessionEventHub hub) {
         return new FollowedTurn(turn, listener, turnService).begin(hub, this);
     }
 

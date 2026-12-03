@@ -6,13 +6,13 @@ import ai.mindconnect.agent.session.domain.Turn;
 
 /**
  * One turn followed ({@link TurnService#follow}): how it stood when the follow was in place, what
- * its session tree says from where the turn last stood still on, and when it stands still and when
- * it ends — read from the stops it tells, never from the turn service afterwards.
+ * it and the turns under it say from where the turn last stood still on, and when it stands still
+ * and when it ends — read from the stops it tells, never from the turn service afterwards.
  *
- * <p>The listener hears the turn's session and every session beneath it — the sub-agents' too; one
- * that wants the turn's own session alone passes by what {@code event.ofSubAgent()} marks. It is
- * held until the turn has ended or the follow is closed, so a holder that is done earlier closes it.
- * Every event up to a stop has been handed to the listener before the future the stop completes.
+ * <p>The listener hears the turn and the sub-agents it waits for; one that wants the turn alone
+ * passes by what {@code event.ofSubAgent()} marks. It is held until the turn has ended or the
+ * follow is closed, so a holder that is done earlier closes it. Every event up to a stop has been
+ * handed to the listener, and the stop told to it, before the future the stop completes.
  *
  * <p>A turn that stops in another process tells no stop here: the follow then finds the stop by
  * looking at the turn every few seconds, and the listener may not have heard everything before it.

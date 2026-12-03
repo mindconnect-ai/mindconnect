@@ -16,8 +16,8 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.BackgroundModel;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.port.out.BackgroundWorker;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
@@ -95,7 +95,6 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
         }
         sessions.get().update(sessionId, stored -> stored.withMetadata(TITLE, title));
         // A list of sessions on screen wants the title when it is there, not at the next reload.
-        events.get().publish(SessionEvent.of(sessionId, Optional.empty(), Optional.empty(),
-                new SessionTitleGeneratorPlugin.TitleFound(title)));
+        events.get().publish(new SessionLifecycleEvent.Renamed(sessionId, title));
     }
 }

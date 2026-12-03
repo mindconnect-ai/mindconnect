@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.adminui.LifecycleWithoutRuntime;
 import ai.mindconnect.llm.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import java.util.Optional;
@@ -63,8 +64,7 @@ class AgentUiControllerTest {
         agents = new RepositoryAgentManagement(agentRepository);
         sessions = new RepositorySessionManagement(sessionRepository, store, agentRepository,
                 SessionDirectoryPolicy.unrestricted(), List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(sessionRepository, session -> java.util.Optional.empty(), session -> java.util.List.of(),
-                request -> { throw new UnsupportedOperationException("no turns here"); }));
+                LifecycleWithoutRuntime.over(sessionRepository));
         scout = agents.create(ManagedAgent.of(SCOUT));
         store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(), SCOUT, Map.of(), NOW));
 

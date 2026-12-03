@@ -7,6 +7,7 @@ import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -435,7 +436,7 @@ public class AgentApiController {
 
             @Override
             public void ended(String error) {
-                endStream(emitter, sessionId, error == null ? null : new IllegalStateException(error));
+                endStream(emitter, sessionId, error);
             }
         };
     }
@@ -450,20 +451,24 @@ public class AgentApiController {
         }
     }
 
-    private void endStream(SseEmitter emitter, SessionId sessionId, Throwable error) {
+    /**
+     * Ends the stream of a turn, a failed one after its {@code error} frame. Completed either way: the
+     * failure is the turn's and the client has read it, so it is none of the request's for the
+     * container to answer again.
+     */
+    private void endStream(SseEmitter emitter, SessionId sessionId, String error) {
         if (error != null) {
-            Throwable cause = (error.getCause() != null) ? error.getCause() : error;
-            log.error("Chat error for session {}: {}", sessionId, cause.getMessage());
+            log.error("Chat error for session {}: {}", sessionId, error);
             try {
                 emitter.send(SseEmitter.event().data(
-                        compactMapper.writeValueAsString(TurnFrame.error(cause.getMessage())),
-                        MediaType.APPLICATION_JSON));
-            } catch (Exception ignored) {}
-            emitter.completeWithError(cause);
+                        compactMapper.writeValueAsString(TurnFrame.error(error)), MediaType.APPLICATION_JSON));
+            } catch (Exception gone) {
+                // The client left before the frame: nobody is there to tell, and the stream ends below.
+            }
         } else {
             log.info("Chat complete for session {}", sessionId);
-            emitter.complete();
         }
+        emitter.complete();
     }
 
     @Operation(tags = "Sessions", summary = "Attach to the caller's event stream",
@@ -482,7 +487,7 @@ public class AgentApiController {
         SseEmitter emitter = new SseEmitter(0L);
 
         var attachedSent = new java.util.concurrent.CountDownLatch(1);
-        var subscription = management.subscribe(user, event -> {
+        var subscription = management.listen(user, event -> {
             try {
                 attachedSent.await();
                 emitter.send(SseEmitter.event().data(
@@ -527,20 +532,23 @@ public class AgentApiController {
                     + "The stream stays open across everything — a turn that waits for an approval, "
                     + "the answer, the continuation, later turns, turns the server starts itself — "
                     + "until the client disconnects or the session is deleted; after a dropped "
-                    + "connection, reattaching with the last seen seq is the intended loop.")
+                    + "connection, reattaching with the last seen seq is the intended loop. "
+                    + "deltas=false leaves out the token and thinking frames, a sub-agent's included; "
+                    + "a turn's done frame then carries its answer as text.")
     @GetMapping(value = "/sessions/{sessionId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter sessionStream(@PathVariable String sessionId,
                                     @RequestParam(defaultValue = "0") long afterSeq,
+                                    @RequestParam(defaultValue = "true") boolean deltas,
                                     @CurrentUser UserId caller) {
         SessionId id = owned(sessionId, caller);
-        log.info("GET /api/sessions/{}/stream afterSeq={}", sessionId, afterSeq);
+        log.info("GET /api/sessions/{}/stream afterSeq={} deltas={}", sessionId, afterSeq, deltas);
         // No time limit: the stream is the session's, not a turn's; the heartbeat notices a client that left.
         SseEmitter emitter = new SseEmitter(0L);
 
         // The replay runs on the channel's drain thread and could outrun the
         // attached frame below — the latch holds event frames until it is out.
         var attachedSent = new java.util.concurrent.CountDownLatch(1);
-        var attachment = frameStream.attach(id, afterSeq, frame -> {
+        var attachment = frameStream.attach(id, afterSeq, deltas, frame -> {
             try {
                 attachedSent.await();
                 emitter.send(SseEmitter.event().data(compactMapper.writeValueAsString(frame),
@@ -564,9 +572,8 @@ public class AgentApiController {
             attachedSent.countDown();
         }
         // A session that is deleted has nothing more to say: its stream ends.
-        var deleted = management.subscribe(caller, event -> {
-            if (event instanceof ai.mindconnect.agent.management.domain.SessionLifecycleEvent.Deleted gone
-                    && gone.sessionId().equals(id)) {
+        var deleted = management.listen(caller, event -> {
+            if (event instanceof SessionLifecycleEvent.Deleted gone && gone.sessionId().equals(id)) {
                 heartbeat.end(emitter);
             }
         });

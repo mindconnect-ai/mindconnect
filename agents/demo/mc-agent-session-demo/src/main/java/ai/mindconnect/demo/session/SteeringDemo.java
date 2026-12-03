@@ -18,7 +18,8 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -81,17 +82,23 @@ public final class SteeringDemo {
             CompletableFuture<Turn> over = new CompletableFuture<>();
             TurnId turn = runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
-                public void event(SessionEvent event) {
+                public void event(TurnEvent event) {
                     switch (event.event()) {
                         case TurnStreamEvent.ToolCallStarted call -> {
                             System.out.println("  " + call.toolName() + " " + call.arguments());
                             firstLookup.countDown();
                         }
                         case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result());
-                        case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
                         // The moment the turn takes the message up, between two model calls.
                         case SessionStreamEvent.Steered taken -> System.out.println(">> taken into the turn: " + taken.text());
                         default -> { }
+                    }
+                }
+
+                @Override
+                public void delta(TurnDelta delta) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT) {
+                        System.out.print(delta.text());
                     }
                 }
 

@@ -7,8 +7,9 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
@@ -40,16 +41,17 @@ public final class ManagementPlugin implements Plugin {
         registry.provide(SessionLifecycle.class, () -> new SessionLifecycle(
                 registry.get(SessionRepository.class),
                 session -> registry.get(TurnService.class).unfinishedTurn(session),
-                session -> registry.get(TurnService.class).openInterruptions(session),
-                request -> registry.get(TurnService.class).submit(request)));
+                session -> registry.get(TurnService.class).sessionStatus(session),
+                request -> registry.get(TurnService.class).submit(request),
+                registry.get(SessionEventPublisher.class)));
         registry.provide(SessionManagement.class, () -> new RepositorySessionManagement(
                 registry.get(SessionRepository.class), registry.get(SessionStore.class),
                 registry.get(AgentRepository.class),
                 registry.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted),
                 registry.all(SessionCleanup.class), registry.get(SessionLifecycle.class)));
         // Hears every session, of whatever namespace: what a user is told is about their sessions everywhere.
-        registry.contribute(SessionEventListener.class,
-                event -> registry.get(SessionLifecycle.class).onEvent(event));
+        registry.contribute(SessionLifecycleListener.class,
+                event -> registry.get(SessionLifecycle.class).session(event));
         registry.contribute(SessionAgentResolver.class,
                 session -> new ManagedAgentResolver(registry.get(AgentManagement.class)));
         StoredAgentSessions.install(registry);

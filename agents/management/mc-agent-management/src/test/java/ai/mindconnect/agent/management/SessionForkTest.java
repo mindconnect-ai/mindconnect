@@ -28,7 +28,8 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
@@ -59,8 +60,8 @@ class SessionForkTest {
     private final AgentRepository agents = new InMemoryAgentRepository(SCOPE);
     /** The turn under way, per session, as the turn service would tell. */
     private final Map<SessionId, Turn> running = new HashMap<>();
-    private final SessionLifecycle lifecycle = new SessionLifecycle(sessions,
-            session -> Optional.ofNullable(running.get(session)), session -> List.of(),
+    private final SessionLifecycle lifecycle = LifecyclePublisher.lifecycle(sessions,
+            session -> Optional.ofNullable(running.get(session)), session -> SessionStatus.IDLE,
                 request -> { throw new UnsupportedOperationException("no turns here"); });
     private final SessionManagement management = new RepositorySessionManagement(sessions, store, agents,
             SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
@@ -68,7 +69,7 @@ class SessionForkTest {
     private final List<SessionLifecycleEvent> told = new CopyOnWriteArrayList<>();
 
     private ManagedSession chat() {
-        lifecycle.subscribe(ADA, told::add);
+        lifecycle.listen(ADA, told::add);
         ManagedSession source = management.open(SessionSpec.of(ADA, HELPER)
                 .withDirectories(new ai.mindconnect.agent.loop.domain.SessionDirectories(java.util.Optional.of(Path.of("/work/project")), List.of(Path.of("/work/docs")))));
         management.rename(source.id(), "Vendor review");
@@ -228,7 +229,7 @@ class SessionForkTest {
         store.update(source.id(), session -> session.withMetadata(ManagedSession.STATUS, "NEEDS_APPROVAL"));
 
         assertThat(management.fork(source.id()).metadata()).doesNotContainKey(ManagedSession.STATUS);
-        assertThat(management.fork(source.id()).status()).isEqualTo(ManagedSession.Status.IDLE);
+        assertThat(management.fork(source.id()).status()).isEqualTo(SessionStatus.IDLE);
     }
 
     @Test

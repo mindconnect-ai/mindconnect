@@ -30,7 +30,7 @@ import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -125,8 +125,8 @@ class NamespaceIsolationTest {
 
     @Test
     void a_turn_with_a_sub_agent_stays_in_the_namespace_it_was_submitted_in() {
-        List<SessionEvent> heardInA = new CopyOnWriteArrayList<>();
-        in("a", () -> registry.get(SessionService.class).subscribeIncludingChildSessions(SAME_ID, heardInA::add));
+        List<TurnEvent> heardInA = new CopyOnWriteArrayList<>();
+        in("a", () -> registry.get(SessionService.class).listen(SAME_ID, SessionRecording.ofEvents(heardInA::add)));
         script.add(TurnMessage.toolCalls(List.of(
                 ToolCall.of("c1", "run_agent", Map.of("name", "researcher", "message", "Find it.")))));
         script.add(TurnMessage.assistant("Found."));

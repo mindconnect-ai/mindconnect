@@ -1,6 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiAppShell;
 import ai.mindconnect.ui.model.UiMenu;
@@ -152,9 +153,9 @@ public final class ChatShellComponent implements UiComponent {
     /** What a row says in place of its age, most urgent first. */
     static String badge(ManagedSession s, java.util.Set<SessionId> running, java.util.Set<SessionId> unseen) {
         SessionId id = s.id();
-        if (s.status() == ManagedSession.Status.NEEDS_APPROVAL) return BADGE_NEEDS_APPROVAL;
-        if (s.status() == ManagedSession.Status.NEEDS_INPUT) return BADGE_NEEDS_INPUT;
-        if (running.contains(id) || s.status() == ManagedSession.Status.BUSY) return BADGE_RUNNING;
+        if (s.status() == SessionStatus.NEEDS_APPROVAL) return BADGE_NEEDS_APPROVAL;
+        if (s.status() == SessionStatus.NEEDS_INPUT) return BADGE_NEEDS_INPUT;
+        if (running.contains(id) || s.status() == SessionStatus.BUSY) return BADGE_RUNNING;
         if (unseen.contains(id)) return BADGE_NEW;
         return ago(s.createdAt());
     }

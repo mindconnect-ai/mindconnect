@@ -15,7 +15,8 @@ import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -34,8 +35,10 @@ class TurnEventViewMapperTest {
     @Test
     void what_the_model_says_and_does_in_the_own_turn_is_shown_as_it_is() {
         assertThat(view(own(new TurnStreamEvent.AskingLlm()))).contains(new TurnEventView.AskingLlm());
-        assertThat(view(own(new TurnStreamEvent.TextDelta("Hi")))).contains(new TurnEventView.TextDelta("Hi"));
-        assertThat(view(own(new TurnStreamEvent.Thinking("hm")))).contains(new TurnEventView.Thinking("hm"));
+        assertThat(mapper.view(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, TURN, Optional.empty(), "Hi")))
+                .isEqualTo(new TurnEventView.TextDelta("Hi"));
+        assertThat(mapper.view(new TurnDelta(TurnDelta.Kind.THINKING, SESSION, TURN, Optional.empty(), "hm")))
+                .isEqualTo(new TurnEventView.Thinking("hm"));
         assertThat(view(own(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"), 0))))
                 .contains(new TurnEventView.ToolCallStarted("bash", Map.of("command", "ls")));
         assertThat(view(own(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt"))))
@@ -63,8 +66,8 @@ class TurnEventViewMapperTest {
     void what_a_sub_agent_does_is_wrapped_under_the_task_its_turn_runs_as() {
         assertThat(view(sub(new TurnStreamEvent.AskingLlm())))
                 .contains(new TurnEventView.SubAgentEvent(SUB_TASK, new TurnEventView.AskingLlm()));
-        assertThat(view(sub(new TurnStreamEvent.Thinking("hm"))))
-                .contains(new TurnEventView.SubAgentEvent(SUB_TASK, new TurnEventView.Thinking("hm")));
+        assertThat(mapper.view(new TurnDelta(TurnDelta.Kind.THINKING, CHILD, SUB_TURN, Optional.of(TURN), "hm")))
+                .isEqualTo(new TurnEventView.SubAgentEvent(SUB_TASK, new TurnEventView.Thinking("hm")));
         assertThat(view(sub(new TurnStreamEvent.ToolCallResult("c1", "grep", "Main.java"))))
                 .contains(new TurnEventView.SubAgentEvent(SUB_TASK,
                         new TurnEventView.ToolCallResult("grep", "Main.java")));
@@ -120,18 +123,18 @@ class TurnEventViewMapperTest {
         assertThat(view(sub(new SessionStreamEvent.Cancelled("cancelled")))).isEmpty();
         assertThat(view(own(new TurnInterruptionEvent.InputRequested("q1", "question", "ask_user", Map.of()))))
                 .isEmpty();
-        assertThat(view(new SessionEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of()))).isEmpty();
+        assertThat(view(new TurnEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of()))).isEmpty();
     }
 
-    private Optional<TurnEventView> view(SessionEvent event) {
+    private Optional<TurnEventView> view(TurnEvent event) {
         return mapper.view(event);
     }
 
-    private static SessionEvent own(StreamEvent event) {
-        return SessionEvent.of(SESSION, Optional.of(TURN), Optional.empty(), event);
+    private static TurnEvent own(StreamEvent event) {
+        return TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), event);
     }
 
-    private static SessionEvent sub(StreamEvent event) {
-        return SessionEvent.of(CHILD, Optional.of(SUB_TURN), Optional.of(TURN), event);
+    private static TurnEvent sub(StreamEvent event) {
+        return TurnEvent.of(CHILD, Optional.of(SUB_TURN), Optional.of(TURN), event);
     }
 }

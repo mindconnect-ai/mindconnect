@@ -36,22 +36,22 @@ There are 15 chairs and desks altogether.
 
 The agent is offered the tools it names. `runtime.ask` returns the answer; `runtime.run(request)`
 and `runtime.answer(turnId, answers…)` return the `Turn` for a turn that may stop to ask. A program that
-shows the turn while it runs uses `runtime.runAsync(request, turnListener)`: `event` for what happens,
-`waiting(turn)` each time it asks (answered with `runtime.answerAsync`), `ended(turn)` once.
+shows the turn while it runs uses `runtime.runAsync(request, turnListener)`: `event` for each whole step, `delta` for each piece
+the model writes, `waiting(turn)` each time it asks (answered with `runtime.answerAsync`), `ended(turn)` once.
 
 ## The other demos
 
 | Class | What it shows |
 |-------|---------------|
 | [`ApprovalDemo`](src/main/java/ai/mindconnect/demo/session/ApprovalDemo.java) | `permissionRule(PermissionRule.ask("bash"))`, and `file_write`, which changes things, asks without a rule: the `TurnListener` of `runAsync` streams the turn, `waiting(turn)` reads `y`/`n` per call and `answerAsync` carries the answers |
-| [`BackgroundApprovalDemo`](src/main/java/ai/mindconnect/demo/session/BackgroundApprovalDemo.java) | a background sub-agent's approval heard on the lead's session stream (`ApprovalRequested`); `TurnService.awaitIdle(session, timeout)`, from the registry handed to the builder, returns `NEEDS_ANSWER`, the program answers each open interruption with `runtime.answer(interruption.turnId(), …)` and waits again until `IDLE`; `setting(PermissionPlugin.APPROVAL_TIME_LIMIT, …)` |
+| [`BackgroundApprovalDemo`](src/main/java/ai/mindconnect/demo/session/BackgroundApprovalDemo.java) | a background sub-agent's approval heard by the `SessionListener` of the lead's session while no turn of the lead runs: `waiting(turn)` answers it with `runtime.answerAsync(turn.id(), …)`, and `session(StatusChanged)` tells when the tree is `IDLE`; `setting(PermissionPlugin.APPROVAL_TIME_LIMIT, …)` |
 | [`SkillDemo`](src/main/java/ai/mindconnect/demo/session/SkillDemo.java) | a skill from a `SKILL.md` file, `skillDirectory(path)`, and one written in code, `skill(...)`; the agent loads the one it needs |
 | [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgents("web-researcher", "stock-keeper")`: a web researcher given in code, `agent(...)`, and a stock keeper from an agent file, `agentDirectory(path)`, whose tool is an annotated method; each in a session of its own |
-| [`LeadAgentDemo`](src/main/java/ai/mindconnect/demo/session/LeadAgentDemo.java) | a lead agent plans, hands the parts to sub-agents, hears from one while it works (`send_to_parent`), checks the copywriter's text with a tool only the lead has (`MethodTool`), which holds the house rules, and asks for rework; printed from the events of the lead's session and its sub-agents'; `TurnService.awaitIdle`, from the registry handed to the builder, waits for the lead's further turns |
-| [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | the program steers the running turn with `steer(turnId, …)`, the id `runAsync` returned, when the first tool call starts; the turn takes the message up once that call is done, and the session stream tells when |
+| [`LeadAgentDemo`](src/main/java/ai/mindconnect/demo/session/LeadAgentDemo.java) | a lead agent plans, hands the parts to sub-agents, hears from one while it works (`send_to_parent`), checks the copywriter's text with a tool only the lead has (`MethodTool`), which holds the house rules, and asks for rework; printed by one `SessionListener` of the lead's session, which hears its sub-agents' sessions too and, with the status `IDLE`, the end of the lead's further turns |
+| [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | the program steers the running turn with `steer(turnId, …)`, the id `runAsync` returned, when the first tool call starts; the turn takes the message up once that call is done, and the listener is told when |
 | [`FollowUpDemo`](src/main/java/ai/mindconnect/demo/session/FollowUpDemo.java) | `runAsync` sets a question going and a `run` asked meanwhile waits in line as the next turn; `getTurn(id)` reads the first one's answer |
 | [`ForkDemo`](src/main/java/ai/mindconnect/demo/session/ForkDemo.java) | `open(SessionSpec.forkOf(session))`: original and fork share the first exchange and each gets its own follow-up; `SessionService.list(user)`, from the registry handed to the builder, lists the sessions, newest first |
-| [`StreamingDemo`](src/main/java/ai/mindconnect/demo/session/StreamingDemo.java) | the answer token by token through the `TurnListener` of `runAsync` (`event`, `ended`), and its cost |
+| [`StreamingDemo`](src/main/java/ai/mindconnect/demo/session/StreamingDemo.java) | the answer token by token through the `TurnListener` of `runAsync` (`delta`, `ended`), and its cost |
 | [`ImageDemo`](src/main/java/ai/mindconnect/demo/session/ImageDemo.java) | a question about a picture shipped as a resource: `run(new TurnRequest(session, List.of(text, ContentPart.Image.of(bytes, "image/png")), Map.of()))` |
 | [`GuardDemo`](src/main/java/ai/mindconnect/demo/session/GuardDemo.java) | `inputGuard` refuses a rude message before a turn exists (`TurnRefusedException` with its reason), `outputGuard` adds a disclaimer with `withText` |
 | [`ModelCallHookDemo`](src/main/java/ai/mindconnect/demo/session/ModelCallHookDemo.java) | a hook on `SessionHook.MODEL_CALL`, `plugin(Plugin.before(...))`, changes what the model reads, not what the session stores |

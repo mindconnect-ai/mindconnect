@@ -46,7 +46,7 @@ final class TurnFollower {
         TurnService turnService = context.turnService();
         TextStream stream = new TextStream(session.id(), context.out(), !context.json());
         int said = runtime.getMessages(session.id()).size();
-        try (Subscription following = context.sessionService().subscribe(session.id(), stream)) {
+        try (Subscription following = context.sessionService().listen(session.id(), stream)) {
             Optional<TurnId> first = starting.get();
             first.ifPresent(turnId -> {
                 try (TurnFollow follow = turnService.follow(turnId, event -> { })) {

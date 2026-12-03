@@ -21,7 +21,8 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 
 /**
@@ -76,15 +77,21 @@ public final class BashGuardDemo {
             CompletableFuture<Turn> over = new CompletableFuture<>();
             runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
-                public void event(SessionEvent event) {
+                public void event(TurnEvent event) {
                     switch (event.event()) {
                         case TurnStreamEvent.ToolCallStarted call ->
                                 System.out.println("  bash " + call.arguments().get("command"));
                         case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result().strip());
                         // A refusal is a failed result: the model reads it as the tool's answer.
                         case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  -> " + failed.error());
-                        case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
                         default -> { }
+                    }
+                }
+
+                @Override
+                public void delta(TurnDelta delta) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT) {
+                        System.out.print(delta.text());
                     }
                 }
 

@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.ui.model.UiText;
 import ai.mindconnect.ui.model.UiTrigger;
@@ -22,7 +23,7 @@ class ChatShellComponentHistoryTest {
     private static ManagedSession chat(SessionId id, String title, Instant startedAt) {
         return new ManagedSession(id,
                 ai.mindconnect.agent.UserId.of("ada"), Optional.empty(), Optional.empty(), Optional.ofNullable(title), ManagedSession.CHAT,
-                ManagedSession.Status.IDLE, SessionDirectories.NONE, startedAt, java.util.Map.of());
+                SessionStatus.IDLE, SessionDirectories.NONE, startedAt, java.util.Map.of());
     }
 
     private static SessionId id(ManagedSession chat) {

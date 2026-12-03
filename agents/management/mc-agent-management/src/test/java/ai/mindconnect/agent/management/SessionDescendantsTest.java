@@ -5,6 +5,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.InvocationHandler;
@@ -21,7 +22,7 @@ class SessionDescendantsTest {
 
     private static ManagedSession session(String id) {
         return new ManagedSession(SessionId.of(id), UserId.of("ada"), Optional.empty(), Optional.empty(),
-                Optional.empty(), ManagedSession.CHAT, ManagedSession.Status.IDLE,
+                Optional.empty(), ManagedSession.CHAT, SessionStatus.IDLE,
                 SessionDirectories.NONE, Instant.EPOCH, Map.of());
     }
 

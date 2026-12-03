@@ -7,12 +7,13 @@ import java.util.UUID;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 
 /**
- * An event of a session's stream as the view a client shows of one turn — one view, or none for
- * what a client is not shown. Nothing is remembered between two events: the event says itself
+ * An event or a piece of a session's stream as the view a client shows of one turn — one view, or
+ * none for what a client is not shown. Nothing is remembered between two of them: each says itself
  * which turn it is from.
  *
  * <p>A client shows the turns a turn starts as a tree, so what a sub-agent does is wrapped as an
@@ -28,14 +29,12 @@ public final class TurnEventViewMapper {
         this.turnId = turnId;
     }
 
-    public Optional<TurnEventView> view(SessionEvent event) {
+    public Optional<TurnEventView> view(TurnEvent event) {
         boolean own = event.turnId().filter(turnId::equals).isPresent();
         String task = event.turnId().map(TurnEventViewMapper::taskId).orElse(null);
         String session = event.sessionId().value();
         return switch (event.event()) {
             case TurnStreamEvent.AskingLlm asking -> shown(own, task, new TurnEventView.AskingLlm());
-            case TurnStreamEvent.TextDelta delta -> shown(own, task, new TurnEventView.TextDelta(delta.text()));
-            case TurnStreamEvent.Thinking thinking -> shown(own, task, new TurnEventView.Thinking(thinking.text()));
             // One card per request; a request for several calls announces the first, the rest show
             // with their results.
             case TurnStreamEvent.ToolCallStarted call -> call.index() > 0 ? Optional.empty()
@@ -75,6 +74,15 @@ public final class TurnEventViewMapper {
             // nothing a client shows.
             default -> Optional.empty();
         };
+    }
+
+    /** A piece the model writes, as the text or the thinking a client appends to what it shows. */
+    public TurnEventView view(TurnDelta delta) {
+        TurnEventView view = switch (delta.kind()) {
+            case TEXT -> new TurnEventView.TextDelta(delta.text());
+            case THINKING -> new TurnEventView.Thinking(delta.text());
+        };
+        return delta.turnId().equals(turnId) ? view : new TurnEventView.SubAgentEvent(taskId(delta.turnId()), view);
     }
 
     private static Optional<TurnEventView> shown(boolean own, String task, TurnEventView view) {

@@ -13,9 +13,12 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
 import ai.mindconnect.agent.plugin.skill.SkillPlugin;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -31,8 +34,8 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * files. The instructions chain the parts together: the home's {@code AGENTS.md} wants a commit message written by its skill, the project's wants tests written by its skill and every
  * change checked by its {@code verifier} agent.
  *
- * <p>Printed from the events of the session and its sub-agent's
- * ({@code subscribeIncludingChildSessions(session, ...)}), each line with its agent: tools called, skills
+ * <p>Printed by one listener of the session, which hears its sub-agent's session too
+ * ({@code listen(session, …)}), each line with its agent: tools called, skills
  * loaded and sub-agents started with their origin, then the answer.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
@@ -111,18 +114,26 @@ public final class ProjectDirectoryDemo {
             Session session = runtime.open(SessionSpec.of(coder).inDirectory(project));
 
             Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.id(), coder.name()));
-            try (Subscription subscription = runtime.listen(session.id(), event -> {
-                event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
-                        agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
-                switch (event.event()) {
-                    case SessionStreamEvent.SubAgentStarted started -> {
-                        agentBySession.put(event.sessionId(), started.agentName());
-                        System.out.printf("[sub-agent started] %s from %s%n", started.agentName(),
-                                started.origin().orElse("the runtime"));
+            try (Subscription subscription = runtime.listen(session.id(), new SessionListener() {
+                @Override
+                public void event(TurnEvent event) {
+                    event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
+                            agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
+                    switch (event.event()) {
+                        case SessionStreamEvent.SubAgentStarted started -> {
+                            agentBySession.put(event.sessionId(), started.agentName());
+                            System.out.printf("[sub-agent started] %s from %s%n", started.agentName(),
+                                    started.origin().orElse("the runtime"));
+                        }
+                        case TurnStreamEvent.ToolCallStarted call ->
+                                System.out.printf("  %s calls %s%n", agentBySession.get(event.sessionId()), call.toolName());
+                        default -> { }
                     }
-                    case TurnStreamEvent.ToolCallStarted call ->
-                            System.out.printf("  %s calls %s%n", agentBySession.get(event.sessionId()), call.toolName());
-                    default -> { }
+                }
+
+                @Override
+                public void session(SessionLifecycleEvent event) {
+                    // Opened, renamed, status changed: what a list of sessions would show, not this demo.
                 }
             })) {
                 String task = "A 25 % discount on 80 should give 60, but PriceCalculator gives 80. Fix it, add a "

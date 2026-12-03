@@ -11,6 +11,7 @@ import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiTable;
@@ -89,7 +90,7 @@ public final class SessionTableComponent implements UiComponent {
     }
 
     /** What the status column says: plainly that the session waits for someone, else the status as it is named. */
-    static String status(ManagedSession.Status status) {
+    static String status(SessionStatus status) {
         if (status == null) {
             return "";
         }

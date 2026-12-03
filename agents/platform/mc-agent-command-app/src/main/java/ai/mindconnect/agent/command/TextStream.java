@@ -12,16 +12,19 @@ import java.util.concurrent.TimeoutException;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionEvent;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 
 /**
  * Prints the answers of the session's own turns to stdout while they are written, in text mode,
- * each turn's on a line of its own; in JSON mode the answers come at the end. The turns of
- * sub-agents are not printed: what the session's agent makes of them is.
+ * each turn's on a line of its own; in JSON mode the answers come at the end. It hears the whole
+ * session tree and passes by the turns of sub-agents: what the session's agent makes of them is
+ * printed.
  */
-final class TextStream implements SessionEventListener {
+final class TextStream implements SessionListener {
 
     /**
      * How long the end of a turn that has ended may take to be told here. The events reach the
@@ -44,17 +47,28 @@ final class TextStream implements SessionEventListener {
     }
 
     @Override
-    public void onEvent(SessionEvent event) {
-        if (!event.sessionId().equals(sessionId) || event.ofSubAgent() || event.turnId().isEmpty()) {
-            return;
+    public void event(TurnEvent event) {
+        // Only the answer as it is written is printed; the whole steps are in the result.
+    }
+
+    @Override
+    public void delta(TurnDelta delta) {
+        if (printing && delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(sessionId)
+                && !delta.ofSubAgent()) {
+            print(delta.turnId(), delta.text());
         }
-        TurnId turnId = event.turnId().get();
-        if (printing) {
-            event.as(EventType.TEXT_DELTA).ifPresent(delta -> print(turnId, delta.text()));
+    }
+
+    @Override
+    public void ended(Turn turn) {
+        if (turn.sessionId().equals(sessionId) && turn.parentId().isEmpty()) {
+            endOf(turn.id()).complete(null);
         }
-        if (event.endsTurn()) {
-            endOf(turnId).complete(null);
-        }
+    }
+
+    @Override
+    public void session(SessionLifecycleEvent event) {
+        // What changes about the session as a whole is not printed.
     }
 
     /** Whether any of the turn's answer was printed: a model that does not stream has printed nothing. */

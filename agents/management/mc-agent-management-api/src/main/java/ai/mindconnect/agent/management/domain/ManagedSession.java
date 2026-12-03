@@ -9,9 +9,9 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 
 /**
  * A session as a list of sessions shows it and an operator handles it. The
@@ -41,7 +41,7 @@ public record ManagedSession(
         Optional<SessionAgent> agent,
         Optional<String> title,
         String type,
-        Status status,
+        SessionStatus status,
         SessionDirectories directories,
         Instant createdAt,
         Map<String, Object> metadata
@@ -125,36 +125,9 @@ public record ManagedSession(
     }
 
     /**
-     * Metadata key of the status a session at the top of its tree was last found in: the name of
-     * a {@link Status}, absent for {@link Status#IDLE}. Kept so a list of sessions reads it
-     * without asking every session's turns; reading one session finds it anew.
+     * Metadata key of the status a session at the top of its tree was last told to be in: the name
+     * of a {@link SessionStatus}, absent for {@link SessionStatus#IDLE}. Kept so a list of sessions
+     * reads it without asking every session's turns; reading one session finds it anew.
      */
     public static final String STATUS = "status";
-
-    /**
-     * Whom the session tree waits for: a question outweighs work running elsewhere, unlike the
-     * session API's {@code SessionStatus}. The names are kept, so they stay as they are.
-     */
-    public enum Status {
-        /** No turn runs, nothing waits for an answer. */
-        IDLE,
-        /** A turn runs, or waits for its tools or its turn. */
-        BUSY,
-        /** A tool call in the session or a session beneath it waits for an approval. */
-        NEEDS_APPROVAL,
-        /** The session or a session beneath it asked the user something and waits for the answer. */
-        NEEDS_INPUT;
-
-        /**
-         * Who the session waits for when these interruptions are open in its tree: an approval comes
-         * first, then any other question; empty when nothing is open.
-         */
-        public static Optional<Status> waitingFor(List<Interruption> open) {
-            if (open.isEmpty()) {
-                return Optional.empty();
-            }
-            return Optional.of(open.stream().anyMatch(asked -> asked.toolApproval().isPresent())
-                    ? NEEDS_APPROVAL : NEEDS_INPUT);
-        }
-    }
 }

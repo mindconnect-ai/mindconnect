@@ -39,7 +39,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
@@ -217,7 +217,8 @@ class PluginSessionRuntimeTest {
         List<String> kinds = new CopyOnWriteArrayList<>();
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.open(SessionSpec.of(ASSISTANT), event -> kinds.add(event.kind()));
+            Session session = runtime.open(SessionSpec.of(ASSISTANT),
+                    SessionRecording.ofEvents(event -> kinds.add(event.kind())));
 
             runtime.ask(session.id(), "Hi");
         }
@@ -234,7 +235,7 @@ class PluginSessionRuntimeTest {
         private final BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
 
         @Override
-        public void event(SessionEvent event) {
+        public void event(TurnEvent event) {
             kinds.add(event.kind());
         }
 

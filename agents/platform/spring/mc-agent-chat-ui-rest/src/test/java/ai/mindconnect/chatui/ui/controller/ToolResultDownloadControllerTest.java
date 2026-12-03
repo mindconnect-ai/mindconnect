@@ -1,5 +1,6 @@
 package ai.mindconnect.chatui.ui.controller;
 
+import ai.mindconnect.chatui.ChatFixture;
 import java.util.Optional;
 
 import ai.mindconnect.agent.scope.Namespace;
@@ -53,8 +54,7 @@ class ToolResultDownloadControllerTest {
         SessionManagement management = new RepositorySessionManagement(stored, store,
                 new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(stored, session -> java.util.Optional.empty(), session -> java.util.List.of(),
-                request -> { throw new UnsupportedOperationException("no turns here"); }));
+                ChatFixture.lifecycleWithoutTurns(stored));
         store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(),
                 new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE, List.of(), 5, Map.of()),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));

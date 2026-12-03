@@ -20,7 +20,7 @@ import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
@@ -196,7 +196,7 @@ public final class ResponseReviewPlugin implements Plugin {
     /** Tells whoever follows the session; nobody, where the runtime has no one to tell. */
     private static void notify(PluginRegistry registry, AgentContext context, StreamEvent event) {
         registry.find(SessionEventPublisher.class).ifPresent(events -> events.publish(
-                SessionEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(), event)));
+                TurnEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(), event)));
     }
 
     private static String text(Map<String, Object> details, String key) {

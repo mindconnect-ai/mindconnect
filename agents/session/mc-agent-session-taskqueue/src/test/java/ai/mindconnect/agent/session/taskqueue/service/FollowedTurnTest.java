@@ -64,7 +64,8 @@ class FollowedTurnTest {
     void a_turn_that_ends_where_no_stop_is_told_here_is_found_ended_by_looking() throws Exception {
         StopWaiters stopWaiters = new StopWaiters(turnService, queue, session -> Optional.empty(),
                 session -> List.of(), SCOPE);
-        SessionEventHub hub = new SessionEventHub(sessionStore, SCOPE, List::of);
+        SessionEventHub hub = new SessionEventHub(sessionStore, SCOPE,
+                new SessionEventHub.Contributed(List::of, List::of), List::of);
 
         TurnFollow follow = new FollowedTurn(stands.get(), event -> { }, turnService).begin(hub, stopWaiters);
         assertThat(follow.standstill()).isNotDone();

@@ -43,15 +43,16 @@ import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
@@ -221,9 +222,20 @@ public final class AgentRuntimeBackend {
             assembler.addMetadata("mc.turnId", turnId.value());
             // Followed from where the turn last stood still: a turn that is continued has said things
             // before, and those are in the response that was answered then.
-            TurnFollow follow = registry.get(TurnService.class).follow(turnId, event -> {
-                if (!settled.isDone()) {
-                    heard(assembler, turnId, event);
+            TurnFollow follow = registry.get(TurnService.class).follow(turnId, new TurnListener() {
+                @Override
+                public void event(TurnEvent event) {
+                    if (!settled.isDone()) {
+                        heard(assembler, turnId, event);
+                    }
+                }
+
+                // Of a called agent's turn nothing is shown as it is written.
+                @Override
+                public void delta(TurnDelta delta) {
+                    if (!settled.isDone() && delta.turnId().equals(turnId)) {
+                        assembler.accept(delta);
+                    }
                 }
             });
             follow.standstill().whenComplete((turn, failure) -> {
@@ -259,10 +271,7 @@ public final class AgentRuntimeBackend {
         }
 
         /** What the turn, or a turn of an agent it called, reports; that it stands still the follow tells. */
-        private void heard(ResponseAssembler assembler, TurnId turnId, SessionEvent event) {
-            if (event.is(EventType.APPROVAL_REQUESTED) || event.is(EventType.WAITING)) {
-                return;
-            }
+        private void heard(ResponseAssembler assembler, TurnId turnId, TurnEvent event) {
             if (event.turnId().filter(turnId::equals).isPresent()) {
                 assembler.accept(event);
                 return;

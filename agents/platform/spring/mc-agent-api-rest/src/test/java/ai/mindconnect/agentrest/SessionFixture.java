@@ -6,10 +6,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.RepositorySessionManagement;
+import ai.mindconnect.agent.management.SessionLifecycle;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
@@ -17,9 +19,13 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
@@ -42,11 +48,26 @@ public final class SessionFixture {
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
         store = new DefaultSessionStore(sessions, messages);
         // A spy, so a test can look at what reached the management.
+        // Without a runtime's hub: what the lifecycle says about a session, it hears itself.
+        AtomicReference<SessionLifecycle> heard = new AtomicReference<>();
+        SessionLifecycle lifecycle = new SessionLifecycle(sessions, session -> Optional.empty(),
+                session -> SessionStatus.IDLE,
+                request -> { throw new UnsupportedOperationException("no turns here"); },
+                new SessionEventPublisher() {
+                    @Override
+                    public void publish(TurnEvent event) {
+                        throw new UnsupportedOperationException("no turns here");
+                    }
+
+                    @Override
+                    public void publish(SessionLifecycleEvent event) {
+                        heard.get().session(event);
+                    }
+                });
+        heard.set(lifecycle);
         management = org.mockito.Mockito.spy(new RepositorySessionManagement(sessions, store,
                 new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
-                List.of(),
-                new ai.mindconnect.agent.management.SessionLifecycle(sessions, session -> java.util.Optional.empty(), session -> java.util.List.of(),
-                request -> { throw new UnsupportedOperationException("no turns here"); })));
+                List.of(), lifecycle));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
         // Enough of the runtime's own session service to find a session by its id.

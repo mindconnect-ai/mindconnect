@@ -27,7 +27,8 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 
 /**
  * An agent that hands tasks to others: the assistant has neither web access nor the stock list and
@@ -98,13 +99,12 @@ public final class SubAgentDemo {
                     + "Look the second up on the web.";
             System.out.println("> " + question);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            // The sub-agents' sessions lie under the assistant's: the turn's listener hears all of them.
+            // The turn's listener hears the sub-agents the turn waits for too, each in its own session.
             runtime.runAsync(TurnRequest.text(session.id(), question), new TurnListener() {
                 @Override
-                public void event(SessionEvent event) {
+                public void event(TurnEvent event) {
                     boolean fromAssistant = event.sessionId().equals(session.id());
                     switch (event.event()) {
-                        case TurnStreamEvent.TextDelta delta when fromAssistant -> System.out.print(delta.text());
                         case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
                                 System.out.println("  calls " + call.toolName() + " " + call.arguments());
                         case TurnStreamEvent.ToolCallStarted call -> System.out.println("    [session "
@@ -113,6 +113,13 @@ public final class SubAgentDemo {
                         case SessionStreamEvent.SubAgentDone done ->
                                 System.out.println("    [" + done.agentName() + "] answers: " + done.text());
                         default -> { }
+                    }
+                }
+
+                @Override
+                public void delta(TurnDelta delta) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT && !delta.ofSubAgent()) {
+                        System.out.print(delta.text());
                     }
                 }
 

@@ -11,13 +11,17 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionUsage;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 
-/** {@link SessionService} over a {@link SessionStore}: gives a session its id and its time, keeps nothing itself. */
+/**
+ * {@link SessionService} over a {@link SessionStore}: gives a session its id and its time, says
+ * that it was opened, keeps nothing itself.
+ */
 public final class DefaultSessionService implements SessionService {
 
     private final SessionStore sessionStore;
@@ -28,8 +32,8 @@ public final class DefaultSessionService implements SessionService {
     private final SessionEventHub sessionEventHub;
 
     /**
-     * @param sessionEventHub where session events are heard; the same hub the turn
-     *               service is given, which is where they come from
+     * @param sessionEventHub where sessions are heard and an opened one is told; the same hub
+     *               the turn service is given, which is where the turns' events come from
      */
     public DefaultSessionService(SessionStore sessionStore, SessionRepository repository, SessionFork fork,
                                  SessionUsageReader usageReader, SessionEventHub sessionEventHub) {
@@ -44,11 +48,14 @@ public final class DefaultSessionService implements SessionService {
     public Session open(SessionSpec spec) {
         Session session = new Session(newId(), spec.userId(), Optional.ofNullable(spec.parentId().orElse(null)),
                 spec.agent(), spec.metadata(), Instant.now());
+        Session opened = session;
         if (spec.source().isPresent()) {
-            return fork.keep(session, existing(spec.source().get()).id());
+            opened = fork.keep(session, existing(spec.source().get()).id());
+        } else {
+            sessionStore.create(session);
         }
-        sessionStore.create(session);
-        return session;
+        sessionEventHub.publish(new SessionLifecycleEvent.Opened(opened));
+        return opened;
     }
 
     @Override
@@ -68,13 +75,8 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public Subscription subscribe(SessionId sessionId, SessionEventListener listener) {
-        return sessionEventHub.stream(sessionId, false, listener);
-    }
-
-    @Override
-    public Subscription subscribeIncludingChildSessions(SessionId sessionId, SessionEventListener listener) {
-        return sessionEventHub.stream(sessionId, true, listener);
+    public Subscription listen(SessionId sessionId, SessionListener listener) {
+        return sessionEventHub.listen(sessionId, listener);
     }
 
     @Override
