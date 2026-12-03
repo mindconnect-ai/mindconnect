@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
@@ -102,7 +103,8 @@ class SessionTitleGeneratorPluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 asked.add(prompt);
                 return new LlmAnswer(List.of(TurnMessage.assistant("Greeting [NAME_1]")), Usage.of(1, 1), cutOff);
             }

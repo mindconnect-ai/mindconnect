@@ -185,11 +185,8 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public void cancel(TurnId turnId) {
-        List<Turn> parked = turnTaskMapper.parkedTurns(turnId);
+        // Before the stop: once a turn has ended its session's next turn looks for the task that closes its calls.
+        turnTaskMapper.submitClose(turnId);
         queue.cancel(turnId.value());       // walks the task tree: tool calls and sub-agents with it
-        // A parked turn has no worker left to close its calls.
-        for (Turn turn : parked) {
-            answerDispatcher.closeOpenCalls(turn);
-        }
     }
 }

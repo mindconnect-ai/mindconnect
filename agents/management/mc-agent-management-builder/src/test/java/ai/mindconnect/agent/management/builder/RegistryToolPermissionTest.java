@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -59,7 +60,8 @@ class RegistryToolPermissionTest {
         private volatile String called = "deploy";
 
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             if (requestId.value().startsWith("session-title")) {
                 return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }

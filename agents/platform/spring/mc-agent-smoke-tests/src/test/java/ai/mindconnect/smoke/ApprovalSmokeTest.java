@@ -9,7 +9,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -113,8 +112,6 @@ class ApprovalSmokeTest extends RunningApplication {
     }
 
     @Test
-    @Disabled("known defect: stop after approval answer — the stop is answered 204 and the turn ends cancelled, "
-            + "but the model call of the continued turn is not cut off and its answer is streamed and stored")
     void a_stop_right_after_the_approval_answer_cancels_the_continued_turn() throws Exception {
         for (int attempt = 0; attempt < 5; attempt++) {
             String session = api.openSession(api.createAgent("stop-after-answer", SmokeTools.CHANGE));

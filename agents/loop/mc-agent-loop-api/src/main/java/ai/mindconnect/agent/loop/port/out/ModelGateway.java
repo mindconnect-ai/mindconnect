@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.loop.port.out;
 
 import java.util.OptionalInt;
+import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -25,14 +26,24 @@ public interface ModelGateway {
 
     /**
      * Asks the model. Blocks until the answer is complete — which can take
-     * minutes, and is therefore where a {@link #cancel} must actually arrive.
+     * minutes, and is therefore where a {@link #cancel} must actually arrive. A turn
+     * can also be told to stop while nothing of it is in flight, when {@link #cancel}
+     * finds nothing to abort: an implementation reads {@code cancelRequested} once
+     * {@link #cancel} can reach its call — a stop is before that moment and is read,
+     * or after it and aborts the call — and ends the call of a turn told to stop as an
+     * aborted one, without asking the model. A gateway around another hands
+     * {@code cancelRequested} on; one whose call answers at once and knows no stopping
+     * leaves it unread.
      *
      * @param turnEventListener where a streaming implementation reports the answer as
      *               it arrives: {@code TurnStreamEvent.TextDelta} and
      *               {@code TurnStreamEvent.Thinking}. The complete answer is
      *               still what this method returns.
+     * @param cancelRequested whether the turn was told to stop, as it stands when asked;
+     *               a call no turn makes is never told to
      */
-    LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener);
+    LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener,
+                  BooleanSupplier cancelRequested);
 
     /**
      * How many tokens the model these settings name can read at once; empty

@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -61,7 +62,8 @@ class SessionStateAfterRestartTest {
     private volatile String summary = SUMMARY;
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                          BooleanSupplier cancelRequested) {
             if (prompt.instructions().startsWith("Summarise the conversation")) {
                 summarised.add(prompt.history().stream().map(TurnMessage::text).toList().toString());
                 return LlmAnswer.of(List.of(TurnMessage.assistant(summary)), Usage.of(1, 1));

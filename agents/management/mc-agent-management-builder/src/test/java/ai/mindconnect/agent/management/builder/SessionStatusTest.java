@@ -63,7 +63,7 @@ class SessionStatusTest {
 
         @Override
         public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                          TurnEventListener events) {
+                                          TurnEventListener events, BooleanSupplier cancelRequested) {
             if (requestId.value().startsWith("session-title")) {
                 return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }

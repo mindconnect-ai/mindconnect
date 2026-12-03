@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,7 +42,8 @@ class LoopAgentRunnerTest {
     /** Answers with what it was told, which tools it got and what it was asked, so the test sees all three. */
     private static final ModelGateway ECHO = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             return LlmAnswer.of(List.of(TurnMessage.assistant(prompt.instructions() + " / "
                     + prompt.tools().stream().map(ToolDefinition::name).toList() + " / "
                     + prompt.history().getLast().text() + " / " + prompt.history().size())), Usage.of(1, 1));

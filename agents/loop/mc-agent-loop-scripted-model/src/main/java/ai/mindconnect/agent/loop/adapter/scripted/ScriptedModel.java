@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import ai.mindconnect.agent.SessionId;
@@ -232,11 +233,16 @@ public final class ScriptedModel implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener) {
+    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener,
+                         BooleanSupplier cancelRequested) {
+        if (cancelRequested.getAsBoolean()) {
+            // Cut off as a real call is: the model was not asked, so the call takes no step and is not kept.
+            return new LlmAnswer(List.of(), Usage.ZERO, true);
+        }
         Request request = new Request(turnId, sessionId, prompt);
         for (Route route : routes) {
             if (route.which().test(request)) {
-                return route.script().ask(turnId, sessionId, prompt, turnEventListener);
+                return route.script().ask(turnId, sessionId, prompt, turnEventListener, cancelRequested);
             }
         }
         Step step = next(request);

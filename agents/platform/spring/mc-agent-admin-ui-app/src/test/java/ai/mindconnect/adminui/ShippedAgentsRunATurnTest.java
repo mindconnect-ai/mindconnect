@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,8 @@ class ShippedAgentsRunATurnTest {
         final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
 
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             prompts.add(prompt);
             return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
         }

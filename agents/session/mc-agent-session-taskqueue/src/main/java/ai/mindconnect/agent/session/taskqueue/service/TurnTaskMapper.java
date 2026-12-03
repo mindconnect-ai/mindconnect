@@ -45,7 +45,7 @@ final class TurnTaskMapper {
 
     private static final TypeReference<Map<String, Object>> JSON_OBJECT = new TypeReference<>() { };
 
-    private static final String SESSION_ID = "sessionId";
+    static final String SESSION_ID = "sessionId";
     private static final String USER_MESSAGE = "userMessage";
     private static final String AGENT = "agent";
     /** Payload: the turn of the same session this one has to wait for; absent for the first. */
@@ -129,11 +129,13 @@ final class TurnTaskMapper {
     }
 
     /**
-     * The turn this one waits for, while that one has not ended; empty once the way is free. A
+     * The task this turn waits for: the turn before it while that one has not ended, then the task
+     * that closes the calls that turn was stopped with ({@link TurnCloseWorker}), so what closes an
+     * earlier turn is written before this one writes anything; empty once the way is free. A
      * turn cancelled while it stood in line is passed over: it held its place, not the turns
      * before it, which may still run.
      */
-    Optional<TurnId> stillAhead(TaskRecord task) {
+    Optional<String> stillAhead(TaskRecord task) {
         SessionId sessionId = SessionId.of((String) task.payload().get(SESSION_ID));
         Optional<TurnId> lastBegun = order.lastBegun(sessionId);
         if (lastBegun.filter(begun -> begun.value().equals(task.id())).isPresent()) {
@@ -151,7 +153,10 @@ final class TurnTaskMapper {
             } else if (cancelledInLine(ahead.get())) {
                 aheadId = Optional.ofNullable((String) ahead.get().payload().get(AFTER)).map(TurnId::of);
             } else {
-                return ahead.filter(previous -> !previous.status().terminal()).map(previous -> TurnId.of(previous.id()));
+                return ahead.filter(previous -> !previous.status().terminal())
+                        .or(() -> queue.get(TurnCloseWorker.taskId(ahead.get().id()))
+                                .filter(closing -> !closing.status().terminal()))
+                        .map(TaskRecord::id);
             }
         }
         return Optional.empty();
@@ -327,21 +332,29 @@ final class TurnTaskMapper {
         return interruptions;
     }
 
-    /** The turn and the sub-agent turns under it that no worker is running right now. */
-    List<Turn> parkedTurns(TurnId turnId) {
-        List<Turn> parked = new ArrayList<>();
-        turn(turnId)
-                .filter(turn -> turn.status() != TurnStatus.RUNNING && !turn.status().isFinal())
-                .ifPresent(parked::add);
+    /**
+     * Puts a task on the queue for the turn, and for each sub-agent turn under it, that has not ended:
+     * it closes the calls the turn is stopped with, once the turn has ended ({@link TurnCloseWorker}).
+     */
+    void submitClose(TurnId turnId) {
+        unfinishedTurnTasks(turnId).forEach(task -> queue.submit(TurnCloseWorker.submission(task)));
+    }
+
+    /** The tasks of the turn and of the sub-agent turns under it that have not ended. */
+    private List<TaskRecord> unfinishedTurnTasks(TurnId turnId) {
+        List<TaskRecord> unfinished = new ArrayList<>();
+        queue.get(turnId.value())
+                .filter(task -> TYPE.equals(task.type()) && !task.status().terminal())
+                .ifPresent(unfinished::add);
         // Tool calls lie between a turn and the turns below it.
         for (TaskRecord call : queue.children(turnId.value())) {
             for (TaskRecord child : queue.children(call.id())) {
                 if (TYPE.equals(child.type())) {
-                    parked.addAll(parkedTurns(TurnId.of(child.id())));
+                    unfinished.addAll(unfinishedTurnTasks(TurnId.of(child.id())));
                 }
             }
         }
-        return parked;
+        return unfinished;
     }
 
     /**

@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -55,7 +56,7 @@ class AgentLoopBuilderModelTest {
     private final ModelGateway modelGateway = new ModelGateway() {
         @Override
         public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt,
-                             TurnEventListener events) {
+                             TurnEventListener events, BooleanSupplier cancelRequested) {
             throw new AssertionError("not asked");
         }
 

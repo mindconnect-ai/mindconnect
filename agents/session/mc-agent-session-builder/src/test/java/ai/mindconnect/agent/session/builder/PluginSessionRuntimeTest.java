@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Timeout;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -57,7 +58,7 @@ class PluginSessionRuntimeTest {
     private final ModelGateway model = new ModelGateway() {
         @Override
         public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                          TurnEventListener events) {
+                                          TurnEventListener events, BooleanSupplier cancelRequested) {
             try {
                 Thread.sleep(200);
             } catch (InterruptedException e) {

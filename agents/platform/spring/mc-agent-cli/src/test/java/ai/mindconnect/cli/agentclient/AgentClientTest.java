@@ -12,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -65,7 +66,7 @@ class AgentClientTest {
 
         @Override
         public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                          TurnEventListener events) {
+                                          TurnEventListener events, BooleanSupplier cancelRequested) {
             prompts.add(request);
             Deque<TurnMessage> script = scripts.entrySet().stream()
                     .filter(entry -> request.instructions().startsWith(entry.getKey()))

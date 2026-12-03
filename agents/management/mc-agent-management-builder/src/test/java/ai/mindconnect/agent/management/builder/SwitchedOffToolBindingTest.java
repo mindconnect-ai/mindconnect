@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
@@ -135,7 +136,8 @@ class SwitchedOffToolBindingTest {
     /** Answers at once; keeps what it was offered. */
     private final class AnsweringModel implements ModelGateway {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             prompts.add(prompt);
             return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
         }

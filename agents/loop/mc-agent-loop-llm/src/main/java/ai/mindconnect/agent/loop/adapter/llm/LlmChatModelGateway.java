@@ -8,6 +8,7 @@ import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -100,7 +101,8 @@ public final class LlmChatModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener) {
+    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener,
+                         BooleanSupplier cancelRequested) {
         Cancellation cancellation = new Cancellation();
         inFlight.put(turnId, cancellation);
         StreamedAnswer answer = new StreamedAnswer(turnEventListener);
@@ -108,6 +110,10 @@ public final class LlmChatModelGateway implements ModelGateway {
         // from this one, where the turn's namespace is bound.
         List<LlmCallEvent> reported = new CopyOnWriteArrayList<>();
         try {
+            // Read only now that cancel() finds the call: a stop before this line is read here, one after it aborts.
+            if (cancelRequested.getAsBoolean()) {
+                return answer.interrupted();
+            }
             chat.chatStreaming(gatewayRequest(turnId, prompt), answer::accept, cancellation, reported::add);
         } catch (RuntimeException e) {
             // A closed connection surfaces as a failed call; for a call that

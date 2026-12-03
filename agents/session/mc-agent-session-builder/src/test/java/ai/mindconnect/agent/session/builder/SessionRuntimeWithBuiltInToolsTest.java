@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.Map;
 
@@ -48,7 +49,8 @@ class SessionRuntimeWithBuiltInToolsTest {
 
     private final ModelGateway silent = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             throw new IllegalStateException("no model call in this test");
         }
 

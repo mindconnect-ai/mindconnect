@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -61,7 +62,8 @@ class ApprovalForSessionOfWaitingCallsTest {
             TurnMessage.assistant("Both deployed.")));
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                          BooleanSupplier cancelRequested) {
             return LlmAnswer.of(List.of(answers.pop()), Usage.of(1, 1));
         }
 

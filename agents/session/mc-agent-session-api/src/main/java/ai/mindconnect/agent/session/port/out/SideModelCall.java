@@ -38,7 +38,7 @@ public final class SideModelCall {
                                    String callId) {
         return registry.run(SessionHook.MODEL_CALL, new ModelCall(context, prompt, purpose, event -> { }),
                 call -> registry.get(ModelGateway.class).ask(TurnId.of(callId), context.session().id(),
-                        call.prompt(), call.listener()::accept));
+                        call.prompt(), call.listener()::accept, () -> false));
     }
 
     /** The answer's messages joined by line breaks. */

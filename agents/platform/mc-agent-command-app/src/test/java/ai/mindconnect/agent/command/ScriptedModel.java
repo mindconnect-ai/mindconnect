@@ -8,6 +8,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
+import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -49,7 +50,8 @@ final class ScriptedModel implements ModelGateway {
     final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
 
     @Override
-    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                         BooleanSupplier cancelRequested) {
         prompts.add(request);
         Object next = take(request.instructions());
         if (next instanceof Held held) {

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -49,7 +50,8 @@ class DefaultMemoryTest {
     private final List<LlmPrompt> summaryRequests = new CopyOnWriteArrayList<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             if (prompt.instructions().startsWith("Summarise the conversation")) {
                 summaryRequests.add(prompt);
                 return LlmAnswer.of(List.of(TurnMessage.assistant(SUMMARY)), Usage.of(1, 1));

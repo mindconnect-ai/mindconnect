@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -41,7 +42,8 @@ class ImageDemoTest {
         List<LlmPrompt> asked = new ArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                              BooleanSupplier cancelRequested) {
                 asked.add(prompt);
                 return LlmAnswer.of(List.of(TurnMessage.assistant("A green triangle with 73 on it.")), Usage.ZERO);
             }

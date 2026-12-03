@@ -13,6 +13,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -110,7 +111,8 @@ class TaskQueueWithPluginsTest {
         private final java.util.Set<String> cutOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                          BooleanSupplier cancelRequested) {
             requests.add(request);
             requestIds.add(requestId);
             // Past the script's end it is the title that is asked for, after a turn the test did not follow.
@@ -302,9 +304,9 @@ class TaskQueueWithPluginsTest {
         awaitRest(cancelled);
         turns.cancel(cancelled);
 
-        assertThat(toolResults(cancelled)).singleElement().asString().contains("Cancelled by user");
         TurnId next = turns.submit(TurnRequest.text(session.id(), "2 + 3?"));
         assertThat(awaitRest(next).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(toolResults(cancelled)).singleElement().asString().contains("Cancelled by user");
     }
 
     @Test

@@ -85,7 +85,8 @@ class SessionTreeApprovalTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                          BooleanSupplier cancelRequested) {
             requests.add(request);
             Deque<TurnMessage> script = scripts.entrySet().stream()
                     .filter(entry -> request.instructions().startsWith(entry.getKey()))

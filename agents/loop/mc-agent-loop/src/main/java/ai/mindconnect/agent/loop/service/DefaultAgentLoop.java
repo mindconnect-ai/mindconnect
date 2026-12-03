@@ -165,7 +165,7 @@ public final class DefaultAgentLoop implements AgentLoop {
                     turnId, sessionId, List.copyOf(history));
             // Advisors wrap the round, the first one outermost.
             AgentRoundAdvisor.Execution execution =
-                    () -> round.execute(turnId, sessionId, history, turn.events(), toolChoice);
+                    () -> round.execute(turnId, sessionId, history, turn.events(), toolChoice, () -> isCancelled(turn));
             for (int i = advisors.size() - 1; i >= 0; i--) {
                 AgentRoundAdvisor advisor = advisors.get(i);
                 AgentRoundAdvisor.Execution inner = execution;

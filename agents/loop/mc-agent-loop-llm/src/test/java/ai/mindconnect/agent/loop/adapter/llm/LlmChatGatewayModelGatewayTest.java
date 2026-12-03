@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
@@ -48,7 +49,7 @@ class LlmChatGatewayModelGatewayTest {
                 model -> java.util.Optional.empty(), MediaReader.none());
 
         LlmAnswer answer = gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"),
-                "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
+                "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { }, () -> false);
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Hello.");
         assertThat(heard).containsExactly("t1 {\"input\":\"Hi\"}");
@@ -83,6 +84,40 @@ class LlmChatGatewayModelGatewayTest {
         LlmAnswer answer = ask(self.get());
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Half a summ");
+        assertThat(answer.truncated()).isTrue();
+    }
+
+    @Test
+    void a_call_of_a_turn_told_to_stop_before_it_came_in_never_reaches_the_model() {
+        List<String> asked = new ArrayList<>();
+        LlmChatModelGateway gateway = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            asked.add("asked");
+            handler.accept(new LlmChatStreamChunk.TextDelta("Never said."));
+        }, null);
+        List<Object> heard = new ArrayList<>();
+
+        LlmAnswer answer = gateway.ask(TurnId.of("t1"), SessionId.of("s1"), prompt(), heard::add, () -> true);
+
+        assertThat(asked).isEmpty();
+        assertThat(heard).isEmpty();
+        assertThat(answer.messages()).isEmpty();
+        assertThat(answer.truncated()).isTrue();
+    }
+
+    @Test
+    void a_stop_that_arrives_as_the_cancel_state_is_read_finds_the_call_in_flight_and_aborts_it() {
+        AtomicReference<LlmChatModelGateway> self = new AtomicReference<>();
+        List<Boolean> cancelledAsTheModelIsAsked = new ArrayList<>();
+        self.set(LlmChatModelGateway.of((request, handler, cancellation, listener) ->
+                cancelledAsTheModelIsAsked.add(cancellation.isCancelled()), null));
+
+        // The state still reads "go on", and the stop comes right behind that read.
+        LlmAnswer answer = self.get().ask(TurnId.of("t1"), SessionId.of("s1"), prompt(), event -> { }, () -> {
+            self.get().cancel(TurnId.of("t1"));
+            return false;
+        });
+
+        assertThat(cancelledAsTheModelIsAsked).containsExactly(true);
         assertThat(answer.truncated()).isTrue();
     }
 
@@ -136,7 +171,7 @@ class LlmChatGatewayModelGatewayTest {
                 TurnMessage.toolResult("cut-off", "search", "from a summarised part", false));
 
         gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"), "",
-                List.of(), null, history), event -> { });
+                List.of(), null, history), event -> { }, () -> false);
 
         assertThat(sent).extracting(LlmMessage::role).containsExactly(MessageRole.USER, MessageRole.ASSISTANT,
                 MessageRole.TOOL, MessageRole.USER);
@@ -144,7 +179,11 @@ class LlmChatGatewayModelGatewayTest {
     }
 
     private static LlmAnswer ask(LlmChatModelGateway gateway) {
-        return gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"),
-                "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
+        return gateway.ask(TurnId.of("t1"), SessionId.of("s1"), prompt(), event -> { }, () -> false);
+    }
+
+    private static LlmPrompt prompt() {
+        return new LlmPrompt(ModelSettings.ofModel("model"),
+                "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi")))));
     }
 }

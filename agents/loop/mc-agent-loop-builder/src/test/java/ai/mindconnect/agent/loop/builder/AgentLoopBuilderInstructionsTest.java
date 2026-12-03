@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -40,7 +41,8 @@ class AgentLoopBuilderInstructionsTest {
             private final AtomicInteger calls = new AtomicInteger();
 
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 asked.add(prompt);
                 List<TurnMessage> history = prompt.history();
                 if (calls.getAndIncrement() == 0) {
@@ -73,7 +75,8 @@ class AgentLoopBuilderInstructionsTest {
         List<String> rendered = new ArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 rendered.add(prompt.instructions());
                 return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
             }
@@ -105,7 +108,8 @@ class AgentLoopBuilderInstructionsTest {
         };
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 TurnMessage last = prompt.history().getLast();
                 return last.type() == TurnMessage.Type.TOOL_RESULT
                         ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), Usage.of(1, 1))

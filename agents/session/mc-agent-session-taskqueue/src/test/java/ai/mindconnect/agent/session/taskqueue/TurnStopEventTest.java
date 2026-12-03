@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import ai.mindconnect.agent.UserId;
@@ -88,7 +89,7 @@ class TurnStopEventTest {
         ModelGateway model = new ModelGateway() {
             @Override
             public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                              TurnEventListener events) {
+                                              TurnEventListener events, BooleanSupplier cancelRequested) {
                 Object next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
                 if (next instanceof RuntimeException failure) {
                     throw failure;

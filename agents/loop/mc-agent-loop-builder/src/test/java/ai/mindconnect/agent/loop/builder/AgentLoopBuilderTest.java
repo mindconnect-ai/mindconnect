@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +38,8 @@ class AgentLoopBuilderTest {
     /** Answers with its instructions and the names of the tools it was offered. */
     private final ModelGateway echo = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             return LlmAnswer.of(List.of(TurnMessage.assistant(prompt.instructions() + " "
                     + prompt.tools().stream().map(ToolDefinition::name).toList())), Usage.of(1, 1));
         }

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
@@ -59,7 +60,8 @@ final class BackendFixture implements AutoCloseable {
                 .registry(pluginRegistry)
                 .modelGateway(new ModelGateway() {
                     @Override
-                    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+                    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                         BooleanSupplier cancelRequested) {
                         Optional<Supplier<TurnMessage>> own;
                         synchronized (script) {
                             own = scripts.entrySet().stream()

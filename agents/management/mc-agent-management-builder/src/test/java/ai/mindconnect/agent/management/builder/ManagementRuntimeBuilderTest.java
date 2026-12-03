@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -115,7 +116,8 @@ class ManagementRuntimeBuilderTest {
         AtomicInteger titleCalls = new AtomicInteger();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 if (requestId.value().startsWith("session-title")) {
                     titleCalls.incrementAndGet();
                 }

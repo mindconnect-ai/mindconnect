@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
+import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -41,7 +42,8 @@ public final class HookedModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener listener) {
+    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener listener,
+                         BooleanSupplier cancelRequested) {
         String instructions = hookRunner.run(SessionHook.INSTRUCTIONS, context, asked -> prompt.instructions());
         // Starts from what exists and the agent names; who may see what is the hooks' business. The answer
         // tool is the turn's, not the agent's: no hook may take it from a turn that has to give its answer.
@@ -53,7 +55,7 @@ public final class HookedModelGateway implements ModelGateway {
         prompt.tools().stream().filter(tool -> tool.name().equals(TurnHistory.ANSWER_TOOL)).forEach(offered::add);
         LlmPrompt hooked = prompt.withInstructions(instructions).withTools(offered);
         return hookRunner.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, listener::onEvent),
-                call -> gateway.ask(turnId, sessionId, call.prompt(), call.listener()::accept));
+                call -> gateway.ask(turnId, sessionId, call.prompt(), call.listener()::accept, cancelRequested));
     }
 
     @Override

@@ -2,6 +2,7 @@ package ai.mindconnect.agent.loop.builder;
 
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
@@ -34,7 +35,8 @@ class AgentLoopAskTest {
     /** Answers with how many user messages it has seen, so a continued conversation shows. */
     private final ModelGateway counting = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             long said = prompt.history().stream().filter(m -> m.type() == TurnMessage.Type.USER).count();
             return LlmAnswer.of(List.of(TurnMessage.assistant(said + ": " + prompt.history().getLast().text())),
                     Usage.of(1, 1));
@@ -70,7 +72,8 @@ class AgentLoopAskTest {
         };
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 TurnMessage last = prompt.history().getLast();
                 return last.type() == TurnMessage.Type.TOOL_RESULT
                         ? LlmAnswer.of(List.of(TurnMessage.assistant("Weather in " + last.text())), Usage.of(1, 1))

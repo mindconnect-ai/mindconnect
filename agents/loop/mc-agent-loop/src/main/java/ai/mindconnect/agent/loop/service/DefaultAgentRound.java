@@ -3,6 +3,7 @@ package ai.mindconnect.agent.loop.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -43,8 +44,9 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * together anew for every call; a turn asked for a structured answer is
  * offered its answer tool beside them ({@link AnswerTool}).
  *
- * <p>Cancellation needs nothing here: it is checked between rounds, and into
- * the one long model call the {@link ModelGateway} implementation carries it.
+ * <p>A cancel reaches only what is in flight, so a round reads the turn's cancel state before it
+ * starts anything — the model call, each tool — and hands it to the {@link ModelGateway}, which reads
+ * it again once a cancel can reach its call.
  */
 public final class DefaultAgentRound implements AgentRound {
 
@@ -82,11 +84,12 @@ public final class DefaultAgentRound implements AgentRound {
 
     @Override
     public RoundOutcome execute(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
-                                TurnEventListener turnEventListener, ToolChoice toolChoice) {
+                                TurnEventListener turnEventListener, ToolChoice toolChoice,
+                                BooleanSupplier cancelRequested) {
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
         return TurnHistory.allToolCallDone(turn)
-                ? askModel(turnId, sessionId, history, turnEventListener, toolChoice)
-                : advanceCalls(turnId, sessionId, turn);
+                ? askModel(turnId, sessionId, history, turnEventListener, toolChoice, cancelRequested)
+                : advanceCalls(turnId, sessionId, turn, cancelRequested);
     }
 
     @Override
@@ -111,13 +114,18 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     private RoundOutcome askModel(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
-                                  TurnEventListener turnEventListener, ToolChoice toolChoice) {
+                                  TurnEventListener turnEventListener, ToolChoice toolChoice,
+                                  BooleanSupplier cancelRequested) {
+        if (cancelRequested.getAsBoolean()) {
+            // As a call cut off before its first token: the model is not asked and nothing was said.
+            return new RoundOutcome(List.of(), RoundOutcome.Outcome.TRUNCATED, Usage.ZERO, List.of());
+        }
         turnEventListener.onEvent(new TurnStreamEvent.AskingLlm());
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
         // A call that may call no tool cannot call the answer tool either: its text is the answer.
         Optional<AnswerTool> answerTool = toolChoice.type() == ToolChoice.Type.NONE ? Optional.empty() : AnswerTool.of(turn);
         LlmAnswer answer = withTools(llm.ask(turnId, sessionId, prompt(history, answerTool, toolChoice),
-                turnEventListener));
+                turnEventListener, cancelRequested));
         RoundOutcome.Outcome outcome = outcomeOf(answer);
         return answerTool.map(tool -> tool.roundOutcome(answer, outcome, turn))
                 .orElseGet(() -> new RoundOutcome(answer.messages(), outcome, answer.usage(), List.of()));
@@ -149,7 +157,8 @@ public final class DefaultAgentRound implements AgentRound {
         return callsRequested ? RoundOutcome.Outcome.CALLS_REQUESTED : RoundOutcome.Outcome.ANSWERED;
     }
 
-    private RoundOutcome advanceCalls(TurnId turnId, SessionId sessionId, List<TurnMessage> turn) {
+    private RoundOutcome advanceCalls(TurnId turnId, SessionId sessionId, List<TurnMessage> turn,
+                                      BooleanSupplier cancelRequested) {
         List<TurnMessage> added = new ArrayList<>();
         List<String> running = new ArrayList<>();
         boolean advanced = false;
@@ -164,6 +173,9 @@ public final class DefaultAgentRound implements AgentRound {
             }
         }
         for (ToolCall call : TurnHistory.runnableToolCalls(turn)) {
+            if (cancelRequested.getAsBoolean()) {
+                break;      // told to stop: what is not started yet stays unstarted
+            }
             // Marker before the dispatch: the caller stores `added` in this order.
             added.add(TurnMessage.dispatched(call.callId()));
             agentRoundToolExecutor.execute(turnId, sessionId, call);

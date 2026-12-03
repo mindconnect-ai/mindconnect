@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +35,8 @@ class AgentLoopBuilderAgentTest {
     /** Hands a task to the researcher on its first call, answers with what it got on every other. */
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             asked.add(prompt);
             TurnMessage last = prompt.history().getLast();
             if (prompt.instructions().startsWith("You lead.") && last.type() == TurnMessage.Type.USER) {

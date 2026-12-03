@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.loop.port.in;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -40,9 +41,11 @@ public interface AgentRound {
      * @param turnEventListener    where the model call reports the answer it is receiving
      * @param toolChoice which of the tools on offer a model call of this round may call;
      *                   {@link ToolChoice#NONE} for the last call of a turn at its round cap
+     * @param cancelRequested whether the turn was told to stop, as it stands when asked: a round reads it
+     *                   before it starts anything, since {@link #cancel} only reaches what is in flight
      */
     RoundOutcome execute(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
-                         TurnEventListener turnEventListener, ToolChoice toolChoice);
+                         TurnEventListener turnEventListener, ToolChoice toolChoice, BooleanSupplier cancelRequested);
 
     /**
      * Stops what a round of {@code turnId} has in flight — the model call,

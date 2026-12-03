@@ -46,6 +46,7 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
@@ -58,7 +59,8 @@ class SessionRuntimeBuilderTest {
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                          BooleanSupplier cancelRequested) {
             return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
         }
 

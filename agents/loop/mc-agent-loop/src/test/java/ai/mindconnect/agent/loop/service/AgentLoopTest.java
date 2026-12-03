@@ -6,6 +6,8 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -111,7 +113,7 @@ class AgentLoopTest {
         }
 
         @Override public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt,
-                                       TurnEventListener events) {
+                                       TurnEventListener events, BooleanSupplier cancelRequested) {
             List<TurnMessage> history = prompt.history();
             calls++;
             askedWith.add(List.copyOf(history));
@@ -140,6 +142,8 @@ class AgentLoopTest {
         private final List<String> executed = new ArrayList<>();
         private final List<TurnId> cancelled = new ArrayList<>();
         private final List<TurnId> ended = new ArrayList<>();
+        /** Runs while a call is started — where a test lets the user interrupt. */
+        private Runnable whileStarting = () -> { };
 
         void finishes(String callId, String output) {
             results.put(callId, ToolResult.ok(output));
@@ -152,6 +156,7 @@ class AgentLoopTest {
         @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call) {
             executed.add(call.callId());
             results.putIfAbsent(call.callId(), new ToolResult.Running());
+            whileStarting.run();
         }
 
         @Override public ToolResult result(SessionId sessionId, String callId) {
@@ -479,6 +484,66 @@ class AgentLoopTest {
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.CANCELLED);
         assertThat(f.executor.executed).isEmpty();          // the requested call never started
         assertThat(f.log.types()).containsExactly(TurnMessage.Type.USER, TurnMessage.Type.TOOL_CALL);
+    }
+
+    @Test
+    void a_cancel_after_the_loops_look_and_before_the_model_call_leaves_the_model_unasked() {
+        Fixture f = Fixture.create();
+        AgentLoop loop = f.loop(10);
+        f.llm.answer(TurnMessage.assistant("never said"));
+        AgentRoundAdvisor stoppedBeforeTheRound = new AgentRoundAdvisor() {
+            @Override public RoundOutcome aroundRound(RoundContext context, Execution execution) {
+                loop.cancel(REQUEST);
+                return execution.proceed();
+            }
+        };
+
+        TurnOutcome outcome = loop.run(f.turn(stoppedBeforeTheRound), userMessage("do it"));
+
+        assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.CANCELLED);
+        assertThat(f.llm.calls).isZero();
+        assertThat(f.events).noneMatch(TurnStreamEvent.AskingLlm.class::isInstance);
+        assertThat(f.log.types()).containsExactly(TurnMessage.Type.USER);
+    }
+
+    @Test
+    void a_cancel_while_the_first_tool_of_a_round_is_started_starts_no_further_tool() {
+        Fixture f = Fixture.create();
+        AgentLoop loop = f.loop(10);
+        f.llm.answer(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "search", Map.of()),
+                ToolCall.of("c2", "search", Map.of()))));
+        f.executor.whileStarting = () -> loop.cancel(REQUEST);
+
+        TurnOutcome outcome = loop.run(f.turn(), userMessage("do it"));
+
+        assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.CANCELLED);
+        assertThat(f.executor.executed).containsExactly("c1");
+    }
+
+    @Test
+    void the_model_is_handed_the_turns_cancel_state_as_it_stands_when_read() {
+        List<Boolean> read = new ArrayList<>();
+        AtomicReference<AgentLoop> loop = new AtomicReference<>();
+        ModelGateway model = new ModelGateway() {
+            @Override public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt,
+                                           TurnEventListener events, BooleanSupplier cancelRequested) {
+                read.add(cancelRequested.getAsBoolean());
+                loop.get().cancel(turnId);
+                read.add(cancelRequested.getAsBoolean());
+                return new LlmAnswer(List.of(), Usage.ZERO, true);
+            }
+
+            @Override public void cancel(TurnId turnId) {
+            }
+        };
+        Fixture f = Fixture.create();
+        loop.set(new DefaultAgentLoop(new DefaultAgentRound(model, f.executor, () -> "", ToolResolver.of(List.of()),
+                ModelSettings.NONE, name -> name), 10));
+
+        TurnOutcome outcome = loop.get().run(f.turn(), userMessage("do it"));
+
+        assertThat(read).containsExactly(false, true);
+        assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.CANCELLED);
     }
 
     @Test

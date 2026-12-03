@@ -1,5 +1,7 @@
 package ai.mindconnect.extension.demo;
 
+import java.util.function.BooleanSupplier;
+
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.scope.Namespace;
@@ -44,7 +46,8 @@ class DungeonControllerForgetTest {
     /** A runtime needs a model to be built; nothing here asks it. */
     private static final ModelGateway NOBODY = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             throw new UnsupportedOperationException("No model is asked in this test");
         }
 

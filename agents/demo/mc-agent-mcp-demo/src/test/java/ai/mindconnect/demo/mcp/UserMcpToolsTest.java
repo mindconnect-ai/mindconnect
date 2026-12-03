@@ -3,6 +3,7 @@ package ai.mindconnect.demo.mcp;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -140,7 +141,8 @@ class UserMcpToolsTest {
     /** No turn runs here; a model that is asked fails the test. */
     private static final class UnusedModel implements ModelGateway {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                             BooleanSupplier cancelRequested) {
             throw new AssertionError("the model was asked");
         }
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +32,8 @@ class AgentLoopWithoutLoopToolsTest {
                 .as("mc-agent-loop-tools is not on the test class path").isInstanceOf(ClassNotFoundException.class);
         ModelGateway hello = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 return LlmAnswer.of(List.of(TurnMessage.assistant("Hello.")), Usage.of(1, 1));
             }
 

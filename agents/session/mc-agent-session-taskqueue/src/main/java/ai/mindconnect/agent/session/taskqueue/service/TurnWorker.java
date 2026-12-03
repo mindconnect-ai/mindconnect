@@ -109,7 +109,7 @@ final class TurnWorker implements TaskWorker {
         // submitted before it and is woken when that one has ended.
         var ahead = turnTaskMapper.stillAhead(taskContext.task());
         if (ahead.isPresent()) {
-            return TaskOutcome.suspendUntil(ahead.get().value());
+            return TaskOutcome.suspendUntil(ahead.get());
         }
         Turn turn = turnTaskMapper.turn(taskContext.task());
         TurnId turnId = turn.id();
@@ -119,10 +119,6 @@ final class TurnWorker implements TaskWorker {
                 new SessionEventTranslator(sessionEventHub, session, turn, turnTaskMapper.withTurnsAbove(taskContext.task()),
                         turn.parentId().or(() -> startedBy(taskContext)));
 
-        applyAnswers(taskContext, callDecisionLog, turn, session, sessionEventTranslator);
-        // What still waits was asked and told before: a request is told once, however often the turn parks.
-        List<Interruption> askedBefore = callDecisionLog.interruptions(turnId, session.id());
-
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
         AgentLoop loop = new DefaultAgentLoop(
                 new DefaultAgentRound(
@@ -131,7 +127,12 @@ final class TurnWorker implements TaskWorker {
                         () -> instructionRenderer.render(agentContext), sessionToolResolver.forSession(turn.agent(), session),
                         turn.agent().modelSettings(), turn.agent()::toolNameOf),
                 turn.agent().maxRounds());
+        // Before anything of the turn is started: a worker with a hook is left to stop by itself, and a
+        // cancel that comes while the answers are applied finds the turn's task with one.
         taskContext.onCancel(() -> loop.cancel(turnId));
+        applyAnswers(taskContext, callDecisionLog, turn, session, sessionEventTranslator);
+        // What still waits was asked and told before: a request is told once, however often the turn parks.
+        List<Interruption> askedBefore = callDecisionLog.interruptions(turnId, session.id());
         StoredSteeringInbox steering = new StoredSteeringInbox(sessionStore, turn);
         TurnContext context = new TurnContext(turnId, turn.sessionId(),
                 new StoredTurnJournal(sessionStore, turn.sessionId(), taskContext::cancelRequested),
@@ -228,7 +229,9 @@ final class TurnWorker implements TaskWorker {
      * tool approval runs the call again and hands it the answer — what the
      * answer means is for the hook that asked. An answer to anything else —
      * a question, a hand-off — is the call's result. That an approval has its answer is told
-     * here, once: an answer that finds nothing waiting under its id is passed over.
+     * here, once: an answer that finds nothing waiting under its id is passed over. The call of a
+     * turn told to stop meanwhile is not run: a cancel has walked the turn's tasks by then and would
+     * never reach a task started after it.
      */
     @SuppressWarnings("unchecked")
     private void applyAnswers(TaskContext taskContext, CallDecisionLog callDecisionLog, Turn turn, Session session,
@@ -249,9 +252,11 @@ final class TurnWorker implements TaskWorker {
                         ? Resolution.TIMED_OUT
                         : answer.approved() ? Resolution.APPROVED
                         : Resolution.REJECTED);
-                QueuedToolExecutor.startTool(taskContext, interruption.turnId(), interruption.sessionId(),
-                        interruption.call(),
-                        Optional.of(answer));
+                if (!taskContext.cancelRequested()) {
+                    QueuedToolExecutor.startTool(taskContext, interruption.turnId(), interruption.sessionId(),
+                            interruption.call(),
+                            Optional.of(answer));
+                }
             } else {
                 callDecisionLog.resultFromAnswer(interruptionId, answer.text().orElse(""));
             }

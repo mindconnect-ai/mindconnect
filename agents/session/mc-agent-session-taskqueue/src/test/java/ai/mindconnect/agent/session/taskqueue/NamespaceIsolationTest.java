@@ -5,6 +5,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskQueue;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.concurrent.Callable;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -85,7 +86,8 @@ class NamespaceIsolationTest {
             into.provide(ScopeSupplier.class, () -> namespaces);
             into.provide(ModelGateway.class, () -> new ModelGateway() {
                 @Override
-                public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+                public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                                  BooleanSupplier cancelRequested) {
                     requests.add(request);
                     organisations.add(namespaces.get().attribute("organisation").orElse("none"));
                     return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));

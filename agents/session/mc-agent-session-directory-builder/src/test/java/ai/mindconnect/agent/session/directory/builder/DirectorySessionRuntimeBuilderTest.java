@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.List;
 import java.util.Map;
@@ -124,7 +125,8 @@ class DirectorySessionRuntimeBuilderTest {
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 if (requestId.value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
@@ -161,7 +163,8 @@ class DirectorySessionRuntimeBuilderTest {
         List<Integer> calls = new CopyOnWriteArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 if (requestId.value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
@@ -385,7 +388,8 @@ class DirectorySessionRuntimeBuilderTest {
     private static ModelGateway callingFirst(ToolCall call, List<LlmPrompt> asked) {
         return new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events) {
+            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
+                                 BooleanSupplier cancelRequested) {
                 if (requestId.value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }

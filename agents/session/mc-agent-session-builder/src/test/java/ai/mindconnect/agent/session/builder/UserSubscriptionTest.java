@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,7 +40,7 @@ class UserSubscriptionTest {
     private static final ModelGateway MODEL = new ModelGateway() {
         @Override
         public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt,
-                             TurnEventListener events) {
+                             TurnEventListener events, BooleanSupplier cancelRequested) {
             return LlmAnswer.of(List.of(TurnMessage.assistant("Answered.")), Usage.of(10, 1));
         }
 
