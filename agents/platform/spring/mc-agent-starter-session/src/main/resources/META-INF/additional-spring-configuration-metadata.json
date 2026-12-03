@@ -335,6 +335,13 @@
       "description": "How often the task queue renews leases, reclaims expired ones and forgets records past the retention.",
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
       "defaultValue": "20s"
+    },
+    {
+      "name": "mindconnect.task-queue.cancel-grace",
+      "type": "java.time.Duration",
+      "description": "How long a stopped turn may take to end by itself - keep what the model had said, record how it ended - before the task queue interrupts its thread.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": "5s"
     }
   ]
 }
