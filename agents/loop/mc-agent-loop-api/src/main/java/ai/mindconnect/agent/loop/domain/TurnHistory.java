@@ -2,6 +2,7 @@ package ai.mindconnect.agent.loop.domain;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,9 +27,8 @@ import ai.mindconnect.schema.TypeSchema;
  * current turn is a closed chapter — visible to the model as context,
  * untouchable for the executor. A dangling call from a crashed turn three
  * weeks ago must never run again just because it is technically "open"; a
- * new user message is the statement that the old turn is over, and the turn
- * it opens closes such a call with a failed result
- * ({@link #failedResultsForOpenToolCalls}).
+ * new user message is the statement that the old turn is over. What the
+ * model is sent of it is made whole by {@link #asModelReadsIt}.
  */
 public final class TurnHistory {
 
@@ -44,6 +44,10 @@ public final class TurnHistory {
      * answer's schema, and the first call whose arguments fit it ends the turn.
      */
     public static final String ANSWER_TOOL = "structured_output";
+
+    /** What a model reads for a call that has no result. */
+    public static final String NO_RESULT = "Error: this call has no result — the turn that made it ended before the "
+            + "tool answered, so it may not have run.";
 
     private TurnHistory() {}
 
@@ -157,6 +161,58 @@ public final class TurnHistory {
             }
         }
         return results;
+    }
+
+    /**
+     * The history as a model reads it: every call directly followed by its
+     * results, as no provider takes it otherwise. A result stored later —
+     * after a crash, an earlier version, a later turn — moves up to its call;
+     * a call without a result gets a failed one saying so; a result whose call
+     * is not in the list — cut off by a memory window or a summary — is left
+     * out, and so are the dispatch markers. A history that is whole comes back
+     * as it was. Nothing is stored: the model is asked only once the running
+     * turn's calls have their results, so every call it finds open belongs to
+     * a turn no one will answer any more.
+     */
+    public static List<TurnMessage> asModelReadsIt(List<TurnMessage> history) {
+        Map<String, TurnMessage> results = new LinkedHashMap<>();
+        for (TurnMessage message : history) {
+            if (message.type() == TurnMessage.Type.TOOL_RESULT) {
+                message.callId().ifPresent(callId -> results.putIfAbsent(callId, message));
+            }
+        }
+        List<TurnMessage> read = new ArrayList<>(history.size());
+        for (TurnMessage message : history) {
+            switch (message.type()) {
+                case TOOL_RESULT, TOOL_DISPATCHED -> { }
+                case TOOL_CALL -> {
+                    read.add(message);
+                    read.addAll(resultsOf(message, results));
+                }
+                default -> read.add(message);
+            }
+        }
+        return read;
+    }
+
+    /**
+     * The results of the message's calls, in the order they were stored, then one for each call that has none.
+     * What is taken is taken from {@code results}: a result answers one call.
+     */
+    private static List<TurnMessage> resultsOf(TurnMessage callMessage, Map<String, TurnMessage> results) {
+        Map<String, ToolCall> calls = new LinkedHashMap<>();
+        callMessage.toolCalls().forEach(call -> calls.putIfAbsent(call.callId(), call));
+        List<TurnMessage> answers = new ArrayList<>();
+        for (Iterator<Map.Entry<String, TurnMessage>> it = results.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, TurnMessage> result = it.next();
+            if (calls.remove(result.getKey()) != null) {
+                answers.add(result.getValue());
+                it.remove();
+            }
+        }
+        calls.values().forEach(call -> answers.add(
+                TurnMessage.toolResult(call.callId(), call.toolName(), NO_RESULT, true).inTurn(callMessage.turnId())));
+        return answers;
     }
 
     /**

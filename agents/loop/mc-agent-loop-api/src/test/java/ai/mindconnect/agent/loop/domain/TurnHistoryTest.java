@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.loop.domain;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -143,6 +144,98 @@ class TurnHistoryTest {
         assertThat(closing).extracting(TurnMessage::turnId).containsExactly(TurnId.of("t1"), TurnId.of("t2"));
         assertThat(closing).extracting(m -> m.toolName().orElseThrow()).containsExactly("search", "fetch");
         assertThat(TurnHistory.failedResultsForOpenToolCalls(history, "Error: no result")).isEmpty();
+    }
+
+    // ── the history as the model reads it ───────────────────────────────────
+
+    private static final TurnId T1 = TurnId.of("t1");
+    private static final TurnId T2 = TurnId.of("t2");
+    private static final TurnId T3 = TurnId.of("t3");
+
+    private static TurnMessage callsIn(TurnId turnId, String... callIds) {
+        return TurnMessage.toolCalls(Arrays.stream(callIds).map(id -> ToolCall.of(id, "search", Map.of())).toList())
+                .inTurn(turnId);
+    }
+
+    private static TurnMessage resultIn(TurnId turnId, String callId, String text) {
+        return TurnMessage.toolResult(callId, "search", text, false).inTurn(turnId);
+    }
+
+    /** Each message read back as one word: its type, and the call it answers. */
+    private static List<String> shape(List<TurnMessage> history) {
+        return history.stream().map(m -> switch (m.type()) {
+            case USER -> "user";
+            case ASSISTANT -> "assistant";
+            case TOOL_CALL -> "call " + String.join(",", m.toolCalls().stream().map(ToolCall::callId).toList());
+            case TOOL_RESULT -> (m.failed() && TurnHistory.NO_RESULT.equals(m.text()) ? "none " : "result ")
+                    + m.callId().orElseThrow();
+            case TOOL_DISPATCHED -> "dispatched " + m.callId().orElseThrow();
+        }).toList();
+    }
+
+    @Test
+    void a_whole_history_reaches_the_model_as_it_was_but_for_the_dispatch_markers() {
+        List<TurnMessage> history = List.of(user("A", T1), callsIn(T1, "c1", "c2"), TurnMessage.dispatched("c1"),
+                resultIn(T1, "c2", "two"), resultIn(T1, "c1", "one"), TurnMessage.assistant("done"), user("B", T2));
+
+        List<TurnMessage> read = TurnHistory.asModelReadsIt(history);
+
+        assertThat(read).containsExactly(history.get(0), history.get(1), history.get(3), history.get(4),
+                history.get(5), history.get(6));
+        assertThat(TurnHistory.asModelReadsIt(read)).isEqualTo(read);
+    }
+
+    @Test
+    void a_result_stored_turns_after_its_call_moves_up_to_it() {
+        List<TurnMessage> history = List.of(user("A", T1), callsIn(T1, "old"), user("B", T2),
+                TurnMessage.assistant("b"), resultIn(T1, "old", "late"), user("C", T3));
+
+        assertThat(shape(TurnHistory.asModelReadsIt(history)))
+                .containsExactly("user", "call old", "result old", "user", "assistant", "user");
+    }
+
+    @Test
+    void a_call_without_result_in_the_middle_of_the_history_gets_one_in_its_turn_at_its_place() {
+        List<TurnMessage> history = List.of(user("A", T1), callsIn(T1, "lost", "found"), resultIn(T1, "found", "ok"),
+                user("B", T2), TurnMessage.assistant("b"), user("C", T3));
+
+        List<TurnMessage> read = TurnHistory.asModelReadsIt(history);
+
+        assertThat(shape(read)).containsExactly("user", "call lost,found", "result found", "none lost", "user",
+                "assistant", "user");
+        assertThat(read.get(3).turnId()).isEqualTo(T1);
+        assertThat(read.get(3).toolName()).contains("search");
+    }
+
+    @Test
+    void a_result_whose_call_was_cut_off_is_left_out() {
+        // A summary covers the turn of the call; the result was stored at the end of the history.
+        List<TurnMessage> history = List.of(user("B", T2), TurnMessage.assistant("b"),
+                TurnMessage.toolResult("summarised", "search", TurnHistory.NO_RESULT, true).inTurn(T1), user("C", T3));
+
+        assertThat(shape(TurnHistory.asModelReadsIt(history))).containsExactly("user", "assistant", "user");
+    }
+
+    @Test
+    void a_history_healed_at_its_end_reads_as_one_never_torn() {
+        // Calls closed by results appended before a later question, as the trial of an earlier fix stored them.
+        List<TurnMessage> history = List.of(user("A", T1), callsIn(T1, "c1"), user("B", T2), TurnMessage.assistant("b"),
+                TurnMessage.toolResult("c1", "search", TurnHistory.NO_RESULT, true).inTurn(T1), user("C", T3));
+
+        List<TurnMessage> read = TurnHistory.asModelReadsIt(history);
+
+        assertThat(shape(read)).containsExactly("user", "call c1", "none c1", "user", "assistant", "user");
+        assertThat(read.get(2)).isSameAs(history.get(4));
+    }
+
+    @Test
+    void a_result_answers_one_call_and_a_second_one_is_left_out() {
+        List<TurnMessage> history = List.of(user("A", T1), callsIn(T1, "c1"), resultIn(T1, "c1", "one"),
+                resultIn(T1, "c1", "again"));
+
+        List<TurnMessage> read = TurnHistory.asModelReadsIt(history);
+
+        assertThat(read).containsExactly(history.get(0), history.get(1), history.get(2));
     }
 
     // ── the turn rule ───────────────────────────────────────────────────────

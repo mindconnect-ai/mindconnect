@@ -58,7 +58,6 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.port.out.PromptVariableProvider;
-import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.port.out.GuardResolver;
 import ai.mindconnect.agent.session.port.out.InputGuard;
@@ -308,24 +307,6 @@ class TaskQueueWithPluginsTest {
     }
 
     @Test
-    void a_session_whose_history_holds_a_call_without_result_takes_the_next_turn() throws InterruptedException {
-        TurnId crashed = TurnId.of("crashed-long-ago");
-        registry.get(SessionStore.class).append(session.id(), List.of(
-                TurnMessage.user(List.of(new ContentPart.Text("Run it"))).inTurn(crashed),
-                call("c0", "bash", Map.of()).inTurn(crashed)));
-        model.script.add(TurnMessage.assistant("Five."));
-
-        Turn next = awaitRest(turns.submit(TurnRequest.text(session.id(), "2 + 3?")));
-
-        assertThat(next.status()).isEqualTo(TurnStatus.COMPLETED);
-        List<TurnMessage> asked = model.requests.get(0).history();
-        assertThat(asked).extracting(TurnMessage::type).containsSubsequence(TurnMessage.Type.TOOL_CALL,
-                TurnMessage.Type.TOOL_RESULT, TurnMessage.Type.USER);
-        assertThat(toolResults(crashed)).singleElement().asString().contains("has no result");
-        assertThat(calls).doesNotContain("tool_call bash ok");
-    }
-
-    @Test
     void a_turn_submitted_while_another_waits_for_approval_leaves_that_call_to_it() throws InterruptedException {
         model.script.add(call("c1", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Done."));
@@ -341,28 +322,6 @@ class TaskQueueWithPluginsTest {
         assertThat(awaitRest(next).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(waiting)).containsExactly("ran bash");
         assertThat(toolResults(next)).isEmpty();
-    }
-
-    @Test
-    void a_call_closed_by_the_next_turn_is_stored_as_a_cancel_stores_it() throws InterruptedException {
-        model.script.add(call("c1", "bash", Map.of()));
-        TurnId cancelled = turns.submit(TurnRequest.text(session.id(), "Run it"));
-        awaitRest(cancelled);
-        turns.cancel(cancelled);
-        TurnId crashed = TurnId.of("crashed-long-ago");
-        registry.get(SessionStore.class).append(session.id(), List.of(
-                TurnMessage.user(List.of(new ContentPart.Text("Run it again"))).inTurn(crashed),
-                call("c0", "bash", Map.of()).inTurn(crashed)));
-        model.script.add(TurnMessage.assistant("Five."));
-
-        awaitRest(turns.submit(TurnRequest.text(session.id(), "2 + 3?")));
-
-        TurnMessage byCancel = result(cancelled);
-        TurnMessage byNextTurn = result(crashed);
-        assertThat(byNextTurn.type()).isEqualTo(byCancel.type());
-        assertThat(byNextTurn.metadata().keySet()).isEqualTo(byCancel.metadata().keySet());
-        assertThat(List.of(byCancel.failed(), byNextTurn.failed())).containsOnly(true);
-        assertThat(List.of(byCancel.toolName(), byNextTurn.toolName())).containsOnly(Optional.of("bash"));
     }
 
     @Test
@@ -849,14 +808,6 @@ class TaskQueueWithPluginsTest {
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .map(TurnMessage::text)
                 .toList();
-    }
-
-    /** The one tool result the turn wrote. */
-    private TurnMessage result(TurnId turnId) {
-        return turns.messages(session.id(), turnId).stream()
-                .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
-                .reduce((first, second) -> { throw new AssertionError("more than one result in " + turnId); })
-                .orElseThrow();
     }
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {

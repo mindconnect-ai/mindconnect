@@ -35,10 +35,7 @@ public interface AgentLoop extends AutoCloseable {
 
     /**
      * Starts the turn: appends the user's message to the conversation and
-     * turns the turn to its end — or to its next wait. A call an earlier turn
-     * left without a result — it crashed, was cancelled, its record was
-     * purged — gets a failed one first: no turn answers it any more, and no
-     * provider accepts a call without its result.
+     * turns the turn to its end — or to its next wait.
      *
      * <p>Returns even when the turn is NOT finished: waiting only for a tool
      * is a {@link TurnOutcome#waiting} and the caller calls
