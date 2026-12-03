@@ -25,7 +25,11 @@ import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Two stored agents, one the other's sub-agent: the lead names the researcher in {@code withSubAgents}
@@ -34,7 +38,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * its own is handed over and waited for; one that comes with other questions goes to the researcher in the
  * background ({@code "background": true}) while the lead answers the rest, and the researcher's answer
  * arrives in the lead's session later as a message of its own. The program waits for that with
- * {@code awaitIdle}.
+ * {@code TurnService.awaitIdle}.
  *
  * <p>Prints, for each session by agent and session name ({@code [lead]},
  * {@code [researcher (session researcher-1)]}), the tools it calls and the answers it gives; then the
@@ -65,7 +69,10 @@ public final class ManagedSubAgentDemo {
     }
 
     public static void main(String[] args) throws IOException {
+        // Whether a whole session tree has come to rest is a host's question: the TurnService of this registry answers it.
+        PluginRegistry registry = new DefaultPluginRegistry();
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+                .registry(registry)
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
                         .model("gpt-6-luna")
@@ -90,9 +97,9 @@ public final class ManagedSubAgentDemo {
             SessionRuntime sessionRuntime = runtime.sessionRuntime();
             SessionId sessionId = runtime.sessionManagement().openOn(UserId.of("ada"), lead.id()).id();
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
-            try (Subscription subscription = sessionRuntime.subscribeIncludingChildSessions(sessionId, event -> {
+            try (Subscription subscription = sessionRuntime.listen(sessionId, event -> {
                 // A sub-agent's session, in the foreground or the background, names its agent and its session.
-                String who = labels.computeIfAbsent(event.sessionId(), id -> labelOf(sessionRuntime.session(id)));
+                String who = labels.computeIfAbsent(event.sessionId(), id -> labelOf(sessionRuntime.getSession(id)));
                 switch (event.event()) {
                     case TurnStreamEvent.ToolCallStarted call ->
                             System.out.println("  [" + who + "] calls " + call.toolName() + " " + call.arguments());
@@ -110,8 +117,8 @@ public final class ManagedSubAgentDemo {
                 String withOther = "What was Nordlicht's first product, and how many sold in its first year? "
                         + "And what is 17 times 23?";
                 System.out.println("> " + withOther);
-                sessionRuntime.start(sessionId, withOther);
-                System.out.println("[session " + sessionRuntime.awaitIdle(sessionId, Duration.ofMinutes(2)) + "]");
+                sessionRuntime.run(TurnRequest.text(sessionId, withOther));
+                System.out.println("[session " + registry.get(TurnService.class).awaitIdle(sessionId, Duration.ofMinutes(2)) + "]");
             }
         }
     }

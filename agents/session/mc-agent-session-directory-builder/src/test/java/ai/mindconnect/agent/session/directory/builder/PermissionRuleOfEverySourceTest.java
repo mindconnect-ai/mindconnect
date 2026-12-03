@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.directory.builder;
 
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -109,7 +110,7 @@ class PermissionRuleOfEverySourceTest {
             ScriptedModel model = new ScriptedModel();
             model.answers.add(TurnMessage.assistant("Done."));
             try (SessionRuntime runtime = runtime(model, source(order, PermissionRule.deny("bash")))) {
-                Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+                Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
 
                 runtime.ask(session.id(), "Hello?");
 
@@ -128,13 +129,13 @@ class PermissionRuleOfEverySourceTest {
         AgentDefinition careful = CODER.withToolBindings(ToolBinding.of("file_write").withNeedsApproval(true),
                 ToolBinding.of("bash"));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT))) {
-            Session session = runtime.sessionService().open(SessionSpec.of(careful).inDirectory(project));
+            Session session = runtime.open(SessionSpec.of(careful).inDirectory(project));
 
-            Turn turn = runtime.start(session.id(), "Write notes.txt.");
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Write notes.txt."));
             assertThat(turn.waitsForAnswer()).as("the home's allow does not lift the binding's approval").isTrue();
-            runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            runtime.answer(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
 
-            assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer()).isFalse();
+            assertThat(runtime.run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isFalse();
             assertThat(home.resolve("settings.json")).as("kept with the session, not in the file")
                     .hasContent(HOME_ALLOWS_BOTH);
         }
@@ -147,17 +148,17 @@ class PermissionRuleOfEverySourceTest {
         model.answers.add(TurnMessage.assistant("Done."));
         model.answers.add(writeNotes("c2"));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT, PermissionRule.ask("file_write")))) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
 
-            Turn turn = runtime.start(session.id(), "Write notes.txt.");
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Write notes.txt."));
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(turn.interruptions().getFirst().call().toolName()).isEqualTo("file_write");
 
-            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = runtime.answer(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
-            assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer()).isTrue();
+            assertThat(runtime.run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isTrue();
             assertThat(home.resolve("settings.json")).hasContent(HOME_ALLOWS_BOTH);
         }
     }
@@ -168,7 +169,7 @@ class PermissionRuleOfEverySourceTest {
         model.answers.add(TurnMessage.assistant("Done."));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT,
                 PermissionRule.ask("bash"), PermissionRule.deny("bash")))) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
 
             runtime.ask(session.id(), "Hello?");
 

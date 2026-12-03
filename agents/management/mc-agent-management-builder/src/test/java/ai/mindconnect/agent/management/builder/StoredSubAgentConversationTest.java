@@ -1,5 +1,9 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -48,6 +52,11 @@ class StoredSubAgentConversationTest {
 
     private final ScriptedModel researcher = new ScriptedModel();
     private final ScriptedModel model = new ScriptedModel().forAgent(RESEARCHES, researcher);
+    private final PluginRegistry registry = new DefaultPluginRegistry();
+
+    private TurnService turns() {
+        return registry.get(TurnService.class);
+    }
 
     @Test
     void a_message_steered_into_the_running_turn_comes_after_the_brief_and_the_search() throws InterruptedException {
@@ -55,23 +64,23 @@ class StoredSubAgentConversationTest {
             SessionRuntime sessions = runtime.sessionRuntime();
             ManagedSession lead = leadSession(runtime);
             List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-            sessions.subscribeIncludingChildSessions(lead.id(), heard::add);
+            sessions.listen(lead.id(), heard::add);
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather.",
                             "background", true))
                     .callTool("send_to_agent", Map.of("session", "researcher-1", "message", "Hurry up."))
                     .answer("Started it.");
             researcher.callTool("web_search", Map.of());
-            assertThat(sessions.start(lead.id(), "Find out the weather.").status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(sessions.run(TurnRequest.text(lead.id(), "Find out the weather.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
-            Turn waiting = waitingBackgroundTurn(sessions, heard);
+            Turn waiting = waitingBackgroundTurn(heard);
             researcher.answer("Sunny.");
             model.answer("Noted.");
-            sessions.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            sessions.answer(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
             assertThat(researcher.requests().get(1).messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Research the weather.", "search result", "Hurry up.");
             // The report of the end runs as a turn of the lead's; it is let finish before the files go.
-            await(() -> model.requests().size() == 4 && sessions.unfinishedTurn(lead.id()).isEmpty());
+            await(() -> model.requests().size() == 4 && turns().unfinishedTurn(lead.id()).isEmpty());
         }
     }
 
@@ -83,12 +92,12 @@ class StoredSubAgentConversationTest {
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
                     .answer("Done.");
             researcher.callTool("web_page", Map.of()).answer("Sunny.");
-            sessions.start(lead.id(), "Find out the weather.");
+            sessions.run(TurnRequest.text(lead.id(), "Find out the weather."));
 
             model.callTool("send_to_agent", Map.of("session", "researcher-1", "message", "And tomorrow?"))
                     .answer("Done again.");
             researcher.answer("Rain.");
-            assertThat(sessions.start(lead.id(), "And tomorrow?").status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(sessions.run(TurnRequest.text(lead.id(), "And tomorrow?")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             assertThat(researcher.requests().getLast().messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Research the weather.", "page text", "Sunny.", "And tomorrow?");
@@ -103,13 +112,13 @@ class StoredSubAgentConversationTest {
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
                     .answer("It stopped.");
             researcher.callTool("web_page", Map.of()).callTool("web_page", Map.of());
-            sessions.start(lead.id(), "Find out the weather.");
+            sessions.run(TurnRequest.text(lead.id(), "Find out the weather."));
 
             model.callTool("send_to_agent", Map.of("session", "researcher-1",
                             "message", "Please finish the original research brief."))
                     .answer("Finished.");
             researcher.answer("Sunny, from the page.");
-            assertThat(sessions.start(lead.id(), "Have it finish.").status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(sessions.run(TurnRequest.text(lead.id(), "Have it finish.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             assertThat(researcher.requests().getLast().messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Research the weather.", "page text",
@@ -118,7 +127,7 @@ class StoredSubAgentConversationTest {
     }
 
     private ManagementRuntime runtime(int maxRounds) {
-        ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(Tool.of(new ToolDefinition("web_search", "Searches.", Map.of("type", "object")),
                         call -> "search result"))
                 .tool(Tool.of(new ToolDefinition("web_page", "Reads a page.", Map.of("type", "object")),
@@ -139,13 +148,13 @@ class StoredSubAgentConversationTest {
     }
 
     /** The background sub-agent's turn, once it waits for the approval of its search. */
-    private static Turn waitingBackgroundTurn(SessionRuntime sessions, List<SessionEvent> heard)
+    private Turn waitingBackgroundTurn(List<SessionEvent> heard)
             throws InterruptedException {
         await(() -> heard.stream().anyMatch(event -> event.is(EventType.SUB_AGENT_STARTED)));
         TurnId background = heard.stream().filter(event -> event.is(EventType.SUB_AGENT_STARTED))
                 .findFirst().orElseThrow().turnId().orElseThrow();
-        await(() -> sessions.turnService().find(background).map(Turn::waitsForAnswer).orElse(false));
-        return sessions.turnService().find(background).orElseThrow();
+        await(() -> turns().find(background).map(Turn::waitsForAnswer).orElse(false));
+        return turns().find(background).orElseThrow();
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

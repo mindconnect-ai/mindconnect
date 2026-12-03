@@ -21,6 +21,9 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * A user's sessions as a list shows them, each with what it waits for: one is idle, one waits for an
@@ -50,7 +53,10 @@ public final class SessionStatusDemo {
                 "Use your tools. Ask the user with ask_user only when the task tells you to ask. Answer in one sentence.")
                 .withTools("restart_service", "ask_user");
 
+        // What waits in a session, answered by session, is a host's matter: the TurnService of this registry does it.
+        PluginRegistry registry = new DefaultPluginRegistry();
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+                .registry(registry)
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
                         .model("gpt-6-luna")
@@ -68,11 +74,11 @@ public final class SessionStatusDemo {
                 ManagedSession managed = runtime.sessionManagement().open(SessionSpec.of(ada, assistant));
                 runtime.sessionManagement().rename(managed.id(), work.title());
                 // Returns when the turn has ended or waits for an answer.
-                runtime.sessionRuntime().start(managed.id(), work.task());
+                runtime.sessionRuntime().run(TurnRequest.text(managed.id(), work.task()));
             }
             print(runtime, ada);
 
-            TurnService turnService = runtime.sessionRuntime().turnService();
+            TurnService turnService = registry.get(TurnService.class);
             for (ManagedSession managedSession : runtime.sessionManagement().list(ada)) {
                 for (Interruption open : turnService.openInterruptions(managedSession.id())) {
                     Optional<ToolCall> approval = open.toolApproval();
@@ -84,7 +90,7 @@ public final class SessionStatusDemo {
                         turnService.answer(managedSession.id(), InterruptionAnswer.text(open.id(), "Grace"));
                     }
                 }
-                runtime.sessionRuntime().awaitIdle(managedSession.id(), Duration.ofMinutes(1));
+                turnService.awaitIdle(managedSession.id(), Duration.ofMinutes(1));
             }
             print(runtime, ada);
         }

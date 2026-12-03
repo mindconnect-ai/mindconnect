@@ -82,7 +82,7 @@ public final class UserToolDemo {
     /** The answer in a new session of the scope's user, opened and asked in the scope's namespace. */
     private static String ask(ManagementRuntime runtime, Scope scope, AgentDefinition agent, String question) {
         return runtime.runIn(scope, () -> {
-            Session session = runtime.sessionRuntime().openSession(SessionSpec.of(scope.user(), agent));
+            Session session = runtime.sessionRuntime().open(SessionSpec.of(scope.user(), agent));
             return runtime.sessionRuntime().ask(session.id(), question);
         });
     }

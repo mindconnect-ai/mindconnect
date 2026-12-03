@@ -4,7 +4,7 @@ import java.util.Optional;
 
 import ai.mindconnect.adminui.service.SessionCost;
 import ai.mindconnect.adminui.service.SessionCostService;
-import ai.mindconnect.adminui.service.SessionRuntimeStub;
+import ai.mindconnect.adminui.service.SessionServiceStub;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -61,11 +61,11 @@ class SessionUsageComponentTest {
                 .model("claude-sonnet-5").apiKey("key").build());
         prices.save(new LlmPrice(LlmPriceId.random(), "claude", "claude-sonnet-5", LocalDate.parse("2026-01-01"),
                 null, "USD", new BigDecimal("3"), new BigDecimal("15"), new BigDecimal("0.30")));
-        var runtime = new SessionRuntimeStub()
-                .session(PARENT, usage(CLAUDE), usage(CLAUDE).plus(usage(GPT)))
-                .session(IDLE, SessionUsage.NONE, SessionUsage.NONE)
-                .runtime();
-        service = new SessionCostService(runtime, prices, configs);
+        var sessionService = new SessionServiceStub()
+                .session(PARENT, usage(CLAUDE).plus(usage(GPT)))
+                .session(IDLE, SessionUsage.NONE)
+                .service();
+        service = new SessionCostService(sessionService, prices, configs);
     }
 
     @Test

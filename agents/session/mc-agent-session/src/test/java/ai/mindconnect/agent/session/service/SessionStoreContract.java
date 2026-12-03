@@ -308,7 +308,7 @@ public abstract class SessionStoreContract {
     }
 
     @Test
-    void a_closed_turn_takes_no_steering_message_and_drops_what_waited_for_it() {
+    void a_closed_turn_takes_no_steering_message_and_keeps_what_waited_for_it_to_be_handed_on() {
         SessionStore store = store();
         Session session = aSession("s1");
         store.create(session);
@@ -319,7 +319,8 @@ public abstract class SessionStoreContract {
 
         assertThat(closed.accepts(TurnId.of("t1"))).isFalse();
         assertThat(closed.accepts(TurnId.of("t2"))).isTrue();
-        assertThat(store.findSteering(session.id()).waiting()).extracting(WaitingMessage::id).containsExactly("m2");
+        assertThat(store.findSteering(session.id()).waiting()).extracting(WaitingMessage::id)
+                .containsExactly("m1", "m2");
     }
 
     @Test

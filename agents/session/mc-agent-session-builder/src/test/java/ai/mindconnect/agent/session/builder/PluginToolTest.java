@@ -28,6 +28,7 @@ import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -79,7 +80,7 @@ class PluginToolTest {
                 .agent(AgentDefinition.of("helper", "Helps.", "You help."))
                 .plugin(new ToolResultPlugin(), new AttachmentPlugin())
                 .plugin(Plugin.of("probe", installed::set)).build()) {
-            Session opened = runtime.openSession(lead);
+            Session opened = runtime.open(SessionSpec.of(lead));
             // A sub-agent's session with a picture attached: every plugin finds a reason to offer its tools.
             Session session = new Session(opened.id(), opened.userId(), Optional.of(SessionId.of("parent")), lead,
                     Map.of(AttachmentPlugin.ATTACHMENTS, List.of(Map.of("id", "f-1", "name", "owl.png",

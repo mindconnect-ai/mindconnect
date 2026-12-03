@@ -32,9 +32,14 @@ import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
+import java.time.Instant;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * A program that lists a user's sessions and branches one off: a fork starts with what was said and
@@ -49,10 +54,13 @@ class SessionForkTest {
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 10, Map.of());
 
     private final ScriptedModel model = new ScriptedModel();
-    private final SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
+    private final PluginRegistry registry = new DefaultPluginRegistry();
+    private final SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
             .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
             .permissionRule(PermissionRule.ask("bash"))
             .without(SessionTitleGeneratorPlugin.class).build();
+    private final SessionService sessionService = registry.get(SessionService.class);
+    private final TurnService turnService = registry.get(TurnService.class);
 
     @TempDir
     Path directory;
@@ -63,7 +71,7 @@ class SessionForkTest {
     }
 
     private Session open(SessionRuntime runtime, Map<String, Object> metadata) {
-        return runtime.sessionService().open(new SessionSpec(ADA, Optional.empty(), ASSISTANT, metadata));
+        return runtime.open(new SessionSpec(ADA, Optional.empty(), ASSISTANT, metadata, Optional.empty()));
     }
 
     /** Asks in the session with the answer given beforehand, and returns the user's messages the model read. */
@@ -75,7 +83,7 @@ class SessionForkTest {
     }
 
     private static List<String> texts(SessionRuntime runtime, Session session) {
-        return runtime.messages(session.id()).stream().map(TurnMessage::text).toList();
+        return runtime.getMessages(session.id()).stream().map(TurnMessage::text).toList();
     }
 
     @Test
@@ -85,7 +93,7 @@ class SessionForkTest {
                 Session.SUB_AGENT_SESSION_NAMES, List.of("verifier-1")));
         asked(runtime, original, "List the vendors.", "A, B, C.");
 
-        Session fork = runtime.sessionService().fork(original.id());
+        Session fork = runtime.open(SessionSpec.forkOf(original));
 
         assertThat(asked(runtime, original, "Drop A.", "B, C.")).containsExactly("List the vendors.", "Drop A.");
         assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Drop C.");
@@ -95,7 +103,7 @@ class SessionForkTest {
         assertThat(fork.agent()).isEqualTo(ASSISTANT);
         assertThat(fork.metadata()).containsEntry(Session.WORKING_DIRECTORY, "/work/project")
                 .doesNotContainKey(Session.SUB_AGENT_SESSION_NAMES);
-        assertThat(runtime.session(original.id()).metadata())
+        assertThat(runtime.getSession(original.id()).metadata())
                 .containsEntry(Session.SUB_AGENT_SESSION_NAMES, List.of("verifier-1"));
     }
 
@@ -104,12 +112,12 @@ class SessionForkTest {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
 
-        Session child = runtime.sessionService().forkAsChild(original.id());
+        Session child = runtime.open(SessionSpec.forkOf(original).childOf(original.id()));
 
         assertThat(child.parentId()).contains(original.id());
         assertThat(child.userId()).isEqualTo(ADA);
         assertThat(texts(runtime, child)).containsExactly("List the vendors.", "A, B, C.");
-        assertThat(runtime.sessionService().list(ADA)).extracting(Session::id).containsExactly(original.id());
+        assertThat(sessionService.list(ADA)).extracting(Session::id).containsExactly(original.id());
     }
 
     @Test
@@ -118,11 +126,11 @@ class SessionForkTest {
         Thread.sleep(5);
         Session second = open(runtime, Map.of());
         Thread.sleep(5);
-        Session fork = runtime.sessionService().fork(first.id());
-        runtime.sessionService().open(SessionSpec.of(UserId.of("bob"), ASSISTANT));
-        runtime.openSession(ASSISTANT);
+        Session fork = runtime.open(SessionSpec.forkOf(first));
+        runtime.open(SessionSpec.of(UserId.of("bob"), ASSISTANT));
+        runtime.open(SessionSpec.of(ASSISTANT));
 
-        assertThat(runtime.sessionService().list(ADA)).extracting(Session::id)
+        assertThat(sessionService.list(ADA)).extracting(Session::id)
                 .containsExactly(fork.id(), second.id(), first.id());
     }
 
@@ -133,10 +141,10 @@ class SessionForkTest {
         Turn running = queued(original.id(), "Compare them.");
         model.nextRequest();
 
-        Session fork = runtime.sessionService().fork(original.id());
+        Session fork = runtime.open(SessionSpec.forkOf(original));
 
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
-        assertThat(runtime.unfinishedTurn(fork.id())).isEmpty();
+        assertThat(turnService.unfinishedTurn(fork.id())).isEmpty();
         model.answer(TurnMessage.assistant("B is cheapest."));
         assertThat(stood(running.id(), event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
@@ -147,26 +155,27 @@ class SessionForkTest {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
         model.answer(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
-        Turn waiting = runtime.start(original.id(), "Clean up.");
+        Turn waiting = runtime.run(TurnRequest.text(original.id(), "Clean up."));
         model.nextRequest();
 
-        Session fork = runtime.sessionService().fork(original.id());
+        Session fork = runtime.open(SessionSpec.forkOf(original));
 
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
-        assertThat(runtime.turnService().openInterruptions(fork.id())).isEmpty();
+        assertThat(turnService.openInterruptions(fork.id())).isEmpty();
         assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Drop C.");
         model.answer(TurnMessage.assistant("Cleaned up."));
-        Turn ended = runtime.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+        Turn ended = runtime.answer(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
     }
 
     @Test
     void forking_a_session_that_does_not_exist_names_its_id() {
-        SessionService sessions = runtime.sessionService();
+        Session gone = new Session(SessionId.of("no-such-session"), ADA, Optional.empty(), ASSISTANT, Map.of(),
+                Instant.now());
 
-        assertThatThrownBy(() -> sessions.fork(SessionId.of("no-such-session")))
+        assertThatThrownBy(() -> runtime.open(SessionSpec.forkOf(gone)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-session");
-        assertThatThrownBy(() -> sessions.forkAsChild(SessionId.of("no-such-session")))
+        assertThatThrownBy(() -> runtime.open(SessionSpec.forkOf(gone).childOf(gone.id())))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-session");
     }
 
@@ -175,23 +184,24 @@ class SessionForkTest {
             throws InterruptedException {
         Session original;
         Session fork;
-        try (SessionRuntime before = onFiles()) {
+        try (SessionRuntime before = onFiles(new DefaultPluginRegistry())) {
             original = open(before, Map.of());
             asked(before, original, "List the vendors.", "A, B, C.");
-            fork = before.sessionService().fork(original.id());
-            before.openSession(ASSISTANT);
+            fork = before.open(SessionSpec.forkOf(original));
+            before.open(SessionSpec.of(ASSISTANT));
         }
 
-        try (SessionRuntime after = onFiles()) {
-            assertThat(after.sessionService().list(ADA)).extracting(Session::id)
+        PluginRegistry restarted = new DefaultPluginRegistry();
+        try (SessionRuntime after = onFiles(restarted)) {
+            assertThat(restarted.get(SessionService.class).list(ADA)).extracting(Session::id)
                     .containsExactly(fork.id(), original.id());
-            assertThat(asked(after, after.session(fork.id()), "Drop C.", "A, B."))
+            assertThat(asked(after, after.getSession(fork.id()), "Drop C.", "A, B."))
                     .containsExactly("List the vendors.", "Drop C.");
         }
     }
 
-    private SessionRuntime onFiles() {
-        return new SessionRuntimeBuilder().modelGateway(model)
+    private SessionRuntime onFiles(PluginRegistry registry) {
+        return new SessionRuntimeBuilder().registry(registry).modelGateway(model)
                 .plugin(new FileSessionRepositoryPlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, directory)
                 .without(SessionTitleGeneratorPlugin.class).build();
@@ -199,13 +209,13 @@ class SessionForkTest {
 
     /** Queues the message as the session's next turn and returns it as it stands then. */
     private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
-        return runtime.turnService().find(runtime.turnService().submit(
+        return turnService.find(turnService.submit(
                 ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message))).orElseThrow();
     }
 
     /** Follows the turn to its standstill. */
     private Turn stood(ai.mindconnect.agent.loop.domain.TurnId turnId,
                        ai.mindconnect.agent.session.port.in.SessionEventListener listener) {
-        return runtime.follow(turnId, listener).join();
+        return turnService.follow(turnId, listener).standstill().join();
     }
 }

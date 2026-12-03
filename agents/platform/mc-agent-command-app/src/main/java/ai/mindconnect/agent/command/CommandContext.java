@@ -9,15 +9,20 @@ import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * What a command works with: the runtime of this call, the home, the directory the call was made
  * in, and stdout, which a turn writes its answer to while it comes in text mode.
  *
+ * @param registry       the registry the runtime is installed in: what a command asks beyond the
+ *                       runtime's own verbs it asks the services there
  * @param backgroundWait how long {@code ask} and {@code resume} wait for the session tree to rest
  *                       once their turn has stopped; {@code null} for no limit
  */
-record CommandContext(ManagementRuntime runtime, Path home, Path workingDirectory, boolean json, PrintStream out,
+record CommandContext(ManagementRuntime runtime, PluginRegistry registry, Path home, Path workingDirectory, boolean json, PrintStream out,
                       Duration backgroundWait) {
 
     /** @throws CommandException if there is no such session */
@@ -28,8 +33,18 @@ record CommandContext(ManagementRuntime runtime, Path home, Path workingDirector
 
     /** The runtime's own view of the session, which turns are started in. */
     Session session(String id) {
-        return runtime.sessionRuntime().sessionService().find(SessionId.of(id))
+        return sessionService().find(SessionId.of(id))
                 .orElseThrow(() -> noSession(id));
+    }
+
+    /** What waits in a session, whether its tree rests, the turn it has not ended: more than the runtime says. */
+    TurnService turnService() {
+        return registry.get(TurnService.class);
+    }
+
+    /** A session that may not exist, and what it used. */
+    SessionService sessionService() {
+        return registry.get(SessionService.class);
     }
 
     /**

@@ -50,7 +50,7 @@ class DirectoryBuilderMcpTest {
                 .toolResolver(McpToolResolver.of(McpServer.process("orders", orderServer)))
                 .permissionRule(PermissionRule.allow("orders_order_status"))
                 .build()) {
-            Session session = runtime.openSession(SessionSpec.of(ASSISTANT).inDirectory(project));
+            Session session = runtime.open(SessionSpec.of(ASSISTANT).inDirectory(project));
 
             assertThat(runtime.ask(session.id(), "How is A-1002?")).isEqualTo("A-1002 is packed.");
         }

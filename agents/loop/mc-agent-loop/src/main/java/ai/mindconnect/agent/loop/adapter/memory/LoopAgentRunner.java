@@ -35,7 +35,7 @@ public final class LoopAgentRunner implements AgentRunner {
         AgentDefinition agent = agentResolver.resolve(agentTask.agentName()).orElseThrow(
                 () -> new IllegalArgumentException("there is no agent named " + agentTask.agentName()));
         TurnOutcome outcome = loopFactory.apply(agent)
-                .start(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user(agentTask.task()));
+                .run(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user(agentTask.task()));
         if (outcome.status() != TurnOutcome.Status.COMPLETED) {
             throw new IllegalArgumentException("the agent did not finish its task (" + outcome + ")");
         }

@@ -41,7 +41,6 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
 
 /**
@@ -89,8 +88,7 @@ class ToolPermissionTableTest {
             "true, DENY, DENY, DENY",
     })
     void a_loop_a_session_and_an_installation_decide_alike(boolean bindingAsks, PermissionMode given,
-                                                           PermissionEffect rule, Result expected)
-            throws InterruptedException {
+                                                           PermissionEffect rule, Result expected) {
         AgentDefinition agent = AgentDefinition.of("operator", "Operates.", "You operate.")
                 .withToolBindings(ToolBinding.of("deploy").withNeedsApproval(bindingAsks));
         PermissionRule[] rules = rule == null ? new PermissionRule[0]
@@ -109,12 +107,11 @@ class ToolPermissionTableTest {
         AgentLoopBuilder builder = new AgentLoopBuilder().modelGateway(model).tool(deploy).turnAgent(agent)
                 .permissionRule(rules);
         builder.permissionMode(mode);
-        TurnOutcome outcome = builder.build().start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
+        TurnOutcome outcome = builder.build().run(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
         return resultOf(model, outcome.waitsForAnswer());
     }
 
-    private Result inSession(AgentDefinition agent, PermissionMode mode, PermissionRule[] rules)
-            throws InterruptedException {
+    private Result inSession(AgentDefinition agent, PermissionMode mode, PermissionRule[] rules) {
         ran.set(0);
         DeployingModel model = new DeployingModel();
         SessionRuntimeBuilder builder = new SessionRuntimeBuilder().modelGateway(model).tool(deploy).agent(agent)
@@ -125,8 +122,7 @@ class ToolPermissionTableTest {
         }
     }
 
-    private Result inInstallation(AgentDefinition agent, PermissionMode mode, PermissionRule[] rules)
-            throws InterruptedException {
+    private Result inInstallation(AgentDefinition agent, PermissionMode mode, PermissionRule[] rules) {
         ran.set(0);
         DeployingModel model = new DeployingModel();
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().modelGateway(model)
@@ -152,15 +148,8 @@ class ToolPermissionTableTest {
         return Result.RUN;
     }
 
-    private static Turn once(SessionRuntime runtime, AgentDefinition agent) throws InterruptedException {
-        TurnService turns = runtime.turnService();
-        TurnId id = turns.submit(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(ADA, agent)).id(), "Go."));
-        long deadline = System.currentTimeMillis() + 10_000;
-        while (!turns.find(id).orElseThrow().standsStill()) {
-            assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
-            Thread.sleep(10);
-        }
-        return turns.find(id).orElseThrow();
+    private static Turn once(SessionRuntime runtime, AgentDefinition agent) {
+        return runtime.run(TurnRequest.text(runtime.open(SessionSpec.of(ADA, agent)).id(), "Go."));
     }
 
     /** Calls deploy in its first round, then answers; keeps what each round was offered. */

@@ -59,9 +59,4 @@ final class StoredSteeringInbox implements SteeringInbox {
         });
         return closed.get();
     }
-
-    /** The turn broke off: it takes no message any more, and what waited for it is dropped. */
-    void discard() {
-        sessionStore.updateSteering(turn.sessionId(), steering -> steering.closedFor(turn.id()));
-    }
 }

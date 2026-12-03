@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -24,7 +25,9 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 
 /**
  * What {@link ImageDemo} claims, with a model that keeps what it was asked: the picture it ships as a
@@ -51,15 +54,15 @@ class ImageDemoTest {
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.openSession(AgentDefinition.of("assistant", "Looks.", "You answer."));
+            Session session = runtime.open(SessionSpec.of(AgentDefinition.of("assistant", "Looks.", "You answer.")));
 
             byte[] png;
             try (InputStream resource = ImageDemo.class.getResourceAsStream("/triangle.png")) {
                 png = resource.readAllBytes();
             }
 
-            Turn turn = runtime.start(session.id(),
-                    List.of(ContentPart.text(ImageDemo.QUESTION), ContentPart.Image.of(png, "image/png")));
+            Turn turn = runtime.run(new TurnRequest(session.id(),
+                    List.of(ContentPart.text(ImageDemo.QUESTION), ContentPart.Image.of(png, "image/png")), Map.of()));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("A green triangle with 73 on it.");

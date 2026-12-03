@@ -35,6 +35,7 @@ import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.service.InstructionRenderer;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.SessionFork;
+import ai.mindconnect.agent.session.service.SessionUsageReader;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
@@ -118,11 +119,13 @@ public final class TaskQueuePlugin implements Plugin {
             new SessionTurnCleanup(queue.get(), mapper, order).deleted(session);
         });
         registry.contribute(SessionCleanup.class, session -> registry.get(SessionEventHub.class).forget(session));
-        // The turn service is asked at the time of a fork, when it is built: it is not needed to open one.
+        // The turn service is asked at the time of a fork or a count, when it is built: it is not needed to open a session.
         registry.provide(SessionService.class, () -> new DefaultSessionService(
                 registry.get(SessionStore.class), registry.get(SessionRepository.class),
                 new SessionFork(registry.get(SessionStore.class),
                         sessionId -> registry.get(TurnService.class).unfinishedTurn(sessionId)),
+                new SessionUsageReader(registry.get(SessionStore.class), registry.get(SessionRepository.class),
+                        turnId -> registry.get(TurnService.class).find(turnId)),
                 registry.get(SessionEventHub.class)));
         registry.provide(QueuedBackgroundWork.class,
                 () -> new QueuedBackgroundWork(queue.get(),
@@ -148,17 +151,19 @@ public final class TaskQueuePlugin implements Plugin {
             ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
                     registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
             work.accept(ApprovalTimeLimit.TYPE, new CallerBoundWorker(approvalTimeLimit, scope));
-            // A turn's stops are told once the queue has recorded them.
-            queue.addListener(new TurnStopReporter(sessionStore, sessionEventHub, turnTaskMapper, scope, approvalTimeLimit));
+            DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue,
+                    new TurnQueueing(turnTaskMapper, order, answerDispatcher), sessionEventHub, scope,
+                    sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
+                            .map(Session::id).toList());
+            // A turn's stops are told once the queue has recorded them; at its end, what it accepted
+            // and never read becomes a new turn, which the turn service submits.
+            queue.addListener(new TurnStopReporter(sessionStore, sessionEventHub, turnTaskMapper, scope, approvalTimeLimit,
+                    new SteeringHandOver(sessionStore, turnService)));
             work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
                     new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner), hookRunner, sessionEventHub, turnTaskMapper,
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
-            DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue,
-                    new TurnQueueing(turnTaskMapper, order, answerDispatcher), sessionEventHub, scope,
-                    sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
-                            .map(Session::id).toList());
             BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
             work.accept(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
             work.accept(ToolCallWorker.TYPE, new CallerBoundWorker(

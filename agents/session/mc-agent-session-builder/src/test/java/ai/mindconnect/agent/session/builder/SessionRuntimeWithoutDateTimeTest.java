@@ -12,6 +12,8 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -28,9 +30,9 @@ class SessionRuntimeWithoutDateTimeTest {
                 .promptRenderer((template, variables) -> template.replace("{{ agent_name }}",
                         String.valueOf(variables.get("agent_name"))))
                 .without(DateTimePlugin.class).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.openSession(agent);
+            Session session = runtime.open(SessionSpec.of(agent));
             model.answer(TurnMessage.assistant("Done."));
-            runtime.start(session.id(), "Plan.");
+            runtime.run(TurnRequest.text(session.id(), "Plan."));
 
             String instructions = model.nextRequest().instructions();
             assertThat(instructions).startsWith("You are planner.").doesNotContain("## Date and time");

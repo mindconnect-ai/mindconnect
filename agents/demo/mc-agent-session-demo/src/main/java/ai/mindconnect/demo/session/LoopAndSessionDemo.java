@@ -12,6 +12,7 @@ import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -54,7 +55,7 @@ public final class LoopAndSessionDemo {
         }
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().model(model).tool(inStock).build()) {
-            System.out.println("session: " + runtime.ask(runtime.openSession(assistant).id(), question));
+            System.out.println("session: " + runtime.ask(runtime.open(SessionSpec.of(assistant)).id(), question));
         }
     }
 }

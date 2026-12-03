@@ -49,7 +49,7 @@ public final class McpAgentLoopDemo {
 
             String task = "Read todo.txt and write its first item to done.txt.";
             System.out.println("> " + task);
-            TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal(), McpAgentLoopDemo::print),
+            TurnOutcome outcome = loop.run(TurnContext.of(new InMemoryTurnJournal(), McpAgentLoopDemo::print),
                     TurnMessage.user(task));
             System.out.printf("%n[%s]%n", outcome.status());
             System.out.println("done.txt: " + Files.readString(workspace.resolve("done.txt")).strip());

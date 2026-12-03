@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -19,6 +20,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /** A message with an image beside its text, in one call: the model is asked with both parts. */
@@ -42,10 +44,11 @@ class SessionRuntimeContentTest {
         model.answer("A rising line.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "Looks", "Look.")));
+            Session session = runtime.open(SessionSpec.of(AgentDefinition.of("a", "Looks", "Look.")));
 
-            String answer = runtime.ask(session.id(),
-                    List.of(new ContentPart.Text("What does the chart show?"), ContentPart.Image.of(chart)));
+            String answer = runtime.run(new TurnRequest(session.id(),
+                    List.of(new ContentPart.Text("What does the chart show?"), ContentPart.Image.of(chart)), Map.of()))
+                    .answered().text();
 
             assertThat(answer).isEqualTo("A rising line.");
         }
@@ -64,10 +67,10 @@ class SessionRuntimeContentTest {
         model.answer("Two pages.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "Reads", "Read.")));
+            Session session = runtime.open(SessionSpec.of(AgentDefinition.of("a", "Reads", "Read.")));
 
-            Turn turn = runtime.start(session.id(),
-                    List.of(ContentPart.text("How long is it?"), ContentPart.Document.of(report)));
+            Turn turn = runtime.run(new TurnRequest(session.id(),
+                    List.of(ContentPart.text("How long is it?"), ContentPart.Document.of(report)), Map.of()));
 
             assertThat(turn.outcome()).hasValueSatisfying(outcome -> assertThat(outcome.text()).isEqualTo("Two pages."));
         }

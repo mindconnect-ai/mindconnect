@@ -42,6 +42,9 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * The task queue in memory forgets a finished turn's records after the retention, and the session
@@ -76,7 +79,8 @@ class PurgedTurnRecordsTest {
     private static final Duration LONG_ENOUGH = Duration.ofSeconds(10);
 
     private final ScriptedGateway model = new ScriptedGateway();
-    private final SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
+    private final PluginRegistry registry = new DefaultPluginRegistry();
+    private final SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
             .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
             .permissionRule(PermissionRule.ask("bash"))
             .setting(InstallationSetting.TASK_QUEUE_RETENTION, Duration.ofMillis(1))
@@ -84,6 +88,7 @@ class PurgedTurnRecordsTest {
             .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
             .without(SessionTitleGeneratorPlugin.class)
             .build();
+    private final TurnService turnService = registry.get(TurnService.class);
 
     @AfterEach
     void close() {
@@ -92,38 +97,38 @@ class PurgedTurnRecordsTest {
 
     @Test
     void a_session_whose_turn_records_were_forgotten_reads_and_goes_on_as_before() throws Exception {
-        Session session = runtime.openSession(AGENT);
+        Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
         TurnId first = turns().submit(TurnRequest.text(session.id(), "Hi."));
         assertThat(stopped(first).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
 
         forgotten(first);
 
-        assertThat(runtime.messages(session.id())).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
+        assertThat(runtime.getMessages(session.id())).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
         assertThat(turns().find(first)).isEmpty();
         assertThat(turns().messages(session.id(), first)).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
         assertThat(turns().unfinishedTurn(session.id())).isEmpty();
         assertThat(turns().openInterruptions(session.id())).isEmpty();
         assertThat(turns().waitingMessages(session.id())).isEmpty();
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
-        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
 
         model.add(TurnMessage.assistant("Again."));
         assertThat(runtime.ask(session.id(), "Once more.")).isEqualTo("Again.");
         model.add(TurnMessage.assistant("And on."));
         Turn followUp = queued(session.id(), "Go on.");
         assertThat(stopped(followUp.id()).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
-        assertThat(runtime.messages(session.id())).extracting(TurnMessage::text)
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(runtime.getMessages(session.id())).extracting(TurnMessage::text)
                 .containsExactly("Hi.", "Hello.", "Once more.", "Again.", "Go on.", "And on.");
     }
 
     @Test
     void a_forgotten_follow_up_that_was_withdrawn_does_not_hide_the_turn_before_it_that_waits() throws Exception {
-        Session session = runtime.openSession(AGENT);
+        Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         TurnId waiting = turns().submit(TurnRequest.text(session.id(), "Run it."));
-        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_ANSWER);
         Turn withdrawn = queued(session.id(), "And then this.");
         assertThat(turns().withdraw(session.id(), withdrawn.id().value())).isTrue();
 
@@ -144,29 +149,19 @@ class PurgedTurnRecordsTest {
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve("c1"))).contains(waiting);
 
         assertThat(nextStopped.get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(runtime.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
-        assertThat(runtime.messages(session.id())).extracting(TurnMessage::text)
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+        assertThat(runtime.getMessages(session.id())).extracting(TurnMessage::text)
                 .containsSubsequence("Run it.", "Ran it.", "Now this.", "Did this.")
                 .doesNotContain("And then this.");
     }
 
     @Test
-    void a_turn_forgotten_before_its_end_is_heard_is_still_handed_back_by_start() throws Exception {
-        Session session = runtime.openSession(AGENT);
+    void a_turn_forgotten_before_its_end_is_heard_is_still_handed_to_whoever_follows_it() throws Exception {
+        Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
 
-        Turn turn = runtime.start(session.id(), "Hi.", this::holdUntilForgotten);
-
-        assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turn.text()).isEqualTo("Hello.");
-    }
-
-    @Test
-    void a_turn_forgotten_before_its_end_is_heard_still_completes_a_subscribed_submit() throws Exception {
-        Session session = runtime.openSession(AGENT);
-        model.add(TurnMessage.assistant("Hello."));
-
-        Turn turn = runtime.submit(session.id(), "Hi.", this::holdUntilForgotten).get(10, TimeUnit.SECONDS);
+        Turn turn = turnService.follow(turnService.submit(TurnRequest.text(session.id(), "Hi.")), this::holdUntilForgotten)
+                .standstill().get(10, TimeUnit.SECONDS);
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.text()).isEqualTo("Hello.");
@@ -193,17 +188,17 @@ class PurgedTurnRecordsTest {
     }
 
     private TurnService turns() {
-        return runtime.turnService();
+        return turnService;
     }
 
     /** Queues the message as the session's next turn and returns it as it stands then. */
     private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
-        return runtime.turnService().find(runtime.turnService().submit(
+        return turnService.find(turnService.submit(
                 ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message))).orElseThrow();
     }
 
     /** Completes at the turn's standstill. */
     private java.util.concurrent.CompletableFuture<Turn> stopped(ai.mindconnect.agent.loop.domain.TurnId turnId) {
-        return runtime.follow(turnId, event -> { });
+        return turnService.follow(turnId, event -> { }).standstill();
     }
 }

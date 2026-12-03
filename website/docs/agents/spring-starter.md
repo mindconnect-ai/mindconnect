@@ -91,7 +91,7 @@ CommandLineRunner askOnce(SessionRuntime runtime) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
                 .withTools("current_time");
-        Session session = runtime.openSession(assistant);
+        Session session = runtime.open(SessionSpec.of(assistant));
         System.out.println(runtime.ask(session.id(), "What time is it in Canberra?"));
     };
 }

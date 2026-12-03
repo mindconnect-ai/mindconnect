@@ -92,28 +92,30 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | also `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`): `start(…, listener)`, `subscribe(sessionId, …)`, `subscribe(userId, …)` | same | also `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): `sessionManagement().subscribe(user, …)` | same; over SSE in the REST API |
+| Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | also `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`): `runAsync(request, listener)`, `open(spec, listener)`, `listen(sessionId, …)`, `subscribe(userId, …)` | same | also `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): `sessionManagement().subscribe(user, …)` | same; over SSE in the REST API |
 | The answer's text | `TurnOutcome.text()`, `loop.ask(…)` | `Turn.text()` (empty without an answer), `ask(sessionId, …)` | same | same | same |
-| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `ask(sessionId, message, Type.class)` | same | same, through `sessionRuntime()` | same, on the `SessionRuntime` bean |
-| Following a turn ([embedding](./embedding.md#following-a-turn)) | — | `submit(sessionId, …, listener)`, `follow(turnId, listener)`, `turnService().follow(turnId, listener)` (a `TurnFollow` with `standstill()` and `end()`): the listener hears the session tree from where the turn last stood still; the stop events carry the turn | same | same, through `sessionRuntime()` | same |
-| Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(sessionId, content)`, or `steer(sessionId, text)` | same | same | same |
-| Follow-up queued behind the running turn | — | `submit(sessionId, …)` | same | same | same |
+| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `run(TurnRequest.text(sessionId, message).answerAs(Type.class)).answer(Type.class)` | same | same, through `sessionRuntime()` | same, on the `SessionRuntime` bean |
+| Following a turn ([embedding](./embedding.md#following-a-turn)) | — | `runAsync(request, listener)`: the `TurnListener` hears the session tree to the turn's end, and `waiting(turn)` and `ended(turn)` carry the turn; `getTurn(turnId)` says how a turn stands; a host follows a turn under way with `TurnService.follow(turnId, listener)` (a `TurnFollow` with `standstill()` and `end()`) | same | same, through `sessionRuntime()` | same |
+| Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(turnId, content)`, which returns a `Steering`; an accepted message is never lost | same | same | same |
+| Follow-up queued behind the running turn | — | `run(…)` or `runAsync(…)` while a turn runs | same | same | same |
 | Cancel | `loop.cancel(turnId)` | `cancel(turnId)` | same | same | same |
-| Turn waiting for an answer, same process | `loop.resume(turn, answers)` with the same journal | `resume(turnId, answers…)`, `answer(sessionId, …)` | same | same | same |
+| Turn waiting for an answer, same process | `loop.resume(turn, answers)` with the same journal | `answer(turnId, answers…)`; a host: `TurnService.answer(sessionId, …)` | same | same | same |
 | Turn waiting for an answer, after a restart | — | with `dataDirectory(...)` and `plugin(new FileTaskQueuePlugin())` | — (the queue is in memory) | yes, on files; one process per data directory | `mindconnect.task-queue.persistence=file` or `postgres` |
 | Finished turns cleaned up | — | their task-queue records are forgotten after `task-queue.retention`: 1 hour by default, in memory, on files and in Postgres; `0` keeps them | same | same | `mindconnect.task-queue.retention`, same default |
 
 ### The answer as a value
 
-`ask` with a type returns the answer as a value of it, the same at every
-level:
+The answer comes as a value of a type at every level: the loop's `ask` takes the
+type, a session's request asks for it with `answerAs` and its turn gives it with
+`answer(Type.class)`:
 
 ```java
 record Stock(String item, int count, List<String> warehouses) { }
 
 Stock fromLoop = loop.ask(conversation, "How many desks are in stock?", Stock.class);
-Stock fromSession = runtime.ask(session.id(), "How many desks are in stock?", Stock.class);
-Stock fromManagement = management.sessionRuntime().ask(session.id(), "How many desks are in stock?", Stock.class);
+TurnRequest request = TurnRequest.text(session.id(), "How many desks are in stock?").answerAs(Stock.class);
+Stock fromSession = runtime.run(request).answer(Stock.class);
+Stock fromManagement = management.sessionRuntime().run(request).answer(Stock.class);
 ```
 
 The type is a record, or a class with a no-argument constructor, of `String`,
@@ -138,29 +140,29 @@ with an `IllegalArgumentException` that names the part.
   call can call no tool, the answer tool included, and so ends as a plain-text
   answer would (`ANSWER_NOT_GIVEN`). An answer
   in plain text is followed by one reminder within the turn (a user message
-  the runtime writes); a second one ends the turn, and `ask` throws a
+  the runtime writes); a second one ends the turn, and `ask` or `answer(Type.class)` throws a
   `TurnFailedException` of kind `ANSWER_NOT_GIVEN` naming the turn and what it
   said instead.
-- **A turn that does not end.** As with the text `ask`: a turn that waits for
+- **A turn that does not end.** As with `ask` for text: a turn that waits for
   an approval or a question, runs out of output tokens or is cancelled is thrown as
   a `TurnNotCompletedException` with its outcome, and a failed turn as a
-  `TurnFailedException`. The turn resumed with `resume(...)` still gives its
+  `TurnFailedException`. A turn that goes on after its approval is answered still gives its
   answer through the tool; its `text()` is then the answer's JSON.
 
 ## Sessions
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Open | — | `openSession(agent)`, `openSession(SessionSpec)` | same; `SessionSpec.of(agent).inDirectory(project)` | same, and on a stored agent: `sessionManagement().openOn(user, agentId)` | same |
-| List | — | `sessionService().list(userId)` | same | `sessionManagement().list(user)`, with title and status | same; REST, Admin UI |
-| Fork | — | `fork(id)`, `forkAsChild(id)` | same | same | same |
-| Child sessions | — | sub-agents' sessions and forks as children; `subscribeIncludingChildSessions`, `usageIncludingChildSessions` | same | also `sessionManagement().children(id)` | same |
-| Edit and delete | — | — (`messages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)`, `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
+| Open | — | `open(SessionSpec.of(agent))` | same; `SessionSpec.of(agent).inDirectory(project)` | same, and on a stored agent: `sessionManagement().openOn(user, agentId)` | same |
+| List | — | `SessionService.list(userId)` | same | `sessionManagement().list(user)`, with title and status | same; REST, Admin UI |
+| Fork | — | `open(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
+| Child sessions | — | sub-agents' sessions and forks as children; `listen(sessionId, …)` hears them, `SessionService.usageIncludingChildSessions` counts them | same | also `sessionManagement().children(id)` | same |
+| Edit and delete | — | — (`getMessages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)`, `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
 | Deleted after a time without activity | — | — (the session level has no delete) | — | `sessions.retention` (`SessionRetentionPlugin.RETENTION`); unset, 24 hours for sessions in memory, never for sessions on files or in Postgres | `mindconnect.sessions.retention`, same defaults |
-| Images and documents | `TurnMessage.user(List<ContentPart>)` | `start(sessionId, List<ContentPart>)`, `ask(…)` | same | same, and `attachFile(id, attachment)` for the whole session | same |
-| Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `usage(id)`, `usageIncludingChildSessions(id)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |
+| Images and documents | `TurnMessage.user(List<ContentPart>)` | `run(new TurnRequest(sessionId, List<ContentPart>, Map.of()))` | same | same, and `attachFile(id, attachment)` for the whole session | same |
+| Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `SessionService.usage(id)`, `usageIncludingChildSessions(id)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |
 | Title | — | found after the first turn (`SessionTitleGeneratorPlugin`) | same | same, and `rename(id, title)` | same |
-| Status | `TurnOutcome.status()`: `COMPLETED`, `INCOMPLETE`, `CANCELLED`, `WAITING` | `turnService().sessionStatus(id)`: `IDLE`, `BUSY`, `NEEDS_ANSWER`; `awaitIdle(id, timeout)` | same | `ManagedSession.status()`: `IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT` | same |
+| Status | `TurnOutcome.status()`: `COMPLETED`, `INCOMPLETE`, `CANCELLED`, `WAITING` | `TurnService.sessionStatus(id)`: `IDLE`, `BUSY`, `NEEDS_ANSWER`; `TurnService.awaitIdle(id, timeout)` | same | `ManagedSession.status()`: `IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT` | same |
 
 ## Extending
 
@@ -277,7 +279,7 @@ public final class SessionDemo {
                         .build())
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
-            Session session = runtime.openSession(assistant);
+            Session session = runtime.open(SessionSpec.of(assistant));
 
             System.out.println(runtime.ask(session.id(), "How many chairs and desks are in stock?"));
             System.out.println(runtime.ask(session.id(), "And how many of both together?"));

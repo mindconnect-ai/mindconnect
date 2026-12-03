@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.port.in;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -8,6 +9,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -17,6 +21,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
@@ -56,16 +61,17 @@ public interface TurnService {
      * interrupted, and a turn that waits for an answer takes it up only
      * after it is resumed: the message answers nothing.
      *
-     * @return whether the message was accepted; {@code false} when the turn
-     *         has ended, so the caller can submit it as a follow-up instead
+     * <p>A message the turn accepted is never lost: a turn that ends before
+     * taking it up — cancelled, failed, out of output tokens — hands what
+     * still waits for it on as one new turn of the session, behind the
+     * follow-ups already in line.
+     *
+     * @return {@link Steering#TURN_NOT_RUNNING} when the turn has ended and
+     *         nothing happened, so the caller can submit the message as a
+     *         follow-up instead
      * @throws IllegalArgumentException if there is no such turn
      */
-    boolean steer(TurnId turnId, List<ContentPart> content);
-
-    /** As {@link #steer(TurnId, List)}, for a message that is text only. */
-    default boolean steer(TurnId turnId, String message) {
-        return steer(turnId, List.of(new ContentPart.Text(message)));
-    }
+    Steering steer(TurnId turnId, List<ContentPart> content);
 
     /**
      * What waits in the session to be taken up, oldest first: the steering
@@ -236,10 +242,36 @@ public interface TurnService {
      * Completes once the session tree no longer works ({@link #sessionStatus} is no longer
      * {@link SessionStatus#BUSY}): with {@link SessionStatus#IDLE}, or {@link SessionStatus#NEEDS_ANSWER}
      * when the rest waits for an answer — at once for a session that stands so already. The future
-     * is the caller's to drop: cancelling it lets go of the wait; {@code SessionRuntime#awaitIdle}
-     * waits with a time limit.
+     * is the caller's to drop: cancelling it lets go of the wait; {@link #awaitIdle} waits with a
+     * time limit.
      */
     CompletableFuture<SessionStatus> whenIdle(SessionId sessionId);
+
+    /**
+     * Waits until the session and every session beneath it no longer work — no turn runs or stands
+     * in line, no message waits, no sub-agent in the background still works or has its answer on
+     * the way — or until {@code timeout} has passed. What a program calls before it reads the
+     * outcome of work it set going, or before it closes the runtime.
+     *
+     * @return {@link SessionStatus#IDLE} when all is done; {@link SessionStatus#NEEDS_ANSWER} when the
+     *         rest waits for an answer, which {@link #openInterruptions} lists and
+     *         {@link #answer} gives; {@link SessionStatus#BUSY} when the time limit passed first
+     */
+    default SessionStatus awaitIdle(SessionId sessionId, Duration timeout) {
+        CompletableFuture<SessionStatus> idle = whenIdle(sessionId);
+        try {
+            return idle.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            return SessionStatus.BUSY;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the session", e);
+        } catch (ExecutionException e) {
+            throw new IllegalStateException("The wait for the session failed", e.getCause());
+        } finally {
+            idle.cancel(false);     // lets go of the wait; a completed one stays as it is
+        }
+    }
 
     /** Tells the turn to stop; it ends cancelled at the next point it can. */
     void cancel(TurnId turnId);

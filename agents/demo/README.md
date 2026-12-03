@@ -43,7 +43,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 - give an agent the tools of a local or a remote MCP server → `McpAgentLoopDemo`, `RemoteMcpAgentLoopDemo` (mcp)
 
 Under the hood — the bare loop, where the program keeps the conversation itself. These show what the
-session level cannot: the loop's own API, `loop.start`/`loop.resume` with a `TurnJournal` the program
+session level cannot: the loop's own API, `loop.run`/`loop.resume` with a `TurnJournal` the program
 holds.
 
 - an agent loop with one annotated tool, the shortest loop program → `ToolAgentLoopDemo` (loop)

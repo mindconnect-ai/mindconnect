@@ -20,6 +20,7 @@ import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -151,7 +152,7 @@ public final class OwnStorageDemo {
                     registry.provide(SessionMessageRepository.class, () -> store);
                 }))
                 .build()) {
-            Session session = runtime.openSession(assistant);
+            Session session = runtime.open(SessionSpec.of(assistant));
             String question = "What is the capital of Australia?";
             System.out.println("> " + question);
             System.out.println(runtime.ask(session.id(), question));

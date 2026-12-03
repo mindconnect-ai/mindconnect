@@ -20,6 +20,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /**
@@ -60,16 +61,16 @@ class CompanyPolicyDemoTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .permissionRule(PermissionRule.deny("bash"), PermissionRule.ask("file_write"))
                 .build()) {
-            Session session = runtime.openSession(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
 
-            Turn turn = runtime.start(session.id(), "Write notes.txt.");
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Write notes.txt."));
 
             assertThat(model.requests().getFirst().toolNames()).contains("file_write").doesNotContain("bash");
             assertThat(turn.waitsForAnswer()).isTrue();
-            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = runtime.answer(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
-            assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer())
+            assertThat(runtime.run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer())
                     .as("an approval for the session does not count for an ask rule").isTrue();
         }
     }
@@ -88,9 +89,9 @@ class CompanyPolicyDemoTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .plugin(CompanyPolicyDemo.companyPolicy(companyFile))
                 .build()) {
-            Session session = runtime.openSession(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
 
-            Turn turn = runtime.start(session.id(), "Write notes.txt.");
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Write notes.txt."));
 
             assertThat(model.requests().getFirst().toolNames()).contains("file_write").doesNotContain("bash");
             assertThat(turn.waitsForAnswer()).isTrue();
@@ -98,11 +99,11 @@ class CompanyPolicyDemoTest {
             assertThat(project.resolve("notes.txt")).doesNotExist();
 
             // The developer answers "allow always": the call runs, the next one asks again.
-            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = runtime.answer(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
-            assertThat(runtime.start(session.id(), "Write it again.").waitsForAnswer()).isTrue();
+            assertThat(runtime.run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isTrue();
         }
     }
 }

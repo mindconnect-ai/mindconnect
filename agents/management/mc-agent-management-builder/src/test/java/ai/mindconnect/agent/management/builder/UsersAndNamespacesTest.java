@@ -61,7 +61,7 @@ class UsersAndNamespacesTest {
     void a_registry_tool_is_offered_to_an_agent_that_names_it() {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
-                Session session = runtime.sessionRuntime().sessionService()
+                Session session = runtime.sessionRuntime()
                         .open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
                 runtime.sessionRuntime().ask(session.id(), "What is the status of order A-1002?");
             });
@@ -224,7 +224,7 @@ class UsersAndNamespacesTest {
     }
 
     private static Session open(ManagementRuntime runtime, UserId user) {
-        return runtime.sessionRuntime().sessionService().open(SessionSpec.of(user, ASSISTANT));
+        return runtime.sessionRuntime().open(SessionSpec.of(user, ASSISTANT));
     }
 
     private static List<String> said(ManagementRuntime runtime, SessionId session) {

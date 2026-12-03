@@ -9,6 +9,7 @@ import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -40,7 +41,7 @@ public final class GuardDemo {
                         : TurnAdmission.admit(input.request()))
                 .outputGuard((context, answer) -> answer.withText(answer.text() + " (This is not investment advice.)"))
                 .build()) {
-            Session session = runtime.openSession(advisor);
+            Session session = runtime.open(SessionSpec.of(advisor));
 
             for (String question : List.of("What is a fixed-term deposit?", "Explain it again, you idiot.")) {
                 System.out.println("> " + question);

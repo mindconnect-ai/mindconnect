@@ -1,7 +1,7 @@
 package ai.mindconnect.adminui.ui.component;
 
 import ai.mindconnect.adminui.service.SessionCostService;
-import ai.mindconnect.adminui.service.SessionRuntimeStub;
+import ai.mindconnect.adminui.service.SessionServiceStub;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.domain.LlmCallTrace;
@@ -46,7 +46,7 @@ class TraceTableCostColumnTest {
         // From 2026-11-30 (UTC) on, so a call late on the 29th in UTC is not covered.
         prices.save(new LlmPrice(LlmPriceId.random(), "claude", "claude-sonnet-5", LocalDate.parse("2026-11-30"),
                 null, "USD", new BigDecimal("3"), new BigDecimal("15"), new BigDecimal("0.30")));
-        var costs = new SessionCostService(new SessionRuntimeStub().runtime(), prices, configs);
+        var costs = new SessionCostService(new SessionServiceStub().service(), prices, configs);
         List<LlmCallTrace> calls = List.of(
                 // 800k at 3 + 200k cached at 0.30 + 100k out at 15 = 3.96 USD
                 call("priced", Instant.parse("2026-11-30T00:30:00Z"), "claude", "claude-sonnet-5",

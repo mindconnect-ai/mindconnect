@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Timeout;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
@@ -33,7 +34,7 @@ class SessionRuntimeWithoutMcpTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("fast")
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            assertThat(runtime.ask(runtime.openSession(AgentDefinition.of("assistant", "Greets.", "Greet.")).id(), "Hi"))
+            assertThat(runtime.ask(runtime.open(SessionSpec.of(AgentDefinition.of("assistant", "Greets.", "Greet."))).id(), "Hi"))
                     .isEqualTo("answered on fast");
         }
     }

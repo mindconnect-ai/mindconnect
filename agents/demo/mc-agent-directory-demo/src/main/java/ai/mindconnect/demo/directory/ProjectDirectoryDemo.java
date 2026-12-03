@@ -19,6 +19,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -107,10 +108,10 @@ public final class ProjectDirectoryDemo {
                 .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
                         PermissionRule.allow("file_edit"))
                 .build()) {
-            Session session = runtime.openSession(SessionSpec.of(coder).inDirectory(project));
+            Session session = runtime.open(SessionSpec.of(coder).inDirectory(project));
 
             Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.id(), coder.name()));
-            try (Subscription subscription = runtime.subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.listen(session.id(), event -> {
                 event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
                         agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
                 switch (event.event()) {
@@ -127,7 +128,7 @@ public final class ProjectDirectoryDemo {
                 String task = "A 25 % discount on 80 should give 60, but PriceCalculator gives 80. Fix it, add a "
                         + "test and propose a commit message.";
                 System.out.println("> " + task);
-                Turn turn = runtime.start(session.id(), task);
+                Turn turn = runtime.run(TurnRequest.text(session.id(), task));
                 System.out.printf("%n%s%n[%s]%n", turn.text(), turn.status());
             }
         }

@@ -10,6 +10,8 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -39,10 +41,10 @@ public final class ModelCallHookDemo {
                 .build()) {
 
             AgentDefinition assistant = AgentDefinition.of("assistant", "Answers questions.", "Answer in one sentence.");
-            Session session = runtime.openSession(assistant);
-            runtime.start(session.id(), "What is the capital of France?");
+            Session session = runtime.open(SessionSpec.of(assistant));
+            runtime.run(TurnRequest.text(session.id(), "What is the capital of France?"));
             System.out.println("Stored in the session:");
-            for (TurnMessage message : runtime.messages(session.id())) {
+            for (TurnMessage message : runtime.getMessages(session.id())) {
                 System.out.println("  " + message.type() + ": " + message.text());
             }
         }

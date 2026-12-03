@@ -5,7 +5,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.plugin.llm.SessionUsageMapper;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionUsage;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.trace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.trace.domain.TraceId;
 import ai.mindconnect.llm.gateway.service.LlmCostService;
@@ -34,25 +34,25 @@ import java.util.Optional;
 @Service
 public class SessionCostService {
 
-    private final SessionRuntime runtime;
+    private final SessionService sessionService;
     private final LlmCostService llmCostService;
 
-    public SessionCostService(SessionRuntime runtime, LlmPriceRepository llmPriceRepository, LlmConfigRepository llmConfigRepository) {
-        this.runtime = Objects.requireNonNull(runtime, "runtime");
+    public SessionCostService(SessionService sessionService, LlmPriceRepository llmPriceRepository, LlmConfigRepository llmConfigRepository) {
+        this.sessionService = Objects.requireNonNull(sessionService, "sessionService");
         this.llmCostService = new LlmCostService(llmPriceRepository, llmConfigRepository);
     }
 
     /** What the session and every session under it cost; empty for no such session. */
     public Optional<SessionCost> costOf(SessionId sessionId) {
-        return runtime.sessionService().find(sessionId).map(Session::id).map(runtime::usageIncludingChildSessions).map(this::costOf);
+        return sessionService.find(sessionId).map(Session::id).map(sessionService::usageIncludingChildSessions).map(this::costOf);
     }
 
     /** What {@code sessions} cost together, each with the sessions under it; a session gone meanwhile adds nothing. */
     public SessionCost costOf(List<ManagedSession> sessions) {
         SessionUsage total = SessionUsage.NONE;
         for (ManagedSession session : sessions) {
-            total = total.plus(runtime.sessionService().find(session.id())
-                    .map(Session::id).map(runtime::usageIncludingChildSessions).orElse(SessionUsage.NONE));
+            total = total.plus(sessionService.find(session.id())
+                    .map(Session::id).map(sessionService::usageIncludingChildSessions).orElse(SessionUsage.NONE));
         }
         return costOf(total);
     }

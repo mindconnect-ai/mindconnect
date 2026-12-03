@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -26,6 +27,8 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Company rules a developer cannot loosen, in a harness built on {@code DirectorySessionRuntimeBuilder}.
@@ -86,7 +89,7 @@ public final class CompanyPolicyDemo {
                     return BeforeOutcome.proceed(call);
                 }))
                 .build()) {
-            Session session = runtime.openSession(SessionSpec.of(coder)
+            Session session = runtime.open(SessionSpec.of(coder)
                     .inDirectory(Files.createTempDirectory("project")));
             turn(runtime, session, "Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.");
             turn(runtime, session, "Append ' again' to notes.txt.");
@@ -96,17 +99,31 @@ public final class CompanyPolicyDemo {
     /** One turn; every approval it waits for is answered "allow always", which holds for nothing here. */
     private static void turn(SessionRuntime runtime, Session session, String task) {
         System.out.println("> " + task);
-        Turn turn = runtime.start(session.id(), task, CompanyPolicyDemo::print);
-        while (turn.waitsForAnswer()) {
-            List<InterruptionAnswer> answers = new ArrayList<>();
-            for (Interruption waiting : turn.interruptions()) {
-                System.out.println("  asks: " + waiting.call().toolName() + " " + waiting.call().arguments()
-                        + " -> allow always (answered by the demo)");
-                answers.add(InterruptionAnswer.approveForSession(waiting.id()));
+        CompletableFuture<Turn> over = new CompletableFuture<>();
+        runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+            @Override
+            public void event(SessionEvent event) {
+                print(event);
             }
-            turn = runtime.resume(turn.id(), answers, CompanyPolicyDemo::print);
-        }
-        System.out.printf("%n[%s]%n", turn.status());
+
+            // Told after everything the turn said up to its stop; the answers set it going again.
+            @Override
+            public void waiting(Turn turn) {
+                List<InterruptionAnswer> answers = new ArrayList<>();
+                for (Interruption waiting : turn.interruptions()) {
+                    System.out.println("  asks: " + waiting.call().toolName() + " " + waiting.call().arguments()
+                            + " -> allow always (answered by the demo)");
+                    answers.add(InterruptionAnswer.approveForSession(waiting.id()));
+                }
+                runtime.answerAsync(turn.id(), answers.toArray(InterruptionAnswer[]::new));
+            }
+
+            @Override
+            public void ended(Turn turn) {
+                over.complete(turn);
+            }
+        });
+        System.out.printf("%n[%s]%n", over.join().status());
     }
 
     private static void print(SessionEvent event) {

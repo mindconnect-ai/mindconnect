@@ -74,7 +74,7 @@ public final class ApprovalAgentLoopDemo {
                     + "which were deleted and which were refused.";
             System.out.println("> " + task);
             TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), ApprovalAgentLoopDemo::print);
-            TurnOutcome outcome = loop.start(turn, TurnMessage.user(task));
+            TurnOutcome outcome = loop.run(turn, TurnMessage.user(task));
             while (outcome.waitsForAnswer()) {
                 List<InterruptionAnswer> answers = new ArrayList<>();
                 for (Interruption waiting : outcome.interruptions()) {

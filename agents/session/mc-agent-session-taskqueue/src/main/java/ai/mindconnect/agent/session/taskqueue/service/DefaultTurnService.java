@@ -10,10 +10,10 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -115,7 +115,7 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public boolean steer(TurnId turnId, List<ContentPart> content) {
+    public Steering steer(TurnId turnId, List<ContentPart> content) {
         return inbox.steer(turnTaskMapper.turn(turnId).orElseThrow(() ->
                 new IllegalArgumentException("There is no turn " + turnId)), content);
     }
@@ -189,22 +189,7 @@ public final class DefaultTurnService implements TurnService {
         queue.cancel(turnId.value());       // walks the task tree: tool calls and sub-agents with it
         // A parked turn has no worker left to close its calls.
         for (Turn turn : parked) {
-            closeOpenCalls(turn);
-            inbox.discardSteering(turn);
-        }
-    }
-
-    /**
-     * Answers the calls a cancelled turn was waiting for, with the reason the
-     * user sees on their cards. The session's next turn would close them as
-     * well, but only once it begins.
-     */
-    private void closeOpenCalls(Turn turn) {
-        List<TurnMessage> results = TurnHistory.failedResultsForOpenToolCalls(
-                TurnHistory.currentTurn(sessionStore.messages(turn.sessionId())),
-                "Cancelled by user before the tool finished");
-        if (!results.isEmpty()) {
-            sessionStore.append(turn.sessionId(), results);
+            answerDispatcher.closeOpenCalls(turn);
         }
     }
 }

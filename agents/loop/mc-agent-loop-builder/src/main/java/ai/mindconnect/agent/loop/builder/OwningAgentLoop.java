@@ -26,8 +26,8 @@ final class OwningAgentLoop implements AgentLoop {
     }
 
     @Override
-    public TurnOutcome start(TurnContext turn, TurnMessage userMessage) {
-        return loop.start(turn, userMessage);
+    public TurnOutcome run(TurnContext turn, TurnMessage userMessage) {
+        return loop.run(turn, userMessage);
     }
 
     @Override

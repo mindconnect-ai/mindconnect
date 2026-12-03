@@ -43,7 +43,7 @@ class ManagementBundleTest {
                     "assistant", "Answers for Acme.", "You work for Acme."))));
             runtime.runIn(acme, () -> {
                 AgentDefinition assistant = runtime.agentManagement().findByName("assistant").orElseThrow().definition();
-                runtime.sessionRuntime().openSession(SessionSpec.of(anna, assistant));
+                runtime.sessionRuntime().open(SessionSpec.of(anna, assistant));
             });
 
             assertThat(runtime.runIn(acme, () -> runtime.sessionManagement().list(anna).size())).isEqualTo(1);

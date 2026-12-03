@@ -16,6 +16,7 @@ import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
@@ -48,12 +49,12 @@ class SessionRuntimeOnFilesTest {
     void a_session_written_by_one_runtime_is_resumed_by_the_next_over_the_same_directory() {
         Session session;
         try (SessionRuntime before = runtime()) {
-            session = before.openSession(ASSISTANT);
+            session = before.open(SessionSpec.of(ASSISTANT));
             assertThat(before.ask(session.id(), "Hi?")).isEqualTo("Hello.");
         }
 
         try (SessionRuntime after = runtime()) {
-            Session resumed = after.session(session.id());
+            Session resumed = after.getSession(session.id());
             assertThat(resumed.id()).isEqualTo(session.id());
             assertThat(after.ask(resumed.id(), "And now?")).isEqualTo("Hello.");
         }

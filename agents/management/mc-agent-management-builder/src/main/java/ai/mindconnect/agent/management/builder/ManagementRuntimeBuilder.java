@@ -40,7 +40,7 @@ import ai.mindconnect.common.Facade;
  *         .build()) {
  *     runtime.runIn(Scope.of(new Namespace("acme"), anna), () -> {
  *         Session session = runtime.sessionRuntime()
- *                 .openSession(SessionSpec.of(anna, coder).inDirectory(project));
+ *                 .open(SessionSpec.of(anna, coder).inDirectory(project));
  *     });
  * }
  * }</pre>

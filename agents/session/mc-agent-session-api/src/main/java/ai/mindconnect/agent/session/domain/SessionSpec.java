@@ -19,16 +19,20 @@ import java.util.Optional;
  * @param parentId the session it is opened under; empty for one of its own
  * @param agent    the agent that answers in the session: a session without one
  *                 could not run a turn, so there is no spec without one
+ * @param source   the session whose conversation the new one starts with, for a fork
+ *                 ({@link #forkOf}); empty for a session that starts with nothing said
  */
 public record SessionSpec(
         UserId userId,
         Optional<SessionId> parentId,
         AgentDefinition agent,
-        Map<String, Object> metadata
+        Map<String, Object> metadata,
+        Optional<SessionId> source
 ) {
 
     public SessionSpec {
         Objects.requireNonNull(parentId, "parentId");
+        Objects.requireNonNull(source, "source");
         Objects.requireNonNull(agent, "a session needs an agent");
         metadata = Map.copyOf(metadata);
     }
@@ -42,7 +46,7 @@ public record SessionSpec(
 
     /** A session of its own for the user, with no parent and no metadata. */
     public static SessionSpec of(UserId userId, AgentDefinition agent) {
-        return new SessionSpec(userId, Optional.empty(), agent, Map.of());
+        return new SessionSpec(userId, Optional.empty(), agent, Map.of(), Optional.empty());
     }
 
     /** A session for a program that has no users: one of {@link #LOCAL_USER}, with no parent and no metadata. */
@@ -51,11 +55,23 @@ public record SessionSpec(
     }
 
     /**
+     * A fork of {@code source}: a session of the same user, agent and metadata, such as the working
+     * directory, under the same parent, that starts with everything said so far in {@code source}
+     * and goes on on its own. The names of the source's sub-agent sessions stay behind, since the
+     * fork cannot reach those sessions and names its own. {@code forkOf(source).childOf(source.id())}
+     * opens it under its source instead, where it is heard and deleted with it.
+     */
+    public static SessionSpec forkOf(Session source) {
+        return new SessionSpec(source.userId(), source.parentId(), source.agent(),
+                source.withoutMetadata(Session.SUB_AGENT_SESSION_NAMES).metadata(), Optional.of(source.id()));
+    }
+
+    /**
      * This session opened under {@code parent}: it is found among the parent's children, heard
      * with it, and deleted with it.
      */
     public SessionSpec childOf(SessionId parent) {
-        return new SessionSpec(userId, Optional.of(parent), agent, metadata);
+        return new SessionSpec(userId, Optional.of(parent), agent, metadata, source);
     }
 
     /** Where this session's tools work, as its metadata says. */
@@ -85,13 +101,13 @@ public record SessionSpec(
                 changed.put(key, value);
             }
         });
-        return new SessionSpec(userId, parentId, agent, changed);
+        return new SessionSpec(userId, parentId, agent, changed, source);
     }
 
     /** This session with one entry of metadata more, or changed, such as what kind of session it is. */
     public SessionSpec withMetadata(String key, Object value) {
         Map<String, Object> changed = new HashMap<>(metadata);
         changed.put(key, value);
-        return new SessionSpec(userId, parentId, agent, changed);
+        return new SessionSpec(userId, parentId, agent, changed, source);
     }
 }

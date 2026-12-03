@@ -48,7 +48,7 @@ class ManagementRuntimeBuilderTest {
     @Test
     void a_built_runtime_answers_in_a_session() {
         try (ManagementRuntime runtime = runtime()) {
-            Session session = runtime.sessionRuntime().openSession(ASSISTANT);
+            Session session = runtime.sessionRuntime().open(SessionSpec.of(ASSISTANT));
 
             assertThat(runtime.sessionRuntime().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             assertThat(runtime.sessionManagement().find(session.id())).isPresent();
@@ -89,7 +89,7 @@ class ManagementRuntimeBuilderTest {
         ScriptedModel model = new ScriptedModel().alwaysAnswer(ANSWER);
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.sessionRuntime().sessionService()
+            Session session = runtime.sessionRuntime()
                     .open(SessionSpec.of(ASSISTANT).inDirectory(project));
             runtime.sessionRuntime().ask(session.id(), "Hello?");
         }
@@ -128,7 +128,7 @@ class ManagementRuntimeBuilderTest {
         };
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.sessionRuntime().openSession(ASSISTANT);
+            Session session = runtime.sessionRuntime().open(SessionSpec.of(ASSISTANT));
             assertThat(runtime.sessionRuntime().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             Thread.sleep(300);
 

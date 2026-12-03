@@ -145,26 +145,19 @@ final class TurnWorker implements TaskWorker {
             if (sessionStore.messages(turn.sessionId(), turnId).isEmpty()) {
                 turnTaskMapper.began(turn);
                 sessionEventTranslator.began();
-                outcome = loop.start(context, TurnTaskMapper.userMessage(taskContext.task()));
+                outcome = loop.run(context, TurnTaskMapper.userMessage(taskContext.task()));
             } else {
                 outcome = loop.resume(context);
             }
             // A steering message that came after the loop's last look is not left behind with
-            // the turn's end: the turn goes on with it.
+            // the turn's end: the turn goes on with it. A turn that ends any other way hands
+            // what still waits on once its task has ended (SteeringHandOver).
             while (outcome.status() == TurnOutcome.Status.COMPLETED && !steering.closeUnlessWaiting()) {
                 outcome = loop.resume(context);
-            }
-            if (!outcome.waits() && outcome.status() != TurnOutcome.Status.COMPLETED) {
-                steering.discard();
             }
         } catch (RuntimeException e) {
             // A turn that dies under the loop ends too; that it broke off is
             // told once the task has failed.
-            try {
-                steering.discard();
-            } catch (RuntimeException notDiscarded) {
-                e.addSuppressed(notDiscarded);      // why the turn broke off matters more
-            }
             if (taskContext.cancelRequested()) {
                 ended(agentContext, turn, TurnStatus.CANCELLED, Optional.empty(), Optional.empty());
                 throw e;

@@ -6,6 +6,7 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.service.DefaultSessionService;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.SessionFork;
+import ai.mindconnect.agent.session.service.SessionUsageReader;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.loop.domain.AgentTask;
@@ -91,6 +92,8 @@ class PluginsWithoutTaskQueueTest {
         registry.provide(SessionService.class, () -> new DefaultSessionService(registry.get(SessionStore.class),
                 registry.get(SessionRepository.class),
                 new SessionFork(registry.get(SessionStore.class), sessionId -> Optional.empty()),
+                new SessionUsageReader(registry.get(SessionStore.class), registry.get(SessionRepository.class),
+                        turnId -> Optional.empty()),
                 new SessionEventHub(registry.get(SessionStore.class), registry.get(ScopeSupplier.class), List::of)));
         registry.install(new ToolSearchPlugin());
         registry.install(new SubAgentPlugin());

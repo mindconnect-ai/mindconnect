@@ -16,6 +16,7 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 
 /**
  * Three sessions of one user answer at the same time, and one subscription for the user hears them
@@ -69,7 +70,8 @@ public final class ParallelSessionsDemo {
                  }
              })) {
             // Queued without waiting: the three turns run side by side.
-            questions.forEach(question -> runtime.submit(runtime.openSession(assistant).id(), question));
+            questions.forEach(question -> runtime.runAsync(
+                    TurnRequest.text(runtime.open(SessionSpec.of(assistant)).id(), question), event -> { }));
             // Until the subscription has heard each turn end.
             answered.await();
         }

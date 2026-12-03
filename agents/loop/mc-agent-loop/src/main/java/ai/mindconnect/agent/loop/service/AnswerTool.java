@@ -84,7 +84,8 @@ final class AnswerTool {
                         : TurnMessage.toolResult(call.callId(), call.toolName(),
                                 "Error: not executed — the turn ended with its answer.", true));
             }
-            added.add(TurnMessage.assistant(JsonText.of(fitting.get().arguments())));
+            added.add(TurnMessage.assistant(JsonText.of(fitting.get().arguments()))
+                    .with(TurnHistory.STRUCTURED_ANSWER, fitting.get().arguments()));
             return new RoundOutcome(added, RoundOutcome.Outcome.ANSWERED, answer.usage(), List.of());
         }
         calls.stream().filter(call -> call.toolName().equals(TurnHistory.ANSWER_TOOL)).forEach(call ->

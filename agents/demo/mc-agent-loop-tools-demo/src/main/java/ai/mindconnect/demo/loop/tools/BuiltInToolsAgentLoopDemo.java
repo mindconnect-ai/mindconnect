@@ -48,7 +48,7 @@ public final class BuiltInToolsAgentLoopDemo {
             String task = "Write the numbers 1 to 5 to numbers.txt, one per line, then use bash to print the "
                     + "file's line count and the sum of its numbers.";
             System.out.println("> " + task);
-            TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal(), BuiltInToolsAgentLoopDemo::print),
+            TurnOutcome outcome = loop.run(TurnContext.of(new InMemoryTurnJournal(), BuiltInToolsAgentLoopDemo::print),
                     TurnMessage.user(task));
             System.out.printf("%n[%s]%n", outcome.status());
         }

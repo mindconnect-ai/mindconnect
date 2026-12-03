@@ -3,6 +3,7 @@ package ai.mindconnect.demo.session;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -13,7 +14,10 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * An agent with skills from both sources: a {@code SKILL.md} file in a directory, given with
@@ -59,12 +63,23 @@ public final class SkillDemo {
                         "Group the changes under Added, Changed and Fixed, one line each, in plain words."))
                 .build()) {
 
-            Session session = runtime.openSession(assistant);
+            Session session = runtime.open(SessionSpec.of(assistant));
             String task = "Write a commit message for this change: the config loader used to throw a "
                     + "NullPointerException when the file had no API key line; now it falls back to the environment.";
             System.out.println("> " + task);
-            Turn turn = runtime.start(session.id(), task, SkillDemo::print);
-            System.out.printf("%n[%s]%n", turn.status());
+            CompletableFuture<Turn> over = new CompletableFuture<>();
+            runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+                @Override
+                public void event(SessionEvent event) {
+                    print(event);
+                }
+
+                @Override
+                public void ended(Turn turn) {
+                    over.complete(turn);
+                }
+            });
+            System.out.printf("%n[%s]%n", over.join().status());
         }
     }
 

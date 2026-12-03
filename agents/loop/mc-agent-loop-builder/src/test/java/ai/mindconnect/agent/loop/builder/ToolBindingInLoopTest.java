@@ -90,7 +90,7 @@ class ToolBindingInLoopTest {
         AgentLoop loop = loop(agent(SEARCH_ORDERS.withNeedsApproval(true)),
                 new CallingModel("search_orders", Map.of("query", "late")));
 
-        TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Find it."));
+        TurnOutcome outcome = loop.run(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Find it."));
 
         assertThat(outcome.waitsForAnswer()).isTrue();
         assertThat(received).isEmpty();

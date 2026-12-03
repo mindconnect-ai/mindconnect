@@ -4,7 +4,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.trace.plugin.LlmCallTracePlugin;
 import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.service.SessionCostService;
-import ai.mindconnect.adminui.service.SessionRuntimeStub;
+import ai.mindconnect.adminui.service.SessionServiceStub;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -128,11 +128,11 @@ class SessionDialogAccessTest {
         registry.provide(MemoryCompaction.class, () -> sessionId -> 0);
         registry.start();
 
-        var runtime = new SessionRuntimeStub()
-                .session(ALICES, SessionUsage.NONE, SessionUsage.NONE)
-                .session(BOBS, SessionUsage.NONE, SessionUsage.NONE)
-                .runtime();
-        var costs = new SessionCostService(runtime, new InMemoryLlmPriceRepository(LlmScopeSupplier.local()),
+        var sessionService = new SessionServiceStub()
+                .session(ALICES, SessionUsage.NONE)
+                .session(BOBS, SessionUsage.NONE)
+                .service();
+        var costs = new SessionCostService(sessionService, new InMemoryLlmPriceRepository(LlmScopeSupplier.local()),
                 new InMemoryLlmConfigRepository(LlmScopeSupplier.local()));
         var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry, authEnabled)),
                 currentUsers());

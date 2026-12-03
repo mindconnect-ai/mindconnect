@@ -28,6 +28,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
@@ -96,7 +97,7 @@ class PropertyLlmConfigTest {
     void an_agent_that_names_no_model_answers_on_the_config_of_the_properties_and_nothing_is_stored() {
         application().run(context -> {
             SessionRuntime runtime = context.getBean(SessionRuntime.class);
-            Session session = runtime.openSession(ASSISTANT);
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
 
             assertThat(runtime.ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
             // The first turn starts the title in the background; until it is stored, the model may still be
@@ -140,7 +141,7 @@ class PropertyLlmConfigTest {
     private static String titleOf(SessionRuntime runtime, SessionId sessionId) throws InterruptedException {
         Instant deadline = Instant.now().plus(Duration.ofSeconds(10));
         while (Instant.now().isBefore(deadline)) {
-            Object title = runtime.session(sessionId).metadata().get(SessionTitleGeneratorPlugin.TITLE);
+            Object title = runtime.getSession(sessionId).metadata().get(SessionTitleGeneratorPlugin.TITLE);
             if (title != null) {
                 return title.toString();
             }

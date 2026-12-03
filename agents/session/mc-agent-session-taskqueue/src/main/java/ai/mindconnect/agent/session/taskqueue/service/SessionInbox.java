@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -37,15 +38,16 @@ final class SessionInbox {
      * Keeps the message for the turn; refused for a turn that has ended. The store refuses it
      * too once the turn has closed its steering, which covers a turn that ends right now.
      */
-    boolean steer(Turn turn, List<ContentPart> content) {
+    Steering steer(Turn turn, List<ContentPart> content) {
         if (turn.status().isFinal()) {
-            return false;
+            return Steering.TURN_NOT_RUNNING;
         }
         WaitingMessage message = new WaitingMessage(UUID.randomUUID().toString(), WaitingMessage.Kind.STEERING,
                 turn.id(), content, Instant.now());
-        return sessionStore.updateSteering(turn.sessionId(),
+        boolean kept = sessionStore.updateSteering(turn.sessionId(),
                         steering -> steering.accepts(turn.id()) ? steering.with(message) : steering)
-                .waiting().stream().anyMatch(kept -> kept.id().equals(message.id()));
+                .waiting().stream().anyMatch(waiting -> waiting.id().equals(message.id()));
+        return kept ? Steering.ACCEPTED : Steering.TURN_NOT_RUNNING;
     }
 
     /** The steering messages, then the follow-ups, each oldest first. */
@@ -75,11 +77,6 @@ final class SessionInbox {
             }
         }
         return withdrawn;
-    }
-
-    /** A turn cancelled while parked: no worker of it is left to close its steering. */
-    void discardSteering(Turn turn) {
-        sessionStore.updateSteering(turn.sessionId(), steering -> steering.closedFor(turn.id()));
     }
 
     /**

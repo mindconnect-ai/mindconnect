@@ -41,7 +41,7 @@ public final class RemoteMcpAgentLoopDemo {
 
             String task = "Which transports does the repository modelcontextprotocol/java-sdk support?";
             System.out.println("> " + task);
-            TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal(), RemoteMcpAgentLoopDemo::print),
+            TurnOutcome outcome = loop.run(TurnContext.of(new InMemoryTurnJournal(), RemoteMcpAgentLoopDemo::print),
                     TurnMessage.user(task));
             System.out.printf("%n[%s]%n", outcome.status());
         }

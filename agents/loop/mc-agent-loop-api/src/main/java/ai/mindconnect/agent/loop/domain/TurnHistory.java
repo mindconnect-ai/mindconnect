@@ -45,6 +45,13 @@ public final class TurnHistory {
      */
     public static final String ANSWER_TOOL = "structured_output";
 
+    /**
+     * Metadata key on the final message of a turn that gave a structured answer: the answer as parsed
+     * JSON — the arguments of the {@link #ANSWER_TOOL} call that fit — beside the message's JSON text,
+     * so the value is read from the turn's answer alone.
+     */
+    public static final String STRUCTURED_ANSWER = "structuredAnswer";
+
     /** What a model reads for a call that has no result. */
     public static final String NO_RESULT = "Error: this call has no result — the turn that made it ended before the "
             + "tool answered, so it may not have run.";
@@ -61,34 +68,21 @@ public final class TurnHistory {
     }
 
     /**
-     * The answer the turn gave as a value of {@code type}: the arguments of its call of the
-     * {@link #ANSWER_TOOL} that succeeded.
+     * The answer of a turn asked for a structured one, as a value of {@code type}: what its final
+     * message carries under {@link #STRUCTURED_ANSWER}.
      *
-     * @param turn   the messages the turn wrote
+     * @param answer the turn's final message
      * @param turnId named in the failure
      * @throws TurnFailedException of kind {@link TurnFailure.Kind#ANSWER_NOT_GIVEN} when the turn gave
      *                             no such answer
      */
-    public static <T> T answer(List<TurnMessage> turn, TurnId turnId, Class<T> type) {
-        Set<String> accepted = turn.stream()
-                .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT && !message.failed()
-                        && message.toolName().filter(ANSWER_TOOL::equals).isPresent())
-                .flatMap(message -> message.callId().stream())
-                .collect(Collectors.toSet());
-        return turn.stream()
-                .filter(message -> message.type() == TurnMessage.Type.TOOL_CALL)
-                .flatMap(message -> message.toolCalls().stream())
-                .filter(call -> accepted.contains(call.callId()))
-                .reduce((first, second) -> second)
-                .map(call -> TypeSchema.of(type).valueOf(call.arguments()))
-                .orElseThrow(() -> new TurnFailedException(new TurnFailure(TurnFailure.Kind.ANSWER_NOT_GIVEN,
-                        "Turn " + turnId + " ended without giving its answer as a " + type.getSimpleName()
-                                + "; it answered: " + lastAnswer(turn)), null));
-    }
-
-    private static String lastAnswer(List<TurnMessage> turn) {
-        return turn.stream().filter(message -> message.type() == TurnMessage.Type.ASSISTANT)
-                .reduce((first, second) -> second).map(TurnMessage::text).orElse("nothing");
+    public static <T> T answer(TurnMessage answer, TurnId turnId, Class<T> type) {
+        if (!answer.metadata().containsKey(STRUCTURED_ANSWER)) {
+            throw new TurnFailedException(new TurnFailure(TurnFailure.Kind.ANSWER_NOT_GIVEN,
+                    "Turn " + turnId + " ended without giving its answer as a " + type.getSimpleName()
+                            + "; it answered: " + answer.text()), null);
+        }
+        return TypeSchema.of(type).valueOf(answer.metadata().get(STRUCTURED_ANSWER));
     }
 
     /**

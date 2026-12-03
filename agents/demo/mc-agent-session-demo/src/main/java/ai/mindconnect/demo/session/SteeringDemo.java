@@ -1,7 +1,9 @@
 package ai.mindconnect.demo.session;
 
+import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
@@ -13,16 +15,24 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * Talking to a turn while it runs: the turn looks up three vendors one at a time, and when the first
- * lookup starts the listener says "leave vendor C out" into the turn with {@code steer}. The message
+ * lookup starts the program says "leave vendor C out" into the turn with {@code steer}, naming the turn
+ * by the id {@code runAsync} returned. The message
  * becomes part of the running turn — taken up once the lookup underway is done, before the model is
  * asked again; the listener hears the moment — and the answer leaves C out. A message that should wait
- * for its own turn is a {@code submit} ({@code FollowUpDemo}).
+ * for its own turn is a further {@code run} ({@code FollowUpDemo}).
  *
- * <p>The listener hears events on a thread of its own, so what it steers lands at the next moment the
+ * <p>The listener hears events on a thread of its own, so what is steered lands at the next moment the
  * turn looks: here the lookup takes a second, as a remote price list would, and the message is in
  * before the model reads A's price. Prints the lookups, {@code >> taken into the turn: Leave vendor C
  * out, …} after the first, and an answer that names B.
@@ -47,7 +57,7 @@ public final class SteeringDemo {
         }
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         AgentDefinition buyer = AgentDefinition.of("buyer", "Compares vendors.",
                 "You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
                         + "answer, never several at once. What the user says while you work changes the task. "
@@ -62,28 +72,38 @@ public final class SteeringDemo {
                         .build())
                 .tool(MethodTool.of(new PriceList()::priceOf))
                 .build()) {
-            Session session = runtime.openSession(buyer);
+            Session session = runtime.open(SessionSpec.of(buyer));
             String task = "Look up vendors A, B and C and tell me which is the cheapest.";
             String correction = "Leave vendor C out, they went out of business.";
 
             System.out.println("> " + task);
-            AtomicBoolean steered = new AtomicBoolean();
-            runtime.start(session.id(), task, event -> {
-                switch (event.event()) {
-                    case TurnStreamEvent.ToolCallStarted call -> {
-                        System.out.println("  " + call.toolName() + " " + call.arguments());
-                        // A session runs one turn at a time: the session names the turn to steer.
-                        if (steered.compareAndSet(false, true)) {
-                            runtime.steer(session.id(), correction);
+            CountDownLatch firstLookup = new CountDownLatch(1);
+            CompletableFuture<Turn> over = new CompletableFuture<>();
+            TurnId turn = runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+                @Override
+                public void event(SessionEvent event) {
+                    switch (event.event()) {
+                        case TurnStreamEvent.ToolCallStarted call -> {
+                            System.out.println("  " + call.toolName() + " " + call.arguments());
+                            firstLookup.countDown();
                         }
+                        case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result());
+                        case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
+                        // The moment the turn takes the message up, between two model calls.
+                        case SessionStreamEvent.Steered taken -> System.out.println(">> taken into the turn: " + taken.text());
+                        default -> { }
                     }
-                    case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result());
-                    case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
-                    // The moment the turn takes the message up, between two model calls.
-                    case SessionStreamEvent.Steered taken -> System.out.println(">> taken into the turn: " + taken.text());
-                    default -> { }
+                }
+
+                @Override
+                public void ended(Turn turn) {
+                    over.complete(turn);
                 }
             });
+            // runAsync named the turn: the message goes into it while the first lookup is underway.
+            firstLookup.await();
+            runtime.steer(turn, List.of(ContentPart.text(correction)));
+            over.join();
             System.out.println();
         }
     }

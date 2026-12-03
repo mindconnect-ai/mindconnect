@@ -16,14 +16,17 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * A session and a turn that outlive their runtime, without a database: {@code dataDirectory(path)}
  * keeps the sessions in files under a data directory, {@code FileTaskQueuePlugin} the turns beside them. The first
  * runtime talks and is closed; a second one over the same directory — as after a restart of the program —
- * resumes the session by its id and remembers the first exchange. Then a turn stops to ask whether it may
- * deploy, the runtime is closed while it waits, and a third runtime finds the turn, approves and finishes it.
+ * continues the session by its id and remembers the first exchange. Then a turn stops to ask whether it may
+ * deploy, the runtime is closed while it waits, and a third runtime finds the turn by its id, approves and finishes it.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.RestartDemo}
@@ -40,8 +43,9 @@ public final class RestartDemo {
                 .withTools("deploy");
 
         SessionId sessionId;
+        TurnId waitingTurn;
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
-            sessionId = runtime.openSession(assistant).id();
+            sessionId = runtime.open(SessionSpec.of(assistant)).id();
             String introduction = "My name is Ada and my favourite colour is teal.";
             System.out.println("> " + introduction + "\n" + runtime.ask(sessionId, introduction));
         }
@@ -54,7 +58,7 @@ public final class RestartDemo {
 
             // Part two: a turn that waits for an approval when the runtime closes.
             String request = "Deploy version 1.2 to staging.";
-            Turn waiting = runtime.start(sessionId, request);
+            Turn waiting = runtime.run(TurnRequest.text(sessionId, request));
             System.out.println("> " + request);
             if (!waiting.waitsForAnswer()) {
                 System.out.println("The model did not ask to deploy: " + waiting.text());
@@ -62,14 +66,15 @@ public final class RestartDemo {
             }
             Interruption asked = waiting.interruptions().getFirst();
             System.out.println("[waits for an approval of " + asked.call().toolName() + " " + asked.call().arguments() + "]");
+            waitingTurn = waiting.id();
         }
 
-        System.out.println("--- the runtime is closed while the turn waits; a new one finds it ---");
+        System.out.println("--- the runtime is closed while the turn waits; a new one finds it by its id ---");
 
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
-            Turn open = runtime.unfinishedTurn(sessionId).orElseThrow();
+            Turn open = runtime.getTurn(waitingTurn);
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
-            Turn ended = runtime.resume(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
+            Turn ended = runtime.answer(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
             System.out.println(ended.text() + "\n[" + ended.status() + "]");
         }
     }

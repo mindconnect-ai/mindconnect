@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -99,8 +98,8 @@ class EffectiveConfigurationTest {
 
                     context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));
                     AgentDefinition caller = HELPER.withSubAgents(List.of("helper"));
-                    Session child = sessions.open(new SessionSpec(UserId.of("ada"), Optional.of(root.id()), HELPER, Map.of()));
-                    Session grandchild = sessions.open(new SessionSpec(UserId.of("ada"), Optional.of(child.id()), HELPER, Map.of()));
+                    Session child = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER).childOf(root.id()));
+                    Session grandchild = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER).childOf(child.id()));
                     ChildSessionFactory children = registry.get(ChildSessionFactory.class);
                     assertThat(children.open(List.of(new AgentTask("helper", "Look.", null, false, false)), caller, child, "c1")).isNotNull();
                     assertThatThrownBy(() -> children.open(List.of(new AgentTask("helper", "Look.", null, false, false)), caller, grandchild, "c2"))

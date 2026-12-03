@@ -14,7 +14,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionUsage;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.SessionService;
 
 /**
  * {@code mc session show <id> [--messages]}: one session and the sessions directly under it, with
@@ -104,10 +104,10 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
 
     /** What the session used, with and without its child sessions, and what that cost at the home's prices. */
     private SessionUsageSummary usage(CommandContext context) {
-        SessionRuntime runtime = context.runtime().sessionRuntime();
+        SessionService sessionService = context.sessionService();
         Session session = context.session(sessionId);
-        SessionUsage usageWithChildren = runtime.usageIncludingChildSessions(session.id());
-        return SessionUsageSummary.of(runtime.usage(session.id()), usageWithChildren,
+        SessionUsage usageWithChildren = sessionService.usageIncludingChildSessions(session.id());
+        return SessionUsageSummary.of(sessionService.usage(session.id()), usageWithChildren,
                 ConfiguredPrice.cost(context.home(), usageWithChildren));
     }
 

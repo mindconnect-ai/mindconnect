@@ -44,7 +44,7 @@ import ai.mindconnect.common.Facade;
  *                 .build())
  *         .tool(currentTime)
  *         .build()) {
- *     Session session = runtime.openSession(assistant);
+ *     Session session = runtime.open(SessionSpec.of(assistant));
  *     System.out.println(runtime.ask(session.id(), "What time is it in Tokyo?"));
  * }
  * }</pre>
@@ -295,8 +295,9 @@ public final class SessionRuntimeBuilder {
 
     /**
      * The registry the runtime's plugins are installed in, for a host that asks it for more than
-     * sessions and turns — the services its own plugins provide, an application's beans. The
-     * runtime starts it and closes it with itself. A program that only runs sessions leaves it out.
+     * the runtime offers — the {@code SessionService} and the {@code TurnService} behind it, the
+     * services its own plugins provide, an application's beans. The runtime starts it and closes it
+     * with itself. A program that only runs sessions leaves it out.
      */
     public SessionRuntimeBuilder registry(PluginRegistry registry) {
         part.registry = registry;

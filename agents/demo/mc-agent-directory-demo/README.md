@@ -30,7 +30,7 @@ try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
         .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
                 PermissionRule.allow("file_edit"))
         .build()) {
-    Session session = runtime.openSession(SessionSpec.of(coder).inDirectory(project));
+    Session session = runtime.open(SessionSpec.of(coder).inDirectory(project));
     ...
 }
 ```
@@ -53,7 +53,7 @@ sub-agent started, with where it came from — read off the events (`SkillPlugin
 
 [`ParallelSessionsDemo`](src/main/java/ai/mindconnect/demo/directory/ParallelSessionsDemo.java)
 opens three sessions for the one user of the machine (`SessionSpec.LOCAL_USER`) and sets a question going in each without waiting
-(`submit`). One subscription for the user, `runtime.subscribe(SessionSpec.LOCAL_USER, listener)`,
+(`runAsync`). One subscription for the user, `runtime.subscribe(SessionSpec.LOCAL_USER, listener)`,
 hears all three; each line is an event prefixed with the first characters of its session's id, so the
 turns are seen to interleave, and each session's answer is printed as one line when its turn ends. It ends once the subscription has heard each turn end.
 

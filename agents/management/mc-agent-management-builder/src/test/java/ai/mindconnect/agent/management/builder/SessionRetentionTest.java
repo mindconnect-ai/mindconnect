@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -98,10 +100,10 @@ class SessionRetentionTest {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
             runtime.sessionRuntime().ask(idle.id(), "Hi.");
-            Session child = runtime.sessionRuntime().forkAsChild(idle.id());
+            Session child = runtime.sessionRuntime().open(SessionSpec.forkOf(idle).childOf(idle.id()));
             Session waiting = open(runtime);
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
-            assertThat(runtime.sessionRuntime().start(waiting.id(), "Deploy it.").waitsForAnswer()).isTrue();
+            assertThat(runtime.sessionRuntime().run(TurnRequest.text(waiting.id(), "Deploy it.")).waitsForAnswer()).isTrue();
 
             assertThat(SessionRetentionPlugin.retention(registry)).isEqualTo(Duration.ofHours(24));
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofHours(23)))).isZero();
@@ -109,7 +111,7 @@ class SessionRetentionTest {
 
             assertThat(runtime.sessionManagement().find(idle.id())).isEmpty();
             assertThat(runtime.sessionManagement().find(child.id())).isEmpty();
-            assertThat(runtime.sessionRuntime().sessionService().find(idle.id())).isEmpty();
+            assertThat(registry.get(SessionService.class).find(idle.id())).isEmpty();
             assertThat(runtime.sessionManagement().find(waiting.id())).isPresent();
             // The sweep of this hour was queued at the start, in the installation's namespace.
             long hour = Instant.now().getEpochSecond() / 3600;
@@ -139,7 +141,7 @@ class SessionRetentionTest {
             model.add(TurnMessage.assistant("Hello."));
             runtime.sessionRuntime().ask(idle.id(), "Hi.");
             Session root = open(runtime);
-            Session child = runtime.sessionRuntime().forkAsChild(root.id());
+            Session child = runtime.sessionRuntime().open(SessionSpec.forkOf(root).childOf(root.id()));
             Thread.sleep(50);
             model.add(TurnMessage.assistant("Still here."));
             runtime.sessionRuntime().ask(child.id(), "Are you there?");
@@ -155,7 +157,7 @@ class SessionRetentionTest {
             assertThat(runtime.sessionManagement().find(child.id())).isPresent();
             assertThat(deleted).isEqualTo(1);
             assertThat(runtime.sessionManagement().find(idle.id())).isEmpty();
-            assertThat(runtime.sessionRuntime().sessionService().find(idle.id())).isEmpty();
+            assertThat(registry.get(SessionService.class).find(idle.id())).isEmpty();
 
             assertThat(sweep().sweep(childActive.plus(Duration.ofHours(1)).plusMillis(1))).isEqualTo(1);
             assertThat(runtime.sessionManagement().find(root.id())).isEmpty();
@@ -206,6 +208,6 @@ class SessionRetentionTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return runtime.sessionRuntime().openSession(SessionSpec.of(ADA, OPERATOR));
+        return runtime.sessionRuntime().open(SessionSpec.of(ADA, OPERATOR));
     }
 }

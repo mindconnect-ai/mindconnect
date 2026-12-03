@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -109,6 +112,8 @@ class TurnAfterRestartTest {
     Path data;
 
     private final ScriptedModel model = new ScriptedModel();
+    /** The registry of the runtime built last: the test's runtimes follow one another. */
+    private PluginRegistry registry;
     private final AtomicInteger deployed = new AtomicInteger();
     private final Tool deploy = Tool.of("deploy", "Deploys.", Schema.object(), arguments -> {
         deployed.incrementAndGet();
@@ -121,15 +126,15 @@ class TurnAfterRestartTest {
         SessionId session = turnWaitingFor(call("deploy", Map.of()));
 
         try (ManagementRuntime after = installation()) {
-            Interruption open = onlyOpenInterruption(after, session);
+            Interruption open = onlyOpenInterruption(session);
             assertThat(open.kind()).isEqualTo(Interruption.TOOL_APPROVAL);
             model.answer(TurnMessage.assistant("Deployed."));
-            Turn ended = resume(after, open, InterruptionAnswer.approve(open.id()));
+            Turn ended = answer(after, open, InterruptionAnswer.approve(open.id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Deployed.");
             assertThat(deployed).hasValue(1);
-            assertThat(after.sessionRuntime().turnService().openInterruptions(session)).isEmpty();
+            assertThat(turns().openInterruptions(session)).isEmpty();
         }
     }
 
@@ -139,9 +144,9 @@ class TurnAfterRestartTest {
         SessionId session = turnWaitingFor(call("deploy", Map.of()));
 
         try (ManagementRuntime after = installation()) {
-            Interruption open = onlyOpenInterruption(after, session);
+            Interruption open = onlyOpenInterruption(session);
             model.answer(TurnMessage.assistant("Not deployed."));
-            Turn ended = resume(after, open, InterruptionAnswer.reject(open.id(), "Not today"));
+            Turn ended = answer(after, open, InterruptionAnswer.reject(open.id(), "Not today"));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Not deployed.");
@@ -154,10 +159,10 @@ class TurnAfterRestartTest {
         SessionId session = turnWaitingFor(call("ask_user", Map.of("question", "Which stage?")));
 
         try (ManagementRuntime after = installation()) {
-            Interruption open = onlyOpenInterruption(after, session);
+            Interruption open = onlyOpenInterruption(session);
             assertThat(open.kind()).isEqualTo(Interruption.USER_INPUT);
             model.answer(TurnMessage.assistant("Staging it is."));
-            Turn ended = resume(after, open, InterruptionAnswer.text(open.id(), "Staging"));
+            Turn ended = answer(after, open, InterruptionAnswer.text(open.id(), "Staging"));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(model.prompts.stream().anyMatch(prompt -> prompt.history().getLast().text().contains("Staging")))
@@ -178,20 +183,20 @@ class TurnAfterRestartTest {
         try (ManagementRuntime before = installation()) {
             session = open(before);
             model.answer(TurnMessage.assistant("Hello."));
-            first = before.sessionRuntime().start(session.id(), "Hi.");
+            first = before.sessionRuntime().run(TurnRequest.text(session.id(), "Hi."));
             assertThat(first.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(before.sessionRuntime().turnService().find(first.id())).isPresent();
+            assertThat(turns().find(first.id())).isPresent();
         }
         endedTwoHoursAgo(data.resolve("task-queue/tasks"));
 
         try (ManagementRuntime after = installation()) {
             SessionRuntime sessions = after.sessionRuntime();
             model.answer(TurnMessage.assistant("Hello again."));
-            Turn second = sessions.start(session.id(), "Still there?");
+            Turn second = sessions.run(TurnRequest.text(session.id(), "Still there?"));
 
             assertThat(second.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(sessions.turnService().find(first.id())).isEmpty();
-            assertThat(sessions.turnService().find(second.id())).isPresent();
+            assertThat(turns().find(first.id())).isEmpty();
+            assertThat(turns().find(second.id())).isPresent();
             assertThat(taskFiles()).noneMatch(file -> file.getFileName().toString().startsWith(first.id().value()));
             assertThat(model.prompts.stream().filter(prompt -> prompt.history().getLast().text().equals("Still there?"))
                     .findFirst().orElseThrow().history()).extracting(TurnMessage::text).contains("Hi.", "Hello.");
@@ -209,9 +214,9 @@ class TurnAfterRestartTest {
         SessionId session = turnWaitingFor(tenYears, call("deploy", Map.of()));
 
         try (ManagementRuntime after = installation(tenYears)) {
-            Interruption open = onlyOpenInterruption(after, session);
+            Interruption open = onlyOpenInterruption(session);
             model.answer(TurnMessage.assistant("Deployed."));
-            Turn ended = resume(after, open, InterruptionAnswer.approve(open.id()));
+            Turn ended = answer(after, open, InterruptionAnswer.approve(open.id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(deployed).hasValue(1);
@@ -230,15 +235,15 @@ class TurnAfterRestartTest {
         TurnId running;
         try (ManagementRuntime before = installation()) {
             session = open(before);
-            running = before.sessionRuntime().turnService().submit(TurnRequest.text(session.id(), "Deploy it."));
+            running = before.sessionRuntime().runAsync(TurnRequest.text(session.id(), "Deploy it."), event -> { });
             model.nextPrompt();
         }
 
         try (ManagementRuntime after = installation()) {
             SessionRuntime sessions = after.sessionRuntime();
-            Session resumed = sessions.session(session.id());
+            Session resumed = sessions.getSession(session.id());
             model.answer(TurnMessage.assistant("Done."), TurnMessage.assistant("Still here."));
-            Turn ended = sessions.follow(sessions.turnService().find(running).orElseThrow().id(), event -> { }).join();
+            Turn ended = turns().follow(running, event -> { }).end().join();
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(sessions.ask(resumed.id(), "Are you there?")).isEqualTo("Still here.");
@@ -259,7 +264,7 @@ class TurnAfterRestartTest {
         TurnId running;
         try (ManagementRuntime before = installation(live, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
             session = open(before);
-            running = before.sessionRuntime().turnService().submit(TurnRequest.text(session.id(), "Deploy it."));
+            running = before.sessionRuntime().runAsync(TurnRequest.text(session.id(), "Deploy it."), event -> { });
             model.nextPrompt();
             copy(live, crashed);
             model.answer(TurnMessage.assistant("Too late."));
@@ -267,16 +272,20 @@ class TurnAfterRestartTest {
 
         try (ManagementRuntime after = installation(crashed, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
             SessionRuntime sessions = after.sessionRuntime();
-            Session resumed = sessions.session(session.id());
+            Session resumed = sessions.getSession(session.id());
 
-            assertThat(sessions.turnService().find(running)).hasValueSatisfying(turn ->
-                    assertThat(turn.status()).isEqualTo(TurnStatus.FAILED));
+            assertThat(sessions.getTurn(running).status()).isEqualTo(TurnStatus.FAILED);
             model.answer(TurnMessage.assistant("Hello again."));
             assertThat(sessions.ask(resumed.id(), "Are you there?")).isEqualTo("Hello again.");
         }
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
+
+    /** The turn service of the runtime built last, for what a host asks beyond the facade. */
+    private TurnService turns() {
+        return registry.get(TurnService.class);
+    }
 
     private ManagementRuntime installation() {
         return installation(PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue());
@@ -287,13 +296,14 @@ class TurnAfterRestartTest {
     }
 
     private ManagementRuntime installation(Path dataDirectory, Duration approvalTimeLimit) {
-        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(dataDirectory)
+        registry = new DefaultPluginRegistry();
+        return new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(dataDirectory)
                 .tool(deploy).agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit).build();
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR));
+        return runtime.sessionRuntime().open(SessionSpec.of(ADA, OPERATOR));
     }
 
     private SessionId turnWaitingFor(TurnMessage call) throws InterruptedException {
@@ -305,22 +315,21 @@ class TurnAfterRestartTest {
         try (ManagementRuntime before = installation(approvalTimeLimit)) {
             Session session = open(before);
             model.answer(call);
-            Turn waiting = before.sessionRuntime().start(session.id(), "Deploy it.");
+            Turn waiting = before.sessionRuntime().run(TurnRequest.text(session.id(), "Deploy it."));
             assertThat(waiting.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
             return session.id();
         }
     }
 
-    private static Interruption onlyOpenInterruption(ManagementRuntime runtime, SessionId session) {
-        List<Interruption> open = runtime.sessionRuntime().turnService().openInterruptions(session);
+    private Interruption onlyOpenInterruption(SessionId session) {
+        List<Interruption> open = turns().openInterruptions(session);
         assertThat(open).hasSize(1);
         return open.getFirst();
     }
 
-    private static Turn resume(ManagementRuntime runtime, Interruption open, InterruptionAnswer answer) {
-        SessionRuntime sessions = runtime.sessionRuntime();
-        return sessions.resume(sessions.turnService().find(open.turnId()).orElseThrow().id(), answer);
+    private static Turn answer(ManagementRuntime runtime, Interruption open, InterruptionAnswer answer) {
+        return runtime.sessionRuntime().answer(open.turnId(), answer);
     }
 
     private static TurnMessage call(String toolName, Map<String, Object> arguments) {

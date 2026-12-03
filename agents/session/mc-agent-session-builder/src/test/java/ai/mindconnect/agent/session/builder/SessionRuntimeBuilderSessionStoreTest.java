@@ -26,6 +26,7 @@ import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 
@@ -60,7 +61,7 @@ class SessionRuntimeBuilderSessionStoreTest {
                 }))
                 .registry(registry)
                 .build()) {
-            Session session = runtime.openSession(ASSISTANT);
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
             runtime.ask(session.id(), "What is the capital of Australia?");
 
             assertThat(registry.get(SessionRepository.class)).isSameAs(sessions);

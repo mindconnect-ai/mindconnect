@@ -56,8 +56,8 @@ class SessionRuntimeBuilderModelTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("fast")
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session helped = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), assistant));
-            Session advised = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), expert));
+            Session helped = runtime.open(SessionSpec.of(UserId.of("ada"), assistant));
+            Session advised = runtime.open(SessionSpec.of(UserId.of("ada"), expert));
 
             assertThat(runtime.ask(helped.id(), "Hi?")).isEqualTo("answered on fast");
             assertThat(runtime.ask(advised.id(), "Hi?")).isEqualTo("answered on big");

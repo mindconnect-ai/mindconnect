@@ -19,7 +19,12 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * A lead agent and its sub-agents: the lead works out a plan, hands the parts to a copywriter and a
@@ -89,7 +94,10 @@ public final class LeadAgentDemo {
                 .withTools("house_rule_violations")
                 .withSubAgents("copywriter", "translator");
 
+        // Whether a whole session tree has come to rest is a host's question: the TurnService of this registry answers it.
+        PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .registry(registry)
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
                         .model("gpt-6-luna")
@@ -101,10 +109,10 @@ public final class LeadAgentDemo {
                 .tool(MethodTool.of(LeadAgentDemo::houseRuleViolations))
                 .build()) {
 
-            Session session = runtime.openSession(lead);
+            Session session = runtime.open(SessionSpec.of(lead));
             Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.id(), "lead"));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
-            try (Subscription subscription = runtime.subscribeIncludingChildSessions(session.id(), event -> {
+            try (Subscription subscription = runtime.listen(session.id(), event -> {
                 boolean fromLead = event.sessionId().equals(session.id());
                 if (fromLead) {
                     event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
@@ -115,7 +123,7 @@ public final class LeadAgentDemo {
                 }
                 switch (event.event()) {
                     case SessionStreamEvent.SubAgentStarted started -> roleBySession.put(event.sessionId(),
-                            "sub-agent " + started.agentName() + " (session " + runtime.session(event.sessionId())
+                            "sub-agent " + started.agentName() + " (session " + runtime.getSession(event.sessionId())
                                     .subAgentSessionName().orElseThrow() + ")");
                     case TurnStreamEvent.TextDelta delta when fromLead -> System.out.print(delta.text());
                     case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
@@ -143,9 +151,9 @@ public final class LeadAgentDemo {
                 String task = "Write a product text for our steel thermos bottle 'Polar' (keeps drinks hot for "
                         + "12 hours, 0.5 litres, dishwasher-safe) and a German version of it.";
                 System.out.println("> " + task);
-                runtime.start(session.id(), task);
+                runtime.run(TurnRequest.text(session.id(), task));
                 // A sub-agent's message is a turn of its own for the lead: it follows the one above.
-                System.out.printf("%n[session %s]%n", runtime.awaitIdle(session.id(), Duration.ofMinutes(5)));
+                System.out.printf("%n[session %s]%n", registry.get(TurnService.class).awaitIdle(session.id(), Duration.ofMinutes(5)));
             }
         }
     }

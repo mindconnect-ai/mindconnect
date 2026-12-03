@@ -60,7 +60,7 @@ class ChangingToolPermissionTest {
         var loop = builder.modelGateway(new CallingModel("deploy")).instructions("Go.").build();
         TurnContext turn = TurnContext.of(new InMemoryTurnJournal());
 
-        TurnOutcome waiting = loop.start(turn, TurnMessage.user("Go."));
+        TurnOutcome waiting = loop.run(turn, TurnMessage.user("Go."));
 
         assertThat(waiting.waitsForAnswer()).isTrue();
         assertThat(ran).hasValue(0);
@@ -95,7 +95,7 @@ class ChangingToolPermissionTest {
         var loop = new AgentLoopBuilder().tool(clock).permissionMode(PermissionMode.ALLOW)
                 .modelGateway(new CallingModel("clock")).turnAgent(agent).build();
 
-        TurnOutcome outcome = loop.start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
+        TurnOutcome outcome = loop.run(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
 
         assertThat(outcome.waitsForAnswer()).isTrue();
         assertThat(ran).hasValue(0);
@@ -121,7 +121,7 @@ class ChangingToolPermissionTest {
 
     private static TurnOutcome once(AgentLoopBuilder builder, String toolName) {
         return builder.modelGateway(new CallingModel(toolName)).instructions("Go.").build()
-                .start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
+                .run(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
     }
 
     /** Calls one tool in its first round, then answers. */

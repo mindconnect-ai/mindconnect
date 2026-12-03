@@ -36,7 +36,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  *         .callTool("look_up_ticket", Map.of("key", "SUP-42"))
  *         .answer("SUP-42 is open.");
  * try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).build()) {
- *     assertThat(runtime.ask(runtime.openSession(agent).id(), "How is SUP-42?")).isEqualTo("SUP-42 is open.");
+ *     assertThat(runtime.ask(runtime.open(SessionSpec.of(agent)).id(), "How is SUP-42?")).isEqualTo("SUP-42 is open.");
  * }
  * assertThat(model.requests().get(1).messages().getLast().text()).contains("open");
  * }</pre>

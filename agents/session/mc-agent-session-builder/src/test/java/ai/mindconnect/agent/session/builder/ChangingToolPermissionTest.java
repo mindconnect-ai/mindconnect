@@ -32,6 +32,8 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
 
 /**
@@ -142,9 +144,10 @@ class ChangingToolPermissionTest {
 
     private static Turn once(SessionRuntimeBuilder builder, AgentDefinition agent, CallingModel model)
             throws InterruptedException {
-        try (SessionRuntime runtime = builder.agent(agent).modelGateway(model).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(agent));
-            TurnService turns = runtime.turnService();
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (SessionRuntime runtime = builder.registry(registry).agent(agent).modelGateway(model).build()) {
+            Session session = runtime.open(SessionSpec.of(agent));
+            TurnService turns = registry.get(TurnService.class);
             TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."));
             long deadline = System.currentTimeMillis() + 10_000;
             while (!turns.find(id).orElseThrow().status().isFinal() && !turns.find(id).orElseThrow().waitsForAnswer()) {

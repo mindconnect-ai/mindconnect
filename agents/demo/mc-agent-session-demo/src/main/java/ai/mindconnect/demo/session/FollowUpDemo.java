@@ -1,22 +1,23 @@
 package ai.mindconnect.demo.session;
 
-import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
- * Queuing the next question while a turn runs: {@code submit} returns at once, and the second
- * {@code submit} waits in line as a turn of its own until the first is over; each one's listener
- * hears it and its future completes at its end.
+ * Queuing the next question while a turn runs: {@code runAsync} returns at once with the turn's id,
+ * and the {@code run} that follows stands in line as a turn of its own until the first is over, then
+ * returns its own turn.
  *
- * <p>{@code submit} is a new turn after the running one: that turn never reads the message, and the
+ * <p>A further {@code run} is a new turn after the running one: that turn never reads the message, and the
  * answer to it comes on its own. {@code steer} is a message into the running turn: the turn reads it
  * before its next model call and its one answer takes it into account ({@code SteeringDemo}).
  *
@@ -39,20 +40,19 @@ public final class FollowUpDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .build()) {
-            Session session = runtime.openSession(assistant);
+            Session session = runtime.open(SessionSpec.of(assistant));
             String compare = "Compare the three vendors by price, one line each.";
             String cheapest = "Which of them is the cheapest? One sentence.";
 
             // Each answer printed whole once its turn is over: the two turns' tokens would interleave.
-            CompletableFuture<Turn> comparison = runtime.submit(session.id(), compare);
-            CompletableFuture<Turn> answer = runtime.submit(session.id(), cheapest);
-            System.out.println("queued while the first turn runs: " + runtime.turnService().waitingMessages(session.id())
-                    .stream().map(WaitingMessage::text).toList());
+            TurnId comparison = runtime.runAsync(TurnRequest.text(session.id(), compare), event -> { });
+            // Asked while the first turn runs: it waits in line behind it, so both are over when it returns.
+            Turn answer = runtime.run(TurnRequest.text(session.id(), cheapest));
 
             System.out.println("> " + compare);
-            System.out.println(comparison.join().text());
+            System.out.println(runtime.getTurn(comparison).text());
             System.out.println("> " + cheapest);
-            System.out.println(answer.join().text());
+            System.out.println(answer.text());
         }
     }
 }

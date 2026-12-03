@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -102,7 +103,7 @@ final class DelegatedCallDispatcher {
             }
             List<Integer> steered = new ArrayList<>();
             running.forEach((position, turn) -> {
-                if (turnService.steer(turn.id(), tasks.get(position).task())) {
+                if (turnService.steer(turn.id(), List.of(ContentPart.text(tasks.get(position).task()))) == Steering.ACCEPTED) {
                     steered.add(position);
                 } else {
                     // The turn ended meanwhile: the message is a turn of its own after all.

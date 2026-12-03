@@ -45,9 +45,9 @@ final class CommandLine {
                     options.rest().isEmpty() ? "No command" : "Unknown command: " + String.join(" ", options.rest())));
             Command command = entry.reader().apply(new Arguments(
                     options.rest().subList(entry.words().size(), options.rest().size())));
-            try (ManagementRuntime runtime = new RuntimeOpener(model, options.approvalTimeLimit()).open(options.home(), options.lockWait(),
-                    command.runsTurn())) {
-                CommandResult result = command.execute(new CommandContext(runtime, options.home(), workingDirectory,
+            RuntimeOpener opener = new RuntimeOpener(model, options.approvalTimeLimit());
+            try (ManagementRuntime runtime = opener.open(options.home(), options.lockWait(), command.runsTurn())) {
+                CommandResult result = command.execute(new CommandContext(runtime, opener.registry(), options.home(), workingDirectory,
                         options.json(), out, options.backgroundWait()));
                 print(result, options.json());
                 return result.exitCode().value();

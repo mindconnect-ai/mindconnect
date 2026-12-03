@@ -20,6 +20,7 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.service.SessionStoreContract;
 import ai.mindconnect.demo.session.OwnStorageDemo.UserStore;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -52,7 +53,7 @@ class OwnStorageDemoTest extends SessionStoreContract {
                     registry.provide(SessionMessageRepository.class, () -> store);
                 }))
                 .build()) {
-            Session session = runtime.openSession(AgentDefinition.of("assistant", "Answers.", "You answer."));
+            Session session = runtime.open(SessionSpec.of(AgentDefinition.of("assistant", "Answers.", "You answer.")));
 
             assertThat(runtime.ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
 

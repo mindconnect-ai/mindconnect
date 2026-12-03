@@ -12,6 +12,7 @@ import ai.mindconnect.agent.loop.domain.TurnProgress;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -25,7 +26,8 @@ import ai.mindconnect.taskqueue.TaskRecord;
  * the turn finds it stopped; and told for every way a turn task stops, so no stop goes unsaid.
  * Each stop carries the turn as the transition left it, and the submitted turn it runs under
  * ({@link SessionEvent#stopOf}): what a follower needs is read here, at the transition, not
- * afterwards from a record the queue may have moved on or forgotten.
+ * afterwards from a record the queue may have moved on or forgotten. A turn's end is also where
+ * the steering messages it never read are handed on ({@link SteeringHandOver}).
  *
  * <p>The queue calls this on the thread of the transition, in no scope of its own: each event
  * is told in the scope the turn was submitted in, as its worker runs.
@@ -37,24 +39,34 @@ final class TurnStopReporter implements TaskListener {
     private final TurnTaskMapper turnTaskMapper;
     private final ScopeSupplier scope;
     private final ApprovalTimeLimit approvalTimeLimit;
+    private final SteeringHandOver steeringHandOver;
 
     TurnStopReporter(SessionStore sessionStore, SessionEventHub sessionEventHub, TurnTaskMapper turnTaskMapper, ScopeSupplier scope,
-                     ApprovalTimeLimit approvalTimeLimit) {
+                     ApprovalTimeLimit approvalTimeLimit, SteeringHandOver steeringHandOver) {
         this.sessionStore = sessionStore;
         this.sessionEventHub = sessionEventHub;
         this.turnTaskMapper = turnTaskMapper;
         this.scope = scope;
         this.approvalTimeLimit = approvalTimeLimit;
+        this.steeringHandOver = steeringHandOver;
     }
 
-    /** COMPLETED, FAILED or CANCELLED: the turn's end, made from the turn as the queue left it. */
+    /**
+     * COMPLETED, FAILED or CANCELLED: the turn's end, made from the turn as the queue left it. This
+     * is the one place every end of a turn passes, so here the turn takes no steering message any
+     * more, and what it accepted and never read is said as a new turn once its end is told.
+     */
     @Override
     public void onTerminal(TaskRecord task) {
         if (TurnTaskMapper.TYPE.equals(task.type())) {
             Turn turn = turnTaskMapper.turn(task);
             // What the turn still asked nobody will answer now: its time limits go with it.
             approvalsAsked(task, turn).forEach(approvalTimeLimit::withdraw);
-            tell(task, turn, SessionEventHub.endOf(turn));
+            scope.runIn(CallerBoundWorker.scopeOf(task), () -> {
+                List<WaitingMessage> left = steeringHandOver.close(turn);
+                tell(task, turn, SessionEventHub.endOf(turn));
+                steeringHandOver.handOn(turn, left);
+            });
         }
     }
 

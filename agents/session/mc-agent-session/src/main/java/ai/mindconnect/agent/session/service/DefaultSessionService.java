@@ -4,13 +4,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
@@ -24,6 +24,7 @@ public final class DefaultSessionService implements SessionService {
     /** For a user's sessions, which the store does not list. */
     private final SessionRepository repository;
     private final SessionFork fork;
+    private final SessionUsageReader usageReader;
     private final SessionEventHub sessionEventHub;
 
     /**
@@ -31,10 +32,11 @@ public final class DefaultSessionService implements SessionService {
      *               service is given, which is where they come from
      */
     public DefaultSessionService(SessionStore sessionStore, SessionRepository repository, SessionFork fork,
-                                 SessionEventHub sessionEventHub) {
+                                 SessionUsageReader usageReader, SessionEventHub sessionEventHub) {
         this.sessionStore = sessionStore;
         this.repository = repository;
         this.fork = fork;
+        this.usageReader = usageReader;
         this.sessionEventHub = sessionEventHub;
     }
 
@@ -42,6 +44,9 @@ public final class DefaultSessionService implements SessionService {
     public Session open(SessionSpec spec) {
         Session session = new Session(newId(), spec.userId(), Optional.ofNullable(spec.parentId().orElse(null)),
                 spec.agent(), spec.metadata(), Instant.now());
+        if (spec.source().isPresent()) {
+            return fork.keep(session, existing(spec.source().get()).id());
+        }
         sessionStore.create(session);
         return session;
     }
@@ -54,17 +59,6 @@ public final class DefaultSessionService implements SessionService {
     @Override
     public List<Session> list(UserId user) {
         return repository.findByUser(user);
-    }
-
-    @Override
-    public Session fork(SessionId sessionId) {
-        Session source = existing(sessionId);
-        return fork.copyOf(source, source.parentId(), UnaryOperator.identity());
-    }
-
-    @Override
-    public Session forkAsChild(SessionId sessionId) {
-        return fork.copyOf(existing(sessionId), Optional.of(sessionId), UnaryOperator.identity());
     }
 
     @Override
@@ -81,6 +75,16 @@ public final class DefaultSessionService implements SessionService {
     @Override
     public Subscription subscribeIncludingChildSessions(SessionId sessionId, SessionEventListener listener) {
         return sessionEventHub.stream(sessionId, true, listener);
+    }
+
+    @Override
+    public SessionUsage usage(SessionId sessionId) {
+        return usageReader.usage(sessionId);
+    }
+
+    @Override
+    public SessionUsage usageIncludingChildSessions(SessionId sessionId) {
+        return usageReader.usageIncludingChildSessions(sessionId);
     }
 
     private Session existing(SessionId sessionId) {

@@ -31,6 +31,11 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 
 /**
  * A sub-agent started in the background whose runtime closes while it waits for an approval: the
@@ -51,8 +56,16 @@ class BackgroundSubAgentAfterRestartTest {
     private final ScriptedModel operator = new ScriptedModel();
     private final ScriptedModel model = new ScriptedModel().forAgent("You operate.", operator);
 
+    /** The services of the runtime built last; one registry per runtime. */
+    private PluginRegistry registry;
+
+    private TurnService turnService() {
+        return registry.get(TurnService.class);
+    }
+
     private SessionRuntime runtime() {
-        return new SessionRuntimeBuilder().modelGateway(model).agent(OPERATOR)
+        registry = new DefaultPluginRegistry();
+        return new SessionRuntimeBuilder().registry(registry).modelGateway(model).agent(OPERATOR)
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .plugin(new FileSessionRepositoryPlugin())
@@ -68,29 +81,29 @@ class BackgroundSubAgentAfterRestartTest {
         TurnId background;
         try (SessionRuntime before = runtime()) {
             List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-            lead = before.openSession(LEAD);
-            before.subscribeIncludingChildSessions(lead.id(), heard::add);
+            lead = before.open(SessionSpec.of(LEAD));
+            before.listen(lead.id(), heard::add);
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                     .answer("Started it.");
             operator.callTool("bash", Map.of());
-            assertThat(before.start(lead.id(), "Have it run.").status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(before.run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             await(() -> subAgentEvents(heard).size() == 1);
             SessionEvent started = subAgentEvents(heard).getFirst();
             assertThat(started.is(EventType.SUB_AGENT_STARTED)).isTrue();
             background = started.turnId().orElseThrow();
             TurnId waiting = background;
-            await(() -> before.turnService().find(waiting).map(Turn::waitsForAnswer).orElse(false));
+            await(() -> turnService().find(waiting).map(Turn::waitsForAnswer).orElse(false));
         }
 
         try (SessionRuntime after = runtime()) {
             List<SessionEvent> heard = new CopyOnWriteArrayList<>();
-            after.subscribeIncludingChildSessions(lead.id(), heard::add);
-            Turn waiting = after.turnService().find(background).orElseThrow();
+            after.listen(lead.id(), heard::add);
+            Turn waiting = turnService().find(background).orElseThrow();
             operator.answer("Ran it.");
             model.answer("Noted.");
 
-            Turn ended = after.resume(background, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            Turn ended = after.answer(background, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             await(() -> !subAgentEvents(heard).isEmpty());
@@ -100,7 +113,7 @@ class BackgroundSubAgentAfterRestartTest {
                 assertThat(done.turnId()).contains(background);
             });
             // The report of the end runs as a turn of the lead's; it is let finish before the files go.
-            await(() -> model.requests().size() == 3 && after.unfinishedTurn(lead.id()).isEmpty());
+            await(() -> model.requests().size() == 3 && turnService().unfinishedTurn(lead.id()).isEmpty());
         }
     }
 

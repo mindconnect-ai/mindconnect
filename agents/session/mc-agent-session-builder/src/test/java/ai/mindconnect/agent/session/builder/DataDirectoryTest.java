@@ -17,6 +17,10 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * {@code dataDirectory(Path)} keeps the sessions on files, so a second runtime over the same directory
@@ -37,12 +41,12 @@ class DataDirectoryTest {
     void a_session_kept_under_the_data_directory_is_continued_by_the_next_runtime() {
         Session session;
         try (SessionRuntime before = builder().dataDirectory(directory).build()) {
-            session = before.openSession(ASSISTANT);
+            session = before.open(SessionSpec.of(ASSISTANT));
             model.answer(TurnMessage.assistant("Hello, Ada."));
             before.ask(session.id(), "I am Ada.");
         }
         try (SessionRuntime after = builder().dataDirectory(directory).build()) {
-            assertThat(after.messages(session.id())).extracting(TurnMessage::text).contains("I am Ada.", "Hello, Ada.");
+            assertThat(after.getMessages(session.id())).extracting(TurnMessage::text).contains("I am Ada.", "Hello, Ada.");
         }
     }
 
@@ -50,14 +54,19 @@ class DataDirectoryTest {
     void a_store_without_a_plugin_keeps_the_sessions_in_memory_whatever_the_directory() {
         Session session;
         try (SessionRuntime before = builder().dataDirectory(directory).store().build()) {
-            session = before.openSession(ASSISTANT);
+            session = before.open(SessionSpec.of(ASSISTANT));
         }
         try (SessionRuntime after = builder().dataDirectory(directory).build()) {
-            assertThat(after.sessionService().find(session.id())).isEmpty();
+            assertThat(registry.get(SessionService.class).find(session.id())).isEmpty();
         }
     }
 
+    /** The services of the runtime built last; one registry per runtime. */
+    private PluginRegistry registry;
+
     private SessionRuntimeBuilder builder() {
-        return new SessionRuntimeBuilder().modelGateway(model).without(SessionTitleGeneratorPlugin.class);
+        registry = new DefaultPluginRegistry();
+        return new SessionRuntimeBuilder().registry(registry).modelGateway(model)
+                .without(SessionTitleGeneratorPlugin.class);
     }
 }

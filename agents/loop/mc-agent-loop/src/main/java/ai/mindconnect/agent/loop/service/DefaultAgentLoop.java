@@ -63,7 +63,7 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     @Override
-    public TurnOutcome start(TurnContext turn, TurnMessage userMessage) {
+    public TurnOutcome run(TurnContext turn, TurnMessage userMessage) {
         TurnContext watched = withGuardedListener(turn);
         List<TurnMessage> history = new ArrayList<>(turn.journal().load());
         // A repeated start finds its own question in the conversation and

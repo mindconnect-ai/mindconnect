@@ -1,12 +1,12 @@
 package ai.mindconnect.demo.session;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Scanner;
+import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
@@ -20,13 +20,17 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A tool that waits for a person: every bash command waits until someone at the console allows it, by
  * the rule given here, and so does {@code file_write}, which changes things and asks where no rule
- * allows it. The turn stops waiting for an answer, the program reads {@code y}
- * or {@code n} per call and resumes the turn with the answers.
+ * allows it. The listener of {@code runAsync} prints the turn as it
+ * streams; when the turn stops to ask, {@code waiting(turn)} reads {@code y} or {@code n} per call and
+ * sets it going again with {@code answerAsync(turnId, …)}; {@code ended(turn)} completes the demo's wait.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls), answering at the prompt:
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.ApprovalDemo}
@@ -52,22 +56,36 @@ public final class ApprovalDemo {
                 .permissionRule(PermissionRule.ask("bash"))
                 .build()) {
 
-            BufferedReader console = new BufferedReader(new InputStreamReader(System.in));
-            Session session = runtime.openSession(assistant);
+            Scanner console = new Scanner(System.in);
+            Session session = runtime.open(SessionSpec.of(assistant));
             String task = "Write hello.txt containing 'hello', then use bash to count the characters in it.";
             System.out.println("> " + task);
-            Turn turn = runtime.start(session.id(), task, ApprovalDemo::print);
-            while (turn.waitsForAnswer()) {
-                List<InterruptionAnswer> answers = new ArrayList<>();
-                for (Interruption waiting : turn.interruptions()) {
-                    System.out.println("Allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? [y/n]");
-                    answers.add("y".equals(console.readLine())
-                            ? InterruptionAnswer.approve(waiting.id())
-                            : InterruptionAnswer.reject(waiting.id(), "the user said no"));
+            CompletableFuture<Turn> over = new CompletableFuture<>();
+            runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+                @Override
+                public void event(SessionEvent event) {
+                    print(event);
                 }
-                turn = runtime.resume(turn.id(), answers, ApprovalDemo::print);
-            }
-            System.out.printf("%n[%s]%n", turn.status());
+
+                // Told after everything the turn said up to its stop; the answers set it going again.
+                @Override
+                public void waiting(Turn turn) {
+                    List<InterruptionAnswer> answers = new ArrayList<>();
+                    for (Interruption waiting : turn.interruptions()) {
+                        System.out.println("Allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? [y/n]");
+                        answers.add("y".equals(console.nextLine())
+                                ? InterruptionAnswer.approve(waiting.id())
+                                : InterruptionAnswer.reject(waiting.id(), "the user said no"));
+                    }
+                    runtime.answerAsync(turn.id(), answers.toArray(InterruptionAnswer[]::new));
+                }
+
+                @Override
+                public void ended(Turn turn) {
+                    over.complete(turn);
+                }
+            });
+            System.out.printf("%n[%s]%n", over.join().status());
         }
     }
 

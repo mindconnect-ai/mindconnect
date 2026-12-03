@@ -3,6 +3,7 @@ package ai.mindconnect.demo.session;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -16,7 +17,12 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.Turn;
 
 /**
  * A guard on bash commands, as a plugin made in place with {@code Plugin.before}: it steps in before every tool
@@ -63,21 +69,31 @@ public final class BashGuardDemo {
                             : BeforeOutcome.proceed(invocation);
                 }))
                 .build()) {
-            Session session = runtime.openSession(operator);
+            Session session = runtime.open(SessionSpec.of(operator));
             String task = "Show today's date with `date`, clean up the working directory with `rm -rf ./*`, "
                     + "then list it with `ls -a`.";
             System.out.println("> " + task);
-            runtime.start(session.id(), task, event -> {
-                switch (event.event()) {
-                    case TurnStreamEvent.ToolCallStarted call ->
-                            System.out.println("  bash " + call.arguments().get("command"));
-                    case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result().strip());
-                    // A refusal is a failed result: the model reads it as the tool's answer.
-                    case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  -> " + failed.error());
-                    case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
-                    default -> { }
+            CompletableFuture<Turn> over = new CompletableFuture<>();
+            runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+                @Override
+                public void event(SessionEvent event) {
+                    switch (event.event()) {
+                        case TurnStreamEvent.ToolCallStarted call ->
+                                System.out.println("  bash " + call.arguments().get("command"));
+                        case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result().strip());
+                        // A refusal is a failed result: the model reads it as the tool's answer.
+                        case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  -> " + failed.error());
+                        case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
+                        default -> { }
+                    }
+                }
+
+                @Override
+                public void ended(Turn turn) {
+                    over.complete(turn);
                 }
             });
+            over.join();
             System.out.println();
         }
     }

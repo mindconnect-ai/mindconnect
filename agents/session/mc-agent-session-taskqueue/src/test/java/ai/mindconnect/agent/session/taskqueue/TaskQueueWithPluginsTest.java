@@ -47,6 +47,7 @@ import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -540,7 +541,7 @@ class TaskQueueWithPluginsTest {
         assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.INTERRUPTED);
         ContentPart.Image chart = ContentPart.Image.of(new byte[]{1, 2, 3}, "image/png");
 
-        assertThat(turns.steer(turnId, List.of(ContentPart.text("Mind this chart."), chart))).isTrue();
+        assertThat(turns.steer(turnId, List.of(ContentPart.text("Mind this chart."), chart))).isEqualTo(Steering.ACCEPTED);
         model.script.add(TurnMessage.assistant("Ran it, minding the chart."));
         turns.resume(turnId, List.of(InterruptionAnswer.approve("c1")));
 
@@ -585,7 +586,7 @@ class TaskQueueWithPluginsTest {
         // The chat, and below it sub-agents' sessions one under the other.
         List<Session> chain = new ArrayList<>(List.of(session));
         for (int depth = 1; depth <= SubAgentPlugin.DEFAULT_MAX_DEPTH; depth++) {
-            chain.add(sessions.open(new SessionSpec(UserId.of("ada"), Optional.of(chain.get(depth - 1).id()), LEAD, Map.of())));
+            chain.add(sessions.open(new SessionSpec(UserId.of("ada"), Optional.of(chain.get(depth - 1).id()), LEAD, Map.of(), Optional.empty())));
         }
         Session deepest = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH);
         Session above = chain.get(SubAgentPlugin.DEFAULT_MAX_DEPTH - 1);

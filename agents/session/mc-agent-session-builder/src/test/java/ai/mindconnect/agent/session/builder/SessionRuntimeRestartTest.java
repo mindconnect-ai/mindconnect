@@ -29,12 +29,18 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.session.domain.Steering;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 
 /**
@@ -54,8 +60,16 @@ class SessionRuntimeRestartTest {
     private final InMemoryTaskStore tasks = new InMemoryTaskStore();
     private final SharedStateStore sharedState = new InMemorySharedStateStore();
 
+    /** The services of the runtime built last; one registry per runtime. */
+    private PluginRegistry services;
+
+    private TurnService turnService() {
+        return services.get(TurnService.class);
+    }
+
     private SessionRuntime runtime(TaskQueue queue) {
-        return new SessionRuntimeBuilder().modelGateway(model)
+        services = new DefaultPluginRegistry();
+        return new SessionRuntimeBuilder().registry(services).modelGateway(model)
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .plugin(new FileSessionRepositoryPlugin())
@@ -80,22 +94,23 @@ class SessionRuntimeRestartTest {
         Session session;
         Turn waiting;
         try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime before = runtime(queue)) {
-            session = before.openSession(ASSISTANT);
+            session = before.open(SessionSpec.of(ASSISTANT));
             model.answer(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
-            waiting = before.start(session.id(), "Deploy it.");
+            waiting = before.run(TurnRequest.text(session.id(), "Deploy it."));
             assertThat(waiting.waitsForAnswer()).isTrue();
-            assertThat(before.steer(session.id(), "Use the staging server.")).isTrue();
+            assertThat(before.steer(waiting.id(), List.of(ContentPart.text("Use the staging server."))))
+                    .isEqualTo(Steering.ACCEPTED);
         }
 
         try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime after = runtime(queue)) {
-            Session resumed = after.session(session.id());
-            Optional<Turn> open = after.unfinishedTurn(resumed.id());
+            Session resumed = after.getSession(session.id());
+            Optional<Turn> open = turnService().unfinishedTurn(resumed.id());
 
             assertThat(resumed.id()).isEqualTo(session.id());
             assertThat(open).hasValueSatisfying(turn -> assertThat(turn.id()).isEqualTo(waiting.id()));
             model.nextRequest();
             model.answer(TurnMessage.assistant("Deployed to staging."));
-            Turn ended = after.resume(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
+            Turn ended = after.answer(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.", "Use the staging server.");

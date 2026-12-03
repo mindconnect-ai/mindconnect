@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -98,10 +100,10 @@ class SwitchedOffToolBindingTest {
         PluginRegistry registry = registry(lookup);
         registry.set(ToolRegistryPlugin.DISABLED, "bash");
         try (SessionRuntime runtime = runtime(registry, CHAT)) {
-            Session session = runtime.openSession(CHAT);
+            Session session = runtime.open(SessionSpec.of(CHAT));
 
-            assertThat(runtime.start(session.id(), "Hello.").failure()).isEmpty();
-            assertThat(runtime.start(session.id(), "Again.").failure()).isEmpty();
+            assertThat(runtime.run(TurnRequest.text(session.id(), "Hello.")).failure()).isEmpty();
+            assertThat(runtime.run(TurnRequest.text(session.id(), "Again.")).failure()).isEmpty();
         }
     }
 
@@ -115,8 +117,8 @@ class SwitchedOffToolBindingTest {
 
     private Turn oneTurn(PluginRegistry registry, AgentDefinition agent) {
         try (SessionRuntime runtime = runtime(registry, agent)) {
-            Session session = runtime.openSession(agent);
-            return runtime.start(session.id(), "Hello.");
+            Session session = runtime.open(SessionSpec.of(agent));
+            return runtime.run(TurnRequest.text(session.id(), "Hello."));
         }
     }
 

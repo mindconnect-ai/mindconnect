@@ -93,7 +93,7 @@ class UserSubscriptionTest {
     }
 
     private Session open(UserId user) {
-        return runtime.sessionService().open(SessionSpec.of(user, ASSISTANT));
+        return runtime.open(SessionSpec.of(user, ASSISTANT));
     }
 
     /** Waits until a turn of each session has been heard to end; the listener hears on a thread of its own. */

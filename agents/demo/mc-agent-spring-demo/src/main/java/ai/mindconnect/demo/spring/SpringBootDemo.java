@@ -13,6 +13,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /**
@@ -56,7 +57,7 @@ public class SpringBootDemo {
         return args -> {
             AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
                     .withTools("current_time");
-            Session session = runtime.openSession(assistant);
+            Session session = runtime.open(SessionSpec.of(assistant));
             String question = "What time is it in Canberra?";
             System.out.println("> " + question);
             System.out.println(runtime.ask(session.id(), question));

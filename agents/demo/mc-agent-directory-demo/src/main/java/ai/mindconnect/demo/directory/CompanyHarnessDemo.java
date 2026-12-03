@@ -80,7 +80,7 @@ public final class CompanyHarnessDemo {
                     return BeforeOutcome.proceed(invocation);
                 }))
                 .build()) {
-            Session session = runtime.openSession(SessionSpec.of(companyCoder).inDirectory(workingDirectory));
+            Session session = runtime.open(SessionSpec.of(companyCoder).inDirectory(workingDirectory));
             String question = "A customer asks about SUP-42. What do I tell them?";
             System.out.println("> " + question);
             System.out.println(runtime.ask(session.id(), question));

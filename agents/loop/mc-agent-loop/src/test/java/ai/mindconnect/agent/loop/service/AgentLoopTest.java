@@ -213,7 +213,7 @@ class AgentLoopTest {
         }
 
         TurnOutcome start(AgentRoundAdvisor... advisors) {
-            return loop(10).start(turn(advisors), userMessage("do it"));
+            return loop(10).run(turn(advisors), userMessage("do it"));
         }
 
         /** A resume as another worker would do it: a new loop, nothing carried over. */
@@ -292,7 +292,7 @@ class AgentLoopTest {
         ContentPart image = ContentPart.Image.of(new ContentPart.MediaSource.FileId("file-1"));
         f.llm.answer(TurnMessage.assistant("a cat"));
 
-        TurnOutcome outcome = f.loop(10).start(f.turn(),
+        TurnOutcome outcome = f.loop(10).run(f.turn(),
                 TurnMessage.user(List.of(new ContentPart.Text("what is this?"), image)));
 
         assertThat(outcome.text()).isEqualTo("a cat");
@@ -354,7 +354,7 @@ class AgentLoopTest {
         f.executor.finishes("c1", "ok");
         f.executor.finishes("c2", "ok");
 
-        TurnOutcome outcome = f.loop(2).start(f.turn(), userMessage("do it"));
+        TurnOutcome outcome = f.loop(2).run(f.turn(), userMessage("do it"));
 
         assertThat(f.llm.choices).containsExactly(ToolChoice.AUTO, ToolChoice.AUTO, ToolChoice.NONE);
         assertThat(f.llm.instructions.get(2)).contains("call no more tools");
@@ -372,7 +372,7 @@ class AgentLoopTest {
         f.llm.answer(modelToolCall("c1", "a")).answer(TurnMessage.assistant("done"));
         f.executor.finishes("c1", "ok");
 
-        TurnOutcome outcome = f.loop(2).start(f.turn(), userMessage("do it"));
+        TurnOutcome outcome = f.loop(2).run(f.turn(), userMessage("do it"));
 
         assertThat(f.llm.choices).containsExactly(ToolChoice.AUTO, ToolChoice.AUTO);
         assertThat(outcome.roundCap()).isEmpty();
@@ -385,7 +385,7 @@ class AgentLoopTest {
                 .answer(TurnMessage.assistant("Both done."));
         f.executor.finishes("c1", "ok");
         f.executor.stillRunning("c2");
-        assertThat(f.loop(2).start(f.turn(), userMessage("do it")).waits()).isTrue();
+        assertThat(f.loop(2).run(f.turn(), userMessage("do it")).waits()).isTrue();
 
         // Another loop goes on, told nothing: the two rounds are in the journal.
         f.executor.finishes("c2", "ok");
@@ -402,7 +402,7 @@ class AgentLoopTest {
         f.llm.answer(modelToolCall("c1", "a")).answer(modelToolCall("c2", "b")).answer(modelToolCall("c3", "c"));
         f.executor.stillRunning("c1");
         f.executor.finishes("c2", "ok");
-        assertThat(f.loop(2).start(f.turn(), userMessage("do it")).waits()).isTrue();
+        assertThat(f.loop(2).run(f.turn(), userMessage("do it")).waits()).isTrue();
 
         // Another loop goes on, told nothing: the first round is in the
         // journal, so the cap of 2 lets one more request run and refuses
@@ -446,7 +446,7 @@ class AgentLoopTest {
         f.llm.answer(TurnMessage.assistant("hello"));
         loop.cancel(REQUEST);
 
-        assertThat(loop.start(f.turn(), userMessage("do it")).status()).isEqualTo(TurnOutcome.Status.COMPLETED);
+        assertThat(loop.run(f.turn(), userMessage("do it")).status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(f.llm.cancelled).isEmpty();
     }
 
@@ -457,7 +457,7 @@ class AgentLoopTest {
         f.llm.answerCutOff(TurnMessage.assistant("half an ans"));
         f.llm.whileAnswering = () -> loop.cancel(TurnId.of("req1"));
 
-        TurnOutcome outcome = loop.start(f.turn(), userMessage("do it"));
+        TurnOutcome outcome = loop.run(f.turn(), userMessage("do it"));
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.CANCELLED);
         assertThat(f.llm.cancelled).containsExactly(REQUEST);
@@ -474,7 +474,7 @@ class AgentLoopTest {
         f.llm.answer(modelToolCall("c1", "search"));
         f.llm.whileAnswering = () -> loop.cancel(TurnId.of("req1"));
 
-        TurnOutcome outcome = loop.start(f.turn(), userMessage("do it"));
+        TurnOutcome outcome = loop.run(f.turn(), userMessage("do it"));
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.CANCELLED);
         assertThat(f.executor.executed).isEmpty();          // the requested call never started
@@ -488,7 +488,7 @@ class AgentLoopTest {
         f.llm.answer(TurnMessage.assistant("hello"));
         loop.cancel(TurnId.of("another request"));
 
-        assertThat(loop.start(f.turn(), userMessage("do it")).status()).isEqualTo(TurnOutcome.Status.COMPLETED);
+        assertThat(loop.run(f.turn(), userMessage("do it")).status()).isEqualTo(TurnOutcome.Status.COMPLETED);
     }
 
     @Test
@@ -499,7 +499,7 @@ class AgentLoopTest {
         f.llm.whileAnswering = () -> {
             if (f.llm.calls == 1) loop.cancel(REQUEST);
         };
-        assertThat(loop.start(f.turn(), userMessage("do it")).status()).isEqualTo(TurnOutcome.Status.CANCELLED);
+        assertThat(loop.run(f.turn(), userMessage("do it")).status()).isEqualTo(TurnOutcome.Status.CANCELLED);
 
         assertThat(loop.resume(f.turn()).status()).isEqualTo(TurnOutcome.Status.COMPLETED);
     }
@@ -773,7 +773,7 @@ class AgentLoopTest {
         f.llm.answer(TurnMessage.assistant("hello"));
         TurnContext turn = new TurnContext(REQUEST, SESSION, counting, event -> { }, List::of, List.of());
 
-        TurnOutcome outcome = f.loop(10).start(turn, userMessage("do it"));
+        TurnOutcome outcome = f.loop(10).run(turn, userMessage("do it"));
 
         assertThat(outcome.rounds()).isEqualTo(8);
         assertThat(outcome.usage()).isEqualTo(Usage.of(710, 75));
@@ -790,8 +790,8 @@ class AgentLoopTest {
         TurnContext other = new TurnContext(TurnId.of("req2"), SessionId.of("session-2"), second.log, second.events::add,
                 List::of, List.of());
 
-        TurnOutcome one = loop.start(first.turn(), userMessage("first question"));
-        TurnOutcome two = loop.start(other, userMessage("second question"));
+        TurnOutcome one = loop.run(first.turn(), userMessage("first question"));
+        TurnOutcome two = loop.run(other, userMessage("second question"));
 
         assertThat(one.text()).isEqualTo("to the first");
         assertThat(two.text()).isEqualTo("to the second");
@@ -956,7 +956,7 @@ class AgentLoopTest {
         TurnContext watched = new TurnContext(REQUEST, SESSION, f.log,
                 event -> { throw new IllegalStateException("watcher broke"); }, List::of, List.of());
 
-        TurnOutcome outcome = f.loop(10).start(watched, userMessage("do it"));
+        TurnOutcome outcome = f.loop(10).run(watched, userMessage("do it"));
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(f.log.last().text()).isEqualTo("hello");

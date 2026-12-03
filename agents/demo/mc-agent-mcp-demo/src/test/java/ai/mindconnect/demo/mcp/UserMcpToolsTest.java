@@ -77,13 +77,13 @@ class UserMcpToolsTest {
             UserToolService userTools = registry.get(UserToolService.class);
 
             UserTool row = userTools.add(ADA, NewUserTool.builder("group:mcp/orders").build());
-            assertThat(offered(registry, runtime.openSession(SessionSpec.of(ADA, ASSISTANT))))
+            assertThat(offered(registry, runtime.open(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");
-            assertThat(offered(registry, runtime.openSession(SessionSpec.of(BOB, ASSISTANT))))
+            assertThat(offered(registry, runtime.open(SessionSpec.of(BOB, ASSISTANT))))
                     .noneMatch(name -> name.endsWith("_order_status"));
 
             userTools.setEnabled(ADA, row.id(), false);
-            assertThat(offered(registry, runtime.openSession(SessionSpec.of(ADA, ASSISTANT))))
+            assertThat(offered(registry, runtime.open(SessionSpec.of(ADA, ASSISTANT))))
                     .noneMatch(name -> name.endsWith("_order_status"));
         }
     }
@@ -102,7 +102,7 @@ class UserMcpToolsTest {
                     .containsExactly("orders");
             assertThat(second.get(UserToolService.class).list(ADA)).extracting(UserTool::toolName)
                     .containsExactly("group:mcp/orders");
-            assertThat(offered(second, runtime.openSession(SessionSpec.of(ADA, ASSISTANT))))
+            assertThat(offered(second, runtime.open(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");
         }
     }

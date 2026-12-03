@@ -42,14 +42,14 @@ public interface AgentLoop extends AutoCloseable {
      * {@link #resume} once those calls are done. Waiting here would hold a
      * thread and all state for an unknown time — and not survive a restart.
      *
-     * <p>Starting the same request again — a worker repeating its task after
+     * <p>Running the same request again — a worker repeating its task after
      * a crash — does not append the message a second time; the turn goes on
      * from where the conversation says it is.
      *
      * @param userMessage what the user said, a {@link TurnMessage.Type#USER}
      *                    message not stored yet
      */
-    TurnOutcome start(TurnContext turn, TurnMessage userMessage);
+    TurnOutcome run(TurnContext turn, TurnMessage userMessage);
 
     /**
      * Continues a turn that returned waiting, with the answers to what it
@@ -69,15 +69,15 @@ public interface AgentLoop extends AutoCloseable {
     }
 
     /**
-     * Asks {@code question} in {@code conversation} and returns the answer: a turn started
-     * and turned to its end, nobody watching. A further question in the same conversation
+     * Asks {@code question} in {@code conversation} and returns the answer: a turn run
+     * to its end, nobody watching. A further question in the same conversation
      * continues it. A turn that ends without an answer — it waits for a person, ran out of
      * output tokens, was cancelled — is not passed off as an empty answer: it is thrown as a
      * {@link TurnNotCompletedException}, whose outcome says why and what to answer to
      * {@link #resume} it.
      */
     default String ask(TurnJournal conversation, String question) {
-        TurnOutcome outcome = start(TurnContext.of(conversation), TurnMessage.user(question));
+        TurnOutcome outcome = run(TurnContext.of(conversation), TurnMessage.user(question));
         if (outcome.status() != TurnOutcome.Status.COMPLETED) {
             throw new TurnNotCompletedException(outcome);
         }
@@ -101,13 +101,11 @@ public interface AgentLoop extends AutoCloseable {
         TurnContext turn = TurnContext.of(conversation);
         TurnMessage asked = TurnMessage.user(question)
                 .with(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap());
-        TurnOutcome outcome = start(turn, asked);
+        TurnOutcome outcome = run(turn, asked);
         if (outcome.status() != TurnOutcome.Status.COMPLETED) {
             throw new TurnNotCompletedException(outcome);
         }
-        List<TurnMessage> written = conversation.load().stream()
-                .filter(message -> turn.turnId().equals(message.turnId())).toList();
-        return TurnHistory.answer(written, turn.turnId(), answerType);
+        return TurnHistory.answer(outcome.answer().orElseThrow(), turn.turnId(), answerType);
     }
 
     /**
@@ -120,7 +118,7 @@ public interface AgentLoop extends AutoCloseable {
      *
      * <p>A turn that is not running here — waiting for a tool, or running
      * elsewhere — is not reached by this call. It is cancelled through its
-     * journal, which every start and resume asks first.
+     * journal, which every run and resume asks first.
      */
     void cancel(TurnId turnId);
 

@@ -130,13 +130,13 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public ManagedSession fork(SessionId sessionId) {
-        Session source = pin.kept(existing(sessionId));
-        return managed(fork.copyOf(source, source.parentId()), agentRepository::find);
+        return managed(fork.open(SessionSpec.forkOf(pin.kept(existing(sessionId)))), agentRepository::find);
     }
 
     @Override
     public ManagedSession forkAsChild(SessionId sessionId) {
-        return managed(fork.copyOf(pin.kept(existing(sessionId)), Optional.of(sessionId)), agentRepository::find);
+        return managed(fork.open(SessionSpec.forkOf(pin.kept(existing(sessionId))).childOf(sessionId)),
+                agentRepository::find);
     }
 
     @Override

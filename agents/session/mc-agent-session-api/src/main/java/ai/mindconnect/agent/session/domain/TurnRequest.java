@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.domain;
 
 import ai.mindconnect.agent.SessionId;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,14 +36,20 @@ public record TurnRequest(
     }
 
     /**
-     * A question whose answer has to be a value of {@code answerType}: the type's schema rides on the
-     * user's message, and the turn gives its answer by calling the {@link TurnHistory#ANSWER_TOOL}.
+     * This request, whose answer has to be a value of {@code answerType} — a record or a simple class
+     * of strings, numbers, booleans, enums and lists ({@link TypeSchema}). The type's schema rides on
+     * the user's message; the turn is offered the {@link TurnHistory#ANSWER_TOOL} and gives its answer
+     * by calling it, after tools and sub-agents worked as in any turn. Arguments that do not fit the
+     * schema are handed back to the model as the call's error, and a turn that answers in plain text
+     * is reminded once. The answer is stored as the turn's final message, as JSON text, so the session
+     * goes on as after any other turn; {@link Turn#answer(Class)} reads it as the value.
      *
      * @throws IllegalArgumentException for a type no schema describes
      */
-    public static TurnRequest answering(SessionId sessionId, List<ContentPart> input, Class<?> answerType) {
-        return new TurnRequest(sessionId, input,
-                Map.of(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap()));
+    public TurnRequest answerAs(Class<?> answerType) {
+        Map<String, Object> asking = new HashMap<>(metadata);
+        asking.put(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap());
+        return new TurnRequest(sessionId, input, asking);
     }
 
     /**

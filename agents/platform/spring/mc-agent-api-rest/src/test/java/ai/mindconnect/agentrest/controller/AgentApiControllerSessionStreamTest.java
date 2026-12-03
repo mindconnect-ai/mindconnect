@@ -56,9 +56,11 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agentrest.service.ChatOpening;
 import ai.mindconnect.agentrest.service.SessionTurns;
@@ -114,7 +116,7 @@ class AgentApiControllerSessionStreamTest {
                 .build();
         // The chat submits through the management; here the runtime's turn service stands behind it.
         when(management.submit(any())).thenAnswer(call ->
-                runtime.turnService().submit(call.<TurnRequest>getArgument(0)));
+                registry.get(TurnService.class).submit(call.<TurnRequest>getArgument(0)));
         when(management.subscribe(any(), any())).thenAnswer(call -> {
             SessionLifecycleListener listener = call.getArgument(1);
             lifecycle.add(listener);
@@ -138,7 +140,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void one_session_stream_carries_a_wait_the_answer_the_continuation_and_the_next_turn() throws Exception {
-        Session session = runtime.openSession(OPERATOR);
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
         String id = session.id().value();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Ran it."));
@@ -189,7 +191,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void approving_has_no_stream_of_its_own() throws Exception {
-        Session session = runtime.openSession(OPERATOR);
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
 
         MvcResult answered = mvc.perform(post("/api/sessions/{id}/approvals/{callId}/continue",
                 session.id().value(), "c1").param("approved", "true")).andExpect(status().isNotFound()).andReturn();

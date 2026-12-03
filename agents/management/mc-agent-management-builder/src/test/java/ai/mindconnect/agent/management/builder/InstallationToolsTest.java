@@ -34,7 +34,7 @@ class InstallationToolsTest {
         AgentDefinition planner = AgentDefinition.of("planner", "Plans.", "You plan.")
                 .withTools(List.of("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete"));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
-            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(UserId.of("ada"), planner));
+            Session session = runtime.sessionRuntime().open(SessionSpec.of(UserId.of("ada"), planner));
 
             runtime.sessionRuntime().ask(session.id(), "Plan my day.");
 

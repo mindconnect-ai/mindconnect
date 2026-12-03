@@ -101,7 +101,7 @@ class AliasedToolPermissionTest {
 
     private static TurnOutcome once(AgentLoopBuilder builder, AgentDefinition agent, CallingModel model) {
         return builder.modelGateway(model).turnAgent(agent).build()
-                .start(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
+                .run(TurnContext.of(new InMemoryTurnJournal()), TurnMessage.user("Go."));
     }
 
     /** Calls one tool in its first round, then answers; keeps what it was offered. */

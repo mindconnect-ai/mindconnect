@@ -66,7 +66,7 @@ class AgentLoopBuilderAgentTest {
                 .skill(SkillDefinition.of("poetry", "Use when rhyming.", "Rhyme."))
                 .agentResolver(AgentResolver.of(researcher, stranger))
                 .build()
-                .start(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user("Go."));
+                .run(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user("Go."));
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         LlmPrompt leading = asked.get(0);

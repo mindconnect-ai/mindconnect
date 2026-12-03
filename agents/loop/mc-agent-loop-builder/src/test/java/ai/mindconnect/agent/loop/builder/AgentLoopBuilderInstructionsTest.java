@@ -57,7 +57,7 @@ class AgentLoopBuilderInstructionsTest {
 
         TurnOutcome outcome = new AgentLoopBuilder().modelGateway(model).instructions("Be brief.")
                 .toolResolver(tools).build()
-                .start(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user("What time is it?"));
+                .run(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user("What time is it?"));
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(outcome.text()).isEqualTo("It is 12:00");
@@ -85,7 +85,7 @@ class AgentLoopBuilderInstructionsTest {
 
         new AgentLoopBuilder().modelGateway(model).instructions("Be brief.")
                 .toolResolver(ToolResolver.of(clock)).build()
-                .start(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user("Hi"));
+                .run(TurnContext.of(new InMemoryTurnJournal(), event -> { }), TurnMessage.user("Hi"));
 
         assertThat(rendered).containsExactly("Be brief.");
     }
@@ -121,7 +121,7 @@ class AgentLoopBuilderInstructionsTest {
                 .toolResolver(ToolResolver.of(List.of(ask))).build();
         TurnContext turn = TurnContext.of(new InMemoryTurnJournal(), event -> { });
 
-        TurnOutcome waiting = loop.start(turn, TurnMessage.user("Weather?"));
+        TurnOutcome waiting = loop.run(turn, TurnMessage.user("Weather?"));
 
         assertThat(waiting.waits()).isTrue();
         assertThat(waiting.interruptions()).singleElement().satisfies(question -> {

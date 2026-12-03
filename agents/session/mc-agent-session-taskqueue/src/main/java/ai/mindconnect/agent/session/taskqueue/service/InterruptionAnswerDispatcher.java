@@ -6,7 +6,9 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
@@ -85,5 +87,19 @@ final class InterruptionAnswerDispatcher {
         sessionStore.find(turn.sessionId()).ifPresent(session ->
                 queue.get(turn.id().value()).ifPresent(task -> sessionEventHub.publish(session,
                         turnTaskMapper.withTurnsAbove(task), SessionEventTranslator.resumed(session, turn))));
+    }
+
+    /**
+     * Answers the calls a cancelled turn was waiting for, with the reason the
+     * user sees on their cards. The session's next turn would close them as
+     * well, but only once it begins.
+     */
+    void closeOpenCalls(Turn turn) {
+        List<TurnMessage> results = TurnHistory.failedResultsForOpenToolCalls(
+                TurnHistory.currentTurn(sessionStore.messages(turn.sessionId())),
+                "Cancelled by user before the tool finished");
+        if (!results.isEmpty()) {
+            sessionStore.append(turn.sessionId(), results);
+        }
     }
 }

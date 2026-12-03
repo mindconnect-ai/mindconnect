@@ -2,7 +2,7 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.service.CallerSessionAccess;
 import ai.mindconnect.adminui.service.SessionCostService;
-import ai.mindconnect.adminui.service.SessionRuntimeStub;
+import ai.mindconnect.adminui.service.SessionServiceStub;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -60,7 +60,7 @@ class SignedOutCallerTest {
         registry.provide(AgentManagement.class, () -> proxy(AgentManagement.class, "find", Optional.of(agent())));
         registry.provide(SessionManagement.class, () -> proxy(SessionManagement.class, "list", List.of()));
         registry.start();
-        var costs = new SessionCostService(new SessionRuntimeStub().runtime(),
+        var costs = new SessionCostService(new SessionServiceStub().service(),
                 new InMemoryLlmPriceRepository(LlmScopeSupplier.local()),
                 new InMemoryLlmConfigRepository(LlmScopeSupplier.local()));
         var usageController = new SessionUsageUiController(registry, costs,

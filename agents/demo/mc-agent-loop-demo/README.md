@@ -50,7 +50,7 @@ There are 15 chairs and desks together in stock.
   turn agent (`turnAgent(...)`), the agent takes the share it names. `agent(...)` registers agents the
   running agent may hand a task to.
 - `loop.ask` throws a `TurnNotCompletedException` for a turn that ends without an answer — it waits for
-  a person, reached the round cap, was cancelled. The other demos use `loop.start` and `loop.resume`.
+  a person, reached the round cap, was cancelled. The other demos use `loop.run` and `loop.resume`.
 
 ## The other demos
 

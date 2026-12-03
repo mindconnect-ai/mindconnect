@@ -35,6 +35,8 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 
 /**
  * What belongs to a session is kept with it: a runtime over the same directory resumes a session with
@@ -92,18 +94,18 @@ class SessionStateAfterRestartTest {
     void a_resumed_session_has_its_summary_its_approvals_and_the_tools_it_found() {
         Session session;
         try (SessionRuntime before = runtime()) {
-            session = before.openSession(AGENT);
+            session = before.open(SessionSpec.of(AGENT));
             // Bash, allowed for the rest of the session.
             answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
             answers.add(TurnMessage.assistant(LONG));
-            Turn asking = before.start(session.id(), "Run bash.");
+            Turn asking = before.run(TurnRequest.text(session.id(), "Run bash."));
             assertThat(asking.waitsForAnswer()).isTrue();
-            assertThat(before.resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()))
+            assertThat(before.answer(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()))
                     .status()).isEqualTo(TurnStatus.COMPLETED);
             // The PDF reader, found through the tool search.
             answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "tool_search", Map.of("query", "pdf")))));
             answers.add(TurnMessage.assistant(LONG));
-            assertThat(before.start(session.id(), "Find something that reads PDFs.").status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(before.run(TurnRequest.text(session.id(), "Find something that reads PDFs.")).status()).isEqualTo(TurnStatus.COMPLETED);
         }
 
         assertThat(summarised).as("compacted before the restart").isNotEmpty();
@@ -111,12 +113,12 @@ class SessionStateAfterRestartTest {
         int summarisedBefore = summarised.size();
 
         try (SessionRuntime after = runtime()) {
-            Session resumed = after.session(session.id());
+            Session resumed = after.getSession(session.id());
             int before = asked.size();
             answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c3", "bash", Map.of()))));
             answers.add(TurnMessage.assistant("Done again."));
 
-            Turn again = after.start(resumed.id(), "Run bash again.");
+            Turn again = after.run(TurnRequest.text(resumed.id(), "Run bash again."));
 
             // The approval held: bash ran without asking.
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);

@@ -32,18 +32,25 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import ai.mindconnect.agent.session.domain.SessionEvent;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
-/** Waiting for a turn: start and resume come back once the turn stands still, however it stopped. */
+/**
+ * Waiting for a turn: run and answer come back once the turn stands still, however it stopped; the
+ * listener of runAsync hears the turn to its end.
+ */
 @Timeout(20)
 class PluginSessionRuntimeTest {
 
     private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
-    private static final SessionEventListener NOBODY = event -> { };
 
     /** The model's next steps: an answer, or a failure to throw; each after a pause, so the wait begins first. */
     private final Deque<Object> script = new ArrayDeque<>();
@@ -81,9 +88,9 @@ class PluginSessionRuntimeTest {
         script.add(TurnMessage.assistant("Hello."));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
 
-            Turn turn = runtime.start(session.id(), "Hi", NOBODY);
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Hi"));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("Hello.");
@@ -95,11 +102,11 @@ class PluginSessionRuntimeTest {
         script.add(TurnMessage.assistant("Hello."));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
-            Turn ended = runtime.start(session.id(), "Hi", NOBODY);
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
+            Turn ended = runtime.run(TurnRequest.text(session.id(), "Hi"));
 
             // Nothing answered, nothing set going: the turn has long stood still when the wait begins.
-            Turn again = runtime.resume(ended.id(), List.of(), NOBODY);
+            Turn again = runtime.answer(ended.id());
 
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(again.id()).isEqualTo(ended.id());
@@ -111,9 +118,9 @@ class PluginSessionRuntimeTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
 
-            Turn turn = runtime.start(session.id(), "Run it", NOBODY);
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Run it"));
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(turn.interruptions()).hasSize(1);
@@ -126,11 +133,11 @@ class PluginSessionRuntimeTest {
         script.add(TurnMessage.assistant("Ran it."));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
-            Turn waiting = runtime.start(session.id(), "Run it", NOBODY);
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
+            Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it"));
 
             // Its end is told by a done event, which names the turn: only that wakes the wait.
-            Turn ended = runtime.resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")), NOBODY);
+            Turn ended = runtime.answer(waiting.id(), InterruptionAnswer.approve("c1"));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Ran it.");
@@ -143,10 +150,10 @@ class PluginSessionRuntimeTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "bash", Map.of()))));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
-            Turn waiting = runtime.start(session.id(), "Run it twice", NOBODY);
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
+            Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it twice"));
 
-            Turn again = runtime.resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")), NOBODY);
+            Turn again = runtime.answer(waiting.id(), InterruptionAnswer.approve("c1"));
 
             assertThat(again.waitsForAnswer()).isTrue();
             assertThat(again.interruptions()).singleElement()
@@ -155,20 +162,92 @@ class PluginSessionRuntimeTest {
     }
 
     @Test
-    void the_listener_of_start_and_resume_hears_what_the_runtime_tells_of_the_turn_up_to_its_end() {
+    void the_listener_of_run_async_hears_the_turn_through_its_wait_for_an_answer_to_its_end() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Ran it."));
-        List<String> started = new CopyOnWriteArrayList<>();
-        List<String> resumed = new CopyOnWriteArrayList<>();
+        Heard heard = new Heard();
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
-            Turn waiting = runtime.start(session.id(), "Run it", event -> started.add(event.kind()));
-            runtime.resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")), event -> resumed.add(event.kind()));
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
+
+            TurnId turnId = runtime.runAsync(TurnRequest.text(session.id(), "Run it"), heard);
+
+            Turn waiting = heard.waits.poll(10, TimeUnit.SECONDS);
+            assertThat(waiting.id()).isEqualTo(turnId);
+            assertThat(waiting.interruptions()).singleElement()
+                    .satisfies(interruption -> assertThat(interruption.call().callId()).isEqualTo("c1"));
+            // Every event up to the stop was handed over before the stop was told.
+            assertThat(heard.kindsAtStop.getFirst()).contains("asking_llm", "approval_requested").last().isEqualTo("waiting");
+
+            runtime.answerAsync(turnId, InterruptionAnswer.approve("c1"));
+
+            Turn ended = heard.ends.poll(10, TimeUnit.SECONDS);
+            assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(ended.text()).isEqualTo("Ran it.");
+            assertThat(heard.kindsAtStop.getLast()).contains("approval_resolved", "resumed", "tool_call_result")
+                    .last().isEqualTo("done");
+            assertThat(heard.waits).isEmpty();
+            assertThat(heard.ends).isEmpty();
+        }
+    }
+
+    @Test
+    void the_listener_of_run_async_is_told_once_that_a_failed_turn_ended() throws Exception {
+        script.add(new IllegalStateException("the model is down"));
+        Heard heard = new Heard();
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
+
+            TurnId turnId = runtime.runAsync(TurnRequest.text(session.id(), "Hi"), heard);
+
+            Turn ended = heard.ends.poll(10, TimeUnit.SECONDS);
+            assertThat(ended.id()).isEqualTo(turnId);
+            assertThat(ended.status()).isEqualTo(TurnStatus.FAILED);
+            assertThat(runtime.getTurn(turnId).status()).isEqualTo(TurnStatus.FAILED);
+            assertThat(heard.ends).isEmpty();
+            assertThat(heard.waits).isEmpty();
+        }
+    }
+
+    @Test
+    void a_listener_a_session_is_opened_with_hears_its_first_turn_from_the_beginning() {
+        script.add(TurnMessage.assistant("Hello."));
+        List<String> kinds = new CopyOnWriteArrayList<>();
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.open(SessionSpec.of(ASSISTANT), event -> kinds.add(event.kind()));
+
+            runtime.ask(session.id(), "Hi");
         }
 
-        assertThat(started).contains("asking_llm", "approval_requested").last().isEqualTo("waiting");
-        assertThat(resumed).contains("approval_resolved", "resumed", "tool_call_result").last().isEqualTo("done");
+        assertThat(kinds).contains("asking_llm");
+    }
+
+    /** What a turn's listener is told, and the kinds of the events it had heard at each stop. */
+    private static final class Heard implements TurnListener {
+
+        private final List<String> kinds = new CopyOnWriteArrayList<>();
+        private final List<List<String>> kindsAtStop = new CopyOnWriteArrayList<>();
+        private final BlockingQueue<Turn> waits = new LinkedBlockingQueue<>();
+        private final BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
+
+        @Override
+        public void event(SessionEvent event) {
+            kinds.add(event.kind());
+        }
+
+        @Override
+        public void waiting(Turn turn) {
+            kindsAtStop.add(List.copyOf(kinds));
+            waits.add(turn);
+        }
+
+        @Override
+        public void ended(Turn turn) {
+            kindsAtStop.add(List.copyOf(kinds));
+            ends.add(turn);
+        }
     }
 
     @Test
@@ -177,7 +256,7 @@ class PluginSessionRuntimeTest {
                 null));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
 
             assertThatThrownBy(() -> runtime.ask(session.id(), "Hi"))
                     .isInstanceOfSatisfying(TurnFailedException.class, failed -> assertThat(failed.failure())
@@ -190,9 +269,9 @@ class PluginSessionRuntimeTest {
         script.add(new IllegalStateException("the model is down"));
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.open(SessionSpec.of(ASSISTANT));
 
-            Turn turn = runtime.start(session.id(), "Hi", NOBODY);
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Hi"));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.FAILED);
         }

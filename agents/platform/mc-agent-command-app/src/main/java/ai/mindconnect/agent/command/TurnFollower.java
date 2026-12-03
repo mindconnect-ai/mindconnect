@@ -43,10 +43,10 @@ final class TurnFollower {
      */
     CommandResult follow(Supplier<Optional<TurnId>> starting) {
         SessionRuntime runtime = context.runtime().sessionRuntime();
-        TurnService turnService = runtime.turnService();
+        TurnService turnService = context.turnService();
         TextStream stream = new TextStream(session.id(), context.out(), !context.json());
-        int said = runtime.messages(session.id()).size();
-        try (Subscription following = runtime.sessionService().subscribe(session.id(), stream)) {
+        int said = runtime.getMessages(session.id()).size();
+        try (Subscription following = context.sessionService().subscribe(session.id(), stream)) {
             Optional<TurnId> first = starting.get();
             first.ifPresent(turnId -> {
                 try (TurnFollow follow = turnService.follow(turnId, event -> { })) {
@@ -54,7 +54,7 @@ final class TurnFollower {
                 }
             });
             SessionStatus rest = context.backgroundWait() == null ? turnService.whenIdle(session.id()).join()
-                    : runtime.awaitIdle(session.id(), context.backgroundWait());
+                    : turnService.awaitIdle(session.id(), context.backgroundWait());
             List<Turn> ran = turnsSince(said, first);
             ran.stream().filter(turn -> turn.status().isFinal()).forEach(turn -> stream.awaitEnd(turn.id()));
             List<TurnSummary> summaries = ran.stream()
@@ -71,11 +71,11 @@ final class TurnFollower {
      * little late; a turn of a background report may have run before the one the call started.
      */
     private List<Turn> turnsSince(int said, Optional<TurnId> first) {
-        List<TurnMessage> messages = context.runtime().sessionRuntime().messages(session.id());
+        List<TurnMessage> messages = context.runtime().sessionRuntime().getMessages(session.id());
         Set<TurnId> ran = new LinkedHashSet<>();
         messages.subList(Math.min(said, messages.size()), messages.size()).stream()
                 .map(TurnMessage::turnId).filter(Objects::nonNull).forEach(ran::add);
-        TurnService turnService = context.runtime().sessionRuntime().turnService();
+        TurnService turnService = context.turnService();
         return Stream.concat(first.filter(turnId -> !ran.contains(turnId)).stream(), ran.stream())
                 .map(turnService::find).flatMap(Optional::stream).toList();
     }

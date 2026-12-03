@@ -120,7 +120,7 @@ class AgentLoopOpenAiLiveTest {
     }
 
     private TurnOutcome ask(String question) {
-        return loop().start(turn(), user(question));
+        return loop().run(turn(), user(question));
     }
 
     private AgentLoop loop() {
@@ -191,7 +191,7 @@ class AgentLoopOpenAiLiveTest {
         });
 
         long startedAt = System.nanoTime();
-        TurnOutcome outcome = loop.start(turn(),
+        TurnOutcome outcome = loop.run(turn(),
                 user("Write a detailed essay of two thousand words about the history of Lisbon."));
         long tookMs = (System.nanoTime() - startedAt) / 1_000_000;
         canceller.join();

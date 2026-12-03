@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
@@ -22,7 +23,10 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Everything at once, in a session: the shipped tools (bash, files, web), the tools that change things
@@ -64,18 +68,32 @@ public final class ToolboxDemo {
                 .agentDirectory(resource("agents"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .build()) {
-            Session session = runtime.openSession(assistant);
+            Session session = runtime.open(SessionSpec.of(assistant));
 
             for (String question : List.of(
                     "In which year was Java 1.0 released? Write a note about it to notes.md and show the file with bash.",
                     "Add to the note who created Java, then show the note with bash.")) {
                 System.out.println("> " + question);
-                Turn turn = runtime.start(session.id(), question, ToolboxDemo::print);
-                while (turn.waitsForAnswer()) {
-                    turn = runtime.resume(turn.id(), turn.interruptions().stream().map(ToolboxDemo::answer).toList(),
-                            ToolboxDemo::print);
-                }
-                System.out.printf("%n[%s]%n%n", turn.status());
+                CompletableFuture<Turn> over = new CompletableFuture<>();
+                runtime.runAsync(TurnRequest.text(session.id(), question), new TurnListener() {
+                    @Override
+                    public void event(SessionEvent event) {
+                        print(event);
+                    }
+
+                    // Told after everything the turn said up to its stop; the answers set it going again.
+                    @Override
+                    public void waiting(Turn turn) {
+                        runtime.answerAsync(turn.id(), turn.interruptions().stream().map(ToolboxDemo::answer)
+                                .toArray(InterruptionAnswer[]::new));
+                    }
+
+                    @Override
+                    public void ended(Turn turn) {
+                        over.complete(turn);
+                    }
+                });
+                System.out.printf("%n[%s]%n%n", over.join().status());
             }
         }
     }

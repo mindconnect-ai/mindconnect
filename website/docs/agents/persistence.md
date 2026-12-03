@@ -118,7 +118,7 @@ new SessionRuntimeBuilder()
 ```
 
 A runtime started anew over the same directory finds a waiting turn with
-`runtime.unfinishedTurn(sessionId)` and goes on with it through `runtime.resume(…)`
+`TurnService.unfinishedTurn(sessionId)` and goes on with it through `runtime.answer(turnId, …)`
 (`RestartDemo`). What happens to a turn that was in the middle of a model call:
 
 - **The runtime was closed**: the queue hands the turn back as queued, and the next
@@ -135,7 +135,7 @@ refused. Several nodes on one queue need the Postgres task store
 (`mindconnect.task-queue.persistence=postgres`). The queue on files removes a finished task tree an
 hour after it ended (`task-queue.retention`, the same for every queue), when it opens and while it
 runs: it reads every task file when it opens, and a program started per command would otherwise get
-slower with its history. A turn removed so is no longer found by `turnService().find`; its messages
+slower with its history. A turn removed so is no longer found by `TurnService.find`; its messages
 stay with the session. What is kept how long, and what is cleaned up when, is on
 [What is kept and what is cleaned up](./retention.md).
 `ManagementRuntimeBuilder` installs this plugin with its stores on files. A Spring application gets it with `mindconnect.task-queue.persistence=file`, as the

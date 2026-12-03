@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
@@ -19,7 +20,14 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.domain.SessionEvent;
 
 /**
  * An agent that hands tasks to others: the assistant has neither web access nor the stock list and
@@ -68,7 +76,10 @@ public final class SubAgentDemo {
                         + "the stock to the stock-keeper, then answer in two sentences.")
                 .withSubAgents("web-researcher", "stock-keeper");
 
+        // Whether a whole session tree has come to rest is a host's question: the TurnService of this registry answers it.
+        PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
+                .registry(registry)
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
                         .model("gpt-6-luna")
@@ -82,26 +93,36 @@ public final class SubAgentDemo {
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
 
-            Session session = runtime.openSession(assistant);
+            Session session = runtime.open(SessionSpec.of(assistant));
             String question = "How many desks do we have in stock, and who invented the standing desk? "
                     + "Look the second up on the web.";
             System.out.println("> " + question);
-            // The sub-agents' sessions lie under the assistant's: the listener of submit hears all of them.
-            Turn turn = runtime.submit(session.id(), question, event -> {
-                boolean fromAssistant = event.sessionId().equals(session.id());
-                switch (event.event()) {
-                    case TurnStreamEvent.TextDelta delta when fromAssistant -> System.out.print(delta.text());
-                    case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
-                            System.out.println("  calls " + call.toolName() + " " + call.arguments());
-                    case TurnStreamEvent.ToolCallStarted call -> System.out.println("    [session "
-                            + runtime.session(event.sessionId()).subAgentSessionName().orElseThrow()
-                            + "] calls " + call.toolName() + " " + call.arguments());
-                    case SessionStreamEvent.SubAgentDone done ->
-                            System.out.println("    [" + done.agentName() + "] answers: " + done.text());
-                    default -> { }
+            CompletableFuture<Turn> over = new CompletableFuture<>();
+            // The sub-agents' sessions lie under the assistant's: the turn's listener hears all of them.
+            runtime.runAsync(TurnRequest.text(session.id(), question), new TurnListener() {
+                @Override
+                public void event(SessionEvent event) {
+                    boolean fromAssistant = event.sessionId().equals(session.id());
+                    switch (event.event()) {
+                        case TurnStreamEvent.TextDelta delta when fromAssistant -> System.out.print(delta.text());
+                        case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
+                                System.out.println("  calls " + call.toolName() + " " + call.arguments());
+                        case TurnStreamEvent.ToolCallStarted call -> System.out.println("    [session "
+                                + runtime.getSession(event.sessionId()).subAgentSessionName().orElseThrow()
+                                + "] calls " + call.toolName() + " " + call.arguments());
+                        case SessionStreamEvent.SubAgentDone done ->
+                                System.out.println("    [" + done.agentName() + "] answers: " + done.text());
+                        default -> { }
+                    }
                 }
-            }).join();
-            System.out.printf("%n[turn %s, session %s]%n", turn.status(), runtime.awaitIdle(session.id(), Duration.ofMinutes(2)));
+
+                @Override
+                public void ended(Turn turn) {
+                    over.complete(turn);
+                }
+            });
+            System.out.printf("%n[turn %s, session %s]%n", over.join().status(),
+                    registry.get(TurnService.class).awaitIdle(session.id(), Duration.ofMinutes(2)));
         }
     }
 }

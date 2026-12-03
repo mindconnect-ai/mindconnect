@@ -51,7 +51,7 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
 
     @Override
     public CommandResult execute(CommandContext context) {
-        TurnService turnService = context.runtime().sessionRuntime().turnService();
+        TurnService turnService = context.turnService();
         Session session = context.session(sessionId);
         // TurnService.answer delivers what it can match and reports the rest: checked first, an
         // unknown id delivers nothing.

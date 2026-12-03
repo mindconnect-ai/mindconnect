@@ -25,8 +25,12 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -56,6 +60,7 @@ class CancelledTurnOnFilesTest {
     };
 
     /** For each event a contributed listener heard: whether its thread was interrupted, as a write would find it. */
+    private final PluginRegistry services = new DefaultPluginRegistry();
     private final List<String> heard = new CopyOnWriteArrayList<>();
 
     @TempDir
@@ -63,21 +68,23 @@ class CancelledTurnOnFilesTest {
 
     @Test
     void a_turn_stopped_while_the_model_streams_keeps_what_the_model_had_said() throws Exception {
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(model).defaultModel("fast")
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(services)
+                .chatGateway(model).defaultModel("fast")
                 .plugin(new FileSessionRepositoryPlugin())
                 .setting(InstallationSetting.DATA_DIRECTORY, directory)
                 .plugin(Plugin.of("listening", registry -> registry.contribute(SessionEventListener.class,
                         event -> heard.add(event.kind() + (Thread.currentThread().isInterrupted() ? ":interrupted" : "")))))
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.openSession(STORYTELLER);
-            TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Tell me a long story."));
+            TurnService turnService = services.get(TurnService.class);
+            Session session = runtime.open(SessionSpec.of(STORYTELLER));
+            TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Tell me a long story."));
             assertThat(streaming.await(10, TimeUnit.SECONDS)).isTrue();
 
             runtime.cancel(turnId);
 
-            assertThat(runtime.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
-            assertThat(runtime.turnService().find(turnId).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
-            assertThat(runtime.messages(session.id()))
+            assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
+            assertThat(turnService.find(turnId).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
+            assertThat(runtime.getMessages(session.id()))
                     .filteredOn(message -> message.type() == TurnMessage.Type.ASSISTANT)
                     .extracting(TurnMessage::text)
                     .containsExactly("Once upon a time");

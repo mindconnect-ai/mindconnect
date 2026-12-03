@@ -19,6 +19,7 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * A program with the builder and a model but without {@code mc-agent-loop-tools}, an optional
@@ -45,7 +46,7 @@ class SessionRuntimeWithoutLoopToolsTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(hello)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            assertThat(runtime.ask(runtime.openSession(AgentDefinition.of("assistant", "Greets.", "Greet.")).id(), "Hi"))
+            assertThat(runtime.ask(runtime.open(SessionSpec.of(AgentDefinition.of("assistant", "Greets.", "Greet."))).id(), "Hi"))
                     .isEqualTo("Hello.");
         }
     }

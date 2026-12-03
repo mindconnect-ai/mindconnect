@@ -33,6 +33,8 @@ import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 
 /**
  * A session runtime offers a tool handed to it as the agent's binding shapes it, as the tool registry
@@ -67,7 +69,7 @@ class ToolBindingInSessionTest {
     @Test
     void the_model_sees_the_binding_its_name_its_description_and_its_parameters_and_the_call_reaches_the_tool() {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder())) {
-            Session session = runtime.openSession(agent(SEARCH_ORDERS));
+            Session session = runtime.open(SessionSpec.of(agent(SEARCH_ORDERS)));
 
             String answer = runtime.ask(session.id(), "Find it.");
 
@@ -89,9 +91,9 @@ class ToolBindingInSessionTest {
     @Test
     void a_binding_that_needs_approval_makes_its_call_ask() {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder())) {
-            Session session = runtime.openSession(agent(SEARCH_ORDERS.withNeedsApproval(true)));
+            Session session = runtime.open(SessionSpec.of(agent(SEARCH_ORDERS.withNeedsApproval(true))));
 
-            Turn turn = runtime.start(session.id(), "Find it.");
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Find it."));
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(received).isEmpty();
@@ -101,7 +103,7 @@ class ToolBindingInSessionTest {
     @Test
     void the_model_is_shown_a_result_at_the_size_the_binding_sets() {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder().plugin(new ToolResultPlugin()))) {
-            Session session = runtime.openSession(agent(SEARCH_ORDERS.withMaxResultChars(50)));
+            Session session = runtime.open(SessionSpec.of(agent(SEARCH_ORDERS.withMaxResultChars(50))));
 
             runtime.ask(session.id(), "Find it.");
         }
@@ -115,7 +117,7 @@ class ToolBindingInSessionTest {
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(new CallingModel("search_orders",
                         Map.of("archive", "invoices", "query", "late")))
                 .toolResolver(ToolResolver.of(archiveSearch)).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.openSession(agent(SEARCH_ORDERS));
+            Session session = runtime.open(SessionSpec.of(agent(SEARCH_ORDERS)));
 
             runtime.ask(session.id(), "Find it.");
         }
@@ -126,9 +128,9 @@ class ToolBindingInSessionTest {
     @Test
     void a_binding_that_shapes_a_tool_no_source_has_fails_the_agents_first_turn() {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder())) {
-            Session session = runtime.openSession(agent(ToolBinding.of("search_orders").forTool("orders_search")));
+            Session session = runtime.open(SessionSpec.of(agent(ToolBinding.of("search_orders").forTool("orders_search"))));
 
-            Turn turn = runtime.start(session.id(), "Find it.");
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Find it."));
 
             assertThat(turn.failure()).hasValueSatisfying(failure -> assertThat(failure.message())
                     .contains("'search_orders'").contains("'orders_search'"));
@@ -139,8 +141,8 @@ class ToolBindingInSessionTest {
     void a_binding_describes_a_tool_a_plugin_offers_in_its_own_words_too() {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days.")))) {
-            Session session = runtime.openSession(agent(SEARCH_ORDERS,
-                    ToolBinding.of(SkillToolResolver.TOOL).withDescription("Loads a playbook of the shop.")));
+            Session session = runtime.open(SessionSpec.of(agent(SEARCH_ORDERS,
+                    ToolBinding.of(SkillToolResolver.TOOL).withDescription("Loads a playbook of the shop."))));
 
             runtime.ask(session.id(), "Find it.");
         }
@@ -157,7 +159,7 @@ class ToolBindingInSessionTest {
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
                 .agent(AgentDefinition.of("helper", "Helps.", "You help.")),
                 new CallingModel("read_howto", Map.of("name", "refunds")))) {
-            Session session = runtime.openSession(lead);
+            Session session = runtime.open(SessionSpec.of(lead));
 
             assertThat(runtime.ask(session.id(), "Find it.")).isEqualTo("Done.");
         }
@@ -172,8 +174,8 @@ class ToolBindingInSessionTest {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days.")),
                 new CallingModel(SkillToolResolver.TOOL, Map.of("name", "elsewhere")))) {
-            Session session = runtime.openSession(agent(SEARCH_ORDERS,
-                    ToolBinding.of(SkillToolResolver.TOOL).withFixedParameter("name", "refunds")));
+            Session session = runtime.open(SessionSpec.of(agent(SEARCH_ORDERS,
+                    ToolBinding.of(SkillToolResolver.TOOL).withFixedParameter("name", "refunds"))));
 
             runtime.ask(session.id(), "Find it.");
         }
@@ -186,11 +188,11 @@ class ToolBindingInSessionTest {
     @Test
     void a_binding_of_a_tool_a_plugin_offers_offers_nothing_while_there_is_nothing_to_call() {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder())) {
-            Session session = runtime.openSession(agent(SEARCH_ORDERS,
+            Session session = runtime.open(SessionSpec.of(agent(SEARCH_ORDERS,
                     ToolBinding.of("run_agent").withDescription("Hands a search on."),
-                    ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL)));
+                    ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL))));
 
-            Turn turn = runtime.start(session.id(), "Find it.");
+            Turn turn = runtime.run(TurnRequest.text(session.id(), "Find it."));
 
             assertThat(turn.failure()).isEmpty();
         }
@@ -205,7 +207,7 @@ class ToolBindingInSessionTest {
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
                 .agent(AgentDefinition.of("helper", "Helps.", "You help."))
                 .permissionRule(PermissionRule.deny(SkillToolResolver.TOOL), PermissionRule.deny("run_agent")))) {
-            runtime.ask(runtime.openSession(agent(SEARCH_ORDERS).withSubAgents(List.of("helper"))).id(), "Find it.");
+            runtime.ask(runtime.open(SessionSpec.of(agent(SEARCH_ORDERS).withSubAgents(List.of("helper")))).id(), "Find it.");
         }
         assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
                 .contains("search_orders", "run_agents").doesNotContain(SkillToolResolver.TOOL, "run_agent");
@@ -216,8 +218,8 @@ class ToolBindingInSessionTest {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
                 .permissionRule(PermissionRule.deny(SkillToolResolver.TOOL)))) {
-            runtime.ask(runtime.openSession(agent(SEARCH_ORDERS,
-                    ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL))).id(), "Find it.");
+            runtime.ask(runtime.open(SessionSpec.of(agent(SEARCH_ORDERS,
+                    ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL)))).id(), "Find it.");
         }
         assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
                 .contains("search_orders").doesNotContain("read_howto", SkillToolResolver.TOOL);

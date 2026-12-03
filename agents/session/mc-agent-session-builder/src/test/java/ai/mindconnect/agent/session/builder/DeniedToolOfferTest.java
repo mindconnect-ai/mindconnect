@@ -32,6 +32,8 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
 
 /** The runtime finishes the offer after every hook: whatever its order, no plugin brings a denied tool back. */
@@ -66,11 +68,13 @@ class DeniedToolOfferTest {
         AgentDefinition agent = AgentDefinition.of("operator", "Operates.", "You operate.");
         Plugin lateAdder = Plugin.after(SessionHook.TOOL_OFFER,
                 (context, tools) -> ToolOffer.adding(tools, clock.definition()), Ordered.FIRST - 1);
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().tool(clock).agent(agent).modelGateway(model)
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry)
+                .tool(clock).agent(agent).modelGateway(model)
                 .permissionRule(PermissionRule.deny("clock")).plugin(lateAdder)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            TurnService turns = runtime.turnService();
-            TurnId id = turns.submit(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(agent)).id(), "Go."));
+            TurnService turns = registry.get(TurnService.class);
+            TurnId id = turns.submit(TurnRequest.text(runtime.open(SessionSpec.of(agent)).id(), "Go."));
             long deadline = System.currentTimeMillis() + 10_000;
             while (!turns.find(id).orElseThrow().standsStill()) {
                 assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);

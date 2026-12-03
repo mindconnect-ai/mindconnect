@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
@@ -79,12 +82,12 @@ class SessionDeleteCleanupTest {
         Session deleted;
         TurnId waiting;
         // The cancelled turn is read before any retention may forget it: the default one keeps it an hour.
-        try (ManagementRuntime runtime = runtime(InstallationSetting.TASK_QUEUE_RETENTION.defaultValue())) {
-            TurnService turns = runtime.sessionRuntime().turnService();
-            deleted = runtime.sessionRuntime().openSession(SessionSpec.of(ADA, OPERATOR));
-            Session kept = runtime.sessionRuntime().openSession(SessionSpec.of(ADA, OPERATOR));
+        try (ManagementRuntime runtime = runtime(InstallationSetting.TASK_QUEUE_RETENTION.defaultValue(),
+                new DefaultPluginRegistry())) {
+            deleted = runtime.sessionRuntime().open(SessionSpec.of(ADA, OPERATOR));
+            Session kept = runtime.sessionRuntime().open(SessionSpec.of(ADA, OPERATOR));
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
-            Turn turn = runtime.sessionRuntime().start(deleted.id(), "Deploy it.");
+            Turn turn = runtime.sessionRuntime().run(TurnRequest.text(deleted.id(), "Deploy it."));
             waiting = turn.id();
             assertThat(turn.waitsForAnswer()).isTrue();
             model.add(TurnMessage.assistant("Hello."));
@@ -93,13 +96,13 @@ class SessionDeleteCleanupTest {
 
             runtime.sessionManagement().delete(deleted.id());
 
-            assertThat(turns.find(waiting)).hasValueSatisfying(cancelled ->
-                    assertThat(cancelled.status()).isEqualTo(TurnStatus.CANCELLED));
+            assertThat(runtime.sessionRuntime().getTurn(waiting).status()).isEqualTo(TurnStatus.CANCELLED);
             assertThat(line(deleted.id())).doesNotExist();
             assertThat(line(kept.id())).exists();
         }
-        try (ManagementRuntime runtime = runtime(Duration.ofMillis(1))) {
-            TurnService turns = runtime.sessionRuntime().turnService();
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (ManagementRuntime runtime = runtime(Duration.ofMillis(1), registry)) {
+            TurnService turns = registry.get(TurnService.class);
             long deadline = System.currentTimeMillis() + 10_000;
             while (turns.find(waiting).isPresent() && System.currentTimeMillis() < deadline) {
                 Thread.sleep(20);
@@ -110,9 +113,12 @@ class SessionDeleteCleanupTest {
         }
     }
 
-    /** A runtime on the test's data directory whose task queue forgets finished turns after {@code retention}. */
-    private ManagementRuntime runtime(Duration retention) {
-        return new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+    /**
+     * A runtime on the test's data directory, installed in {@code registry}, whose task queue forgets
+     * finished turns after {@code retention}.
+     */
+    private ManagementRuntime runtime(Duration retention, PluginRegistry registry) {
+        return new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed"))
                 .agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)

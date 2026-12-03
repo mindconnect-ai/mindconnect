@@ -10,6 +10,7 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -48,7 +49,7 @@ public final class SessionDemo {
                         .build())
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
-            Session session = runtime.openSession(assistant);
+            Session session = runtime.open(SessionSpec.of(assistant));
 
             System.out.println(runtime.ask(session.id(), "How many chairs and desks are in stock?"));
             System.out.println(runtime.ask(session.id(), "And how many of both together?"));

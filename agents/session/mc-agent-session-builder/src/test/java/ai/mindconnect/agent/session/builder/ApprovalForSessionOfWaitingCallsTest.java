@@ -32,6 +32,11 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
 
 /**
@@ -44,6 +49,7 @@ class ApprovalForSessionOfWaitingCallsTest {
     private static final AgentDefinition AGENT = AgentDefinition.of("operator", "Operates.", "You operate.")
             .withToolBindings(ToolBinding.of("deploy"));
 
+    private final PluginRegistry registry = new DefaultPluginRegistry();
     private final AtomicInteger ran = new AtomicInteger();
     private final Tool deploy = Tool.needingApproval(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> {
         ran.incrementAndGet();
@@ -67,13 +73,14 @@ class ApprovalForSessionOfWaitingCallsTest {
     @Test
     void an_approval_for_the_session_lets_the_other_waiting_call_of_the_tool_run_too() throws Exception {
         try (SessionRuntime runtime = builder().build()) {
-            Session session = runtime.openSession(AGENT);
-            Turn asking = runtime.start(session.id(), "Deploy to a and b.");
+            TurnService turnService = registry.get(TurnService.class);
+            Session session = runtime.open(SessionSpec.of(AGENT));
+            Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
             assertThat(asking.interruptions()).extracting(Interruption::id).containsExactly("c1", "c2");
 
-            runtime.answer(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
+            turnService.answer(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
 
-            Turn ended = runtime.follow(asking.id(), event -> { }).get(10, TimeUnit.SECONDS);
+            Turn ended = turnService.follow(asking.id(), event -> { }).standstill().get(10, TimeUnit.SECONDS);
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ran).hasValue(2);
         }
@@ -82,12 +89,13 @@ class ApprovalForSessionOfWaitingCallsTest {
     @Test
     void an_approval_once_leaves_the_other_waiting_call_asking() throws Exception {
         try (SessionRuntime runtime = builder().build()) {
-            Session session = runtime.openSession(AGENT);
-            Turn asking = runtime.start(session.id(), "Deploy to a and b.");
+            TurnService turnService = registry.get(TurnService.class);
+            Session session = runtime.open(SessionSpec.of(AGENT));
+            Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
 
-            runtime.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+            turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
-            Turn waiting = runtime.follow(asking.id(), event -> { }).get(10, TimeUnit.SECONDS);
+            Turn waiting = turnService.follow(asking.id(), event -> { }).standstill().get(10, TimeUnit.SECONDS);
             assertThat(waiting.interruptions()).extracting(Interruption::id).containsExactly("c2");
         }
     }
@@ -95,18 +103,19 @@ class ApprovalForSessionOfWaitingCallsTest {
     @Test
     void where_an_approval_for_the_session_does_not_count_the_other_waiting_call_still_asks() throws Exception {
         try (SessionRuntime runtime = builder().permissionRule(PermissionRule.ask("deploy")).build()) {
-            Session session = runtime.openSession(AGENT);
-            Turn asking = runtime.start(session.id(), "Deploy to a and b.");
+            TurnService turnService = registry.get(TurnService.class);
+            Session session = runtime.open(SessionSpec.of(AGENT));
+            Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
 
-            runtime.answer(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
+            turnService.answer(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
 
-            Turn waiting = runtime.follow(asking.id(), event -> { }).get(10, TimeUnit.SECONDS);
+            Turn waiting = turnService.follow(asking.id(), event -> { }).standstill().get(10, TimeUnit.SECONDS);
             assertThat(waiting.interruptions()).extracting(Interruption::id).containsExactly("c2");
         }
     }
 
     private SessionRuntimeBuilder builder() {
-        return new SessionRuntimeBuilder().modelGateway(model).tool(deploy).agent(AGENT)
+        return new SessionRuntimeBuilder().registry(registry).modelGateway(model).tool(deploy).agent(AGENT)
                 .without(SessionTitleGeneratorPlugin.class);
     }
 }

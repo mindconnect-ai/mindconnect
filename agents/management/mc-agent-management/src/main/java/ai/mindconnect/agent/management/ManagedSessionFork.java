@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.management;
 
-import java.util.Optional;
-import java.util.function.UnaryOperator;
+import java.time.Instant;
+import java.util.UUID;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
@@ -9,6 +9,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.plugin.memory.SessionSummaryStore;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionFork;
@@ -35,30 +36,37 @@ final class ManagedSessionFork {
         this.fork = new SessionFork(store, lifecycle::unfinishedTurn);
     }
 
-    /** The copy of {@code source} under {@code parentId}, told as an opened session where it has no parent. */
-    Session copyOf(Session source, Optional<SessionId> parentId) {
-        Session copy = fork.copyOf(source, parentId, managed(source));
+    /**
+     * The fork {@code spec} describes ({@link SessionSpec#forkOf}), told as an opened session where
+     * it has no parent.
+     */
+    Session open(SessionSpec spec) {
+        SessionId source = spec.source().orElseThrow();
+        Session copy = fork.keep(managed(new Session(SessionId.of(UUID.randomUUID().toString()), spec.userId(),
+                spec.parentId(), spec.agent(), spec.metadata(), Instant.now())), source);
         SessionSummaryStore sessionSummaryStore = new SessionSummaryStore(() -> store);
-        sessionSummaryStore.find(source.id())
+        sessionSummaryStore.find(source)
                 .filter(summary -> store.messages(copy.id()).stream()
                         .anyMatch(message -> summary.throughMessageId().equals(message.id())))
                 .ifPresent(summary -> sessionSummaryStore.save(copy.id(), summary));
         Session forked = sessionRepository.find(copy.id()).orElseThrow();
         // As for open: a session under another one makes no list of the user's grow.
-        if (parentId.isEmpty()) {
+        if (forked.parentId().isEmpty()) {
             lifecycle.tell(forked.userId(), new SessionLifecycleEvent.Opened(forked.id(), agentIdOf(forked),
                     (String) forked.metadata().getOrDefault(ManagedSession.TYPE, ManagedSession.CHAT)));
         }
         return forked;
     }
 
-    /** What the copy keeps apart from the source before it is kept: the summary is put back once its messages are there. */
-    private static UnaryOperator<Session> managed(Session source) {
-        return copy -> {
-            Session kept = copy.withoutMetadata(SessionSummaryStore.SUMMARY).withoutMetadata(ManagedSession.STATUS);
-            return source.metadata().get(ManagedSession.TITLE) instanceof String title && !title.isBlank()
-                    ? kept.withMetadata(ManagedSession.TITLE, title + MARK) : kept;
-        };
+    /**
+     * The copy as a managed session of its own, before it is kept, so it is never seen with what it
+     * was not to have: the source's status stays behind, its title is marked, and the summary is put
+     * back once its messages are there.
+     */
+    private static Session managed(Session copy) {
+        Session kept = copy.withoutMetadata(SessionSummaryStore.SUMMARY).withoutMetadata(ManagedSession.STATUS);
+        return copy.metadata().get(ManagedSession.TITLE) instanceof String title && !title.isBlank()
+                ? kept.withMetadata(ManagedSession.TITLE, title + MARK) : kept;
     }
 
     private static AgentId agentIdOf(Session session) {

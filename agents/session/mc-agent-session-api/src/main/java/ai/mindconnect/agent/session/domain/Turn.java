@@ -10,6 +10,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -86,6 +87,19 @@ public record Turn(
                     : TurnOutcome.cancelled(Usage.ZERO, 0)));
         }
         return this;
+    }
+
+    /**
+     * The answer of a turn asked for a typed one ({@link TurnRequest#answerAs}), as a value of
+     * {@code type}.
+     *
+     * @throws TurnFailedException       as {@link #answered()} does, and of kind
+     *                                   {@link TurnFailure.Kind#ANSWER_NOT_GIVEN} when the turn ended
+     *                                   without an answer that fits, the reminder notwithstanding
+     * @throws TurnNotCompletedException as {@link #answered()} does
+     */
+    public <T> T answer(Class<T> type) {
+        return TurnHistory.answer(answered().outcome.flatMap(TurnOutcome::answer).orElseThrow(), id, type);
     }
 
     /** Whether the turn is over or waits for an answer: nothing happens until someone acts. */

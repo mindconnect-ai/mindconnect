@@ -291,7 +291,7 @@ message, so a model that reads it sees the picture with the question:
   attached; the chat shows the re-shown attachment as such.
 - The chat bubble shows the image; the REST API accepts parts in the JSON
   chat body, the protocol bridge accepts `Image` and `Document` parts, and
-  a `TurnRequest` with those parts, submitted to `runtime.turnService()`, takes them in an embedding.
+  a `TurnRequest` with those parts, handed to `runtime.run(…)`, takes them in an embedding.
 
 Images are not named in the attachment notice or the system-prompt
 section — they are not indexed, and the part (or its placeholder) speaks

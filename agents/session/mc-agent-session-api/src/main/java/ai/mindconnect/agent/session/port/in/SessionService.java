@@ -8,10 +8,11 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionUsage;
 
 /**
  * Sessions, as far as running an agent needs them: open one, look one up, list a user's,
- * branch one off, hear what happens in them. Without a handle — every call names its session, so any
+ * branch one off, hear what happens in them, count what they used. Without a handle — every call names its session, so any
  * instance of the runtime can answer it and nothing has to be kept open
  * between two calls.
  *
@@ -20,42 +21,31 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
  */
 public interface SessionService {
 
+    /**
+     * Opens the session {@code spec} describes and keeps it. A spec that names a source
+     * ({@link SessionSpec#forkOf}) opens a fork: the new session starts with everything said so far
+     * in the source, and from then on on its own — what is said in either is not seen in the other.
+     *
+     * <p>Only whole turns are taken along: a turn of the source that has not ended — one that runs,
+     * waits for its tools or waits for an approval or an answer — stays the source's, and so does what
+     * it asks; a conversation that ends in the middle of a tool call starts after the last whole turn.
+     * Steering messages and follow-ups waiting for the source stay with it, and so do the names of
+     * its sub-agent sessions, which the fork cannot reach. Metadata a plugin keeps about the
+     * conversation, such as a summary, goes along as the spec carries it.
+     *
+     * @throws IllegalArgumentException if the spec names a source and there is no such session
+     */
     Session open(SessionSpec spec);
 
     Optional<Session> find(SessionId sessionId);
 
     /**
      * A user's sessions that stand under no other, newest first — those the user opened and their
-     * {@linkplain #fork forks}; not the sessions of sub-agents nor {@linkplain #forkAsChild forks taken
-     * as children}, which are found under their parent. A program without users has its sessions
+     * {@linkplain SessionSpec#forkOf forks}; not the sessions of sub-agents nor forks taken as
+     * children, which are found under their parent. A program without users has its sessions
      * under {@link SessionSpec#LOCAL_USER}.
      */
     List<Session> list(UserId user);
-
-    /**
-     * A new session that starts where this one stands: with everything said so far, and from then on
-     * on its own — what is said in either is not seen in the other. It has the same user, agent and
-     * metadata, such as the working directory, under the same parent; the names of the source's
-     * sub-agent sessions stay behind, since the fork cannot reach those sessions.
-     *
-     * <p>Only whole turns are taken along: a turn of the source that has not ended — one that runs,
-     * waits for its tools or waits for an approval or an answer — stays the source's, and so does what
-     * it asks; a conversation that ends in the middle of a tool call starts after the last whole turn.
-     * Steering messages and follow-ups waiting for the source stay with it. Metadata a plugin keeps
-     * about the conversation, such as a summary, goes along as it is.
-     *
-     * @throws IllegalArgumentException if there is no such session
-     */
-    Session fork(SessionId sessionId);
-
-    /**
-     * Like {@link #fork}, but opened under this session: it starts with everything said so far and
-     * knows the session it came from as its parent, and is heard with it by
-     * {@link #subscribeIncludingChildSessions}.
-     *
-     * @throws IllegalArgumentException if there is no such session
-     */
-    Session forkAsChild(SessionId sessionId);
 
     /**
      * Gives the session another agent: the turns accepted from now on run
@@ -86,4 +76,19 @@ public interface SessionService {
      * event says which session and turn it is from.
      */
     Subscription subscribeIncludingChildSessions(SessionId sessionId, SessionEventListener listener);
+
+    /**
+     * What the model calls of the session's own turns used, in all and per model and day: each
+     * round of each turn, as the message it produced records it. Not the calls of its sub-agents,
+     * which are in their own sessions ({@link #usageIncludingChildSessions}); not the history a
+     * fork started with, which its source's turns wrote; not what the runtime asks on its own,
+     * such as a session's title, which writes no message.
+     */
+    SessionUsage usage(SessionId sessionId);
+
+    /**
+     * As {@link #usage}, together with that of every session under this one, however deep: the
+     * sessions of its sub-agents and its forks taken as children.
+     */
+    SessionUsage usageIncludingChildSessions(SessionId sessionId);
 }

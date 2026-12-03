@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -106,10 +108,11 @@ class SessionStatusTest {
     private Session lead;
 
     private void assemble() {
-        runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        PluginRegistry registry = new DefaultPluginRegistry();
+        runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(hold, deploy).agent(LEAD).agent(OPERATOR).build();
-        turns = runtime.sessionRuntime().turnService();
-        lead = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
+        turns = registry.get(TurnService.class);
+        lead = runtime.sessionRuntime().open(SessionSpec.of(ADA, LEAD));
     }
 
     @AfterEach

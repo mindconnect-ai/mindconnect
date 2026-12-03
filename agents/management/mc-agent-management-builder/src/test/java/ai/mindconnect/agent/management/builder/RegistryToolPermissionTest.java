@@ -38,7 +38,6 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -91,7 +90,7 @@ class RegistryToolPermissionTest {
     });
 
     @Test
-    void a_registry_tool_the_builder_says_to_ask_about_waits_for_a_person() throws InterruptedException {
+    void a_registry_tool_the_builder_says_to_ask_about_waits_for_a_person() {
         try (ManagementRuntime runtime = installation(PermissionRule.ask("deploy"))) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
@@ -101,7 +100,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_the_builder_denies_is_not_offered() throws InterruptedException {
+    void a_registry_tool_the_builder_denies_is_not_offered() {
         try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
             deployOnce(runtime.sessionRuntime());
 
@@ -111,7 +110,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_the_builder_denies_is_not_offered_although_a_rule_allows_every_tool() throws InterruptedException {
+    void a_registry_tool_the_builder_denies_is_not_offered_although_a_rule_allows_every_tool() {
         try (ManagementRuntime runtime = installation(PermissionRule.allow(PermissionRule.ANY), PermissionRule.deny("deploy"))) {
             deployOnce(runtime.sessionRuntime());
 
@@ -135,7 +134,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_no_rule_names_runs() throws InterruptedException {
+    void a_registry_tool_no_rule_names_runs() {
         try (ManagementRuntime runtime = installation()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
@@ -159,7 +158,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_a_session_runtime_says_to_ask_about_waits_for_a_person() throws InterruptedException {
+    void a_registry_tool_a_session_runtime_says_to_ask_about_waits_for_a_person() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.contribute(ToolFactory.class, ToolFactory.of(deploy));
         try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
@@ -173,7 +172,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_that_changes_things_no_rule_names_waits_for_a_person() throws InterruptedException {
+    void a_registry_tool_that_changes_things_no_rule_names_waits_for_a_person() {
         try (ManagementRuntime runtime = installationOf(changingDeploy()).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
 
@@ -183,7 +182,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_that_changes_things_runs_where_a_rule_allows_it() throws InterruptedException {
+    void a_registry_tool_that_changes_things_runs_where_a_rule_allows_it() {
         try (ManagementRuntime runtime = installationOf(changingDeploy())
                 .permissionRule(PermissionRule.allow("deploy")).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
@@ -194,7 +193,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_that_changes_things_runs_where_unruled_tools_are_allowed() throws InterruptedException {
+    void a_registry_tool_that_changes_things_runs_where_unruled_tools_are_allowed() {
         try (ManagementRuntime runtime = installationOf(changingDeploy())
                 .permissionMode(PermissionMode.ALLOW).build()) {
             Turn turn = deployOnce(runtime.sessionRuntime());
@@ -205,7 +204,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_the_agent_names_is_refused_where_unruled_tools_are_denied() throws InterruptedException {
+    void a_registry_tool_the_agent_names_is_refused_where_unruled_tools_are_denied() {
         try (ManagementRuntime runtime = installationOf(deploy).permissionMode(PermissionMode.DENY).build()) {
             deployOnce(runtime.sessionRuntime());
 
@@ -215,15 +214,14 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_registry_tool_that_only_reads_waits_for_a_person_where_the_agents_binding_needs_approval()
-            throws InterruptedException {
+    void a_registry_tool_that_only_reads_waits_for_a_person_where_the_agents_binding_needs_approval() {
         AgentDefinition asking = new AgentDefinition(OPERATOR.name(), OPERATOR.description(),
                 OPERATOR.instructions(), OPERATOR.modelSettings(),
                 List.of(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
                 OPERATOR.maxRounds(), OPERATOR.metadata());
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.ALLOW).build()) {
-            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
+            Session session = runtime.sessionRuntime().open(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(runtime.sessionRuntime(), session);
 
             assertThat(turn.waitsForAnswer()).isTrue();
@@ -232,7 +230,7 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_users_own_alias_of_a_tool_a_rule_denies_is_neither_offered_nor_run() throws InterruptedException {
+    void a_users_own_alias_of_a_tool_a_rule_denies_is_neither_offered_nor_run() {
         model.called = "ship";
         try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
             runtime.userToolService().add(ADA, NewUserTool.builder("deploy").alias("ship").build());
@@ -245,12 +243,11 @@ class RegistryToolPermissionTest {
     }
 
     @Test
-    void a_binding_that_needs_approval_does_not_offer_a_tool_where_unruled_tools_are_denied()
-            throws InterruptedException {
+    void a_binding_that_needs_approval_does_not_offer_a_tool_where_unruled_tools_are_denied() {
         AgentDefinition asking = OPERATOR.withToolBindings(ToolBinding.of("deploy").withNeedsApproval(true));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.DENY).build()) {
-            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
+            Session session = runtime.sessionRuntime().open(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(runtime.sessionRuntime(), session);
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
@@ -276,18 +273,11 @@ class RegistryToolPermissionTest {
     }
 
     /** One turn in which the model calls deploy; the turn as it stands once it ended or waits. */
-    private static Turn deployOnce(SessionRuntime runtime) throws InterruptedException {
-        return deployOnce(runtime, runtime.sessionService().open(SessionSpec.of(ADA, OPERATOR)));
+    private static Turn deployOnce(SessionRuntime runtime) {
+        return deployOnce(runtime, runtime.open(SessionSpec.of(ADA, OPERATOR)));
     }
 
-    private static Turn deployOnce(SessionRuntime runtime, Session session) throws InterruptedException {
-        TurnService turns = runtime.turnService();
-        TurnId id = turns.submit(TurnRequest.text(session.id(), "Deploy."));
-        long deadline = System.currentTimeMillis() + 10_000;
-        while (!turns.find(id).orElseThrow().status().isFinal() && !turns.find(id).orElseThrow().waitsForAnswer()) {
-            assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
-            Thread.sleep(10);
-        }
-        return turns.find(id).orElseThrow();
+    private static Turn deployOnce(SessionRuntime runtime, Session session) {
+        return runtime.run(TurnRequest.text(session.id(), "Deploy."));
     }
 }

@@ -50,9 +50,11 @@ public record SessionSteering(SessionId sessionId, List<WaitingMessage> waiting,
         return new SessionSteering(sessionId, waiting.stream().filter(which.negate()).toList(), closedTurn);
     }
 
-    /** The turn takes no message any more; what still waits for it is dropped. */
+    /**
+     * The turn takes no message any more. What still waits for it stays until whoever closed it has
+     * handed it on: it was accepted, and is not dropped.
+     */
     public SessionSteering closedFor(TurnId turnId) {
-        return new SessionSteering(sessionId,
-                waiting.stream().filter(message -> !message.turnId().equals(turnId)).toList(), turnId);
+        return new SessionSteering(sessionId, waiting, turnId);
     }
 }

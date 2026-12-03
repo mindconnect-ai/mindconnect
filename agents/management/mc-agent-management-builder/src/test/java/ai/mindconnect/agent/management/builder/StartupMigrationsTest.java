@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
@@ -34,15 +35,15 @@ class StartupMigrationsTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             SessionRuntime sessions = runtime.sessionRuntime();
-            SessionId first = sessions.openSession(assistant).id();
-            SessionId second = sessions.openSession(assistant).id();
+            SessionId first = sessions.open(SessionSpec.of(assistant)).id();
+            SessionId second = sessions.open(SessionSpec.of(assistant)).id();
 
             sessions.ask(first, "Hello?");
             sessions.ask(second, "Hello?");
 
             assertThat(List.of(first, second)).allSatisfy(id -> {
-                assertThat(sessions.session(id).metadata()).doesNotContainKey(EarlierRuntimeMigration.MIGRATED_AT);
-                assertThat(sessions.messages(id)).hasSize(2);
+                assertThat(sessions.getSession(id).metadata()).doesNotContainKey(EarlierRuntimeMigration.MIGRATED_AT);
+                assertThat(sessions.getMessages(id)).hasSize(2);
             });
         }
     }

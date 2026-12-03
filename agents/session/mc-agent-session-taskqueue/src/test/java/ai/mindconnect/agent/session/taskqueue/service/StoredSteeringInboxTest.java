@@ -77,14 +77,4 @@ class StoredSteeringInboxTest {
         assertThat(inbox.closeUnlessWaiting()).isTrue();
         assertThat(store.findSteering(SESSION).accepts(TURN.id())).isFalse();
     }
-
-    @Test
-    void a_turn_that_broke_off_drops_what_waited_for_it() {
-        said("m1", TURN.id(), "Never read.");
-
-        inbox.discard();
-
-        assertThat(store.findSteering(SESSION).waiting()).isEmpty();
-        assertThat(store.findSteering(SESSION).accepts(TURN.id())).isFalse();
-    }
 }
