@@ -1,5 +1,6 @@
 package ai.mindconnect.chatui.ui.component;
 
+import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
@@ -27,22 +28,30 @@ import static ai.mindconnect.chatui.ui.SessionViewTextFormatter.DT_FMT;
  */
 public final class MessageListComponent implements UiComponent {
 
-    /** Builds the sub-agent cards, with their nested trees, for a parent tool call. */
+    /**
+     * What only the runtime knows of a session's stored tool calls: the sub-agent cards, with their
+     * nested trees, for a parent tool call, and whether the turn that made a call is under way.
+     */
     @FunctionalInterface
-    public interface SubAgentTreeProvider {
+    public interface StoredCallReader {
         /**
          * @param parentToolCallId the parent's tool-call id that spawned the sub-agent(s)
-         * @param running          true when the parent has no persisted TOOL_RESULT for
-         *                         this call yet (page loaded mid-turn)
          * @param inputJson        the {@code run_agent(s)} call's pretty-printed arguments, or null
-         * @param resultText       the sub-agent's answer the parent received, or null while running
+         * @param resultText       what the parent received as the call's result, or null while it has none
          * @return empty when the call spawned no sub-sessions
          */
-        List<TaskCardComponent> cardsFor(String parentToolCallId, boolean running,
-                                         String inputJson, String resultText);
+        List<TaskCardComponent> cardsFor(String parentToolCallId, String inputJson, String resultText);
+
+        /**
+         * Whether the turn that wrote this message of tool calls is the session's turn under way: only
+         * its calls without a result still run. None is, where nobody says so.
+         */
+        default boolean underWay(TurnMessage message) {
+            return false;
+        }
 
         /** Historic sub-agent calls fall back to a flat card. */
-        SubAgentTreeProvider NONE = (id, running, in, out) -> List.of();
+        StoredCallReader NONE = (id, in, out) -> List.of();
     }
 
     /** What the header's badge says of a chat that changed its copy of the agent. */
@@ -52,7 +61,7 @@ public final class MessageListComponent implements UiComponent {
     private final ManagedAgent agent;
     private final List<ManagedMessage> history;
     private final WorkingMemory memory;
-    private final SubAgentTreeProvider subAgentTree;
+    private final StoredCallReader storedCalls;
     private final ObjectMapper json;
     /** Set for a sub-agent session. */
     private SessionId parentSessionId;
@@ -63,18 +72,16 @@ public final class MessageListComponent implements UiComponent {
     private List<UiList.Item> bubbledApprovalCards = List.of();
     /** {@code null} when the host contributes nothing. */
     private ai.mindconnect.ui.model.UiMenuButton overflow;
-    /** Whether a turn of the session is under way: its calls without a result are drawn running. */
-    private boolean turnUnderway;
 
     public MessageListComponent(SessionId sessionId, ManagedAgent agent,
                                 List<ManagedMessage> history, WorkingMemory memory,
-                                SubAgentTreeProvider subAgentTree, ObjectMapper json) {
+                                StoredCallReader storedCalls, ObjectMapper json) {
         this.sessionId = sessionId;
         this.json = json;
         this.agent = agent;
         this.history = history;
         this.memory = memory;
-        this.subAgentTree = subAgentTree != null ? subAgentTree : SubAgentTreeProvider.NONE;
+        this.storedCalls = storedCalls != null ? storedCalls : StoredCallReader.NONE;
     }
 
     /** {@code null} or blank for an untitled chat: the agent's name leads instead. */
@@ -86,11 +93,6 @@ public final class MessageListComponent implements UiComponent {
     /** The badge then says so: the agent's name alone would claim the agent's own settings. */
     public MessageListComponent withChangedInSession(boolean changedInSession) {
         this.changedInSession = changedInSession;
-        return this;
-    }
-
-    public MessageListComponent withTurnUnderway(boolean turnUnderway) {
-        this.turnUnderway = turnUnderway;
         return this;
     }
 
@@ -219,24 +221,25 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.append(id(), wrapper);
     }
 
-    public UiPatch.Operation appendApprovalCard(UiList.Item card) {
+    /** Static, as the card is: it is drawn in a chat with or without a turn of the chat under way. */
+    public static UiPatch.Operation appendApprovalCard(SessionId chat, UiList.Item card) {
         var wrapper = UiList.of("approval-wrapper-" + card.getId(), null);
         wrapper.item(card);
-        return UiPatch.Operation.append(id(), wrapper);
+        return UiPatch.Operation.append(SessionOwnership.channelOf(chat), wrapper);
     }
 
     /**
      * The card is gone by then; without the note the chat would not say why
      * the agent went on without the tool. Not persisted.
      */
-    public UiPatch.Operation appendApprovalTimedOutNotice(String callId) {
+    public static UiPatch.Operation appendApprovalTimedOutNotice(SessionId chat, String callId) {
         String id = "approval-timed-out-" + callId;
         var wrapper = UiList.of(id + "-wrapper", null);
         wrapper.item(UiList.Item.of(id, "Approval timed out")
                 .content(UiMarkdown.of(id + "-md",
                                 "Nobody answered the approval in time, so the tool call was rejected.")
                         .withCssClass("bot-message")));
-        return UiPatch.Operation.append(id(), wrapper);
+        return UiPatch.Operation.append(SessionOwnership.channelOf(chat), wrapper);
     }
 
     /**
@@ -380,6 +383,6 @@ public final class MessageListComponent implements UiComponent {
     }
 
     private ToolCallHistory toolCallHistory() {
-        return new ToolCallHistory(sessionId, subAgentTree, turnUnderway, json);
+        return new ToolCallHistory(sessionId, storedCalls, json);
     }
 }

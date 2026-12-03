@@ -20,19 +20,15 @@ import java.util.List;
  */
 public final class ToolCallHistory {
 
-    private final MessageListComponent.SubAgentTreeProvider subAgentTree;
+    private final MessageListComponent.StoredCallReader storedCalls;
     /** Whose messages these are: a long result is downloaded from that session. */
     private final ai.mindconnect.agent.SessionId sessionId;
-    /** Whether a turn of the session is under way, so a call without a result still runs. */
-    private final boolean turnUnderway;
     private final ObjectMapper json;
 
     public ToolCallHistory(ai.mindconnect.agent.SessionId sessionId,
-                           MessageListComponent.SubAgentTreeProvider subAgentTree, boolean turnUnderway,
-                           ObjectMapper json) {
+                           MessageListComponent.StoredCallReader storedCalls, ObjectMapper json) {
         this.sessionId = sessionId;
-        this.subAgentTree = subAgentTree;
-        this.turnUnderway = turnUnderway;
+        this.storedCalls = storedCalls;
         this.json = json;
     }
 
@@ -58,9 +54,9 @@ public final class ToolCallHistory {
         java.util.Map<String, String> nameByCallId = new java.util.HashMap<>();
         // The tool each call stood for, as the call carries it: a sub-agent tool may have been called under an alias.
         java.util.Map<String, String> toolByCallId = new java.util.HashMap<>();
-        // Every call with an id, in the order made, and the turn that made it.
+        // Every call with an id, in the order made, and the message that carries it.
         java.util.Map<String, ToolCall> calls = new java.util.LinkedHashMap<>();
-        java.util.Map<String, ai.mindconnect.agent.loop.domain.TurnId> turnByCallId = new java.util.HashMap<>();
+        java.util.Map<String, TurnMessage> messageByCallId = new java.util.HashMap<>();
 
         // Reserve the slots: the thought that led to the calls, then one per call.
         for (ManagedMessage m : sorted) {
@@ -78,7 +74,7 @@ public final class ToolCallHistory {
                     if (!id.isEmpty()) {
                         byCallId.putIfAbsent(id, List.of());
                         calls.put(id, call);
-                        turnByCallId.put(id, m.message().turnId());
+                        messageByCallId.put(id, m.message());
                     }
                 }
             } catch (Exception ignored) {}
@@ -102,8 +98,8 @@ public final class ToolCallHistory {
 
                 // Prefer the nested tree of child sessions; a flat card only when none resolve.
                 if (isSubAgent && !callId.isEmpty()) {
-                    List<TaskCardComponent> subCards = subAgentTree.cardsFor(
-                            callId, false, argsByCallId.get(callId), result);
+                    List<TaskCardComponent> subCards = storedCalls.cardsFor(
+                            callId, argsByCallId.get(callId), result);
                     if (subCards != null && !subCards.isEmpty()) {
                         byCallId.put(key, subCards);
                         continue;
@@ -132,17 +128,18 @@ public final class ToolCallHistory {
         }
 
         // The calls without a result: the TOOL_CALL is stored before the call runs, so a page drawn
-        // mid-turn shows them running as the live stream does. A sub-agent's shows its session's tree.
+        // mid-turn shows those of the turn under way running, as the live stream does; a call an
+        // ended turn left without one runs no more. A sub-agent's shows its session's tree.
         calls.forEach((id, call) -> {
             if (!byCallId.get(id).isEmpty()) return;
             if (isSubAgent(call.tool())) {
-                List<TaskCardComponent> subCards = subAgentTree.cardsFor(id, true, argsByCallId.get(id), null);
+                List<TaskCardComponent> subCards = storedCalls.cardsFor(id, argsByCallId.get(id), null);
                 if (subCards != null && !subCards.isEmpty()) {
                     byCallId.put(id, subCards);
                 }
-            } else if (turnUnderway) {
+            } else if (storedCalls.underWay(messageByCallId.get(id))) {
                 byCallId.put(id, List.of(TaskCardComponent.runningTool(
-                        runningCallNodeId(turnByCallId.get(id), id), call.toolName(), call.arguments(), json)));
+                        runningCallNodeId(messageByCallId.get(id).turnId(), id), call.toolName(), call.arguments(), json)));
             }
         });
 

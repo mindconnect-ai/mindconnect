@@ -50,7 +50,7 @@ class SubAgentMessageTest {
 
     private static String render(ManagedMessage... messages) throws Exception {
         return JSON.writeValueAsString(new MessageListComponent(new SessionId("s-1"), LEAD, List.of(messages), null,
-                MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create()).render());
+                MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create()).render());
     }
 
     private static ManagedMessage stored(int sequence, TurnMessage message) {

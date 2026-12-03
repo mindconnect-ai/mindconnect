@@ -16,7 +16,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -25,6 +25,9 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.chatui.service.TurnWatch;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.chatui.ui.SessionViewTextFormatter;
@@ -138,15 +141,46 @@ public class ChatUiController {
 
     /**
      * Every chat a page listens to is watched, and its watch draws each of its turns — whoever started
-     * it, wherever it is answered ({@link ai.mindconnect.chatui.service.TurnWatch}).
+     * it, wherever it is answered — and what any turn of its session tree asks
+     * ({@link TurnWatch}).
      */
     @jakarta.annotation.PostConstruct
     void watchSessions() {
-        var turnService = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class);
+        var turnService = registry.get(TurnService.class);
         sessionStreams.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
-                .map(chat -> new ai.mindconnect.chatui.service.TurnWatch(sessionService, turnService, chat,
-                        (turn, late) -> drawTurn(chat, turn, late)))
+                .map(chat -> new TurnWatch(sessionService, turnService, chat, drawerOf(chat)))
                 .orElse(null));
+    }
+
+    /** What the watch of a chat draws with, on the chat's stream; nothing where no page listens to it any more. */
+    private TurnWatch.Drawer drawerOf(SessionId chat) {
+        return new TurnWatch.Drawer() {
+            @Override
+            public TurnListener draw(TurnId turn, boolean late) {
+                return drawTurn(chat, turn, late);
+            }
+
+            @Override
+            public void asked(Interruption question) {
+                approvalCard(chat, question).ifPresent(card -> publish(ChatPage.appendApprovalCard(chat, card)));
+            }
+
+            @Override
+            public void settled(String questionId, boolean timedOut) {
+                publish(ChatPage.approvalSettled(chat, questionId, timedOut));
+            }
+
+            @Override
+            public void redraw() {
+                if (sessionService.find(chat).isPresent()) {
+                    publish(storedPage(chat).headerOnly());
+                }
+            }
+
+            private void publish(UiPatch patch) {
+                sessionStreams.find(SessionOwnership.channelOf(chat)).ifPresent(bus -> publishPatch(bus, patch));
+            }
+        };
     }
 
     /**
@@ -1095,12 +1129,12 @@ public class ChatUiController {
         String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(SessionOwnership.idOf(session));
         var handleOpt = activeStreams.findHandle(channelId);
         var page = new ChatPage(session, agent, history, memory, handleOpt.isPresent(),
-                (toolCallId, running, in, out) ->
-                        buildSubAgentCards(SessionOwnership.idOf(session), toolCallId, running, in, out),
+                storedCalls(SessionOwnership.idOf(session),
+                        handleOpt.map(ai.mindconnect.chatui.service.ActiveStreams.Handle::turn).orElse(null)),
                 objectMapper)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
                         llmConfigRepository, environment, ChatAgent.model(agent)))
-                .withBubbledApprovals(bubbledApprovalCards(SessionOwnership.idOf(session)))
+                .withBubbledApprovals(openApprovalCards(SessionOwnership.idOf(session)))
                 .withHostLinks(hostLinks)
                 .withOfferedTools(offeredToolNames());
         page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));
@@ -1136,40 +1170,37 @@ public class ChatUiController {
     }
 
     /**
-     * The session's open approval questions, its own and its sub-agents', read
-     * from the turn that waits for them: answered or cancelled means gone.
+     * The cards of the session's open approval questions, its own and its sub-agents', read
+     * from the turns that wait for them: answered or cancelled means gone.
      */
-    private List<ai.mindconnect.ui.model.UiList.Item> bubbledApprovalCards(SessionId sessionId) {
-        return openApprovals(sessionId).stream().map(open -> approvalCard(sessionId, open)).toList();
-    }
-
-    private List<Interruption> openApprovals(SessionId sessionId) {
+    private List<UiList.Item> openApprovalCards(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
-                .filter(open -> open.toolApproval().isPresent())
+                .flatMap(open -> approvalCard(sessionId, open).stream())
                 .toList();
     }
 
-    private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, Interruption interruption) {
-        return approvalCard(sessionId, interruption.call().callId(), interruption.call().toolName(),
-                interruption.runsWith(), interruption.sessionId(), interruption.approvableForSession());
-    }
-
-    /** @param askingSessionId the session whose call waits: the chat's own, or a sub-agent's beneath it */
-    private ai.mindconnect.ui.model.UiList.Item approvalCard(SessionId sessionId, String callId,
-                                                                    String toolName, Map<String, Object> arguments,
-                                                                    SessionId askingSessionId, boolean forSession) {
+    /**
+     * The card of a question a turn in the chat's session tree waits with — the one card, for a page
+     * that is rendered and for one that is open when the turn stands still; none for a question that
+     * asks for no approval.
+     */
+    private Optional<UiList.Item> approvalCard(SessionId chat, Interruption question) {
+        if (question.toolApproval().isEmpty()) {
+            return Optional.empty();
+        }
         String argsJson;
         try {
             argsJson = objectMapper
                     .writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(arguments);
+                    .writeValueAsString(question.runsWith());
         } catch (Exception e) {
-            argsJson = String.valueOf(arguments);
+            argsJson = String.valueOf(question.runsWith());
         }
-        return ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(sessionId, callId,
-                new ai.mindconnect.chatui.ui.component.ApprovalCardComponent.ApprovalCall(toolName, argsJson, forSession),
+        return Optional.of(ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(chat, question.id(),
+                new ai.mindconnect.chatui.ui.component.ApprovalCardComponent.ApprovalCall(
+                        question.call().toolName(), argsJson, question.approvableForSession()),
                 SessionViewTextFormatter.DT_FMT.format(java.time.Instant.now()),
-                askingSessionName(sessionId, askingSessionId));
+                askingSessionName(chat, question.sessionId())));
     }
 
     /** The sub-agent session's name ({@code operator-1}), else its id; {@code null} when the chat's own agent asks. */
@@ -1183,13 +1214,35 @@ public class ChatUiController {
     }
 
     /**
+     * What the stored tool calls of a session are drawn from: the trees of the sub-agents they called,
+     * and the turn whose calls without a result still run.
+     *
+     * @param underWay the session's turn under way; {@code null} when none is
+     */
+    private ai.mindconnect.chatui.ui.component.MessageListComponent.StoredCallReader storedCalls(
+            SessionId session, TurnId underWay) {
+        return new ai.mindconnect.chatui.ui.component.MessageListComponent.StoredCallReader() {
+            @Override
+            public List<TaskCardComponent> cardsFor(String toolCallId, String inputJson, String resultText) {
+                return buildSubAgentCards(session, toolCallId, inputJson, resultText);
+            }
+
+            @Override
+            public boolean underWay(TurnMessage message) {
+                return underWay != null && underWay.equals(message.turnId());
+            }
+        };
+    }
+
+    /**
      * Rebuilds the nested sub-agent card tree for one parent tool call on a
      * full page render. Several sessions share one call id in a parallel
-     * {@code run_agents} batch. A finished sub-agent without a final answer
-     * counts as failed.
+     * {@code run_agents} batch. A card stands as the sub-agent's turn does: running until that turn
+     * has ended — in the background too, where the call has its result at once —, failed when it
+     * failed or was cancelled, else done.
      */
     private List<TaskCardComponent> buildSubAgentCards(SessionId parentSessionId, String toolCallId,
-                                                       boolean running, String inputJson, String resultText) {
+                                                       String inputJson, String resultText) {
         if (toolCallId == null || toolCallId.isBlank()) return List.of();
         List<ManagedSession> children;
         try {
@@ -1210,12 +1263,13 @@ public class ChatUiController {
                 var childAgent = sessionManagement.agentOf(child.id()).map(ManagedAgent::of).orElse(null);
                 String agentName = childAgent != null ? childAgent.definition().name() : "sub-agent";
                 var childHistory = sessionManagement.getMessages(child.id());
+                Optional<Turn> turn = lastTurn(child.id(), childHistory);
+                boolean running = turn.filter(last -> !last.status().isFinal()).isPresent();
 
                 // A throwaway component reuses the historic-card grouping, recursing for this child.
                 var childComp = new ai.mindconnect.chatui.ui.component.MessageListComponent(
                         SessionOwnership.idOf(child), childAgent, childHistory, null,
-                        (tcId, r, in, out) -> buildSubAgentCards(SessionOwnership.idOf(child), tcId, r, in, out),
-                        objectMapper);
+                        storedCalls(SessionOwnership.idOf(child), running ? turn.get().id() : null), objectMapper);
 
                 var childList = TaskCardComponent.subAgentChildList(SessionOwnership.idOf(child).value());
                 for (TaskCardComponent t : childComp.allHistoricTaskCards()) {
@@ -1233,8 +1287,11 @@ public class ChatUiController {
 
                 // While running, the live done patch appends the answer later.
                 String lastText = running ? null : childComp.lastAssistantText();
-                boolean failed = !running && (lastText == null || lastText.isBlank());
-                String answer = (lastText != null && !lastText.isBlank()) ? lastText : resultText;
+                boolean answered = lastText != null && !lastText.isBlank();
+                // A turn the runtime keeps no longer has ended: without an answer it counts as failed.
+                boolean failed = turn.map(last -> last.status() == TurnStatus.FAILED
+                        || last.status() == TurnStatus.CANCELLED).orElse(!answered);
+                String answer = answered ? lastText : resultText;
                 // Must match the live stream's id, so a reload mid-run keeps receiving its patches.
                 String nodeId = "task-sub-" + SessionOwnership.idOf(child).value();
                 cards.add(TaskCardComponent.historicSubAgent(
@@ -1248,6 +1305,15 @@ public class ChatUiController {
             }
         }
         return cards;
+    }
+
+    /** The turn of a sub-agent's session that is under way, else the one that wrote last; empty once the runtime has forgotten it. */
+    private Optional<Turn> lastTurn(SessionId session, List<ai.mindconnect.agent.management.domain.ManagedMessage> history) {
+        TurnService turnService = registry.get(TurnService.class);
+        return turnService.unfinishedTurn(session).or(() -> history.stream()
+                .max(java.util.Comparator.comparingLong(ai.mindconnect.agent.management.domain.ManagedMessage::sequence))
+                .map(last -> last.message().turnId())
+                .flatMap(turnService::find));
     }
 
     /** The task a (sub-)session was given. */
@@ -1396,7 +1462,7 @@ public class ChatUiController {
         log.info("Drawing turn {} of session {}{}", turn.value(), chat.value(), late ? ", from what is stored" : "");
         var agent = effective(session);
         String channelId = SessionOwnership.channelOf(chat);
-        var handle = new ai.mindconnect.chatui.service.ActiveStreams.Handle(channelId,
+        var handle = new ai.mindconnect.chatui.service.ActiveStreams.Handle(channelId, turn,
                 agent.definition().name() != null ? agent.definition().name() : "Agent",
                 "/chat/sessions/" + chat.value(), java.time.Instant.now(), () -> sessionTurns.cancel(chat));
         activeStreams.register(handle);
@@ -1404,9 +1470,9 @@ public class ChatUiController {
         // With the handle in place: the page of a turn under way, its calls without a result running.
         TurnDrawing drawing = new TurnDrawing(chat, turn, handle, buildChatPage(session, agent));
         if (late) {
-            var turns = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class);
-            drawing.join(turns.find(turn).filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent(),
-                    openCalls(turns.messages(chat, turn), turn));
+            var turns = registry.get(TurnService.class);
+            drawing.join(openCalls(turns.messages(chat, turn), turn));
+            turns.find(turn).filter(Turn::waitsForAnswer).ifPresent(drawing::waiting);
         } else {
             drawing.begin();
         }
@@ -1554,8 +1620,8 @@ public class ChatUiController {
     /**
      * One turn of the chat as its page shows it while it runs: the patches that draw it on the
      * session's stream, from its beginning through every wait for an answer to its end, and what they
-     * need to know of it — the open cards, the reply so far, whether it waits. Its events and pieces come one at
-     * a time from the session's {@link ai.mindconnect.chatui.service.TurnWatch}.
+     * need to know of it — the open cards, the reply so far, whether it waits. Its events and pieces, its
+     * waits and its end come one at a time from the session's {@link TurnWatch}, which draws what it asks.
      */
     private final class TurnDrawing implements TurnListener {
 
@@ -1618,36 +1684,18 @@ public class ChatUiController {
          *
          * @param openCalls the cards of those calls, for their results to land on
          */
-        void join(boolean waits, List<LiveTask> openCalls) {
+        void join(List<LiveTask> openCalls) {
             heardStretch = false;
             openCalls.forEach(call -> tasks.put(toolKey(null, call.callId), call));
             publish(view.headerOnly());
             begin();
-            if (waits) {
-                waits();
-            }
         }
 
         @Override
         public void event(TurnEvent event) {
             boolean own = event.sessionId().equals(chat);
             switch (event.event()) {
-                // Whoever asks, the card stands in this chat.
-                case TurnInterruptionEvent.ApprovalRequested approval -> asked(approval);
-                // Answered here, in another client, or by nobody in time: the card goes wherever it stands.
-                case SessionStreamEvent.ApprovalResolved resolution -> publish(view.approvalResolved(
-                        resolution.interruptionId(),
-                        resolution.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
-                // Its own wait, or a sub-agent's it waits for; a sub-agent in the background that asks is none.
-                case SessionStreamEvent.Waiting stood when event.stopOf(turn)
-                        .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent() -> waits();
                 case SessionStreamEvent.Resumed resumed -> resumed();
-                case SessionStreamEvent.Done done when own -> ended(done.status(), null);
-                // A turn stopped while the model wrote keeps what it said, and ends cancelled like any other.
-                case SessionStreamEvent.Cancelled cancelled when own ->
-                        ended(ai.mindconnect.agent.session.domain.TurnStatus.CANCELLED, null);
-                case SessionStreamEvent.Failed failed when own ->
-                        ended(ai.mindconnect.agent.session.domain.TurnStatus.FAILED, failed.failure().message());
                 case SessionStreamEvent.SubAgentStarted started when !own ->
                         subAgentStarted(event.sessionId(), started.agentName());
                 case SessionStreamEvent.Other other when own -> review(event);
@@ -1712,15 +1760,12 @@ public class ChatUiController {
             }
         }
 
-        private void asked(TurnInterruptionEvent.ApprovalRequested approval) {
-            closeThinking(thinkingFor(null), false);
-            // Durable already; this is the live mirror.
-            publish(view.appendApprovalCard(approvalCard(chat, approval.interruptionId(),
-                    approval.toolName(), approval.arguments(), approval.originSessionId(), approval.forSession())));
-        }
-
-        /** The turn stands still until somebody answers: it does not type meanwhile. */
-        private void waits() {
+        /**
+         * The turn stands still until somebody answers — its own question, or a sub-agent's it waits
+         * for: it does not type meanwhile.
+         */
+        @Override
+        public void waiting(Turn stood) {
             waiting = true;
             if (!replying) {
                 publish(view.streamWaiting(typingId));
@@ -1795,18 +1840,18 @@ public class ChatUiController {
         }
 
         /**
-         * The turn's end, as its last event tells it. A completed one is redrawn from what is stored;
-         * a failed or cancelled one keeps what was drawn, since no result comes any more for what it
-         * cut short, and says how it ended.
-         *
-         * @param failure what went wrong, for a failed turn
+         * The turn's end, as the turn stands then. A completed one is redrawn from what is stored;
+         * a failed or cancelled one — also one stopped while the model wrote, which keeps what it
+         * said — keeps what was drawn, since no result comes any more for what it cut short, and says
+         * how it ended.
          */
-        private void ended(ai.mindconnect.agent.session.domain.TurnStatus status, String failure) {
+        @Override
+        public void ended(Turn ended) {
             // First: the page after the turn is one with no turn under way.
             activeStreams.deregister(handle);
             try {
                 for (LiveThinking open : thinkings.values()) closeThinking(open, false);
-                switch (status) {
+                switch (ended.status()) {
                     case CANCELLED -> {
                         // Stop is the user's choice: no error in the log, no failure in the chat.
                         log.info("Chat turn {} cancelled in session {}", turn.value(), chat.value());
@@ -1815,6 +1860,7 @@ public class ChatUiController {
                     }
                     case FAILED -> {
                         // The failure's own words: where the turn ran, the queue's line says it.
+                        String failure = ended.failure().map(TurnFailure::message).orElse("The turn failed");
                         log.debug("Chat turn {} failed in session {}: {}", turn.value(), chat.value(), failure);
                         failOpenTasks("The turn failed before the tool finished: " + failure);
                         publish(view.streamError(failure, typingId));

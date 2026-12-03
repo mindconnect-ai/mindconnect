@@ -21,10 +21,10 @@ class MessageListAgentBadgeTest {
 
     @Test
     void aChatThatChangedItsAgentSaysSoInTheHeader() throws Exception {
-        String own = JSON.writeValueAsString(new MessageListComponent(new SessionId("s-1"), AGENT, List.of(), null, MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create())
+        String own = JSON.writeValueAsString(new MessageListComponent(new SessionId("s-1"), AGENT, List.of(), null, MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create())
                 .withChangedInSession(true).render());
         String following = JSON.writeValueAsString(
-                new MessageListComponent(new SessionId("s-1"), AGENT, List.of(), null, MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create()).render());
+                new MessageListComponent(new SessionId("s-1"), AGENT, List.of(), null, MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(own).contains("changed in this chat");
         assertThat(following).doesNotContain("changed in this chat");

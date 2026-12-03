@@ -37,7 +37,7 @@ class ToolCardDurationTest {
 
         assertThat(result.durationMillis()).hasValue(2032L);
         String page = JSON.writeValueAsString(new MessageListComponent(new SessionId("s-1"), AGENT,
-                List.of(question, call, result, answer), null, MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create()).render());
+                List.of(question, call, result, answer), null, MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create()).render());
         assertThat(page).contains(TaskCardComponent.doneToolHeader("bash", 2032));
     }
 

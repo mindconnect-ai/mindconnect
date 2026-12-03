@@ -9,6 +9,7 @@ import java.util.OptionalLong;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -19,11 +20,23 @@ class ToolCallHistoryTest {
 
     /** No sub-sessions resolve: the card is built from the call alone. */
     private final ToolCallHistory history = new ToolCallHistory(ai.mindconnect.agent.SessionId.of("s1"),
-            (callId, running, input, result) -> List.of(), false, new JsonMapperFactory(List.of()).create());
+            (callId, input, result) -> List.of(), new JsonMapperFactory(List.of()).create());
 
-    /** The same, on a page drawn while a turn of the session is under way. */
+    private static final TurnId UNDERWAY = TurnId.of("t1");
+
+    /** The same, on a page drawn while that turn of the session is under way. */
     private final ToolCallHistory underway = new ToolCallHistory(ai.mindconnect.agent.SessionId.of("s1"),
-            (callId, running, input, result) -> List.of(), true, new JsonMapperFactory(List.of()).create());
+            new MessageListComponent.StoredCallReader() {
+                @Override
+                public List<TaskCardComponent> cardsFor(String callId, String input, String result) {
+                    return List.of();
+                }
+
+                @Override
+                public boolean underWay(TurnMessage message) {
+                    return UNDERWAY.equals(message.turnId());
+                }
+            }, new JsonMapperFactory(List.of()).create());
 
     @Test
     void a_finished_batch_of_sub_agents_is_headed_by_the_agents_it_ran() throws Exception {
@@ -71,7 +84,7 @@ class ToolCallHistoryTest {
      */
     @Test
     void a_call_without_a_result_runs_under_its_live_node_while_the_turn_is_under_way() throws Exception {
-        ai.mindconnect.agent.loop.domain.TurnId turn = ai.mindconnect.agent.loop.domain.TurnId.of("t1");
+        TurnId turn = UNDERWAY;
         List<ManagedMessage> said = List.of(
                 message(1, TurnMessage.toolCalls(List.of(
                         ToolCall.of("c1", "bash", Map.of("command", "sleep 25")),
@@ -93,6 +106,25 @@ class ToolCallHistoryTest {
                 ToolCall.of("c1", "bash", Map.of("command", "sleep 25"))))));
 
         assertThat(history.buildHistoricTaskCards(said, 0, 2)).isEmpty();
+    }
+
+    /** A call an earlier turn left without a result runs no more, though another turn is under way now. */
+    @Test
+    void a_call_an_ended_turn_left_without_a_result_is_not_drawn_running_while_a_later_turn_is_under_way()
+            throws Exception {
+        TurnId earlier = TurnId.of("t0");
+        List<ManagedMessage> said = List.of(
+                message(1, TurnMessage.toolCalls(List.of(
+                        ToolCall.of("c1", "bash", Map.of("command", "sleep 25")))).inTurn(earlier)),
+                message(2, TurnMessage.toolCalls(List.of(
+                        ToolCall.of("c2", "bash", Map.of("command", "sleep 5")))).inTurn(UNDERWAY)));
+
+        List<TaskCardComponent> cards = underway.buildHistoricTaskCards(said, 0, 3);
+
+        assertThat(cards).extracting(TaskCardComponent::id)
+                .containsExactly(ToolCallHistory.runningCallNodeId(UNDERWAY, "c2"));
+        assertThat(new ObjectMapper().writeValueAsString(cards.getFirst().render())).contains("sleep 5")
+                .doesNotContain("sleep 25");
     }
 
     private static ManagedMessage message(int sequence, TurnMessage message) {

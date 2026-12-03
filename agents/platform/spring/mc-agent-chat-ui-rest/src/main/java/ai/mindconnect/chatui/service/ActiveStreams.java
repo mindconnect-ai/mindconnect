@@ -1,6 +1,6 @@
 package ai.mindconnect.chatui.service;
 
-import ai.mindconnect.llm.model.domain.Cancellation;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
@@ -22,6 +22,7 @@ public class ActiveStreams {
      *
      * @param channelId  client-facing stream id; same as the
      *                   {@code Sui-Stream-Channel} response header.
+     * @param turn       the turn that is drawn.
      * @param label      human-readable label (used by status toasts).
      * @param returnHref URL that re-renders the page that started the
      *                   stream, the status toast's click target.
@@ -29,7 +30,7 @@ public class ActiveStreams {
      * @param cancel     callback invoked by {@link #cancel(String)}, e.g.
      *                   {@code () -> sessionTurns.cancel(sessionId)}.
      */
-    public record Handle(String channelId, String label, String returnHref,
+    public record Handle(String channelId, TurnId turn, String label, String returnHref,
                          Instant startedAt, Runnable cancel) { }
 
     private final Map<String, Handle> streams = new ConcurrentHashMap<>();

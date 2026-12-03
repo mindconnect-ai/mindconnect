@@ -37,7 +37,7 @@ class MessageListCancelledTurnTest {
         ManagedMessage answer = stored(5, TurnMessage.assistant("The command was cancelled."));
 
         String page = JSON.writeValueAsString(new MessageListComponent(
-                new SessionId("s-1"), AGENT, List.of(question, call, stub, followUp, answer), null, MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create()).render());
+                new SessionId("s-1"), AGENT, List.of(question, call, stub, followUp, answer), null, MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create()).render());
 
         String cardId = "task-hist-" + stub.id();
         assertThat(page).contains(cardId);

@@ -52,6 +52,7 @@ import ai.mindconnect.agentrest.service.SessionTurns;
 import ai.mindconnect.chatui.service.ActiveStreams;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.service.SessionStreams;
+import ai.mindconnect.chatui.ui.component.TaskCardComponent;
 import ai.mindconnect.chatui.ui.component.ToolCallHistory;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -61,7 +62,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The chat page draws every turn of its session the one way, on a real runtime: a turn that waits
  * for an approval is drawn on through the wait, whoever answers, with the tool that runs after the
  * answer shown running; a page rendered meanwhile shows what the stream shows; a turn nobody watched
- * begin is drawn from what is stored once a page attaches.
+ * begin is drawn from what is stored once a page attaches. What a turn asked goes when the turn is
+ * stopped, and a sub-agent in the background is drawn as its own turn stands, its question too, while
+ * the chat's turn is over.
  */
 @Timeout(60)
 class ChatTurnDrawingTest {
@@ -70,17 +73,33 @@ class ChatTurnDrawingTest {
     private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", "You operate.",
             ModelSettings.ofModel("any"),
             List.of(ToolBinding.of("slow"), ToolBinding.of("echo")), 5, Map.of());
+    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
+            ModelSettings.ofModel("any"), List.of(ToolBinding.of("slow")), 5, Map.of());
+    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", "You delegate.",
+            ModelSettings.ofModel("any"), List.of(), 5, Map.of()).withSubAgents(List.of("helper"));
 
     @TempDir
     Path dir;
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
+    /** What the helper answers, called as a sub-agent; it is not asked before the test lets it. */
+    private final Deque<TurnMessage> helperScript = new ArrayDeque<>();
+    private final CountDownLatch helperMayAnswer = new CountDownLatch(1);
     private final ModelGateway model = new ModelGateway() {
         @Override
         public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
                              BooleanSupplier cancelRequested) {
-            synchronized (script) {
-                return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()),
+            boolean helper = request.instructions().startsWith(HELPER.instructions());
+            if (helper) {
+                try {
+                    helperMayAnswer.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            Deque<TurnMessage> lines = helper ? helperScript : script;
+            synchronized (lines) {
+                return LlmAnswer.of(List.of(lines.isEmpty() ? TurnMessage.assistant("Done.") : lines.pop()),
                         Usage.of(10, 1));
             }
         }
@@ -119,6 +138,7 @@ class ChatTurnDrawingTest {
                 .tool(Tool.of(new ToolDefinition("echo", "Says it back.", Map.of("type", "object")),
                         arguments -> "echo " + arguments.get("say")))
                 .permissionRule(PermissionRule.ask("slow"), PermissionRule.allow("echo"))
+                .agent(HELPER)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         var beans = new StaticListableBeanFactory();
@@ -141,6 +161,7 @@ class ChatTurnDrawingTest {
     @AfterEach
     void close() {
         slowMayFinish.countDown();
+        helperMayAnswer.countDown();
         runtime.close();
     }
 
@@ -285,6 +306,62 @@ class ChatTurnDrawingTest {
     }
 
     @Test
+    void a_turn_stopped_while_it_waits_for_an_approval_takes_the_question_away() throws Exception {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
+        Page page = attach();
+        controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        page.waitFor(frame -> frame.contains("approval-c1"));
+
+        int stoppedAt = page.frames.size();
+        assertThat(controller.cancelChat(chat.value(), ALICE).getStatusCode().value()).isEqualTo(204);
+
+        page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
+        assertThat(page.since(stoppedAt)).as("the card goes, in both shapes it can have")
+                .anyMatch(frame -> frame.contains("{\"op\":\"REMOVE\",\"targetId\":\"approval-wrapper-approval-c1\"")
+                        && frame.contains("{\"op\":\"REMOVE\",\"targetId\":\"approval-c1\""))
+                .anyMatch(frame -> frame.contains("The turn was cancelled."));
+        assertThat(new ObjectMapper().writeValueAsString(controller.getSession(chat.value(), ALICE).getBody()))
+                .as("a page rendered now asks nothing either").doesNotContain("approval-c1");
+    }
+
+    @Test
+    void a_sub_agent_in_the_background_is_drawn_running_until_its_own_turn_ends_and_asks_while_the_chat_is_idle()
+            throws Exception {
+        chat = runtime.sessionManagement().open(SessionSpec.of(ALICE, LEAD)).id();
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("r1", "run_agent",
+                Map.of("name", "helper", "message", "Run it.", "background", true)))));
+        script.add(TurnMessage.assistant("Started it."));
+        helperScript.add(TurnMessage.toolCalls(List.of(ToolCall.of("h1", "slow", Map.of()))));
+        helperScript.add(TurnMessage.assistant("It ran."));
+        slowMayFinish.countDown();
+        Page page = attach();
+
+        controller.chatStream(chat.value(), Map.of("message", "Have it run."), ALICE);
+        page.waitFor(ChatTurnDrawingTest::isDone);
+        int idleAt = page.frames.size();
+
+        assertThat(page.since(0)).as("the end of the chat's turn draws the sub-agent as it stands: at work")
+                .anyMatch(frame -> frame.contains("Started it.") && frame.contains(TaskCardComponent.runningSubAgentHeader("helper")))
+                .noneMatch(frame -> frame.contains(TaskCardComponent.failedSubAgentHeader("helper")));
+        assertThat(rendered()).as("and so does a page rendered now")
+                .contains(TaskCardComponent.runningSubAgentHeader("helper"))
+                .doesNotContain(TaskCardComponent.failedSubAgentHeader("helper"));
+
+        helperMayAnswer.countDown();
+        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("approval-h1"), idleAt);
+        assertThat(page.since(idleAt)).as("no turn of the chat began for it").noneMatch(frame -> frame.contains("chat-form--streaming"));
+        assertThat(rendered()).as("a page rendered now shows the same card").contains("approval-h1");
+
+        controller.approvalAnswered(chat.value(), "h1", true, "once", ALICE);
+
+        // The sub-agent's turn ends, and its report starts a turn of the chat, which ends too.
+        eventually(() -> registry.get(TurnService.class).sessionStatus(chat)
+                == ai.mindconnect.agent.session.domain.SessionStatus.IDLE);
+        assertThat(rendered()).contains(TaskCardComponent.historicSubAgentHeader("helper"))
+                .doesNotContain(TaskCardComponent.runningSubAgentHeader("helper")).doesNotContain("approval-h1");
+    }
+
+    @Test
     void two_calls_of_one_tool_are_two_cards_each_finished_by_its_own_result() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(
                 ToolCall.of("e1", "echo", Map.of("say", "one")), ToolCall.of("e2", "echo", Map.of("say", "two")))));
@@ -330,6 +407,11 @@ class ChatTurnDrawingTest {
                 .findFirst()
                 .map(call -> ToolCallHistory.runningCallNodeId(call.turnId(), "c1"))
                 .orElse("no call yet");
+    }
+
+    /** The chat's page as a browser loads it now. */
+    private String rendered() throws IOException {
+        return new ObjectMapper().writeValueAsString(controller.getSession(chat.value(), ALICE).getBody());
     }
 
     private static int indexOf(Page page, String text) {

@@ -47,7 +47,7 @@ class RefusedToolCardTest {
 
         String page = JSON.writeValueAsString(new MessageListComponent(new SessionId("s-1"),
                 ai.mindconnect.chatui.ChatFixture.agent("researcher", "", "", "cfg"), history, null,
-                MessageListComponent.SubAgentTreeProvider.NONE, new JsonMapperFactory(List.of()).create()).render());
+                MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(page.split("⊘ web_search  \\(not approved\\)", -1)).hasSize(3);
         assertThat(page).doesNotContain("✗ web_search");

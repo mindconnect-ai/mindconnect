@@ -1,8 +1,11 @@
 package ai.mindconnect.chatui.service;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -12,14 +15,18 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
-import java.util.Optional;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
- * The one thing that draws the turns of a chat session: it hears the session and every session beneath
- * it for as long as the session's stream lives (kept by {@link SessionStreams}, one per chat session,
- * however many pages listen), and hands every turn of the session to a drawing, from the event the
- * turn begins with through every wait for an answer to the event that ends it — whoever started the
- * turn, and wherever its questions are answered.
+ * The one listener of a chat's page stream: it hears the session and every session beneath it for
+ * as long as the stream lives (kept by {@link SessionStreams}, one per chat session, however many
+ * pages listen), and tells a {@link Drawer} what to draw. Every turn of the chat gets a drawing,
+ * from the event the turn begins with through every wait for an answer to its end — whoever
+ * started the turn, and wherever its questions are answered. What any turn of the tree asks is
+ * drawn when the turn stands still with it and taken away once it is answered or the turn has
+ * ended, with or without a turn of the chat under way: a sub-agent in the background asks while
+ * the chat's own turn is over.
  *
  * <p>A turn that was under way when the watch began to hear the session — nobody listened when it
  * began — is drawn {@code late}: its drawing starts from what the session has stored, not from the
@@ -27,11 +34,30 @@ import java.util.Optional;
  */
 public final class TurnWatch implements AutoCloseable {
 
-    /** Makes the drawing of one turn: what it returns hears every event and piece from here up to the turn's end. */
-    @FunctionalInterface
+    /** Draws a chat on its stream. */
     public interface Drawer {
-        /** @param late the watch did not hear the turn begin */
+
+        /**
+         * The drawing of one turn of the chat: what it returns hears every event and piece from here
+         * on, each wait of the turn and its end.
+         *
+         * @param late the watch did not hear the turn begin
+         */
         TurnListener draw(TurnId turn, boolean late);
+
+        /** A turn of the tree stands still with this question: the question is drawn. */
+        void asked(Interruption question);
+
+        /**
+         * A question waits no longer — it was answered, or the turn that asked has ended: what was
+         * drawn for it goes.
+         *
+         * @param timedOut nobody answered within the time limit
+         */
+        void settled(String questionId, boolean timedOut);
+
+        /** A turn of the tree ended while no turn of the chat is drawn: the chat is drawn as stored now. */
+        void redraw();
     }
 
     private final SessionId chat;
@@ -43,6 +69,8 @@ public final class TurnWatch implements AutoCloseable {
     /** The turn drawn now, and its drawing; both null while none is. */
     private TurnId drawn;
     private TurnListener drawing;
+    /** The questions that are drawn, each with the turn that asked it. */
+    private final Map<String, TurnId> asked = new HashMap<>();
 
     public TurnWatch(SessionService sessionService, TurnService turnService, SessionId chat, Drawer drawer) {
         this.chat = chat;
@@ -62,27 +90,37 @@ public final class TurnWatch implements AutoCloseable {
                 }
 
                 @Override
+                public void waiting(Turn turn) {
+                    stoodStill(turn);
+                }
+
+                @Override
+                public void ended(Turn turn) {
+                    over(turn);
+                }
+
+                @Override
                 public void session(SessionLifecycleEvent event) {
                     // The watch draws turns; what changes about the sessions the user's stream tells.
                 }
             });
             this.missed = turnService.unfinishedTurn(chat).map(Turn::id).orElse(null);
+            // What was asked before the watch heard the chat stands on every page rendered since.
+            turnService.openInterruptions(chat).forEach(question -> asked.put(question.id(), question.turnId()));
         }
     }
 
     private synchronized void heard(TurnEvent event) {
-        Optional<TurnId> ownTurn = event.sessionId().equals(chat) && !event.ofSubAgent()
-                ? event.turnId() : Optional.empty();
-        if (drawing == null && ownTurn.isPresent() && !event.endsTurn()) {
-            begin(ownTurn.get());
+        event.as(EventType.APPROVAL_RESOLVED).ifPresent(resolved -> {
+            asked.remove(resolved.interruptionId());
+            drawer.settled(resolved.interruptionId(),
+                    resolved.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT);
+        });
+        if (drawing == null && event.sessionId().equals(chat) && !event.ofSubAgent() && !event.endsTurn()) {
+            event.turnId().ifPresent(this::begin);
         }
-        if (drawing == null) {
-            return;
-        }
-        drawing.event(event);
-        if (event.endsTurn() && ownTurn.filter(turn -> turn.equals(drawn)).isPresent()) {
-            drawn = null;
-            drawing = null;
+        if (drawing != null) {
+            drawing.event(event);
         }
     }
 
@@ -92,6 +130,36 @@ public final class TurnWatch implements AutoCloseable {
         }
         if (drawing != null) {
             drawing.delta(delta);
+        }
+    }
+
+    /** Any turn of the tree: what it asks and is not drawn yet is drawn, wherever the chat's own turn stands. */
+    private synchronized void stoodStill(Turn turn) {
+        for (Interruption question : turn.interruptions()) {
+            if (asked.putIfAbsent(question.id(), question.turnId()) == null) {
+                drawer.asked(question);
+            }
+        }
+        if (turn.id().equals(drawn)) {
+            drawing.waiting(turn);
+        }
+    }
+
+    /** Any turn of the tree: what it asked goes with it, and the drawing of the chat's own turn ends. */
+    private synchronized void over(Turn turn) {
+        asked.entrySet().removeIf(question -> {
+            boolean ofTurn = question.getValue().equals(turn.id());
+            if (ofTurn) {
+                drawer.settled(question.getKey(), false);
+            }
+            return ofTurn;
+        });
+        if (turn.id().equals(drawn)) {
+            drawing.ended(turn);
+            drawn = null;
+            drawing = null;
+        } else if (drawing == null) {
+            drawer.redraw();
         }
     }
 

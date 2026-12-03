@@ -43,23 +43,22 @@ public final class ChatPage {
 
     /**
      * @param streaming    whether the agent is mid-turn: the composer then shows Stop
-     * @param subAgentTree {@link MessageListComponent.SubAgentTreeProvider#NONE}
+     * @param storedCalls {@link MessageListComponent.StoredCallReader#NONE}
      *                     for flat sub-agent cards
      * @param json         the mapper the components write with
      */
     public ChatPage(ManagedSession session, ManagedAgent agent,
                     List<ManagedMessage> history, WorkingMemory memory,
                     boolean streaming,
-                    MessageListComponent.SubAgentTreeProvider subAgentTree, ObjectMapper json) {
+                    MessageListComponent.StoredCallReader storedCalls, ObjectMapper json) {
         this.session = session;
         this.agent = agent;
         this.sessionId = session.id();
         this.json = json;
-        this.messageListComponent = new MessageListComponent(sessionId, agent, history, memory, subAgentTree, json)
+        this.messageListComponent = new MessageListComponent(sessionId, agent, history, memory, storedCalls, json)
                 .withSessionTitle(session.title().orElse(null))
                 .withParentSession(session.parentId().orElse(null))
-                .withChangedInSession(session.agent().map(SessionAgent::changedInSession).orElse(false))
-                .withTurnUnderway(streaming);
+                .withChangedInSession(session.agent().map(SessionAgent::changedInSession).orElse(false));
         this.chatForm = new ChatFormComponent(sessionId, ChatAgent.id(agent), streaming)
                 .withModelLabel(ChatAgent.model(agent))
                 .withAgentCounts(agent, List.of())
@@ -207,14 +206,14 @@ public final class ChatPage {
         return patch(messageListComponent.replaceAll());
     }
 
-    public UiPatch appendApprovalCard(ai.mindconnect.ui.model.UiList.Item card) {
-        return patch(messageListComponent.appendApprovalCard(card));
+    public static UiPatch appendApprovalCard(SessionId chat, ai.mindconnect.ui.model.UiList.Item card) {
+        return patch(MessageListComponent.appendApprovalCard(chat, card));
     }
 
-    /** Answered anywhere or timed out: the card goes, and a timeout leaves a note. */
-    public UiPatch approvalResolved(String callId, boolean timedOut) {
+    /** Answered anywhere, timed out, or its turn ended: the card goes, and a timeout leaves a note. */
+    public static UiPatch approvalSettled(SessionId chat, String callId, boolean timedOut) {
         UiPatch removed = MessageListComponent.removeApprovalCard(callId);
-        return timedOut ? removed.patch(messageListComponent.appendApprovalTimedOutNotice(callId)) : removed;
+        return timedOut ? removed.patch(MessageListComponent.appendApprovalTimedOutNotice(chat, callId)) : removed;
     }
 
     /**
