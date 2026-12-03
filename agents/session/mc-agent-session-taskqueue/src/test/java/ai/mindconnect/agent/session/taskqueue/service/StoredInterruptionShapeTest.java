@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
@@ -66,5 +67,17 @@ class StoredInterruptionShapeTest {
         assertThat(open.get(1).question()).contains("Which city?");
         assertThat(JSON.readTree(JSON.writeValueAsString(CallDecisionLog.fromState(state).toState())))
                 .isEqualTo(JSON.readTree(STORED_DECISIONS));
+    }
+
+    @Test
+    void calls_that_came_back_asking_in_another_order_are_listed_in_the_order_the_model_made_them() throws Exception {
+        CallDecisionLog log = CallDecisionLog.fromState(Map.of());
+        log.interrupt(ToolCall.of("c2", "bash", Map.of()), Interruption.TOOL_APPROVAL, Map.of(), 1);
+        log.interrupt(ToolCall.of("c1", "bash", Map.of()), Interruption.TOOL_APPROVAL, Map.of(), 0);
+
+        Map<String, Object> stored = JSON.readValue(JSON.writeValueAsString(log.toState()), new TypeReference<>() { });
+
+        assertThat(CallDecisionLog.fromState(stored).interruptions(TurnId.of("t1"), SessionId.of("s1")))
+                .extracting(Interruption::id).containsExactly("c1", "c2");
     }
 }

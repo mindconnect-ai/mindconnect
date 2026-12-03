@@ -88,7 +88,7 @@ public record TurnEvent(String kind, SessionId sessionId, Optional<TurnId> turnI
 
     /**
      * This stop event — done, error, cancelled or waiting — with the turns as they stood when it
-     * was made: the turn it names and the submitted turn that one runs under. They ride as objects,
+     * was made: the turn it names and every turn that one runs under. They ride as objects,
      * which do not survive being sent: a stop told on the wire carries none.
      */
     public TurnEvent withStoppedTurns(List<Turn> turns) {
@@ -98,8 +98,8 @@ public record TurnEvent(String kind, SessionId sessionId, Optional<TurnId> turnI
     }
 
     /**
-     * The turn as it stood when this stop event was made — the turn the event names, or the
-     * submitted turn that one runs under; empty for another turn and for any other event. Whoever
+     * The turn as it stood when this stop event was made — the turn the event names, or
+     * a turn that one runs under; empty for another turn and for any other event. Whoever
      * hears a stop reads from here how the turn stands, never from the turn service afterwards,
      * which may have moved on or, under its retention, forgotten the turn.
      */

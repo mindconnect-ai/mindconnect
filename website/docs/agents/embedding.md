@@ -820,7 +820,7 @@ What a listener relies on:
   also for a turn that was over before it listened.
 - **Standstill.** A turn stands still when it has ended or waits for an answer to its own question
   or to one of a sub-agent it waits for. A session listener is then told `waiting` for the
-  sub-agent's turn and for the submitted turn above it; the one to answer is the turn without a parent
+  sub-agent's turn and for every turn above it; the one to answer is the turn without a parent
   (`turn.parentId()`). A sub-agent in the background that asks is no standstill of the turn that
   started it, which runs on: only the session's listener is told, for the sub-agent's turn.
 - **From now on.** `listen` hears until its `Subscription` is closed, the listener of

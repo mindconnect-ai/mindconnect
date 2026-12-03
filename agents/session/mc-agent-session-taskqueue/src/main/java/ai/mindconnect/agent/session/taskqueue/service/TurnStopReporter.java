@@ -24,7 +24,7 @@ import ai.mindconnect.taskqueue.TaskRecord;
  * {@code error} for a turn that failed, {@code cancelled} for one that was cancelled —
  * and that it waits for an answer. Told after the fact, so whoever hears a stop and asks for
  * the turn finds it stopped; and told for every way a turn task stops, so no stop goes unsaid.
- * Each stop carries the turn as the transition left it, and the submitted turn it runs under
+ * Each stop carries the turn as the transition left it, and every turn it runs under
  * ({@link TurnEvent#stopOf}): what a follower needs is read here, at the transition, not
  * afterwards from a record the queue may have moved on or forgotten. A turn's end is also where
  * the steering messages it never read are handed on ({@link SteeringHandOver}).
@@ -120,11 +120,10 @@ final class TurnStopReporter implements TaskListener {
     private void tell(TaskRecord task, Turn turn, TurnEvent event) {
         scope.runIn(CallerBoundWorker.scopeOf(task), () -> {
             List<TurnId> turns = turnTaskMapper.withTurnsAbove(task);
+            // Every turn above stands as this stop leaves it: one that waits for this turn waits for its question too.
             List<Turn> stopped = new ArrayList<>(List.of(stoppedTurnReader.asStopped(turn)));
-            TurnId submitted = turns.get(turns.size() - 1);
-            if (!submitted.equals(turn.id())) {
-                turnTaskMapper.turn(submitted).map(stoppedTurnReader::asStopped).ifPresent(stopped::add);
-            }
+            turns.stream().skip(1).map(turnTaskMapper::turn).flatMap(Optional::stream)
+                    .map(stoppedTurnReader::asStopped).forEach(stopped::add);
             sessionStore.find(event.sessionId()).ifPresent(session ->
                     sessionEventHub.publish(session, turns, event.withStoppedTurns(stopped)));
         });

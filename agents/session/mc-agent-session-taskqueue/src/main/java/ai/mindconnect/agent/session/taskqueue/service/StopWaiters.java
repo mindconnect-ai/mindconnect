@@ -46,6 +46,7 @@ final class StopWaiters implements TaskListener {
     private final SessionStatusReader statusReader;
     private final ScopeSupplier scope;
     private final Set<Waiter<?>> waiters = ConcurrentHashMap.newKeySet();
+    private volatile boolean closed;
 
     /**
      * One wait: the scope it was asked in, what it waits for — empty while that has not come — and
@@ -129,6 +130,9 @@ final class StopWaiters implements TaskListener {
      */
     private <T> Optional<T> await(Waiter<T> waiter, Optional<Duration> timeout, String waitedFor) {
         waiters.add(waiter);
+        if (closed) {
+            close();        // closed while the wait was being put in place: it fails like the others
+        }
         recheckLater(waiter);
         try {
             waiter.look(Optional.empty());
@@ -145,6 +149,16 @@ final class StopWaiters implements TaskListener {
             waiters.remove(waiter);
             waiter.future().cancel(false);      // ends the rechecks; a completed one stays as it is
         }
+    }
+
+    /**
+     * Fails every wait under way, and every wait asked for from here on: the runtime whose work
+     * would end them is closed.
+     */
+    void close() {
+        closed = true;
+        waiters.forEach(waiter -> waiter.future().completeExceptionally(
+                new IllegalStateException("The runtime was closed")));
     }
 
     /** For work that ends in another process: looks again every {@link #RECHECK} until the wait is over. */

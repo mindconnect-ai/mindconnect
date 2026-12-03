@@ -20,9 +20,9 @@ import org.slf4j.LoggerFactory;
  * asked for afterwards.
  *
  * <p>A turn's end is told from that turn's own end event, which there is exactly one of. That a
- * turn waits is told for the turn that parked and for the submitted turn above it, and only when
+ * turn waits is told for the turn that parked and for every turn above it, and only when
  * it asks something else than at the wait told last: a turn parks again with every tool that
- * comes back while its question stays open, and a submitted turn rides on every stop beneath it.
+ * comes back while its question stays open, and a turn rides on every stop beneath it.
  */
 final class TurnListenerFeed {
 

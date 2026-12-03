@@ -76,6 +76,8 @@ public final class TaskQueuePlugin implements Plugin {
     /** One line of turns for the turn service, its workers and the cleanup; made on first use. */
     private SessionTurnOrder order;
     private TurnTaskMapper turnTaskMapper;
+    /** The waits of the turn service, once it is built: closing the plugin fails those still under way. */
+    private volatile StopWaiters stopWaiters;
 
 
     /**
@@ -173,7 +175,8 @@ public final class TaskQueuePlugin implements Plugin {
             // After the stop reporter: a tree's status is read once a turn's end is told and handed on.
             queue.addListener(statusPublisher);
             // After the stop reporter: whoever waited for a stop finds it told.
-            queue.addListener(turnService.stopWaiters());
+            stopWaiters = turnService.stopWaiters();
+            queue.addListener(stopWaiters);
             work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
                     new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner), hookRunner, sessionEventHub, turnTaskMapper,
                             new InstructionRenderer(registry.get(PromptRenderer.class),
@@ -190,6 +193,14 @@ public final class TaskQueuePlugin implements Plugin {
                     registry.get(QueuedBackgroundWork.class), scope));
             return turnService;
         });
+    }
+
+    @Override
+    public void close() {
+        StopWaiters built = stopWaiters;
+        if (built != null) {
+            built.close();
+        }
     }
 
     /** The model a turn asks: the runtime's, with the hooks around it and the offer finished by the policy, if any. */

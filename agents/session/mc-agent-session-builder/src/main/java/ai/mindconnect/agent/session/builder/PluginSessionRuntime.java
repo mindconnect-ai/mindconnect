@@ -38,8 +38,6 @@ public final class PluginSessionRuntime implements SessionRuntime {
      * were submitted with, until their turn has ended, and the listeners sessions were opened with.
      */
     private final Set<Subscription> listening = ConcurrentHashMap.newKeySet();
-    /** The threads that wait for a turn to stand still, which closing the runtime interrupts. */
-    private final Set<Thread> waiting = ConcurrentHashMap.newKeySet();
 
     /** The listener a turn was submitted with, held until the turn has ended. */
     private final class SubmittedTurnListener implements TurnListener, Subscription {
@@ -123,7 +121,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public Turn run(TurnRequest request) {
-        return stoodStill(turnService().submit(request));
+        return turnService().awaitStandstill(turnService().submit(request));
     }
 
     @Override
@@ -143,7 +141,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public Turn resume(TurnId id, InterruptionAnswer... answers) {
         submitResume(id, answers);
-        return stoodStill(id);
+        return turnService().awaitStandstill(id);
     }
 
     @Override
@@ -168,21 +166,9 @@ public final class PluginSessionRuntime implements SessionRuntime {
         return registry.get(SessionStore.class).messages(session);
     }
 
-    /** Waits for the turn's next standstill; closing the runtime fails the wait. */
-    private Turn stoodStill(TurnId turnId) {
-        Thread waiter = Thread.currentThread();
-        waiting.add(waiter);
-        try {
-            return turnService().awaitStandstill(turnId);
-        } finally {
-            waiting.remove(waiter);
-        }
-    }
-
     @Override
     public void close() {
         List.copyOf(listening).forEach(Subscription::close);
-        waiting.forEach(Thread::interrupt);
         stopWorkers.run();
         registry.close();
     }

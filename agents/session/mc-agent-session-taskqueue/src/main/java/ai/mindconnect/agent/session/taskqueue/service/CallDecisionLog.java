@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +25,7 @@ final class CallDecisionLog {
     private static final String INTERRUPTED = "interrupted";
     private static final String ANSWERED = "answered";
     private static final String REFUSED = "refused";
+    private static final String CALL_ORDER = "callOrder";
 
     /** Call id to what was decided, in the order decided. */
     private final Map<String, Map<String, Object>> byCallId = new LinkedHashMap<>();
@@ -48,10 +49,15 @@ final class CallDecisionLog {
         return byCallId.containsKey(callId);
     }
 
-    /** The call cannot go on by itself: it waits for an answer from outside. */
-    void interrupt(ToolCall call, String interruptionKind, Map<String, Object> details) {
+    /**
+     * The call cannot go on by itself: it waits for an answer from outside.
+     *
+     * @param callOrder the call's place among the calls of its turn, in the order the model made them
+     */
+    void interrupt(ToolCall call, String interruptionKind, Map<String, Object> details, int callOrder) {
         Map<String, Object> decision = new LinkedHashMap<>();
         decision.put(KIND, INTERRUPTED);
+        decision.put(CALL_ORDER, callOrder);
         decision.put("interruptionKind", interruptionKind);
         decision.put("toolName", call.toolName());
         decision.put("arguments", call.arguments());
@@ -90,15 +96,18 @@ final class CallDecisionLog {
         return decision(callId, ANSWERED).map(decision -> (String) decision.get("text"));
     }
 
-    /** The calls that wait for an answer, as the interruptions the turn comes back with. */
+    /**
+     * The calls that wait for an answer, as the interruptions the turn comes back with, in the order
+     * the model made the calls: calls run side by side and come back asking in any order, which is
+     * the order they are kept in. A decision kept without its place stands where it was decided.
+     */
     List<Interruption> interruptions(TurnId turnId, SessionId sessionId) {
-        List<Interruption> interruptions = new ArrayList<>();
-        byCallId.forEach((callId, decision) -> {
-            if (INTERRUPTED.equals(decision.get(KIND))) {
-                interruptions.add(interruption(callId, decision, turnId, sessionId));
-            }
-        });
-        return interruptions;
+        return byCallId.entrySet().stream()
+                .filter(decided -> INTERRUPTED.equals(decided.getValue().get(KIND)))
+                .sorted(Comparator.comparingInt(decided ->
+                        decided.getValue().get(CALL_ORDER) instanceof Number callOrder ? callOrder.intValue() : -1))
+                .map(decided -> interruption(decided.getKey(), decided.getValue(), turnId, sessionId))
+                .toList();
     }
 
     private Optional<Map<String, Object>> decision(String callId, String kind) {

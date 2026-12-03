@@ -67,11 +67,15 @@ class TurnFollowTest {
 
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
+    private static final String MANAGES = "You manage.";
     private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition MANAGER = new AgentDefinition("manager", "Hands on.", MANAGES,
+            ModelSettings.ofModel("any"), List.of(), 5, Map.of())
+            .withSubAgents(List.of("operator"));
     private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", LEADS,
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of())
-            .withSubAgents(List.of("operator"));
+            .withSubAgents(List.of("operator", "manager"));
 
     /** Each agent answers from a script of its own; a step may block until the test lets it go. */
     private final Map<String, Deque<Supplier<TurnMessage>>> scripts = new ConcurrentHashMap<>();
@@ -79,7 +83,8 @@ class TurnFollowTest {
         @Override
         public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
                              BooleanSupplier cancelRequested) {
-            String agent = request.instructions().startsWith(LEADS) ? LEADS : OPERATES;
+            String agent = request.instructions().startsWith(LEADS) ? LEADS
+                    : request.instructions().startsWith(MANAGES) ? MANAGES : OPERATES;
             Supplier<TurnMessage> next;
             synchronized (scripts) {
                 Deque<Supplier<TurnMessage>> script = scripts.getOrDefault(agent, new ArrayDeque<>());
@@ -104,6 +109,7 @@ class TurnFollowTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
                 .agent(OPERATOR)
+                .agent(MANAGER)
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .inputGuard(guard)
@@ -197,6 +203,54 @@ class TurnFollowTest {
         assertThat(heard).filteredOn(event -> !event.sessionId().equals(session.id()))
                 .extracting(TurnEvent::kind).containsExactly("sub_agent_started");
         assertThat(heard).extracting(TurnEvent::kind).doesNotContain("waiting").last().isEqualTo("done");
+    }
+
+    @Test
+    void the_listener_of_a_sub_agents_turn_is_told_that_it_waits_when_a_sub_agent_it_called_asks() throws Exception {
+        Session session = open();
+        CompletableFuture<Void> managerMayGoOn = hold();
+        say(LEADS, call("c1", "run_agent", Map.of("name", "manager", "message", "Have it run.")));
+        say(MANAGES, () -> {
+            managerMayGoOn.join();
+            return call("m1", "run_agent", Map.of("name", "operator", "message", "Run it."));
+        });
+        say(OPERATES, call("b1", "bash", Map.of()));
+        BlockingQueue<TurnId> askingBelow = new LinkedBlockingQueue<>();
+        runtime.listen(session.id(), SessionRecording.ofEvents(event -> {
+            if (event.kind().equals("asking_llm") && !event.sessionId().equals(session.id())) {
+                askingBelow.add(event.turnId().orElseThrow());
+            }
+        }));
+        TurnId lead = turnService.submit(TurnRequest.text(session.id(), "Have it run."));
+        TurnId manager = askingBelow.poll(10, TimeUnit.SECONDS);
+        BlockingQueue<Turn> waitTold = new LinkedBlockingQueue<>();
+
+        turnService.follow(manager, waitsTo(waitTold));
+        managerMayGoOn.complete(null);
+
+        Turn waiting = waitTold.poll(10, TimeUnit.SECONDS);
+        assertThat(waiting.id()).as("the turn between the lead's and the one that asks").isEqualTo(manager).isNotEqualTo(lead);
+        assertThat(waiting.interruptions()).extracting(asked -> asked.id()).containsExactly("b1");
+        // A listener put in place once it waits is told the same.
+        BlockingQueue<Turn> waitToldLater = new LinkedBlockingQueue<>();
+        turnService.follow(manager, waitsTo(waitToldLater));
+        assertThat(waitToldLater.poll(10, TimeUnit.SECONDS).interruptions()).extracting(asked -> asked.id())
+                .containsExactly("b1");
+        assertThat(waitTold).as("told once").isEmpty();
+    }
+
+    /** A listener that hands on each wait it is told. */
+    private static TurnListener waitsTo(BlockingQueue<Turn> waits) {
+        return new TurnListener() {
+            @Override
+            public void event(TurnEvent event) {
+            }
+
+            @Override
+            public void waiting(Turn turn) {
+                waits.add(turn);
+            }
+        };
     }
 
     @Test

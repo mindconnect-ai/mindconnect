@@ -117,10 +117,12 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
         if (child.status() == TaskStatus.COMPLETED && child.state().containsKey(ToolCallWorker.INTERRUPT_KIND)) {
             // The call asked instead of answering: from here on it waits for
             // an answer from outside, not for a task.
+            // The turn's call tasks stand in the order they were submitted, which is the order of the calls.
             callDecisionLog.interrupt(
                     ToolCallWorker.call(child.payload()),
                     (String) child.state().get(ToolCallWorker.INTERRUPT_KIND),
-                    (Map<String, Object>) child.state().get(ToolCallWorker.INTERRUPT_DETAILS));
+                    (Map<String, Object>) child.state().get(ToolCallWorker.INTERRUPT_DETAILS),
+                    taskContext.children().stream().map(TaskRecord::id).toList().indexOf(child.id()));
             return new ToolResult.Running();
         }
         return switch (child.status()) {
