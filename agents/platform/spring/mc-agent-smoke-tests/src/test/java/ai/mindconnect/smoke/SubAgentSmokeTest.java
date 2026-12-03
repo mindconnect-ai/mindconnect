@@ -1,0 +1,121 @@
+package ai.mindconnect.smoke;
+
+import static ai.mindconnect.smoke.ApiClient.quoted;
+import static ai.mindconnect.smoke.ApiClient.script;
+import static ai.mindconnect.smoke.SseStream.eventOf;
+import static ai.mindconnect.smoke.SseStream.type;
+import static ai.mindconnect.smoke.TurnSmokeTest.tokens;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+/**
+ * A lead that hands a task to a sub-agent, which gets its own script as the task: in the foreground,
+ * with a question that bubbles up to the lead's stream, and in the background while the lead is idle.
+ */
+class SubAgentSmokeTest extends RunningApplication {
+
+    @Test
+    void a_foreground_sub_agent_answers_and_the_lead_reads_its_answer() throws Exception {
+        String sub = api.createAgent("helper");
+        String session = api.openSession(lead(sub));
+        try (SseStream turn = api.chat(session, script(runAgent(sub, script("answer Sub says hi."), false),
+                "answer Lead got: {results}"))) {
+            turn.awaitClosed();
+
+            assertThat(turn.types()).containsSubsequence("sub_agent_started", "sub_agent_event", "sub_agent_done",
+                    "done(COMPLETED)");
+            assertThat(eventOf(turn.await(type("sub_agent_done"))).path("text").asText()).contains("Sub says hi.");
+            assertThat(tokens(turn.frames())).startsWith("Lead got: ").contains("Sub says hi.");
+        }
+    }
+
+    @Test
+    void a_question_of_a_sub_agent_bubbles_up_to_the_lead_and_its_answer_reaches_the_lead() throws Exception {
+        String sub = api.createAgent("asking-helper", SmokeTools.CHANGE);
+        String session = api.openSession(lead(sub));
+        try (SseStream sessionStream = api.attach(session, 0)) {
+            String callId;
+            try (SseStream turn = api.chat(session, script(runAgent(sub, script(
+                    "call smoke_change {\"text\":\"x\"}", "answer Sub changed {results}"), false),
+                    "answer Lead got: {results}"))) {
+                JsonNode card = turn.await(type("approval_requested"));
+                turn.await(frame -> frame.path("type").asText().equals("incomplete"));
+                turn.awaitClosed();
+                callId = eventOf(card).path("text").asText();
+                assertThat(eventOf(card).path("subSessionId").asText()).as("asked in the sub-agent's session")
+                        .isNotEqualTo(session);
+            }
+            assertThat(api.approvals(session)).extracting(approval -> approval.path("callId").asText())
+                    .containsExactly(callId);
+
+            assertThat(api.answerApproval(session, callId, true, "once")).isEqualTo(204);
+
+            sessionStream.await(type("done"));
+            assertThat(sessionStream.types()).containsSubsequence("approval_requested", "approval_resolved",
+                    "sub_agent_done", "done(COMPLETED)");
+            assertThat(tokens(sessionStream.frames())).contains("Lead got: ").contains("changed:x");
+        }
+    }
+
+    @Test
+    void a_background_sub_agent_reports_to_the_idle_lead() throws Exception {
+        String sub = api.createAgent("background-helper");
+        String session = api.openSession(lead(sub));
+        try (SseStream sessionStream = api.attach(session, 0)) {
+            try (SseStream turn = api.chat(session, script(runAgent(sub, script("hold 500",
+                    "answer Background report ready."), true), "answer Started in the background."))) {
+                turn.awaitClosed();
+                assertThat(turn.types()).endsWith("done(COMPLETED)");
+            }
+
+            List<JsonNode> ends = sessionStream.awaitCount(type("done"), 2);
+            assertThat(ends.get(1).path("turnId").asText()).as("a turn of its own, started by the report")
+                    .isNotEqualTo(ends.get(0).path("turnId").asText());
+        }
+        assertThat(api.history(session)).extracting(TurnSmokeTest::text)
+                .anySatisfy(said -> assertThat(said).contains("Background report ready."));
+    }
+
+    @Test
+    void a_question_of_a_background_sub_agent_shows_on_the_session_stream_while_the_lead_is_idle() throws Exception {
+        String sub = api.createAgent("background-asker", SmokeTools.CHANGE);
+        String session = api.openSession(lead(sub));
+        try (SseStream sessionStream = api.attach(session, 0)) {
+            try (SseStream turn = api.chat(session, script(runAgent(sub, script(
+                    "call smoke_change {\"text\":\"bg\"}", "answer Background changed {results}"), true),
+                    "answer Started in the background."))) {
+                turn.awaitClosed();
+                assertThat(turn.types()).endsWith("done(COMPLETED)");
+            }
+
+            JsonNode card = eventOf(sessionStream.await(type("approval_requested")));
+            assertThat(card.path("toolName").asText()).isEqualTo(SmokeTools.CHANGE);
+            assertThat(api.approvals(session)).extracting(approval -> approval.path("callId").asText())
+                    .containsExactly(card.path("text").asText());
+
+            assertThat(api.answerApproval(session, card.path("text").asText(), true, "once")).isEqualTo(204);
+
+            sessionStream.awaitCount(type("done"), 2);
+        }
+        assertThat(api.history(session)).extracting(TurnSmokeTest::text)
+                .anySatisfy(said -> assertThat(said).contains("changed:bg"));
+    }
+
+    /** A lead that may call {@code sub}. */
+    private String lead(String sub) {
+        String lead = api.createAgent("lead");
+        api.updateAgent(lead, Map.of("callableAgents", List.of(api.agentName(sub))));
+        return lead;
+    }
+
+    private String runAgent(String sub, String task, boolean background) {
+        return "call run_agent {\"name\":" + quoted(api.agentName(sub)) + ",\"message\":" + quoted(task)
+                + (background ? ",\"background\":true" : "") + "}";
+    }
+}
