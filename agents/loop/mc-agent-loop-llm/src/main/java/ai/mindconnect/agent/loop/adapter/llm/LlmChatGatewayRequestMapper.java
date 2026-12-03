@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
@@ -35,7 +36,9 @@ final class LlmChatGatewayRequestMapper {
         if (!prompt.instructions().isBlank()) {
             messages.add(LlmMessage.system(prompt.instructions()));
         }
-        prompt.history().forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
+        // The history is final here, after every hook and memory window: the one place to pair it for the model.
+        TurnHistory.asModelReadsIt(prompt.history())
+                .forEach(message -> llmMessage(message, mediaParts).ifPresent(messages::add));
         List<ToolDefinition> tools = prompt.tools().stream()
                 .map(tool -> ToolDefinition.of(tool.name(), tool.description(), tool.parametersSchema()))
                 .toList();

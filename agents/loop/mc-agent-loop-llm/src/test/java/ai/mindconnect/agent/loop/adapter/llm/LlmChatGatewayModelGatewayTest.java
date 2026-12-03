@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -16,11 +17,14 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.llm.model.domain.LlmCallEvent;
+import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.MessageRole;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.model.domain.LlmTransientException;
@@ -116,6 +120,27 @@ class LlmChatGatewayModelGatewayTest {
         assertThat(failed.getCause()).isSameAs(thrown);
         assertThat(failed.getMessage()).isEqualTo(thrown.getMessage());
         return failed.failure();
+    }
+
+    @Test
+    void the_model_is_sent_every_call_directly_followed_by_its_result_whatever_the_history_holds() {
+        List<LlmMessage> sent = new ArrayList<>();
+        LlmChatModelGateway gateway = LlmChatModelGateway.of((request, handler, cancellation, listener) -> {
+            sent.addAll(request.messages());
+            handler.accept(new LlmChatStreamChunk.TextDelta("Hello."));
+        }, null);
+        List<TurnMessage> history = List.of(
+                TurnMessage.user(List.of(new ContentPart.Text("Look it up"))),
+                TurnMessage.toolCalls(List.of(ToolCall.of("lost", "search", Map.of()))),
+                TurnMessage.user(List.of(new ContentPart.Text("Hi"))),
+                TurnMessage.toolResult("cut-off", "search", "from a summarised part", false));
+
+        gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"), "",
+                List.of(), null, history), event -> { });
+
+        assertThat(sent).extracting(LlmMessage::role).containsExactly(MessageRole.USER, MessageRole.ASSISTANT,
+                MessageRole.TOOL, MessageRole.USER);
+        assertThat(sent.get(2).toolCallId()).isEqualTo("lost");
     }
 
     private static LlmAnswer ask(LlmChatModelGateway gateway) {

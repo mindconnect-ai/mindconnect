@@ -2,7 +2,6 @@ package ai.mindconnect.agent.loop.service;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -980,86 +979,6 @@ class AgentLoopTest {
                 .filter(m -> m.type() == TurnMessage.Type.TOOL_RESULT).findFirst().orElseThrow();
         assertThat(result.metadata()).containsEntry("failed", true);
         assertThat(result.text()).contains("interrupted before completion");
-    }
-
-    // ── calls an earlier turn left open ─────────────────────────────────────
-
-    private static final TurnId EARLIER = TurnId.of("earlier");
-
-    /** What an earlier turn wrote: it asked, called {@code callIds} in one message, and got no further. */
-    private static void earlierTurnLeftOpen(InMemoryJournal log, String... callIds) {
-        log.append(List.of(userMessage("look it up").inTurn(EARLIER),
-                TurnMessage.toolCalls(Arrays.stream(callIds)
-                        .map(callId -> ToolCall.of(callId, "search", Map.of())).toList()).inTurn(EARLIER),
-                TurnMessage.dispatched(callIds[0]).inTurn(EARLIER)));
-    }
-
-    @Test
-    void a_new_turn_closes_the_calls_an_earlier_turn_left_open_before_the_model_is_asked() {
-        Fixture f = Fixture.create();
-        earlierTurnLeftOpen(f.log, "old1", "old2");
-        f.llm.answer(TurnMessage.assistant("hello"));
-
-        TurnOutcome outcome = f.start();
-
-        assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
-        assertThat(f.executor.executed).isEmpty();
-        List<TurnMessage> asked = f.llm.askedWith.get(0);
-        assertThat(asked).extracting(TurnMessage::type).containsExactly(TurnMessage.Type.USER,
-                TurnMessage.Type.TOOL_CALL, TurnMessage.Type.TOOL_DISPATCHED, TurnMessage.Type.TOOL_RESULT,
-                TurnMessage.Type.TOOL_RESULT, TurnMessage.Type.USER);
-        assertThat(TurnHistory.failedResultsForOpenToolCalls(asked, "open")).isEmpty();
-        assertThat(asked.subList(3, 5)).allSatisfy(result -> {
-            assertThat(result.turnId()).isEqualTo(EARLIER);
-            assertThat(result.failed()).isTrue();
-            assertThat(result.text()).isEqualTo(DefaultAgentLoop.NO_RESULT);
-        }).extracting(result -> result.callId().orElseThrow()).containsExactly("old1", "old2");
-        assertThat(asked.get(5).turnId()).isEqualTo(REQUEST);
-    }
-
-    @Test
-    void the_closing_results_are_stored_with_the_question_in_one_append_and_not_reported() {
-        Fixture f = Fixture.create();
-        earlierTurnLeftOpen(f.log, "old1");
-        f.llm.answer(TurnMessage.assistant("hello"));
-
-        f.start();
-
-        assertThat(f.log.appends).containsExactly(3, 2, 1);
-        assertThat(f.events).noneMatch(TurnStreamEvent.ToolCallFailed.class::isInstance);
-        assertThat(f.published()).extracting(TurnMessage::type)
-                .containsExactly(TurnMessage.Type.USER, TurnMessage.Type.ASSISTANT);
-    }
-
-    @Test
-    void closing_is_done_once_however_often_the_turn_starts_and_resumes() {
-        Fixture f = Fixture.create();
-        earlierTurnLeftOpen(f.log, "old1");
-        f.llm.answer(modelToolCall("c1", "slow"));
-        f.executor.stillRunning("c1");
-        f.start();
-
-        // the worker repeats its task after a crash, then the tool finishes
-        f.start();
-        f.executor.finishes("c1", "late result");
-        f.llm.answer(TurnMessage.assistant("done"));
-        f.resume();
-
-        assertThat(f.log.messages).filteredOn(m -> m.type() == TurnMessage.Type.TOOL_RESULT)
-                .extracting(m -> m.callId().orElseThrow()).containsExactly("old1", "c1");
-        assertThat(f.log.messages).filteredOn(m -> m.type() == TurnMessage.Type.USER).hasSize(2);
-    }
-
-    @Test
-    void a_history_whose_calls_all_have_their_result_gets_nothing_added() {
-        Fixture f = Fixture.create();
-        f.log.append(List.of(userMessage("look it up").inTurn(EARLIER), modelToolCall("old1", "search").inTurn(EARLIER),
-                TurnMessage.toolResult("old1", "search", "found", false).inTurn(EARLIER)));
-        f.llm.answer(TurnMessage.assistant("hello"));
-
-        f.start();
-
-        assertThat(f.log.appends).containsExactly(3, 1, 1);
     }
 
     @Test

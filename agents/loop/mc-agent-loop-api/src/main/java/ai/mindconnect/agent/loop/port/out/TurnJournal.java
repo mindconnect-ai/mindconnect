@@ -24,10 +24,10 @@ public interface TurnJournal {
 
     /**
      * The session's conversation, oldest first. Loading less than all of it
-     * is a cost optimisation with one safety rule: the cut must never split
-     * an open call pair — cutting at turn boundaries is safe, since a turn
-     * begins by closing every call an earlier one left open. Within the running turn, shorten messages but
-     * never remove one: openness and progress are counted from them.
+     * is a cost optimisation: what the model is sent is paired again whatever
+     * a cut tore apart ({@link TurnHistory#asModelReadsIt}). Within the
+     * running turn, shorten messages but never remove one: openness and
+     * progress are counted from them.
      */
     List<TurnMessage> load();
 

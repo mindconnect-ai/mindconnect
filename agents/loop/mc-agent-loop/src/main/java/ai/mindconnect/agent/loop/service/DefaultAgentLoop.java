@@ -43,10 +43,6 @@ public final class DefaultAgentLoop implements AgentLoop {
 
     private static final Logger log = LoggerFactory.getLogger(DefaultAgentLoop.class);
 
-    /** What the model reads for a call an earlier turn left without a result. */
-    static final String NO_RESULT = "Error: this call has no result — the turn that made it ended before the "
-            + "tool answered, so it may not have run.";
-
     private final AgentRound round;
     private final int maxRounds;
     /** The requests a call of this loop is working on right now. */
@@ -75,26 +71,9 @@ public final class DefaultAgentLoop implements AgentLoop {
         boolean asked = history.stream().anyMatch(message ->
                 message.type() == TurnMessage.Type.USER && turn.turnId().equals(message.turnId()));
         if (!asked) {
-            ask(watched, history, userMessage);
+            record(watched, history, List.of(userMessage));
         }
         return turnToItsEnd(watched, history);
-    }
-
-    /**
-     * Appends the question, after a failed result for every call an earlier
-     * turn left open: once a turn begins, every turn before it has ended, so
-     * no one answers those calls any more, and no provider accepts a history
-     * with a call that has no result. One append, so a repeated start finds
-     * both or neither; each result belongs to the turn of its call and comes
-     * before the question, so a cut at a turn boundary keeps the pair
-     * together. Nothing is reported of them: they are no event of this turn.
-     */
-    private static void ask(TurnContext turn, List<TurnMessage> history, TurnMessage userMessage) {
-        List<TurnMessage> opening = new ArrayList<>(TurnHistory.failedResultsForOpenToolCalls(history, NO_RESULT));
-        opening.add(userMessage.inTurn(turn.turnId()));
-        List<TurnMessage> persisted = turn.journal().append(opening);
-        history.addAll(persisted);
-        turn.events().onEvent(new TurnStreamEvent.MessageWritten(persisted.getLast()));
     }
 
     @Override
