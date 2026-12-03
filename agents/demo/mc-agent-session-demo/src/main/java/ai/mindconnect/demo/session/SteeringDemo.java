@@ -28,7 +28,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 /**
  * Talking to a turn while it runs: the turn looks up three vendors one at a time, and when the first
  * lookup starts the program says "leave vendor C out" into the turn with {@code steer}, naming the turn
- * by the id {@code runAsync} returned. The message
+ * by the id {@code submit} returned. The message
  * becomes part of the running turn — taken up once the lookup underway is done, before the model is
  * asked again; the listener hears the moment — and the answer leaves C out. A message that should wait
  * for its own turn is a further {@code run} ({@code FollowUpDemo}).
@@ -80,7 +80,7 @@ public final class SteeringDemo {
             System.out.println("> " + task);
             CountDownLatch firstLookup = new CountDownLatch(1);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            TurnId turn = runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+            TurnId turn = runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     switch (event.event()) {
@@ -107,7 +107,7 @@ public final class SteeringDemo {
                     over.complete(turn);
                 }
             });
-            // runAsync named the turn: the message goes into it while the first lookup is underway.
+            // submit named the turn: the message goes into it while the first lookup is underway.
             firstLookup.await();
             runtime.steer(turn, List.of(ContentPart.text(correction)));
             over.join();

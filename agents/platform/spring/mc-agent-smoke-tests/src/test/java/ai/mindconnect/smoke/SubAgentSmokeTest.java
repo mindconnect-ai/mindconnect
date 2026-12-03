@@ -124,7 +124,9 @@ class SubAgentSmokeTest extends RunningApplication {
 
             assertThat(whole.frames()).as("with deltas, as before: the lead's pieces and the sub-agent's, wrapped")
                     .anyMatch(type("token")).anyMatch(SubAgentSmokeTest::wrapsPiece);
-            assertThat(eventOf(whole.await(type("done"))).path("text").isNull()).isTrue();
+            // The answer is on the done frame of every stream, with pieces or without, the turn's own included.
+            assertThat(eventOf(whole.await(type("done"))).path("text").asText()).startsWith("Lead got: ");
+            assertThat(eventOf(turn.await(type("done"))).path("text").asText()).startsWith("Lead got: ");
             assertThat(coarse.frames()).noneMatch(type("token")).noneMatch(type("thinking"))
                     .noneMatch(SubAgentSmokeTest::wrapsPiece);
             assertThat(coarse.types()).containsSubsequence("sub_agent_started", "sub_agent_done", "done(COMPLETED)");

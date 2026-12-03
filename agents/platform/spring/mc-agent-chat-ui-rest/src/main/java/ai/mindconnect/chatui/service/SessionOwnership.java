@@ -4,6 +4,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agentrest.auth.SessionAccess;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -30,9 +31,12 @@ public class SessionOwnership {
     }
 
     public Optional<ManagedSession> owned(SessionId sessionId, UserId user) {
-        return registry.get(SessionManagement.class)
-                .find(sessionId)
-                .filter(session -> owns(session, user));
+        return owned(registry.get(SessionManagement.class), sessionId, user);
+    }
+
+    /** As {@link #owned(SessionId, UserId)}, for a caller that holds the management itself. */
+    public static Optional<ManagedSession> owned(SessionManagement sessionManagement, SessionId sessionId, UserId user) {
+        return SessionAccess.existing(sessionManagement, sessionId).filter(session -> owns(session, user));
     }
 
     public Optional<ManagedSession> ownedByChannel(String channelId, UserId user) {

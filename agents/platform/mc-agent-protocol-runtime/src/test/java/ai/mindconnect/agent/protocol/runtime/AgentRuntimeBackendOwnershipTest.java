@@ -75,7 +75,7 @@ class AgentRuntimeBackendOwnershipTest {
         Session session = backend.open("helper");
 
         assertThat(fixture.registry().get(SessionManagement.class)
-                .find(ai.mindconnect.agent.SessionId.of(session.id())).orElseThrow()
+                .getSession(ai.mindconnect.agent.SessionId.of(session.id()))
                 .userId().value()).isEqualTo("bob");
     }
 

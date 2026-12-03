@@ -149,10 +149,10 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public Optional<ManagedSession> find(SessionId sessionId) {
+    public ManagedSession getSession(SessionId sessionId) {
         // One session is read as it is now, and what is kept of it put right: after a crash it may say otherwise.
-        return sessionRepository.find(sessionId).map(pin::kept)
-                .map(session -> managed(session, lifecycle.refresh(session), agentRepository::find));
+        Session session = pin.kept(existing(sessionId));
+        return managed(session, lifecycle.refresh(session), agentRepository::find);
     }
 
     @Override
@@ -274,7 +274,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public List<ManagedMessage> messages(SessionId sessionId) {
+    public List<ManagedMessage> getMessages(SessionId sessionId) {
         existing(sessionId);
         return store.history(sessionId).stream().map(ManagedMessage::of).toList();
     }

@@ -100,7 +100,7 @@ public final class SubAgentDemo {
             System.out.println("> " + question);
             CompletableFuture<Turn> over = new CompletableFuture<>();
             // The turn's listener hears the sub-agents the turn waits for too, each in its own session.
-            runtime.runAsync(TurnRequest.text(session.id(), question), new TurnListener() {
+            runtime.submit(TurnRequest.text(session.id(), question), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     boolean fromAssistant = event.sessionId().equals(session.id());

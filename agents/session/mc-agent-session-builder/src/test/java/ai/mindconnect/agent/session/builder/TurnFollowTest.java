@@ -419,7 +419,7 @@ class TurnFollowTest {
         });
         List<String> heard = new CopyOnWriteArrayList<>();
         BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
-        runtime.runAsync(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
+        runtime.submit(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
             @Override
             public void event(TurnEvent event) {
                 heard.add(event.kind());

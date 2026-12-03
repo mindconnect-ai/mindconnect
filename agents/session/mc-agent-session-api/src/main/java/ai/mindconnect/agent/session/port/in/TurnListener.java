@@ -5,7 +5,7 @@ import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 
 /**
- * Hears turns. Whoever listens to one turn ({@link SessionRuntime#runAsync},
+ * Hears turns. Whoever listens to one turn ({@link SessionRuntime#submit},
  * {@link TurnService#follow}) hears that turn and the turns that run under it — the sub-agents it
  * called and waits for, which {@link TurnEvent#ofSubAgent()} marks — to its end, through every
  * wait for an answer, and {@link #waiting} and {@link #ended} for that turn alone. Nothing of

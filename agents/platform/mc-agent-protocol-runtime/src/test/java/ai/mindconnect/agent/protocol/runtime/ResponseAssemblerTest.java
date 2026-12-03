@@ -271,10 +271,11 @@ class ResponseAssemblerTest {
         assertThat(r.usage().totalTokens()).isEqualTo(1540);
     }
 
-    /** A turn that was cancelled has still been billed: its outcome says what for. */
+    /** A turn that was cancelled has still been billed: what it cost is told before its end. */
     @Test
     void tokenCountsSurviveACancelledTurn() {
-        ended(assembler, Usage.of(500, 40), TurnStatus.CANCELLED, java.util.Optional.empty());
+        assembler.accept(said(EventType.TURN_USAGE, new TurnStreamEvent.TurnUsage(500, 40, 0, 0)));
+        assembler.accept(said(EventType.CANCELLED, new SessionStreamEvent.Cancelled("The turn was cancelled")));
 
         Response r = assembler.snapshot();
         assertThat(r.status()).isEqualTo(ResponseStatus.CANCELLED);

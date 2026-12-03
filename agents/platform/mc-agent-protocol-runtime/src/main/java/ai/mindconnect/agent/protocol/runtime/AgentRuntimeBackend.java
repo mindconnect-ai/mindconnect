@@ -143,7 +143,7 @@ public final class AgentRuntimeBackend {
     private Optional<ManagedSession> ownedSession(String sessionId) {
         UserId user = caller.get();
         try {
-            return sessionManagement().find(runtimeId(sessionId))
+            return Optional.of(sessionManagement().getSession(runtimeId(sessionId)))
                     .filter(session -> session.isOwnedBy(user));
         } catch (RuntimeException e) {
             return Optional.empty();
@@ -473,7 +473,7 @@ public final class AgentRuntimeBackend {
         public List<ConversationItemRecord> items(String conversationId, long afterSeq, int limit) {
             // Writes the tool calls of an item; nothing else here writes JSON.
             com.fasterxml.jackson.databind.ObjectMapper json = registry.get(JsonMapperFactory.class).create();
-            return ownedSession(conversationId).map(session -> sessionManagement().messages(session.id()).stream()
+            return ownedSession(conversationId).map(session -> sessionManagement().getMessages(session.id()).stream()
                             .filter(m -> m.sequence() > afterSeq)
                             .limit(limit)
                             .map(m -> toItem(m, json))

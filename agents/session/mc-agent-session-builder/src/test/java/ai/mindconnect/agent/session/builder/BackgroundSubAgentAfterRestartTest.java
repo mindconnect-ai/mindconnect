@@ -103,7 +103,7 @@ class BackgroundSubAgentAfterRestartTest {
             operator.answer("Ran it.");
             model.answer("Noted.");
 
-            Turn ended = after.answer(background, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            Turn ended = after.resume(background, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             await(() -> !subAgentEvents(heard).isEmpty());

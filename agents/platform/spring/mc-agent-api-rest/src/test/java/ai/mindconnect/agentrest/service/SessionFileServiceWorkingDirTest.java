@@ -91,7 +91,7 @@ class SessionFileServiceWorkingDirTest {
 
         assertThat(result.success()).as(result.message()).isTrue();
         Path own = home.sessionDirOf("alice", session.id().value()).orElseThrow();
-        ManagedSession after = sessions.management().find(session.id()).orElseThrow();
+        ManagedSession after = sessions.management().getSession(session.id());
         assertThat(pathOf(after, "report.md")).isEqualTo(own.resolve("uploads").resolve("report.md").toString());
         assertThat(after.directories().workingDirectory()).contains(project);
         assertThat(after.directories().additionalDirectories()).as("the uploads' directory is reachable")
@@ -99,7 +99,7 @@ class SessionFileServiceWorkingDirTest {
 
         service.attach(id(session), files.save("second.md", "text/markdown",
                 new ByteArrayInputStream(new byte[0])));
-        assertThat(sessions.management().find(session.id()).orElseThrow().directories().additionalDirectories())
+        assertThat(sessions.management().getSession(session.id()).directories().additionalDirectories())
                 .as("added once").containsExactly(own);
     }
 
@@ -145,7 +145,7 @@ class SessionFileServiceWorkingDirTest {
                     new ByteArrayInputStream(new byte[0])));
 
             assertThat(result.success()).as(result.message()).isTrue();
-            ManagedSession after = sessions.management().find(session.id()).orElseThrow();
+            ManagedSession after = sessions.management().getSession(session.id());
             assertThat(pathOf(after, "notes.md")).isNotNull();
             assertThat(after.directories().additionalDirectories()).isEmpty();
         }
@@ -163,12 +163,12 @@ class SessionFileServiceWorkingDirTest {
         Path copy = home.sessionDirOf("carol", session.id().value()).orElseThrow().resolve("uploads").resolve("shot.png");
         assertThat(copy).as("the file tools list it like any other upload").exists()
                 .hasBinaryContent(pixels);
-        assertThat(pathOf(sessions.management().find(session.id()).orElseThrow(), "shot.png"))
+        assertThat(pathOf(sessions.management().getSession(session.id()), "shot.png"))
                 .isEqualTo(copy.toString());
 
         service.deleteAttachment(id(session), "shot.png");
         assertThat(copy).as("detaching takes the copy with it").doesNotExist();
-        assertThat(sessions.management().find(session.id()).orElseThrow().attachments()).isEmpty();
+        assertThat(sessions.management().getSession(session.id()).attachments()).isEmpty();
     }
 
     /** A failed attach lists no file in the chat, so it must leave no copy behind either. */
@@ -183,7 +183,7 @@ class SessionFileServiceWorkingDirTest {
         assertThat(result.success()).as(result.message()).isFalse();
         Path copy = home.sessionDirOf("dave", session.id().value()).orElseThrow().resolve("uploads").resolve("notes.txt");
         assertThat(copy).doesNotExist();
-        assertThat(sessions.management().find(session.id()).orElseThrow().attachments()).isEmpty();
+        assertThat(sessions.management().getSession(session.id()).attachments()).isEmpty();
     }
 
     private static ai.mindconnect.agent.SessionId id(ManagedSession session) {

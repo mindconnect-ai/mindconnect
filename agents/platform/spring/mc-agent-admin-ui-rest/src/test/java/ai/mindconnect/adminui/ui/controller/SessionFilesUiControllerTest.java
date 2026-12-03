@@ -77,7 +77,7 @@ class SessionFilesUiControllerTest {
         new DefaultSessionStore(sessions, messages).create(new Session(id,
                 UserId.of("alice"), Optional.empty(), HELPER,
                 Map.of(Session.WORKING_DIRECTORY, root), Instant.parse("2026-11-01T00:00:00Z")));
-        session = management.find(id).orElseThrow();
+        session = management.getSession(id);
 
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);

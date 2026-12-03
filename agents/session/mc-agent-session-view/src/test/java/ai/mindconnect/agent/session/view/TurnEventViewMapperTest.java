@@ -50,7 +50,7 @@ class TurnEventViewMapperTest {
     @Test
     void the_end_the_cost_and_a_steering_message_of_the_own_turn_are_shown() {
         assertThat(view(own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "ok", Optional.empty(), Optional.empty()))))
-                .contains(new TurnEventView.Done(TurnStatus.COMPLETED, Optional.empty(), Optional.empty()));
+                .contains(new TurnEventView.Done(TurnStatus.COMPLETED, "ok", Optional.empty(), Optional.empty()));
         assertThat(view(own(new TurnStreamEvent.TurnUsage(10, 20, 0, 0)))).contains(new TurnEventView.TurnUsage(10, 20));
         assertThat(view(own(new SessionStreamEvent.Steered("m1", "Skip vendor C."))))
                 .contains(new TurnEventView.Steered("m1", "Skip vendor C."));

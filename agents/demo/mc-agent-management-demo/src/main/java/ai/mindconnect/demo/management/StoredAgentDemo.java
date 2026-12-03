@@ -52,7 +52,7 @@ public final class StoredAgentDemo {
                     stored.withDefinition(stored.definition().withInstructions("Answer in one short sentence, in German.")));
 
             System.out.println("2. same session: " + runtime.sessionRuntime().ask(sessionId, question));
-            System.out.println("   its agent: " + runtime.sessionManagement().find(sessionId).orElseThrow().agent()
+            System.out.println("   its agent: " + runtime.sessionManagement().getSession(sessionId).agent()
                     .orElseThrow().outdated().map(Enum::name).orElse("current"));
             SessionId fork = runtime.sessionManagement().useAgent(
                     runtime.sessionManagement().fork(sessionId).id(), agent.id()).id();

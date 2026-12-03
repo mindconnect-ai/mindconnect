@@ -106,7 +106,7 @@ public final class SessionFixture {
         SessionId id = SessionId.of(UUID.randomUUID().toString());
         store.create(new Session(id, UserId.of(user), Optional.empty(), HELPER, metadata,
                 Instant.parse("2026-11-01T00:00:00Z")));
-        ManagedSession opened = management.find(id).orElseThrow();
+        ManagedSession opened = management.getSession(id);
         org.mockito.Mockito.clearInvocations(management);
         return opened;
     }

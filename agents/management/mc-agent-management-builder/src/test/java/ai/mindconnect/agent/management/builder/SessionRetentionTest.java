@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management.builder;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -111,10 +112,10 @@ class SessionRetentionTest {
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofHours(23)))).isZero();
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofHours(25)))).isEqualTo(1);
 
-            assertThat(runtime.sessionManagement().find(idle.id())).isEmpty();
-            assertThat(runtime.sessionManagement().find(child.id())).isEmpty();
+            assertThatThrownBy(() -> runtime.sessionManagement().getSession(idle.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.sessionManagement().getSession(child.id())).isInstanceOf(IllegalArgumentException.class);
             assertThat(registry.get(SessionService.class).find(idle.id())).isEmpty();
-            assertThat(runtime.sessionManagement().find(waiting.id())).isPresent();
+            assertThat(runtime.sessionManagement().getSession(waiting.id())).isNotNull();
             // The sweep of this hour was queued at the start, in the installation's namespace.
             long hour = Instant.now().getEpochSecond() / 3600;
             assertThat(registry.get(TaskQueue.class).get("session-retention/local/" + hour)).isPresent();
@@ -130,7 +131,7 @@ class SessionRetentionTest {
 
             assertThat(SessionRetentionPlugin.retention(registry)).isZero();
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofDays(3650)))).isZero();
-            assertThat(runtime.sessionManagement().find(session.id())).isPresent();
+            assertThat(runtime.sessionManagement().getSession(session.id())).isNotNull();
         }
     }
 
@@ -148,22 +149,22 @@ class SessionRetentionTest {
             model.add(TurnMessage.assistant("Still here."));
             runtime.sessionRuntime().ask(child.id(), "Are you there?");
             Instant rootActive = root.createdAt();
-            Instant childActive = runtime.sessionManagement().messages(child.id()).stream()
+            Instant childActive = runtime.sessionManagement().getMessages(child.id()).stream()
                     .map(ManagedMessage::sentAt).max(Instant::compareTo).orElseThrow();
             assertThat(childActive).isAfter(rootActive.plusMillis(40));
 
             // An hour after the root's own last activity, but not after its child's.
             int deleted = sweep().sweep(rootActive.plus(Duration.ofHours(1)).plusMillis(20));
 
-            assertThat(runtime.sessionManagement().find(root.id())).isPresent();
-            assertThat(runtime.sessionManagement().find(child.id())).isPresent();
+            assertThat(runtime.sessionManagement().getSession(root.id())).isNotNull();
+            assertThat(runtime.sessionManagement().getSession(child.id())).isNotNull();
             assertThat(deleted).isEqualTo(1);
-            assertThat(runtime.sessionManagement().find(idle.id())).isEmpty();
+            assertThatThrownBy(() -> runtime.sessionManagement().getSession(idle.id())).isInstanceOf(IllegalArgumentException.class);
             assertThat(registry.get(SessionService.class).find(idle.id())).isEmpty();
 
             assertThat(sweep().sweep(childActive.plus(Duration.ofHours(1)).plusMillis(1))).isEqualTo(1);
-            assertThat(runtime.sessionManagement().find(root.id())).isEmpty();
-            assertThat(runtime.sessionManagement().find(child.id())).isEmpty();
+            assertThatThrownBy(() -> runtime.sessionManagement().getSession(root.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.sessionManagement().getSession(child.id())).isInstanceOf(IllegalArgumentException.class);
         }
     }
 

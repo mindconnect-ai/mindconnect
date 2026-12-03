@@ -217,8 +217,9 @@ class AgentApiControllerSessionStreamTest {
         await(whole, content -> content.contains("\"type\":\"done\""));
         await(coarse, content -> content.contains("\"type\":\"done\""));
 
-        assertThat(contentOf(whole)).as("as before: the answer in pieces, the end without it")
-                .contains("\"type\":\"token\",\"text\":\"Hello there.\"").contains("\"type\":\"done\",\"text\":null");
+        assertThat(contentOf(whole)).as("the answer in pieces, and whole with the end")
+                .contains("\"type\":\"token\",\"text\":\"Hello there.\"")
+                .contains("\"type\":\"done\",\"text\":\"Hello there.\"");
         assertThat(contentOf(coarse)).doesNotContain("\"type\":\"token\"").doesNotContain("\"type\":\"thinking\"")
                 .containsSubsequence("\"type\":\"asking_llm\"", "\"type\":\"turn_usage\"",
                         "\"type\":\"done\",\"text\":\"Hello there.\"");

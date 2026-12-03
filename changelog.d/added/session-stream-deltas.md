@@ -1,1 +1,1 @@
-- **agents (REST):** `GET /api/sessions/{id}/stream?deltas=false` leaves out the `token` and `thinking` frames, for a client that shows whole steps; a turn's `done` frame then carries its answer as `text`.
+- **agents (REST):** `GET /api/sessions/{id}/stream?deltas=false` leaves out the `token` and `thinking` frames, for a client that shows whole steps; a turn's `done` frame carries its answer as `text` on every stream, with deltas or without.

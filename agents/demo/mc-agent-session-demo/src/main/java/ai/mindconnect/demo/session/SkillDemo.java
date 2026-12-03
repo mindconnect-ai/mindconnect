@@ -69,7 +69,7 @@ public final class SkillDemo {
                     + "NullPointerException when the file had no API key line; now it falls back to the environment.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+            runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     print(event);

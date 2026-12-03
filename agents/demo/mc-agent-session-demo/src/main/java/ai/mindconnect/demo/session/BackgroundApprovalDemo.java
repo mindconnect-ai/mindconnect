@@ -33,7 +33,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * restart to an operator with {@code "background": true} and its turn ends; the operator's
  * {@code restart_service} needs approval. No turn of the lead is under way then, and the listener
  * hears the operator's turn wait all the same, and answers it by its id with
- * {@code runtime.answerAsync(turn.id(), …)}. The session's status says the rest: the demo is over
+ * {@code runtime.submitResume(turn.id(), …)}. The session's status says the rest: the demo is over
  * when the tree is {@code IDLE} — the operator's result has arrived at the lead and the lead has
  * reported it. An approval nobody answers is rejected after the time limit set here.
  *
@@ -103,7 +103,7 @@ public final class BackgroundApprovalDemo {
                         System.out.printf("%n[approval asked in session %s] %s %s%n", asked.sessionId(),
                                 asked.call().toolName(), asked.call().arguments());
                     }
-                    runtime.answerAsync(turn.id(), turn.interruptions().stream()
+                    runtime.submitResume(turn.id(), turn.interruptions().stream()
                             .map(asked -> InterruptionAnswer.approve(asked.id())).toArray(InterruptionAnswer[]::new));
                     System.out.println("[approved]");
                 }

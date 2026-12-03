@@ -193,7 +193,7 @@ class SessionForkTest {
         assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.");
         assertThat(fork.agent()).as("the agent's definition, without the source's own changes")
                 .contains(new SessionAgent(edited, false, Optional.empty()));
-        assertThat(management.find(source.id()).orElseThrow().agent())
+        assertThat(management.getSession(source.id()).agent())
                 .contains(new SessionAgent(HELPER.withModel("gpt-other"), true,
                         Optional.of(SessionAgent.Outdated.AGENT_CHANGED)));
     }
@@ -219,7 +219,7 @@ class SessionForkTest {
 
         assertThat(management.fork(source.id()).metadata()).doesNotContainKey(Session.SUB_AGENT_SESSION_NAMES);
         assertThat(management.forkAsChild(source.id()).metadata()).doesNotContainKey(Session.SUB_AGENT_SESSION_NAMES);
-        assertThat(management.find(source.id()).orElseThrow().metadata())
+        assertThat(management.getSession(source.id()).metadata())
                 .containsEntry(Session.SUB_AGENT_SESSION_NAMES, List.of("verifier-1"));
     }
 

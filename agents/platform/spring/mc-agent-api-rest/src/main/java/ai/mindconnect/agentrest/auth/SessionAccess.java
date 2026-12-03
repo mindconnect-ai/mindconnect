@@ -31,8 +31,7 @@ public class SessionAccess {
 
     /** The session, if it exists and belongs to {@code caller}. */
     public Optional<ManagedSession> owned(SessionId sessionId, UserId caller) {
-        return registry.get(SessionManagement.class)
-                .find(sessionId)
+        return existing(registry.get(SessionManagement.class), sessionId)
                 .filter(session -> session.isOwnedBy(caller));
     }
 
@@ -50,8 +49,19 @@ public class SessionAccess {
      * is the session's.
      */
     public Optional<ManagedSession> ownedOrAdministered(SessionId sessionId, UserId caller) {
-        return registry.get(SessionManagement.class)
-                .find(sessionId)
+        return existing(registry.get(SessionManagement.class), sessionId)
                 .filter(session -> session.isOwnedBy(caller) || oversight.overseesOthers(caller));
+    }
+
+    /**
+     * The session, or empty where there is none: the one place where the management's refusal of an
+     * unknown id becomes the "not there" a request is answered with, so no endpoint catches it itself.
+     */
+    public static Optional<ManagedSession> existing(SessionManagement sessionManagement, SessionId sessionId) {
+        try {
+            return Optional.of(sessionManagement.getSession(sessionId));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 }

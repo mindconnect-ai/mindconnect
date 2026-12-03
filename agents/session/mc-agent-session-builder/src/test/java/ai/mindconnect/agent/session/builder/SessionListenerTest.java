@@ -122,7 +122,7 @@ class SessionListenerTest {
 
         operator.answer("Ran it.");
         model.answer("Noted.");
-        Turn ended = runtime.answer(waiting.id(), InterruptionAnswer.approve("b1"));
+        Turn ended = runtime.resume(waiting.id(), InterruptionAnswer.approve("b1"));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
@@ -169,7 +169,7 @@ class SessionListenerTest {
                 .containsExactlyInAnyOrder("c1", "q1");
 
         model.alwaysAnswer("Noted.");
-        runtime.answer(leadTurn, InterruptionAnswer.approve("c1"));
+        runtime.resume(leadTurn, InterruptionAnswer.approve("c1"));
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_INPUT);
         turnService().answer(lead.id(), InterruptionAnswer.text("q1", "The second."));
 
@@ -208,7 +208,7 @@ class SessionListenerTest {
         operator.callTool("b1", "bash", Map.of()).answer("Ran it.");
         SessionRecording ofTurn = new SessionRecording();
 
-        TurnId leadTurn = runtime.runAsync(TurnRequest.text(lead.id(), "Have it run."), ofTurn);
+        TurnId leadTurn = runtime.submit(TurnRequest.text(lead.id(), "Have it run."), ofTurn);
 
         await(() -> recording.waits.size() == 2 && ofTurn.waits.size() == 1);
         Turn subAgentWaiting = recording.waits.getFirst();
@@ -218,7 +218,7 @@ class SessionListenerTest {
                 assertThat(waiting.interruptions()).extracting(asked -> asked.id()).containsExactly("b1"));
         assertThat(ofTurn.waits).extracting(Turn::id).containsExactly(leadTurn);
 
-        runtime.answerAsync(leadTurn, InterruptionAnswer.approve("b1"));
+        runtime.submitResume(leadTurn, InterruptionAnswer.approve("b1"));
 
         await(() -> recording.ends.size() == 2 && ofTurn.ends.size() == 1);
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
@@ -242,7 +242,7 @@ class SessionListenerTest {
         operator.streamAnswer("Ran it all.");
         SessionRecording ofTurn = new SessionRecording();
 
-        TurnId leadTurn = runtime.runAsync(TurnRequest.text(lead.id(), "Have it run."), ofTurn);
+        TurnId leadTurn = runtime.submit(TurnRequest.text(lead.id(), "Have it run."), ofTurn);
         // The lead's turn goes on once the sub-agent's turn is over, which the session's listener is told.
         await(() -> recording.ends.stream().anyMatch(ended -> !ended.id().equals(leadTurn)));
         subAgentDone.complete(null);
@@ -291,7 +291,7 @@ class SessionListenerTest {
             }
         };
 
-        TurnId turnId = runtime.runAsync(TurnRequest.text(session.id(), "Hi."), withoutPieces);
+        TurnId turnId = runtime.submit(TurnRequest.text(session.id(), "Hi."), withoutPieces);
         over.get(10, TimeUnit.SECONDS);
         await(() -> recording.ends.size() == 1);
 
@@ -317,7 +317,7 @@ class SessionListenerTest {
 
         Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it."));
         assertThat(waiting.waitsForAnswer()).isTrue();
-        runtime.answer(waiting.id(), InterruptionAnswer.approve("c1"));
+        runtime.resume(waiting.id(), InterruptionAnswer.approve("c1"));
         await(() -> !recording.ends.isEmpty());
         assertThat(turnService().awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         await(() -> statuses().getLast() == SessionStatus.IDLE);

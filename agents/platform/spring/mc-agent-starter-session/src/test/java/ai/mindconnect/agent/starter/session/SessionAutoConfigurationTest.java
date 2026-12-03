@@ -84,7 +84,7 @@ class SessionAutoConfigurationTest {
                     assertThat(context.getBean(PluginRegistry.class).get(SessionStore.class).messages(session.id()))
                             .extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
                     // The same messages, as the management API reads them.
-                    assertThat(context.getBean(SessionManagement.class).messages(session.id()))
+                    assertThat(context.getBean(SessionManagement.class).getMessages(session.id()))
                             .extracting(managed -> managed.message().text()).containsExactly("Hi", "Hello.");
                     // An agent kept in the management is one the runtime finds by name.
                     context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));

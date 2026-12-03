@@ -67,7 +67,7 @@ class CompanyPolicyDemoTest {
 
             assertThat(model.requests().getFirst().toolNames()).contains("file_write").doesNotContain("bash");
             assertThat(turn.waitsForAnswer()).isTrue();
-            turn = runtime.answer(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
             assertThat(runtime.run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer())
@@ -99,7 +99,7 @@ class CompanyPolicyDemoTest {
             assertThat(project.resolve("notes.txt")).doesNotExist();
 
             // The developer answers "allow always": the call runs, the next one asks again.
-            turn = runtime.answer(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 

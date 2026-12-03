@@ -117,10 +117,11 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             Session inAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> open(runtime, ANNA));
 
-            assertThat(runtime.runIn(Scope.of(GLOBEX, ANNA), () -> runtime.sessionManagement().find(inAcme.id())))
-                    .isEmpty();
-            assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.sessionManagement().find(inAcme.id())))
-                    .isPresent();
+            assertThatThrownBy(() -> runtime.runIn(Scope.of(GLOBEX, ANNA),
+                    () -> runtime.sessionManagement().getSession(inAcme.id())))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.sessionManagement().getSession(inAcme.id())))
+                    .isNotNull();
         }
     }
 
@@ -154,8 +155,11 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             Session unscoped = open(runtime, ANNA);
 
-            assertThat(runtime.runIn(Scope.local(), () -> runtime.sessionManagement().find(unscoped.id()))).isPresent();
-            assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.sessionManagement().find(unscoped.id()))).isEmpty();
+            assertThat(runtime.runIn(Scope.local(), () -> runtime.sessionManagement().getSession(unscoped.id())))
+                    .isNotNull();
+            assertThatThrownBy(() -> runtime.runIn(Scope.of(ACME),
+                    () -> runtime.sessionManagement().getSession(unscoped.id())))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -228,7 +232,7 @@ class UsersAndNamespacesTest {
     }
 
     private static List<String> said(ManagementRuntime runtime, SessionId session) {
-        return runtime.sessionManagement().messages(session).stream().map(message -> message.message().text()).toList();
+        return runtime.sessionManagement().getMessages(session).stream().map(message -> message.message().text()).toList();
     }
 
     private static void awaitHeard(List<SessionId> heard, SessionId... expected) throws InterruptedException {

@@ -27,11 +27,14 @@ record CommandContext(ManagementRuntime runtime, PluginRegistry registry, Path h
 
     /** @throws CommandException if there is no such session */
     ManagedSession managedSession(String id) {
-        return runtime.sessionManagement().find(SessionId.of(id))
-                .orElseThrow(() -> noSession(id));
+        return runtime.sessionManagement().getSession(session(id).id());
     }
 
-    /** The runtime's own view of the session, which turns are started in. */
+    /**
+     * The runtime's own view of the session, which turns are started in.
+     *
+     * @throws CommandException if there is no such session: the one place a command learns it
+     */
     Session session(String id) {
         return sessionService().find(SessionId.of(id))
                 .orElseThrow(() -> noSession(id));

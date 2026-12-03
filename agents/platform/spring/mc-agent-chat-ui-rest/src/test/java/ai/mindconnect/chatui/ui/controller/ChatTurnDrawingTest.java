@@ -280,7 +280,7 @@ class ChatTurnDrawingTest {
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         assertThat(page.since(stoppedAt)).anyMatch(frame -> frame.contains("The turn was cancelled."))
                 .noneMatch(frame -> frame.contains("\"op\":\"REPLACE\",\"targetId\":\"msg-list-"));
-        assertThat(runtime.sessionManagement().messages(chat)).extracting(message -> message.message().text())
+        assertThat(runtime.sessionManagement().getMessages(chat)).extracting(message -> message.message().text())
                 .contains("Once upon a time");
     }
 
@@ -324,7 +324,7 @@ class ChatTurnDrawingTest {
 
     /** The node of the slow call's card, named after the turn that made the call. */
     private String runningCard() {
-        return runtime.sessionManagement().messages(chat).stream()
+        return runtime.sessionManagement().getMessages(chat).stream()
                 .map(ai.mindconnect.agent.management.domain.ManagedMessage::message)
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_CALL)
                 .findFirst()

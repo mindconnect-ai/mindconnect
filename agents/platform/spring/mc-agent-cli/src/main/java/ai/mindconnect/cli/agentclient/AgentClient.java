@@ -88,8 +88,7 @@ public class AgentClient {
 
     /** @param additionalDirs the further directories the session may reach; {@code null} keeps the current ones */
     public ManagedSession changeWorkingDir(SessionId sessionId, String workingDir, List<String> additionalDirs) {
-        ManagedSession current = sessions().find(sessionId).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + sessionId.value()));
+        ManagedSession current = sessions().getSession(sessionId);
         return sessions().changeDirectories(sessionId, new SessionDirectories(
                 workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
                 additionalDirs == null ? current.directories().additionalDirectories()
@@ -112,7 +111,7 @@ public class AgentClient {
     }
 
     public List<ManagedMessage> loadHistory(SessionId sessionId) {
-        return sessions().messages(sessionId);
+        return sessions().getMessages(sessionId);
     }
 
     public void deleteSession(SessionId sessionId) {

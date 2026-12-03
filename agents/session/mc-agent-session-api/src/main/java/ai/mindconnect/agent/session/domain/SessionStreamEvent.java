@@ -86,7 +86,8 @@ public sealed interface SessionStreamEvent extends StreamEvent {
     }
 
     /**
-     * The turn came to its end.
+     * The turn came to its end: completed or incomplete. A cancelled turn ends as {@link Cancelled},
+     * also where it stopped itself and has an outcome, so a cancelled turn has one end to read.
      *
      * @param text             the answer; empty for a turn that ended without one
      * @param incompleteReason why a turn that ended {@link TurnStatus#INCOMPLETE} did; empty otherwise.
@@ -145,9 +146,9 @@ public sealed interface SessionStreamEvent extends StreamEvent {
     }
 
     /**
-     * The turn was cancelled before it could end itself ({@link TurnStatus#CANCELLED}): no failure,
-     * what whoever cancelled it asked for. Kept with the status {@code CANCELLED} and the
-     * {@code message}.
+     * The turn was cancelled ({@link TurnStatus#CANCELLED}), whether it was stopped from outside or
+     * saw the stop and ended itself: no failure, what whoever cancelled it asked for. Kept with the
+     * status {@code CANCELLED} and the {@code message}.
      */
     record Cancelled(String message) implements BrokenOff {
         @Override public String kind() {

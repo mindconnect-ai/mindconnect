@@ -18,7 +18,7 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 
 /**
- * The answer token by token: {@code runAsync} returns at once and takes a listener that hears the turn —
+ * The answer token by token: {@code submit} returns at once and takes a listener that hears the turn —
  * {@code delta} for each piece the model writes, {@code event} for each whole step, {@code ended} once with
  * the turn as it ended.
  * The demo prints each piece of text as it arrives and the tokens the turn cost at the end, and waits
@@ -47,7 +47,7 @@ public final class StreamingDemo {
             String question = "Name the eight planets of the solar system in order from the sun, one per line.";
             System.out.println("> " + question);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.runAsync(TurnRequest.text(session.id(), question), new TurnListener() {
+            runtime.submit(TurnRequest.text(session.id(), question), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     // The whole steps come here: a tool call, its result, the complete message.

@@ -197,7 +197,6 @@ public final class ResponseAssembler {
 
     private void onEnded(SessionStreamEvent.Done done) {
         switch (done.status()) {
-            case CANCELLED -> cancelled();
             case INCOMPLETE -> incomplete(done.incompleteReason().filter(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS::equals)
                     .map(reason -> IncompleteReason.MAX_OUTPUT_TOKENS).orElse(IncompleteReason.MAX_ROUNDS));
             default -> {

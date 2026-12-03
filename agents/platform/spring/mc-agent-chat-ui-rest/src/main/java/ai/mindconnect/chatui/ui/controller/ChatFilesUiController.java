@@ -101,7 +101,7 @@ public class ChatFilesUiController {
         var session = ownership.owned(sessionId, user).orElse(null);
         if (session == null) return false;
         if (session.attachments().stream().anyMatch(f -> f.id().filter(fileId::equals).isPresent())) return true;
-        return sessionManagement.messages(sessionId).stream()
+        return sessionManagement.getMessages(sessionId).stream()
                 .flatMap(m -> m.message().content().stream())
                 .map(part -> part instanceof ai.mindconnect.agent.loop.domain.ContentPart.Image image ? image.source()
                         : part instanceof ai.mindconnect.agent.loop.domain.ContentPart.Document document
@@ -165,10 +165,8 @@ public class ChatFilesUiController {
 
     /** The composer carries the file count on its "+", so a file arriving or leaving redraws it. */
     private UiPatch.Operation attachmentCountRefresh(SessionId sessionId) {
-        var session = sessionManagement.find(
-                sessionId).orElse(null);
-        var agent = session == null ? null
-                : ai.mindconnect.chatui.ui.component.ChatAgent.effective(sessionManagement, agentManagement, session);
+        var session = sessionManagement.getSession(sessionId);
+        var agent = ai.mindconnect.chatui.ui.component.ChatAgent.effective(sessionManagement, agentManagement, session);
         // A file attached mid-turn must not swap Stop for Send.
         boolean streaming = activeStreams.findHandle(
                 SessionOwnership.channelOf(sessionId)).isPresent();

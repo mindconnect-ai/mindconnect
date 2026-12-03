@@ -76,7 +76,7 @@ public final class ToolboxDemo {
                     "Add to the note who created Java, then show the note with bash.")) {
                 System.out.println("> " + question);
                 CompletableFuture<Turn> over = new CompletableFuture<>();
-                runtime.runAsync(TurnRequest.text(session.id(), question), new TurnListener() {
+                runtime.submit(TurnRequest.text(session.id(), question), new TurnListener() {
                     @Override
                     public void event(TurnEvent event) {
                         print(event);
@@ -92,7 +92,7 @@ public final class ToolboxDemo {
                     // Told after everything the turn said up to its stop; the answers set it going again.
                     @Override
                     public void waiting(Turn turn) {
-                        runtime.answerAsync(turn.id(), turn.interruptions().stream().map(ToolboxDemo::answer)
+                        runtime.submitResume(turn.id(), turn.interruptions().stream().map(ToolboxDemo::answer)
                                 .toArray(InterruptionAnswer[]::new));
                     }
 

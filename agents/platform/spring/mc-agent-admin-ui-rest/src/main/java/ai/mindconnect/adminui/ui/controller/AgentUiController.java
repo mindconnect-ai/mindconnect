@@ -102,7 +102,7 @@ public class AgentUiController {
                                                  @CurrentUser UserId user) {
         var sessionId = SessionId.of(sessionIdValue);
         // The tab lists the caller's sessions only; someone else's is answered like a missing one.
-        if (sessionManagement.find(sessionId).filter(session -> SessionOwnership.owns(session, user)).isEmpty()) {
+        if (SessionOwnership.owned(sessionManagement, sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         // Through the management: what else is kept of the session goes with it.

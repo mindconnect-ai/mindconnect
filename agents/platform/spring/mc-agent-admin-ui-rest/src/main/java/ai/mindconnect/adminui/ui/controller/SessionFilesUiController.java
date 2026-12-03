@@ -8,6 +8,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
@@ -229,9 +230,7 @@ public class SessionFilesUiController {
     private Optional<SessionFileBrowser> directoriesOfOwned(SessionId sessionId) {
         var caller = currentUsers.current().orElse(null);
         if (caller == null) return Optional.empty();
-        return registry.get(SessionManagement.class)
-                .find(sessionId)
-                .filter(session -> session.isOwnedBy(caller))
+        return SessionOwnership.owned(registry.get(SessionManagement.class), sessionId, caller)
                 .map(session -> {
                     WorkspaceProvider provider = workspaces.getIfAvailable();
                     if (provider == null) return SessionFileBrowser.of(session, userHome);

@@ -60,7 +60,7 @@ class ToolResultDownloadControllerTest {
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         store.append(ALICES, List.of(TurnMessage.user(List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("list them"))),
                 TurnMessage.toolResult("c1", "bash", LONG, false)));
-        List<ManagedMessage> kept = management.messages(ALICES);
+        List<ManagedMessage> kept = management.getMessages(ALICES);
         question = kept.get(0).id();
         result = kept.get(1).id();
 

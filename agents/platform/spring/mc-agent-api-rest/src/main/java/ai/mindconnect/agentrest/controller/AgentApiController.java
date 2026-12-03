@@ -306,7 +306,7 @@ public class AgentApiController {
         log.info("PUT /api/sessions/{}/working-dir workingDir={} additionalDirs={}", id, workingDir, additionalDirs);
         // Clearing counts as a choice too: it would take the chat out of its own directory.
         workingDirPolicy.requireChoice();
-        ManagedSession current = management.find(id).orElseThrow();
+        ManagedSession current = management.getSession(id);
         return answered(management.changeDirectories(current.id(), new SessionDirectories(
                 workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
                 additionalDirs == null ? current.directories().additionalDirectories()
@@ -327,7 +327,7 @@ public class AgentApiController {
                     + "not the caller's.")
     @GetMapping("/sessions/{sessionId}")
     public SessionResponse getSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return answered(management.find(owned(sessionId, caller)).orElseThrow());
+        return answered(management.getSession(owned(sessionId, caller)));
     }
 
     @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent")
@@ -533,8 +533,8 @@ public class AgentApiController {
                     + "the answer, the continuation, later turns, turns the server starts itself — "
                     + "until the client disconnects or the session is deleted; after a dropped "
                     + "connection, reattaching with the last seen seq is the intended loop. "
-                    + "deltas=false leaves out the token and thinking frames, a sub-agent's included; "
-                    + "a turn's done frame then carries its answer as text.")
+                    + "deltas=false leaves out the token and thinking frames, a sub-agent's included, "
+                    + "and nothing else; a turn's done frame carries its answer as text either way.")
     @GetMapping(value = "/sessions/{sessionId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter sessionStream(@PathVariable String sessionId,
                                     @RequestParam(defaultValue = "0") long afterSeq,
@@ -589,7 +589,7 @@ public class AgentApiController {
     public List<SessionMessageResponse> loadHistory(@PathVariable String sessionId, @CurrentUser UserId caller) {
         SessionId id = owned(sessionId, caller);
         log.info("GET /api/sessions/{}/history", sessionId);
-        List<SessionMessageResponse> history = management.messages(id).stream()
+        List<SessionMessageResponse> history = management.getMessages(id).stream()
                 .map(SessionMessageResponse::of).toList();
         log.info("Returning {} message(s) for session {}", history.size(), sessionId);
         return history;

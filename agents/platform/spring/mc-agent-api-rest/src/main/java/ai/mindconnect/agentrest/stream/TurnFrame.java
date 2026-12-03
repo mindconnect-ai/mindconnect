@@ -2,6 +2,7 @@ package ai.mindconnect.agentrest.stream;
 
 import java.util.Map;
 
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
 /**
@@ -86,30 +87,27 @@ public record TurnFrame(String type, String text, String toolName,
     }
 
     /**
-     * The turn came to its end: {@code verdict} is how — {@code COMPLETED}, {@code INCOMPLETE} —,
+     * The turn came to its end: {@code verdict} is how — {@code COMPLETED}, {@code INCOMPLETE}; a
+     * cancelled turn's frame is {@link #cancelled()}, with the verdict {@code CANCELLED} —,
      * {@code reason} why an incomplete one stopped ({@code MAX_OUTPUT_TOKENS}, {@code MAX_ROUNDS}),
-     * {@code roundCap} the round cap a completed turn answered at.
+     * {@code roundCap} the round cap a completed turn answered at, {@code text} its answer, empty
+     * for a turn that ended without one. The answer is on every {@code done} frame, whether or not
+     * the client heard it being written: what a frame carries does not depend on how the stream was asked for.
      */
     private static TurnFrame done(TurnEventView.Done done) {
-        return new TurnFrame("done", null, null, null, null, null, null, done.status().name(),
+        return new TurnFrame("done", done.text(), null, null, null, null, null, done.status().name(),
                 done.incompleteReason().map(Enum::name).orElse(null), null, null, null, null, null, null, null, null,
                 null, null, done.roundCap().orElse(null), null);
     }
 
     /**
-     * This {@code done} frame with the turn's answer as its {@code text}: for a client that did not
-     * hear the answer while it was written.
+     * The turn was cancelled: a {@code done} frame whose {@code verdict} is {@code CANCELLED}, as the
+     * verdict of every other end says how the turn ended. It has no {@code reason}: there is nothing to
+     * say beyond the verdict.
      */
-    public TurnFrame withText(String answer) {
-        return new TurnFrame(type, answer, toolName, arguments, result, durationMs, reviewerName, verdict, reason,
-                blocked, taskId, agentName, depth, error, subSessionId, inner, inputTokens, outputTokens, turnId,
-                roundCap, forSession);
-    }
-
-    /** The turn was cancelled: a {@code done} frame whose {@code reason} is {@code CANCELLED}. */
     private static TurnFrame cancelled() {
-        return new TurnFrame("done", null, null, null, null, null, null, null, "CANCELLED", null, null, null,
-                null, null, null, null, null, null, null, null, null);
+        return new TurnFrame("done", null, null, null, null, null, null, TurnStatus.CANCELLED.name(), null, null,
+                null, null, null, null, null, null, null, null, null, null, null);
     }
 
     /** The turn broke off; {@code text} says why. */

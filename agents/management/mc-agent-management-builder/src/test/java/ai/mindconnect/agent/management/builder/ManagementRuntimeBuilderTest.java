@@ -52,7 +52,7 @@ class ManagementRuntimeBuilderTest {
             Session session = runtime.sessionRuntime().open(SessionSpec.of(ASSISTANT));
 
             assertThat(runtime.sessionRuntime().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
-            assertThat(runtime.sessionManagement().find(session.id())).isPresent();
+            assertThat(runtime.sessionManagement().getSession(session.id())).isNotNull();
         }
     }
 
@@ -135,7 +135,7 @@ class ManagementRuntimeBuilderTest {
             Thread.sleep(300);
 
             assertThat(titleCalls).hasValue(0);
-            assertThat(runtime.sessionManagement().find(session.id()).orElseThrow().title()).isEmpty();
+            assertThat(runtime.sessionManagement().getSession(session.id()).title()).isEmpty();
         }
     }
 

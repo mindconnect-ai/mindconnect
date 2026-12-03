@@ -10,9 +10,11 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -73,7 +75,7 @@ class TurnStopEventTest {
     private static final AgentDefinition AGENT = new AgentDefinition("assistant", "Helps.", "You help.",
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
 
-    /** The model's next steps: an answer, or a failure to throw. */
+    /** The model's next steps: an answer, one a supplier gives when the test lets it, or a failure to throw. */
     private final Deque<Object> script = new ArrayDeque<>();
     private final AtomicBoolean toolsBroken = new AtomicBoolean();
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
@@ -93,6 +95,9 @@ class TurnStopEventTest {
                 Object next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
                 if (next instanceof RuntimeException failure) {
                     throw failure;
+                }
+                if (next instanceof Supplier<?> held) {
+                    next = held.get();
                 }
                 return LlmAnswer.of(List.of((TurnMessage) next), Usage.of(10, 1));
             }
@@ -293,6 +298,34 @@ class TurnStopEventTest {
                             .containsEntry("status", "CANCELLED");
                     assertThat(event.event()).isInstanceOf(SessionStreamEvent.Cancelled.class);
                 });
+    }
+
+    @Test
+    void a_turn_cancelled_while_the_model_answers_ends_itself_and_is_told_as_cancelled_all_the_same()
+            throws InterruptedException {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch stopRequested = new CountDownLatch(1);
+        script.add((Supplier<TurnMessage>) () -> {
+            asked.countDown();
+            try {
+                stopRequested.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return TurnMessage.assistant("Half an answer.");
+        });
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        asked.await();
+
+        turns.cancel(turnId);
+        stopRequested.countDown();
+
+        assertThat(stopsOf(turnId, 1)).containsExactly("cancelled");
+        // The loop ended the turn itself, so it has an outcome: its end reads no differently for that.
+        assertThat(turns.find(turnId).orElseThrow().outcome()).isPresent();
+        assertThat(heard).filteredOn(TurnEvent::endsTurn).singleElement()
+                .satisfies(event -> assertThat(event.event())
+                        .isEqualTo(new SessionStreamEvent.Cancelled("The turn was cancelled")));
     }
 
     @Test

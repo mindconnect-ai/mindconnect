@@ -61,8 +61,9 @@ public class SessionTurns {
      * turn whose call waits, which is a sub-agent's when one of them asks.
      *
      * @param forSession with {@code approved}: the tool may run for the rest of the session
-     * @return the turn a caller follows from here: the session's own while one runs, else the
-     *         turn that was answered; empty for a card that is stale
+     * @return the turn that took the answer, which a caller follows from here: the session's own
+     *         where it waits for the call, else the turn that asked — a sub-agent's in the
+     *         background; empty for a card that is stale
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
         return registry.get(TurnService.class).answer(sessionId, InterruptionAnswer.approval(callId, approved, forSession));

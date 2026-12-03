@@ -21,11 +21,11 @@ import ai.mindconnect.common.Facade;
  * Sessions and their turns as one piece a program holds: open a session, run a turn in it, answer
  * what the turn asks, and close what runs the turns when done.
  *
- * <p>Each verb does one thing. {@link #run} and {@link #runAsync} always start a new turn, whose id
- * the runtime makes; {@link #answer} and {@link #answerAsync} answer what a waiting turn asks;
- * {@link #steer} says something into a turn underway. {@link #run} and {@link #answer} wait until
- * the turn stands still and return it as it stands then; {@link #runAsync} and {@link #answerAsync}
- * return at once, and what happens is heard by the listener of {@link #runAsync}. A turn keeps its
+ * <p>Each verb does one thing. {@link #run} and {@link #submit} always start a new turn, whose id
+ * the runtime makes; {@link #resume} and {@link #submitResume} answer what a waiting turn asks;
+ * {@link #steer} says something into a turn underway. {@link #run} and {@link #resume} wait until
+ * the turn stands still and return it as it stands then; {@link #submit} and {@link #submitResume}
+ * return at once, and what happens is heard by the listener of {@link #submit}. A turn keeps its
  * id through every wait for an answer: the answer continues the same turn.
  *
  * <p>A host that needs more than a program does — a user's sessions, what waits in a session, its
@@ -48,7 +48,7 @@ public interface SessionRuntime extends AutoCloseable {
      * about its sessions. There is no handle to let it go by: it listens until the runtime is
      * closed. It is told on a thread of its own, so {@link #run} may return before it has heard the
      * turn's last events: a program that reads a turn's stream and then its end hears both, in
-     * order, with {@link #runAsync}.
+     * order, with {@link #submit}.
      */
     Session open(SessionSpec spec, SessionListener listener);
 
@@ -85,7 +85,7 @@ public interface SessionRuntime extends AutoCloseable {
     /**
      * Starts a new turn with {@code request} and waits until it stands still: completed, failed,
      * cancelled, or waiting for an answer ({@link Turn#waitsForAnswer()}), which lists what it asks
-     * in its interruptions, for {@link #answer}. While another turn of the session runs or waits,
+     * in its interruptions, for {@link #resume}. While another turn of the session runs or waits,
      * the new one stands in line behind it and this call waits that long. A request asked for a
      * typed answer ({@link TurnRequest#answerAs}) gives it with {@link Turn#answer(Class)}.
      *
@@ -95,13 +95,13 @@ public interface SessionRuntime extends AutoCloseable {
 
     /**
      * Starts a new turn with {@code request} and returns at once with its id. {@code listener} hears
-     * the turn to its end, through every wait for an answer — which is why {@link #answerAsync}
+     * the turn to its end, through every wait for an answer — which is why {@link #submitResume}
      * takes none — and is let go then, or when the runtime is closed.
      *
      * @throws TurnRefusedException if a guard refuses the request; no turn exists then, and no
      *         listener stays behind
      */
-    TurnId runAsync(TurnRequest request, TurnListener listener);
+    TurnId submit(TurnRequest request, TurnListener listener);
 
     /**
      * The turn as it stands now — its status while it runs, the interruptions it waits with, its
@@ -121,10 +121,10 @@ public interface SessionRuntime extends AutoCloseable {
      * @throws IllegalArgumentException if there is no such turn, or for an answer to a call the
      *         turn never had
      */
-    Turn answer(TurnId id, InterruptionAnswer... answers);
+    Turn resume(TurnId id, InterruptionAnswer... answers);
 
-    /** As {@link #answer}, without waiting: how the turn goes on is heard by the listener of {@link #runAsync}. */
-    void answerAsync(TurnId id, InterruptionAnswer... answers);
+    /** As {@link #resume}, without waiting: how the turn goes on is heard by the listener of {@link #submit}. */
+    void submitResume(TurnId id, InterruptionAnswer... answers);
 
     /**
      * Says {@code content} into a turn that has not ended — text, and images or documents beside

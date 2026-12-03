@@ -13,7 +13,7 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
- * Queuing the next question while a turn runs: {@code runAsync} returns at once with the turn's id,
+ * Queuing the next question while a turn runs: {@code submit} returns at once with the turn's id,
  * and the {@code run} that follows stands in line as a turn of its own until the first is over, then
  * returns its own turn.
  *
@@ -45,7 +45,7 @@ public final class FollowUpDemo {
             String cheapest = "Which of them is the cheapest? One sentence.";
 
             // Each answer printed whole once its turn is over: the two turns' tokens would interleave.
-            TurnId comparison = runtime.runAsync(TurnRequest.text(session.id(), compare), event -> { });
+            TurnId comparison = runtime.submit(TurnRequest.text(session.id(), compare), event -> { });
             // Asked while the first turn runs: it waits in line behind it, so both are over when it returns.
             Turn answer = runtime.run(TurnRequest.text(session.id(), cheapest));
 

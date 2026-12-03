@@ -74,7 +74,7 @@ public final class RestartDemo {
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
             Turn open = runtime.getTurn(waitingTurn);
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
-            Turn ended = runtime.answer(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
+            Turn ended = runtime.resume(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
             System.out.println(ended.text() + "\n[" + ended.status() + "]");
         }
     }

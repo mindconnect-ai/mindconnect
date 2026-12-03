@@ -74,7 +74,7 @@ class StoredAgentKeptTest {
             assertThat(model.instructions()).hasSize(2).allSatisfy(seen ->
                     assertThat(seen).contains("First instructions.").doesNotContain("Second instructions."));
             assertThat(outdated(runtime, session.id())).contains(SessionAgent.Outdated.AGENT_CHANGED);
-            assertThat(runtime.sessionManagement().find(session.id()).orElseThrow().agent().orElseThrow()
+            assertThat(runtime.sessionManagement().getSession(session.id()).agent().orElseThrow()
                     .changedInSession()).as("kept on files, the copy still reads as what the session began with")
                     .isFalse();
         }
@@ -157,7 +157,7 @@ class StoredAgentKeptTest {
     }
 
     private static Optional<SessionAgent.Outdated> outdated(ManagementRuntime runtime, SessionId session) {
-        return runtime.sessionManagement().find(session).orElseThrow().agent().orElseThrow().outdated();
+        return runtime.sessionManagement().getSession(session).agent().orElseThrow().outdated();
     }
 
     private static void edit(ManagementRuntime runtime, ManagedAgent stored, String instructions) {

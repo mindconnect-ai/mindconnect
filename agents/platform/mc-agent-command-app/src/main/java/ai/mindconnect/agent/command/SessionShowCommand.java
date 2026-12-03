@@ -89,7 +89,7 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
         SessionSummary summary = SessionSummary.of(session, sessionManagement);
         List<SessionSummary> children = sessionManagement.children(session.id()).stream()
                 .map(child -> SessionSummary.of(child, sessionManagement)).toList();
-        List<Message> said = messages ? said(sessionManagement.messages(session.id())) : null;
+        List<Message> said = messages ? said(sessionManagement.getMessages(session.id())) : null;
         SessionUsageSummary usage = usage(context);
         List<String> lines = new ArrayList<>(List.of(summary.lines(), usage.lines()));
         if (!children.isEmpty()) {

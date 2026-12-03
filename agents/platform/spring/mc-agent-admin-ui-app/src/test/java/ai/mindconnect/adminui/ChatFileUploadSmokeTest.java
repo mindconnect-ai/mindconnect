@@ -148,7 +148,7 @@ class ChatFileUploadSmokeTest {
         assertThat(attachments).as("one ingested file with chunks").hasSize(1);
         assertThat(attachments.values().iterator().next()).isGreaterThan(0L);
 
-        ManagedSession reloaded = sessions.find(session.id()).orElseThrow();
+        ManagedSession reloaded = sessions.getSession(session.id());
         assertThat(reloaded.attachments()).extracting(SessionAttachment::name)
                 .as("the system prompt announces the file")
                 .contains("soup-notes.md");

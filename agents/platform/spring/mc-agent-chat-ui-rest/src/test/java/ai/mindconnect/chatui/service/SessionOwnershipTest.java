@@ -50,7 +50,7 @@ class SessionOwnershipTest {
                 ai.mindconnect.agent.UserId.of(user), Optional.empty(),
                 new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE, List.of(), 5, Map.of()),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
-        return management.find(id).orElseThrow();
+        return management.getSession(id);
     }
 
     private static PluginRegistry runtimeOver(SessionManagement management) {

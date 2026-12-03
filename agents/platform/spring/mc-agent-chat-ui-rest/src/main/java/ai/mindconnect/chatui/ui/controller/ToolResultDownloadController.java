@@ -47,7 +47,7 @@ public class ToolResultDownloadController {
         if (ownership.owned(sessionId, user).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        return sessionManagement.messages(SessionId.of(sessionIdValue)).stream()
+        return sessionManagement.getMessages(SessionId.of(sessionIdValue)).stream()
                 .filter(message -> messageId.equals(message.id()))
                 .map(ManagedMessage::message)
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)

@@ -87,7 +87,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public TurnId runAsync(TurnRequest request, TurnListener listener) {
+    public TurnId submit(TurnRequest request, TurnListener listener) {
         TurnId turnId = turnService().submit(request);
         TurnFollow follow = turnService().follow(turnId, listener);
         Subscription held = follow::close;
@@ -102,13 +102,13 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public Turn answer(TurnId id, InterruptionAnswer... answers) {
-        answerAsync(id, answers);
+    public Turn resume(TurnId id, InterruptionAnswer... answers) {
+        submitResume(id, answers);
         return stoodStill(id);
     }
 
     @Override
-    public void answerAsync(TurnId id, InterruptionAnswer... answers) {
+    public void submitResume(TurnId id, InterruptionAnswer... answers) {
         if (answers.length > 0) {
             turnService().resume(id, List.of(answers));
         }

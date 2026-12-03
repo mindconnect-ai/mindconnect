@@ -11,8 +11,6 @@ import ai.mindconnect.agentrest.stream.StreamAttachment;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
-import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -102,8 +100,8 @@ public class TurnFrameStream {
      * numbers are the engine's, so a client sees them with gaps: not every
      * event is a frame.
      *
-     * @param deltas whether the pieces of a message are framed while the model writes it; without
-     *               them a turn's {@code done} frame carries its answer
+     * @param deltas whether the pieces of a message are framed while the model writes it; nothing
+     *               else about the stream depends on it
      */
     public StreamAttachment attach(SessionId sessionId, long afterSeq, boolean deltas,
                                    Consumer<SessionStreamFrame> consumer) {
@@ -112,8 +110,7 @@ public class TurnFrameStream {
         long latest = sessionEventHub.lastSeq(sessionId);
         String liveTurnId = registry.get(TurnService.class).unfinishedTurn(sessionId).map(turn -> turn.id().value()).orElse(null);
         Subscription attached = sessionEventHub.replay(sessionId, afterSeq,
-                numbered -> framed(numbered, mapper -> mapper.view(numbered.told()).map(view ->
-                        deltas ? TurnFrame.from(view) : withAnswer(view, numbered.told())), consumer),
+                numbered -> framed(numbered, mapper -> mapper.view(numbered.told()).map(TurnFrame::from), consumer),
                 numbered -> {
                     if (deltas) {
                         framed(numbered, mapper -> Optional.of(TurnFrame.from(mapper.view(numbered.told()))), consumer);
@@ -131,12 +128,5 @@ public class TurnFrameStream {
             frame.apply(new TurnEventViewMapper(turnId)).ifPresent(told ->
                     consumer.accept(new SessionStreamFrame(numbered.seq(), turnId.value(), 1, told)));
         }
-    }
-
-    /** The frame of a view; the end of the shown turn with the answer its event carries. */
-    private static TurnFrame withAnswer(TurnEventView view, TurnEvent event) {
-        TurnFrame frame = TurnFrame.from(view);
-        return view instanceof TurnEventView.Done
-                ? frame.withText(event.as(EventType.DONE).map(SessionStreamEvent.Done::text).orElse(null)) : frame;
     }
 }

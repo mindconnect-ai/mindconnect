@@ -160,7 +160,9 @@ public interface TurnService {
      *
      * @param answers answers to what waits in the session tree, each naming its
      *                {@link InterruptionAnswer#interruptionId()}
-     * @return the turns to follow and the answers that were not delivered, see {@link AnswerDelivery}
+     * @return the turns that took the answers, to follow — a follow hears its turn and the turns under
+     *         it, so the session's own turn is named only where it waits for the question — and the
+     *         answers that were not delivered, see {@link AnswerDelivery}
      */
     default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
         List<Interruption> open = openInterruptions(sessionId);
@@ -182,11 +184,7 @@ public interface TurnService {
             byTurn.computeIfAbsent(waiting, any -> new ArrayList<>()).add(answer);
         }
         byTurn.forEach(this::resume);
-        List<TurnId> turns = byTurn.keySet().stream()
-                .map(waiting -> unfinished.map(Turn::id).orElse(waiting))
-                .distinct()
-                .toList();
-        return new AnswerDelivery(turns, notDelivered);
+        return new AnswerDelivery(List.copyOf(byTurn.keySet()), notDelivered);
     }
 
     /** The answers, and an approval for each open call an approval for the session covers. */

@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * What the agent pages refuse: a name another agent has, and a session that is
@@ -127,7 +128,7 @@ class AgentUiControllerTest {
         ResponseEntity<?> response = controller.deleteSession(scout.id().value(), ALICES.value(), user("bob"));
 
         assertThat(response.getStatusCode().value()).isEqualTo(404);
-        assertThat(sessions.find(ALICES)).isPresent();
+        assertThat(sessions.getSession(ALICES)).isNotNull();
     }
 
     @Test
@@ -135,7 +136,7 @@ class AgentUiControllerTest {
         ResponseEntity<?> response = controller.deleteSession(scout.id().value(), ALICES.value(), user("alice"));
 
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(sessions.find(ALICES)).isEmpty();
+        assertThatThrownBy(() -> sessions.getSession(ALICES)).isInstanceOf(IllegalArgumentException.class);
     }
 
     private static ai.mindconnect.agent.UserId user(String name) {

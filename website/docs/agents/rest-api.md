@@ -242,12 +242,12 @@ Each event is one JSON frame with a `type`:
 | `approval_requested` | a tool is waiting for a human: `text` is the call id, `subSessionId` the session it was made in, `turnId` the turn that waits, `forSession` whether `scope=session` counts for it — see below |
 | `approval_resolved` | the request no longer waits: `text` is the call id, `turnId`, `subSessionId` as on the request, `verdict` is `APPROVED`, `REJECTED` or `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected); take the card away |
 | `incomplete` | `turnId`, `pendingApprovals` — the turn now waits for every question listed; it goes on once they are answered (see [Approvals](#approvals)) |
-| `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none). A cancelled turn says `CANCELLED` in one of the two: as its `verdict` when it was stopped while the model wrote, as its `reason`, without a `verdict`, when it was stopped while it waited for an answer or a tool; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
+| `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `verdict` `CANCELLED` and no `reason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and absent on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
 | `error` | the turn failed; `text` is the message. Only on this endpoint — it is the chat stream's way of reporting a broken turn, not a runtime event |
 
 `DELETE /api/sessions/{id}/chat` cancels a running turn cooperatively: 204 when
 a turn was signalled, 404 when none is running. The stream then ends with one
-`done` frame whose `verdict` or `reason` is `CANCELLED`, once the loop reaches
+`done` frame whose `verdict` is `CANCELLED`, once the loop reaches
 the next cancel check.
 
 The chat stream is the turn's: it follows the turn from its beginning and ends
@@ -295,7 +295,9 @@ coordinates:
 
 A client that shows whole steps only attaches with `deltas=false` (the default
 is `true`): the stream then leaves out the `token` and `thinking` frames, a
-sub-agent's included, and a turn's `done` frame carries its answer as `text`.
+sub-agent's included, and nothing else. A turn's `done` frame carries its answer
+as `text` on every stream, with `deltas` or without. Text the model writes before
+a tool call is not on the stream without deltas; it is in the history.
 
 Three rules make a client robust:
 
@@ -309,7 +311,7 @@ than your `afterSeq + 1`, events were evicted before you came back — reload
 `GET /api/sessions/{id}/history` instead of trusting the tail.
 
 **Watch for the end of a turn.** A turn ends on the session stream with a
-`done` frame when it completes, with a `done` frame whose `verdict` or `reason`
+`done` frame when it completes, with a `done` frame whose `verdict`
 is `CANCELLED` when it was cancelled, and with an `error` frame, its `text` saying
 why, when it failed — so a client that only watches the session learns that the
 turn it shows is over, however it ended.

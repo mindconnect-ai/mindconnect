@@ -83,7 +83,7 @@ public interface SessionManagement {
      * <p>A conversation that ends in the middle of a tool call cannot be continued: the fork starts
      * after the last turn that is whole.
      *
-     * <p>Whoever may read the source may fork it: the caller checks that, as for {@link #find}.
+     * <p>Whoever may read the source may fork it: the caller checks that, as for {@link #getSession}.
      *
      * @throws IllegalArgumentException if there is no such session
      */
@@ -118,9 +118,14 @@ public interface SessionManagement {
         return found;
     }
 
-    Optional<ManagedSession> find(SessionId sessionId);
+    /**
+     * The session as it is now. What is kept of its status is put right on the way: after a crash
+     * it may say otherwise.
+     *
+     * @throws IllegalArgumentException here and below, if there is no such session
+     */
+    ManagedSession getSession(SessionId sessionId);
 
-    /** @throws IllegalArgumentException here and below, if there is no such session */
     ManagedSession rename(SessionId sessionId, String title);
 
     /**
@@ -187,7 +192,7 @@ public interface SessionManagement {
     void delete(SessionId sessionId);
 
     /** What was said in the session, oldest first. */
-    List<ManagedMessage> messages(SessionId sessionId);
+    List<ManagedMessage> getMessages(SessionId sessionId);
 
     /**
      * Deletes the message at {@code sequence} and everything after it: how
@@ -206,7 +211,7 @@ public interface SessionManagement {
      * @throws IllegalArgumentException if there is no such session, or no such message in it
      */
     default int deleteFrom(SessionId sessionId, String messageId) {
-        long sequence = messages(sessionId).stream()
+        long sequence = getMessages(sessionId).stream()
                 .filter(message -> messageId.equals(message.id()))
                 .mapToLong(ManagedMessage::sequence)
                 .findFirst()

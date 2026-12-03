@@ -237,7 +237,7 @@ class TurnAfterRestartTest {
         TurnId running;
         try (ManagementRuntime before = installation()) {
             session = open(before);
-            running = before.sessionRuntime().runAsync(TurnRequest.text(session.id(), "Deploy it."), event -> { });
+            running = before.sessionRuntime().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
             model.nextPrompt();
         }
 
@@ -266,7 +266,7 @@ class TurnAfterRestartTest {
         TurnId running;
         try (ManagementRuntime before = installation(live, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
             session = open(before);
-            running = before.sessionRuntime().runAsync(TurnRequest.text(session.id(), "Deploy it."), event -> { });
+            running = before.sessionRuntime().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
             model.nextPrompt();
             copy(live, crashed);
             model.answer(TurnMessage.assistant("Too late."));
@@ -331,7 +331,7 @@ class TurnAfterRestartTest {
     }
 
     private static Turn answer(ManagementRuntime runtime, Interruption open, InterruptionAnswer answer) {
-        return runtime.sessionRuntime().answer(open.turnId(), answer);
+        return runtime.sessionRuntime().resume(open.turnId(), answer);
     }
 
     private static TurnMessage call(String toolName, Map<String, Object> arguments) {

@@ -285,8 +285,8 @@ config you stored yourself is not changed.
   `session_status` and `session_deleted`; `turn_started`, `turn_finished`,
   `approval_requested`, `approval_answered`, `seq` and `afterSeq` are gone. A
   client that was away reads the session list anew.
-- The chat stream ends a cancelled turn with `done`, whose `verdict` or `reason`
-  is `CANCELLED`, instead of `error`. `GET /api/sessions/{id}/stream` closes a cancelled turn
+- The chat stream ends a cancelled turn with `done`, whose `verdict`
+  is `CANCELLED`, instead of `error`; every `done` frame carries the turn's answer as `text`. `GET /api/sessions/{id}/stream` closes a cancelled turn
   with that `done` frame and a failed one with an `error` frame, so a second
   client attached to the session learns that the turn is over. New frames: `approval_resolved` (`verdict` `APPROVED`,
   `REJECTED`, `TIMED_OUT`) and `steered`; `approval_requested` carries the

@@ -29,9 +29,9 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 /**
  * A tool that waits for a person: every bash command waits until someone at the console allows it, by
  * the rule given here, and so does {@code file_write}, which changes things and asks where no rule
- * allows it. The listener of {@code runAsync} prints the turn as it
+ * allows it. The listener of {@code submit} prints the turn as it
  * streams; when the turn stops to ask, {@code waiting(turn)} reads {@code y} or {@code n} per call and
- * sets it going again with {@code answerAsync(turnId, …)}; {@code ended(turn)} completes the demo's wait.
+ * sets it going again with {@code submitResume(turnId, …)}; {@code ended(turn)} completes the demo's wait.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls), answering at the prompt:
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.ApprovalDemo}
@@ -62,7 +62,7 @@ public final class ApprovalDemo {
             String task = "Write hello.txt containing 'hello', then use bash to count the characters in it.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+            runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     print(event);
@@ -85,7 +85,7 @@ public final class ApprovalDemo {
                                 ? InterruptionAnswer.approve(waiting.id())
                                 : InterruptionAnswer.reject(waiting.id(), "the user said no"));
                     }
-                    runtime.answerAsync(turn.id(), answers.toArray(InterruptionAnswer[]::new));
+                    runtime.submitResume(turn.id(), answers.toArray(InterruptionAnswer[]::new));
                 }
 
                 @Override

@@ -115,7 +115,7 @@ class AgentApiControllerOwnershipTest {
         org.mockito.Mockito.verifyNoInteractions(sessionTurns, frameStream, compaction);
         // Asked whose session it is, and nothing else.
         org.mockito.Mockito.verify(management, org.mockito.Mockito.atLeastOnce())
-                .find(org.mockito.ArgumentMatchers.any());
+                .getSession(org.mockito.ArgumentMatchers.any());
         org.mockito.Mockito.verifyNoMoreInteractions(management);
         assertThat(sessionsOf("bob")).as("the session was not deleted").hasSize(1);
     }
@@ -172,7 +172,7 @@ class AgentApiControllerOwnershipTest {
         mvc.perform(delete("/api/sessions/{id}/messages", alices).param("fromSeq", "2").param("toSeq", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deletedMessages").value(1));
-        assertThat(management.messages(SessionId.of(alices))).hasSize(1);
+        assertThat(management.getMessages(SessionId.of(alices))).hasSize(1);
     }
 
     @Test

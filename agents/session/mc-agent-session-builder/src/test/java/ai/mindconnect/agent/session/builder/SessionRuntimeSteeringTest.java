@@ -138,7 +138,7 @@ class SessionRuntimeSteeringTest {
         });
 
         model.answer(TurnMessage.assistant("Done."));
-        runtime.answer(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+        runtime.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
         assertThat(turnService.unfinishedTurn(session.id())).isEmpty();
     }
 
@@ -235,14 +235,14 @@ class SessionRuntimeSteeringTest {
     }
 
     @Test
-    void a_listener_of_run_async_steers_the_turn_it_hears_and_the_turn_reads_the_message_before_it_ends()
+    void a_listener_of_submit_steers_the_turn_it_hears_and_the_turn_reads_the_message_before_it_ends()
             throws Exception {
         Session session = runtime.open(SessionSpec.of(ASSISTANT));
         CountDownLatch steered = new CountDownLatch(1);
         List<Steering> accepted = new CopyOnWriteArrayList<>();
         CompletableFuture<Turn> started = new CompletableFuture<>();
         // The listener is told on the session stream's thread, and names the turn by the event it hears.
-        runtime.runAsync(TurnRequest.text(session.id(), "Compare the vendors."), new TurnListener() {
+        runtime.submit(TurnRequest.text(session.id(), "Compare the vendors."), new TurnListener() {
             @Override
             public void event(TurnEvent event) {
                 if (event.event() instanceof TurnStreamEvent.ToolCallResult) {
@@ -367,7 +367,7 @@ class SessionRuntimeSteeringTest {
         });
 
         model.answer(TurnMessage.assistant("Cleaned up, logs kept."));
-        Turn ended = runtime.answer(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+        Turn ended = runtime.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(model.nextRequest().userTexts()).containsExactly("Clean up.", "Keep the logs.");

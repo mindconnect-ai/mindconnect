@@ -48,7 +48,7 @@ class SessionEditingDemoTest {
             assertThat(german.requests().get(1).messages()).extracting(TurnMessage::text)
                     .contains(THERMOS).doesNotContain(FIRST_KETTLE)
                     .filteredOn(SessionEditingDemo.SECOND_QUESTION::equals).hasSize(1);
-            assertThat(runtime.sessionManagement().messages(kitchen)).extracting(message -> message.message().text())
+            assertThat(runtime.sessionManagement().getMessages(kitchen)).extracting(message -> message.message().text())
                     .containsSubsequence(SessionEditingDemo.FIRST_QUESTION, THERMOS, SessionEditingDemo.SECOND_QUESTION,
                             SECOND_KETTLE)
                     .doesNotContain(FIRST_KETTLE);

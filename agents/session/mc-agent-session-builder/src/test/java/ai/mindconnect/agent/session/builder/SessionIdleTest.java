@@ -249,7 +249,32 @@ class SessionIdleTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("queues")
-    void the_listener_of_run_async_hears_the_session_tree_with_what_the_sub_agents_its_turn_calls_say(
+    void an_answer_to_a_background_sub_agent_names_its_turn_though_another_turn_of_the_session_runs(
+            String queue, Function<Path, List<Plugin>> stores) throws Exception {
+        Session session = open(stores);
+        model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
+        model.add(LEADS, TurnMessage.assistant("Started it."));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
+        assertThat(stopped(leadTurn).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        Interruption open = turns().openInterruptions(session.id()).getFirst();
+        CompletableFuture<Void> leadMayAnswer = model.hold(LEADS);
+        TurnId next = turns().submit(TurnRequest.text(session.id(), "And meanwhile?"));
+        assertThat(turns().unfinishedTurn(session.id())).map(Turn::id).contains(next);
+
+        AnswerDelivery delivery = turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())));
+
+        // The session's turn does not wait for this question: whoever followed it would hear nothing of the answered one.
+        assertThat(delivery.turns()).containsExactly(open.turnId());
+        leadMayAnswer.complete(null);
+        assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("queues")
+    void the_listener_of_submit_hears_the_session_tree_with_what_the_sub_agents_its_turn_calls_say(
             String queue, Function<Path, List<Plugin>> stores) {
         Session session = open(stores);
         model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
@@ -258,7 +283,7 @@ class SessionIdleTest {
         List<TurnEvent> heard = new CopyOnWriteArrayList<>();
 
         CompletableFuture<Turn> over = new CompletableFuture<>();
-        runtime.runAsync(TurnRequest.text(session.id(), "Have it run."), new TurnListener() {
+        runtime.submit(TurnRequest.text(session.id(), "Have it run."), new TurnListener() {
             @Override
             public void event(TurnEvent event) {
                 heard.add(event);

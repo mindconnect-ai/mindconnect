@@ -217,7 +217,7 @@ public class SessionUiController {
                             ? trace.context().sessionId() : sessionId;
                     List<ManagedMessage> history;
                     try {
-                        history = sessionManagement.messages(owner);
+                        history = sessionManagement.getMessages(owner);
                     } catch (Exception e) {
                         log.warn("Failed to load history for session {}: {}", owner, e.getMessage());
                         history = List.of();

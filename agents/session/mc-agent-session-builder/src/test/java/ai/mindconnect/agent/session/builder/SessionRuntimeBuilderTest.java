@@ -194,7 +194,7 @@ class SessionRuntimeBuilderTest {
 
             Turn waiting = runtime.run(TurnRequest.text(session.id(), "Weather?"));
             assertThat(waiting.waitsForAnswer()).isTrue();
-            Turn turn = runtime.answer(waiting.id(),
+            Turn turn = runtime.resume(waiting.id(),
                     InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -232,7 +232,7 @@ class SessionRuntimeBuilderTest {
             Session session = runtime.open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             Turn waiting = runtime.run(TurnRequest.text(session.id(), "Weather?"));
-            Turn turn = runtime.answer(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
+            Turn turn = runtime.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
 
             Session other = runtime.open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
@@ -271,7 +271,7 @@ class SessionRuntimeBuilderTest {
             Session session = runtime.open(SessionSpec.of(UserId.of("ada"), lead));
 
             CompletableFuture<Turn> ended = new CompletableFuture<>();
-            runtime.runAsync(TurnRequest.text(session.id(), "Weather?"), new TurnListener() {
+            runtime.submit(TurnRequest.text(session.id(), "Weather?"), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     said.add(event.event().toString());

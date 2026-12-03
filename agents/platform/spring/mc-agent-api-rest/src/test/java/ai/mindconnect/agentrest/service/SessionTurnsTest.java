@@ -76,13 +76,26 @@ class SessionTurnsTest {
     }
 
     @Test
-    void while_the_sessions_own_turn_runs_the_caller_follows_that_turn() {
-        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
-        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.of(waitingFor("b1")));
+    void a_background_sub_agents_approval_names_its_turn_though_the_sessions_own_turn_waits_for_another() {
+        when(turns.openInterruptions(SESSION))
+                .thenReturn(List.of(asked(TURN, SESSION, "c1"), asked(SUB_TURN, SUB_SESSION, "b1")));
+        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
 
-        assertThat(sessionTurns.answerApproval(SESSION, "b1", true, true)).contains(TURN);
+        assertThat(sessionTurns.answerApproval(SESSION, "b1", true, true)).contains(SUB_TURN);
 
         verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.approveForSession("b1")));
+    }
+
+    @Test
+    void an_approval_of_a_sub_agent_the_sessions_turn_waits_for_goes_through_that_turn_which_the_caller_follows() {
+        Interruption handedUp = asked(SUB_TURN, SUB_SESSION, "f1");
+        when(turns.openInterruptions(SESSION)).thenReturn(List.of(handedUp));
+        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.of(new Turn(TURN, Optional.empty(), SESSION, null,
+                TurnStatus.INTERRUPTED, List.of(handedUp), Optional.empty(), Optional.empty())));
+
+        assertThat(sessionTurns.answerApproval(SESSION, "f1", true, false)).contains(TURN);
+
+        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("f1")));
     }
 
     @Test

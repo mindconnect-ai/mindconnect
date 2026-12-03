@@ -358,8 +358,7 @@ public class TaskMonitor implements TaskListener {
 
     private Optional<ManagedSession> findSession(SessionId id) {
         try {
-            return registry.get(SessionManagement.class)
-                    .find(id);
+            return Optional.of(registry.get(SessionManagement.class).getSession(id));
         } catch (RuntimeException e) {
             return Optional.empty();
         }

@@ -73,7 +73,7 @@ public final class SessionEditingDemo {
         printMessages(sessionManagement, kitchen);
 
         // The API deletes by sequence; which sequence the second question has is looked up in the messages.
-        long secondQuestion = sessionManagement.messages(kitchen).stream()
+        long secondQuestion = sessionManagement.getMessages(kitchen).stream()
                 .filter(message -> message.message().type() == TurnMessage.Type.USER
                         && SECOND_QUESTION.equals(message.message().text()))
                 .mapToLong(ManagedMessage::sequence)
@@ -99,7 +99,7 @@ public final class SessionEditingDemo {
 
     private static void printMessages(SessionManagement sessionManagement, SessionId session) {
         System.out.println("messages:");
-        sessionManagement.messages(session).forEach(message -> System.out.printf("  %d %-9s %s%n", message.sequence(),
+        sessionManagement.getMessages(session).forEach(message -> System.out.printf("  %d %-9s %s%n", message.sequence(),
                 message.message().type(), message.message().text()));
     }
 }

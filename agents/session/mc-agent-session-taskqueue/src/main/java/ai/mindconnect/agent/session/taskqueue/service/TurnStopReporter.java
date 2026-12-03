@@ -98,15 +98,19 @@ final class TurnStopReporter implements TaskListener {
     }
 
     /**
-     * The end of a turn as its event, made from the turn as it stands: {@code done} for a turn
-     * that came to an outcome, {@code error} for one that failed, {@code cancelled} for one that was cancelled.
+     * The end of a turn as its event, made from the turn as it stands: {@code cancelled} for one that
+     * was cancelled — whether the queue stopped its task or the loop saw the stop and ended the turn
+     * itself, which leaves an outcome and is no other end for that —, {@code done} for any other turn
+     * that came to an outcome, {@code error} for one that failed.
      */
     private static TurnEvent endOf(Turn turn) {
+        if (turn.status() == TurnStatus.CANCELLED) {
+            return TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Cancelled(
+                    turn.failure().map(TurnFailure::message).orElse("The turn was cancelled")));
+        }
         if (turn.outcome().isEmpty()) {
-            return TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), turn.status() == TurnStatus.CANCELLED
-                    ? new SessionStreamEvent.Cancelled(turn.failure().map(TurnFailure::message).orElse("The turn was cancelled"))
-                    : new SessionStreamEvent.Failed(turn.failure().orElse(
-                            new TurnFailure(TurnFailure.Kind.OTHER, "The turn failed"))));
+            return TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Failed(
+                    turn.failure().orElse(new TurnFailure(TurnFailure.Kind.OTHER, "The turn failed"))));
         }
         TurnOutcome outcome = turn.outcome().get();
         return TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Done(

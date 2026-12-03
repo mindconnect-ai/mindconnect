@@ -78,7 +78,7 @@ public final class RedactionDemo {
             System.out.println("\nuser wrote:     " + again);
             System.out.println("user sees, as it streams:");
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.runAsync(TurnRequest.text(session.id(), again), new TurnListener() {
+            runtime.submit(TurnRequest.text(session.id(), again), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                 }

@@ -135,7 +135,7 @@ class PermissionRuleOfEverySourceTest {
 
             Turn turn = runtime.run(TurnRequest.text(session.id(), "Write notes.txt."));
             assertThat(turn.waitsForAnswer()).as("the home's allow does not lift the binding's approval").isTrue();
-            runtime.answer(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
 
             assertThat(runtime.run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isFalse();
             assertThat(home.resolve("settings.json")).as("kept with the session, not in the file")
@@ -156,7 +156,7 @@ class PermissionRuleOfEverySourceTest {
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(turn.interruptions().getFirst().call().toolName()).isEqualTo("file_write");
 
-            turn = runtime.answer(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 

@@ -45,7 +45,7 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Waiting for a turn: run and answer come back once the turn stands still, however it stopped; the
- * listener of runAsync hears the turn to its end.
+ * listener of submit hears the turn to its end.
  */
 @Timeout(20)
 class PluginSessionRuntimeTest {
@@ -107,7 +107,7 @@ class PluginSessionRuntimeTest {
             Turn ended = runtime.run(TurnRequest.text(session.id(), "Hi"));
 
             // Nothing answered, nothing set going: the turn has long stood still when the wait begins.
-            Turn again = runtime.answer(ended.id());
+            Turn again = runtime.resume(ended.id());
 
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(again.id()).isEqualTo(ended.id());
@@ -138,7 +138,7 @@ class PluginSessionRuntimeTest {
             Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it"));
 
             // Its end is told by a done event, which names the turn: only that wakes the wait.
-            Turn ended = runtime.answer(waiting.id(), InterruptionAnswer.approve("c1"));
+            Turn ended = runtime.resume(waiting.id(), InterruptionAnswer.approve("c1"));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Ran it.");
@@ -154,7 +154,7 @@ class PluginSessionRuntimeTest {
             Session session = runtime.open(SessionSpec.of(ASSISTANT));
             Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it twice"));
 
-            Turn again = runtime.answer(waiting.id(), InterruptionAnswer.approve("c1"));
+            Turn again = runtime.resume(waiting.id(), InterruptionAnswer.approve("c1"));
 
             assertThat(again.waitsForAnswer()).isTrue();
             assertThat(again.interruptions()).singleElement()
@@ -163,7 +163,7 @@ class PluginSessionRuntimeTest {
     }
 
     @Test
-    void the_listener_of_run_async_hears_the_turn_through_its_wait_for_an_answer_to_its_end() throws Exception {
+    void the_listener_of_submit_hears_the_turn_through_its_wait_for_an_answer_to_its_end() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Ran it."));
         Heard heard = new Heard();
@@ -171,7 +171,7 @@ class PluginSessionRuntimeTest {
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.open(SessionSpec.of(ASSISTANT));
 
-            TurnId turnId = runtime.runAsync(TurnRequest.text(session.id(), "Run it"), heard);
+            TurnId turnId = runtime.submit(TurnRequest.text(session.id(), "Run it"), heard);
 
             Turn waiting = heard.waits.poll(10, TimeUnit.SECONDS);
             assertThat(waiting.id()).isEqualTo(turnId);
@@ -180,7 +180,7 @@ class PluginSessionRuntimeTest {
             // Every event up to the stop was handed over before the stop was told.
             assertThat(heard.kindsAtStop.getFirst()).contains("asking_llm", "approval_requested").last().isEqualTo("waiting");
 
-            runtime.answerAsync(turnId, InterruptionAnswer.approve("c1"));
+            runtime.submitResume(turnId, InterruptionAnswer.approve("c1"));
 
             Turn ended = heard.ends.poll(10, TimeUnit.SECONDS);
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -193,14 +193,14 @@ class PluginSessionRuntimeTest {
     }
 
     @Test
-    void the_listener_of_run_async_is_told_once_that_a_failed_turn_ended() throws Exception {
+    void the_listener_of_submit_is_told_once_that_a_failed_turn_ended() throws Exception {
         script.add(new IllegalStateException("the model is down"));
         Heard heard = new Heard();
 
         try (SessionRuntime runtime = runtime()) {
             Session session = runtime.open(SessionSpec.of(ASSISTANT));
 
-            TurnId turnId = runtime.runAsync(TurnRequest.text(session.id(), "Hi"), heard);
+            TurnId turnId = runtime.submit(TurnRequest.text(session.id(), "Hi"), heard);
 
             Turn ended = heard.ends.poll(10, TimeUnit.SECONDS);
             assertThat(ended.id()).isEqualTo(turnId);

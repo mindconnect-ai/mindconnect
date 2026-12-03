@@ -77,7 +77,7 @@ public final class ParallelSessionsDemo {
                 .home(Files.createTempDirectory("home"))
                 .build()) {
             // Queued without waiting: the three turns run side by side.
-            questions.forEach(question -> runtime.runAsync(
+            questions.forEach(question -> runtime.submit(
                     TurnRequest.text(runtime.open(SessionSpec.of(assistant), listener).id(), question), event -> { }));
             // Until the listener has heard each turn end.
             answered.await();

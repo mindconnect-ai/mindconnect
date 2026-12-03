@@ -56,11 +56,12 @@ public sealed interface TurnEventView
     /**
      * The turn came to its end, as {@code SessionStreamEvent.Done} says it.
      *
+     * @param text     the answer; empty for a turn that ended without one
      * @param roundCap the round cap a completed turn reached, answering in a last call that could call
      *                 no tool; empty when it answered before
      */
-    record Done(TurnStatus status, Optional<IncompleteReason> incompleteReason, Optional<Integer> roundCap)
-            implements TurnEventView {}
+    record Done(TurnStatus status, String text, Optional<IncompleteReason> incompleteReason,
+                Optional<Integer> roundCap) implements TurnEventView {}
 
     /** The turn failed; {@code message} says why. */
     record Failed(String message) implements TurnEventView {}

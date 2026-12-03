@@ -104,7 +104,7 @@ class CancelledTurnOnFilesTest {
                     .filteredOn(message -> message.type() == TurnMessage.Type.ASSISTANT)
                     .extracting(TurnMessage::text)
                     .containsExactly("Once upon a time");
-            assertThat(heard).contains("delta", "done").noneMatch(kind -> kind.endsWith(":interrupted"));
+            assertThat(heard).contains("delta", "cancelled").noneMatch(kind -> kind.endsWith(":interrupted"));
         }
     }
 

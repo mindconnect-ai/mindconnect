@@ -75,7 +75,7 @@ public final class BashGuardDemo {
                     + "then list it with `ls -a`.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+            runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     switch (event.event()) {

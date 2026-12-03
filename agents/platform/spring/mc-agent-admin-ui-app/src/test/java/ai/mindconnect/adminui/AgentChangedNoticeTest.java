@@ -85,7 +85,7 @@ class AgentChangedNoticeTest {
                     .filter(session -> !session.id().equals(chat.id())).findFirst().orElseThrow();
             assertThat(started.getBody()).contains("/chat/sessions/" + fork.id().value())
                     .doesNotContain("chat-agent-notice");
-            assertThat(sessions.messages(fork.id())).extracting(message -> message.message().text())
+            assertThat(sessions.getMessages(fork.id())).extracting(message -> message.message().text())
                     .containsExactly("Hello.", "Hi.");
             assertThat(fork.agent().map(SessionAgent::definition).map(AgentDefinition::instructions))
                     .contains("Second instructions.");

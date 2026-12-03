@@ -156,7 +156,7 @@ public class ChatUiController {
     public ResponseEntity<UiPage> home(@CurrentUser UserId user) {
         var sessions = chats(userId(user));
         var latest = ChatLanding.pick(sessions, lastShownChat(), this::written)
-                .flatMap(id -> sessionManagement.find(id));
+                .flatMap(id -> ownedSession(id, user));
         if (latest.isEmpty()) {
             // A GET creates nothing: a prefetch or two tabs at once would each leave an empty chat behind.
             return ResponseEntity.ok(emptyShell());
@@ -167,7 +167,7 @@ public class ChatUiController {
     /** A store that cannot say counts the chat as written. */
     private boolean written(ManagedSession chat) {
         try {
-            return !sessionManagement.messages(chat.id()).isEmpty();
+            return !sessionManagement.getMessages(chat.id()).isEmpty();
         } catch (RuntimeException e) {
             log.debug("Could not tell whether chat {} is empty: {}", chat.id(), e.toString());
             return true;
@@ -273,7 +273,7 @@ public class ChatUiController {
         if (applied.changed() != null) {
             change(session, applied.changed(), applied.changed().definition());
         }
-        var saved = sessionManagement.find(sessionId).orElseThrow();
+        var saved = sessionManagement.getSession(sessionId);
         return ResponseEntity.ok(shell(saved, chats(userId(user))));
     }
 
@@ -356,7 +356,7 @@ public class ChatUiController {
         if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
         sessionManagement.changeDirectories(sessionId,
                 sessionOpt.get().directories().withWorkingDirectory(Optional.ofNullable(pathOf(raw)).map(Path::of)));
-        var saved = sessionManagement.find(sessionId).orElseThrow();
+        var saved = sessionManagement.getSession(sessionId);
         return ResponseEntity.ok(UiPatch.of()
                 .patch(UiPatch.Operation.remove("chat-dialog"))
                 .patch(composerRefresh(saved))
@@ -391,7 +391,7 @@ public class ChatUiController {
         sessionManagement.changeDirectories(sessionId, session.directories().withAdditionalDirectories(
                 java.util.stream.Stream.concat(session.directories().additionalDirectories().stream(), java.util.stream.Stream.of(Path.of(path)))
                         .toList()));
-        var saved = sessionManagement.find(sessionId).orElseThrow();
+        var saved = sessionManagement.getSession(sessionId);
         return ResponseEntity.ok(redrawnPicker(saved, dirBrowser.list(saved.userId().value(), path))
                 .toast(ai.mindconnect.ui.model.UiToast.success("Added " + path).title("Additional directories")));
     }
@@ -405,7 +405,7 @@ public class ChatUiController {
         var session = sessionOpt.get();
         sessionManagement.changeDirectories(sessionId, session.directories().withAdditionalDirectories(
                 session.directories().additionalDirectories().stream().filter(d -> !d.toString().equals(path)).toList()));
-        var saved = sessionManagement.find(sessionId).orElseThrow();
+        var saved = sessionManagement.getSession(sessionId);
         return ResponseEntity.ok(redrawnPicker(saved, dirBrowser.list(saved.userId().value(),
                         saved.directories().workingDirectory().map(String::valueOf).orElse(null)))
                 .toast(ai.mindconnect.ui.model.UiToast.success("Removed " + path).title("Additional directories")));
@@ -485,7 +485,7 @@ public class ChatUiController {
         }
         String userId = userId(user);
         var sessions = chats(userId);
-        var current = sessionManagement.find(sessionId).orElseThrow();
+        var current = sessionManagement.getSession(sessionId);
         return ResponseEntity.ok(shell(current, sessions));
     }
 
@@ -515,8 +515,7 @@ public class ChatUiController {
     /** Every endpoint that addresses a session by id goes through here: an id is not a secret. */
     private java.util.Optional<ManagedSession> ownedSession(
             SessionId sessionId, UserId user) {
-        return sessionManagement.find(sessionId)
-                .filter(session -> SessionOwnership.owns(session, user));
+        return SessionOwnership.owned(sessionManagement, sessionId, user);
     }
 
     /** Closes the open chat dialog without touching anything. */
@@ -1056,7 +1055,7 @@ public class ChatUiController {
         if (!changed.equals(effective.definition())) {
             change(session, effective, changed);
         }
-        return sessionManagement.find(session.id()).orElseThrow();
+        return sessionManagement.getSession(session.id());
     }
 
     /** One dialog id, so a second picker replaces the first instead of stacking modals. */
@@ -1093,7 +1092,7 @@ public class ChatUiController {
     /** The chat page for the session as it is stored now. */
     private ChatPage buildChatPage(ManagedSession session,
                                    ManagedAgent agent) {
-        var history = sessionManagement.messages(session.id());
+        var history = sessionManagement.getMessages(session.id());
         var memory  = safeMemorySnapshot(SessionOwnership.idOf(session));
         // The registry decides whether a turn streams, so a page rendered mid-turn shows Stop.
         String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(SessionOwnership.idOf(session));
@@ -1213,7 +1212,7 @@ public class ChatUiController {
             try {
                 var childAgent = sessionManagement.agentOf(child.id()).map(ManagedAgent::of).orElse(null);
                 String agentName = childAgent != null ? childAgent.definition().name() : "sub-agent";
-                var childHistory = sessionManagement.messages(child.id());
+                var childHistory = sessionManagement.getMessages(child.id());
 
                 // A throwaway component reuses the historic-card grouping, recursing for this child.
                 var childComp = new ai.mindconnect.chatui.ui.component.MessageListComponent(
@@ -1366,7 +1365,7 @@ public class ChatUiController {
             return ResponseEntity.notFound().build();
         }
         // Its parts, so an image sent with it is sent again.
-        java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> parts = sessionManagement.messages(sessionId).stream()
+        java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> parts = sessionManagement.getMessages(sessionId).stream()
                 .filter(m -> m.sequence() == seq)
                 .filter(m -> m.message().type() == ai.mindconnect.agent.loop.domain.TurnMessage.Type.USER)
                 .map(m -> m.message().content())
@@ -1393,10 +1392,10 @@ public class ChatUiController {
 
     /** The drawing of one turn of the chat on the session's stream; nothing for a chat that is gone. */
     private TurnListener drawTurn(SessionId chat, TurnId turn, boolean late) {
-        var session = sessionManagement.find(chat).orElse(null);
-        if (session == null) {
+        if (sessionService.find(chat).isEmpty()) {
             return event -> { };
         }
+        var session = sessionManagement.getSession(chat);
         log.info("Drawing turn {} of session {}{}", turn.value(), chat.value(), late ? ", from what is stored" : "");
         var agent = effective(session);
         String channelId = SessionOwnership.channelOf(chat);
@@ -1419,7 +1418,7 @@ public class ChatUiController {
 
     /** The chat's page as stored now. */
     private ChatPage storedPage(SessionId chat) {
-        var session = sessionManagement.find(chat).orElseThrow();
+        var session = sessionManagement.getSession(chat);
         return buildChatPage(session, effective(session));
     }
 
@@ -1646,8 +1645,8 @@ public class ChatUiController {
                 case SessionStreamEvent.Waiting stood when event.stopOf(turn)
                         .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent() -> waits();
                 case SessionStreamEvent.Resumed resumed -> resumed();
-                // A turn stopped while the model wrote keeps what it said: its end is a done, cancelled.
                 case SessionStreamEvent.Done done when own -> ended(done.status(), null);
+                // A turn stopped while the model wrote keeps what it said, and ends cancelled like any other.
                 case SessionStreamEvent.Cancelled cancelled when own ->
                         ended(ai.mindconnect.agent.session.domain.TurnStatus.CANCELLED, null);
                 case SessionStreamEvent.Failed failed when own ->

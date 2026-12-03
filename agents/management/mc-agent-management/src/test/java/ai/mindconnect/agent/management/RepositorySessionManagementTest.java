@@ -112,10 +112,10 @@ class RepositorySessionManagementTest {
                 Session.WORKING_DIRECTORY, "/srv/owls",
                 Session.ADDITIONAL_DIRECTORIES, List.of("/srv/shared")));
 
-        assertThat(management.find(SessionId.of("plain"))).contains(new ManagedSession(SessionId.of("plain"), ADA,
+        assertThat(management.getSession(SessionId.of("plain"))).isEqualTo(new ManagedSession(SessionId.of("plain"), ADA,
                 Optional.empty(), Optional.of(new SessionAgent(HELPER, false, Optional.empty())), Optional.empty(), ManagedSession.CHAT, SessionStatus.IDLE, SessionDirectories.NONE,
                 Instant.parse("2026-11-01T00:00:00Z"), Map.of()));
-        assertThat(management.find(SessionId.of("set-up"))).contains(new ManagedSession(SessionId.of("set-up"), ADA,
+        assertThat(management.getSession(SessionId.of("set-up"))).isEqualTo(new ManagedSession(SessionId.of("set-up"), ADA,
                 Optional.empty(), Optional.of(new SessionAgent(HELPER, false, Optional.empty())), Optional.of("Owls"), "research", SessionStatus.IDLE,
                 new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/shared"))), Instant.parse("2026-11-02T00:00:00Z"),
                 Map.of(ManagedSession.TITLE, "Owls", ManagedSession.TYPE, "research",
@@ -155,19 +155,19 @@ class RepositorySessionManagementTest {
         ManagedAgent owl = agentManagement.create(ManagedAgent.of(new AgentDefinition("owl", "Owls.",
                 "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
         SessionId id = management.openOn(ADA, owl.id()).id();
-        assertThat(management.find(id).orElseThrow().agent())
+        assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.empty()));
 
         // The agent's group, icon and status are not what the session runs on.
         agentManagement.update(owl.id(), owl.version(), agent -> agent.shownAs(Optional.of("birds"),
                 Optional.of("feather"), Optional.empty()));
-        assertThat(management.find(id).orElseThrow().agent().orElseThrow().outdated()).isEmpty();
+        assertThat(management.getSession(id).agent().orElseThrow().outdated()).isEmpty();
 
         ManagedAgent edited = agentManagement.update(owl.id(), owl.version() + 1, agent -> agent.withDefinition(
                 agent.definition().withInstructions("You know barn owls.")));
 
         assertThat(management.agentOf(id)).as("the definition the session began with").contains(owl.definition());
-        assertThat(management.find(id).orElseThrow().agent())
+        assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.of(SessionAgent.Outdated.AGENT_CHANGED)));
         // Taken up again, the session runs on the agent as it is now and is not outdated any more.
         assertThat(management.useAgent(id, owl.id()).agent())
@@ -205,7 +205,7 @@ class RepositorySessionManagementTest {
 
         agents.delete(owl.id());
 
-        assertThat(management.find(id).orElseThrow().agent())
+        assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.of(SessionAgent.Outdated.AGENT_DELETED)));
         assertThat(management.list(ADA)).singleElement().extracting(session -> session.agent().orElseThrow().outdated())
                 .isEqualTo(Optional.of(SessionAgent.Outdated.AGENT_DELETED));
@@ -224,7 +224,7 @@ class RepositorySessionManagementTest {
 
         assertThat(management.list(ADA)).singleElement().extracting(ManagedSession::agent)
                 .isEqualTo(Optional.of(new SessionAgent(edited, false, Optional.empty())));
-        assertThat(management.find(SessionId.of("old")).orElseThrow().agent())
+        assertThat(management.getSession(SessionId.of("old")).agent())
                 .contains(new SessionAgent(edited, false, Optional.empty()));
         Session kept = runtime.find(SessionId.of("old")).orElseThrow();
         assertThat(kept.agent()).isEqualTo(edited);
@@ -232,7 +232,7 @@ class RepositorySessionManagementTest {
 
         agents.update(owl.id(), agent -> agent.withDefinition(edited.withInstructions("You know eagle owls.")));
         assertThat(management.agentOf(SessionId.of("old"))).as("pinned from then on").contains(edited);
-        assertThat(management.find(SessionId.of("old")).orElseThrow().agent().orElseThrow().outdated())
+        assertThat(management.getSession(SessionId.of("old")).agent().orElseThrow().outdated())
                 .contains(SessionAgent.Outdated.AGENT_CHANGED);
     }
 
@@ -241,7 +241,7 @@ class RepositorySessionManagementTest {
         open("old", "ada", null, "2026-11-01T00:00:00Z", Map.of(ManagedSession.AGENT_ID, "gone",
                 ManagedSession.AGENT, ManagedSession.REF));
 
-        assertThat(management.find(SessionId.of("old")).orElseThrow().agent())
+        assertThat(management.getSession(SessionId.of("old")).agent())
                 .contains(new SessionAgent(HELPER, false, Optional.of(SessionAgent.Outdated.AGENT_DELETED)));
         assertThat(management.agentOf(SessionId.of("old"))).contains(HELPER);
     }
@@ -404,7 +404,7 @@ class RepositorySessionManagementTest {
                 TurnMessage.user(List.of(new ContentPart.Text("Second question"))),
                 TurnMessage.assistant("Second answer")));
 
-        List<ManagedMessage> said = management.messages(id);
+        List<ManagedMessage> said = management.getMessages(id);
         assertThat(said).extracting(ManagedMessage::sequence).containsExactly(1L, 2L, 3L, 4L);
         assertThat(said).extracting(message -> message.message().text())
                 .containsExactly("First question", "First answer", "Second question", "Second answer");
@@ -420,7 +420,7 @@ class RepositorySessionManagementTest {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
         runtime.append(id, List.of(TurnMessage.assistant("one"), TurnMessage.assistant("two"),
                 TurnMessage.assistant("three")));
-        String second = management.messages(id).get(1).id();
+        String second = management.getMessages(id).get(1).id();
 
         assertThat(management.deleteFrom(id, second)).isEqualTo(2);
 
@@ -436,7 +436,7 @@ class RepositorySessionManagementTest {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
         runtime.append(id, List.of(TurnMessage.assistant("one"), TurnMessage.assistant("two"),
                 TurnMessage.assistant("three")));
-        long second = management.messages(id).get(1).sequence();
+        long second = management.getMessages(id).get(1).sequence();
 
         assertThat(management.deleteRange(id, second, second)).isEqualTo(1);
 
@@ -456,7 +456,7 @@ class RepositorySessionManagementTest {
         management.delete(SessionId.of("never-there"));
 
         assertThat(management.list(ADA)).extracting(session -> session.id().value()).containsExactly("other");
-        assertThat(management.find(child)).isEmpty();
+        assertThatThrownBy(() -> management.getSession(child)).isInstanceOf(IllegalArgumentException.class);
         // Whoever keeps something per session hears of each one that went, the one under it first.
         assertThat(cleanedUp).extracting(session -> session.id().value()).containsExactly("child", "top");
         assertThat(messages.findBySession(child)).isEmpty();
@@ -479,16 +479,16 @@ class RepositorySessionManagementTest {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
         SessionId below = open("below", "ada", "s1", "2026-11-01T00:01:00Z", Map.of()).id();
 
-        assertThat(watched.find(id).orElseThrow().status()).isEqualTo(SessionStatus.IDLE);
+        assertThat(watched.getSession(id).status()).isEqualTo(SessionStatus.IDLE);
         for (SessionStatus status : SessionStatus.values()) {
             read.put(id, status);
-            assertThat(watched.find(id).orElseThrow().status()).isEqualTo(status);
+            assertThat(watched.getSession(id).status()).isEqualTo(status);
         }
         // A session beneath another is read anew wherever it is shown, and keeps nothing.
         read.put(below, SessionStatus.NEEDS_INPUT);
         assertThat(watched.children(id)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(SessionStatus.NEEDS_INPUT);
-        assertThat(watched.find(below).orElseThrow().status()).isEqualTo(SessionStatus.NEEDS_INPUT);
+        assertThat(watched.getSession(below).status()).isEqualTo(SessionStatus.NEEDS_INPUT);
         assertThat(kept(sessions, below)).isNull();
     }
 
@@ -530,7 +530,7 @@ class RepositorySessionManagementTest {
         // Kept before a crash: nothing waits any more, but a list does not ask.
         assertThat(watched.list(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(SessionStatus.NEEDS_APPROVAL);
-        assertThat(watched.find(top).orElseThrow().status()).isEqualTo(SessionStatus.IDLE);
+        assertThat(watched.getSession(top).status()).isEqualTo(SessionStatus.IDLE);
         assertThat(kept(sessions, top)).isNull();
         assertThat(watched.list(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(SessionStatus.IDLE);
@@ -573,6 +573,6 @@ class RepositorySessionManagementTest {
                 new SessionLifecycleEvent.Renamed(id, "Owls at night"),
                 new SessionLifecycleEvent.Deleted(id));
         assertThat(bob).isEmpty();
-        assertThat(telling.find(id)).isEmpty();
+        assertThatThrownBy(() -> telling.getSession(id)).isInstanceOf(IllegalArgumentException.class);
     }
 }

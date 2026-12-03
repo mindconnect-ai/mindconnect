@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -152,7 +153,7 @@ class UserLifecycleListenerTest {
                 new SessionLifecycleEvent.Renamed(session.id(), "Owls"),
                 new SessionLifecycleEvent.Opened(fork),
                 new SessionLifecycleEvent.Deleted(session.id()));
-        assertThat(management.find(session.id())).isEmpty();
+        assertThatThrownBy(() -> management.getSession(session.id())).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -184,7 +185,7 @@ class UserLifecycleListenerTest {
         operator.answer("Ran it.");
         model.answer("Noted.");
         Turn waiting = turnService().unfinishedTurn(below.id()).orElseThrow();
-        runtime.sessionRuntime().answer(waiting.id(), InterruptionAnswer.approve("d1"));
+        runtime.sessionRuntime().resume(waiting.id(), InterruptionAnswer.approve("d1"));
 
         await(() -> turnService().sessionStatus(lead.id()) == SessionStatus.IDLE
                 && heard.getLast().equals(new SessionLifecycleEvent.StatusChanged(lead.id(), SessionStatus.IDLE)));

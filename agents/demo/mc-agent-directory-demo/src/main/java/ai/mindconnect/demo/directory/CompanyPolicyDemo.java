@@ -101,7 +101,7 @@ public final class CompanyPolicyDemo {
     private static void turn(SessionRuntime runtime, Session session, String task) {
         System.out.println("> " + task);
         CompletableFuture<Turn> over = new CompletableFuture<>();
-        runtime.runAsync(TurnRequest.text(session.id(), task), new TurnListener() {
+        runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
             @Override
             public void event(TurnEvent event) {
                 print(event);
@@ -123,7 +123,7 @@ public final class CompanyPolicyDemo {
                             + " -> allow always (answered by the demo)");
                     answers.add(InterruptionAnswer.approveForSession(waiting.id()));
                 }
-                runtime.answerAsync(turn.id(), answers.toArray(InterruptionAnswer[]::new));
+                runtime.submitResume(turn.id(), answers.toArray(InterruptionAnswer[]::new));
             }
 
             @Override
