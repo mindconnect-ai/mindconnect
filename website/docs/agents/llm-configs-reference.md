@@ -194,6 +194,10 @@ mindconnect:
   `${NAME:fallback}` for a fallback. So the key itself never stands in a config the admin UI or the
   REST API shows. The same holds for the name, the model and the base URL; the numbers take plain
   values.
+- **A provider of the application's own.** Besides ours, a config may name a provider the application
+  declares as beans: an `LlmModelProvider` with its id and defaults, and an `LlmModelBundle` that serves
+  its chat model under that id. `mc-agent-starter-scripted-model` is one: the provider `scripted`, for
+  testing a running server without a model.
 - **The default config.** An agent whose model settings name no config runs on the one
   `mindconnect.llm.default-config` names, stored or stated in the file; without it, on the one config of
   `mindconnect.llm.configs` when there is exactly one. Otherwise an agent names its config, as before.

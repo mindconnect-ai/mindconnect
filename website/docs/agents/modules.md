@@ -245,6 +245,7 @@ See [Vector store & file store](./vector-store.md).
 | `mc-agent-starter-workflow` | Workflows for a server, wired to the runtime. | Spring Boot |
 | `mc-agent-starter-mcp` | The MCP gateway for a server: file or Postgres stores, bundled registrations, catalog. | Spring Boot |
 | `mc-agent-starter-virtual-env` | The virtual environment server's tools for a server, with the endpoint for the on-behalf tokens' key. | Spring Boot |
+| `mc-agent-starter-scripted-model` | The LLM provider `scripted` for a server under test: the user message scripts what the "model" does — tool calls, sub-agents, streamed or held answers, provider errors — and no model is asked. Off unless `mindconnect.llm.scripted.enabled=true`; in no distribution. | Spring Boot, Jackson |
 | `mc-agent-security` | Login and API-token security for both applications. | Spring Security, OAuth2 resource server |
 | `mc-agent-api-rest` | The [REST API](./rest-api.md) as a library. | Spring Web, springdoc, Jackson, OkHttp |
 | `mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime. | Spring Web |
@@ -255,6 +256,7 @@ See [Vector store & file store](./vector-store.md).
 | `mc-agent-api-app` | Application: the agent server, REST and SSE. | Spring Boot, Jackson, OkHttp |
 | `mc-agent-admin-ui-app` | Application: the Admin UI, port 9090. | Spring Boot, Spring Security, OAuth2 client |
 | `mc-agent-cli` | Application: the terminal chat client in one JVM ([CLI](./cli.md)). Not in the BOM. | Spring Boot |
+| `mc-agent-smoke-tests` | Tests only: the Admin UI app started on the scripted model and driven over HTTP and Server-Sent Events, as a client sees it. Not in the BOM, not published. | — |
 
 ### `demo/`
 

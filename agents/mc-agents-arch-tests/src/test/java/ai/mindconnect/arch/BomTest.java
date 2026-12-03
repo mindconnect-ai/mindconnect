@@ -31,7 +31,7 @@ class BomTest {
     /** Release-reactor modules that are not published for programs to depend on, by artifact id. */
     private static final Set<String> NOT_FOR_PROGRAMS = Set.of(
             "mc-java-parent", "mc-agents-parent", "mc-workflow-parent", "mc-bom",
-            "mc-arch-rules", "mc-agent-cli");
+            "mc-arch-rules", "mc-agent-cli", "mc-agent-smoke-tests");
 
     private final Path root = RepositoryRoot.find();
 

@@ -289,4 +289,20 @@
         </plugins>
     </build>
 
+    <profiles>
+        <!-- The scripted model for a manual test run (-Pscripted-model): the provider "scripted", which
+             answers from a script in the user message and costs nothing. Never in the distribution; it
+             still needs mindconnect.llm.scripted.enabled=true, see that module's README. -->
+        <profile>
+            <id>scripted-model</id>
+            <dependencies>
+                <dependency>
+                    <groupId>ai.mindconnect</groupId>
+                    <artifactId>mc-agent-starter-scripted-model</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+
 </project>
