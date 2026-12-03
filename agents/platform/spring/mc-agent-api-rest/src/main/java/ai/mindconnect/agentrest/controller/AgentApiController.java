@@ -675,7 +675,7 @@ public class AgentApiController {
         return sessionTurns.open(sessionId).stream()
                 .filter(open -> open.toolApproval().isPresent())
                 .map(open -> new ToolApproval(open.id(), open.call().callId(), open.call().toolName(),
-                        callJson(open), open.sessionId(), sessionId, null, null))
+                        callJson(open), open.sessionId(), sessionId, null, null, open.approvableForSession()))
                 .toList();
     }
 

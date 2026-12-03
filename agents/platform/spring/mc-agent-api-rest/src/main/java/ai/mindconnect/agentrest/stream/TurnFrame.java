@@ -20,7 +20,7 @@ public record TurnFrame(String type, String text, String toolName,
                         String error, String subSessionId,
                         TurnFrame inner,
                         Long inputTokens, Long outputTokens,
-                        String turnId, Integer roundCap) {
+                        String turnId, Integer roundCap, Boolean forSession) {
 
     /**
      * The view as the frame a client reads. {@code durationMs} is 0 for a tool call that ended and
@@ -35,8 +35,7 @@ public record TurnFrame(String type, String text, String toolName,
             case TurnEventView.ToolCallResult result -> toolCallResult(result.toolName(), result.result(), 0);
             case TurnEventView.ToolCallFailed failed -> toolCallFailed(failed.toolName(), failed.error(), 0);
             case TurnEventView.ApprovalRequested asked -> approvalRequested(asked.interruptionId(),
-                    asked.interruptionId(), asked.toolName(), asked.arguments(), asked.originSessionId(),
-                    asked.turnId());
+                    asked.toolName(), asked.arguments(), asked.originSessionId(), asked.turnId(), asked.forSession());
             case TurnEventView.ApprovalResolved resolved -> approvalResolved(resolved.interruptionId(),
                     resolved.interruptionId(), resolved.originSessionId(), resolved.turnId(),
                     resolved.resolution().name());
@@ -68,22 +67,22 @@ public record TurnFrame(String type, String text, String toolName,
 
     private static TurnFrame toolCallStarted(String toolName, Map<String, Object> arguments) {
         return new TurnFrame("tool_call_started", null, toolName, arguments, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static TurnFrame toolCallResult(String toolName, String result, long durationMs) {
         return new TurnFrame("tool_call_result", null, toolName, null, result, durationMs, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null, null, null);
     }
 
     private static TurnFrame toolCallFailed(String toolName, String error, long durationMs) {
         return new TurnFrame("tool_call_failed", null, toolName, null, null, durationMs, null, null, null,
-                null, null, null, null, error, null, null, null, null, null, null);
+                null, null, null, null, error, null, null, null, null, null, null, null);
     }
 
     private static TurnFrame turnUsage(long inputTokens, long outputTokens) {
         return new TurnFrame("turn_usage", null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, inputTokens, outputTokens, null, null);
+                null, null, null, null, inputTokens, outputTokens, null, null, null);
     }
 
     /**
@@ -94,13 +93,13 @@ public record TurnFrame(String type, String text, String toolName,
     private static TurnFrame done(TurnEventView.Done done) {
         return new TurnFrame("done", null, null, null, null, null, null, done.status().name(),
                 done.incompleteReason().map(Enum::name).orElse(null), null, null, null, null, null, null, null, null,
-                null, null, done.roundCap().orElse(null));
+                null, null, done.roundCap().orElse(null), null);
     }
 
     /** The turn was cancelled: a {@code done} frame whose {@code reason} is {@code CANCELLED}. */
     private static TurnFrame cancelled() {
         return new TurnFrame("done", null, null, null, null, null, null, null, "CANCELLED", null, null, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
     }
 
     /** The turn broke off; {@code text} says why. */
@@ -111,15 +110,15 @@ public record TurnFrame(String type, String text, String toolName,
     /**
      * A tool call waits for an approval. The ids ride the generic fields:
      * {@code text} is the call's id, {@code taskId} and {@code error} the
-     * request's, {@code subSessionId} the session the call was made in;
-     * {@code turnId} is the turn that waits — a sub-agent's when one asks,
-     * possibly one running in the background — which the answer resumes.
+     * request's — the same id —, {@code subSessionId} the session the call was
+     * made in; {@code turnId} is the turn that waits — a sub-agent's when one
+     * asks, possibly one running in the background — which the answer resumes;
+     * {@code forSession} whether "allow for this session" may answer it.
      */
-    private static TurnFrame approvalRequested(String requestId, String callId, String toolName,
-                                              Map<String, Object> arguments, String originSessionId,
-                                              String turnId) {
+    private static TurnFrame approvalRequested(String callId, String toolName, Map<String, Object> arguments,
+                                              String originSessionId, String turnId, boolean forSession) {
         return new TurnFrame("approval_requested", callId, toolName, arguments, null, null, null, null, null,
-                null, requestId, null, null, requestId, originSessionId, null, null, null, turnId, null);
+                null, callId, null, null, callId, originSessionId, null, null, null, turnId, null, forSession);
     }
 
     /**
@@ -131,7 +130,7 @@ public record TurnFrame(String type, String text, String toolName,
     private static TurnFrame approvalResolved(String requestId, String callId, String originSessionId,
                                              String turnId, String resolution) {
         return new TurnFrame("approval_resolved", callId, null, null, null, null, null, resolution, null,
-                null, requestId, null, null, requestId, originSessionId, null, null, null, turnId, null);
+                null, requestId, null, null, requestId, originSessionId, null, null, null, turnId, null, null);
     }
 
     /**
@@ -140,27 +139,27 @@ public record TurnFrame(String type, String text, String toolName,
      */
     private static TurnFrame steered(String messageId, String text) {
         return new TurnFrame("steered", text, null, null, null, null, null, null, null, null, messageId,
-                null, null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null, null);
     }
 
     private static TurnFrame subAgentStarted(String taskId, String agentName, int depth, String subSessionId) {
         return new TurnFrame("sub_agent_started", "", null, null, null, null, null, null, null, null, taskId,
-                agentName, depth, null, subSessionId, null, null, null, null, null);
+                agentName, depth, null, subSessionId, null, null, null, null, null, null);
     }
 
     /** What a sub-agent's turn reports, under the task it runs as. */
     private static TurnFrame subAgentEvent(String taskId, TurnFrame inner) {
         return new TurnFrame("sub_agent_event", null, null, null, null, null, null, null, null, null, taskId,
-                null, null, null, null, inner, null, null, null, null);
+                null, null, null, null, inner, null, null, null, null, null);
     }
 
     private static TurnFrame subAgentDone(String taskId, String agentName, String subSessionId, String text) {
         return new TurnFrame("sub_agent_done", text, null, null, null, null, null, null, null, null,
-                taskId, agentName, null, null, subSessionId, null, null, null, null, null);
+                taskId, agentName, null, null, subSessionId, null, null, null, null, null, null);
     }
 
     private static TurnFrame of(String type, String text) {
         return new TurnFrame(type, text, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null);
     }
 }

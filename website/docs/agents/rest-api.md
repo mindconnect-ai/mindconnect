@@ -239,7 +239,7 @@ Each event is one JSON frame with a `type`:
 | `sub_agent_started` / `sub_agent_event` / `sub_agent_done` / `sub_agent_error` | `agentName`, `taskId`, `subSessionId`; `sub_agent_event` wraps the sub-agent's own frame in `inner`; `sub_agent_done` carries the sub-agent's answer in `text` |
 | `reviewing` / `reviewer_decision` / `response_revised` | the response-reviewer chain |
 | `steered` | `text`, `taskId` (the message's id) — a message of the user entered the running turn; show it as the user's |
-| `approval_requested` | a tool is waiting for a human: `text` is the call id, `subSessionId` the session it was made in, `turnId` the turn that waits — see below |
+| `approval_requested` | a tool is waiting for a human: `text` is the call id, `subSessionId` the session it was made in, `turnId` the turn that waits, `forSession` whether `scope=session` counts for it — see below |
 | `approval_resolved` | the request no longer waits: `text` is the call id, `turnId`, `subSessionId` as on the request, `verdict` is `APPROVED`, `REJECTED` or `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected); take the card away |
 | `incomplete` | `turnId`, `pendingApprovals` — the turn now waits for every question listed; it goes on once they are answered (see [Approvals](#approvals)) |
 | `done` | the turn ended; `verdict` is how — `COMPLETED` or `INCOMPLETE` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none) and `CANCELLED` when it was cancelled; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
@@ -379,8 +379,9 @@ That returns the still-open questions, oldest first — the ones raised by the
 agent's own tools and the ones of the sessions beneath it alike, also a
 sub-agent's that runs in the background after the turn that started it has
 ended. Each entry
-carries the `callId` (the identity of the question), the `toolName`, and the
-call JSON in `content`.
+carries the `callId` (the identity of the question), the `toolName`, the
+call JSON in `content`, and `forSession`: whether allowing it for the session
+counts, so a client offers that choice only where it does.
 
 The answer is a plain request; it has no stream of its own:
 
@@ -390,7 +391,8 @@ curl -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID?app
 
 `scope=once` allows exactly this call; `scope=session` makes it a standing
 rule for that tool in this conversation, which also releases sibling calls of
-the same tool that are already parked. 204 means the decision was delivered,
+the same tool that are already parked — for a question whose `forSession` is
+`false` it allows this call only. 204 means the decision was delivered,
 404 means the card was stale and its task is gone. The call id is enough: the
 server answers the turn whose call waits, a sub-agent's when one asks. The turn goes on
 at once, and the session stream carries it: the `approval_resolved` frame, what

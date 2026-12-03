@@ -15,6 +15,8 @@ import java.time.Instant;
  * @param rootSessionId   the session whose chat shows the card
  * @param toolTaskId      not filled: {@code null}
  * @param requestedAt     not filled: {@code null}
+ * @param forSession      whether "allow for this session" may answer it — whether the
+ *                        approval would be remembered for the rest of the session
  */
 public record ToolApproval(
         String requestId,
@@ -24,6 +26,7 @@ public record ToolApproval(
         SessionId originSessionId,
         SessionId rootSessionId,
         String toolTaskId,
-        Instant requestedAt) {
+        Instant requestedAt,
+        boolean forSession) {
 
 }

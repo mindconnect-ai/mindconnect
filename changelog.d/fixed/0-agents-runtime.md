@@ -18,3 +18,4 @@
 - **agents:** A turn stopped while the model writes keeps what the model had said, and stopping it logs no warning.
 - **admin UI:** Saving the agent or the tool form changes only the fields you changed; a new agent runs on the installation's model unless you pick one.
 - **chat-ui:** A chat draws every turn of its session through its approvals to its end, wherever an approval is answered (another tab, the REST API) and whoever started the turn; a tool running after **Allow once** shows as running, and a reload shows the same.
+- **agents:** The REST `approval_requested` frame and `GET /api/sessions/{id}/approvals` say with `forSession` whether "allow for this session" counts for the question.
