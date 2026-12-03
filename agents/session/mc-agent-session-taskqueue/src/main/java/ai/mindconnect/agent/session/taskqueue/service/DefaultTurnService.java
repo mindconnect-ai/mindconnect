@@ -195,16 +195,14 @@ public final class DefaultTurnService implements TurnService {
     }
 
     /**
-     * Answers the calls a cancelled turn was waiting for. A call without a
-     * result is a history no provider accepts: the session's next turn would
-     * fail on it.
+     * Answers the calls a cancelled turn was waiting for, with the reason the
+     * user sees on their cards. The session's next turn would close them as
+     * well, but only once it begins.
      */
     private void closeOpenCalls(Turn turn) {
         List<TurnMessage> results = TurnHistory.failedResultsForOpenToolCalls(
-                        TurnHistory.currentTurn(sessionStore.messages(turn.sessionId())),
-                        "Cancelled by user before the tool finished").stream()
-                .map(result -> result.inTurn(turn.id()))
-                .toList();
+                TurnHistory.currentTurn(sessionStore.messages(turn.sessionId())),
+                "Cancelled by user before the tool finished");
         if (!results.isEmpty()) {
             sessionStore.append(turn.sessionId(), results);
         }

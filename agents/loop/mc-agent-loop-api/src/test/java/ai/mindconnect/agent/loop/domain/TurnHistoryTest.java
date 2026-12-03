@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -128,6 +129,20 @@ class TurnHistoryTest {
         assertThat(closing).extracting(m -> m.metadata().get("callId")).containsExactly("c1", "c3");
         assertThat(TurnHistory.allToolCallDone(new java.util.ArrayList<TurnMessage>(turn) {{ addAll(closing); }}))
                 .isTrue();
+    }
+
+    @Test
+    void a_failed_result_belongs_to_the_turn_of_its_call_and_closing_twice_adds_nothing() {
+        List<TurnMessage> history = new ArrayList<>(List.of(user("A", TurnId.of("t1")),
+                toolCall("old", "search").inTurn(TurnId.of("t1")), user("B", TurnId.of("t2")),
+                toolCall("new", "fetch").inTurn(TurnId.of("t2"))));
+
+        List<TurnMessage> closing = TurnHistory.failedResultsForOpenToolCalls(history, "Error: no result");
+        history.addAll(closing);
+
+        assertThat(closing).extracting(TurnMessage::turnId).containsExactly(TurnId.of("t1"), TurnId.of("t2"));
+        assertThat(closing).extracting(m -> m.toolName().orElseThrow()).containsExactly("search", "fetch");
+        assertThat(TurnHistory.failedResultsForOpenToolCalls(history, "Error: no result")).isEmpty();
     }
 
     // ── the turn rule ───────────────────────────────────────────────────────

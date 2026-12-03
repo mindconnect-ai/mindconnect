@@ -1,0 +1,1 @@
+- **agents:** A session whose history holds a tool call without a result (a crash, an abandoned approval, an earlier version) continues: the next turn first stores a failed result for each such call, instead of failing with "No tool output found for function call".

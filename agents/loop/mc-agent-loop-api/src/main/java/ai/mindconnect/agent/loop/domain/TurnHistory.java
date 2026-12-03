@@ -26,7 +26,9 @@ import ai.mindconnect.schema.TypeSchema;
  * current turn is a closed chapter — visible to the model as context,
  * untouchable for the executor. A dangling call from a crashed turn three
  * weeks ago must never run again just because it is technically "open"; a
- * new user message is the statement that the old turn is over.
+ * new user message is the statement that the old turn is over, and the turn
+ * it opens closes such a call with a failed result
+ * ({@link #failedResultsForOpenToolCalls}).
  */
 public final class TurnHistory {
 
@@ -136,16 +138,25 @@ public final class TurnHistory {
     }
 
     /**
-     * A failed result for every call of the turn that has none yet, running
-     * or not, in the order they were requested: what closes a turn that ends
-     * with calls open — no provider accepts a call without its result.
+     * A failed result for every call in {@code messages} that has none yet,
+     * running or not, in the order they were requested, each in the turn of
+     * the message that requested it: what closes calls no turn will answer —
+     * no provider accepts a call without its result. Closing the closed adds
+     * nothing.
      */
-    public static List<TurnMessage> failedResultsForOpenToolCalls(List<TurnMessage> turn, String error) {
-        Reading reading = Reading.of(turn);
-        return reading.requested().values().stream()
-                .filter(call -> !reading.answered().contains(call.callId()))
-                .map(call -> TurnMessage.toolResult(call.callId(), call.toolName(), error, true))
-                .toList();
+    public static List<TurnMessage> failedResultsForOpenToolCalls(List<TurnMessage> messages, String error) {
+        Set<String> closed = new HashSet<>(Reading.of(messages).answered());
+        List<TurnMessage> results = new ArrayList<>();
+        for (TurnMessage message : messages) {
+            if (message.type() != TurnMessage.Type.TOOL_CALL) continue;
+            for (ToolCall call : message.toolCalls()) {
+                if (closed.add(call.callId())) {
+                    results.add(TurnMessage.toolResult(call.callId(), call.toolName(), error, true)
+                            .inTurn(message.turnId()));
+                }
+            }
+        }
+        return results;
     }
 
     /**
