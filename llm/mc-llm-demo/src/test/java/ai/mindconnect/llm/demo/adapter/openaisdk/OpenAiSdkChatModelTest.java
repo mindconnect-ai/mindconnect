@@ -62,7 +62,7 @@ class OpenAiSdkChatModelTest {
     }
 
     private static LlmChatModelRequest request(List<LlmMessage> messages, List<ToolDefinition> tools) {
-        return new LlmChatModelRequest("gpt-test", messages, tools, 1.0, 256, LlmParameterMap.EMPTY);
+        return new LlmChatModelRequest("gpt-test", messages, tools, null, 1.0, 256, LlmParameterMap.EMPTY);
     }
 
     private static String sse(String... chunks) {

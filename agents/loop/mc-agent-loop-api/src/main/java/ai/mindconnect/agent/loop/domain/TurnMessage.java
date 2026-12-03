@@ -251,6 +251,19 @@ public record TurnMessage(
         return metadata.get("modelName") instanceof String name ? Optional.of(name) : Optional.empty();
     }
 
+    /**
+     * Copy that says the turn reached its round cap of {@code maxRounds} and gave this answer in a
+     * last model call that could call no tool; kept with the message, so a reload shows it.
+     */
+    public TurnMessage atRoundCap(int maxRounds) {
+        return with("roundCap", maxRounds);
+    }
+
+    /** The round cap this answer was given at; empty for an answer given before the turn reached it. */
+    public Optional<Integer> roundCap() {
+        return metadata.get("roundCap") instanceof Number cap ? Optional.of(cap.intValue()) : Optional.empty();
+    }
+
     private static List<ContentPart> textPart(String text) {
         return List.of(new ContentPart.Text(text));
     }

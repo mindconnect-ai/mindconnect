@@ -134,13 +134,15 @@ with an `IllegalArgumentException` that names the part.
   goes on from it as from any other answer.
 - **An answer that does not fit.** Arguments that do not fit the schema are
   the call's error, with what is wrong, and the model tries again in the same
-  turn, as after any failed tool call — up to the agent's round cap. An answer
+  turn, as after any failed tool call — up to the agent's round cap, whose last
+  call can call no tool, the answer tool included, and so ends as a plain-text
+  answer would (`ANSWER_NOT_GIVEN`). An answer
   in plain text is followed by one reminder within the turn (a user message
   the runtime writes); a second one ends the turn, and `ask` throws a
   `TurnFailedException` of kind `ANSWER_NOT_GIVEN` naming the turn and what it
   said instead.
 - **A turn that does not end.** As with the text `ask`: a turn that waits for
-  an approval or a question, reaches the round cap or is cancelled is thrown as
+  an approval or a question, runs out of output tokens or is cancelled is thrown as
   a `TurnNotCompletedException` with its outcome, and a failed turn as a
   `TurnFailedException`. The turn resumed with `resume(...)` still gives its
   answer through the tool; its `text()` is then the answer's JSON.

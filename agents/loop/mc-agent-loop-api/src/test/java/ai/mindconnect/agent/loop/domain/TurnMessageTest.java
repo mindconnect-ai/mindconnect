@@ -125,7 +125,7 @@ class TurnMessageTest {
 
     @Test
     void a_prompt_changes_only_its_last_user_message() {
-        LlmPrompt prompt = new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), List.of(
+        LlmPrompt prompt = new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), null, List.of(
                 TurnMessage.user("first"), TurnMessage.assistant("answer"), TurnMessage.user("second"),
                 TurnMessage.toolResult("c1", "lookup", "found", false)));
 

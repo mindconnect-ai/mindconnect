@@ -57,6 +57,14 @@ public final class InstallationSetting {
             .defaultsTo(Duration.ofSeconds(20));
 
     /**
+     * How long a stopped turn has to end by itself — store what the model had said, say how it ended — before
+     * the task queue interrupts its thread; a tool call that registered no way to stop is interrupted at once.
+     */
+    public static final Setting<Duration> TASK_QUEUE_CANCEL_GRACE = Setting.duration("task-queue.cancel-grace",
+            "how long a stopped turn may take to end by itself before its thread is interrupted, e.g. 5s")
+            .defaultsTo(Duration.ofSeconds(5));
+
+    /**
      * Where the uploads go: {@code file} under the data directory, {@code postgres} or a backend registered
      * for the file store SPI. Read it through {@link #fileStorePersistence}, which knows its default.
      */

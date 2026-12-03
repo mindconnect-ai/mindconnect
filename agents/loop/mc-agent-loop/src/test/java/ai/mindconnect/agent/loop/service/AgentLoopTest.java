@@ -16,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -90,6 +91,9 @@ class AgentLoopTest {
     private static final class ScriptedLlm implements ModelGateway {
         private final Deque<LlmAnswer> script = new ArrayDeque<>();
         private final List<List<TurnMessage>> askedWith = new ArrayList<>();
+        /** The tool choice and the instructions of each call. */
+        private final List<ToolChoice> choices = new ArrayList<>();
+        private final List<String> instructions = new ArrayList<>();
         /** Runs while the model "answers" — where a test lets the user interrupt. */
         private Runnable whileAnswering = () -> { };
         private final List<TurnId> cancelled = new ArrayList<>();
@@ -111,6 +115,8 @@ class AgentLoopTest {
             List<TurnMessage> history = prompt.history();
             calls++;
             askedWith.add(List.copyOf(history));
+            choices.add(prompt.toolChoice());
+            instructions.add(prompt.instructions());
             if (script.isEmpty()) throw new AssertionError("Model asked more often than scripted");
             whileAnswering.run();
             LlmAnswer answer = script.pop();
@@ -341,6 +347,56 @@ class AgentLoopTest {
     }
 
     @Test
+    void at_the_round_cap_the_last_model_call_may_call_no_tool_and_its_answer_completes_the_turn() {
+        Fixture f = Fixture.create();
+        f.llm.answer(modelToolCall("c1", "a")).answer(modelToolCall("c2", "b"))
+                .answer(TurnMessage.assistant("What I found so far."));
+        f.executor.finishes("c1", "ok");
+        f.executor.finishes("c2", "ok");
+
+        TurnOutcome outcome = f.loop(2).start(f.turn(), userMessage("do it"));
+
+        assertThat(f.llm.choices).containsExactly(ToolChoice.AUTO, ToolChoice.AUTO, ToolChoice.NONE);
+        assertThat(f.llm.instructions.get(2)).contains("call no more tools");
+        assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
+        assertThat(outcome.text()).isEqualTo("What I found so far.");
+        assertThat(outcome.roundCap()).contains(2);
+        assertThat(outcome.rounds()).isEqualTo(3);
+        assertThat(f.log.last().roundCap()).contains(2);
+        assertThat(f.log.load()).noneMatch(message -> message.failed());
+    }
+
+    @Test
+    void an_answer_before_the_round_cap_carries_no_mark() {
+        Fixture f = Fixture.create();
+        f.llm.answer(modelToolCall("c1", "a")).answer(TurnMessage.assistant("done"));
+        f.executor.finishes("c1", "ok");
+
+        TurnOutcome outcome = f.loop(2).start(f.turn(), userMessage("do it"));
+
+        assertThat(f.llm.choices).containsExactly(ToolChoice.AUTO, ToolChoice.AUTO);
+        assertThat(outcome.roundCap()).isEmpty();
+    }
+
+    @Test
+    void a_turn_that_waits_at_its_round_cap_makes_the_last_call_after_it_is_resumed() {
+        Fixture f = Fixture.create();
+        f.llm.answer(modelToolCall("c1", "a")).answer(modelToolCall("c2", "b"))
+                .answer(TurnMessage.assistant("Both done."));
+        f.executor.finishes("c1", "ok");
+        f.executor.stillRunning("c2");
+        assertThat(f.loop(2).start(f.turn(), userMessage("do it")).waits()).isTrue();
+
+        // Another loop goes on, told nothing: the two rounds are in the journal.
+        f.executor.finishes("c2", "ok");
+        TurnOutcome outcome = f.loop(2).resume(f.turn());
+
+        assertThat(f.llm.choices).containsExactly(ToolChoice.AUTO, ToolChoice.AUTO, ToolChoice.NONE);
+        assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
+        assertThat(outcome.roundCap()).contains(2);
+    }
+
+    @Test
     void the_round_brake_counts_across_resumes_and_closes_the_refused_call() {
         Fixture f = Fixture.create();
         f.llm.answer(modelToolCall("c1", "a")).answer(modelToolCall("c2", "b")).answer(modelToolCall("c3", "c"));
@@ -361,6 +417,8 @@ class AgentLoopTest {
         assertThat(f.log.last().type()).isEqualTo(TurnMessage.Type.TOOL_RESULT);
         assertThat(f.log.last().text()).contains("round cap of 2");
         assertThat(TurnHistory.allToolCallDone(TurnHistory.currentTurn(f.log.load()))).isTrue();
+        // The third call could call no tool; the model called one all the same.
+        assertThat(f.llm.choices).last().isEqualTo(ToolChoice.NONE);
     }
 
     @Test

@@ -111,7 +111,7 @@ class ToolResultPluginTest {
 
     @Test
     void what_the_fetch_tool_returned_is_a_page_already() {
-        LlmPrompt request = new LlmPrompt(ModelSettings.NONE, "You analyse.", List.of(), List.of(result("m9", ToolResultPlugin.FETCH_TOOL, LONG)));
+        LlmPrompt request = new LlmPrompt(ModelSettings.NONE, "You analyse.", List.of(), null, List.of(result("m9", ToolResultPlugin.FETCH_TOOL, LONG)));
 
         assertThat(shownToTheModel(request)).containsExactly(LONG);
     }
@@ -150,7 +150,7 @@ class ToolResultPluginTest {
     }
 
     private List<String> shownToTheModel() {
-        return shownToTheModel(new LlmPrompt(ModelSettings.NONE, "You analyse.", List.of(), HISTORY));
+        return shownToTheModel(new LlmPrompt(ModelSettings.NONE, "You analyse.", List.of(), null, HISTORY));
     }
 
     /** The texts of the messages the model call goes out with. */

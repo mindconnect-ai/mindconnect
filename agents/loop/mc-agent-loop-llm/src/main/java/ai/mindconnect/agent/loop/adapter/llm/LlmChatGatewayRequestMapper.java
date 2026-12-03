@@ -13,6 +13,7 @@ import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.gateway.domain.LlmChatGatewayRequest;
 import ai.mindconnect.llm.model.domain.ThinkingBlock;
 import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.domain.ToolChoice;
 import ai.mindconnect.llm.model.domain.ToolDefinition;
 
 /**
@@ -44,7 +45,12 @@ final class LlmChatGatewayRequestMapper {
         }
         // An unset temperature or output limit stays null: the gateway takes the LLM config's.
         return new LlmChatGatewayRequest(settings.model() != null ? settings.model() : defaultConfig, messages, tools,
-                settings.temperature(), settings.maxOutputTokens(), additional);
+                toolChoice(prompt), settings.temperature(), settings.maxOutputTokens(), additional);
+    }
+
+    /** The prompt's tool choice in the gateway's words, which name the same choices. */
+    private static ToolChoice toolChoice(LlmPrompt prompt) {
+        return new ToolChoice(ToolChoice.Type.valueOf(prompt.toolChoice().type().name()), prompt.toolChoice().name());
     }
 
     /** One history message as the model reads it; empty for a marker the model never sees. */

@@ -81,7 +81,7 @@ final class SessionTitleGeneratorWorker implements BackgroundWorker {
                 background.get().map(BackgroundModel::settings).orElseGet(() -> ModelSettingsResolver.effective(
                         session.agent() == null ? ModelSettings.NONE : session.agent().modelSettings(), session,
                         registry.all(ModelSettingsResolver.class))),
-                INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange)))));
+                INSTRUCTIONS, List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text(exchange)))));
         LlmAnswer answer = SideModelCall.answer(registry, new AgentContext(session, session.agent(), null), prompt,
                 NAME, NAME + "-" + sessionId.value());
         // Half a title reads as a whole one: none is better.

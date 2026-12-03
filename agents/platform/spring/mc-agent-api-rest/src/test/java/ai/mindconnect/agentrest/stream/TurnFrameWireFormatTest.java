@@ -19,6 +19,7 @@ import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
@@ -86,7 +87,7 @@ class TurnFrameWireFormatTest {
                 sub(new SessionStreamEvent.Resumed()),
                 sub(new SessionStreamEvent.Steered("m0", "Not there.")),
                 sub(new TurnStreamEvent.TurnUsage(3, 4, 0, 0)),
-                sub(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Found it.", Optional.empty())),
+                sub(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Found it.", Optional.empty(), Optional.empty())),
                 sub(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "broken"))),
                 own(new SessionStreamEvent.SubAgentDone("explorer", "ignored")),
                 sub(new SessionStreamEvent.SubAgentDone("explorer", "Main.java holds it.")),
@@ -96,7 +97,10 @@ class TurnFrameWireFormatTest {
                 own(new SessionStreamEvent.Cancelled("cancelled")),
                 own(new TurnStreamEvent.TurnUsage(120, 45, 0, 0)),
                 own(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "The model is unreachable."))),
-                own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty())));
+                own(new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "", Optional.of(IncompleteReason.MAX_OUTPUT_TOKENS),
+                        Optional.empty())),
+                own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "So far.", Optional.empty(), Optional.of(5))),
+                own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty(), Optional.empty())));
     }
 
     private static SessionEvent own(StreamEvent event) {

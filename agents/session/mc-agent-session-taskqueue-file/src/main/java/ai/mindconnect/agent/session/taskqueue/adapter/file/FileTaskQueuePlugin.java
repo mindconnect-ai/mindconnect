@@ -47,7 +47,7 @@ public final class FileTaskQueuePlugin implements Plugin {
     @Override
     public List<Setting<?>> settings() {
         return List.of(InstallationSetting.DATA_DIRECTORY, InstallationSetting.TASK_QUEUE_RETENTION,
-                InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL);
+                InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL, InstallationSetting.TASK_QUEUE_CANCEL_GRACE);
     }
 
     @Override
@@ -62,7 +62,8 @@ public final class FileTaskQueuePlugin implements Plugin {
                 fileTaskStore.purgeTerminal(Instant.now().minus(retention));
             }
             queue = new LocalTaskQueue(fileTaskStore).withRetention(retention)
-                    .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL));
+                    .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL))
+                    .withCancelGrace(registry.setting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE));
             return queue;
         });
         registry.provide(SharedStateStore.class, () -> {

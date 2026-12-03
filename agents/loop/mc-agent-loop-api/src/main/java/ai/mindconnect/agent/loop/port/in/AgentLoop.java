@@ -71,8 +71,8 @@ public interface AgentLoop extends AutoCloseable {
     /**
      * Asks {@code question} in {@code conversation} and returns the answer: a turn started
      * and turned to its end, nobody watching. A further question in the same conversation
-     * continues it. A turn that ends without an answer — it waits for a person, reached the
-     * round cap, was cancelled — is not passed off as an empty answer: it is thrown as a
+     * continues it. A turn that ends without an answer — it waits for a person, ran out of
+     * output tokens, was cancelled — is not passed off as an empty answer: it is thrown as a
      * {@link TurnNotCompletedException}, whose outcome says why and what to answer to
      * {@link #resume} it.
      */

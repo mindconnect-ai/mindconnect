@@ -41,7 +41,7 @@ class LoopAdapterFactoryTest {
         List<AutoCloseable> closing = new ArrayList<>();
 
         LlmAnswer answer = echoModel(closing).ask(TurnId.of("r1"), SessionId.of("s1"),
-                new LlmPrompt(ModelSettings.NONE, "", List.of(), List.of(TurnMessage.user("Hi"))), event -> { });
+                new LlmPrompt(ModelSettings.NONE, "", List.of(), null, List.of(TurnMessage.user("Hi"))), event -> { });
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("gpt-test with secret");
     }

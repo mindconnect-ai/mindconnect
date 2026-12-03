@@ -150,7 +150,7 @@ class TurnWatchTest {
         tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("found it.")));
         turnStands(REPORT, TurnStatus.COMPLETED, "The researcher found it.");
         tell(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "The researcher found it.",
-                Optional.empty())));
+                Optional.empty(), Optional.empty())));
 
         assertThat(offered).hasValue(1);
         assertThat(drawn).hasSize(3);
@@ -196,7 +196,7 @@ class TurnWatchTest {
 
         tell(SessionEvent.of(SUB, Optional.of(TurnId.of("sub-turn")), Optional.of(REPORT),
                 new TurnStreamEvent.TextDelta("working")));
-        tell(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "", Optional.empty())));
+        tell(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "", Optional.empty(), Optional.empty())));
 
         assertThat(offered).hasValue(0);
     }
@@ -242,7 +242,7 @@ class TurnWatchTest {
         tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("the rest")));
         turnStands(REPORT, TurnStatus.COMPLETED, "all of it");
         tell(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "all of it",
-                Optional.empty())));
+                Optional.empty(), Optional.empty())));
 
         assertThat(offeredByEvent).as("its events go to the drawing, not offered as a new turn").hasValue(0);
         assertThat(drawn).hasSize(2);

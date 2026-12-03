@@ -40,7 +40,7 @@ class LlmModelRequestMapperTest {
     @Test
     void the_requests_overrides_win_over_the_configs_values() {
         LlmChatGatewayRequest gatewayRequest = new LlmChatGatewayRequest("claude", List.of(LlmMessage.user("hi")),
-                List.of(), 0.2, 512, Map.of("effort", "low"));
+                List.of(), null, 0.2, 512, Map.of("effort", "low"));
 
         LlmChatModelRequest request = LlmModelRequestMapper.chatRequest(
                 claude(Map.of("thinking", "adaptive", "effort", "high")), gatewayRequest);

@@ -44,7 +44,7 @@ class LlmChatGatewayModelGatewayTest {
                 model -> java.util.Optional.empty(), MediaReader.none());
 
         LlmAnswer answer = gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"),
-                "You help.", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
+                "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Hello.");
         assertThat(heard).containsExactly("t1 {\"input\":\"Hi\"}");
@@ -120,6 +120,6 @@ class LlmChatGatewayModelGatewayTest {
 
     private static LlmAnswer ask(LlmChatModelGateway gateway) {
         return gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"),
-                "You help.", List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
+                "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { });
     }
 }

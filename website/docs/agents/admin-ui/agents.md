@@ -23,7 +23,11 @@ and Delete), **Tools (n)** and **Sessions**.
 
 ## Creating & editing an agent
 
-The agent form lets you set:
+The agent form lets you set the fields below. Saving applies only the fields
+you changed: whatever the form cannot show of the agent — a line break in a
+field, a sub-agent that no longer exists, the order of its skills — stays as it
+is. The tool form works the same way, and refuses overrides that are no JSON
+object instead of dropping them.
 
 - **Name** and description.
 - **Group** — the rubric the list files it under. `reviewer` is the one group
@@ -31,10 +35,13 @@ The agent form lets you set:
 - **System prompt** — the agent's role and instructions — and an optional
   **Welcome Message**.
 - **LLM Config** — which model it uses, picked from your
-  [LLM Configs](./llm-configs.md) (e.g. `agent-default`, `claude-default`).
+  [LLM Configs](./llm-configs.md) (e.g. `agent-default`, `claude-default`), or
+  **Installation default** for the installation's model; a config the agent
+  names that no longer exists is shown as missing.
 - **Max Iterations** — the tool-loop budget per turn: how many times the model
-  may ask for tools before it has to answer. When the cap hits, the chat says so
-  and the agent answers without tools; raise it for agents that build, test and
+  may ask for tools before it has to answer. When the cap hits, the agent answers
+  in one last call without tools and a note under the answer says so (a lead
+  that called it as a sub-agent reads the same note); raise it for agents that build, test and
   fix in one go (the workflow builder, deep research).
 - **Skills** — which [skills](../skills.md) the agent may load: all, specific
   ones (a checkbox per skill appears), or none.

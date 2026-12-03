@@ -64,13 +64,15 @@ public final class AgentFormComponent implements UiComponent {
     public UiNode render() {
         boolean isNew = agent == null;
 
+        // An agent that names no model runs on the installation's; one that names a config there is no
+        // longer still names it — each is an option, so the select shows what the agent has.
         List<UiField.Option> llmOptions = new java.util.ArrayList<>();
-        // An agent that names no model runs on the installation's: a select would show the first config
-        // instead, and saving untouched would pin it.
-        if (!isNew && definition.modelSettings().model() == null) {
-            llmOptions.add(UiField.Option.of("", "Installation default"));
-        }
+        llmOptions.add(UiField.Option.of("", "Installation default"));
         llmConfigRepository.findAll().forEach(c -> llmOptions.add(UiField.Option.of(c.name(), c.label())));
+        String model = isNew ? null : definition.modelSettings().model();
+        if (model != null && llmOptions.stream().noneMatch(option -> option.getValue().equals(model))) {
+            llmOptions.add(UiField.Option.of(model, model + " (missing)"));
+        }
 
         // Rubrics come from the agents; the seeded ones and the current one are always
         // offered, so opening the form cannot silently refile the agent.
@@ -101,7 +103,7 @@ public final class AgentFormComponent implements UiComponent {
                 // The save is refused if the agent was saved since this version.
                 .field(UiField.hidden("version",
                         isNew ? "0" : Long.toString(agent.version())))
-                .field(UiField.text("description", "Description", isNew ? null : definition.description())
+                .field(UiField.textarea("description", "Description", isNew ? null : definition.description())
                         .asEditable())
                 // js/group-picker.js adds a button for naming a new group.
                 .field(UiField.select("group", "Group",
@@ -115,16 +117,17 @@ public final class AgentFormComponent implements UiComponent {
                 .field(UiField.textarea("systemPrompt", "System Prompt",
                         isNew ? null : definition.instructions())
                         .asEditable())
-                .field(UiField.text("welcomeMessage", "Welcome Message",
+                .field(UiField.textarea("welcomeMessage", "Welcome Message",
                         isNew ? null : agent.welcomeMessage().orElse(null))
                         .asEditable())
-                .field(UiField.select("llmConfigName", "LLM Config",
-                        isNew ? null : definition.modelSettings().model(), llmOptions)
-                        .asEditable().asRequired())
+                .field(UiField.select("llmConfigName", "LLM Config", model == null ? "" : model, llmOptions)
+                        .asEditable())
                 .field(UiField.number("maxIterations", "Max Iterations",
-                        isNew ? 10 : definition.maxRounds())
+                        isNew ? AgentDefinition.DEFAULT_MAX_ROUNDS : definition.maxRounds())
                         .asEditable()
-                        .hint("Maximum tool-call rounds per turn (defaults to 10, raise to 30+ for deep research)"))
+                        .hint("Tool-call rounds per turn; at the cap the agent answers in one last call without "
+                                + "tools (" + AgentDefinition.DEFAULT_MAX_ROUNDS + " for a new agent, raise to 30+ "
+                                + "for deep research)"))
                 .field(UiField.number(MAX_TOOL_RESULT_CHARS, "Max tool result chars",
                         isNew ? null : definition.metadata().get(ToolResultPlugin.MAX_RESULT_CHARS))
                         .asEditable()
@@ -191,15 +194,16 @@ public final class AgentFormComponent implements UiComponent {
     /**
      * What the agent already names, in stored order, then every other
      * {@code eligible} agent by name. A named entry stays whatever its
-     * eligibility now, so saving untouched never drops it; deprecated agents
-     * and the agent itself are not offered.
+     * eligibility now — one there is no agent of any more marked as missing —
+     * so changing the list never drops it unseen; deprecated agents and the
+     * agent itself are not offered.
      */
     private List<UiField.Option> candidates(java.util.function.Predicate<ManagedAgent> eligible,
                                             List<String> alreadyNamed) {
         java.util.Set<String> existing = all.stream().map(other -> other.definition().name())
                 .collect(java.util.stream.Collectors.toSet());
         var names = new java.util.LinkedHashSet<String>();
-        alreadyNamed.stream().filter(existing::contains).filter(n -> !isSelf(n)).forEach(names::add);
+        alreadyNamed.stream().filter(n -> !isSelf(n)).forEach(names::add);
         all.stream()
                 .filter(other -> !isSelf(other.definition().name()))
                 .filter(other -> other.status() != ManagedAgent.Status.DEPRECATED)
@@ -207,7 +211,7 @@ public final class AgentFormComponent implements UiComponent {
                 .map(other -> other.definition().name())
                 .sorted()
                 .forEach(names::add);
-        return names.stream().map(n -> UiField.Option.of(n, n)).toList();
+        return names.stream().map(n -> UiField.Option.of(n, existing.contains(n) ? n : n + " (missing)")).toList();
     }
 
     private boolean isSelf(String name) {

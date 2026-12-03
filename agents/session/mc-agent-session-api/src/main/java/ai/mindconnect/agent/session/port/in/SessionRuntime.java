@@ -295,7 +295,7 @@ public interface SessionRuntime extends AutoCloseable {
     /**
      * Says {@code content} in the session and returns the answer; a further message in the same
      * session continues the conversation. A turn that ends without an answer — it stops to ask,
-     * reaches the round cap or is cancelled — is not passed off as an empty answer: it is thrown
+     * runs out of output tokens or is cancelled — is not passed off as an empty answer: it is thrown
      * as the {@link TurnNotCompletedException} the loop's own {@code ask} throws, whose outcome
      * says which and lists what the turn asks; a turn that failed is thrown as a
      * {@link TurnFailedException}, whose failure says what went wrong in a form the caller can act

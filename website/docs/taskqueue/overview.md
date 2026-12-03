@@ -39,8 +39,11 @@ wouldn't force them — they are what keep the cluster path open:
 2. **At-least-once** — a task may run more than once (retry, crash recovery).
    Workers are idempotent or mark progress in domain storage first.
 3. **Cancel is cooperative** — a flag in the store; workers check
-   `ctx.cancelRequested()`. The local queue interrupts the thread only as a
-   best-effort accelerator.
+   `ctx.cancelRequested()`, and a hook (`ctx.onCancel`) tears in-flight work
+   down at once. The local queue interrupts the thread of a worker that
+   registered a hook only when it is still running after the grace period
+   (`withCancelGrace`, 5 s), so it can finish its own work first; a worker
+   without a hook is interrupted at once.
 
 ## Design points
 

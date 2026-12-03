@@ -221,7 +221,7 @@ public final class ResponseReviewPlugin implements Plugin {
         variables.put("agent_response", draft);
         variables.put("last_messages", new ArrayList<>(before));
         String instructions = registry.get(PromptRenderer.class).render(reviewer.instructions(), variables);
-        LlmPrompt prompt = new LlmPrompt(reviewer.modelSettings(), instructions, List.of(),
+        LlmPrompt prompt = new LlmPrompt(reviewer.modelSettings(), instructions, List.of(), null,
                 List.of(TurnMessage.user(List.of(new ContentPart.Text(task(question, draft))))));
         // Through the hooks, as every model call: the draft and the question are what the user said and
         // was told. In the turn the answer belongs to: a cancel of the turn ends the review too.

@@ -268,7 +268,8 @@ together (counted from their messages, so a turn that waits reports what it has
 cost so far; a sub-agent's calls are in its own session). `turns` holds each
 turn of the session that ran in the call, in order, with its own `status`,
 `text`, `usage`, `error` and `errorKind`. A turn that ends without an answer (the
-round cap) is `failed`, and `error` says why. A turn that failed also says what
+output limit) is `failed`, and `error` says why; one that reaches its round cap
+answers in a last model call without tools and completes. A turn that failed also says what
 kind of failure it was in `errorKind`: `rate_limited` (the provider's rate
 limit; trying later may succeed), `model_unavailable` (the provider cannot serve
 for now), `model_not_configured` (the agent names a model no config is called)

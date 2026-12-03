@@ -12,6 +12,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -30,8 +31,8 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * round until the model has answered or something is missing.
  *
  * <p>Everything that happens BETWEEN two rounds happens here, and only here:
- * persist, report, check the cancel, let the user steer, count the round
- * brake. The round knows nothing of it — which limits the round to its
+ * persist, report, check the cancel, let the user steer, count the rounds
+ * up to the round cap. The round knows nothing of it — which limits the round to its
  * actual topic: what to do in this one revolution.
  *
  * <p>One instance serves every turn. What it remembers of a turn lasts as
@@ -50,10 +51,11 @@ public final class DefaultAgentLoop implements AgentLoop {
     private final Set<TurnId> cancelled = ConcurrentHashMap.newKeySet();
 
     /**
-     * @param maxRounds the model rounds a turn may turn before its tool calls
-     *                  are refused: the request after that many rounds gets
-     *                  an error result per call and the turn ends
-     *                  INCOMPLETE:MAX_ROUNDS, for the caller to force an answer
+     * @param maxRounds the model calls a turn may make with tools: the call
+     *                  after that many may call none and its answer ends the
+     *                  turn, completed at the round cap; should the model call
+     *                  tools all the same, they get an error result each and
+     *                  the turn ends INCOMPLETE:MAX_ROUNDS
      */
     public DefaultAgentLoop(AgentRound round, int maxRounds) {
         this.round = round;
@@ -155,11 +157,15 @@ public final class DefaultAgentLoop implements AgentLoop {
                 appendSteering(turn, history);
             }
 
+            // The round cap ends the work, not the turn: the model call after the last allowed
+            // one may call no tool, and what it answers is the turn's answer.
+            boolean closing = modelRounds >= maxRounds && TurnHistory.allToolCallDone(TurnHistory.currentTurn(history));
+            ToolChoice toolChoice = closing ? ToolChoice.NONE : ToolChoice.AUTO;
             AgentRoundAdvisor.RoundContext context = new AgentRoundAdvisor.RoundContext(
                     turnId, sessionId, List.copyOf(history));
             // Advisors wrap the round, the first one outermost.
             AgentRoundAdvisor.Execution execution =
-                    () -> round.execute(turnId, sessionId, history, turn.events());
+                    () -> round.execute(turnId, sessionId, history, turn.events(), toolChoice);
             for (int i = advisors.size() - 1; i >= 0; i--) {
                 AgentRoundAdvisor advisor = advisors.get(i);
                 AgentRoundAdvisor.Execution inner = execution;
@@ -168,7 +174,7 @@ public final class DefaultAgentLoop implements AgentLoop {
             RoundOutcome outcome = execution.proceed();
             total = total.plus(outcome.usage());
 
-            List<TurnMessage> persisted = record(turn, history, costed(outcome));
+            List<TurnMessage> persisted = record(turn, history, closing ? atRoundCap(costed(outcome)) : costed(outcome));
             for (AgentRoundAdvisor advisor : advisors) {
                 try {
                     advisor.afterRoundPersisted(context, persisted);
@@ -201,7 +207,8 @@ public final class DefaultAgentLoop implements AgentLoop {
                 case CALLS_REQUESTED -> {
                     modelRounds++;
                     if (modelRounds > maxRounds) {
-                        log.info("turn {} hit the round cap of {}", turnId, maxRounds);
+                        log.info("turn {} called tools at its round cap of {}, where it could call none", turnId,
+                                maxRounds);
                         // Close the calls just asked for: a call without a result is a
                         // history no provider accepts.
                         record(turn, history, refusedResults(history, maxRounds));
@@ -239,6 +246,12 @@ public final class DefaultAgentLoop implements AgentLoop {
         List<TurnMessage> costed = new ArrayList<>(outcome.added());
         costed.set(0, costed.get(0).withUsage(outcome.usage()));
         return costed;
+    }
+
+    /** The answers of the turn's last model call, each saying that the turn reached its round cap. */
+    private List<TurnMessage> atRoundCap(List<TurnMessage> added) {
+        return added.stream().map(message -> message.type() == TurnMessage.Type.ASSISTANT
+                ? message.atRoundCap(maxRounds) : message).toList();
     }
 
     /** An error result for every call still open in the turn: the cap refused them. */

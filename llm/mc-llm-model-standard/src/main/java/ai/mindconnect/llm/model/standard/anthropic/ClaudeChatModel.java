@@ -309,6 +309,12 @@ public class ClaudeChatModel extends SseStreamingChatModel {
             for (ToolDefinition tool : request.tools()) {
                 describeTool(toolsNode.addObject(), tool, "input_schema", objectMapper);
             }
+            switch (request.toolChoice().type()) {
+                case AUTO -> { }
+                case ANY -> root.putObject("tool_choice").put("type", "any");
+                case NONE -> root.putObject("tool_choice").put("type", "none");
+                case TOOL -> root.putObject("tool_choice").put("type", "tool").put("name", request.toolChoice().name());
+            }
         }
 
         return root;

@@ -242,7 +242,7 @@ Each event is one JSON frame with a `type`:
 | `approval_requested` | a tool is waiting for a human: `text` is the call id, `subSessionId` the session it was made in, `turnId` the turn that waits — see below |
 | `approval_resolved` | the request no longer waits: `text` is the call id, `turnId`, `subSessionId` as on the request, `verdict` is `APPROVED`, `REJECTED` or `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected); take the card away |
 | `incomplete` | `turnId`, `pendingApprovals` — the turn now waits for every question listed; it goes on once they are answered (see [Approvals](#approvals)) |
-| `done` | the turn ended; `reason` is `CANCELLED` when it was cancelled |
+| `done` | the turn ended; `verdict` is how — `COMPLETED` or `INCOMPLETE` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none) and `CANCELLED` when it was cancelled; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
 | `error` | the turn failed; `text` is the message. Only on this endpoint — it is the chat stream's way of reporting a broken turn, not a runtime event |
 
 `DELETE /api/sessions/{id}/chat` cancels a running turn cooperatively: 204 when

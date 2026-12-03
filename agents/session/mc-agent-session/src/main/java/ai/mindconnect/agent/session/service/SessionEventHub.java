@@ -172,7 +172,7 @@ public final class SessionEventHub implements SessionEventPublisher {
         }
         TurnOutcome outcome = turn.outcome().get();
         return SessionEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Done(
-                turn.status(), outcome.text(), outcome.incompleteReason()));
+                turn.status(), outcome.text(), outcome.incompleteReason(), outcome.roundCap()));
     }
 
     @Override

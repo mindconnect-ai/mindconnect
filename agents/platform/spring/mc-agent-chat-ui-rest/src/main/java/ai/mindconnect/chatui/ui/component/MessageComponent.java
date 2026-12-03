@@ -57,7 +57,8 @@ public final class MessageComponent {
     /**
      * Built from the message itself, so the bubble shown the moment a turn is
      * sent matches the one the stored message renders later. The attachment
-     * line is rendering only; the stored text is what the user typed.
+     * line and the round-cap note of an answer are rendering only; the stored
+     * text is what was said.
      */
     public static String userBubble(SessionId sessionId, ai.mindconnect.agent.loop.domain.TurnMessage message) {
         List<String> attached = names(message, AttachmentPlugin.ANNOUNCED);
@@ -74,6 +75,8 @@ public final class MessageComponent {
                 document(out, document.name());
             }
         }
+        message.roundCap().ifPresent(cap -> out.append("\n\n").append(icon("info"))
+                .append(" *Answered at the round cap of ").append(cap).append(" tool rounds; it may leave things open.*"));
         return out.toString();
     }
 

@@ -179,39 +179,47 @@ public class AgentToolUiController {
     }
 
     @PostMapping("/{id}/tools")
-    public ResponseEntity<UiPage> addTool(@PathVariable("id") String idValue,
-                                          @RequestBody Map<String, Object> raw,
-                                          @CurrentUser UserId user) {
+    public ResponseEntity<?> addTool(@PathVariable("id") String idValue,
+                                     @RequestBody Map<String, Object> raw,
+                                     @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
-        return agentManagement.find(id)
-                .map(a -> {
-                    ToolBinding tool = form.tool(ToolBindingId.random(), new FormBody(raw));
-                    updateTools(id, tools -> {
-                        List<ToolBinding> next = new ArrayList<>(tools);
-                        next.add(tool);
-                        return next;
-                    });
-                    return detail.page(idValue, "tools", ToolBindingId.ofOrRandom(tool).value(), user);
-                })
-                .orElse(ResponseEntity.notFound().build());
+        if (agentManagement.find(id).isEmpty()) return ResponseEntity.notFound().build();
+        ToolBinding tool;
+        try {
+            tool = form.newTool(ToolBindingId.random(), new FormBody(raw));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
+        updateTools(id, tools -> {
+            List<ToolBinding> next = new ArrayList<>(tools);
+            next.add(tool);
+            return next;
+        });
+        return detail.page(idValue, "tools", ToolBindingId.ofOrRandom(tool).value(), user);
     }
 
     @PutMapping("/{id}/tools/{toolId}")
-    public ResponseEntity<UiPage> updateTool(@PathVariable("id") String idValue,
-                                             @PathVariable("toolId") String toolIdValue,
-                                             @RequestBody Map<String, Object> raw,
-                                             @CurrentUser UserId user) {
+    public ResponseEntity<?> updateTool(@PathVariable("id") String idValue,
+                                        @PathVariable("toolId") String toolIdValue,
+                                        @RequestBody Map<String, Object> raw,
+                                        @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         ToolBindingId toolId = ToolBindingId.of(toolIdValue);
-        return agentManagement.find(id)
-                .map(a -> {
-                    ToolBinding updated = form.tool(toolId, new FormBody(raw));
-                    updateTools(id, tools -> tools.stream()
-                            .map(t -> ToolBindingId.ofOrRandom(t).equals(toolId) ? updated : t)
-                            .toList());
-                    return detail.page(idValue, "tools", toolId.value(), user);
-                })
-                .orElse(ResponseEntity.notFound().build());
+        var agent = agentManagement.find(id).orElse(null);
+        var stored = agent == null ? null : AgentSetting.tools(agent).stream()
+                .filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst().orElse(null);
+        if (stored == null) return ResponseEntity.notFound().build();
+        ToolBinding updated;
+        try {
+            updated = form.tool(stored, new ToolFormPage(agent, stored, toolRegistry, detail.derivedTools(), json)
+                    .render(), new FormBody(raw));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
+        updateTools(id, tools -> tools.stream()
+                .map(t -> ToolBindingId.ofOrRandom(t).equals(toolId) ? updated : t)
+                .toList());
+        return detail.page(idValue, "tools", toolId.value(), user);
     }
 
     @DeleteMapping("/{id}/tools/{toolId}")

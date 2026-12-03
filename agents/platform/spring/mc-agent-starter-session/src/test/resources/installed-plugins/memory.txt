@@ -170,6 +170,7 @@ migrations.enabled
 namespace
 persistence
 sessions.retention
+task-queue.cancel-grace
 task-queue.maintenance-interval
 task-queue.persistence
 task-queue.retention
