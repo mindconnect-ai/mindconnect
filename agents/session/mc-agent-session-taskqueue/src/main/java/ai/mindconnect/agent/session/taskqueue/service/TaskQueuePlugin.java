@@ -82,7 +82,8 @@ public final class TaskQueuePlugin implements Plugin {
         LocalTaskQueue queue = new LocalTaskQueue(store);
         queue.addListener(LoggingTaskListener.failuresOnly());
         return queue.withRetention(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION))
-                .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL));
+                .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL))
+                .withCancelGrace(registry.setting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE));
     }
 
     @Override
@@ -99,7 +100,7 @@ public final class TaskQueuePlugin implements Plugin {
     public List<Setting<?>> settings() {
         // The queue's own settings, read by whichever plugin makes the queue: declared here, where every runtime has them.
         return List.of(RUN_WORKERS, InstallationSetting.TASK_QUEUE_RETENTION,
-                InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL);
+                InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL, InstallationSetting.TASK_QUEUE_CANCEL_GRACE);
     }
 
     @Override

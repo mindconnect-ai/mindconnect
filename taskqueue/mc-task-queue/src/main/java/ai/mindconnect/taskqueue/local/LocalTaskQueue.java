@@ -67,6 +67,9 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             RetryPolicy.exponentialBackoff(Duration.ofMillis(200), Duration.ofMinutes(5));
     private volatile Duration maintenanceInterval = Duration.ofSeconds(20);
     private volatile Duration retention;   // null = keep terminal records forever
+    private volatile Duration cancelGrace = Duration.ofSeconds(5);
+    /** The running tasks the queue interrupted: what they throw is the interrupt's doing, not a fault. */
+    private final Set<String> forced = ConcurrentHashMap.newKeySet();
     private final Thread dispatcher;
     private final Thread maintenance;
     private volatile boolean open = true;
@@ -114,6 +117,17 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     public LocalTaskQueue withRetention(Duration keepTerminal) {
         this.retention = keepTerminal == null || keepTerminal.isZero() || keepTerminal.isNegative()
                 ? null : keepTerminal;
+        return this;
+    }
+
+    /**
+     * How long a running task that registered a cancel hook ({@link TaskContext#onCancel}) has to end by
+     * itself before the queue interrupts its thread. The hook is the polite stop: the worker finishes its
+     * own work — stores what it has, says how it ended — on a thread that still works. The interrupt is
+     * the forced one, for a worker that ignores the hook and hangs in blocking work.
+     */
+    public LocalTaskQueue withCancelGrace(Duration grace) {
+        this.cancelGrace = grace;
         return this;
     }
 
@@ -172,7 +186,10 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     /**
      * Cancels the task AND, recursively, its non-terminal children — the
      * task-manager kill: a parked parent dies together with the sub-tasks it
-     * spawned. Cooperative for RUNNING tasks, immediate for QUEUED/SUSPENDED.
+     * spawned. Immediate for QUEUED/SUSPENDED. A RUNNING task is stopped in two
+     * stages: its cancel hooks first, and its thread is interrupted only if it
+     * is still running after {@link #withCancelGrace the grace period} — at
+     * once when it registered no hook, since then nothing else reaches it.
      */
     @Override
     public boolean cancel(String taskId) {
@@ -186,9 +203,34 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             turnTerminal(record);                  // was QUEUED or SUSPENDED — nothing running
             signal();
         } else {
-            runHooks(taskId);                         // tear down in-flight work at once
             Thread thread = runningThreads.get(taskId);
-            if (thread != null) thread.interrupt();   // best-effort accelerator
+            Duration grace = runHooks(taskId) ? cancelGrace : Duration.ZERO;
+            // Atomic with the round's deregistration, so the interrupt never reaches a thread that
+            // has moved on to the queue's own bookkeeping or to another task.
+            Runnable interrupt = () -> runningThreads.computeIfPresent(taskId, (id, running) -> {
+                if (running == thread) {
+                    forced.add(id);
+                    running.interrupt();
+                    if (grace.isPositive()) {
+                        log.warn("Task {} did not stop within {} of its cancel; its thread is interrupted", id, grace);
+                    }
+                }
+                return running;
+            });
+            if (thread == null) {
+                return true;
+            } else if (grace.isPositive()) {
+                Thread.ofVirtual().name("cancel-grace-" + taskId).start(() -> {
+                    try {
+                        Thread.sleep(grace.toMillis());
+                        interrupt.run();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            } else {
+                interrupt.run();
+            }
         }
         return true;
     }
@@ -376,6 +418,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         notifyListeners(l -> l.onStarted(record));
         TaskOutcome outcome = null;
         Throwable thrown = null;
+        boolean interrupted = false;
         try {
             // Delivery: whatever arrived since the last round is handed to this
             // execution and leaves the mailbox. Messages sent while we run wait
@@ -396,6 +439,14 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             // this one's cleanup.
             runningThreads.remove(record.id());
             cancelHooks.remove(record.id());
+            interrupted = forced.remove(record.id());
+            // An interrupt the queue sent was for the worker's round; the transition below
+            // (store, listeners) must not inherit it.
+            Thread.interrupted();
+        }
+        if (thrown != null && !interrupted && cancelRequested(record.id())) {
+            // Cancelled wins over failed below; what broke while the task stopped by itself is still a fault.
+            log.warn("Task {} ({}) failed while it stopped after a cancel", record.id(), record.type(), thrown);
         }
 
         // The transition below is the queue's promise-keeping: whatever
@@ -482,9 +533,10 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         return store.find(snapshot.id()).orElse(snapshot);
     }
 
-    private void runHooks(String taskId) {
+    /** Runs the task's cancel hooks; whether it had any. */
+    private boolean runHooks(String taskId) {
         List<Runnable> hooks = cancelHooks.get(taskId);
-        if (hooks == null) return;
+        if (hooks == null) return false;
         for (Runnable hook : List.copyOf(hooks)) {
             try {
                 hook.run();
@@ -492,6 +544,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
                 log.warn("Cancel hook of task {} threw: {}", taskId, e.toString());
             }
         }
+        return true;
     }
 
     private boolean cancelRequested(String taskId) {
