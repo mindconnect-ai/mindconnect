@@ -81,7 +81,7 @@ class VectorToolsPgVectorTest {
     @BeforeEach
     void setUp() throws Exception {
         assumeTrue(reachable(), "no pgvector Postgres reachable — skipping");
-        dropTable();
+        clearRows();
         env = new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
             public <T> Optional<T> get(Class<T> type) {
@@ -106,7 +106,7 @@ class VectorToolsPgVectorTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        if (env != null) dropTable();
+        if (env != null) clearRows();
     }
 
     @Test
@@ -144,10 +144,21 @@ class VectorToolsPgVectorTest {
         }
     }
 
-    private static void dropTable() throws Exception {
+    /** Clears this test's rows; on a fresh database the tables do not exist yet, the stores create them. */
+    private static void clearRows() throws Exception {
         try (Connection c = DriverManager.getConnection(URL, USER, PASSWORD); Statement s = c.createStatement()) {
-            s.execute("DELETE FROM " + TABLE + " WHERE namespace = '" + NS.value() + "'");
-            s.execute("DELETE FROM mc_vector_store_member WHERE namespace = '" + NS.value() + "'");
+            for (String table : List.of(TABLE, "mc_vector_store_member")) {
+                if (exists(s, table)) {
+                    s.execute("DELETE FROM " + table + " WHERE namespace = '" + NS.value() + "'");
+                }
+            }
+        }
+    }
+
+    private static boolean exists(Statement s, String table) throws Exception {
+        try (ResultSet rs = s.executeQuery("SELECT to_regclass('" + table + "') IS NOT NULL")) {
+            rs.next();
+            return rs.getBoolean(1);
         }
     }
 
