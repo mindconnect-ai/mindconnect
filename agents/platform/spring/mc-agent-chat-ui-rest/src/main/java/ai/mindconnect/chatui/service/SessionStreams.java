@@ -19,8 +19,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import ai.mindconnect.agent.loop.domain.TurnId;
-
 /**
  * One live {@link StreamBus} per chat session, outliving the turns that
  * publish into it: clients attach when they open the session, before anything
@@ -63,14 +61,11 @@ public class SessionStreams {
     }
 
     /**
-     * What hears a session between the turns its page started: one per bus, opened with it in the
-     * caller's scope and closed when the bus is discarded. None until {@link #watchWith}.
+     * What draws the turns of a session on its bus: one per bus, opened with it in the caller's scope
+     * and closed when the bus is discarded. None until {@link #watchWith}.
      */
     private final Map<String, TurnWatch> watches = new ConcurrentHashMap<>();
     private volatile Function<String, TurnWatch> watcher = channelId -> null;
-
-    /** The turn of each channel a request of the chat followed last, see {@link #ownTurn}. */
-    private final Map<String, TurnId> ownTurns = new ConcurrentHashMap<>();
 
     /** Opens the watch of each bus from now on; {@code watcher} answers null for a channel it does not watch. */
     public void watchWith(Function<String, TurnWatch> watcher) {
@@ -86,22 +81,7 @@ public class SessionStreams {
         return bus;
     }
 
-    /**
-     * A request of the chat follows {@code turn} itself: a watch that hears the turn late, after that
-     * request let it go, must not draw it a second time.
-     */
-    public void ownTurn(String channelId, TurnId turn) {
-        ownTurns.put(channelId, turn);
-    }
-
-    public boolean isOwnTurn(String channelId, TurnId turn) {
-        return turn.equals(ownTurns.get(channelId));
-    }
-
-    /**
-     * A page attached to the channel: a turn the server started before anybody listened is drawn
-     * from now on, as a reload in the middle of the chat's own turn sees it.
-     */
+    /** A page attached to the channel: a turn that began before anybody listened is drawn from now on. */
     public void pageAttached(String channelId) {
         TurnWatch watch = watches.get(channelId);
         if (watch != null) watch.pageAttached();
@@ -203,7 +183,6 @@ public class SessionStreams {
             }
             if (bus.subscriberCount() == 0 && !busy.contains(channelId) && buses.remove(channelId, bus)) {
                 closeWatch(channelId);
-                ownTurns.remove(channelId);
                 log.debug("Closed idle session stream {}", channelId);
             }
         }

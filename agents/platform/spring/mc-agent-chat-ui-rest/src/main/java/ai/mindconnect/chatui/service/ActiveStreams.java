@@ -10,8 +10,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The chat turns running right now, keyed by the {@code Sui-Stream-Channel}
- * id, so a reload can find and cancel its turn. Process-local on purpose.
+ * The chat turns drawn right now — from their beginning to their end, waits
+ * for an answer included — keyed by the {@code Sui-Stream-Channel} id, so a
+ * reload can find and cancel its turn. Process-local on purpose.
  */
 @Component
 public class ActiveStreams {
@@ -29,18 +30,13 @@ public class ActiveStreams {
      *                   {@code () -> sessionTurns.cancel(sessionId)}.
      */
     public record Handle(String channelId, String label, String returnHref,
-                         Instant startedAt, Runnable cancel, StreamBus bus) { }
+                         Instant startedAt, Runnable cancel) { }
 
     private final Map<String, Handle> streams = new ConcurrentHashMap<>();
 
     /** Registers or replaces: a stale entry from a crashed run must not block a re-attempt. */
     public void register(Handle handle) {
         streams.put(handle.channelId(), handle);
-    }
-
-    /** Registers only when nothing streams on the channel yet; whether it did. */
-    public boolean registerIfAbsent(Handle handle) {
-        return streams.putIfAbsent(handle.channelId(), handle) == null;
     }
 
     /** Only this handle: a turn that ends must not take the entry of a newer one with it. */

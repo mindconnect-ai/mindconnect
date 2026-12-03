@@ -19,7 +19,11 @@ class ToolCallHistoryTest {
 
     /** No sub-sessions resolve: the card is built from the call alone. */
     private final ToolCallHistory history = new ToolCallHistory(ai.mindconnect.agent.SessionId.of("s1"),
-            (callId, running, input, result) -> List.of(), new JsonMapperFactory(List.of()).create());
+            (callId, running, input, result) -> List.of(), false, new JsonMapperFactory(List.of()).create());
+
+    /** The same, on a page drawn while a turn of the session is under way. */
+    private final ToolCallHistory underway = new ToolCallHistory(ai.mindconnect.agent.SessionId.of("s1"),
+            (callId, running, input, result) -> List.of(), true, new JsonMapperFactory(List.of()).create());
 
     @Test
     void a_finished_batch_of_sub_agents_is_headed_by_the_agents_it_ran() throws Exception {
@@ -59,6 +63,36 @@ class ToolCallHistoryTest {
                 history.buildHistoricTaskCards(said, 0, 3).stream().map(TaskCardComponent::render).toList());
 
         assertThat(cards).contains("↳ explorer");
+    }
+
+    /**
+     * A page rendered mid-turn shows each call without a result running, under the node the live
+     * stream drew it with, so the result the stream sends lands on it; two calls of one tool are two cards.
+     */
+    @Test
+    void a_call_without_a_result_runs_under_its_live_node_while_the_turn_is_under_way() throws Exception {
+        ai.mindconnect.agent.loop.domain.TurnId turn = ai.mindconnect.agent.loop.domain.TurnId.of("t1");
+        List<ManagedMessage> said = List.of(
+                message(1, TurnMessage.toolCalls(List.of(
+                        ToolCall.of("c1", "bash", Map.of("command", "sleep 25")),
+                        ToolCall.of("c2", "bash", Map.of("command", "sleep 5")))).inTurn(turn)),
+                message(2, TurnMessage.toolResult("c2", "bash", "slept", false).inTurn(turn)));
+
+        List<TaskCardComponent> cards = underway.buildHistoricTaskCards(said, 0, 3);
+
+        assertThat(cards).hasSize(2);
+        assertThat(cards.get(0).id()).isEqualTo(ToolCallHistory.runningCallNodeId(turn, "c1"));
+        assertThat(new ObjectMapper().writeValueAsString(cards.get(0).render())).contains("sleep 25", "running");
+        assertThat(new ObjectMapper().writeValueAsString(cards.get(1).render())).contains("slept");
+    }
+
+    /** Without a turn under way such a call runs no more: it is not drawn as running. */
+    @Test
+    void a_call_without_a_result_is_not_drawn_running_when_no_turn_is_under_way() {
+        List<ManagedMessage> said = List.of(message(1, TurnMessage.toolCalls(List.of(
+                ToolCall.of("c1", "bash", Map.of("command", "sleep 25"))))));
+
+        assertThat(history.buildHistoricTaskCards(said, 0, 2)).isEmpty();
     }
 
     private static ManagedMessage message(int sequence, TurnMessage message) {

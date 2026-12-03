@@ -23,13 +23,26 @@ public final class ToolCallHistory {
     private final MessageListComponent.SubAgentTreeProvider subAgentTree;
     /** Whose messages these are: a long result is downloaded from that session. */
     private final ai.mindconnect.agent.SessionId sessionId;
+    /** Whether a turn of the session is under way, so a call without a result still runs. */
+    private final boolean turnUnderway;
     private final ObjectMapper json;
 
     public ToolCallHistory(ai.mindconnect.agent.SessionId sessionId,
-                           MessageListComponent.SubAgentTreeProvider subAgentTree, ObjectMapper json) {
+                           MessageListComponent.SubAgentTreeProvider subAgentTree, boolean turnUnderway,
+                           ObjectMapper json) {
         this.sessionId = sessionId;
         this.subAgentTree = subAgentTree;
+        this.turnUnderway = turnUnderway;
         this.json = json;
+    }
+
+    /**
+     * The node of a call's card while it runs, the same whether the live stream drew it or a page
+     * rendered mid-turn: the stream's result then lands on either. The turn keeps it apart from a
+     * call of an earlier turn that was given the same id.
+     */
+    public static String runningCallNodeId(ai.mindconnect.agent.loop.domain.TurnId turn, String callId) {
+        return "task-call-" + (turn == null ? "" : turn.value() + "-") + callId;
     }
 
     /**
@@ -45,6 +58,9 @@ public final class ToolCallHistory {
         java.util.Map<String, String> nameByCallId = new java.util.HashMap<>();
         // The tool each call stood for, as the call carries it: a sub-agent tool may have been called under an alias.
         java.util.Map<String, String> toolByCallId = new java.util.HashMap<>();
+        // Every call with an id, in the order made, and the turn that made it.
+        java.util.Map<String, ToolCall> calls = new java.util.LinkedHashMap<>();
+        java.util.Map<String, ai.mindconnect.agent.loop.domain.TurnId> turnByCallId = new java.util.HashMap<>();
 
         // Reserve the slots: the thought that led to the calls, then one per call.
         for (ManagedMessage m : sorted) {
@@ -59,7 +75,11 @@ public final class ToolCallHistory {
                     if (call.tool() != null) toolByCallId.put(id, call.tool());
                     argsByCallId.put(id, json.writerWithDefaultPrettyPrinter()
                             .writeValueAsString(call.arguments()));
-                    if (!id.isEmpty()) byCallId.putIfAbsent(id, List.of());
+                    if (!id.isEmpty()) {
+                        byCallId.putIfAbsent(id, List.of());
+                        calls.put(id, call);
+                        turnByCallId.put(id, m.message().turnId());
+                    }
                 }
             } catch (Exception ignored) {}
         }
@@ -111,24 +131,20 @@ public final class ToolCallHistory {
             } catch (Exception ignored) {}
         }
 
-        // Sub-agents still running on a reload mid-turn: the TOOL_CALL is
-        // persisted before dispatch, so the call id is known without a result.
-        for (ManagedMessage m : sorted) {
-            if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
-            if (m.message().type() != TurnMessage.Type.TOOL_CALL) continue;
-            try {
-                for (ToolCall call : m.message().toolCalls()) {
-                    String id   = call.callId() == null ? "" : call.callId();
-                    boolean isSubAgent = isSubAgent(call.tool());
-                    if (!isSubAgent || id.isEmpty() || !byCallId.getOrDefault(id, List.of()).isEmpty()) continue;
-                    List<TaskCardComponent> subCards = subAgentTree.cardsFor(
-                            id, true, argsByCallId.get(id), null);
-                    if (subCards != null && !subCards.isEmpty()) {
-                        byCallId.put(id, subCards);
-                    }
+        // The calls without a result: the TOOL_CALL is stored before the call runs, so a page drawn
+        // mid-turn shows them running as the live stream does. A sub-agent's shows its session's tree.
+        calls.forEach((id, call) -> {
+            if (!byCallId.get(id).isEmpty()) return;
+            if (isSubAgent(call.tool())) {
+                List<TaskCardComponent> subCards = subAgentTree.cardsFor(id, true, argsByCallId.get(id), null);
+                if (subCards != null && !subCards.isEmpty()) {
+                    byCallId.put(id, subCards);
                 }
-            } catch (Exception ignored) {}
-        }
+            } else if (turnUnderway) {
+                byCallId.put(id, List.of(TaskCardComponent.runningTool(
+                        runningCallNodeId(turnByCallId.get(id), id), call.toolName(), call.arguments(), json)));
+            }
+        });
 
         return byCallId.values().stream().flatMap(List::stream).toList();
     }
@@ -148,7 +164,8 @@ public final class ToolCallHistory {
         }
     }
 
-    private static boolean isSubAgent(String tool) {
+    /** Whether a call of this tool runs a sub-agent, whose card is the sub-agent's, not the call's. */
+    public static boolean isSubAgent(String tool) {
         return "run_agent".equals(tool) || "run_agents".equals(tool);
     }
 }

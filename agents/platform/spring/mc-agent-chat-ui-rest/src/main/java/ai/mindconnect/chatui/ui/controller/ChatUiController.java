@@ -7,9 +7,7 @@ import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.plugin.attachment.Attachment;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
-import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.SessionId;
@@ -39,7 +37,6 @@ import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.component.ChatAgent;
 import ai.mindconnect.chatui.ui.component.TaskCardComponent;
 import ai.mindconnect.chatui.ui.page.ChatPage;
-import ai.mindconnect.common.LoggingContext;
 import ai.mindconnect.ui.model.UiAction;
 
 import ai.mindconnect.ui.model.UiList;
@@ -51,7 +48,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
@@ -60,7 +56,6 @@ import ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.ToolState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.session.port.in.SessionService;
@@ -139,33 +134,17 @@ public class ChatUiController {
         this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
     }
 
-    /** Every chat a page listens to is watched for the turns no request of the chat started. */
+    /**
+     * Every chat a page listens to is watched, and its watch draws each of its turns — whoever started
+     * it, wherever it is answered ({@link ai.mindconnect.chatui.service.TurnWatch}).
+     */
     @jakarta.annotation.PostConstruct
     void watchSessions() {
+        var turnService = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class);
         sessionStreams.watchWith(channelId -> SessionOwnership.sessionIdOf(channelId)
-                .map(chat -> new ai.mindconnect.chatui.service.TurnWatch(sessionService,
-                        registry.get(ai.mindconnect.agent.session.port.in.TurnService.class), chat,
-                        (watch, first) -> drawServerTurn(watch, first.turnId().orElseThrow()),
-                        watch -> sessionTurns.unfinished(watch.chat())
-                                .ifPresent(turn -> drawServerTurn(watch, turn))))
+                .map(chat -> new ai.mindconnect.chatui.service.TurnWatch(sessionService, turnService, chat,
+                        (turn, late) -> drawTurn(chat, turn, late)))
                 .orElse(null));
-    }
-
-    /**
-     * Draws a turn of the chat that no request here follows — the server's own, such as a background
-     * sub-agent's report — on the session's stream, as a submitted turn is drawn: the messages stored
-     * so far, then the live rest.
-     */
-    private void drawServerTurn(ai.mindconnect.chatui.service.TurnWatch watch, TurnId turn) {
-        SessionId chat = watch.chat();
-        String channelId = SessionOwnership.channelOf(chat);
-        if (activeStreams.findHandle(channelId).isPresent() || sessionStreams.isOwnTurn(channelId, turn)) {
-            return;
-        }
-        var session = sessionManagement.find(chat).orElse(null);
-        if (session == null) return;
-        log.info("Drawing turn {} of session {}, which no request of the chat started", turn.value(), chat.value());
-        runTurnStream(session, effective(session), null, true, turn, handler -> watch.follow(turn, handler));
     }
 
     /**
@@ -429,37 +408,6 @@ public class ChatUiController {
         return ResponseEntity.ok(redrawnPicker(saved, dirBrowser.list(saved.userId().value(),
                         saved.directories().workingDirectory().map(String::valueOf).orElse(null)))
                 .toast(ai.mindconnect.ui.model.UiToast.success("Removed " + path).title("Additional directories")));
-    }
-
-    /**
-     * Starts a turn in the chat and follows it, with the sessions of the sub-agents under it, to its
-     * first standstill.
-     *
-     * @return the turn's answer, see {@link ai.mindconnect.chatui.service.TurnWatch#answerOf}
-     */
-    private java.util.concurrent.CompletableFuture<String> startTurn(
-            SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> input,
-            SessionEventListener live) {
-        return followOwnTurn(sessionId, live, () -> Optional.of(sessionTurns.submit(sessionId, input)))
-                .orElseThrow();
-    }
-
-    /**
-     * Follows the chat's turn {@code starting} sets going to its first standstill, marked as drawn
-     * here before it can end, so the session's watch leaves it alone.
-     *
-     * @return empty when {@code starting} set nothing going
-     */
-    private Optional<java.util.concurrent.CompletableFuture<String>> followOwnTurn(
-            SessionId chat, SessionEventListener live,
-            java.util.function.Supplier<Optional<TurnId>> starting) {
-        String channelId = SessionOwnership.channelOf(chat);
-        return starting.get().map(turn -> {
-            sessionStreams.ownTurn(channelId, turn);
-            var follow = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class).follow(turn, live);
-            follow.standstill().whenComplete((stood, failure) -> follow.close());
-            return follow.standstill().thenApply(ai.mindconnect.chatui.service.TurnWatch::answerOf);
-        });
     }
 
     /** The card helpers know a sub-agent's run by a UUID; its session's id gives one. */
@@ -1036,11 +984,16 @@ public class ChatUiController {
             test = sessionManagement.open(spec);
             // Spares the title generator a call for a session that is gone in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
-            String answer = startTurn(SessionOwnership.idOf(test), List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)),
-                    event -> { })
-                    .get(SUBAGENT_TEST_TIMEOUT.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
-            return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.answered(
-                    answer, System.currentTimeMillis() - start);
+            TurnId turn = sessionTurns.submit(SessionOwnership.idOf(test),
+                    List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)));
+            try (var follow = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class)
+                    .follow(turn, event -> { })) {
+                String answer = follow.standstill()
+                        .get(SUBAGENT_TEST_TIMEOUT.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)
+                        .answered().text();
+                return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.answered(
+                        answer, System.currentTimeMillis() - start);
+            }
         } catch (java.util.concurrent.TimeoutException e) {
             sessionTurns.cancel(test.id());
             return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.failed(
@@ -1309,31 +1262,6 @@ public class ChatUiController {
                 .orElse(null);
     }
 
-    @PostMapping("/sessions/{sessionId}/chat")
-    public ResponseEntity<UiPatch> chat(@PathVariable("sessionId") String sessionIdValue,
-                                        @RequestBody Map<String, Object> raw,
-                                        @CurrentUser UserId user) {
-        SessionId sessionId = SessionId.of(sessionIdValue);
-        var body    = new FormBody(raw);
-        String text = body.str("message");
-        if (text == null || text.isBlank()) {
-            return ResponseEntity.badRequest().build();
-        }
-
-        var sessionOpt = ownedSession(sessionId, user);
-        if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var agentOpt = java.util.Optional.of(effective(sessionOpt.get()));
-        if (agentOpt.isEmpty()) return ResponseEntity.notFound().build();
-        var agent = agentOpt.get();
-
-        try (var ctx = LoggingContext.session(sessionId, null, agent.definition().name())) {
-            startTurn(sessionId, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(text)), event -> { })
-                    .join();
-        }
-
-        return ResponseEntity.ok(buildChatPage(sessionOpt.get(), agent).chatTurnComplete());
-    }
-
     /** Cooperative: 204 once a live turn is signalled, 404 when none runs or the session is not the caller's. */
     @DeleteMapping("/sessions/{sessionId}/chat")
     public ResponseEntity<Void> cancelChat(@PathVariable("sessionId") String sessionIdValue,
@@ -1386,18 +1314,22 @@ public class ChatUiController {
         if (sessionOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        var agentOpt = java.util.Optional.of(effective(sessionOpt.get()));
-        if (agentOpt.isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
-        return runChatStream(sessionOpt.get(), agentOpt.get(), text, false);
+        submit(sessionId, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(text)));
+        return ResponseEntity.ok(UiPatch.of());
     }
 
     /**
-     * The answer to any approval card; the call id is the whole identity. Where
-     * the chat's own turn waits for it and nothing streams on the session, the
-     * continuation is drawn as a turn of its own, since a turn's stream ends where
-     * it waits; otherwise the stream underway carries it. A stale card delivers
+     * Sets the turn going, on a session whose stream is open: its watch then hears the turn from its
+     * beginning and draws it on the session's stream, the one every page of the chat reads.
+     */
+    private void submit(SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> input) {
+        sessionStreams.bus(SessionOwnership.channelOf(sessionId));
+        sessionTurns.submit(sessionId, input);
+    }
+
+    /**
+     * The answer to any approval card; the call id is the whole identity. The turn goes on, and the
+     * session's watch draws it on, as it does for an answer given anywhere else. A stale card delivers
      * nothing and is just removed.
      *
      * <p>Only the card goes, never the whole list: a list rebuilt from history
@@ -1410,33 +1342,12 @@ public class ChatUiController {
                                                     @RequestParam(defaultValue = "once") String scope,
                                                     @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        var sessionOpt = ownedSession(sessionId, user);
-        if (sessionOpt.isEmpty()) return ResponseEntity.notFound().build();
-        java.util.function.Supplier<Optional<TurnId>> answering = () -> sessionTurns.answerApproval(sessionId,
-                callId, approved, "session".equalsIgnoreCase(scope));
-        boolean delivered;
-        if (activeStreams.findHandle(SessionOwnership.channelOf(sessionId)).isEmpty() && ownTurnWaits(sessionId)) {
-            boolean[] answered = {false};
-            var session = sessionOpt.get();
-            runTurnStream(session, effective(session), null, false, null, handler -> {
-                Optional<java.util.concurrent.CompletableFuture<String>> following =
-                        followOwnTurn(sessionId, handler, answering);
-                answered[0] = following.isPresent();
-                return following.orElseGet(() -> java.util.concurrent.CompletableFuture.completedFuture(""));
-            });
-            delivered = answered[0];
-        } else {
-            delivered = answering.get().isPresent();
-        }
+        if (ownedSession(sessionId, user).isEmpty()) return ResponseEntity.notFound().build();
+        boolean delivered = sessionTurns.answerApproval(sessionId, callId, approved,
+                "session".equalsIgnoreCase(scope)).isPresent();
         log.info("POST /chat/api/sessions/{}/approval call={} approved={} scope={} delivered={}",
                 sessionId.value(), callId, approved, scope, delivered);
         return ResponseEntity.ok(ai.mindconnect.chatui.ui.component.MessageListComponent.removeApprovalCard(callId));
-    }
-
-    /** Whether the chat's own turn stands still, waiting for an answer. */
-    private boolean ownTurnWaits(SessionId chat) {
-        var turns = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class);
-        return turns.unfinishedTurn(chat).filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent();
     }
 
     /**
@@ -1453,11 +1364,6 @@ public class ChatUiController {
         if (sessionOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        var agentOpt = java.util.Optional.of(effective(sessionOpt.get()));
-        if (agentOpt.isEmpty()) {
-            return ResponseEntity.badRequest().build();
-        }
-
         // Its parts, so an image sent with it is sent again.
         java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> parts = sessionManagement.messages(sessionId).stream()
                 .filter(m -> m.sequence() == seq)
@@ -1476,311 +1382,81 @@ public class ChatUiController {
         sessionManagement.deleteFrom(sessionId, seq);
         log.info("Regenerate session={} from seq={} (deleted to end, re-running turn)", sessionId, seq);
 
-        // initialRefresh: the deleted messages leave the DOM before the turn streams.
+        // The deleted messages leave every page before the turn is drawn: on its stream, ahead of it.
         var session = sessionOpt.get();
-        return runTurnStream(session, agentOpt.get(), parts, true, null,
-                handler -> startTurn(SessionOwnership.idOf(session), parts, handler));
+        publishPatch(sessionStreams.bus(SessionOwnership.channelOf(sessionId)),
+                buildChatPage(session, effective(session)).headerOnly());
+        submit(sessionId, parts);
+        return ResponseEntity.ok(UiPatch.of());
     }
 
-    /**
-     * The user bubble as the message will be stored, by the same rules the
-     * runtime applies, so attachments show before the answer rather than after
-     * the turn.
-     */
-    private String userBubble(ManagedSession session, java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> parts) {
-        var id = session.id();
-        var history = sessionManagement.messages(id).stream()
-                .map(ai.mindconnect.agent.management.domain.ManagedMessage::message).toList();
-        var attached = Attachment.of(
-                sessionManagement.find(id).orElseThrow().metadata());
-        return ai.mindconnect.chatui.ui.component.MessageComponent.userBubble(SessionOwnership.idOf(session),
-                AttachmentPlugin.userMessage(
-                        attached, history, parts, Map.of()));
-    }
-
-    /** @param initialRefresh push a full message-list refresh before the turn starts */
-    private ResponseEntity<ai.mindconnect.ui.model.UiPatch> runChatStream(ManagedSession session,
-                                                                          ManagedAgent agent,
-                                                                          String text, boolean initialRefresh) {
-        return runTurnStream(session, agent, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(text)), initialRefresh, null,
-                handler -> startTurn(SessionOwnership.idOf(session), List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(text)), handler));
-    }
-
-    /**
-     * Publishes a turn's patches on the session's bus.
-     *
-     * @param userParts echoed as a user bubble; {@code null} for a turn nobody typed into this chat
-     * @param serverTurn a turn no request of the chat started, drawn only while nothing else streams
-     *                   on the session; {@code null} for a turn this request starts
-     */
-    private ResponseEntity<ai.mindconnect.ui.model.UiPatch> runTurnStream(ManagedSession session,
-                                                                          ManagedAgent agent,
-                                                                          java.util.List<ai.mindconnect.agent.loop.domain.ContentPart> userParts,
-                                                                          boolean initialRefresh,
-                                                                          TurnId serverTurn,
-                                                                          java.util.function.Function<SessionEventListener, java.util.concurrent.CompletableFuture<String>> turnStarter) {
-        SessionId sessionId = SessionOwnership.idOf(session);
-        // Channel id == the message list's id, so every client resolves the same stream.
-        String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(sessionId);
-        String returnHref = "/chat/sessions/" + sessionId.value();
-        String streamLabel = agent.definition().name() != null ? agent.definition().name() : "Agent";
-        // Never reused: a failed or cancelled turn's nodes stay on the page.
-        String turnKey = liveNodeKey();
-        String pendingId  = "bot-pending-"  + sessionId.value() + "-" + turnKey;
-        String typingId   = "bot-typing-"   + sessionId.value() + "-" + turnKey;
-
-        // Built once from the pre-turn history; the final refresh rebuilds from what was persisted.
-        ChatPage liveView = buildChatPage(session, agent);
-
-        // The turn publishes into the session's stream, which every client is
-        // attached to, the submitter included: one path for everyone, and this
-        // request returns as soon as the turn is queued.
-        var bus = sessionStreams.bus(channelId);
-
-        // So the page renderer and /chat/api/streams see that the session streams.
-        var handle = new ai.mindconnect.chatui.service.ActiveStreams.Handle(
-                channelId,
-                streamLabel,
-                returnHref,
-                java.time.Instant.now(),
-                () -> sessionTurns.cancel(sessionId),
-                bus);
-        if (serverTurn == null) {
-            activeStreams.register(handle);
-        } else if (!activeStreams.registerIfAbsent(handle)) {
-            return ResponseEntity.ok(ai.mindconnect.ui.model.UiPatch.of());
-        } else if (sessionStreams.isOwnTurn(channelId, serverTurn)) {
-            // A request of the chat followed this turn and let it go between the two looks.
-            activeStreams.deregister(handle);
-            return ResponseEntity.ok(ai.mindconnect.ui.model.UiPatch.of());
+    /** The drawing of one turn of the chat on the session's stream; nothing for a chat that is gone. */
+    private SessionEventListener drawTurn(SessionId chat, TurnId turn, boolean late) {
+        var session = sessionManagement.find(chat).orElse(null);
+        if (session == null) {
+            return event -> { };
         }
+        log.info("Drawing turn {} of session {}{}", turn.value(), chat.value(), late ? ", from what is stored" : "");
+        var agent = effective(session);
+        String channelId = SessionOwnership.channelOf(chat);
+        var handle = new ai.mindconnect.chatui.service.ActiveStreams.Handle(channelId,
+                agent.definition().name() != null ? agent.definition().name() : "Agent",
+                "/chat/sessions/" + chat.value(), java.time.Instant.now(), () -> sessionTurns.cancel(chat));
+        activeStreams.register(handle);
         sessionStreams.turnStarted(channelId);
-
-        if (initialRefresh) {
-            publishPatch(bus, liveView.headerOnly());
-        }
-
-        if (userParts != null) {
-            publishPatch(bus, liveView.streamStart(userBubble(session, userParts), typingId));
-            // The catch-up frame until the first token: nothing rendered from history has the bubble.
-            sessionStreams.rememberBubble(channelId, json(liveView.streamTyping(typingId)));
+        // With the handle in place: the page of a turn under way, its calls without a result running.
+        TurnDrawing drawing = new TurnDrawing(chat, turn, handle, buildChatPage(session, agent));
+        if (late) {
+            var turns = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class);
+            drawing.join(turns.find(turn).filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent(),
+                    openCalls(turns.messages(chat, turn), turn));
         } else {
-            publishPatch(bus, liveView.streamResume());
+            drawing.begin();
         }
+        return drawing;
+    }
 
-        StringBuilder cumulativeText = new StringBuilder();
-        final boolean[] pendingAppended = new boolean[]{false};
-        // One thinking card per stretch of reasoning and per scope (the
-        // top-level agent, each running sub-agent), closed by whatever the
-        // thought led to.
-        java.util.Map<String, LiveThinking> thinkings = new java.util.HashMap<>();
+    /** The chat's page as stored now. */
+    private ChatPage storedPage(SessionId chat) {
+        var session = sessionManagement.find(chat).orElseThrow();
+        return buildChatPage(session, effective(session));
+    }
 
-        LiveTurn live = new LiveTurn(liveView, bus);
-        // One event at a time: parallel sub-agents deliver events from several
-        // workers at once, and the live state lives in plain maps and fields.
-        final Object liveLock = new Object();
-        Consumer<StreamEvent> onEvent = event -> {
-            synchronized (liveLock) {
-                // Anything that is not more thinking closes the open card of this scope.
-                LiveThinking thinking = thinkingFor(thinkings, sessionId, null);
-                if (!(event instanceof TurnStreamEvent.Thinking)) {
-                    closeThinking(thinking, liveView, bus, event instanceof TurnStreamEvent.TextDelta);
-                }
-                switch (event) {
-                    case TurnStreamEvent.Thinking reasoning ->
-                        onThinking(thinking, null, reasoning.text(), liveView, bus);
-                    case TurnStreamEvent.TextDelta text -> {
-                        cumulativeText.append(text.text());
-                        if (!pendingAppended[0]) {
-                            // Kept as the catch-up frame: every later token is a
-                            // REPLACE that would land nowhere without the bubble.
-                            sessionStreams.rememberBubble(channelId,
-                                    publishPatch(bus, liveView.streamFirstToken(pendingId, typingId)));
-                            pendingAppended[0] = true;
-                        }
-                        // Cumulative, so the newest patch alone restores the reply so far.
-                        sessionStreams.rememberText(channelId,
-                                publishPatch(bus, liveView.streamToken(pendingId, cumulativeText.toString())));
-                    }
-                    case SessionStreamEvent.Steered steered -> publishPatch(bus,
-                            ai.mindconnect.chatui.ui.component.SubAgentMessage.of(steered.text())
-                                    .map(said -> liveView.steeredBySubAgent(said.speaker(), said.bubble()))
-                                    .orElseGet(() -> liveView.steered(MessageComponent.userBubble(
-                                            SessionOwnership.idOf(session), TurnMessage.user(steered.text())))));
-                    case TurnStreamEvent.MessageWritten appended -> {
-                        if (appended.message().type() == TurnMessage.Type.TOOL_CALL) {
-                            // The message carrying this call carries the thought before it too,
-                            // and history renders it: a joiner must not get the live card as well.
-                            sessionStreams.forgetCardsStartingWith(channelId,
-                                    "task-think-" + sessionId.value() + "-");
-                        }
-                        drawToolMessage(appended.message(), null, live);
-                    }
-                    default -> { }
-                }
+    /** The calls of a turn that run now, written before anybody drew the turn: their cards came with the stored list. */
+    private static List<LiveTask> openCalls(List<TurnMessage> written, TurnId turn) {
+        java.util.Set<String> answered = new java.util.HashSet<>();
+        written.stream().filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
+                .forEach(message -> message.callId().ifPresent(answered::add));
+        List<LiveTask> open = new ArrayList<>();
+        for (TurnMessage message : written) {
+            for (ai.mindconnect.agent.loop.domain.ToolCall call : message.toolCalls()) {
+                if (answered.contains(call.callId())
+                        || ai.mindconnect.chatui.ui.component.ToolCallHistory.isSubAgent(call.tool())) continue;
+                open.add(new LiveTask(ai.mindconnect.chatui.ui.component.ToolCallHistory.runningCallNodeId(turn,
+                        call.callId()), call.callId(), call.toolName(), false, call.arguments(), null));
             }
-        };
-        java.util.function.BiConsumer<SessionId, String> onSubAgentStarted = (subSession, agentName) -> {
-            synchronized (liveLock) {
-                java.util.UUID taskId = taskOf(subSession);
-                if (live.tasks.containsKey("sub-" + taskId)) {
-                    return;
-                }
-                log.info("sub-agent started: {}", agentName);
-                // One the chat's own turn called has no card above it.
-                java.util.UUID caller = sessionService.find(subSession)
-                        .flatMap(Session::parentId)
-                        .map(ChatUiController::taskOf).orElse(null);
-                startSubAgentCard(live, live.tasks.containsKey("sub-" + caller) ? caller : null,
-                        subSession, agentName);
-            }
-        };
-        java.util.function.BiConsumer<SessionId, StreamEvent> onSubAgentEvent =
-                (subSession, event) -> {
-            synchronized (liveLock) {
-                closeThinking(thinkingFor(thinkings, sessionId, null), liveView, bus, false);
-                java.util.UUID taskId = taskOf(subSession);
-                LiveTask card = live.tasks.get("sub-" + taskId);
-                if (card == null) {
-                    return;
-                }
-                String agentName = card.name;
-                // Same rule as at the top level, in the sub-agent's nested list.
-                String scope = scopeOf(taskId, live.taskToSession);
-                LiveThinking thinking = thinkingFor(thinkings, sessionId, scope);
-                if (!(event instanceof TurnStreamEvent.Thinking)) {
-                    closeThinking(thinking, liveView, bus, false);
-                }
-                switch (event) {
-                    case TurnStreamEvent.Thinking reasoning ->
-                        onThinking(thinking, scope, reasoning.text(), liveView, bus);
-                    case TurnStreamEvent.MessageWritten appended ->
-                        drawToolMessage(appended.message(), taskId, live);
-                    case SessionStreamEvent.SubAgentDone ended -> {
-                        log.info("sub-agent done: {}", agentName);
-                        finishSubAgentCard(live, taskId, ended.text() == null ? "" : ended.text());
-                    }
-                    default -> { }
-                }
-            }
-        };
-        List<TaskCardComponent> reviewerVerdicts = new ArrayList<>();
-        Consumer<SessionEvent> onReview = notice -> {
-            String nodePrefix = "task-reviewer-" + sessionId.value() + "-" + turnKey + "-";
-            synchronized (liveLock) {
-                notice.as(ResponseReviewPlugin.REVIEW_STARTED).ifPresent(started -> publishPatch(bus, appendCard(liveView,
-                        null, TaskCardComponent.runningReviewer(nodePrefix + started.reviewer(), started.reviewer()))));
-                notice.as(ResponseReviewPlugin.REVIEW_FINISHED).ifPresent(finished -> {
-                    var verdict = TaskCardComponent.doneReviewer(nodePrefix + finished.reviewer(), finished.reviewer(),
-                            finished.verdict().name(), null);
-                    publishPatch(bus, liveView.streamTaskUpdate(verdict));
-                    // Kept for after the turn: a review is not part of the stored history.
-                    reviewerVerdicts.add(verdict);
-                });
-            }
-        };
-        Consumer<TurnInterruptionEvent.ApprovalRequested> asked = approval -> {
-            synchronized (liveLock) {
-                closeThinking(thinkingFor(thinkings, sessionId, null), liveView, bus, false);
-                // Durable already; this is the live mirror.
-                publishPatch(bus, liveView.appendApprovalCard(approvalCard(sessionId, approval.interruptionId(),
-                        approval.toolName(), approval.arguments(), approval.originSessionId(), approval.forSession())));
-            }
-        };
-        // Answered here, in another client, or by nobody in time: the card goes wherever it stands.
-        Consumer<SessionStreamEvent.ApprovalResolved> resolved = resolution -> {
-            synchronized (liveLock) {
-                publishPatch(bus, liveView.approvalResolved(resolution.interruptionId(),
-                        resolution.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
-            }
-        };
-        SessionId chat = sessionId;
-        java.util.concurrent.CompletableFuture<String> answer = turnStarter.apply(event -> {
-            boolean own = event.sessionId().equals(chat);
-            switch (event.event()) {
-                // Whoever asks, the card stands in this chat.
-                case TurnInterruptionEvent.ApprovalRequested approval -> asked.accept(approval);
-                case SessionStreamEvent.ApprovalResolved resolution -> resolved.accept(resolution);
-                case SessionStreamEvent.SubAgentStarted started when !own ->
-                    onSubAgentStarted.accept(event.sessionId(), started.agentName());
-                case SessionStreamEvent.Other other when own -> onReview.accept(event);
-                // What a capability says about a sub-agent's session is not drawn here.
-                case SessionStreamEvent.Other other -> { }
-                case StreamEvent told when own -> onEvent.accept(told);
-                case StreamEvent told -> onSubAgentEvent.accept(event.sessionId(), told);
-            }
-        });
+        }
+        return open;
+    }
 
-        answer.whenComplete((response, error) -> {
-            if (error != null) {
-                Throwable cause = (error.getCause() != null) ? error.getCause() : error;
-                // Stop is the user's choice: no error in the log, no failure in the chat.
-                boolean cancelled = cause instanceof java.util.concurrent.CancellationException;
-                if (cancelled) {
-                    log.info("SSE chat turn cancelled in session {}", chat.value());
-                } else {
-                    // The failure came as the turn's event, its words only: where the turn ran, the
-                    // queue's line says it, and a fault is logged with its stack.
-                    log.debug("SSE chat turn failed in session {}: {}", chat.value(), cause.getMessage());
-                }
-                // A failed turn reaches every client as an error frame and a done
-                // frame on the session stream.
-                String message = cause.getMessage() != null ? cause.getMessage() : cause.toString();
-                try {
-                    // No result event comes any more for what the failure cut short.
-                    synchronized (liveLock) {
-                        for (LiveThinking open : thinkings.values()) closeThinking(open, liveView, bus, false);
-                        failOpenTasks(live,
-                                cancelled
-                                        ? "Cancelled by user before the tool finished"
-                                        : "The turn failed before the tool finished: " + message);
-                    }
-                    publishPatch(bus, cancelled
-                            ? liveView.streamCancelled(typingId)
-                            : liveView.streamError(message, typingId));
-                } catch (Exception ignored) {}
-                if (!cancelled) {
-                    try {
-                        bus.publish("error", message);
-                    } catch (Exception ignored) {}
-                }
-                try {
-                    // "done" says the turn is over, not that it succeeded; the
-                    // stream outlives the turn, so nothing else would end it.
-                    bus.publish("done", "");
-                } catch (Exception ignored) {}
-                // The stream stays open: it belongs to the session. Only the
-                // running-turn entry goes, so the next render shows Send.
-                activeStreams.deregister(handle);
-                sessionStreams.turnEnded(channelId);
-                return;
-            }
-            try {
-                ChatPage finalView = buildChatPage(session, agent);
-                publishPatch(bus, finalView.streamDone(typingId));
-                // After the rebuild, or it would wipe them.
-                synchronized (liveLock) {
-                    for (TaskCardComponent verdict : reviewerVerdicts) {
-                        publishPatch(bus, finalView.streamTaskStart(verdict));
-                    }
-                }
-            } catch (Exception e) {
-                log.error("SSE chat finalize error", e);
-            } finally {
-                // "done" ends the turn, not the stream. Sent even when the final
-                // page could not be built: without it a subscriber stays streaming.
-                try {
-                    bus.publish("done", "");
-                } catch (Exception e) {
-                    log.debug("SSE chat done not delivered: {}", e.getMessage());
-                }
-                activeStreams.deregister(handle);
-                sessionStreams.turnEnded(channelId);
-            }
-        });
+    /** A message of the user, or what a sub-agent said into the chat, drawn as the history draws it. */
+    private static UiPatch userSaid(ChatPage view, SessionId chat, TurnMessage message) {
+        return ai.mindconnect.chatui.ui.component.SubAgentMessage.of(message.text())
+                .map(said -> view.steeredBySubAgent(said.speaker(), said.bubble()))
+                .orElseGet(() -> view.userSaid(MessageComponent.userBubble(chat, message)));
+    }
 
-        // The output travels on the session stream this client already reads.
-        return ResponseEntity.ok(ai.mindconnect.ui.model.UiPatch.of());
+    /** The task of the sub-agent that called this one; {@code null} for one the chat's own turn called. */
+    private java.util.UUID callerOf(SessionId subSession) {
+        return sessionService.find(subSession).flatMap(Session::parentId).map(ChatUiController::taskOf).orElse(null);
+    }
+
+    /** Started from the clock, so a restarted server does not reuse ids a page still shows. */
+    private static final java.util.concurrent.atomic.AtomicLong LIVE_NODE_SEQ =
+            new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
+
+    private static String liveNodeKey() {
+        return Long.toString(LIVE_NODE_SEQ.incrementAndGet(), 36);
     }
 
     /**
@@ -1855,67 +1531,22 @@ public class ChatUiController {
         }
     }
 
-    /** @param scope {@code null} for the top-level agent, else the sub-session id */
-    private static LiveThinking thinkingFor(java.util.Map<String, LiveThinking> thinkings,
-                                            SessionId sessionId, String scope) {
-        String key = scope == null ? sessionId.value() : scope;
-        return thinkings.computeIfAbsent(key, k -> new LiveThinking(k, scope,
-                ai.mindconnect.chatui.service.SessionOwnership.channelOf(sessionId)));
-    }
-
-    /**
-     * Opens the scope's card on the first delta, grows its body afterwards.
-     * Nothing persisted holds a thought yet, so a client attaching meanwhile
-     * gets the card from the catch-up frames.
-     */
-    private void onThinking(LiveThinking thinking, String scope, String text, ChatPage liveView,
-                            ai.mindconnect.chatui.service.StreamBus bus) {
-        if (!thinking.open()) {
-            thinking.start();
-            thinking.append(text);
-            sessionStreams.rememberCard(thinking.channelId(), thinking.nodeId(), publishPatch(bus, appendCard(liveView, scope,
-                    TaskCardComponent.runningThinking(thinking.nodeId(), thinking.text()))));
-            return;
-        }
-        if (thinking.append(text)) {
-            publishPatch(bus, liveView.streamThinking(thinking.nodeId(), thinking.text()));
-            sessionStreams.rememberCard(thinking.channelId(), thinking.nodeId(), json(appendCard(liveView, scope,
-                    TaskCardComponent.runningThinking(thinking.nodeId(), thinking.text()))));
-        }
-    }
-
-    /**
-     * @param keepForJoiners the thought led to the streaming answer, saved only
-     *                       when the turn ends, so a joiner still needs the card;
-     *                       a thought that led to a tool call is saved with it
-     */
-    private void closeThinking(LiveThinking thinking, ChatPage liveView,
-                               ai.mindconnect.chatui.service.StreamBus bus, boolean keepForJoiners) {
-        if (!thinking.open()) return;
-        String nodeId = thinking.nodeId();
-        TaskCardComponent done = thinking.close();
-        publishPatch(bus, liveView.streamTaskUpdate(done));
-        if (keepForJoiners) {
-            sessionStreams.rememberCard(thinking.channelId(), nodeId, json(appendCard(liveView, thinking.scope(), done)));
-        } else {
-            sessionStreams.forgetCard(thinking.channelId(), nodeId);
-        }
-    }
-
     private static final class LiveTask {
         final String nodeId;
+        /** The call it shows; {@code null} for a sub-agent. */
+        final String callId;
         final String name;
         final boolean isSubAgent;
         /** The immediate parent sub-agent's task id; {@code null} for top-level tasks. */
         final java.util.UUID parentTaskId;
         java.util.Map<String, Object> input;   // may be null for sub-agents (no args at start)
-        String output;
         boolean done;
         final long startedAt = System.currentTimeMillis();
 
-        LiveTask(String nodeId, String name, boolean isSubAgent,
+        LiveTask(String nodeId, String callId, String name, boolean isSubAgent,
                  java.util.Map<String, Object> input, java.util.UUID parentTaskId) {
             this.nodeId = nodeId;
+            this.callId = callId;
             this.name = name;
             this.isSubAgent = isSubAgent;
             this.input = input;
@@ -1924,181 +1555,415 @@ public class ChatUiController {
     }
 
     /**
-     * The tool and sub-agent cards of one streaming turn, and where their
-     * patches go: the page that shapes them and the stream that carries them.
+     * One turn of the chat as its page shows it while it runs: the patches that draw it on the
+     * session's stream, from its beginning through every wait for an answer to its end, and what they
+     * need to know of it — the open cards, the reply so far, whether it waits. Its events come one at
+     * a time from the session's {@link ai.mindconnect.chatui.service.TurnWatch}.
      */
-    private static final class LiveTurn {
-        final ChatPage view;
-        final ai.mindconnect.chatui.service.StreamBus bus;
-        /** Insertion order is render order. */
-        final java.util.LinkedHashMap<String, LiveTask> tasks = new java.util.LinkedHashMap<>();
+    private final class TurnDrawing implements SessionEventListener {
+
+        private final SessionId chat;
+        private final TurnId turn;
+        private final String channelId;
+        private final ai.mindconnect.chatui.service.StreamBus bus;
+        /** The Stop button, and "running" in the history and on a page rendered meanwhile. */
+        private final ai.mindconnect.chatui.service.ActiveStreams.Handle handle;
+        /** What shapes the patches: the page of the turn under way, as stored when it began to be drawn. */
+        private final ChatPage view;
+        /** Never reused: a failed or cancelled turn's nodes stay on the page. */
+        private final String turnKey = liveNodeKey();
+        private final String typingId;
+        private final String pendingId;
+        private final StringBuilder reply = new StringBuilder();
+        /** Whether the reply bubble is on the page; until then the typing bubble is, while the turn works. */
+        private boolean replying;
+        private boolean waiting;
+        /**
+         * Whether the stretch of reply or thought under way was heard from its start. A turn drawn late
+         * joins one in the middle: rather than a reply without its beginning it shows the typing bubble
+         * until the next stretch, and the stored answer at the end.
+         */
+        private boolean heardStretch = true;
+        /** One thinking card per stretch of reasoning and per scope: the chat's agent, each sub-agent. */
+        private final java.util.Map<String, LiveThinking> thinkings = new java.util.HashMap<>();
+        /** The tool and sub-agent cards; insertion order is render order. */
+        private final java.util.LinkedHashMap<String, LiveTask> tasks = new java.util.LinkedHashMap<>();
         /**
          * Card and list ids are keyed on the durable sub-session id, so a
          * reload mid-run rebuilds the same nodes and later patches still land.
          */
-        final java.util.Map<java.util.UUID, SessionId> taskToSession =
-                new java.util.concurrent.ConcurrentHashMap<>();
-        String openTaskNodeId;
+        private final java.util.Map<java.util.UUID, SessionId> taskToSession = new java.util.HashMap<>();
+        /** Kept for after the turn: a review is not part of the stored history. */
+        private final List<TaskCardComponent> reviewerVerdicts = new ArrayList<>();
 
-        LiveTurn(ChatPage view, ai.mindconnect.chatui.service.StreamBus bus) {
+        TurnDrawing(SessionId chat, TurnId turn, ai.mindconnect.chatui.service.ActiveStreams.Handle handle,
+                    ChatPage view) {
+            this.chat = chat;
+            this.turn = turn;
+            this.handle = handle;
             this.view = view;
-            this.bus = bus;
+            this.channelId = SessionOwnership.channelOf(chat);
+            this.typingId = "bot-typing-" + chat.value() + "-" + turnKey;
+            this.pendingId = "bot-pending-" + chat.value() + "-" + turnKey;
+            this.bus = sessionStreams.bus(channelId);
         }
-    }
 
-    /** Any message other than a tool call or result draws nothing. */
-    private void drawToolMessage(TurnMessage message, java.util.UUID parentTaskId, LiveTurn live) {
-        switch (message.type()) {
-            // One card per call; a message with several calls announces the first,
-            // the rest show with their results.
-            case TOOL_CALL -> message.toolCalls().stream().findFirst().ifPresent(call -> {
-                log.info("tool started: {}", call.toolName());
-                startToolCard(live, parentTaskId, call.toolName(), call.arguments());
+        /** The turn begins, heard from its first event: the composer shows Stop, the typing bubble comes. */
+        void begin() {
+            publish(view.streamStart(typingId));
+            // The catch-up frame until the first token: nothing rendered from history has the bubble.
+            sessionStreams.rememberBubble(channelId, json(view.streamTyping(typingId)));
+        }
+
+        /**
+         * The turn was under way before anybody drew it: the page shows what was stored when it was
+         * rendered, so the list is redrawn from what is stored now, the calls under way in it.
+         *
+         * @param openCalls the cards of those calls, for their results to land on
+         */
+        void join(boolean waits, List<LiveTask> openCalls) {
+            heardStretch = false;
+            openCalls.forEach(call -> tasks.put(toolKey(null, call.callId), call));
+            publish(view.headerOnly());
+            begin();
+            if (waits) {
+                waits();
+            }
+        }
+
+        @Override
+        public void onEvent(SessionEvent event) {
+            boolean own = event.sessionId().equals(chat);
+            switch (event.event()) {
+                // Whoever asks, the card stands in this chat.
+                case TurnInterruptionEvent.ApprovalRequested approval -> asked(approval);
+                // Answered here, in another client, or by nobody in time: the card goes wherever it stands.
+                case SessionStreamEvent.ApprovalResolved resolution -> publish(view.approvalResolved(
+                        resolution.interruptionId(),
+                        resolution.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
+                // Its own wait, or a sub-agent's it waits for; a sub-agent in the background that asks is none.
+                case SessionStreamEvent.Waiting stood when event.stopOf(turn)
+                        .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent() -> waits();
+                case SessionStreamEvent.Resumed resumed -> resumed();
+                case SessionStreamEvent.Done done when own -> ended(done);
+                case SessionStreamEvent.BrokenOff brokenOff when own -> ended(brokenOff);
+                case SessionStreamEvent.SubAgentStarted started when !own ->
+                        subAgentStarted(event.sessionId(), started.agentName());
+                case SessionStreamEvent.Other other when own -> review(event);
+                // What a capability says about a sub-agent's session is not drawn here.
+                case SessionStreamEvent.Other other -> { }
+                case StreamEvent told when own -> ownEvent(told);
+                case StreamEvent told -> subAgentEvent(event.sessionId(), told);
+            }
+        }
+
+        private void ownEvent(StreamEvent event) {
+            // Anything that is not more thinking closes the open card of this scope.
+            LiveThinking thinking = thinkingFor(null);
+            if (!(event instanceof TurnStreamEvent.Thinking)) {
+                closeThinking(thinking, event instanceof TurnStreamEvent.TextDelta);
+            }
+            switch (event) {
+                case TurnStreamEvent.Thinking reasoning when heardStretch -> onThinking(thinking, reasoning.text());
+                case TurnStreamEvent.TextDelta delta when heardStretch -> {
+                    reply.append(delta.text());
+                    if (!replying) {
+                        // Kept as the catch-up frame: every later token is a
+                        // REPLACE that would land nowhere without the bubble.
+                        sessionStreams.rememberBubble(channelId, publish(view.streamFirstToken(pendingId, typingId)));
+                        replying = true;
+                    }
+                    // Cumulative, so the newest patch alone restores the reply so far.
+                    sessionStreams.rememberText(channelId, publish(view.streamToken(pendingId, reply.toString())));
+                }
+                case TurnStreamEvent.MessageWritten written -> {
+                    heardStretch = true;
+                    TurnMessage message = written.message();
+                    if (message.type() == TurnMessage.Type.USER) {
+                        // The message the turn opens with, one that entered it, or what a sub-agent said into it.
+                        publish(userSaid(view, chat, message));
+                    } else if (message.type() == TurnMessage.Type.TOOL_CALL) {
+                        // The message carrying this call carries the thought before it too,
+                        // and history renders it: a joiner must not get the live card as well.
+                        sessionStreams.forgetCardsStartingWith(channelId, "task-think-" + chat.value() + "-");
+                    }
+                    drawToolMessage(message, null);
+                }
+                default -> { }
+            }
+        }
+
+        private void asked(TurnInterruptionEvent.ApprovalRequested approval) {
+            closeThinking(thinkingFor(null), false);
+            // Durable already; this is the live mirror.
+            publish(view.appendApprovalCard(approvalCard(chat, approval.interruptionId(),
+                    approval.toolName(), approval.arguments(), approval.originSessionId(), approval.forSession())));
+        }
+
+        /** The turn stands still until somebody answers: it does not type meanwhile. */
+        private void waits() {
+            waiting = true;
+            if (!replying) {
+                publish(view.streamWaiting(typingId));
+                sessionStreams.rememberBubble(channelId, null);
+            }
+        }
+
+        /** Answered — here, in another tab, over REST: the turn works again, its running cards still on the page. */
+        private void resumed() {
+            if (!waiting) return;
+            waiting = false;
+            if (!replying) {
+                sessionStreams.rememberBubble(channelId, publish(view.streamTyping(typingId)));
+            }
+        }
+
+        private void subAgentStarted(SessionId subSession, String agentName) {
+            java.util.UUID taskId = taskOf(subSession);
+            if (tasks.containsKey("sub-" + taskId)) {
+                return;
+            }
+            log.info("sub-agent started: {}", agentName);
+            // One the chat's own turn called has no card above it.
+            java.util.UUID caller = callerOf(subSession);
+            startSubAgentCard(tasks.containsKey("sub-" + caller) ? caller : null, subSession, agentName);
+        }
+
+        private void subAgentEvent(SessionId subSession, StreamEvent event) {
+            closeThinking(thinkingFor(null), false);
+            java.util.UUID taskId = taskOf(subSession);
+            LiveTask card = tasks.get("sub-" + taskId);
+            if (card == null) {
+                return;
+            }
+            // Same rule as at the top level, in the sub-agent's nested list.
+            LiveThinking thinking = thinkingFor(scopeOf(taskId));
+            if (!(event instanceof TurnStreamEvent.Thinking)) {
+                closeThinking(thinking, false);
+            }
+            switch (event) {
+                case TurnStreamEvent.Thinking reasoning -> onThinking(thinking, reasoning.text());
+                case TurnStreamEvent.MessageWritten written -> drawToolMessage(written.message(), taskId);
+                case SessionStreamEvent.SubAgentDone ended -> {
+                    log.info("sub-agent done: {}", card.name);
+                    finishSubAgentCard(taskId, ended.text() == null ? "" : ended.text());
+                }
+                default -> { }
+            }
+        }
+
+        private void review(SessionEvent notice) {
+            String nodePrefix = "task-reviewer-" + chat.value() + "-" + turnKey + "-";
+            notice.as(ResponseReviewPlugin.REVIEW_STARTED).ifPresent(started -> publish(appendCard(null,
+                    TaskCardComponent.runningReviewer(nodePrefix + started.reviewer(), started.reviewer()))));
+            notice.as(ResponseReviewPlugin.REVIEW_FINISHED).ifPresent(finished -> {
+                var verdict = TaskCardComponent.doneReviewer(nodePrefix + finished.reviewer(), finished.reviewer(),
+                        finished.verdict().name(), null);
+                publish(view.streamTaskUpdate(verdict));
+                reviewerVerdicts.add(verdict);
             });
-            case TOOL_RESULT -> {
-                String toolName = String.valueOf(message.metadata().getOrDefault("toolName", "tool"));
-                boolean failed = Boolean.TRUE.equals(message.metadata().get("failed"));
-                log.info("tool {}: {}", failed ? "failed" : "done", toolName);
-                SessionId keptIn = parentTaskId == null ? live.view.sessionId() : live.taskToSession.get(parentTaskId);
-                long durationMs = message.metadata().get("durationMs") instanceof Number measured
-                        ? measured.longValue() : 0;
-                finishToolCard(live, parentTaskId, toolName, new TaskCardComponent.ToolOutcome(message.text(),
-                        durationMs, failed, ToolResultDownloadController.url(keptIn, message.id())));
-            }
-            default -> { }
         }
-    }
 
-    /** {@code null} at top level. */
-    private static String scopeOf(java.util.UUID parentTaskId,
-                                  java.util.Map<java.util.UUID, SessionId> taskToSession) {
-        if (parentTaskId == null) return null;
-        SessionId sid = taskToSession.get(parentTaskId);
-        return sid != null ? sid.value() : parentTaskId.toString();
-    }
+        /**
+         * The turn's end, as its last event tells it. A completed one is redrawn from what is stored;
+         * a failed or cancelled one keeps what was drawn, since no result comes any more for what it
+         * cut short, and says how it ended.
+         */
+        private void ended(StreamEvent end) {
+            // First: the page after the turn is one with no turn under way.
+            activeStreams.deregister(handle);
+            try {
+                for (LiveThinking open : thinkings.values()) closeThinking(open, false);
+                switch (end) {
+                    case SessionStreamEvent.Cancelled cancelled -> {
+                        // Stop is the user's choice: no error in the log, no failure in the chat.
+                        log.info("Chat turn {} cancelled in session {}", turn.value(), chat.value());
+                        failOpenTasks("Cancelled by user before the tool finished");
+                        publish(view.streamCancelled(typingId));
+                    }
+                    case SessionStreamEvent.Failed failed -> {
+                        // The failure's own words: where the turn ran, the queue's line says it.
+                        String message = failed.failure().message();
+                        log.debug("Chat turn {} failed in session {}: {}", turn.value(), chat.value(), message);
+                        failOpenTasks("The turn failed before the tool finished: " + message);
+                        publish(view.streamError(message, typingId));
+                        bus.publish("error", message);
+                    }
+                    default -> {
+                        ChatPage done = storedPage(chat);
+                        publish(done.streamDone(typingId));
+                        // After the rebuild, or it would wipe them.
+                        reviewerVerdicts.forEach(verdict -> publish(done.streamTaskStart(verdict)));
+                    }
+                }
+            } catch (RuntimeException e) {
+                log.error("Drawing the end of turn {} failed", turn.value(), e);
+            } finally {
+                // "done" ends the turn, not the stream, and is sent even when the end could not be
+                // drawn: without it a subscriber stays streaming.
+                bus.publish("done", "");
+                sessionStreams.turnEnded(channelId);
+            }
+        }
 
-    /** Started from the clock, so a restarted server does not reuse ids a page still shows. */
-    private static final java.util.concurrent.atomic.AtomicLong LIVE_NODE_SEQ =
-            new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
+        /** Any message other than a tool call or result draws nothing. */
+        private void drawToolMessage(TurnMessage message, java.util.UUID parentTaskId) {
+            switch (message.type()) {
+                // A sub-agent's call shows as the sub-agent's card, as the history shows it.
+                case TOOL_CALL -> message.toolCalls().stream()
+                        .filter(call -> !ai.mindconnect.chatui.ui.component.ToolCallHistory.isSubAgent(call.tool()))
+                        .forEach(call -> startToolCard(parentTaskId, message.turnId(), call));
+                case TOOL_RESULT -> finishToolCard(parentTaskId, message);
+                default -> { }
+            }
+        }
 
-    private static String liveNodeKey() {
-        return Long.toString(LIVE_NODE_SEQ.incrementAndGet(), 36);
-    }
+        private void startToolCard(java.util.UUID parentTaskId, TurnId callTurn,
+                                   ai.mindconnect.agent.loop.domain.ToolCall call) {
+            log.info("tool started: {}", call.toolName());
+            String scope = scopeOf(parentTaskId);
+            String node = ai.mindconnect.chatui.ui.component.ToolCallHistory.runningCallNodeId(callTurn, call.callId());
+            tasks.put(toolKey(scope, call.callId()),
+                    new LiveTask(node, call.callId(), call.toolName(), false, call.arguments(), parentTaskId));
+            publish(appendCard(scope, TaskCardComponent.runningTool(node, call.toolName(), call.arguments(),
+                    objectMapper)));
+        }
 
-    private void startToolCard(LiveTurn live, java.util.UUID parentTaskId, String toolName,
-                               java.util.Map<String, Object> arguments) {
-        String scope = scopeOf(parentTaskId, live.taskToSession);
-        // Never reused: a cancelled turn's card stays on the page.
-        String key  = "tool-" + (scope == null ? "top" : scope) + "-" + liveNodeKey() + "-" + toolName;
-        String node = "task-" + key;
-        live.tasks.put(key, new LiveTask(node, toolName, false, arguments, parentTaskId));
-        live.openTaskNodeId = null;
-        var card = TaskCardComponent.runningTool(node, toolName, arguments, objectMapper);
-        publishPatch(live.bus, appendCard(live.view, scope, card));
-        live.openTaskNodeId = node;
-    }
-
-    private void finishToolCard(LiveTurn live, java.util.UUID parentTaskId, String toolName,
-                                TaskCardComponent.ToolOutcome outcome) {
-        LiveTask lt = findOpenTool(live.tasks, toolName, parentTaskId);
-        if (lt == null) return;
-        lt.output = outcome.output();
-        lt.done = true;
-        var card = TaskCardComponent.finishedTool(lt.nodeId, toolName,
-                TaskCardComponent.prettyJson(lt.input, objectMapper), outcome);
-        publishPatch(live.bus, live.view.streamTaskUpdate(card));
-        if (lt.nodeId.equals(live.openTaskNodeId)) live.openTaskNodeId = null;
-    }
-
-    /**
-     * Innermost first. When the turn fails or is cancelled the tool's own
-     * result event never comes (the cancel stub goes to the store, not the
-     * stream), so the card would spin until a reload.
-     */
-    private void failOpenTasks(LiveTurn live, String reason) {
-        var open = new java.util.ArrayList<>(live.tasks.entrySet());
-        java.util.Collections.reverse(open);
-        for (var e : open) {
-            LiveTask lt = e.getValue();
-            if (lt.done) continue;
+        private void finishToolCard(java.util.UUID parentTaskId, TurnMessage result) {
+            LiveTask lt = tasks.get(toolKey(scopeOf(parentTaskId), result.callId().orElse("")));
+            if (lt == null || lt.done) return;
             lt.done = true;
-            long durationMs = System.currentTimeMillis() - lt.startedAt;
-            if (lt.isSubAgent) {
-                java.util.UUID taskId = java.util.UUID.fromString(e.getKey().substring("sub-".length()));
-                SessionId subSession = live.taskToSession.get(taskId);
-                String tid = subSession != null ? subSession.value() : taskId.toString();
-                publishPatch(live.bus, live.view.streamSubAgentDone(
-                        TaskCardComponent.failedSubAgentSummary(tid, lt.name),
-                        TaskCardComponent.stackId(tid),
-                        TaskCardComponent.subAgentAnswer(tid, reason)));
-            } else {
-                publishPatch(live.bus, live.view.streamTaskUpdate(
-                        TaskCardComponent.finishedTool(lt.nodeId, lt.name,
-                                TaskCardComponent.prettyJson(lt.input, objectMapper),
-                                new TaskCardComponent.ToolOutcome(reason, durationMs, true, null))));
+            boolean failed = Boolean.TRUE.equals(result.metadata().get("failed"));
+            log.info("tool {}: {}", failed ? "failed" : "done", lt.name);
+            SessionId keptIn = parentTaskId == null ? chat : taskToSession.get(parentTaskId);
+            long durationMs = result.metadata().get("durationMs") instanceof Number measured ? measured.longValue() : 0;
+            publish(view.streamTaskUpdate(TaskCardComponent.finishedTool(lt.nodeId, lt.name,
+                    TaskCardComponent.prettyJson(lt.input, objectMapper), new TaskCardComponent.ToolOutcome(
+                            result.text(), durationMs, failed, ToolResultDownloadController.url(keptIn, result.id())))));
+        }
+
+        /** A call's card within its scope: the call ids of two sub-agents may meet. */
+        private static String toolKey(String scope, String callId) {
+            return "tool-" + (scope == null ? "top" : scope) + "-" + callId;
+        }
+
+        /**
+         * Innermost first. When the turn fails or is cancelled the tool's own
+         * result event never comes (the cancel stub goes to the store, not the
+         * stream), so the card would spin until a reload.
+         */
+        private void failOpenTasks(String reason) {
+            var open = new ArrayList<>(tasks.entrySet());
+            java.util.Collections.reverse(open);
+            for (var e : open) {
+                LiveTask lt = e.getValue();
+                if (lt.done) continue;
+                lt.done = true;
+                long durationMs = System.currentTimeMillis() - lt.startedAt;
+                if (lt.isSubAgent) {
+                    java.util.UUID taskId = java.util.UUID.fromString(e.getKey().substring("sub-".length()));
+                    SessionId subSession = taskToSession.get(taskId);
+                    String tid = subSession != null ? subSession.value() : taskId.toString();
+                    publish(view.streamSubAgentDone(
+                            TaskCardComponent.failedSubAgentSummary(tid, lt.name),
+                            TaskCardComponent.stackId(tid),
+                            TaskCardComponent.subAgentAnswer(tid, reason)));
+                } else {
+                    publish(view.streamTaskUpdate(
+                            TaskCardComponent.finishedTool(lt.nodeId, lt.name,
+                                    TaskCardComponent.prettyJson(lt.input, objectMapper),
+                                    new TaskCardComponent.ToolOutcome(reason, durationMs, true, null))));
+                }
             }
         }
-    }
 
-    /** Keyed on the sub-session, so a reload rebuilds the identical node. */
-    private void startSubAgentCard(LiveTurn live, java.util.UUID parentTaskId, SessionId subSession,
-                                   String agentName) {
-        java.util.UUID taskId = taskOf(subSession);
-        String cardKey = subSession.value();
-        live.taskToSession.put(taskId, subSession);
-        String scope = scopeOf(parentTaskId, live.taskToSession);
-        String node  = "task-sub-" + cardKey;
-        live.tasks.put("sub-" + taskId, new LiveTask(node, agentName, true, null, parentTaskId));
-        live.openTaskNodeId = null;
-        // No Input block: SubAgentStarted does not carry the task message.
-        var card = TaskCardComponent.runningSubAgent(
-                new TaskCardComponent.SubAgentCall(node, agentName, cardKey, ""));
-        publishPatch(live.bus, appendCard(live.view, scope, card));
-        live.openTaskNodeId = node;
-    }
-
-    private void finishSubAgentCard(LiveTurn live, java.util.UUID taskId, String text) {
-        LiveTask lt = live.tasks.get("sub-" + taskId);
-        if (lt == null) return;
-        lt.done = true;
-        // Not a REPLACE of the card, which would wipe the streamed children.
-        SessionId subSession = live.taskToSession.get(taskId);
-        String tid = subSession != null ? subSession.value() : taskId.toString();
-        // No event carries a sub-agent's duration: the card measures from its own start.
-        var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, System.currentTimeMillis() - lt.startedAt);
-        var answer = TaskCardComponent.subAgentAnswer(tid, text);
-        publishPatch(live.bus, live.view.streamSubAgentDone(summary, TaskCardComponent.stackId(tid), answer));
-        if (lt.nodeId.equals(live.openTaskNodeId)) live.openTaskNodeId = null;
-    }
-
-    /** @param scope {@code null} for the top-level conversation, else the parent sub-agent's session id */
-    private UiPatch appendCard(ChatPage liveView, String scope, TaskCardComponent card) {
-        if (scope == null) {
-            return liveView.streamTaskStart(card);
+        /** Keyed on the sub-session, so a reload rebuilds the identical node. */
+        private void startSubAgentCard(java.util.UUID parentTaskId, SessionId subSession, String agentName) {
+            java.util.UUID taskId = taskOf(subSession);
+            String cardKey = subSession.value();
+            taskToSession.put(taskId, subSession);
+            String scope = scopeOf(parentTaskId);
+            String node = "task-sub-" + cardKey;
+            tasks.put("sub-" + taskId, new LiveTask(node, null, agentName, true, null, parentTaskId));
+            // No Input block: SubAgentStarted does not carry the task message.
+            publish(appendCard(scope, TaskCardComponent.runningSubAgent(
+                    new TaskCardComponent.SubAgentCall(node, agentName, cardKey, ""))));
         }
-        return liveView.streamTaskStartInto(TaskCardComponent.childListId(scope), card);
-    }
 
-    /** The most recently started one wins when several are running. */
-    private static LiveTask findOpenTool(java.util.LinkedHashMap<String, LiveTask> live,
-                                          String toolName, java.util.UUID parentTaskId) {
-        LiveTask candidate = null;
-        for (var e : live.entrySet()) {
-            LiveTask lt = e.getValue();
-            if (lt.isSubAgent || lt.done) continue;
-            if (!lt.name.equals(toolName)) continue;
-            if (!java.util.Objects.equals(lt.parentTaskId, parentTaskId)) continue;
-            candidate = lt;
+        private void finishSubAgentCard(java.util.UUID taskId, String text) {
+            LiveTask lt = tasks.get("sub-" + taskId);
+            if (lt == null) return;
+            lt.done = true;
+            // Not a REPLACE of the card, which would wipe the streamed children.
+            SessionId subSession = taskToSession.get(taskId);
+            String tid = subSession != null ? subSession.value() : taskId.toString();
+            // No event carries a sub-agent's duration: the card measures from its own start.
+            var summary = TaskCardComponent.doneSubAgentSummary(tid, lt.name, System.currentTimeMillis() - lt.startedAt);
+            publish(view.streamSubAgentDone(summary, TaskCardComponent.stackId(tid),
+                    TaskCardComponent.subAgentAnswer(tid, text)));
         }
-        return candidate;
-    }
 
-    private void sendPatch(SseEmitter emitter, UiPatch patch) {
-        try {
-            String json = objectMapper.writeValueAsString(patch);
-            emitter.send(SseEmitter.event().name("patch").data(json));
-        } catch (Exception e) {
-            log.warn("Failed to send SSE patch", e);
+        /** {@code null} at top level, else the sub-agent's session id. */
+        private String scopeOf(java.util.UUID parentTaskId) {
+            if (parentTaskId == null) return null;
+            SessionId sid = taskToSession.get(parentTaskId);
+            return sid != null ? sid.value() : parentTaskId.toString();
+        }
+
+        /** @param scope {@code null} for the top-level conversation, else the parent sub-agent's session id */
+        private UiPatch appendCard(String scope, TaskCardComponent card) {
+            if (scope == null) {
+                return view.streamTaskStart(card);
+            }
+            return view.streamTaskStartInto(TaskCardComponent.childListId(scope), card);
+        }
+
+        /** @param scope {@code null} for the top-level agent, else the sub-session id */
+        private LiveThinking thinkingFor(String scope) {
+            String key = scope == null ? chat.value() : scope;
+            return thinkings.computeIfAbsent(key, k -> new LiveThinking(k, scope, channelId));
+        }
+
+        /**
+         * Opens the scope's card on the first delta, grows its body afterwards.
+         * Nothing persisted holds a thought yet, so a client attaching meanwhile
+         * gets the card from the catch-up frames.
+         */
+        private void onThinking(LiveThinking thinking, String text) {
+            if (!thinking.open()) {
+                thinking.start();
+                thinking.append(text);
+                sessionStreams.rememberCard(channelId, thinking.nodeId(), publish(appendCard(thinking.scope(),
+                        TaskCardComponent.runningThinking(thinking.nodeId(), thinking.text()))));
+                return;
+            }
+            if (thinking.append(text)) {
+                publish(view.streamThinking(thinking.nodeId(), thinking.text()));
+                sessionStreams.rememberCard(channelId, thinking.nodeId(), json(appendCard(thinking.scope(),
+                        TaskCardComponent.runningThinking(thinking.nodeId(), thinking.text()))));
+            }
+        }
+
+        /**
+         * @param keepForJoiners the thought led to the streaming answer, saved only
+         *                       when the turn ends, so a joiner still needs the card;
+         *                       a thought that led to a tool call is saved with it
+         */
+        private void closeThinking(LiveThinking thinking, boolean keepForJoiners) {
+            if (!thinking.open()) return;
+            String nodeId = thinking.nodeId();
+            TaskCardComponent done = thinking.close();
+            publish(view.streamTaskUpdate(done));
+            if (keepForJoiners) {
+                sessionStreams.rememberCard(channelId, nodeId, json(appendCard(thinking.scope(), done)));
+            } else {
+                sessionStreams.forgetCard(channelId, nodeId);
+            }
+        }
+
+        /** @return the patch as JSON, for the catch-up */
+        private String publish(UiPatch patch) {
+            return publishPatch(bus, patch);
         }
     }
 
