@@ -14,6 +14,7 @@ import org.springframework.core.env.StandardEnvironment;
 import ai.mindconnect.llm.management.domain.LlmCapability;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.NamedLlmModelProvider;
 import ai.mindconnect.llm.management.domain.RateLimitConfig;
 import ai.mindconnect.llm.management.domain.RetryConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -104,6 +105,20 @@ class LlmConfigPropertyReaderTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageStartingWith("mindconnect.llm.configs.luna.provider 'openia' is no provider")
                 .hasMessageContaining("openai");
+    }
+
+    @Test
+    void a_provider_of_the_application_s_own_may_be_named_beside_ours() {
+        Map<String, Object> properties = Map.of(
+                "mindconnect.llm.configs.echo.provider", "local-echo",
+                "mindconnect.llm.configs.echo.model", "echo-1",
+                "mindconnect.llm.configs.echo.base-url", "http://localhost:7777");
+        NamedLlmModelProvider own = new NamedLlmModelProvider("LOCAL_ECHO");
+
+        assertThat(LlmConfigPropertyReader.read(environment(properties), own)).singleElement()
+                .extracting(LlmConfig::provider).isEqualTo(own);
+        assertThatThrownBy(() -> LlmConfigPropertyReader.read(environment(properties)))
+                .hasMessageStartingWith("mindconnect.llm.configs.echo.provider 'local-echo' is no provider");
     }
 
     @Test

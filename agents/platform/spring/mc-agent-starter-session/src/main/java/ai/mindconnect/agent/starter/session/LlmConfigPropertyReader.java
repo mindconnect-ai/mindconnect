@@ -20,6 +20,7 @@ import ai.mindconnect.llm.management.domain.LlmCapability;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.RateLimitConfig;
 import ai.mindconnect.llm.management.domain.RetryConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -70,15 +71,18 @@ final class LlmConfigPropertyReader {
     /**
      * The configs under {@link #PREFIX}, in the order the properties name them; none when nothing is set.
      *
+     * @param ownProvider the providers of the application's own besides ours, which a config may name too
      * @throws IllegalStateException naming the property of an unknown provider or a missing field
      */
-    static List<LlmConfig> read(Environment environment) {
+    static List<LlmConfig> read(Environment environment, LlmModelProvider... ownProvider) {
         // Without a placeholder resolver: what is written is what the config holds, see the class comment.
         Map<String, Entry> entries = new Binder(ConfigurationPropertySources.get(environment))
                 .bind(PREFIX, Bindable.mapOf(String.class, Entry.class))
                 .orElse(Map.of());
         List<LlmConfig> configs = new ArrayList<>();
-        entries.forEach((name, entry) -> configs.add(config(name, entry)));
+        List<LlmModelProvider> providers = new ArrayList<>(Arrays.asList(StandardLlmModelProvider.values()));
+        providers.addAll(Arrays.asList(ownProvider));
+        entries.forEach((name, entry) -> configs.add(config(name, entry, providers)));
         return configs;
     }
 
@@ -94,7 +98,7 @@ final class LlmConfigPropertyReader {
         return configs.size() == 1 ? Optional.of(configs.get(0).name()) : Optional.empty();
     }
 
-    private static LlmConfig config(String name, Entry entry) {
+    private static LlmConfig config(String name, Entry entry, List<LlmModelProvider> providers) {
         String key = PREFIX + "." + name;
         LlmConfigId id = LlmConfigId.of(UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString());
         if (entry.delegatesTo() != null) {
@@ -104,7 +108,7 @@ final class LlmConfigPropertyReader {
             }
             return LlmConfig.alias(name, entry.delegatesTo()).withId(id);
         }
-        StandardLlmModelProvider provider = provider(key, entry.provider());
+        LlmModelProvider provider = provider(key, entry.provider(), providers);
         if (entry.model() == null || entry.model().isBlank()) {
             throw new IllegalStateException(key + ".model is missing");
         }
@@ -132,16 +136,16 @@ final class LlmConfigPropertyReader {
     }
 
     /** A provider by its id in any case, a dash for an underscore: {@code openai}, {@code azure-openai}. */
-    private static StandardLlmModelProvider provider(String key, String value) {
+    private static LlmModelProvider provider(String key, String value, List<LlmModelProvider> providers) {
         if (value == null || value.isBlank()) {
             throw new IllegalStateException(key + ".provider is missing");
         }
         String id = value.strip().toUpperCase(Locale.ROOT).replace('-', '_');
-        return Arrays.stream(StandardLlmModelProvider.values())
+        return providers.stream()
                 .filter(provider -> provider.id().equals(id))
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException(key + ".provider '" + value + "' is no provider; one of "
-                        + Arrays.stream(StandardLlmModelProvider.values())
+                        + providers.stream()
                                 .map(provider -> provider.id().toLowerCase(Locale.ROOT).replace('_', '-'))
                                 .collect(Collectors.joining(", "))));
     }

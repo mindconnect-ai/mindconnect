@@ -91,6 +91,7 @@ import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.llm.gateway.LlmRepositoryPlugin;
 import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
@@ -104,7 +105,9 @@ import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
  * <p>What the runtime is made of is said once, in {@link #applicationRuntime};
  * the stores follow {@code mindconnect.persistence} ({@code file}, the default,
  * {@code postgres} or {@code memory}), and every {@link Plugin} bean of the
- * application is installed after the built-in ones.
+ * application is installed after the built-in ones. A provider of the application's own is an
+ * {@link LlmModelProvider} bean, which a config of the properties may name, and an
+ * {@link LlmModelBundle} bean that serves its chat model.
  */
 @AutoConfiguration(
         afterName = {
@@ -143,7 +146,8 @@ public class SessionAutoConfiguration {
         // any plugin is installed, so one may read its settings while it installs.
         registry.provide(SettingSource.class, () -> key -> Optional.ofNullable(environment.getProperty("mindconnect." + key)));
         // The LLM configs of the properties, read beside the stored ones; read at once, so a wrong one stops the start.
-        List<LlmConfig> configured = LlmConfigPropertyReader.read(environment);
+        List<LlmConfig> configured = LlmConfigPropertyReader.read(environment,
+                context.getBeanProvider(LlmModelProvider.class).orderedStream().toArray(LlmModelProvider[]::new));
         if (!configured.isEmpty()) {
             registry.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configured));
         }
@@ -164,7 +168,9 @@ public class SessionAutoConfiguration {
                     // A resolver of the application's own wins; else the sources the plugins contribute.
                     hostBean(context, EnvVarResolver.class)
                             .ifPresent(resolver -> into.provide(EnvVarResolver.class, () -> (EnvVarResolver) resolver));
-                    into.provide(LlmModelBundle.class, LlmStandardModelBundle::create);
+                    // Ours, and the chat models of a provider of the application's own beside them.
+                    into.provide(LlmModelBundle.class, () -> new ApplicationModelBundle(LlmStandardModelBundle.create(),
+                            context.getBeanProvider(LlmModelBundle.class).orderedStream().toList()));
                     into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
                 }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmRepositoryPlugin(),
                 new WorkflowRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin())
