@@ -105,13 +105,4 @@ class ChatFormDuringTurnTest {
                 .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/chat/stream");
         assertThat(action(idle.path("actions"), "stop")).isNull();
     }
-
-    /** The one switch that is meant to empty the field: after a non-streaming send. */
-    @Test
-    void resetStillEmptiesTheField() {
-        JsonNode patch = tree(new ChatFormComponent(SESSION, AGENT, false).reset());
-
-        assertThat(patch.path("op").asText()).isEqualTo("REPLACE");
-        assertThat(patch.path("node").path("fields").get(0).has("value")).isFalse();
-    }
 }

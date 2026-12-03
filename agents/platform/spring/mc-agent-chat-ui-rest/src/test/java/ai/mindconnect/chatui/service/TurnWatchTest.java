@@ -3,10 +3,7 @@ package ai.mindconnect.chatui.service;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.session.domain.SessionEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -14,272 +11,184 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
-import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A chat's watch hears the turns no request of the chat started, so an open page can draw them, and
- * follows such a turn to its first standstill, from its first event on.
+ * A chat's watch draws every turn of the chat, whoever started it: one drawing per turn, from the
+ * event the turn begins with through its waits to the event that ends it, and a turn that was under
+ * way before the watch heard the chat is drawn late, from what is stored.
  */
 class TurnWatchTest {
 
     private static final SessionId CHAT = SessionId.of("chat");
     private static final SessionId SUB = SessionId.of("sub");
-    private static final TurnId REPORT = TurnId.of("report-turn");
+    private static final TurnId FIRST = TurnId.of("first-turn");
+    private static final TurnId SECOND = TurnId.of("second-turn");
 
-    /** The watch's own subscription first, then the follows'. */
-    private final List<Subscriber> listeners = new CopyOnWriteArrayList<>();
-
-    /**
-     * One subscription as a session's stream keeps it: it hears what was told after it subscribed, in
-     * order, one event at a time — what is told while it still handles an event waits for it.
-     */
-    private static final class Subscriber {
-        private final SessionEventListener listener;
-        private final java.util.ArrayDeque<SessionEvent> waiting = new java.util.ArrayDeque<>();
-        private boolean handling;
-
-        Subscriber(SessionEventListener listener) {
-            this.listener = listener;
-        }
-
-        void tell(SessionEvent event) {
-            synchronized (this) {
-                waiting.add(event);
-                if (handling) return;
-                handling = true;
-            }
-            while (true) {
-                SessionEvent next;
-                synchronized (this) {
-                    next = waiting.poll();
-                    if (next == null) {
-                        handling = false;
-                        return;
-                    }
-                }
-                listener.onEvent(next);
-            }
-        }
-    }
-    private final Map<TurnId, Turn> turns = new ConcurrentHashMap<>();
+    private final List<SessionEventListener> listeners = new CopyOnWriteArrayList<>();
+    /** The chat's turn that has not ended, as the turn service tells it; null while the chat is idle. */
+    private Turn unfinished;
 
     private final SessionService sessionService = (SessionService) Proxy.newProxyInstance(
             SessionService.class.getClassLoader(), new Class<?>[]{SessionService.class}, (proxy, method, args) -> {
                 if (method.getName().equals("subscribeIncludingChildSessions") && args[0].equals(CHAT)) {
-                    Subscriber subscriber = new Subscriber((SessionEventListener) args[1]);
-                    listeners.add(subscriber);
-                    return (Subscription) () -> listeners.remove(subscriber);
+                    SessionEventListener listener = (SessionEventListener) args[1];
+                    listeners.add(listener);
+                    return (Subscription) () -> listeners.remove(listener);
                 }
                 throw new UnsupportedOperationException(method.getName());
             });
 
-    /** Everything told so far, which a follow hears again from its turn's first event on. */
-    private final List<SessionEvent> told = new CopyOnWriteArrayList<>();
-
     private final TurnService turnService = (TurnService) Proxy.newProxyInstance(
-            TurnService.class.getClassLoader(), new Class<?>[]{TurnService.class}, (proxy, method, args) -> switch (method.getName()) {
-                case "follow" -> follow((TurnId) args[0], (SessionEventListener) args[1]);
-                default -> throw new UnsupportedOperationException(method.getName());
+            TurnService.class.getClassLoader(), new Class<?>[]{TurnService.class}, (proxy, method, args) -> {
+                if (method.getName().equals("unfinishedTurn") && args[0].equals(CHAT)) {
+                    return Optional.ofNullable(unfinished);
+                }
+                throw new UnsupportedOperationException(method.getName());
             });
 
-    /** As the turn service follows: from the turn's first event on, to its standstill told by a stop. */
-    private TurnFollow follow(TurnId turnId, SessionEventListener live) {
-        CompletableFuture<Turn> standstill = new CompletableFuture<>();
-        Subscriber[] subscribed = new Subscriber[1];
-        subscribed[0] = new Subscriber(event -> {
-            if (standstill.isDone()) return;
-            live.onEvent(event);
-            event.stopOf(turnId).filter(Turn::standsStill).ifPresent(standstill::complete);
+    /** Each drawing the watch made: the turn, whether late, and what it heard. */
+    private record Drawing(TurnId turn, boolean late, List<SessionEvent> heard) { }
+
+    private final List<Drawing> drawings = new ArrayList<>();
+
+    private TurnWatch watch() {
+        return new TurnWatch(sessionService, turnService, CHAT, (turn, late) -> {
+            Drawing drawing = new Drawing(turn, late, new ArrayList<>());
+            drawings.add(drawing);
+            return drawing.heard()::add;
         });
-        told.stream().dropWhile(event -> event.turnId().filter(turnId::equals).isEmpty()).forEach(subscribed[0]::tell);
-        listeners.add(subscribed[0]);
-        return new TurnFollow() {
-            @Override
-            public Turn turn() {
-                return turns.get(turnId);
-            }
-
-            @Override
-            public CompletableFuture<Turn> standstill() {
-                return standstill;
-            }
-
-            @Override
-            public CompletableFuture<Turn> end() {
-                return new CompletableFuture<>();
-            }
-
-            @Override
-            public void close() {
-                listeners.remove(subscribed[0]);
-            }
-        };
-    }
-
-    private TurnWatch watch(java.util.function.BiConsumer<TurnWatch, SessionEvent> onTurn,
-                            java.util.function.Consumer<TurnWatch> onAttach) {
-        return new TurnWatch(sessionService, turnService, CHAT, onTurn, onAttach);
     }
 
     @Test
-    void a_turn_the_server_started_is_offered_and_then_followed_to_its_end() {
-        List<SessionEvent> drawn = new ArrayList<>();
-        List<CompletableFuture<String>> answers = new ArrayList<>();
-        AtomicInteger offered = new AtomicInteger();
-        turnStands(REPORT, TurnStatus.RUNNING, null);
-        watch((watch, first) -> {
-            offered.incrementAndGet();
-            answers.add(watch.follow(REPORT, drawn::add));
-        }, watch -> { });
+    void a_turn_is_drawn_by_one_drawing_from_its_first_event_through_a_wait_to_its_end() {
+        watch();
 
-        tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("The researcher ")));
-        tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("found it.")));
-        turnStands(REPORT, TurnStatus.COMPLETED, "The researcher found it.");
-        tell(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "The researcher found it.",
-                Optional.empty(), Optional.empty())));
+        tell(event(CHAT, FIRST, new TurnStreamEvent.TextDelta("Let me run it.")));
+        tell(event(CHAT, FIRST, new SessionStreamEvent.Waiting()));
+        tell(event(CHAT, FIRST, new SessionStreamEvent.Resumed()));
+        tell(event(CHAT, FIRST, new TurnStreamEvent.TextDelta("It ran.")));
+        tell(event(CHAT, FIRST, done()));
 
-        assertThat(offered).hasValue(1);
-        assertThat(drawn).hasSize(3);
-        assertThat(answers.getFirst()).isCompletedWithValue("The researcher found it.");
+        assertThat(drawings).hasSize(1);
+        assertThat(drawings.getFirst().turn()).isEqualTo(FIRST);
+        assertThat(drawings.getFirst().late()).as("heard from its beginning").isFalse();
+        assertThat(drawings.getFirst().heard()).as("the wait is no end").hasSize(5);
     }
 
     @Test
-    void a_followed_turn_that_waits_for_an_answer_is_let_go_there() {
-        List<CompletableFuture<String>> answers = new ArrayList<>();
-        turnStands(REPORT, TurnStatus.RUNNING, null);
-        watch((watch, first) -> answers.add(watch.follow(REPORT, event -> { })), watch -> { });
+    void the_next_turn_gets_a_drawing_of_its_own_once_the_first_ended() {
+        watch();
 
-        tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("one")));
-        turnStands(REPORT, TurnStatus.INTERRUPTED, null);
-        tell(event(CHAT, REPORT, new SessionStreamEvent.Waiting()));
+        tell(event(CHAT, FIRST, new TurnStreamEvent.TextDelta("one")));
+        tell(event(CHAT, FIRST, new SessionStreamEvent.Cancelled("stopped")));
+        tell(event(CHAT, SECOND, new TurnStreamEvent.TextDelta("two")));
 
-        assertThat(answers.getFirst()).isCompletedWithValue("");
-        assertThat(listeners).as("only the watch's own subscription is left").hasSize(1);
+        assertThat(drawings).extracting(Drawing::turn).containsExactly(FIRST, SECOND);
+        assertThat(drawings.get(1).heard()).hasSize(1);
     }
 
     @Test
-    void the_next_turn_is_offered_again_once_the_followed_one_ended() {
-        AtomicInteger offered = new AtomicInteger();
-        turnStands(REPORT, TurnStatus.RUNNING, null);
-        watch((watch, first) -> {
-            offered.incrementAndGet();
-            watch.follow(first.turnId().orElseThrow(), event -> { });
-        }, watch -> { });
+    void a_sub_agent_is_drawn_within_the_turn_above_it_and_begins_none_itself() {
+        watch();
 
-        tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("one")));
-        turnStands(REPORT, TurnStatus.CANCELLED, null);
-        tell(event(CHAT, REPORT, new SessionStreamEvent.Cancelled("stopped")));
-        turnStands(TurnId.of("next"), TurnStatus.RUNNING, null);
-        tell(event(CHAT, TurnId.of("next"), new TurnStreamEvent.TextDelta("two")));
+        tell(SessionEvent.of(SUB, Optional.of(TurnId.of("sub-turn")), Optional.of(FIRST),
+                new TurnStreamEvent.TextDelta("working in the background")));
+        tell(event(CHAT, FIRST, done()));
+        assertThat(drawings).as("neither a sub-agent nor the end of a turn begins a drawing").isEmpty();
 
-        assertThat(offered).hasValue(2);
+        tell(event(CHAT, SECOND, new TurnStreamEvent.TextDelta("asking a sub-agent")));
+        tell(SessionEvent.of(SUB, Optional.of(TurnId.of("sub-turn")), Optional.of(SECOND),
+                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "found it", Optional.empty(), Optional.empty())));
+        tell(event(CHAT, SECOND, new TurnStreamEvent.TextDelta("it found it")));
+
+        assertThat(drawings).hasSize(1);
+        assertThat(drawings.getFirst().heard()).as("the sub-agent's end is not the turn's").hasSize(3);
     }
 
     @Test
-    void neither_a_sub_agent_nor_the_end_of_a_turn_begins_one() {
-        AtomicInteger offered = new AtomicInteger();
-        watch((watch, first) -> offered.incrementAndGet(), watch -> { });
+    void a_turn_under_way_before_the_watch_heard_the_chat_is_drawn_late_as_a_page_attaches() {
+        unfinished = turn(FIRST);
+        TurnWatch watch = watch();
+        assertThat(drawings).as("nobody attached yet").isEmpty();
 
-        tell(SessionEvent.of(SUB, Optional.of(TurnId.of("sub-turn")), Optional.of(REPORT),
-                new TurnStreamEvent.TextDelta("working")));
-        tell(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "", Optional.empty(), Optional.empty())));
+        watch.pageAttached();
+        watch.pageAttached();
+        tell(event(CHAT, FIRST, new TurnStreamEvent.TextDelta("the rest")));
 
-        assertThat(offered).hasValue(0);
+        assertThat(drawings).hasSize(1);
+        assertThat(drawings.getFirst().late()).isTrue();
+        assertThat(drawings.getFirst().heard()).hasSize(1);
     }
 
     @Test
-    void a_session_stream_opens_its_watch_once_and_a_request_marks_its_own_turn() {
+    void a_turn_under_way_before_the_watch_heard_the_chat_is_drawn_late_at_its_next_event_too() {
+        unfinished = turn(FIRST);
+        watch();
+
+        tell(event(CHAT, FIRST, new TurnStreamEvent.TextDelta("the rest")));
+
+        assertThat(drawings).singleElement().satisfies(drawing -> assertThat(drawing.late()).isTrue());
+    }
+
+    @Test
+    void a_turn_that_begins_after_the_watch_heard_the_chat_is_not_late_even_when_a_page_attaches_first() {
+        TurnWatch watch = watch();
+        watch.pageAttached();
+        assertThat(drawings).as("nothing runs").isEmpty();
+
+        unfinished = turn(FIRST);
+        watch.pageAttached();
+        tell(event(CHAT, FIRST, new TurnStreamEvent.TextDelta("first words")));
+
+        assertThat(drawings).singleElement().satisfies(drawing -> {
+            assertThat(drawing.late()).isFalse();
+            assertThat(drawing.heard()).hasSize(1);
+        });
+    }
+
+    @Test
+    void a_session_stream_opens_its_watch_once_and_hands_it_each_page_that_attaches() {
         SessionStreams streams = new SessionStreams();
         AtomicInteger opened = new AtomicInteger();
+        unfinished = turn(FIRST);
         streams.watchWith(channelId -> {
             opened.incrementAndGet();
-            return watch((watch, first) -> { }, watch -> { });
+            return watch();
         });
 
         streams.bus("chat-session-chat");
         streams.bus("chat-session-chat");
-        streams.ownTurn("chat-session-chat", REPORT);
+        streams.pageAttached("chat-session-chat");
 
         assertThat(opened).hasValue(1);
-        assertThat(streams.isOwnTurn("chat-session-chat", REPORT)).isTrue();
-        assertThat(streams.isOwnTurn("chat-session-chat", TurnId.of("other"))).isFalse();
+        assertThat(drawings).singleElement().satisfies(drawing -> assertThat(drawing.late()).isTrue());
     }
 
-    @Test
-    void a_page_attaching_while_a_server_turn_runs_has_it_drawn_without_waiting_for_its_next_event() {
-        SessionStreams streams = new SessionStreams();
-        List<SessionEvent> drawn = new ArrayList<>();
-        List<CompletableFuture<String>> answers = new ArrayList<>();
-        AtomicInteger offeredByEvent = new AtomicInteger();
-        turnStands(REPORT, TurnStatus.RUNNING, null);
-        // The turn already runs: the watch finds it when the page attaches, not by an event.
-        streams.watchWith(channelId -> watch(
-                (watch, first) -> offeredByEvent.incrementAndGet(),
-                watch -> answers.add(watch.follow(REPORT, drawn::add))));
-
-        streams.bus("chat-session-chat");
-        assertThat(answers).as("nobody attached yet").isEmpty();
-        streams.pageAttached("chat-session-chat");
-        assertThat(answers).as("drawn as the page attaches").hasSize(1);
-
-        streams.pageAttached("chat-session-chat");
-        assertThat(answers).as("a second page while the turn is followed draws nothing more").hasSize(1);
-
-        tell(event(CHAT, REPORT, new TurnStreamEvent.TextDelta("the rest")));
-        turnStands(REPORT, TurnStatus.COMPLETED, "all of it");
-        tell(event(CHAT, REPORT, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "all of it",
-                Optional.empty(), Optional.empty())));
-
-        assertThat(offeredByEvent).as("its events go to the drawing, not offered as a new turn").hasValue(0);
-        assertThat(drawn).hasSize(2);
-        assertThat(answers.getFirst()).isCompletedWithValue("all of it");
-    }
-
-    @Test
-    void the_chat_reads_a_waiting_turn_as_no_answer_yet_and_a_cancelled_or_failed_one_as_a_failure() {
-        assertThat(TurnWatch.answerOf(turn(REPORT, TurnStatus.INTERRUPTED, null))).isEmpty();
-        assertThat(TurnWatch.answerOf(turn(REPORT, TurnStatus.COMPLETED, "done"))).isEqualTo("done");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> TurnWatch.answerOf(turn(REPORT, TurnStatus.CANCELLED, null)))
-                .isInstanceOf(java.util.concurrent.CancellationException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> TurnWatch.answerOf(turn(REPORT, TurnStatus.FAILED, null)))
-                .isInstanceOf(IllegalStateException.class);
-    }
-
-    /** As a session's stream tells it: every subscription hears it, the watch's first. */
     private void tell(SessionEvent event) {
-        told.add(event);
-        List.copyOf(listeners).forEach(subscriber -> subscriber.tell(event));
+        listeners.forEach(listener -> listener.onEvent(event));
     }
 
-    private void turnStands(TurnId turnId, TurnStatus status, String answer) {
-        turns.put(turnId, turn(turnId, status, answer));
+    private static SessionStreamEvent.Done done() {
+        return new SessionStreamEvent.Done(TurnStatus.COMPLETED, "done", Optional.empty(), Optional.empty());
     }
 
-    private static Turn turn(TurnId turnId, TurnStatus status, String answer) {
-        return new Turn(turnId, Optional.empty(), CHAT, null, status, List.of(),
-                answer == null ? Optional.empty()
-                        : Optional.of(TurnOutcome.completed(Usage.ZERO, 1, TurnMessage.assistant(answer))),
+    private static Turn turn(TurnId turnId) {
+        return new Turn(turnId, Optional.empty(), CHAT, null, TurnStatus.RUNNING, List.of(), Optional.empty(),
                 Optional.empty());
     }
 
-    /** A stop carries the turn as it stands then, as the runtime's stops do. */
-    private SessionEvent event(SessionId session, TurnId turn, StreamEvent event) {
-        SessionEvent told = SessionEvent.of(session, Optional.of(turn), Optional.empty(), event);
-        return event instanceof SessionStreamEvent && turns.containsKey(turn)
-                ? told.withStoppedTurns(List.of(turns.get(turn))) : told;
+    private static SessionEvent event(SessionId session, TurnId turn, StreamEvent event) {
+        return SessionEvent.of(session, Optional.of(turn), Optional.empty(), event);
     }
 }

@@ -3,106 +3,81 @@ package ai.mindconnect.chatui.service;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionEvent;
-import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionEventListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
-import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
+import java.util.Optional;
 
 /**
- * Hears one chat session for as long as a page listens to it, so that a turn no request of the chat
- * started — the server's own, such as the report of a sub-agent that ran in the background — can be
- * drawn as it runs. Kept by {@link SessionStreams}, one per chat session.
+ * The one thing that draws the turns of a chat session: it hears the session and every session beneath
+ * it for as long as the session's stream lives (kept by {@link SessionStreams}, one per chat session,
+ * however many pages listen), and hands every turn of the session to a drawing, from the event the
+ * turn begins with through every wait for an answer to the event that ends it — whoever started the
+ * turn, and wherever its questions are answered.
  *
- * <p>While it follows such a turn it offers nothing; otherwise each event that belongs to a turn of
- * the chat itself is offered to {@code onTurn}, which decides whether somebody already draws that
- * turn. A page that attaches while such a turn runs is offered to {@code onAttach}, so it need not
- * wait for the turn's next event to see it. The follow hears the turn from its beginning, the event
- * it was offered by included.
+ * <p>A turn that was under way when the watch began to hear the session — nobody listened when it
+ * began — is drawn {@code late}: its drawing starts from what the session has stored, not from the
+ * turn's beginning. It is drawn as soon as a page attaches, or at its next event.
  */
 public final class TurnWatch implements AutoCloseable {
 
+    /** Makes the drawing of one turn: what it returns hears every event from here up to the turn's end. */
+    @FunctionalInterface
+    public interface Drawer {
+        /** @param late the watch did not hear the turn begin */
+        SessionEventListener draw(TurnId turn, boolean late);
+    }
+
     private final SessionId chat;
     private final TurnService turnService;
-    private final BiConsumer<TurnWatch, SessionEvent> onTurn;
-    private final Consumer<TurnWatch> onAttach;
-    /** The turn followed now; null while none is. */
-    private volatile TurnId followed;
+    private final Drawer drawer;
     private final Subscription subscription;
+    /** The turn under way when the watch began to hear the chat; null when there was none. */
+    private final TurnId missed;
+    /** The turn drawn now, and its drawing; both null while none is. */
+    private TurnId drawn;
+    private SessionEventListener drawing;
 
-    public TurnWatch(SessionService sessionService, TurnService turnService, SessionId chat,
-                     BiConsumer<TurnWatch, SessionEvent> onTurn, Consumer<TurnWatch> onAttach) {
+    public TurnWatch(SessionService sessionService, TurnService turnService, SessionId chat, Drawer drawer) {
         this.chat = chat;
         this.turnService = turnService;
-        this.onTurn = onTurn;
-        this.onAttach = onAttach;
-        this.subscription = sessionService.subscribeIncludingChildSessions(chat, this::heard);
-    }
-
-    private void heard(SessionEvent event) {
-        if (followed == null && event.sessionId().equals(chat) && !event.ofSubAgent() && event.turnId().isPresent()
-                && !event.endsTurn()) {
-            onTurn.accept(this, event);
+        this.drawer = drawer;
+        // Subscribed first: a turn that begins after the look is heard from its beginning.
+        synchronized (this) {
+            this.subscription = sessionService.subscribeIncludingChildSessions(chat, this::heard);
+            this.missed = turnService.unfinishedTurn(chat).map(Turn::id).orElse(null);
         }
     }
 
-    public SessionId chat() {
-        return chat;
-    }
-
-    /** A page attached to the chat's stream: unless a turn is followed already, {@code onAttach} looks for one. */
-    public void pageAttached() {
-        if (followed == null) {
-            onAttach.accept(this);
+    private synchronized void heard(SessionEvent event) {
+        Optional<TurnId> ownTurn = event.sessionId().equals(chat) && !event.ofSubAgent()
+                ? event.turnId() : Optional.empty();
+        if (drawing == null && ownTurn.isPresent() && !event.endsTurn()) {
+            begin(ownTurn.get());
+        }
+        if (drawing == null) {
+            return;
+        }
+        drawing.onEvent(event);
+        if (event.endsTurn() && ownTurn.filter(turn -> turn.equals(drawn)).isPresent()) {
+            drawn = null;
+            drawing = null;
         }
     }
 
-    /**
-     * Hands the turn's events, from its beginning or where it last stood still, to {@code live}
-     * until the turn's first standstill ({@link TurnService#follow}).
-     *
-     * @return the turn's answer, see {@link #answerOf}
-     */
-    public CompletableFuture<String> follow(TurnId turn, SessionEventListener live) {
-        try {
-            followed = turn;
-            TurnFollow follow = turnService.follow(turn, live);
-            follow.standstill().whenComplete((stood, failure) -> {
-                follow.close();
-                followed = null;
-            });
-            return follow.standstill().thenApply(TurnWatch::answerOf);
-        } catch (RuntimeException e) {
-            followed = null;
-            return CompletableFuture.failedFuture(e);
+    /** A page attached to the chat's stream: a turn under way that is not drawn yet is drawn from now on. */
+    public synchronized void pageAttached() {
+        if (drawing == null) {
+            turnService.unfinishedTurn(chat).ifPresent(turn -> begin(turn.id()));
         }
     }
 
-    /**
-     * The answer of a turn that stands still, as the chat reads it: its text, empty while it waits
-     * for an answer.
-     *
-     * @throws CancellationException for a cancelled turn
-     * @throws IllegalStateException with the failure's own words for a failed one
-     */
-    public static String answerOf(Turn turn) {
-        if (turn.waitsForAnswer()) {
-            return "";
-        }
-        return switch (turn.status()) {
-            case CANCELLED -> throw new CancellationException("The turn was cancelled");
-            // The failure's own words: the chat's notice says that the turn failed.
-            case FAILED -> throw new IllegalStateException(
-                    turn.failure().map(TurnFailure::message).orElse("The turn failed"));
-            default -> turn.text();
-        };
+    private void begin(TurnId turn) {
+        drawn = turn;
+        drawing = drawer.draw(turn, turn.equals(missed));
     }
 
     @Override

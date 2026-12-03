@@ -154,7 +154,8 @@ class AgentApiControllerSessionStreamTest {
         await(turn, content -> content.contains("\"type\":\"incomplete\""));
         awaitClosed(turn);
         assertThat(contentOf(turn)).as("the turn stream ends where its turn waits")
-                .contains("\"type\":\"approval_requested\"").doesNotContain("\"type\":\"done\"");
+                .contains("\"type\":\"approval_requested\"").contains("\"forSession\":false")
+                .doesNotContain("\"type\":\"done\"");
         await(stream, content -> content.contains("\"type\":\"approval_requested\""));
 
         // A client that comes now learns that the turn waits, and for what.
@@ -162,6 +163,7 @@ class AgentApiControllerSessionStreamTest {
                 .andExpect(request().asyncStarted()).andReturn();
         await(late, content -> content.contains("\"type\":\"attached\""));
         assertThat(contentOf(late)).contains("\"pendingApprovals\":[{").contains("\"callId\":\"c1\"")
+                .as("whether allowing it for the session counts").contains("\"forSession\":false")
                 .containsPattern("\"liveTurnId\":\"[^\"]+\"");
 
         mvc.perform(post("/api/sessions/{id}/approvals/{callId}", id, "c1").param("approved", "true"))

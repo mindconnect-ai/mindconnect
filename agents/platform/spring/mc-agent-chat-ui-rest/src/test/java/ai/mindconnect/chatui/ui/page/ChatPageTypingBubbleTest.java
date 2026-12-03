@@ -12,9 +12,9 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The typing bubble's life in one turn: it appears with the user's message,
- * at the bottom of the conversation, and every way the turn can go takes it
- * away again.
+ * The typing bubble's life in one turn: it appears as the turn begins, at the
+ * bottom of the conversation, goes while the turn waits for an answer, and
+ * every way the turn can end takes it away again.
  */
 class ChatPageTypingBubbleTest {
 
@@ -45,8 +45,8 @@ class ChatPageTypingBubbleTest {
     }
 
     @Test
-    void theBubbleComesWithTheUsersMessageAndSitsAfterTheList() {
-        var ops = ops(page.streamStart("hello", TYPING));
+    void theBubbleComesAsTheTurnBeginsAndSitsAfterTheList() {
+        var ops = ops(page.streamStart(TYPING));
 
         // After the list, not in it: cards appended to the list land above it.
         JsonNode append = op(ops, "APPEND", scrollPane());
@@ -61,7 +61,7 @@ class ChatPageTypingBubbleTest {
         assertThat(bubble.path("title").asText()).isEqualTo("The assistant is typing");
         assertThat(bubble.path("cssClass").asText()).isEqualTo("chat-typing");
         assertThat(bubble.has("label")).as("dots only, no text").isFalse();
-        assertThat(JSON.valueToTree(page.streamStart("hello", TYPING)).toString())
+        assertThat(JSON.valueToTree(page.streamStart(TYPING)).toString())
                 .doesNotContain("AI is thinking");
 
         assertThat(op(ops, "MERGE", ChatFormComponent.formId(session.id())))
@@ -75,6 +75,14 @@ class ChatPageTypingBubbleTest {
 
         assertThat(ops).hasSize(1);
         assertThat(op(ops, "APPEND", scrollPane()).path("node").path("id").asText()).isEqualTo(TYPING);
+    }
+
+    @Test
+    void aTurnThatWaitsForAnAnswerIsNotTyping() {
+        var ops = ops(page.streamWaiting(TYPING));
+
+        assertThat(ops).hasSize(1);
+        assertThat(op(ops, "REMOVE", TYPING)).isNotNull();
     }
 
     @Test

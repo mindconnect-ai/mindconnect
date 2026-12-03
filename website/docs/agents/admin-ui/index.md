@@ -347,6 +347,13 @@ where the agent asked you something says `needs input` — and it does so in
 every tab, whichever one sent the message. The sessions table of an agent says
 `Needs approval` and `Needs input` in its status column.
 
+An open chat shows every turn of its conversation as it runs, whoever set it
+going — you, another tab, the REST API, or the server itself when a sub-agent
+that worked in the background reports back — from its first word through every
+approval it waits for to its answer, wherever that approval is answered. A tool
+you allowed shows as running until its result is in, and a reload at any point
+shows the chat as it was, then goes on live.
+
 One thing to know about tabs: over HTTP/1.1 a browser keeps at most six
 connections open per site, and every stream the app holds is one of them —
 the user stream on every page, plus the session stream on a chat. A few chats

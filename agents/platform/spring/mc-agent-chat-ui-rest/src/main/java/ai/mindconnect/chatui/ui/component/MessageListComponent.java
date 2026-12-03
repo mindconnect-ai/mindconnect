@@ -63,6 +63,8 @@ public final class MessageListComponent implements UiComponent {
     private List<UiList.Item> bubbledApprovalCards = List.of();
     /** {@code null} when the host contributes nothing. */
     private ai.mindconnect.ui.model.UiMenuButton overflow;
+    /** Whether a turn of the session is under way: its calls without a result are drawn running. */
+    private boolean turnUnderway;
 
     public MessageListComponent(SessionId sessionId, ManagedAgent agent,
                                 List<ManagedMessage> history, WorkingMemory memory,
@@ -84,6 +86,11 @@ public final class MessageListComponent implements UiComponent {
     /** The badge then says so: the agent's name alone would claim the agent's own settings. */
     public MessageListComponent withChangedInSession(boolean changedInSession) {
         this.changedInSession = changedInSession;
+        return this;
+    }
+
+    public MessageListComponent withTurnUnderway(boolean turnUnderway) {
+        this.turnUnderway = turnUnderway;
         return this;
     }
 
@@ -373,6 +380,6 @@ public final class MessageListComponent implements UiComponent {
     }
 
     private ToolCallHistory toolCallHistory() {
-        return new ToolCallHistory(sessionId, subAgentTree, json);
+        return new ToolCallHistory(sessionId, subAgentTree, turnUnderway, json);
     }
 }

@@ -133,11 +133,6 @@ public final class ChatFormComponent implements UiComponent {
                 .<UiAction>withCssClass("chat-model-btn");
     }
 
-    /** REPLACE to the idle state with an EMPTY textarea, unlike {@link #toIdle}. */
-    public UiPatch.Operation reset() {
-        return UiPatch.Operation.replace(id(), idleForm());
-    }
-
     public UiPatch.Operation toStreaming(ObjectMapper json) {
         return mergeInto(streamingForm(), json);
     }

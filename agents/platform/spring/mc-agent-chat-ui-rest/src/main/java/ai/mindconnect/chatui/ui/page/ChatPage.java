@@ -58,7 +58,8 @@ public final class ChatPage {
         this.messageListComponent = new MessageListComponent(sessionId, agent, history, memory, subAgentTree, json)
                 .withSessionTitle(session.title().orElse(null))
                 .withParentSession(session.parentId().orElse(null))
-                .withChangedInSession(session.agent().map(SessionAgent::changedInSession).orElse(false));
+                .withChangedInSession(session.agent().map(SessionAgent::changedInSession).orElse(false))
+                .withTurnUnderway(streaming);
         this.chatForm = new ChatFormComponent(sessionId, ChatAgent.id(agent), streaming)
                 .withModelLabel(ChatAgent.model(agent))
                 .withAgentCounts(agent, List.of())
@@ -201,12 +202,7 @@ public final class ChatPage {
         return page;
     }
 
-    /** After a turn that was submitted and waited for: also empties the composer. */
-    public UiPatch chatTurnComplete() {
-        return patch(messageListComponent.replaceAll(), chatForm.reset());
-    }
-
-    /** After a message deletion, so the token bar catches up without redoing the form. */
+    /** The list as stored now: after a message deletion, or for a turn whose beginning nobody drew. */
     public UiPatch headerOnly() {
         return patch(messageListComponent.replaceAll());
     }
@@ -221,26 +217,23 @@ public final class ChatPage {
         return timedOut ? removed.patch(messageListComponent.appendApprovalTimedOutNotice(callId)) : removed;
     }
 
-    /** A resumed turn has no user bubble: the trigger was a card click, not typed text. */
-    public UiPatch streamResume() {
-        return patch(chatForm.toStreaming(json));
-    }
-
     /**
-     * The user's bubble, the composer's streaming state and the typing bubble.
-     * The typing bubble sits after the list, so task cards appended during the
-     * thinking phase land above it; it goes on the first token or at the end
-     * of the turn.
+     * The composer's streaming state and the typing bubble. The typing bubble
+     * sits after the list, so task cards appended during the thinking phase
+     * land above it; it goes on the first token, while the turn waits for an
+     * answer, and at the end of the turn.
      */
-    public UiPatch streamStart(String userBubble, String typingId) {
-        return patch(
-                messageListComponent.appendSaid("You", userBubble, "user-message"),
-                chatForm.toStreaming(json),
-                appendTyping(typingId));
+    public UiPatch streamStart(String typingId) {
+        return patch(chatForm.toStreaming(json), appendTyping(typingId));
     }
 
-    /** A user message that entered the running turn. */
-    public UiPatch steered(String userBubble) {
+    /** A turn that waits for an answer is not typing. */
+    public UiPatch streamWaiting(String typingId) {
+        return patch(removeTyping(typingId));
+    }
+
+    /** A message of the user: the one a turn opens with, or one that entered the running turn. */
+    public UiPatch userSaid(String userBubble) {
         return patch(messageListComponent.appendSaid("You", userBubble, "user-message"));
     }
 
@@ -253,7 +246,10 @@ public final class ChatPage {
         return patch(messageListComponent.appendSaid(speaker, bubble, MessageListComponent.SUB_AGENT_CSS));
     }
 
-    /** For the catch-up of a client joining before the first token: the rendered page never contains it. */
+    /**
+     * The typing bubble alone: for a turn that works again after a wait, and for the catch-up of a
+     * client joining before the first token, since the rendered page never contains it.
+     */
     public UiPatch streamTyping(String typingId) {
         return patch(appendTyping(typingId));
     }
