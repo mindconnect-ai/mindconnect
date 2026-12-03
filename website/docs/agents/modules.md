@@ -257,6 +257,7 @@ See [Vector store & file store](./vector-store.md).
 | `mc-agent-admin-ui-app` | Application: the Admin UI, port 9090. | Spring Boot, Spring Security, OAuth2 client |
 | `mc-agent-cli` | Application: the terminal chat client in one JVM ([CLI](./cli.md)). Not in the BOM. | Spring Boot |
 | `mc-agent-smoke-tests` | Tests only: the Admin UI app started on the scripted model and driven over HTTP and Server-Sent Events, as a client sees it. Not in the BOM, not published. | — |
+| `mc-agent-browser-tests` | Tests only: the same running application, its chat opened in headless Chromium, for what only shows when the page draws. Opt-in with `-Pbrowser-tests`; skips itself without an installed Chromium. Not in the BOM, not published. | Playwright |
 
 ### `demo/`
 
