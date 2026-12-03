@@ -337,7 +337,7 @@ class MemoryPluginTest {
         for (String purpose : List.of("title", "review", MemoryPlugin.NAME)) {
             List<LlmPrompt> sent = new ArrayList<>();
             registry.run(SessionHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
-                            new LlmPrompt(ModelSettings.NONE, "Name it.", List.of(), HISTORY), purpose, event -> { }),
+                            new LlmPrompt(ModelSettings.NONE, "Name it.", List.of(), null, HISTORY), purpose, event -> { }),
                     call -> {
                         sent.add(call.prompt());
                         return LlmAnswer.of(List.of(), Usage.of(0, 0));
@@ -378,7 +378,7 @@ class MemoryPluginTest {
                 List.of(), 5, Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.08)));
 
         registry.run(SessionHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
-                        new LlmPrompt(ModelSettings.ofModel("large"), "You help.", List.of(), HISTORY), ModelCall.TURN,
+                        new LlmPrompt(ModelSettings.ofModel("large"), "You help.", List.of(), null, HISTORY), ModelCall.TURN,
                         event -> { }),
                 call -> LlmAnswer.of(List.of(), Usage.of(0, 0)));
 
@@ -576,7 +576,7 @@ class MemoryPluginTest {
         List<LlmPrompt> sent = new ArrayList<>();
         registry.run(SessionHook.MODEL_CALL,
                 new ModelCall(new AgentContext(session, agent, TurnId.of("t3")),
-                        new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), history), ModelCall.TURN, event -> { }),
+                        new LlmPrompt(ModelSettings.NONE, "You help.", List.of(), null, history), ModelCall.TURN, event -> { }),
                 call -> {
                     sent.add(call.prompt());
                     return LlmAnswer.of(List.of(), Usage.of(0, 0));

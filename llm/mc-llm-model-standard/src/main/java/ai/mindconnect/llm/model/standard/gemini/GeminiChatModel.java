@@ -228,6 +228,14 @@ public class GeminiChatModel extends SseStreamingChatModel {
             for (ToolDefinition tool : request.tools()) {
                 describeTool(declarations.addObject(), tool, "parameters", objectMapper);
             }
+            ToolChoice choice = request.toolChoice();
+            if (choice.type() != ToolChoice.Type.AUTO) {
+                ObjectNode config = root.putObject("toolConfig").putObject("functionCallingConfig");
+                config.put("mode", choice.type() == ToolChoice.Type.NONE ? "NONE" : "ANY");
+                if (choice.type() == ToolChoice.Type.TOOL) {
+                    config.putArray("allowedFunctionNames").add(choice.name());
+                }
+            }
         }
 
         return root;

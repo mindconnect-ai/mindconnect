@@ -60,7 +60,7 @@ class ResponseAssemblerTest {
                               java.util.Optional<TurnOutcome.IncompleteReason> incompleteReason) {
         assembler.accept(said(EventType.TURN_USAGE,
                 new TurnStreamEvent.TurnUsage(usage.inputTokens(), usage.outputTokens(), 0, 0)));
-        assembler.accept(said(EventType.DONE, new SessionStreamEvent.Done(status, "", incompleteReason)));
+        assembler.accept(said(EventType.DONE, new SessionStreamEvent.Done(status, "", incompleteReason, Optional.empty())));
     }
 
     @Test
@@ -83,6 +83,18 @@ class ResponseAssemblerTest {
         assertThat(((ConversationItem.FunctionCall) items.get(0)).callId())
                 .isEqualTo(((ConversationItem.FunctionCallOutput) items.get(1)).callId());
         assertThat(r.openFunctionCalls()).isEmpty();
+    }
+
+    @Test
+    void aTurnThatAnsweredAtItsRoundCapCompletesAndSaysSoInTheMetadata() {
+        assembler.accept(said(EventType.TEXT_DELTA, new TurnStreamEvent.TextDelta("What I found so far.")));
+        assembler.accept(said(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "What I found so far.",
+                Optional.empty(), Optional.of(5))));
+
+        Response r = assembler.snapshot();
+        assertThat(r.status()).isEqualTo(ResponseStatus.COMPLETED);
+        assertThat(r.outputText()).isEqualTo("What I found so far.");
+        assertThat(r.metadata()).containsEntry("mc.roundCap", 5);
     }
 
     @Test

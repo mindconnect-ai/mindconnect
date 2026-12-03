@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.session.view;
 
 import java.util.Map;
+import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
+import ai.mindconnect.agent.session.domain.TurnStatus;
 
 /**
  * An event of a turn as a client shows it: what {@link TurnEventViewMapper} makes of the events
@@ -50,8 +53,14 @@ public sealed interface TurnEventView
     /** What the turn has cost; only the turn's own. */
     record TurnUsage(long inputTokens, long outputTokens) implements TurnEventView {}
 
-    /** The turn came to its end. */
-    record Done() implements TurnEventView {}
+    /**
+     * The turn came to its end, as {@code SessionStreamEvent.Done} says it.
+     *
+     * @param roundCap the round cap a completed turn reached, answering in a last call that could call
+     *                 no tool; empty when it answered before
+     */
+    record Done(TurnStatus status, Optional<IncompleteReason> incompleteReason, Optional<Integer> roundCap)
+            implements TurnEventView {}
 
     /** The turn failed; {@code message} says why. */
     record Failed(String message) implements TurnEventView {}

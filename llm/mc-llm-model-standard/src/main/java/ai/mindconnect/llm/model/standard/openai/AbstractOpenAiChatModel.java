@@ -296,6 +296,13 @@ abstract class AbstractOpenAiChatModel extends SseStreamingChatModel {
                 toolNode.put("type", "function");
                 describeTool(toolNode.putObject("function"), tool, "parameters", objectMapper);
             }
+            switch (request.toolChoice().type()) {
+                case AUTO -> { }
+                case ANY -> root.put("tool_choice", "required");
+                case NONE -> root.put("tool_choice", "none");
+                case TOOL -> root.putObject("tool_choice").put("type", "function")
+                        .putObject("function").put("name", request.toolChoice().name());
+            }
         }
 
         ObjectNode streamOptions = root.putObject("stream_options");

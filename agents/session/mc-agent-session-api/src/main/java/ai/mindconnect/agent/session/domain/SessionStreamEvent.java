@@ -91,16 +91,21 @@ public sealed interface SessionStreamEvent extends StreamEvent {
      * @param text             the answer; empty for a turn that ended without one
      * @param incompleteReason why a turn that ended {@link TurnStatus#INCOMPLETE} did; empty otherwise.
      *                         Sent and kept under {@code incompleteReason} as the enum's name, absent when empty
+     * @param roundCap         the round cap a completed turn reached, answering in a last call that could
+     *                         call no tool; empty when it answered before. Sent and kept under {@code roundCap},
+     *                         absent when empty
      */
-    record Done(TurnStatus status, String text, Optional<IncompleteReason> incompleteReason)
-            implements SessionStreamEvent {
+    record Done(TurnStatus status, String text, Optional<IncompleteReason> incompleteReason,
+                Optional<Integer> roundCap) implements SessionStreamEvent {
         @Override public String kind() {
             return "done";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("status", status.name(), "text", text,
+            Map<String, Object> details = StreamEvent.detailsOf("status", status.name(), "text", text,
                     "incompleteReason", incompleteReason.map(Enum::name).orElse(null));
+            roundCap.ifPresent(cap -> details.put("roundCap", cap));
+            return details;
         }
     }
 

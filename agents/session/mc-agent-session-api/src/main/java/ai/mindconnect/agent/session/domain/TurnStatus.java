@@ -23,7 +23,7 @@ public enum TurnStatus {
 
     COMPLETED,
 
-    /** Ended without an answer — the round cap or the output limit. */
+    /** Ended without an answer — the output limit, or tool calls in the last call the round cap allowed. */
     INCOMPLETE,
 
     CANCELLED,

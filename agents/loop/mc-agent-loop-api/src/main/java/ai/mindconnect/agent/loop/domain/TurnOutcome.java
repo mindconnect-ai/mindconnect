@@ -13,7 +13,9 @@ import java.util.Set;
  * {@link #interruptions()} lists, or a tool that is still running; the caller
  * resumes it then instead of holding a thread.
  *
- * @param incompleteReason why a turn that ended {@link Status#INCOMPLETE} did; empty otherwise
+ * @param incompleteReason why a turn that ended {@link Status#INCOMPLETE} did; empty otherwise —
+ *                   {@code MAX_ROUNDS} only when the model called tools even in the last call, which
+ *                   allowed none; a turn that reaches its round cap otherwise completes ({@link #roundCap()})
  * @param rounds     how many model rounds were turned; log and task-manager food
  * @param waitingFor the callIds being waited for — only for {@link Status#WAITING} and {@link Status#INTERRUPTED}
  * @param interruptions of those, the ones that wait for someone outside — a
@@ -61,6 +63,14 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
                 rounds, callIds, interruptions, Optional.empty());
     }
 
+    /**
+     * The round cap a completed turn reached: it answered in a last model call that could call no
+     * tool, so the answer may leave things open. Empty for a turn that answered before.
+     */
+    public Optional<Integer> roundCap() {
+        return answer.flatMap(TurnMessage::roundCap);
+    }
+
     /** The answer's text, empty when the turn did not complete; the whole message is {@link #answer()}. */
     public String text() {
         return answer.map(TurnMessage::text).orElse("");
@@ -84,6 +94,7 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
             return status.name() + " on " + waitingFor + " after " + rounds + " round(s)";
         }
         return status.name() + incompleteReason.map(reason -> ":" + reason.name()).orElse("")
+                + roundCap().map(cap -> " at the round cap of " + cap).orElse("")
                 + " after " + rounds + " round(s)";
     }
 }

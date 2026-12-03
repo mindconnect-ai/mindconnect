@@ -15,6 +15,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -47,6 +48,10 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  */
 public final class DefaultAgentRound implements AgentRound {
 
+    /** What a model call that may call no tool is told, after the agent's own instructions. */
+    private static final String NO_MORE_TOOLS = "You can call no more tools in this turn. Answer now with what you "
+            + "have found so far, and say what remains open.";
+
     private final ModelGateway llm;
     private final AgentRoundToolExecutor agentRoundToolExecutor;
     private final Supplier<String> instructions;
@@ -77,10 +82,10 @@ public final class DefaultAgentRound implements AgentRound {
 
     @Override
     public RoundOutcome execute(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
-                                TurnEventListener turnEventListener) {
+                                TurnEventListener turnEventListener, ToolChoice toolChoice) {
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
         return TurnHistory.allToolCallDone(turn)
-                ? askModel(turnId, sessionId, history, turnEventListener)
+                ? askModel(turnId, sessionId, history, turnEventListener, toolChoice)
                 : advanceCalls(turnId, sessionId, turn);
     }
 
@@ -106,11 +111,13 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     private RoundOutcome askModel(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
-                                  TurnEventListener turnEventListener) {
+                                  TurnEventListener turnEventListener, ToolChoice toolChoice) {
         turnEventListener.onEvent(new TurnStreamEvent.AskingLlm());
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
-        Optional<AnswerTool> answerTool = AnswerTool.of(turn);
-        LlmAnswer answer = withTools(llm.ask(turnId, sessionId, prompt(history, answerTool), turnEventListener));
+        // A call that may call no tool cannot call the answer tool either: its text is the answer.
+        Optional<AnswerTool> answerTool = toolChoice.type() == ToolChoice.Type.NONE ? Optional.empty() : AnswerTool.of(turn);
+        LlmAnswer answer = withTools(llm.ask(turnId, sessionId, prompt(history, answerTool, toolChoice),
+                turnEventListener));
         RoundOutcome.Outcome outcome = outcomeOf(answer);
         return answerTool.map(tool -> tool.roundOutcome(answer, outcome, turn))
                 .orElseGet(() -> new RoundOutcome(answer.messages(), outcome, answer.usage(), List.of()));
@@ -123,12 +130,16 @@ public final class DefaultAgentRound implements AgentRound {
                         .map(call -> call.withTool(toolNameOf.apply(call.toolName()))).toList())).toList());
     }
 
-    private LlmPrompt prompt(List<TurnMessage> history, Optional<AnswerTool> answerTool) {
-        String text = instructions.get();
-        LlmPrompt prompt = new LlmPrompt(modelSettings, text == null ? "" : text, toolResolver.toolDefinitions(),
-                history);
-        return answerTool.map(tool -> new LlmPrompt(modelSettings, tool.instructions(prompt.instructions()),
-                Stream.concat(prompt.tools().stream(), Stream.of(tool.definition())).toList(), history)).orElse(prompt);
+    private LlmPrompt prompt(List<TurnMessage> history, Optional<AnswerTool> answerTool, ToolChoice toolChoice) {
+        String rendered = instructions.get();
+        String text = rendered == null ? "" : rendered;
+        if (toolChoice.type() == ToolChoice.Type.NONE) {
+            // Told as well as forbidden: a model barred from tools without being told may answer nothing.
+            text = (text.isBlank() ? "" : text + "\n\n") + NO_MORE_TOOLS;
+        }
+        LlmPrompt prompt = new LlmPrompt(modelSettings, text, toolResolver.toolDefinitions(), toolChoice, history);
+        return answerTool.map(tool -> prompt.withInstructions(tool.instructions(prompt.instructions()))
+                .withTools(Stream.concat(prompt.tools().stream(), Stream.of(tool.definition())).toList())).orElse(prompt);
     }
 
     private static RoundOutcome.Outcome outcomeOf(LlmAnswer answer) {

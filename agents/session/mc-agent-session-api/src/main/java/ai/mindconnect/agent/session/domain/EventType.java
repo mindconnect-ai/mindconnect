@@ -84,7 +84,8 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<SessionStreamEvent.Done> DONE = new EventType<>("done",
             details -> new SessionStreamEvent.Done(status(details), text(details, "text"),
-                    incompleteReason(details)));
+                    incompleteReason(details), details.get("roundCap") instanceof Number cap
+                            ? Optional.of(cap.intValue()) : Optional.empty()));
 
     /** The kind {@code error}: a turn that failed. */
     public static final EventType<SessionStreamEvent.Failed> FAILED = new EventType<>("error",

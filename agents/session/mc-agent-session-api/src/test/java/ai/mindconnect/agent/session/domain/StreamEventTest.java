@@ -51,7 +51,9 @@ class StreamEventTest {
                 new Told<>(EventType.RESUMED, new SessionStreamEvent.Resumed()),
                 new Told<>(EventType.TURN_USAGE, new TurnStreamEvent.TurnUsage(1200, 340, 0, 0)),
                 new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.INCOMPLETE, "",
-                        Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS))),
+                        Optional.of(TurnOutcome.IncompleteReason.MAX_ROUNDS), Optional.empty())),
+                new Told<>(EventType.DONE, new SessionStreamEvent.Done(TurnStatus.COMPLETED, "So far.",
+                        Optional.empty(), Optional.of(5))),
                 new Told<>(EventType.FAILED, new SessionStreamEvent.Failed(
                         new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "The model did not answer"))),
                 new Told<>(EventType.CANCELLED, new SessionStreamEvent.Cancelled("The turn was cancelled")),

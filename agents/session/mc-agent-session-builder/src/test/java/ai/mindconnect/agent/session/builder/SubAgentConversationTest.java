@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -127,6 +128,24 @@ class SubAgentConversationTest {
 
             assertThat(operator.requests().getLast().messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Run it.", "ran date", "Finish the brief.");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"none"})
+    void a_sub_agent_at_its_round_cap_answers_and_its_caller_reads_the_answer_with_a_note(String memory) {
+        try (SessionRuntime runtime = runtime(memory, 1)) {
+            Session lead = runtime.openSession(LEAD);
+            model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.")).answer("It ran.");
+            operator.callTool("date", Map.of()).answer("Ran date; the rest is open.");
+            assertThat(runtime.start(lead.id(), "Have it run.").status()).isEqualTo(TurnStatus.COMPLETED);
+
+            assertThat(operator.requests()).extracting(ScriptedModel.Request::toolChoice)
+                    .containsExactly(ToolChoice.AUTO, ToolChoice.NONE);
+            TurnMessage result = model.requests().getLast().messages().stream()
+                    .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT).findFirst().orElseThrow();
+            assertThat(result.failed()).isFalse();
+            assertThat(result.text()).contains("Ran date; the rest is open.").contains("round cap of 1");
         }
     }
 

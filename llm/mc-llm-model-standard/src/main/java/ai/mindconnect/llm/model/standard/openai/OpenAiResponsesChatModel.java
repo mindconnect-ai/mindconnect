@@ -257,6 +257,13 @@ public class OpenAiResponsesChatModel implements LlmChatModel {
                 // Our schemas are not written for strict mode (all properties required, no extras).
                 t.put("strict", false);
             }
+            switch (request.toolChoice().type()) {
+                case AUTO -> { }
+                case ANY -> root.put("tool_choice", "required");
+                case NONE -> root.put("tool_choice", "none");
+                case TOOL -> root.putObject("tool_choice").put("type", "function")
+                        .put("name", request.toolChoice().name());
+            }
         }
         return root;
     }

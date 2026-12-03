@@ -95,7 +95,7 @@ public final class ToolResultPlugin implements Plugin {
                         message.toolCalls(), message.metadata()));
             }
         }
-        return new LlmPrompt(prompt.modelSettings(), prompt.instructions(), prompt.tools(), shown);
+        return prompt.withHistory(shown);
     }
 
     /** The line under a page: how much there is, and how the rest is read. */

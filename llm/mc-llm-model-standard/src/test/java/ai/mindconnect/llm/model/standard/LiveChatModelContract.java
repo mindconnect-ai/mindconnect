@@ -10,6 +10,7 @@ import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.model.domain.LlmChatResponse;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.model.domain.ToolCall;
+import ai.mindconnect.llm.model.domain.ToolChoice;
 import ai.mindconnect.llm.model.domain.ToolDefinition;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import okhttp3.OkHttpClient;
@@ -26,8 +27,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * What every chat model does against its real provider: streams a reply,
- * streams a tool call, tells the listener about a rejected key, and stops
- * when the caller cancels. A subclass names the chat model and its target and
+ * streams a tool call, answers in text when no tool may be called, tells the
+ * listener about a rejected key, and stops when the caller cancels. A subclass names the chat model and its target and
  * gates itself on {@link LiveTestEnvironment}. Live models can answer off-script; a
  * rare red run means that, not a broken adapter.
  */
@@ -41,7 +42,11 @@ public abstract class LiveChatModelContract {
     protected record Target(LlmModelEndpoint endpoint, String model, LlmParameterMap additionalParams) {
 
         LlmChatModelRequest request(List<LlmMessage> messages, List<ToolDefinition> tools) {
-            return new LlmChatModelRequest(model, messages, tools, 0.0, 2048, additionalParams);
+            return request(messages, tools, ToolChoice.AUTO);
+        }
+
+        LlmChatModelRequest request(List<LlmMessage> messages, List<ToolDefinition> tools, ToolChoice toolChoice) {
+            return new LlmChatModelRequest(model, messages, tools, toolChoice, 0.0, 2048, additionalParams);
         }
 
         Target withApiKey(String apiKey) {
@@ -114,6 +119,36 @@ public abstract class LiveChatModelContract {
 
         assertThat(events).hasSize(1);
         assertThat(events.get(0).response().toolCalls()).extracting(ToolCall::name).containsExactly("get_weather");
+    }
+
+    /**
+     * The closing call of a turn at its round cap: the tools stay on offer and the model's own tool
+     * calls stand in the history, as the providers want them, but no tool may be called — the model
+     * answers in text, told so in the instructions as the loop tells it.
+     */
+    @Test
+    void a_request_that_allows_no_tool_is_answered_in_text_with_tools_and_tool_calls_in_the_history() {
+        Target target = target();
+        ToolDefinition weather = ToolDefinition.of("get_weather", "The current weather in a city",
+                Map.of("type", "object",
+                        "properties", Map.of("city", Map.of("type", "string", "description", "The city")),
+                        "required", List.of("city")));
+        LlmMessage question = LlmMessage.user("What is the weather in Berlin right now?");
+        LlmChatResponse first = chatModel().chat(target.endpoint(), target.request(List.of(
+                LlmMessage.system("Use the get_weather tool for any weather question."), question),
+                List.of(weather)), Cancellation.none(), event -> { });
+        assertThat(first.toolCalls()).isNotEmpty();
+        List<LlmMessage> messages = new ArrayList<>(List.of(LlmMessage.system(
+                "Use the get_weather tool for any weather question.\n\nYou may call no more tools in this turn. "
+                        + "Answer now with what you have found, and say what remains open."),
+                question, LlmMessage.assistantWithToolCalls(first.toolCalls())));
+        first.toolCalls().forEach(call -> messages.add(LlmMessage.tool(call.id(), "12 degrees, light rain.")));
+
+        LlmChatResponse closing = chatModel().chat(target.endpoint(),
+                target.request(messages, List.of(weather), ToolChoice.NONE), Cancellation.none(), event -> { });
+
+        assertThat(closing.toolCalls()).isEmpty();
+        assertThat(closing.text()).contains("12");
     }
 
     @Test

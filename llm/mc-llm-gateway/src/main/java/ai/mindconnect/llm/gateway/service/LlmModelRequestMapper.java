@@ -31,7 +31,7 @@ public final class LlmModelRequestMapper {
 
     /** The chat request with the request's temperature, output limit and parameters laid over the config's. */
     public static LlmChatModelRequest chatRequest(LlmConfig config, LlmChatGatewayRequest request) {
-        return new LlmChatModelRequest(config.model(), request.messages(), request.tools(),
+        return new LlmChatModelRequest(config.model(), request.messages(), request.tools(), request.toolChoice(),
                 request.temperature() != null ? request.temperature() : config.defaultTemperature(),
                 request.maxOutputTokens() != null ? request.maxOutputTokens() : config.maxOutputTokens(),
                 merged(config.additionalParams(), request.additionalParams()));

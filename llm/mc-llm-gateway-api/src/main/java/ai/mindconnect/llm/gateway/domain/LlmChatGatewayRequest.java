@@ -1,6 +1,7 @@
 package ai.mindconnect.llm.gateway.domain;
 
 import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.ToolChoice;
 import ai.mindconnect.llm.model.domain.ToolDefinition;
 
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.Map;
  * the model a request with every value resolved, so nothing here is read by a model.
  *
  * @param configName       the config's name, or the name of an alias pointing at it
+ * @param toolChoice       which of {@code tools} the model may call; {@link ToolChoice#AUTO} when null
  * @param temperature      overrides the config's default temperature; {@code null} keeps it
  * @param maxOutputTokens  overrides the config's output limit; {@code null} keeps it
  * @param additionalParams provider-specific parameters (Anthropic's {@code thinking} and
@@ -23,28 +25,30 @@ public record LlmChatGatewayRequest(
         String configName,
         List<LlmMessage> messages,
         List<ToolDefinition> tools,
+        ToolChoice toolChoice,
         Double temperature,
         Integer maxOutputTokens,
         Map<String, Object> additionalParams
 ) {
     public LlmChatGatewayRequest {
         if (tools == null) tools = List.of();
+        if (toolChoice == null) toolChoice = ToolChoice.AUTO;
         if (additionalParams == null) additionalParams = Map.of();
     }
 
     public static LlmChatGatewayRequest of(String configName, List<LlmMessage> messages) {
-        return new LlmChatGatewayRequest(configName, messages, List.of(), null, null, Map.of());
+        return new LlmChatGatewayRequest(configName, messages, List.of(), ToolChoice.AUTO, null, null, Map.of());
     }
 
     public static LlmChatGatewayRequest of(String configName, List<LlmMessage> messages, List<ToolDefinition> tools) {
-        return new LlmChatGatewayRequest(configName, messages, tools, null, null, Map.of());
+        return new LlmChatGatewayRequest(configName, messages, tools, ToolChoice.AUTO, null, null, Map.of());
     }
 
     public LlmChatGatewayRequest withMessages(List<LlmMessage> newMessages) {
-        return new LlmChatGatewayRequest(configName, newMessages, tools, temperature, maxOutputTokens, additionalParams);
+        return new LlmChatGatewayRequest(configName, newMessages, tools, toolChoice, temperature, maxOutputTokens, additionalParams);
     }
 
     public LlmChatGatewayRequest withAdditionalParams(Map<String, Object> params) {
-        return new LlmChatGatewayRequest(configName, messages, tools, temperature, maxOutputTokens, params);
+        return new LlmChatGatewayRequest(configName, messages, tools, toolChoice, temperature, maxOutputTokens, params);
     }
 }

@@ -33,8 +33,9 @@ The agent form lets you set:
 - **LLM Config** — which model it uses, picked from your
   [LLM Configs](./llm-configs.md) (e.g. `agent-default`, `claude-default`).
 - **Max Iterations** — the tool-loop budget per turn: how many times the model
-  may ask for tools before it has to answer. When the cap hits, the chat says so
-  and the agent answers without tools; raise it for agents that build, test and
+  may ask for tools before it has to answer. When the cap hits, the agent answers
+  in one last call without tools and a note under the answer says so (a lead
+  that called it as a sub-agent reads the same note); raise it for agents that build, test and
   fix in one go (the workflow builder, deep research).
 - **Skills** — which [skills](../skills.md) the agent may load: all, specific
   ones (a checkbox per skill appears), or none.

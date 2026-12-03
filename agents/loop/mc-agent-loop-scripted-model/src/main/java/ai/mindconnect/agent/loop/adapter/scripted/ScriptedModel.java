@@ -15,6 +15,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
@@ -73,6 +74,11 @@ public final class ScriptedModel implements ModelGateway {
         /** The tools the model was offered. */
         public List<ToolDefinition> tools() {
             return prompt.tools();
+        }
+
+        /** Which of the tools the model may call in this request. */
+        public ToolChoice toolChoice() {
+            return prompt.toolChoice();
         }
 
         public List<String> toolNames() {

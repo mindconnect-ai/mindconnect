@@ -192,7 +192,11 @@ public final class ResponseAssembler {
             case CANCELLED -> cancelled();
             case INCOMPLETE -> incomplete(done.incompleteReason().filter(TurnOutcome.IncompleteReason.MAX_OUTPUT_TOKENS::equals)
                     .map(reason -> IncompleteReason.MAX_OUTPUT_TOKENS).orElse(IncompleteReason.MAX_ROUNDS));
-            default -> onDone();
+            default -> {
+                // A completed turn that answered at its round cap says so in the extension slot.
+                done.roundCap().ifPresent(cap -> metadata.put("mc.roundCap", cap));
+                onDone();
+            }
         }
     }
 

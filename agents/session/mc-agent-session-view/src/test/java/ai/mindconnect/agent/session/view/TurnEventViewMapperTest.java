@@ -46,8 +46,8 @@ class TurnEventViewMapperTest {
 
     @Test
     void the_end_the_cost_and_a_steering_message_of_the_own_turn_are_shown() {
-        assertThat(view(own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "ok", Optional.empty()))))
-                .contains(new TurnEventView.Done());
+        assertThat(view(own(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "ok", Optional.empty(), Optional.empty()))))
+                .contains(new TurnEventView.Done(TurnStatus.COMPLETED, Optional.empty(), Optional.empty()));
         assertThat(view(own(new TurnStreamEvent.TurnUsage(10, 20, 0, 0)))).contains(new TurnEventView.TurnUsage(10, 20));
         assertThat(view(own(new SessionStreamEvent.Steered("m1", "Skip vendor C."))))
                 .contains(new TurnEventView.Steered("m1", "Skip vendor C."));
@@ -86,7 +86,7 @@ class TurnEventViewMapperTest {
 
     @Test
     void the_end_the_cost_and_steering_of_a_sub_agent_are_not_shown() {
-        assertThat(view(sub(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "ok", Optional.empty())))).isEmpty();
+        assertThat(view(sub(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "ok", Optional.empty(), Optional.empty())))).isEmpty();
         assertThat(view(sub(new TurnStreamEvent.TurnUsage(1, 2, 0, 0)))).isEmpty();
         assertThat(view(sub(new SessionStreamEvent.Steered("m1", "Skip.")))).isEmpty();
     }

@@ -246,7 +246,7 @@ public final class AttachmentPlugin implements Plugin {
         }
         messages.addAll(shownAgain);
         LlmPrompt prompt = call.prompt();
-        return new LlmPrompt(prompt.modelSettings(), prompt.instructions(), prompt.tools(), messages);
+        return prompt.withHistory(messages);
     }
 
     private static TurnMessage withNotice(TurnMessage message, List<Attachment> attached) {

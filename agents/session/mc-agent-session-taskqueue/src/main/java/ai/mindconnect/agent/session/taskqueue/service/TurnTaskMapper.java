@@ -269,6 +269,13 @@ final class TurnTaskMapper {
                         ? Optional.of(failure(task)) : Optional.empty());
     }
 
+    /** The round cap a finished turn task's answer was given at; empty when it answered before, or did not answer. */
+    @SuppressWarnings("unchecked")
+    static Optional<Integer> roundCap(TaskRecord task) {
+        return task.state().get(OUTCOME) instanceof Map<?, ?> outcome
+                ? outcomeFromJson((Map<String, Object>) outcome).roundCap() : Optional.empty();
+    }
+
     /** What a failed turn task keeps in its state beside the rest: the kind of its failure. */
     static Map<String, Object> failedState(Map<String, Object> state, TurnFailure.Kind kind) {
         Map<String, Object> failed = new LinkedHashMap<>(state);

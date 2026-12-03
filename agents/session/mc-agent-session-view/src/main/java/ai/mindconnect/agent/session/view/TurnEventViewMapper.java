@@ -57,7 +57,8 @@ public final class TurnEventViewMapper {
             case TurnStreamEvent.TurnUsage usage -> own
                     ? Optional.of(new TurnEventView.TurnUsage(usage.inputTokens(), usage.outputTokens()))
                     : Optional.empty();
-            case SessionStreamEvent.Done done -> own ? Optional.of(new TurnEventView.Done()) : Optional.empty();
+            case SessionStreamEvent.Done done -> own ? Optional.of(new TurnEventView.Done(done.status(), done.incompleteReason(),
+                    done.roundCap())) : Optional.empty();
             // A turn that broke off ends the turn too: a client that only watches the session learns it here.
             case SessionStreamEvent.Failed failed -> own
                     ? Optional.of(new TurnEventView.Failed(failed.message())) : Optional.empty();

@@ -4,6 +4,7 @@ import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.domain.LlmParameterMap;
 import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.ToolChoice;
 import ai.mindconnect.llm.model.domain.ToolDefinition;
 
 import java.util.List;
@@ -27,7 +28,11 @@ public record TestModelSettings(LlmModelEndpoint endpoint, String model, double 
     }
 
     public LlmChatModelRequest request(List<LlmMessage> messages, List<ToolDefinition> tools) {
-        return new LlmChatModelRequest(model, messages, tools, temperature, maxOutputTokens,
+        return request(messages, tools, ToolChoice.AUTO);
+    }
+
+    public LlmChatModelRequest request(List<LlmMessage> messages, List<ToolDefinition> tools, ToolChoice toolChoice) {
+        return new LlmChatModelRequest(model, messages, tools, toolChoice, temperature, maxOutputTokens,
                 new LlmParameterMap(additionalParams));
     }
 }

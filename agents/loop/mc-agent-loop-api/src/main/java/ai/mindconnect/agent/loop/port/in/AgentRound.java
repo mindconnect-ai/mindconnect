@@ -6,6 +6,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
+import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -37,9 +38,11 @@ public interface AgentRound {
      *
      * @param turnId    identifies the whole turn (the user's request)
      * @param turnEventListener    where the model call reports the answer it is receiving
+     * @param toolChoice which of the tools on offer a model call of this round may call;
+     *                   {@link ToolChoice#NONE} for the last call of a turn at its round cap
      */
     RoundOutcome execute(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
-                         TurnEventListener turnEventListener);
+                         TurnEventListener turnEventListener, ToolChoice toolChoice);
 
     /**
      * Stops what a round of {@code turnId} has in flight — the model call,

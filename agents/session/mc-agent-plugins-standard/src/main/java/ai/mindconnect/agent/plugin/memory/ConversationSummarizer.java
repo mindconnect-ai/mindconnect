@@ -65,7 +65,7 @@ final class ConversationSummarizer {
                         .map(message -> message.type().name().toLowerCase(Locale.ROOT) + ": " + message.text())
                         .collect(Collectors.joining("\n\n"));
         LlmPrompt prompt = new LlmPrompt(settings(settings),
-                INSTRUCTIONS, List.of(), List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))));
+                INSTRUCTIONS, List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text(conversation)))));
         LlmAnswer answer = SideModelCall.answer(registry, context, prompt, MemoryPlugin.NAME, turnId);
         String summary = SideModelCall.text(answer).strip();
         if (answer.truncated() || summary.isEmpty()) {

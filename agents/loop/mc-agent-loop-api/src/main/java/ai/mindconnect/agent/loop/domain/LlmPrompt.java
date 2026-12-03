@@ -15,27 +15,34 @@ import java.util.function.UnaryOperator;
  *                      the model is stated once, with the agent; what they leave
  *                      open the adapter fills in
  * @param instructions the system prompt; empty for none
- * @param tools        the tools the model may call
+ * @param tools        the tools on offer
+ * @param toolChoice   which of them the model may call; {@link ToolChoice#AUTO} when null
  * @param history      the conversation, as the turn's journal holds it
  */
 public record LlmPrompt(ModelSettings modelSettings, String instructions, List<ToolDefinition> tools,
-                        List<TurnMessage> history) {
+                        ToolChoice toolChoice, List<TurnMessage> history) {
 
     public LlmPrompt {
         modelSettings = modelSettings == null ? ModelSettings.NONE : modelSettings;
         instructions = instructions == null ? "" : instructions;
         tools = List.copyOf(tools);
+        toolChoice = toolChoice == null ? ToolChoice.AUTO : toolChoice;
         history = List.copyOf(history);
     }
 
-    /** Copy that sends this conversation instead; settings, instructions and tools stay. */
+    /** Copy that sends this conversation instead; the rest stays. */
     public LlmPrompt withHistory(List<TurnMessage> changed) {
-        return new LlmPrompt(modelSettings, instructions, tools, changed);
+        return new LlmPrompt(modelSettings, instructions, tools, toolChoice, changed);
     }
 
-    /** Copy with these instructions instead; settings, tools and conversation stay. */
+    /** Copy with these instructions instead; the rest stays. */
     public LlmPrompt withInstructions(String changed) {
-        return new LlmPrompt(modelSettings, changed, tools, history);
+        return new LlmPrompt(modelSettings, changed, tools, toolChoice, history);
+    }
+
+    /** Copy that offers these tools instead; the rest stays. */
+    public LlmPrompt withTools(List<ToolDefinition> changed) {
+        return new LlmPrompt(modelSettings, instructions, changed, toolChoice, history);
     }
 
     /**

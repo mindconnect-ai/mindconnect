@@ -39,8 +39,10 @@ client. A builder method whose optional module is missing fails at once and
 names the artifact to add.
 
 `loop.ask` returns the answer; a turn that ends without one (it waits for a
-person, reaches the round cap, is cancelled) is thrown as a
-`TurnNotCompletedException` that carries the outcome.
+person, runs out of output tokens, is cancelled) is thrown as a
+`TurnNotCompletedException` that carries the outcome. A turn that reaches its
+round cap is not one of them: its last model call may call no tool, and what it
+answers is the answer (`TurnOutcome.roundCap()` says so).
 
 For an answer the program goes on with rather than prints, name a type: the
 answer comes back as a value of it, a record or a simple class of strings,

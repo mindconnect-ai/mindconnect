@@ -48,7 +48,7 @@ class ScriptedModelTest {
 
         LlmAnswer first = ask(model, "You help.", "Hi");
         LlmAnswer second = model.ask(TurnId.of("t2"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("fast"), "You help.",
-                List.of(), List.of(TurnMessage.user("Hi"))), event -> { });
+                List.of(), null, List.of(TurnMessage.user("Hi"))), event -> { });
 
         assertThat(first.usage()).isEqualTo(Usage.of(10, 1));
         assertThat(first.messages().getFirst().llmConfigName()).isEmpty();
@@ -129,6 +129,6 @@ class ScriptedModelTest {
     }
 
     private static LlmPrompt prompt(String instructions, String said) {
-        return new LlmPrompt(ModelSettings.NONE, instructions, List.of(), List.of(TurnMessage.user(said)));
+        return new LlmPrompt(ModelSettings.NONE, instructions, List.of(), null, List.of(TurnMessage.user(said)));
     }
 }

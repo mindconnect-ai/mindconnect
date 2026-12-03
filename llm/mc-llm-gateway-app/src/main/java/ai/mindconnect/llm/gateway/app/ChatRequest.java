@@ -50,6 +50,6 @@ record ChatRequest(
             throw new IllegalArgumentException("A chat call needs at least one message");
         }
         return new LlmChatGatewayRequest(configName, messages.stream().map(Message::toLlmMessage).toList(),
-                tools == null ? List.of() : tools, temperature, maxOutputTokens, additionalParams);
+                tools == null ? List.of() : tools, null, temperature, maxOutputTokens, additionalParams);
     }
 }

@@ -34,7 +34,7 @@ class ThrottlingLlmChatModelTest {
     private static final LlmModelEndpoint ENDPOINT = new LlmModelEndpoint("http://x", "key");
 
     private static LlmChatModelRequest request() {
-        return new LlmChatModelRequest("model", List.of(), List.of(), 0.7, 4096, LlmParameterMap.EMPTY);
+        return new LlmChatModelRequest("model", List.of(), List.of(), null, 0.7, 4096, LlmParameterMap.EMPTY);
     }
 
     /** A delegate that records peak concurrency and blocks until released. */

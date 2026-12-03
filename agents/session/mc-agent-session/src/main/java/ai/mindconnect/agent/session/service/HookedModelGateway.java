@@ -51,7 +51,7 @@ public final class HookedModelGateway implements ModelGateway {
                         .filter(tool -> !tool.name().equals(TurnHistory.ANSWER_TOOL) && asked.agent().uses(tool.name()))
                         .toList())));
         prompt.tools().stream().filter(tool -> tool.name().equals(TurnHistory.ANSWER_TOOL)).forEach(offered::add);
-        LlmPrompt hooked = new LlmPrompt(prompt.modelSettings(), instructions, offered, prompt.history());
+        LlmPrompt hooked = prompt.withInstructions(instructions).withTools(offered);
         return hookRunner.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, listener::onEvent),
                 call -> gateway.ask(turnId, sessionId, call.prompt(), call.listener()::accept));
     }

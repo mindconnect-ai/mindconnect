@@ -637,10 +637,10 @@ class RepositorySessionManagementTest {
         // The model being asked again says nothing new: the session is busy already.
         lifecycle.onEvent(SessionEvent.of(id, Optional.of(TurnId.of("t1")), Optional.empty(), new TurnStreamEvent.AskingLlm()));
         lifecycle.onEvent(SessionEvent.of(below, Optional.of(TurnId.of("t2")), Optional.of(TurnId.of("t1")),
-                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "", Optional.empty())));
+                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "", Optional.empty(), Optional.empty())));
         running.remove(id);
         lifecycle.onEvent(SessionEvent.of(id, Optional.of(TurnId.of("t1")), Optional.empty(),
-                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty())));
+                new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Done.", Optional.empty(), Optional.empty())));
         lifecycle.onEvent(new SessionEvent("session.title", id, Optional.empty(), Optional.empty(), Map.of("title", "Owls at night")));
         telling.delete(id);
 

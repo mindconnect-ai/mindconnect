@@ -215,10 +215,14 @@ final class DelegatedCallDispatcher {
                 && TurnStatus.COMPLETED.name().equals(child.state().get(TurnTaskMapper.STATUS));
     }
 
-    /** The sub-agent's answer, or an error the model reads for a turn that ended without one. */
+    /**
+     * The sub-agent's answer — with a note when it reached its round cap, as its work may be unfinished —
+     * or an error the model reads for a turn that ended without one.
+     */
     static String answerOf(TaskRecord child) {
         if (answered(child)) {
-            return child.result();
+            return child.result() + TurnTaskMapper.roundCap(child).map(cap -> "\n\n(The agent answered at its round "
+                    + "cap of " + cap + " tool rounds; what it says may be unfinished.)").orElse("");
         }
         Object status = child.status() == TaskStatus.COMPLETED
                 ? child.state().get(TurnTaskMapper.STATUS) : child.status();
