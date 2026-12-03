@@ -102,7 +102,7 @@ class PurgedTurnRecordsTest {
         Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
         TurnId first = turns().submit(TurnRequest.text(session.id(), "Hi."));
-        assertThat(stopped(first).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stopped(first).status()).isEqualTo(TurnStatus.COMPLETED);
 
         forgotten(first);
 
@@ -119,7 +119,7 @@ class PurgedTurnRecordsTest {
         assertThat(runtime.ask(session.id(), "Once more.")).isEqualTo("Again.");
         model.add(TurnMessage.assistant("And on."));
         Turn followUp = queued(session.id(), "Go on.");
-        assertThat(stopped(followUp.id()).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stopped(followUp.id()).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(runtime.getMessages(session.id())).extracting(TurnMessage::text)
                 .containsExactly("Hi.", "Hello.", "Once more.", "Again.", "Go on.", "And on.");
@@ -147,7 +147,7 @@ class PurgedTurnRecordsTest {
         model.add(TurnMessage.assistant("Ran it."));
         model.add(TurnMessage.assistant("Did this."));
         // Waited for before it can end: once ended, the queue may forget it before a wait asked later finds it.
-        CompletableFuture<Turn> nextStopped = stopped(next.id());
+        CompletableFuture<Turn> nextStopped = CompletableFuture.supplyAsync(() -> stopped(next.id()));
         assertThat(turns().answer(session.id(), InterruptionAnswer.approve("c1"))).contains(waiting);
 
         assertThat(nextStopped.get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
@@ -158,12 +158,23 @@ class PurgedTurnRecordsTest {
     }
 
     @Test
-    void a_turn_forgotten_before_its_end_is_heard_is_still_handed_to_whoever_follows_it() throws Exception {
+    void a_turn_forgotten_before_its_end_is_heard_is_still_told_to_its_listener_as_it_ended() throws Exception {
         Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
 
-        Turn turn = turnService.follow(turnService.submit(TurnRequest.text(session.id(), "Hi.")), this::holdUntilForgotten)
-                .standstill().get(10, TimeUnit.SECONDS);
+        Turn turn = FirstStop.of(turnService, turnService.submit(TurnRequest.text(session.id(), "Hi.")),
+                this::holdUntilForgotten).get(10, TimeUnit.SECONDS);
+
+        assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turn.text()).isEqualTo("Hello.");
+    }
+
+    @Test
+    void a_wait_begun_before_a_turn_ends_returns_the_turn_though_the_queue_forgets_it_at_once() {
+        Session session = runtime.open(SessionSpec.of(AGENT));
+        model.add(TurnMessage.assistant("Hello."));
+
+        Turn turn = runtime.run(TurnRequest.text(session.id(), "Hi."));
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.text()).isEqualTo("Hello.");
@@ -199,8 +210,8 @@ class PurgedTurnRecordsTest {
                 ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message))).orElseThrow();
     }
 
-    /** Completes at the turn's standstill. */
-    private java.util.concurrent.CompletableFuture<Turn> stopped(ai.mindconnect.agent.loop.domain.TurnId turnId) {
-        return turnService.follow(turnId, event -> { }).standstill();
+    /** The turn at its standstill. */
+    private Turn stopped(ai.mindconnect.agent.loop.domain.TurnId turnId) {
+        return turnService.awaitStandstill(turnId, LONG_ENOUGH);
     }
 }

@@ -8,10 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -37,7 +33,7 @@ public interface TurnService {
      * Accepts the turn and returns at once with its id; the turn runs in the
      * background. Nothing else comes back: how the turn stands, as which
      * agent it runs and how it ended is asked with {@link #find}, what
-     * happens in it is followed with {@link #follow}.
+     * happens in it is heard with {@link #follow}.
      *
      * <p>The turns of a session run one after the other, in the order they
      * were submitted: a turn submitted while another runs or waits for an
@@ -160,8 +156,8 @@ public interface TurnService {
      *
      * @param answers answers to what waits in the session tree, each naming its
      *                {@link InterruptionAnswer#interruptionId()}
-     * @return the turns that took the answers, to follow — a follow hears its turn and the turns under
-     *         it, so the session's own turn is named only where it waits for the question — and the
+     * @return the turns that took the answers, to listen to — a turn's listener hears its turn and the
+     *         turns under it, so the session's own turn is named only where it waits for the question — and the
      *         answers that were not delivered, see {@link AnswerDelivery}
      */
     default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
@@ -210,7 +206,7 @@ public interface TurnService {
     /**
      * {@link #answer(SessionId, List)} for one answer.
      *
-     * @return the turn a caller follows from here; empty when nothing waited under the answer's
+     * @return the turn a caller listens to from here; empty when nothing waited under the answer's
      *         {@link InterruptionAnswer#interruptionId()} and nothing was delivered
      */
     default Optional<TurnId> answer(SessionId sessionId, InterruptionAnswer answer) {
@@ -218,14 +214,46 @@ public interface TurnService {
     }
 
     /**
-     * Follows the turn: it and the turns under it are heard from where the turn last stood still —
-     * or, for a turn that has not stood still yet, from its beginning — so a follow set up right
-     * after {@link #submit}, {@link #resume} or {@link #answer} misses nothing the turn says, and
-     * repeats nothing it said before its last standstill. See {@link TurnFollow}.
+     * Listens to the turn: it and the turns under it are heard from where the turn was last set
+     * going — after the standstill it last left, or, for a turn that left none, from its beginning —
+     * so a listener put in place right after {@link #submit}, {@link #resume} or {@link #answer}
+     * misses nothing of what that set going, though the turn may stand still again by then, and
+     * hears nothing the turn said before. Each standstill with a question is told as
+     * {@link TurnListener#waiting}, the end once as {@link TurnListener#ended}, on the listener's own
+     * thread after everything the turn said up to that stop; at the end the listener is let go.
      *
+     * <p>Listening is of this process: what a turn says is heard where its worker runs. Of a turn that
+     * another process runs a listener hears nothing, its stops included: only that it stands still
+     * when the listener is put in place is told, at once, on the caller's thread. How such a turn
+     * stands is asked with {@link #find} and waited for with {@link #awaitStandstill}.
+     *
+     * @return closing it lets go of the listener before the turn's end; the turn runs on
      * @throws IllegalArgumentException if there is no such turn
      */
-    TurnFollow follow(TurnId turnId, TurnListener listener);
+    Subscription follow(TurnId turnId, TurnListener listener);
+
+    /**
+     * Waits until the turn stands still — it has ended, or it waits for an answer to what it or a
+     * sub-agent it waits for asked ({@link Turn#standsStill()}) — and returns it as it stands then;
+     * at once for a turn that stands still already. A sub-agent in the background that asks is no
+     * standstill of this turn, which runs on.
+     *
+     * <p>Asked of the turn itself, as {@link #find} reads it, and so in any process: a stop made by
+     * this process ends the wait as soon as it is told, one made in another process within moments.
+     * A standstill someone answers before the wait has seen it is passed over.
+     *
+     * @throws IllegalArgumentException if there is no such turn
+     * @throws IllegalStateException    if the waiting thread is interrupted
+     */
+    Turn awaitStandstill(TurnId turnId);
+
+    /**
+     * {@link #awaitStandstill(TurnId)} for at most {@code timeout}.
+     *
+     * @return the turn at its standstill, or as it stands when the time limit passed first, which
+     *         {@link Turn#standsStill()} tells apart
+     */
+    Turn awaitStandstill(TurnId turnId, Duration timeout);
 
     /**
      * Where the session and every session beneath it stand right now:
@@ -238,41 +266,25 @@ public interface TurnService {
     SessionStatus sessionStatus(SessionId sessionId);
 
     /**
-     * Completes once {@link #sessionStatus} is no longer {@link SessionStatus#BUSY}: with
-     * {@link SessionStatus#IDLE}, or as soon as something in the tree asks
-     * ({@link SessionStatus#needsAnswer()}), though work may go on elsewhere in it — at once for a
-     * session that stands so already. The future is the caller's to drop: cancelling it lets go of
-     * the wait; {@link #awaitIdle} waits with a time limit.
-     */
-    CompletableFuture<SessionStatus> whenIdle(SessionId sessionId);
-
-    /**
      * Waits until the session and every session beneath it no longer work — no turn runs or stands
      * in line, no message waits, no sub-agent in the background still works or has its answer on
-     * the way — until something in the tree asks, or until {@code timeout} has passed. What a
-     * program calls before it reads the outcome of work it set going, or before it closes the
-     * runtime; one whose turns may ask answers and waits again.
+     * the way — or until something in the tree asks, though work may go on elsewhere in it; at once
+     * for a session that stands so already. What a program calls before it reads the outcome of work
+     * it set going, or before it closes the runtime; one whose turns may ask answers and waits again.
      *
      * @return {@link SessionStatus#IDLE} when all is done; {@link SessionStatus#NEEDS_APPROVAL} or
      *         {@link SessionStatus#NEEDS_INPUT} when something waits for an answer, which
-     *         {@link #openInterruptions} lists and {@link #answer} gives; {@link SessionStatus#BUSY}
-     *         when the time limit passed first
+     *         {@link #openInterruptions} lists and {@link #answer} gives
+     * @throws IllegalStateException if the waiting thread is interrupted
      */
-    default SessionStatus awaitIdle(SessionId sessionId, Duration timeout) {
-        CompletableFuture<SessionStatus> idle = whenIdle(sessionId);
-        try {
-            return idle.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException e) {
-            return SessionStatus.BUSY;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while waiting for the session", e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("The wait for the session failed", e.getCause());
-        } finally {
-            idle.cancel(false);     // lets go of the wait; a completed one stays as it is
-        }
-    }
+    SessionStatus awaitIdle(SessionId sessionId);
+
+    /**
+     * {@link #awaitIdle(SessionId)} for at most {@code timeout}.
+     *
+     * @return as {@link #awaitIdle(SessionId)}; {@link SessionStatus#BUSY} when the time limit passed first
+     */
+    SessionStatus awaitIdle(SessionId sessionId, Duration timeout);
 
     /** Tells the turn to stop; it ends cancelled at the next point it can. */
     void cancel(TurnId turnId);

@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
@@ -986,31 +987,27 @@ public class ChatUiController {
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
             TurnId turn = sessionTurns.submit(SessionOwnership.idOf(test),
                     List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)));
-            try (var follow = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class)
-                    .follow(turn, event -> { })) {
-                String answer = follow.standstill()
-                        .get(SUBAGENT_TEST_TIMEOUT.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)
-                        .answered().text();
-                return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.answered(
-                        answer, System.currentTimeMillis() - start);
+            Turn stood = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class)
+                    .awaitStandstill(turn, SUBAGENT_TEST_TIMEOUT);
+            if (!stood.standsStill()) {
+                sessionTurns.cancel(test.id());
+                return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.failed(
+                        "No answer within " + SUBAGENT_TEST_TIMEOUT.toMinutes() + " minutes — if a tool is "
+                                + "waiting for approval, it asks in the chat behind this dialog.",
+                        System.currentTimeMillis() - start);
             }
-        } catch (java.util.concurrent.TimeoutException e) {
-            sessionTurns.cancel(test.id());
+            return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.answered(
+                    stood.answered().text(), System.currentTimeMillis() - start);
+        } catch (RuntimeException e) {
+            // A wait that is interrupted fails and leaves the thread interrupted.
+            if (Thread.currentThread().isInterrupted()) {
+                if (test != null) sessionTurns.cancel(test.id());
+                return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.failed(
+                        "Interrupted", System.currentTimeMillis() - start);
+            }
+            log.warn("Sub-agent test of '{}' failed: {}", def.definition().name(), e.getMessage());
             return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.failed(
-                    "No answer within " + SUBAGENT_TEST_TIMEOUT.toMinutes() + " minutes — if a tool is "
-                            + "waiting for approval, it asks in the chat behind this dialog.",
-                    System.currentTimeMillis() - start);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            if (test != null) sessionTurns.cancel(test.id());
-            return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.failed(
-                    "Interrupted", System.currentTimeMillis() - start);
-        } catch (java.util.concurrent.ExecutionException | RuntimeException e) {
-            Throwable cause = e instanceof java.util.concurrent.ExecutionException && e.getCause() != null
-                    ? e.getCause() : e;
-            log.warn("Sub-agent test of '{}' failed: {}", def.definition().name(), cause.getMessage());
-            return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.failed(
-                    cause.getMessage(), System.currentTimeMillis() - start);
+                    e.getMessage(), System.currentTimeMillis() - start);
         } finally {
             if (test != null) {
                 deleteWithSubSessions(SessionOwnership.idOf(test));

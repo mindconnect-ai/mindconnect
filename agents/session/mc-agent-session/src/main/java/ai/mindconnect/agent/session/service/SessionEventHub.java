@@ -3,6 +3,8 @@ package ai.mindconnect.agent.session.service;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -152,38 +154,76 @@ public final class SessionEventHub implements SessionEventPublisher {
     }
 
     /**
-     * Hears a turn and the turns that run under it — nothing else of its session tree — from where
-     * the turn last stood still — after its newest stop the stream still keeps — or, for a turn
-     * that has not stood still, from its first event; for a turn that has said nothing yet, from
-     * now. So a follow set up once the turn was set going, or answered, misses nothing of what it
-     * says, and tells nothing it said before its last standstill. What the stream no longer keeps
-     * is not told. The turn's own waits and its end are told as such.
+     * Hears a turn and the turns that run under it — nothing else of its session tree — to the turn's
+     * end, where the listener is let go. It begins where the turn was last set going: after the stop
+     * it last left — the newest stop the stream still keeps of a turn that runs, the one before for a
+     * turn that stands at its newest stop — or, where it left none, at its first event; for a turn
+     * that has said nothing yet, from now. So a listener put in place once the turn was set going, or
+     * answered, misses nothing of what that set going, though the turn may stand still again by then,
+     * and hears nothing the turn said before. What the stream no longer keeps is not told. The turn's
+     * own waits and its end are told as such, each after what led to it, on the listener's thread.
+     *
+     * <p>Only a standstill the stream has no word of — made in another process, or before this one
+     * started — is told here, on the caller's thread, from how the turn reads. Where the stream's
+     * last word of the turn is no stop, the turn came to its standstill here a moment ago and the
+     * event that tells it is on its way.
+     *
+     * @param standing how the turn stands, read once the listener's place on the stream is fixed: a
+     *                 stop that comes later than that is told by its event
      */
-    public Subscription follow(SessionId sessionId, TurnId turnId, TurnListener listener) {
+    public Subscription follow(SessionId sessionId, TurnId turnId, Supplier<Turn> standing, TurnListener listener) {
         Channel<Carried> channel = streamChannel(ancestry.rootOf(sessionId));
         // Read before what is kept: whatever is said after this number is told, kept or not.
         long after = channel.lastSeq();
         long firstOfTurn = -1;
         long lastStop = -1;
+        long stopBefore = -1;
+        Turn stopKept = null;
+        boolean saidSinceStop = false;
         for (Channel.Event<Carried> kept : channel.buffered()) {
             if (kept.value().turns().contains(turnId)) {
                 firstOfTurn = firstOfTurn < 0 ? kept.seq() : firstOfTurn;
-                if (kept.value() instanceof Told told
-                        && told.event().stopOf(turnId).filter(Turn::standsStill).isPresent()) {
+                List<Turn> stopped = kept.value() instanceof Told told ? told.event().stoppedTurns() : List.of();
+                Optional<Turn> stop = stopped.stream()
+                        .filter(candidate -> candidate.id().equals(turnId) && candidate.standsStill()).findFirst();
+                if (stop.isPresent()) {
+                    stopBefore = lastStop;
                     lastStop = kept.seq();
+                    stopKept = stop.get();
                 }
+                // A stop of the turn or of one under it ends what was said; anything else is on the way to one.
+                saidSinceStop = stopped.isEmpty();
             }
         }
-        long from = lastStop >= 0 ? lastStop : firstOfTurn >= 0 ? firstOfTurn - 1 : after;
         TurnListenerFeed feed = new TurnListenerFeed(listener, turnId::equals);
-        return channel.subscribe(from, carried -> carried.turns().contains(turnId),
+        Turn turn = standing.get();
+        boolean atStopKept = turn.standsStill() && TurnListenerFeed.sameStop(turn, stopKept);
+        if (turn.standsStill() && !atStopKept && !saidSinceStop) {
+            feed.stoodStill(turn);
+            if (turn.status().isFinal()) {
+                return () -> { };
+            }
+        }
+        long stopLeft = atStopKept ? stopBefore : lastStop;
+        long from = stopLeft >= 0 ? stopLeft : firstOfTurn >= 0 ? firstOfTurn - 1 : after;
+        // Closed from the listener's thread at the turn's end, which may come before the place is handed out.
+        CompletableFuture<Subscription> place = new CompletableFuture<>();
+        Runnable leaveStream = channel.subscribe(from, carried -> carried.turns().contains(turnId),
                 asSubscriber(carried -> {
                     if (carried.value() instanceof Told told) {
                         feed.event(told.event());
+                        if (told.event().endsTurn() && told.event().turnId().filter(turnId::equals).isPresent()) {
+                            place.thenAccept(Subscription::close);
+                        }
                     } else if (carried.value() instanceof Written written) {
                         feed.delta(written.delta());
                     }
                 }))::close;
+        place.complete(() -> {
+            feed.close();
+            leaveStream.run();
+        });
+        return place.join();
     }
 
     /** The number of the newest event on the session's stream. */

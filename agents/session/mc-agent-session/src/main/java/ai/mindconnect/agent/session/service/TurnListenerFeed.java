@@ -32,6 +32,8 @@ final class TurnListenerFeed {
     private final Predicate<TurnId> stopsHeard;
     /** What each turn asked at the wait told last; let go when the turn ends. */
     private final Map<TurnId, List<Interruption>> asked = new ConcurrentHashMap<>();
+    /** Set once the listener's place is closed: what the stream still held for it is not told. */
+    private volatile boolean closed;
 
     /** @param stopsHeard the turns whose waits and ends the listener is told */
     TurnListenerFeed(TurnListener listener, Predicate<TurnId> stopsHeard) {
@@ -40,9 +42,12 @@ final class TurnListenerFeed {
     }
 
     void event(TurnEvent event) {
+        if (closed) {
+            return;
+        }
         tell(() -> listener.event(event));
         for (Turn stopped : event.stoppedTurns()) {
-            if (!stopsHeard.test(stopped.id())) {
+            if (closed || !stopsHeard.test(stopped.id())) {
                 continue;
             }
             if (stopped.waitsForAnswer()) {
@@ -56,8 +61,33 @@ final class TurnListenerFeed {
         }
     }
 
+    /**
+     * Tells a stop the turn stood at before the listener was put in place, read from the turn and
+     * not from an event; the event of the same wait, should it still come, tells it no second time.
+     */
+    void stoodStill(Turn stop) {
+        if (stop.waitsForAnswer()) {
+            asked.put(stop.id(), stop.interruptions());
+            tell(() -> listener.waiting(stop));
+        } else {
+            tell(() -> listener.ended(stop));
+        }
+    }
+
+    /** Whether both are the same standstill of a turn: the same end, or a wait for the same answers. */
+    static boolean sameStop(Turn one, Turn other) {
+        return other != null && one.status() == other.status() && one.interruptions().equals(other.interruptions());
+    }
+
     void delta(TurnDelta delta) {
-        tell(() -> listener.delta(delta));
+        if (!closed) {
+            tell(() -> listener.delta(delta));
+        }
+    }
+
+    /** From here on the listener is told nothing, though the stream may still hand things over. */
+    void close() {
+        closed = true;
     }
 
     /** A listener that throws loses that call, and whoever tells it goes on. */

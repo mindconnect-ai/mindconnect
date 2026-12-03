@@ -9,7 +9,6 @@ import static org.mockito.Mockito.when;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
@@ -21,7 +20,6 @@ import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agentrest.stream.TurnFrame;
@@ -62,43 +60,26 @@ class TurnFrameStreamTest {
         }
     };
 
-    /** The follow the turn service hands out: the test tells what the turn says and when it stands still. */
-    private final CompletableFuture<Turn> standstill = new CompletableFuture<>();
-
+    /** The turn service hands the listener a place: the test tells what the turn says and when it stands still. */
     private ai.mindconnect.agent.session.port.in.Subscription streamFollowingTheTurn() {
         when(turns.follow(eq(TURN), any())).thenAnswer(call -> {
             listener.set(call.getArgument(1));
-            return new TurnFollow() {
-                @Override
-                public Turn turn() {
-                    return stood(TurnStatus.RUNNING, Optional.empty());
-                }
-
-                @Override
-                public CompletableFuture<Turn> standstill() {
-                    return standstill;
-                }
-
-                @Override
-                public CompletableFuture<Turn> end() {
-                    return new CompletableFuture<>();
-                }
-
-                @Override
-                public void close() {
-                    listener.set(null);
-                }
-            };
+            return (ai.mindconnect.agent.session.port.in.Subscription) () -> listener.set(null);
         });
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(TurnService.class, () -> turns);
         return new TurnFrameStream(registry).stream(TURN, sink);
     }
 
-    /** The turn says this, and stands still as it says. */
+    /** The turn says this, and the listener is told it stands still as it says. */
     private void stops(SessionStreamEvent stop, TurnStatus status, Optional<TurnFailure> failure) {
-        listener.get().event(TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), stop));
-        standstill.complete(stood(status, failure));
+        TurnListener told = listener.get();
+        told.event(TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), stop));
+        if (status == TurnStatus.INTERRUPTED) {
+            told.waiting(stood(status, failure));
+        } else {
+            told.ended(stood(status, failure));
+        }
     }
 
     private static Turn stood(TurnStatus status, Optional<TurnFailure> failure) {
@@ -112,6 +93,7 @@ class TurnFrameStreamTest {
 
         assertThat(asked).containsExactly(TURN);
         assertThat(ends).containsExactly("ended");
+        assertThat(listener.get()).as("the listener is let go at the standstill").isNull();
     }
 
     @Test
@@ -141,7 +123,6 @@ class TurnFrameStreamTest {
         following.close();
 
         assertThat(listener.get()).as("the turn's events are heard no more").isNull();
-        assertThat(standstill).isCancelled();
         assertThat(ends).isEmpty();
     }
 }

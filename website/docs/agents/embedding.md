@@ -770,8 +770,15 @@ it: it returns `IDLE` once no turn runs or stands in line, no message waits, and
 background still works or has its answer on the way to the session; `NEEDS_APPROVAL` or
 `NEEDS_INPUT` as soon as something in the tree asks, though work may go on elsewhere in it; `BUSY`
 when the time limit passed first. `sessionStatus(sessionId)` says the same without waiting,
-`whenIdle(sessionId)` is the future `awaitIdle` waits on; a `SessionListener` is told each change
+`awaitIdle(sessionId)` waits without a time limit; a `SessionListener` is told each change
 instead ([the status and its rule](#what-changes-about-a-session)).
+
+One turn is waited for with `turnService.awaitStandstill(turnId)`, which is what `runtime.run` and
+`resume` do: it returns the turn once it has ended or waits for an answer, at once for a turn that
+stands so already, and with a timeout — `awaitStandstill(turnId, timeout)` — the turn as it runs
+when the time limit passed first (`turn.standsStill()` tells the two apart). Both waits ask how
+the turns stand, not what they say, so they need no listener and hold on every node of a shared
+task queue: a stop made by another process is found within two seconds.
 Whether a single turn stands still until someone answers is `turn.waitsForAnswer()` (the loop's
 `TurnOutcome.waitsForAnswer()` on its level): the loop says `WAITING` both for a turn that waits for
 its tools and for one that waits for an answer, the session's `TurnStatus` names them `WAITING` and
@@ -820,13 +827,17 @@ What a listener relies on:
   `open(spec, listener)` from the session's first moment until the runtime is closed. Nothing is
   replayed: a client that opens while a turn runs asks `turnService.unfinishedTurn(sessionId)`
   (over REST a session's `turnId` and `turnStatus`), and a host that follows that turn uses
-  `turnService.follow(turnId, listener)`, which hears it from where it last stood still. The
-  `TurnFollow` it returns has `turn()`, `standstill()` and `end()`, and holds the listener until
-  the turn has ended or the follow is closed. A message a guard refuses is thrown by `submit`
-  itself, and no listener stays behind.
+  `turnService.follow(turnId, listener)`, which hears it from where it was last set going: after
+  the standstill it last left, so a listener put in place right after a `submit` or an answer
+  misses nothing of what that set going, even where the turn stands still again by then. The
+  `Subscription` it returns holds the listener until the turn has ended or it is closed; a host
+  that streams a turn to its first standstill closes it in `waiting` or `ended`, which come after
+  everything the turn said up to there. A message a guard refuses is thrown by `submit` itself, and no listener stays
+  behind.
 - **One process.** Listeners are told inside the process that runs the turn. With a task queue
-  shared by several nodes, a listener on another node hears nothing; `unfinishedTurn` is right on
-  every node, and a follow finds a stop made elsewhere by looking at the turn every few seconds.
+  shared by several nodes, a listener on another node hears nothing, a turn's `waiting` and
+  `ended` included; how a turn stands is right on every node (`unfinishedTurn`, `getTurn`), and so
+  are the waits for it ([Waiting until the work is done](#waiting-until-the-work-is-done)).
 
 #### What a turn tells
 

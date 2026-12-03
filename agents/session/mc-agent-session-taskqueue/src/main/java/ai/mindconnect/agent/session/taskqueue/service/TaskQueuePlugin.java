@@ -172,6 +172,8 @@ public final class TaskQueuePlugin implements Plugin {
                     new SteeringHandOver(sessionStore, turnService)));
             // After the stop reporter: a tree's status is read once a turn's end is told and handed on.
             queue.addListener(statusPublisher);
+            // After the stop reporter: whoever waited for a stop finds it told.
+            queue.addListener(turnService.stopWaiters());
             work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
                     new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner), hookRunner, sessionEventHub, turnTaskMapper,
                             new InstructionRenderer(registry.get(PromptRenderer.class),

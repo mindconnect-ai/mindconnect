@@ -9,9 +9,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -35,8 +32,12 @@ public final class WorkflowAgentCalls {
     /** The turn a step has sent its message into and waits for. */
     public interface PendingAnswer {
 
-        /** What the turn came to first; fails when the turn failed. */
-        CompletableFuture<Outcome> outcome();
+        /**
+         * What the turn came to first, waited for at most {@code timeout}; fails when the turn failed.
+         *
+         * @throws TimeoutException if the turn still runs when the time limit has passed
+         */
+        Outcome await(Duration timeout) throws TimeoutException;
 
         void cancel();
     }
@@ -83,18 +84,18 @@ public final class WorkflowAgentCalls {
         PendingAnswer handle = submit.apply(session, message);
         Outcome result;
         try {
-            result = handle.outcome().get(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+            result = handle.await(timeout);
         } catch (TimeoutException e) {
             handle.cancel();
             throw new RuntimeException("Agent call to '" + agentName + "' gave no answer within "
                     + timeout.toMinutes() + " min", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            handle.cancel();
-            throw new RuntimeException("Agent call to '" + agentName + "' was interrupted", e);
-        } catch (ExecutionException | CancellationException e) {
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            throw new RuntimeException("Agent call to '" + agentName + "' failed: " + cause.getMessage(), cause);
+        } catch (RuntimeException e) {
+            // A wait that is interrupted fails and leaves the thread interrupted.
+            if (Thread.currentThread().isInterrupted()) {
+                handle.cancel();
+                throw new RuntimeException("Agent call to '" + agentName + "' was interrupted", e);
+            }
+            throw new RuntimeException("Agent call to '" + agentName + "' failed: " + e.getMessage(), e);
         }
         if (result.text() == null) {
             handle.cancel();

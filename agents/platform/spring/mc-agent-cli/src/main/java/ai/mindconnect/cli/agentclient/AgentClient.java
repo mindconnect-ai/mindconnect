@@ -21,7 +21,7 @@ import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
@@ -33,7 +33,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -132,10 +132,11 @@ public class AgentClient {
     }
 
     /**
-     * Sets a turn going and blocks until it stands still: it has ended, or it waits for an answer to
-     * something it or a session beneath it asks ({@link #openInterruptions}). What happens meanwhile
-     * goes to the handler, its sub-agents' work wrapped as theirs. The turn is heard from where it last
-     * stood still, so nothing it says is missed and nothing it said before is told again.
+     * Sets a turn going and blocks until its listener is told it stands still: it has ended, or it
+     * waits for an answer to something it or a session beneath it asks ({@link #openInterruptions}).
+     * What happens meanwhile goes to the handler, its sub-agents' work wrapped as theirs, all of it
+     * before this returns. The turn is heard from the standstill it last left, so nothing it says is
+     * missed and nothing it said before is told again.
      * A sub-agent in the background that asks while the turn runs on does not stop it.
      *
      * @param starting submits or answers, and returns the turn to follow; empty when nothing was set going
@@ -149,25 +150,35 @@ public class AgentClient {
         }
         TurnId turnId = started.get();
         TurnEventViewMapper mapper = new TurnEventViewMapper(turnId);
-        TurnFollow follow = turns().follow(turnId, new TurnListener() {
+        CompletableFuture<Turn> standstill = new CompletableFuture<>();
+        Turn turn;
+        // Past the standstill the turn is another listener's: an answer sets it going again.
+        try (Subscription following = turns().follow(turnId, new TurnListener() {
             @Override
             public void event(TurnEvent event) {
-                mapper.view(event).ifPresent(eventHandler);
+                if (!standstill.isDone()) {
+                    mapper.view(event).ifPresent(eventHandler);
+                }
             }
 
             @Override
             public void delta(TurnDelta delta) {
-                eventHandler.accept(mapper.view(delta));
+                if (!standstill.isDone()) {
+                    eventHandler.accept(mapper.view(delta));
+                }
             }
-        });
-        Turn turn;
-        try {
-            turn = follow.standstill().join();
-        } catch (CompletionException e) {
-            throw e.getCause() instanceof RuntimeException failure ? failure : e;
-        } finally {
-            // Past the standstill the turn is another follow's: an answer sets it going again.
-            follow.close();
+
+            @Override
+            public void waiting(Turn stopped) {
+                standstill.complete(stopped);
+            }
+
+            @Override
+            public void ended(Turn stopped) {
+                standstill.complete(stopped);
+            }
+        })) {
+            turn = standstill.join();
         }
         if (turn.status() == TurnStatus.CANCELLED) {
             throw new CancellationException("The turn was cancelled");

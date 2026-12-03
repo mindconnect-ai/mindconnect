@@ -245,7 +245,7 @@ class TurnAfterRestartTest {
             SessionRuntime sessions = after.sessionRuntime();
             Session resumed = sessions.getSession(session.id());
             model.answer(TurnMessage.assistant("Done."), TurnMessage.assistant("Still here."));
-            Turn ended = turns().follow(running, event -> { }).end().join();
+            Turn ended = turns().awaitStandstill(running);
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(sessions.ask(resumed.id(), "Are you there?")).isEqualTo("Still here.");

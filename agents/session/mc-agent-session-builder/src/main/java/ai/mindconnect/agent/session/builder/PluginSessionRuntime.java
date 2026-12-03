@@ -3,7 +3,6 @@ package ai.mindconnect.agent.session.builder;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -14,12 +13,13 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
-import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -34,10 +34,50 @@ public final class PluginSessionRuntime implements SessionRuntime {
     private final PluginRegistry registry;
     private final Runnable stopWorkers;
     /**
-     * What listens with no handle of its own, which closing the runtime lets go: the follows of the
-     * turns that are waited for or heard, and the listeners sessions were opened with.
+     * What listens with no handle of its own, which closing the runtime lets go: the listeners turns
+     * were submitted with, until their turn has ended, and the listeners sessions were opened with.
      */
     private final Set<Subscription> listening = ConcurrentHashMap.newKeySet();
+    /** The threads that wait for a turn to stand still, which closing the runtime interrupts. */
+    private final Set<Thread> waiting = ConcurrentHashMap.newKeySet();
+
+    /** The listener a turn was submitted with, held until the turn has ended. */
+    private final class SubmittedTurnListener implements TurnListener, Subscription {
+
+        private final TurnListener listener;
+        /** The listener's place on the turn; nothing to close before it has one. */
+        private volatile Subscription place = () -> { };
+
+        SubmittedTurnListener(TurnListener listener) {
+            this.listener = listener;
+        }
+
+        @Override
+        public void event(TurnEvent event) {
+            listener.event(event);
+        }
+
+        @Override
+        public void delta(TurnDelta delta) {
+            listener.delta(delta);
+        }
+
+        @Override
+        public void waiting(Turn turn) {
+            listener.waiting(turn);
+        }
+
+        @Override
+        public void ended(Turn turn) {
+            listening.remove(this);
+            listener.ended(turn);
+        }
+
+        @Override
+        public void close() {
+            place.close();
+        }
+    }
 
     /**
      * @param registry    the started registry the runtime's plugins were installed in
@@ -89,10 +129,9 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public TurnId submit(TurnRequest request, TurnListener listener) {
         TurnId turnId = turnService().submit(request);
-        TurnFollow follow = turnService().follow(turnId, listener);
-        Subscription held = follow::close;
-        listening.add(held);
-        follow.end().whenComplete((ended, letGo) -> listening.remove(held));
+        SubmittedTurnListener submitted = new SubmittedTurnListener(listener);
+        listening.add(submitted);
+        submitted.place = turnService().follow(turnId, submitted);
         return turnId;
     }
 
@@ -129,27 +168,21 @@ public final class PluginSessionRuntime implements SessionRuntime {
         return registry.get(SessionStore.class).messages(session);
     }
 
-    /** Follows the turn to its next standstill, nobody listening; closing the runtime fails the wait. */
+    /** Waits for the turn's next standstill; closing the runtime fails the wait. */
     private Turn stoodStill(TurnId turnId) {
-        TurnFollow follow = turnService().follow(turnId, event -> { });
-        Subscription held = follow::close;
-        listening.add(held);
+        Thread waiter = Thread.currentThread();
+        waiting.add(waiter);
         try {
-            return follow.standstill().get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while waiting for the turn", e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException("The wait for the turn failed", e.getCause());
+            return turnService().awaitStandstill(turnId);
         } finally {
-            listening.remove(held);
-            follow.close();
+            waiting.remove(waiter);
         }
     }
 
     @Override
     public void close() {
         List.copyOf(listening).forEach(Subscription::close);
+        waiting.forEach(Thread::interrupt);
         stopWorkers.run();
         registry.close();
     }

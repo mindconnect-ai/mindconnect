@@ -3,13 +3,11 @@ package ai.mindconnect.agent.session.taskqueue.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
-import ai.mindconnect.agent.loop.domain.TurnProgress;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -37,6 +35,7 @@ import ai.mindconnect.taskqueue.TaskRecord;
 final class TurnStopReporter implements TaskListener {
 
     private final SessionStore sessionStore;
+    private final StoppedTurnReader stoppedTurnReader;
     private final SessionEventHub sessionEventHub;
     private final TurnTaskMapper turnTaskMapper;
     private final ScopeSupplier scope;
@@ -46,6 +45,7 @@ final class TurnStopReporter implements TaskListener {
     TurnStopReporter(SessionStore sessionStore, SessionEventHub sessionEventHub, TurnTaskMapper turnTaskMapper, ScopeSupplier scope,
                      ApprovalTimeLimit approvalTimeLimit, SteeringHandOver steeringHandOver) {
         this.sessionStore = sessionStore;
+        this.stoppedTurnReader = new StoppedTurnReader(sessionStore);
         this.sessionEventHub = sessionEventHub;
         this.turnTaskMapper = turnTaskMapper;
         this.scope = scope;
@@ -120,29 +120,13 @@ final class TurnStopReporter implements TaskListener {
     private void tell(TaskRecord task, Turn turn, TurnEvent event) {
         scope.runIn(CallerBoundWorker.scopeOf(task), () -> {
             List<TurnId> turns = turnTaskMapper.withTurnsAbove(task);
-            List<Turn> stopped = new ArrayList<>(List.of(asStopped(turn)));
+            List<Turn> stopped = new ArrayList<>(List.of(stoppedTurnReader.asStopped(turn)));
             TurnId submitted = turns.get(turns.size() - 1);
             if (!submitted.equals(turn.id())) {
-                turnTaskMapper.turn(submitted).map(this::asStopped).ifPresent(stopped::add);
+                turnTaskMapper.turn(submitted).map(stoppedTurnReader::asStopped).ifPresent(stopped::add);
             }
             sessionStore.find(event.sessionId()).ifPresent(session ->
                     sessionEventHub.publish(session, turns, event.withStoppedTurns(stopped)));
         });
-    }
-
-    /**
-     * The turn as its stop tells it. A turn that waits for an answer keeps no outcome, so what it
-     * asks and what it used so far — counted from what it wrote — are put on it here.
-     */
-    private Turn asStopped(Turn turn) {
-        if (!turn.waitsForAnswer()) {
-            return turn;
-        }
-        TurnProgress soFar = TurnProgress.of(sessionStore.messages(turn.sessionId(), turn.id()));
-        TurnOutcome waiting = TurnOutcome.waiting(
-                turn.interruptions().stream().map(Interruption::id).collect(Collectors.toUnmodifiableSet()),
-                turn.interruptions(), soFar.usage(), soFar.modelRounds());
-        return new Turn(turn.id(), turn.parentId(), turn.sessionId(), turn.agent(), turn.status(),
-                turn.interruptions(), Optional.of(waiting), turn.failure());
     }
 }

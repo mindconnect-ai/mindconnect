@@ -9,6 +9,7 @@ import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.cli.AgentCliApplication;
 import ai.mindconnect.cli.agentclient.AgentClient;
@@ -28,9 +29,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -64,7 +65,7 @@ class SharedDataDirectoryTest {
             fromSpring = session.id().value();
             model.answer("Spring answers.");
             client.submit(session.id(), "Hello from the Spring CLI.");
-            turns(cli).whenIdle(session.id()).get(30, TimeUnit.SECONDS);
+            assertThat(turns(cli).awaitIdle(session.id(), Duration.ofSeconds(30))).isNotEqualTo(SessionStatus.BUSY);
         }
 
         JsonNode listed = mc("--json", "session", "list").json();
@@ -87,7 +88,7 @@ class SharedDataDirectoryTest {
             model.answer("Spring goes on.");
             var mcSession = ai.mindconnect.agent.SessionId.of(fromMc);
             client.submit(mcSession, "On in the Spring CLI.");
-            turns(cli).whenIdle(mcSession).get(30, TimeUnit.SECONDS);
+            assertThat(turns(cli).awaitIdle(mcSession, Duration.ofSeconds(30))).isNotEqualTo(SessionStatus.BUSY);
             assertThat(texts(client.loadHistory(mcSession)))
                     .containsSubsequence("A session of mc.", "mc answers again.", "On in the Spring CLI.", "Spring goes on.");
         }

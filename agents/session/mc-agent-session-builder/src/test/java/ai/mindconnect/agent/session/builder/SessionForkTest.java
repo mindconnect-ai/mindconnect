@@ -213,9 +213,9 @@ class SessionForkTest {
                 ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message))).orElseThrow();
     }
 
-    /** Follows the turn to its standstill. */
+    /** Listens to the turn to its standstill. */
     private Turn stood(ai.mindconnect.agent.loop.domain.TurnId turnId,
                        ai.mindconnect.agent.session.port.in.TurnListener listener) {
-        return turnService.follow(turnId, listener).standstill().join();
+        return FirstStop.of(turnService, turnId, listener).join();
     }
 }

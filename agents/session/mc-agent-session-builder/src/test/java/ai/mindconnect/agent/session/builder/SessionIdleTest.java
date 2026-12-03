@@ -158,11 +158,11 @@ class SessionIdleTest {
 
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Hi."));
 
-        assertThat(stopped(turnId).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stopped(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
-        // A turn that has ended already is told at once.
-        assertThat(stopped(turnId).getNow(null)).isNotNull();
+        // A turn that has ended already is returned at once.
+        assertThat(turnService.awaitStandstill(turnId, Duration.ZERO).status()).isEqualTo(TurnStatus.COMPLETED);
     }
 
     @ParameterizedTest(name = "{0}")
@@ -177,7 +177,7 @@ class SessionIdleTest {
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
 
         TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
-        Turn ended = stopped(leadTurn).get(10, TimeUnit.SECONDS);
+        Turn ended = stopped(leadTurn);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turns().unfinishedTurn(session.id())).isEmpty();
@@ -204,7 +204,7 @@ class SessionIdleTest {
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run it."));
 
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
-        Turn waiting = stopped(turnId).get(10, TimeUnit.SECONDS);
+        Turn waiting = stopped(turnId);
         assertThat(waiting.waitsForAnswer()).isTrue();
         Interruption open = turns().openInterruptions(session.id()).getFirst();
         assertThat(open.toolApproval()).hasValueSatisfying(asked -> assertThat(asked.toolName()).isEqualTo("bash"));
@@ -229,7 +229,7 @@ class SessionIdleTest {
 
         // A question outweighs work: the wait is over as soon as the sub-agent asks, whether or not the
         // lead's turn has ended by then, so the lead's turn is waited for by itself.
-        assertThat(stopped(leadTurn).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stopped(leadTurn).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Interruption open = turns().openInterruptions(session.id()).getFirst();
         assertThat(open.id()).isEqualTo("b1");
@@ -257,7 +257,7 @@ class SessionIdleTest {
         model.add(OPERATES, call("b1", "bash", Map.of()));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
         TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
-        assertThat(stopped(leadTurn).get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stopped(leadTurn).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Interruption open = turns().openInterruptions(session.id()).getFirst();
         CompletableFuture<Void> leadMayAnswer = model.hold(LEADS);
@@ -340,8 +340,8 @@ class SessionIdleTest {
         return TurnMessage.toolCalls(List.of(ToolCall.of(callId, toolName, arguments)));
     }
 
-    /** Completes at the turn's standstill. */
-    private java.util.concurrent.CompletableFuture<Turn> stopped(ai.mindconnect.agent.loop.domain.TurnId turnId) {
-        return turnService.follow(turnId, event -> { }).standstill();
+    /** The turn at its standstill. */
+    private Turn stopped(ai.mindconnect.agent.loop.domain.TurnId turnId) {
+        return turnService.awaitStandstill(turnId, LONG_ENOUGH);
     }
 }

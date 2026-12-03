@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
@@ -18,7 +18,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
-import ai.mindconnect.agent.session.port.in.TurnFollow;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -75,7 +75,7 @@ public final class DefaultTurnService implements TurnService {
         this.inbox = new SessionInbox(sessionStore, queue, turnTaskMapper);
         this.answerDispatcher = queueing.answerDispatcher();
         this.childSessions = childSessions;
-        this.stopWaiters = new StopWaiters(this, queue,
+        this.stopWaiters = new StopWaiters(this, queue, turnTaskMapper, sessionStore,
                 // A turn behind the one that began last never ran: it was withdrawn while it stood in line.
                 session -> order.lastBegun(session).or(() -> order.last(session)), childSessions, scopeSupplier);
     }
@@ -168,9 +168,20 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public TurnFollow follow(TurnId turnId, TurnListener listener) {
+    public Subscription follow(TurnId turnId, TurnListener listener) {
         Turn turn = find(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
-        return stopWaiters.follow(turn, listener, eventHub);
+        // Read again once the listener's place is fixed; a turn the queue forgets in between is taken as it stood.
+        return eventHub.follow(turn.sessionId(), turnId, () -> find(turnId).orElse(turn), listener);
+    }
+
+    @Override
+    public Turn awaitStandstill(TurnId turnId) {
+        return stopWaiters.awaitStandstill(turnId, Optional.empty());
+    }
+
+    @Override
+    public Turn awaitStandstill(TurnId turnId, Duration timeout) {
+        return stopWaiters.awaitStandstill(turnId, Optional.of(timeout));
     }
 
     @Override
@@ -179,8 +190,18 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public CompletableFuture<SessionStatus> whenIdle(SessionId sessionId) {
-        return stopWaiters.whenIdle(sessionId);
+    public SessionStatus awaitIdle(SessionId sessionId) {
+        return stopWaiters.awaitIdle(sessionId, Optional.empty());
+    }
+
+    @Override
+    public SessionStatus awaitIdle(SessionId sessionId, Duration timeout) {
+        return stopWaiters.awaitIdle(sessionId, Optional.of(timeout));
+    }
+
+    /** The waits, for whoever adds them to the queue as a listener once the turns' stops are told there. */
+    StopWaiters stopWaiters() {
+        return stopWaiters;
     }
 
     @Override

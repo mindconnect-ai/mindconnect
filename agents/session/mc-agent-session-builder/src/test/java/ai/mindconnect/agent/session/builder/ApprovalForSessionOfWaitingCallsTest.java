@@ -2,11 +2,11 @@ package ai.mindconnect.agent.session.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
@@ -82,7 +82,7 @@ class ApprovalForSessionOfWaitingCallsTest {
 
             turnService.answer(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
 
-            Turn ended = turnService.follow(asking.id(), event -> { }).standstill().get(10, TimeUnit.SECONDS);
+            Turn ended = turnService.awaitStandstill(asking.id(), Duration.ofSeconds(10));
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ran).hasValue(2);
         }
@@ -97,7 +97,7 @@ class ApprovalForSessionOfWaitingCallsTest {
 
             turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
-            Turn waiting = turnService.follow(asking.id(), event -> { }).standstill().get(10, TimeUnit.SECONDS);
+            Turn waiting = turnService.awaitStandstill(asking.id(), Duration.ofSeconds(10));
             assertThat(waiting.interruptions()).extracting(Interruption::id).containsExactly("c2");
         }
     }
@@ -111,7 +111,7 @@ class ApprovalForSessionOfWaitingCallsTest {
 
             turnService.answer(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
 
-            Turn waiting = turnService.follow(asking.id(), event -> { }).standstill().get(10, TimeUnit.SECONDS);
+            Turn waiting = turnService.awaitStandstill(asking.id(), Duration.ofSeconds(10));
             assertThat(waiting.interruptions()).extracting(Interruption::id).containsExactly("c2");
         }
     }

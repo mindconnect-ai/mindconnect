@@ -444,16 +444,15 @@ class TaskQueueWithPluginsTest {
     }
 
     @Test
-    void whoever_follows_a_turn_that_ended_before_is_given_it_at_once() throws Exception {
+    void whoever_waits_for_a_turn_that_ended_before_is_given_it_at_once() throws Exception {
         model.script.add(TurnMessage.assistant("Hello."));
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
         awaitRest(turnId);
 
-        Turn followed = turns.follow(turnId, event -> { }).standstill()
-                .get(10, java.util.concurrent.TimeUnit.SECONDS);
+        Turn ended = turns.awaitStandstill(turnId, java.time.Duration.ZERO);
 
-        assertThat(followed.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(followed.text()).isEqualTo("Hello.");
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(ended.text()).isEqualTo("Hello.");
     }
 
     @Test

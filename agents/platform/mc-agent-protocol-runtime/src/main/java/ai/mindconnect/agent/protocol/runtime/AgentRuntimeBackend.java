@@ -51,7 +51,6 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.port.in.TurnFollow;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
@@ -220,9 +219,9 @@ public final class AgentRuntimeBackend {
             forgetEndedBefore(clock.instant().minus(KEPT_FOR));
             responses.put(responseId, new Kept(assembler, turnId, caller.get(), clock.instant()));
             assembler.addMetadata("mc.turnId", turnId.value());
-            // Followed from where the turn last stood still: a turn that is continued has said things
+            // Heard from the standstill the turn last left: a turn that is continued has said things
             // before, and those are in the response that was answered then.
-            TurnFollow follow = registry.get(TurnService.class).follow(turnId, new TurnListener() {
+            Runnable letGo = registry.get(TurnService.class).follow(turnId, new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     if (!settled.isDone()) {
@@ -237,19 +236,27 @@ public final class AgentRuntimeBackend {
                         assembler.accept(delta);
                     }
                 }
-            });
-            follow.standstill().whenComplete((turn, failure) -> {
+
                 // The response waits for what its turn waits for — its own questions and those of the
                 // sub-agents it waits for — not for what a sub-agent in the background asked meanwhile.
-                if (turn != null && turn.waitsForAnswer()) {
-                    // Read from the turn its stop carried, not from the requests heard on the way.
-                    assembler.waitingForApproval(turn.interruptions().stream()
-                            .flatMap(open -> open.toolApproval().stream())
-                            .map(AgentRuntimeBackend::toApprovalRequest).toList());
+                @Override
+                public void waiting(Turn turn) {
+                    if (!settled.isDone()) {
+                        // Read from the turn its stop carried, not from the requests heard on the way.
+                        assembler.waitingForApproval(turn.interruptions().stream()
+                                .flatMap(open -> open.toolApproval().stream())
+                                .map(AgentRuntimeBackend::toApprovalRequest).toList());
+                        settled.complete(null);
+                    }
                 }
-                settled.complete(null);
-                follow.close();
-            });
+
+                @Override
+                public void ended(Turn turn) {
+                    settled.complete(null);
+                }
+            })::close;
+            // Past its standstill the turn is another response's: an answer sets it going again.
+            settled.thenRun(letGo);
 
             if (!request.background()) {
                 settled.join();   // the outcome is in the assembler once this settled
@@ -270,7 +277,7 @@ public final class AgentRuntimeBackend {
                             + answer.requestId() + " in session " + session.id().value()));
         }
 
-        /** What the turn, or a turn of an agent it called, reports; that it stands still the follow tells. */
+        /** What the turn, or a turn of an agent it called, reports; that it stands still its listener is told. */
         private void heard(ResponseAssembler assembler, TurnId turnId, TurnEvent event) {
             if (event.turnId().filter(turnId::equals).isPresent()) {
                 assembler.accept(event);

@@ -3,6 +3,7 @@ package ai.mindconnect.cli.agentclient;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -10,7 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
@@ -180,7 +180,7 @@ class AgentClientTest {
 
         follow(client, lead, "Have it deployed.");
         // The lead's turn has ended; the operator goes on in the background until it asks.
-        assertThat(turns.whenIdle(lead).get(10, TimeUnit.SECONDS)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        assertThat(turns.awaitIdle(lead, Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_APPROVAL);
 
         List<Interruption> open = client.openInterruptions(lead);
         assertThat(open).singleElement().satisfies(asked -> {
@@ -192,7 +192,7 @@ class AgentClientTest {
 
         assertThat(answer(client, lead, InterruptionAnswer.approval("d1", true, false))).isEmpty();
 
-        assertThat(turns.whenIdle(lead).get(10, TimeUnit.SECONDS)).isEqualTo(SessionStatus.IDLE);
+        assertThat(turns.awaitIdle(lead, Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
         assertThat(deployed).hasValue(1);
         assertThat(client.openInterruptions(lead)).isEmpty();
         assertThat(model.prompts).anyMatch(prompt -> prompt.instructions().startsWith(LEADS)

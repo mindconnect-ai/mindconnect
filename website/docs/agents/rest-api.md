@@ -358,8 +358,8 @@ balancer over several nodes, a client attached to another node hears neither
 the session's stream nor the user stream: run one node, or pin a client to
 its node. `turnId` and `turnStatus` of a session are read from the turn and
 are right on every node. A turn stream (`POST …/chat`) whose turn runs on another
-node still ends where the turn stands still — the server looks at the turn every
-two seconds — but carries none of the frames in between.
+node carries none of its frames and is not told where the turn stands still: it
+stays open until the client leaves.
 :::
 
 ## Approvals

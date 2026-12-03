@@ -11,6 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,7 +32,13 @@ class WorkflowAgentCallsTest {
             this.outcome = outcome;
         }
 
-        @Override public CompletableFuture<WorkflowAgentCalls.Outcome> outcome() { return outcome; }
+        @Override public WorkflowAgentCalls.Outcome await(Duration timeout) throws TimeoutException {
+            try {
+                return outcome.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            } catch (InterruptedException | ExecutionException e) {
+                throw new IllegalStateException(e);
+            }
+        }
         @Override public void cancel() { cancelled = true; }
     }
 
