@@ -182,7 +182,8 @@ public final class TaskQueuePlugin implements Plugin {
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
-            work.accept(TurnCloseWorker.TYPE, new CallerBoundWorker(new TurnCloseWorker(sessionStore, queue), scope));
+            work.accept(TurnCloseWorker.TYPE, new CallerBoundWorker(
+                    new TurnCloseWorker(sessionStore, queue, turnTaskMapper, sessionEventHub), scope));
             BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
             work.accept(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
             work.accept(ToolCallWorker.TYPE, new CallerBoundWorker(

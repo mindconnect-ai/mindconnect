@@ -29,8 +29,9 @@ import static ai.mindconnect.chatui.ui.SessionViewTextFormatter.DT_FMT;
 public final class MessageListComponent implements UiComponent {
 
     /**
-     * What only the runtime knows of a session's stored tool calls: the sub-agent cards, with their
-     * nested trees, for a parent tool call, and whether the turn that made a call is under way.
+     * What only the runtime knows of a session's stored messages: the sub-agent cards, with their
+     * nested trees, for a parent tool call, whether the turn that made a call is under way, and
+     * whether a turn was cancelled.
      */
     @FunctionalInterface
     public interface StoredCallReader {
@@ -47,6 +48,14 @@ public final class MessageListComponent implements UiComponent {
          * its calls without a result still run. None is, where nobody says so.
          */
         default boolean underWay(TurnMessage message) {
+            return false;
+        }
+
+        /**
+         * Whether the turn that wrote this message was cancelled: the list says so under what the
+         * turn left. None was, where nobody says so.
+         */
+        default boolean cancelled(TurnMessage message) {
             return false;
         }
 
@@ -172,6 +181,7 @@ public final class MessageListComponent implements UiComponent {
 
         // The tool cards of a turn go before its answer: user, tools, answer.
         long prevAgentSeq = -1;
+        TurnMessage previous = null;
         for (ManagedMessage m : chatMessages) {
             boolean isUser = m.message().type() == TurnMessage.Type.USER;
             // Before a user message too: a turn that was cancelled or failed has
@@ -180,6 +190,12 @@ public final class MessageListComponent implements UiComponent {
             for (TaskCardComponent t : tasks) {
                 list.item(((UiList) t.render()).getItems().get(0));
             }
+            // Under all a cancelled turn left, above the turn after it.
+            if (previous != null && !java.util.Objects.equals(previous.turnId(), m.message().turnId())
+                    && callReader.cancelled(previous)) {
+                list.item(ToolCallHistory.cancelledNotice(previous.turnId()));
+            }
+            previous = m.message();
             if (!isUser) {
                 // The thought sits above the answer, after the tools, as it did while streaming.
                 Thoughts.of(m).ifPresent(thought ->
@@ -192,6 +208,9 @@ public final class MessageListComponent implements UiComponent {
         // mid-turn rebuild would make the running cards vanish.
         for (TaskCardComponent t : toolCallHistory().buildHistoricTaskCards(sorted, prevAgentSeq, Integer.MAX_VALUE)) {
             list.item(((UiList) t.render()).getItems().get(0));
+        }
+        if (callReader.cancelled(previous)) {
+            list.item(ToolCallHistory.cancelledNotice(previous.turnId()));
         }
         bubbledApprovalCards.forEach(list::item);
         return list;
@@ -211,13 +230,13 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.append(id(), wrapper);
     }
 
-    /** A cancel is the user's own choice, so it reads as a plain note, never as an error. Not persisted. */
-    public UiPatch.Operation appendCancelledNotice() {
-        String id = "turn-cancelled-" + System.nanoTime();
-        var wrapper = UiList.of(id + "-wrapper", null);
-        wrapper.item(UiList.Item.of(id, "Cancelled")
-                .content(UiMarkdown.of(id + "-md", "The turn was cancelled.")
-                        .withCssClass("bot-message")));
+    /**
+     * That a turn was cancelled, said under what is drawn of it while its calls are not all closed
+     * in the store: the item {@link #render()} ends the turn with ({@link ToolCallHistory#cancelledNotice}).
+     */
+    public UiPatch.Operation appendCancelledNotice(UiList.Item notice) {
+        var wrapper = UiList.of(notice.getId() + "-wrapper", null);
+        wrapper.item(notice);
         return UiPatch.Operation.append(id(), wrapper);
     }
 

@@ -257,21 +257,50 @@ class ChatTurnDrawingTest {
                 .anyMatch(frame -> frame.contains("It ran."));
     }
 
+    /**
+     * The call a turn is stopped with is closed in the store, with how long it ran, and the page
+     * draws it from there: what the open page shows is what a page loaded afterwards shows.
+     */
     @Test
-    void a_turn_stopped_while_its_tool_runs_ends_cancelled_with_the_card_closed_and_stop_gone() throws Exception {
+    void a_turn_stopped_while_its_tool_runs_shows_the_cancelled_call_the_same_live_and_reloaded() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         Page page = attach();
         controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
         page.waitFor(frame -> frame.contains("approval-c1"));
         controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE);
         assertThat(slowRuns.await(10, TimeUnit.SECONDS)).isTrue();
+        TimeUnit.MILLISECONDS.sleep(120);
 
         int stoppedAt = page.frames.size();
         assertThat(controller.cancelChat(chat.value(), ALICE).getStatusCode().value()).isEqualTo(204);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
-        assertThat(page.since(stoppedAt)).anyMatch(frame -> frame.contains("Cancelled by user before the tool finished"))
-                .anyMatch(frame -> frame.contains("The turn was cancelled.") && frame.contains("\"cssClass\":\"chat-form\""));
+        String notice = "turn-cancelled-" + runtime.sessionManagement().getMessages(chat).get(0).message().turnId().value();
+        assertThat(page.since(stoppedAt)).as("the turn's end says it was cancelled and takes Stop away")
+                .anyMatch(frame -> frame.contains(notice) && frame.contains("The turn was cancelled.")
+                        && frame.contains("\"cssClass\":\"chat-form\""));
+        // Whichever is told first, the turn's end or the result that closes its call: the last list is the stored one.
+        page.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains(notice)
+                && frame.contains("Cancelled by user before the tool finished"), stoppedAt);
+        java.util.regex.Pattern card = java.util.regex.Pattern.compile("✗ slow  \\((\\d+) ms\\)");
+        String live = page.since(stoppedAt).stream()
+                .filter(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains(notice) && card.matcher(frame).find())
+                .reduce((first, last) -> last).orElseThrow();
+        String reloaded = rendered();
+
+        java.util.regex.Matcher drawnLive = card.matcher(live);
+        java.util.regex.Matcher drawnReloaded = card.matcher(reloaded);
+        assertThat(drawnLive.find()).isTrue();
+        assertThat(live).as("the open page has no running card left").doesNotContain(runningCard());
+        assertThat(live.indexOf(notice)).as("the note stands under the card").isGreaterThan(live.indexOf("✗ slow"));
+        assertThat(drawnReloaded.find()).as("the reloaded page shows the call failed, with its duration").isTrue();
+        assertThat(Long.parseLong(drawnLive.group(1))).as("how long the call ran until the turn was stopped")
+                .isGreaterThanOrEqualTo(120);
+        assertThat(drawnReloaded.group(1)).as("the reloaded page says what the open page said")
+                .isEqualTo(drawnLive.group(1));
+        assertThat(reloaded).contains("Cancelled by user before the tool finished").contains(notice)
+                .contains("The turn was cancelled.").doesNotContain(runningCard());
+        assertThat(reloaded.indexOf(notice)).as("the note stands under the card").isGreaterThan(reloaded.indexOf("✗ slow"));
     }
 
     /** Stopped while the model writes, the turn keeps what it said and ends as a done whose status is cancelled. */
@@ -300,8 +329,8 @@ class ChatTurnDrawingTest {
         controller.cancelChat(chat.value(), ALICE);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
-        assertThat(page.since(stoppedAt)).anyMatch(frame -> frame.contains("The turn was cancelled."))
-                .noneMatch(frame -> frame.contains("\"op\":\"REPLACE\",\"targetId\":\"msg-list-"));
+        assertThat(page.since(stoppedAt)).as("drawn as stored, which says that the turn was cancelled")
+                .anyMatch(frame -> frame.contains("The turn was cancelled.") && frame.contains("Once upon a time"));
         assertThat(runtime.sessionManagement().getMessages(chat)).extracting(message -> message.message().text())
                 .contains("Once upon a time");
     }

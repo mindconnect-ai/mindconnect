@@ -1231,6 +1231,12 @@ public class ChatUiController {
             public boolean underWay(TurnMessage message) {
                 return underWay != null && underWay.equals(message.turnId());
             }
+
+            @Override
+            public boolean cancelled(TurnMessage message) {
+                return Optional.ofNullable(message.turnId()).flatMap(registry.get(TurnService.class)::find)
+                        .filter(turn -> turn.status() == TurnStatus.CANCELLED).isPresent();
+            }
         };
     }
 
@@ -1477,6 +1483,12 @@ public class ChatUiController {
             drawing.begin();
         }
         return drawing;
+    }
+
+    /** Whether every call the turn made has its result in the store. */
+    private boolean callsClosed(SessionId chat, TurnId turn) {
+        return ai.mindconnect.agent.loop.domain.TurnHistory.allToolCallDone(
+                registry.get(TurnService.class).messages(chat, turn));
     }
 
     /** The chat's page as stored now. */
@@ -1840,10 +1852,12 @@ public class ChatUiController {
         }
 
         /**
-         * The turn's end, as the turn stands then. A completed one is redrawn from what is stored;
-         * a failed or cancelled one — also one stopped while the model wrote, which keeps what it
-         * said — keeps what was drawn, since no result comes any more for what it cut short, and says
-         * how it ended.
+         * The turn's end, as the turn stands then. A completed one is redrawn from what is stored,
+         * and so is a cancelled one — also one stopped while the model wrote, which keeps what it
+         * said: the stored list says that it was cancelled. The calls it was stopped with are closed
+         * in the store around its end; while some still lack their result, what was drawn stays, and
+         * the results bring the stored list ({@link TurnWatch.Drawer#redraw}). A failed one keeps what
+         * was drawn and says how it failed: for the calls it cut short no result comes any more.
          */
         @Override
         public void ended(Turn ended) {
@@ -1855,8 +1869,9 @@ public class ChatUiController {
                     case CANCELLED -> {
                         // Stop is the user's choice: no error in the log, no failure in the chat.
                         log.info("Chat turn {} cancelled in session {}", turn.value(), chat.value());
-                        failOpenTasks("Cancelled by user before the tool finished");
-                        publish(view.streamCancelled(typingId));
+                        publish(callsClosed(chat, turn) ? storedPage(chat).streamDone(typingId)
+                                : view.streamCancelled(typingId,
+                                        ai.mindconnect.chatui.ui.component.ToolCallHistory.cancelledNotice(turn)));
                     }
                     case FAILED -> {
                         // The failure's own words: where the turn ran, the queue's line says it.
@@ -1925,9 +1940,8 @@ public class ChatUiController {
         }
 
         /**
-         * Innermost first. When the turn fails or is cancelled the tool's own
-         * result event never comes (the cancel stub goes to the store, not the
-         * stream), so the card would spin until a reload.
+         * Innermost first. When the turn fails the tool's own result event never
+         * comes, so the card would spin until a reload.
          */
         private void failOpenTasks(String reason) {
             var open = new ArrayList<>(tasks.entrySet());

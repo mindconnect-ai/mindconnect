@@ -314,8 +314,11 @@ public final class ChatPage {
         return patch(removeTyping(typingId), messageListComponent.appendErrorNotice(message), chatForm.toIdle(json));
     }
 
-    /** As {@link #streamError}, but the note says nothing about a failure: the user asked for it. */
-    public UiPatch streamCancelled(String typingId) {
-        return patch(removeTyping(typingId), messageListComponent.appendCancelledNotice(), chatForm.toIdle(json));
+    /**
+     * The end of a cancelled turn whose calls are not all closed in the store yet: the note the stored
+     * list will carry, on what is drawn. The list as stored follows with the results that close them.
+     */
+    public UiPatch streamCancelled(String typingId, ai.mindconnect.ui.model.UiList.Item notice) {
+        return patch(removeTyping(typingId), messageListComponent.appendCancelledNotice(notice), chatForm.toIdle(json));
     }
 }

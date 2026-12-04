@@ -3,6 +3,7 @@ package ai.mindconnect.chatui.service;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
@@ -26,7 +27,9 @@ import java.util.Map;
  * started the turn, and wherever its questions are answered. What any turn of the tree asks is
  * drawn when the turn stands still with it and taken away once it is answered or the turn has
  * ended, with or without a turn of the chat under way: a sub-agent in the background asks while
- * the chat's own turn is over.
+ * the chat's own turn is over. The calls a turn was stopped with are closed in the store once it
+ * has ended, and those results are told as any other: the cards show what is stored, as a page
+ * rendered later does.
  *
  * <p>A turn that was under way when the watch began to hear the session — nobody listened when it
  * began — is drawn {@code late}: its drawing starts from what the session has stored, not from the
@@ -56,7 +59,10 @@ public final class TurnWatch implements AutoCloseable {
          */
         void settled(String questionId, boolean timedOut);
 
-        /** A turn of the tree ended while no turn of the chat is drawn: the chat is drawn as stored now. */
+        /**
+         * A turn of the tree ended while no turn of the chat is drawn, or a call an ended turn of the
+         * chat was stopped with has its result now: the chat is drawn as stored now.
+         */
         void redraw();
     }
 
@@ -117,11 +123,27 @@ public final class TurnWatch implements AutoCloseable {
                     resolved.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT);
         });
         if (drawing == null && event.sessionId().equals(chat) && !event.ofSubAgent() && !event.endsTurn()) {
-            event.turnId().ifPresent(this::begin);
+            if (closesStoppedTurn(event)) {
+                drawer.redraw();
+            } else {
+                event.turnId().ifPresent(this::begin);
+            }
         }
         if (drawing != null) {
             drawing.event(event);
         }
+    }
+
+    /**
+     * Whether the event is a result written into a turn that has ended: what closes a call the turn
+     * was stopped with, stored after the turn's end. Heard after the turn's drawing is over, it begins
+     * no new one — the chat is drawn as stored now, the call's card with it; heard before, it lands
+     * on the card as any result does.
+     */
+    private boolean closesStoppedTurn(TurnEvent event) {
+        return event.as(EventType.MESSAGE_WRITTEN)
+                        .filter(written -> written.message().type() == TurnMessage.Type.TOOL_RESULT).isPresent()
+                && event.turnId().flatMap(turnService::find).filter(turn -> turn.status().isFinal()).isPresent();
     }
 
     private synchronized void heard(TurnDelta delta) {

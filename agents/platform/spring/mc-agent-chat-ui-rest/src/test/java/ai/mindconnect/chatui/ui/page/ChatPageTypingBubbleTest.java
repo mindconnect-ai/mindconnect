@@ -22,6 +22,8 @@ class ChatPageTypingBubbleTest {
     private static final ai.mindconnect.agent.management.domain.ManagedAgent AGENT =
             ai.mindconnect.chatui.ChatFixture.agent("coder", "", "", "cfg");
     private static final String TYPING = "bot-typing-s-1";
+    private static final ai.mindconnect.ui.model.UiList.Item CANCELLED =
+            ai.mindconnect.chatui.ui.component.ToolCallHistory.cancelledNotice(ai.mindconnect.agent.loop.domain.TurnId.of("t-1"));
 
     private final ai.mindconnect.agent.management.domain.ManagedSession session =
             ai.mindconnect.chatui.ChatFixture.session("u", AGENT, null, List.of());
@@ -99,7 +101,7 @@ class ChatPageTypingBubbleTest {
     /** A turn without a single token — tools only, a failure, Stop — still had the bubble. */
     @Test
     void everyEndOfTheTurnTakesTheBubbleAwayAndKeepsTheDraft() {
-        for (var patch : new Object[]{page.streamDone(TYPING), page.streamError("boom", TYPING), page.streamCancelled(TYPING)}) {
+        for (var patch : new Object[]{page.streamDone(TYPING), page.streamError("boom", TYPING), page.streamCancelled(TYPING, CANCELLED)}) {
             var ops = ops(patch);
             assertThat(op(ops, "REMOVE", TYPING)).isNotNull();
             assertThat(op(ops, "MERGE", ChatFormComponent.formId(session.id())))
@@ -112,7 +114,7 @@ class ChatPageTypingBubbleTest {
     /** Stop is the user's own choice: the chat notes it, it never calls it a failure. */
     @Test
     void aCancelledTurnIsNotedAsCancelledNotAsAFailure() {
-        String cancelled = JSON.valueToTree(page.streamCancelled(TYPING)).toString();
+        String cancelled = JSON.valueToTree(page.streamCancelled(TYPING, CANCELLED)).toString();
 
         assertThat(cancelled).contains("The turn was cancelled.")
                 .doesNotContain("The turn failed")

@@ -137,6 +137,9 @@ class TaskQueueWithPluginsTest {
     private final ScriptedGateway model = new ScriptedGateway();
     /** What a hook around the model and tool calls saw of each: which kind, and whether it went through. */
     private final List<String> calls = new CopyOnWriteArrayList<>();
+    /** An approved call runs until this lets it end; open unless a test holds it. */
+    private volatile java.util.concurrent.CountDownLatch approvedCallMayEnd = new java.util.concurrent.CountDownLatch(0);
+    private final java.util.concurrent.CountDownLatch approvedCallRuns = new java.util.concurrent.CountDownLatch(1);
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private SessionService sessions;
@@ -184,7 +187,17 @@ class TaskQueueWithPluginsTest {
         registry.around(SessionHook.MODEL_CALL, (call, next) -> watched("model_call " + call.purpose(),
                 () -> next.apply(call)));
         registry.around(SessionHook.TOOL_CALL, (invocation, next) -> watched("tool_call " + invocation.call().toolName(),
-                () -> next.apply(invocation)));
+                () -> {
+                    if (invocation.answer().isPresent()) {
+                        approvedCallRuns.countDown();
+                        try {
+                            approvedCallMayEnd.await();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
+                    return next.apply(invocation);
+                }));
         registry.install(new InputGuardPlugin());
         registry.install(new OutputGuardPlugin());
         registry.install(new ResponseReviewPlugin());
@@ -309,6 +322,44 @@ class TaskQueueWithPluginsTest {
         TurnId next = turns.submit(TurnRequest.text(session.id(), "2 + 3?"), TurnListener.NOBODY);
         assertThat(awaitRest(next).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(cancelled)).singleElement().asString().contains("Cancelled by user");
+        // The call asked and never ran: it has no duration.
+        assertThat(turns.messages(session.id(), cancelled)).filteredOn(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
+                .singleElement().satisfies(closing -> assertThat(closing.metadata()).doesNotContainKey("durationMs"));
+    }
+
+    @Test
+    void a_call_a_turn_is_stopped_with_is_closed_with_how_long_it_ran_and_told_as_written()
+            throws InterruptedException {
+        model.script.add(call("c1", "bash", Map.of()));
+        approvedCallMayEnd = new java.util.concurrent.CountDownLatch(1);
+        List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+        sessions.listen(session.id(), SessionRecording.ofEvents(heard::add));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
+        turns.resume(turnId, List.of(InterruptionAnswer.approve(awaitRest(turnId).interruptions().get(0).id())),
+                TurnListener.NOBODY);
+        assertThat(approvedCallRuns.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        Thread.sleep(120);
+
+        turns.cancel(turnId);
+        approvedCallMayEnd.countDown();
+        for (int i = 0; i < 500 && toolResults(turnId).isEmpty(); i++) {
+            Thread.sleep(10);
+        }
+
+        TurnMessage closing = turns.messages(session.id(), turnId).stream()
+                .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT).findFirst().orElseThrow();
+        assertThat(closing.failed()).isTrue();
+        assertThat(closing.text()).contains("Cancelled by user");
+        assertThat(closing.metadata().get("durationMs")).isInstanceOfSatisfying(Number.class,
+                ran -> assertThat(ran.longValue()).isBetween(120L, 5_000L));
+        // Told as every message of the turn is; the turn's end is told beside it, before or after.
+        for (int i = 0; i < 500 && heard.stream().noneMatch(event -> event.is(EventType.CANCELLED)); i++) {
+            Thread.sleep(10);
+        }
+        awaitRest(turnId);
+        assertThat(heard).filteredOn(event -> event.is(EventType.CANCELLED)).hasSize(1);
+        assertThat(heard).map(event -> event.as(EventType.MESSAGE_WRITTEN).map(TurnStreamEvent.MessageWritten::message))
+                .contains(java.util.Optional.of(closing));
     }
 
     @Test

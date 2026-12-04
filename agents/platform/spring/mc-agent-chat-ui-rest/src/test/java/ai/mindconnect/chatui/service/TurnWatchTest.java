@@ -47,6 +47,8 @@ class TurnWatchTest {
     private Turn unfinished;
     /** What waits in the chat's session tree when a watch begins to hear it. */
     private List<Interruption> open = List.of();
+    /** The turns whose end was told, as the turn service finds them afterwards. */
+    private final Map<TurnId, Turn> told = new java.util.HashMap<>();
 
     private final SessionService sessionService = (SessionService) Proxy.newProxyInstance(
             SessionService.class.getClassLoader(), new Class<?>[]{SessionService.class}, (proxy, method, args) -> {
@@ -65,6 +67,9 @@ class TurnWatchTest {
                 }
                 if (method.getName().equals("openInterruptions") && args[0].equals(CHAT)) {
                     return open;
+                }
+                if (method.getName().equals("find")) {
+                    return Optional.ofNullable(told.get(args[0]));
                 }
                 throw new UnsupportedOperationException(method.getName());
             });
@@ -258,6 +263,36 @@ class TurnWatchTest {
     }
 
     @Test
+    void a_result_that_closes_a_call_of_an_ended_turn_redraws_the_chat_and_begins_no_drawing() {
+        watch();
+        StreamEvent closing = new ai.mindconnect.agent.loop.domain.TurnStreamEvent.MessageWritten(
+                ai.mindconnect.agent.loop.domain.TurnMessage.toolResult("c1", "bash", "Cancelled", true).inTurn(FIRST));
+
+        tell(text(CHAT, FIRST, "Let me run it."));
+        tellEnded(turn(CHAT, FIRST, TurnStatus.CANCELLED));
+        tell(event(CHAT, FIRST, closing));
+
+        assertThat(drawings).as("the turn that ended is not drawn anew").hasSize(1);
+        assertThat(drawn).containsExactly("redraw");
+    }
+
+    @Test
+    void a_result_that_closes_a_call_before_the_turns_end_is_heard_lands_in_the_turns_drawing() {
+        watch();
+        TurnEvent closing = event(CHAT, FIRST, new ai.mindconnect.agent.loop.domain.TurnStreamEvent.MessageWritten(
+                ai.mindconnect.agent.loop.domain.TurnMessage.toolResult("c1", "bash", "Cancelled", true).inTurn(FIRST)));
+
+        tell(text(CHAT, FIRST, "Let me run it."));
+        told.put(FIRST, turn(CHAT, FIRST, TurnStatus.CANCELLED));
+        tell(closing);
+        tellEnded(turn(CHAT, FIRST, TurnStatus.CANCELLED));
+
+        assertThat(drawings).hasSize(1);
+        assertThat(drawings.getFirst().heard()).contains(closing);
+        assertThat(drawn).isEmpty();
+    }
+
+    @Test
     void a_turn_under_way_before_the_watch_heard_the_chat_is_drawn_late_as_a_page_attaches() {
         unfinished = turn(FIRST);
         TurnWatch watch = watch();
@@ -335,6 +370,7 @@ class TurnWatchTest {
         tell(TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(),
                 turn.status() == TurnStatus.CANCELLED ? new SessionStreamEvent.Cancelled("stopped")
                         : new SessionStreamEvent.Done(turn.status(), "done", Optional.empty(), Optional.empty())));
+        told.put(turn.id(), turn);
         listeners.forEach(listener -> listener.ended(turn));
     }
 

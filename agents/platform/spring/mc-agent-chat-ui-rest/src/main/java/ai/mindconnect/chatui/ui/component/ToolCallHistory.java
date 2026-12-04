@@ -42,6 +42,18 @@ public final class ToolCallHistory {
     }
 
     /**
+     * What the list says under all a cancelled turn left, the same whether the turn's end drew it or
+     * a page rendered later. A cancel is the user's own choice, so it reads as a plain note, never
+     * as an error.
+     */
+    public static ai.mindconnect.ui.model.UiList.Item cancelledNotice(ai.mindconnect.agent.loop.domain.TurnId turn) {
+        String id = "turn-cancelled-" + turn.value();
+        return ai.mindconnect.ui.model.UiList.Item.of(id, "Cancelled")
+                .content(ai.mindconnect.ui.ext.markdown.UiMarkdown.of(id + "-md", "The turn was cancelled.")
+                        .withCssClass("bot-message"));
+    }
+
+    /**
      * One task card per call between {@code fromSeq} and {@code toSeq}, both
      * exclusive. A TOOL_RESULT without its call renders as an output-only card.
      */
