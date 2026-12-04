@@ -67,11 +67,7 @@ children, their grandchildren, and QUEUED siblings that never started.
 `suspendUntil(ids)` is a **join**: the store owns the waiting set
 (`record.waitingFor()`), strikes out every awaited task that turns terminal,
 and wakes the parent when the last one is gone. **A notification always wakes
-too** — a message is a wakeup, full stop. **The queue sends one itself** to the
-parent of every task that ends (`TaskNotification.childEnded`, told apart by
-`tellsChildEnded()`), in the same step that makes the child terminal: a parent
-is woken by each child, not only by the last, and has to park again while some
-still run. `notifyParent` is for what a child has to say while it still runs:
+too** — a message is a wakeup, full stop:
 
 ```java
 queue.register("child", ctx -> {

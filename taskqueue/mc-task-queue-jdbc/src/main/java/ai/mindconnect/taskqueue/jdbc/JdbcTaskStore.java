@@ -107,29 +107,16 @@ public final class JdbcTaskStore implements TaskStore {
     }
 
     /**
-     * The one door out of the world: terminal write, wake and the parent's
-     * mail share a single transaction, so "the child is done" and "the parent
-     * knows" cannot come apart — no crash window, no lost wake to sweep up later.
+     * The one door out of the world: terminal write and wake share a single
+     * transaction, so "the child is done" and "the parent knows" cannot come
+     * apart — no crash window, no lost wake to sweep up later.
      */
     @Override
     public List<TaskRecord> finish(TaskRecord terminal) {
         String upsert = saveSql();
-        String parentId = terminal.parentTaskId();
         return inTransaction(c -> {
-            // Parent row before child row — the order suspend() locks them in,
-            // so a child that ends while its parent parks waits for it
-            // instead of deadlocking with it.
-            if (parentId != null) lockRow(c, parentId);
             upsert(c, upsert, terminal);
-            List<TaskRecord> woken = wake(c, terminal.id());
-            // Read after wake(), which may have struck the child from the parent's waiting set.
-            Optional<TaskRecord> parent = parentId == null ? Optional.empty() : lockRow(c, parentId);
-            if (parent.isPresent()) {
-                TaskRecord told = parent.get().childEnded(terminal.id());
-                update(c, told);
-                if (parent.get().status() == TaskStatus.SUSPENDED) woken.add(told);
-            }
-            return woken;
+            return wake(c, terminal.id());
         });
     }
 

@@ -21,8 +21,7 @@ public interface TaskListener {
 
     /**
      * The task is back in line: everything it awaited turned terminal, a
-     * notification arrived (one of its sub-tasks ending sends one) — or it
-     * asked to suspend and was requeued at once
+     * notification arrived — or it asked to suspend and was requeued at once
      * because there was nothing left to wait for. The last case never reached
      * SUSPENDED, so {@link #onSuspended} is not a reliable "is it waiting" signal.
      */

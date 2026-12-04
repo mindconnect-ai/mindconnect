@@ -18,10 +18,7 @@ public sealed interface TaskOutcome {
     /**
      * Park until the awaited tasks are all terminal (COMPLETED, FAILED or
      * CANCELLED) — or until a {@link TaskNotification} arrives: a message
-     * always wakes. The queue itself sends one to the parent of every task
-     * that ends ({@link TaskNotification#childEnded}), so a parent is woken by
-     * each child, not only by the last: woken does not mean all are done —
-     * read {@link TaskContext#children()} and park again while some still run.
+     * always wakes, so a parent reacts to each child, not only to the last.
      * Save your continuation cursor via {@link TaskContext#updateState}
      * BEFORE returning this.
      */
@@ -49,9 +46,7 @@ public sealed interface TaskOutcome {
      * Park until every sub-task of this task is terminal — the usual fan-out,
      * without naming a single id. The queue resolves the children at the
      * moment of suspending, so one submitted a heartbeat earlier still counts,
-     * and a task with no children at all is simply requeued. Each child that
-     * ends wakes the parent (see {@link Suspend}); returning this again parks
-     * it on the ones still running.
+     * and a task with no children at all is simply requeued.
      */
     static Suspend suspendUntilChildren() {
         return new Suspend(Set.of(), true);

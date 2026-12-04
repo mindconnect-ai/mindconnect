@@ -48,10 +48,6 @@ import java.util.function.Consumer;
  * crashed process fail with "interrupted by restart" — no more silent deaths.
  * SUSPENDED tasks survive a restart untouched: they hold no thread and
  * their wakeup condition is purely in the store.
- *
- * <p>A suspended task is woken when everything it awaits is terminal, when
- * somebody notifies it — and whenever one of its sub-tasks ends, because the
- * store then leaves {@link TaskNotification#childEnded} with it.
  */
 public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
 
