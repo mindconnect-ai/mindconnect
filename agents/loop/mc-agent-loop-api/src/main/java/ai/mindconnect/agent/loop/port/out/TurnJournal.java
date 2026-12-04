@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.loop.port.out;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -11,8 +13,10 @@ import ai.mindconnect.agent.loop.domain.TurnProgress;
  * into, how far it has come, and whether it was told to stop. An instance is
  * bound to one session and one turn.
  *
- * <p>The loop keeps nothing between two calls. A turn that waited for a tool
- * is resumed from what this journal says, possibly by another process.
+ * <p>The loop keeps nothing between two calls. A turn that waited — for a
+ * tool, or for an answer to what a call asked — is resumed from what this
+ * journal says, possibly by another process: the questions of its calls and
+ * their answers are messages here like everything else.
  *
  * <p>This is also where storage meets {@link TurnMessage}: the adapter maps
  * its stored messages into it on {@link #load} and out of it on
@@ -38,6 +42,20 @@ public interface TurnJournal {
      * and, where a model call produced them, its usage.
      */
     List<TurnMessage> append(List<TurnMessage> messages);
+
+    /**
+     * Changes the metadata of one stored message and returns the message as it then stands: read,
+     * changed and written as one step. What a message says is never changed.
+     *
+     * <p>{@code change} is handed the metadata as stored at that moment and runs inside the step,
+     * so of two changes made at once the second sees what the first wrote. It has no effect beyond
+     * what it returns: a journal that tries the step again runs it again. That the first answer to
+     * what a call asks is the one that counts rests on this
+     * ({@link TurnMessage#withInterruptionAnswer}).
+     *
+     * @throws IllegalArgumentException if the journal has no such message
+     */
+    TurnMessage updateMessageMetadata(String messageId, UnaryOperator<Map<String, Object>> change);
 
     /**
      * The model rounds this turn has turned and what they cost, counted from

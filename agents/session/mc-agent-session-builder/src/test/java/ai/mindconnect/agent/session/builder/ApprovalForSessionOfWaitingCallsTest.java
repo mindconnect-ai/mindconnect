@@ -77,7 +77,7 @@ class ApprovalForSessionOfWaitingCallsTest {
         try (SessionRuntime runtime = builder().build()) {
             TurnService turnService = registry.get(TurnService.class);
             Session session = runtime.open(SessionSpec.of(AGENT));
-            Turn asking = bothAsking(turnService, runtime.run(TurnRequest.text(session.id(), "Deploy to a and b.")));
+            Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
             assertThat(asking.interruptions()).extracting(Interruption::id).containsExactly("c1", "c2");
 
             turnService.submitResume(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
@@ -93,7 +93,7 @@ class ApprovalForSessionOfWaitingCallsTest {
         try (SessionRuntime runtime = builder().build()) {
             TurnService turnService = registry.get(TurnService.class);
             Session session = runtime.open(SessionSpec.of(AGENT));
-            Turn asking = bothAsking(turnService, runtime.run(TurnRequest.text(session.id(), "Deploy to a and b.")));
+            Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
 
             turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
@@ -107,31 +107,12 @@ class ApprovalForSessionOfWaitingCallsTest {
         try (SessionRuntime runtime = builder().permissionRule(PermissionRule.ask("deploy")).build()) {
             TurnService turnService = registry.get(TurnService.class);
             Session session = runtime.open(SessionSpec.of(AGENT));
-            Turn asking = bothAsking(turnService, runtime.run(TurnRequest.text(session.id(), "Deploy to a and b.")));
+            Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
 
             turnService.submitResume(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
 
             Turn waiting = turnService.awaitStandstill(asking.id(), Duration.ofSeconds(10));
             assertThat(waiting.interruptions()).extracting(Interruption::id).containsExactly("c2");
-        }
-    }
-
-    /**
-     * The turn once both of its calls ask: {@code run} comes back as soon as the first one does, while
-     * the call beside it is still on its way to its question.
-     */
-    private static Turn bothAsking(TurnService turnService, Turn atFirstQuestion) throws InterruptedException {
-        TurnId turnId = atFirstQuestion.id();
-        await(() -> turnService.findTurn(turnId).orElseThrow().interruptions().stream().map(Interruption::id).toList()
-                .equals(List.of("c1", "c2")));
-        return turnService.findTurn(turnId).orElseThrow();
-    }
-
-    private static void await(BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + 10_000;
-        while (!condition.getAsBoolean()) {
-            assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
-            Thread.sleep(10);
         }
     }
 

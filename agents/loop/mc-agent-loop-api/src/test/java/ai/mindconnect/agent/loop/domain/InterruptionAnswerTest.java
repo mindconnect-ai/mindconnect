@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiFunction;
+import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 
@@ -81,5 +85,25 @@ class InterruptionAnswerTest {
                 .startsWith("The user did not approve this call: too risky. Do not request it again;");
         assertThat(InterruptionAnswer.reject("c1", "").refusal())
                 .startsWith("The user did not approve this call. Do not request it again;");
+    }
+
+    @Test
+    void an_answer_is_written_onto_its_question_in_the_stores_step_and_the_first_one_is_kept() {
+        AtomicReference<TurnMessage> stored = new AtomicReference<>(
+                TurnMessage.interruption("c1", "delete_file", Interruption.TOOL_APPROVAL, Map.of()).stored("q1"));
+        BiFunction<String, UnaryOperator<Map<String, Object>>, TurnMessage> update = (id, change) ->
+                stored.updateAndGet(message -> message.withMetadata(change.apply(message.metadata())));
+        TurnMessage question = stored.get();
+
+        Optional<TurnMessage> first = InterruptionAnswer.approve("c1").writeOnto(question, false, update);
+        // Written from the question as it was read before the first answer: the step sees what is stored.
+        Optional<TurnMessage> second = InterruptionAnswer.reject("c1", "no").writeOnto(question, true, update);
+
+        assertThat(first).contains(stored.get());
+        assertThat(second).isEmpty();
+        assertThat(stored.get().id()).isEqualTo("q1");
+        assertThat(stored.get().interruptionAnswer()).contains(InterruptionAnswer.approve("c1"));
+        assertThat(stored.get().interruptionTimedOut()).isFalse();
+        assertThat(stored.get().interruptionAnsweredAt()).isPresent();
     }
 }

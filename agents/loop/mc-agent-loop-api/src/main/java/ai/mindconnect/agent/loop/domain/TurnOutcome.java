@@ -20,7 +20,9 @@ import java.util.Set;
  * @param waitingFor the callIds being waited for — only for {@link Status#WAITING} and {@link Status#INTERRUPTED}
  * @param interruptions of those, the ones that wait for someone outside — a
  *                   question, an approval — to be answered when the turn is
- *                   resumed; the others wait for a tool to finish
+ *                   resumed: the open questions among the turn's messages
+ *                   ({@link TurnHistory#openInterruptions}); the others wait
+ *                   for a tool to finish
  * @param answer     the final assistant message as the journal stored it — with
  *                   its id, reviewers and advisors applied, every content part
  *                   kept — only for {@link Status#COMPLETED}, empty otherwise;
@@ -40,8 +42,8 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
      * How the loop says a turn left; a finished turn keeps it by name, so the names stay as they are.
      * {@link #WAITING} waits for its tools, {@link #INTERRUPTED} for someone to answer what
      * {@link TurnOutcome#interruptions()} lists. A session's turn uses the same words for where it
-     * stands, read from its calls and not from this outcome: there {@code INTERRUPTED} holds as
-     * soon as one call asks, while the calls beside it run on.
+     * stands, read from its calls and not from this outcome: there {@code INTERRUPTED} holds once
+     * nothing of the turn works any more and a call of it asks.
      */
     public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING, INTERRUPTED }
 

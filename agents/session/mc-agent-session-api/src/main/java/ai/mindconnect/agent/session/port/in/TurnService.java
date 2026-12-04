@@ -197,11 +197,12 @@ public interface TurnService {
     AnswerDelivery submitResume(SessionId sessionId, List<InterruptionAnswer> answers);
 
     /**
-     * Waits until the turn stands still — it has ended, or it waits for an answer to what it or a
-     * sub-agent it waits for asked ({@link Turn#standsStill()}) — and returns it as it stands then;
-     * at once for a turn that stands still already. A turn stands still as soon as one of its calls
-     * asks, while the calls beside it run on: what it lists then may grow. A sub-agent in the
-     * background that asks is no standstill of this turn, which runs on.
+     * Waits until the turn stands still — it has ended, or nothing of it works any more and it
+     * waits for an answer to what it or a sub-agent it waits for asked ({@link Turn#standsStill()}) —
+     * and returns it as it stands then; at once for a turn that stands still already. A turn one
+     * call of which asks while others still run does not stand still yet, so what it lists at its
+     * standstill is all it asks. A sub-agent in the background that asks is no standstill of this
+     * turn, which runs on.
      *
      * <p>Asked of the turn itself, as {@link #findTurn} reads it, and so in any process: a stop made by
      * this process ends the wait as soon as it is told, one made in another process within moments.
@@ -222,20 +223,22 @@ public interface TurnService {
 
     /**
      * Where the session and every session beneath it stand right now:
+     * {@link SessionStatus#BUSY} while anything in the tree works — a turn that runs or stands in
+     * line, a call beside one that asks, a message waiting to be taken up, a sub-agent's turn in the
+     * background or its answer on its way to the session — else
      * {@link SessionStatus#NEEDS_APPROVAL} when something in the tree waits for an approval, else
      * {@link SessionStatus#NEEDS_INPUT} when something waits for another answer, else
-     * {@link SessionStatus#BUSY} while anything in the tree works — a turn that runs or stands in
-     * line, a message waiting to be taken up, a sub-agent's turn in the background or its answer on
-     * its way to the session — else {@link SessionStatus#IDLE}.
+     * {@link SessionStatus#IDLE}.
      */
     SessionStatus sessionStatus(SessionId sessionId);
 
     /**
      * Waits until the session and every session beneath it no longer work — no turn runs or stands
-     * in line, no message waits, no sub-agent in the background still works or has its answer on
-     * the way — or until something in the tree asks, though work may go on elsewhere in it; at once
-     * for a session that stands so already. What a program calls before it reads the outcome of work
-     * it set going, or before it closes the runtime; one whose turns may ask answers and waits again.
+     * in line, no call runs beside one that asks, no message waits, no sub-agent in the background
+     * still works or has its answer on the way; at once for a session that stands so already. What
+     * is asked in the tree then is all it asks. What a program calls before it reads the outcome of
+     * work it set going, or before it closes the runtime; one whose turns may ask answers and waits
+     * again.
      *
      * @return {@link SessionStatus#IDLE} when all is done; {@link SessionStatus#NEEDS_APPROVAL} or
      *         {@link SessionStatus#NEEDS_INPUT} when something waits for an answer, which

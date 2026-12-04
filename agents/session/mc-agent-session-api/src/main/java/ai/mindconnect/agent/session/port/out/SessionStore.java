@@ -112,16 +112,12 @@ public interface SessionStore {
     List<TurnMessage> append(SessionId sessionId, List<TurnMessage> messages);
 
     /**
-     * Changes the metadata of one stored message and returns the message as it then stands, read,
-     * changed and written as one step. What a message says is never changed: a session keeps
+     * Changes the metadata of one stored message and returns the message as it then stands, as one
+     * step — what a turn's journal promises of it, said there
+     * ({@link ai.mindconnect.agent.loop.port.out.TurnJournal#updateMessageMetadata}), holds here for
+     * the step and for {@code change}. What a message says is never changed: a session keeps
      * everything as it was said, and whoever wants the model to read something else in its place
      * says so here — see {@link #COMPRESSED}.
-     *
-     * <p>{@code change} is handed the metadata as stored at that moment and runs inside the step,
-     * so of two changes made at once the second sees what the first wrote. It has no effect beyond
-     * what it returns: a store that tries the step again runs it again. That the first answer to
-     * what a call asks is the one that counts rests on this
-     * ({@link TurnMessage#withInterruptionAnswer}).
      *
      * @throws IllegalArgumentException if the session has no such message
      */

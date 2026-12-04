@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.loop.port.out;
 
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.Map;
 
 import ai.mindconnect.agent.SessionId;
@@ -60,6 +61,10 @@ class SchemaToolTest {
             @Override public List<TurnMessage> load() { return List.of(); }
             @Override public List<TurnMessage> append(
                     List<TurnMessage> messages) { return messages; }
+            @Override public TurnMessage updateMessageMetadata(String messageId,
+                    UnaryOperator<Map<String, Object>> change) {
+                throw new IllegalArgumentException("There is no message " + messageId);
+            }
             @Override public boolean cancelRequested() { return false; }
         });
 

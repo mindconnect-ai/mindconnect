@@ -10,10 +10,10 @@ import ai.mindconnect.agent.SessionId;
  * A tool call that cannot go on without someone outside: whether a tool may
  * run, a question to the user, a hand-off to a human colleague, a login. The
  * turn stops and comes back with it, and goes on when the caller resumes it
- * with an {@link InterruptionAnswer}. Nothing waits in a thread meanwhile. In
- * a session the question is a stored message, so between it and the answer
- * may lie a minute or a restart; a bare loop keeps it in its executor, for as
- * long as that executor lives.
+ * with an {@link InterruptionAnswer}. Nothing waits in a thread meanwhile. The
+ * question is a message of the turn ({@link TurnMessage.Type#INTERRUPTION}),
+ * in a bare loop's journal as in a session, so between it and the answer may
+ * lie a minute or a restart — as long as the journal lasts.
  *
  * <p>One value for the bare loop and for the session: the {@link #kind}
  * tells a caller how to show it and what an answer looks like; what becomes

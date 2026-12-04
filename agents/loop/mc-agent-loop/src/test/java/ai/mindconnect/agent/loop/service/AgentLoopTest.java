@@ -6,8 +6,11 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +23,8 @@ import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
-import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.ToolCallState;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -32,6 +36,7 @@ import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
@@ -74,6 +79,16 @@ class AgentLoopTest {
             }
             messages.addAll(stored);
             return stored;
+        }
+
+        @Override public TurnMessage updateMessageMetadata(String messageId, UnaryOperator<Map<String, Object>> change) {
+            for (int i = 0; i < messages.size(); i++) {
+                if (messageId.equals(messages.get(i).id())) {
+                    messages.set(i, messages.get(i).withMetadata(change.apply(messages.get(i).metadata())));
+                    return messages.get(i);
+                }
+            }
+            throw new IllegalArgumentException("There is no message " + messageId);
         }
 
         @Override public boolean cancelRequested() {
@@ -136,39 +151,49 @@ class AgentLoopTest {
         }
     }
 
-    /** Executor whose results the test sets by hand — "the tool finished now". */
+    /**
+     * Executor whose calls end when the test says so — "the tool finished now" — and which tells it
+     * as whoever runs a call does: to the listener it was handed the call with.
+     */
     private static final class HandSteeredExecutor implements AgentRoundToolExecutor {
-        private final Map<String, ToolResult> results = new HashMap<>();
+        /** What a call ends with as soon as it is started. */
+        private final Map<String, String> finishing = new HashMap<>();
+        /** The calls underway, each as the way to tell its end. */
+        private final Map<String, Consumer<String>> underway = new HashMap<>();
         private final List<String> executed = new ArrayList<>();
         private final List<TurnId> cancelled = new ArrayList<>();
-        private final List<TurnId> ended = new ArrayList<>();
         /** Runs while a call is started — where a test lets the user interrupt. */
         private Runnable whileStarting = () -> { };
 
         void finishes(String callId, String output) {
-            results.put(callId, ToolResult.ok(output));
+            if (underway.containsKey(callId)) {
+                underway.get(callId).accept(output);
+            } else {
+                finishing.put(callId, output);
+            }
         }
 
         void stillRunning(String callId) {
-            results.put(callId, new ToolResult.Running());
+            finishing.remove(callId);
         }
 
-        @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call) {
+        @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call, ToolCallState.GoesOn state,
+                                      ToolCallListener listener) {
             executed.add(call.callId());
-            results.putIfAbsent(call.callId(), new ToolResult.Running());
+            underway.put(call.callId(), output -> listener.ended(requestId, sessionId, call,
+                    new ToolOutput.Completed(output, false), Optional.empty()));
             whileStarting.run();
+            if (finishing.containsKey(call.callId())) {
+                finishes(call.callId(), finishing.remove(call.callId()));
+            }
         }
 
-        @Override public ToolResult result(SessionId sessionId, String callId) {
-            return results.getOrDefault(callId, new ToolResult.Lost("unknown callId"));
+        @Override public Optional<String> lost(String callId) {
+            return underway.containsKey(callId) ? Optional.empty() : Optional.of("unknown callId");
         }
 
         @Override public void cancel(TurnId requestId) {
             cancelled.add(requestId);
-        }
-
-        @Override public void turnEnded(TurnId requestId) {
-            ended.add(requestId);
         }
     }
 
@@ -304,21 +329,6 @@ class AgentLoopTest {
         assertThat(f.llm.askedWith).hasSize(1);
         assertThat(f.llm.askedWith.get(0).get(0).content())
                 .containsExactly(new ContentPart.Text("what is this?"), image);
-    }
-
-    @Test
-    void the_executor_hears_that_a_turn_ended_but_not_while_it_waits() {
-        Fixture f = Fixture.create();
-        f.llm.answer(modelToolCall("c1", "slow"))
-             .answer(TurnMessage.assistant("done"));
-        f.executor.stillRunning("c1");
-
-        f.start();
-        assertThat(f.executor.ended).isEmpty();
-
-        f.executor.finishes("c1", "found it");
-        f.resume();
-        assertThat(f.executor.ended).containsExactly(REQUEST);
     }
 
     @Test
@@ -823,8 +833,11 @@ class AgentLoopTest {
 
         f.start();
 
-        // question, request, both dispatch markers, both results, answer
-        assertThat(f.log.appends).containsExactly(1, 1, 2, 2, 1);
+        // question, request, then each call's marker and its result the moment they happen, answer
+        assertThat(f.log.appends).containsExactly(1, 1, 1, 1, 1, 1, 1);
+        assertThat(f.log.types()).containsExactly(TurnMessage.Type.USER, TurnMessage.Type.TOOL_CALL,
+                TurnMessage.Type.TOOL_DISPATCHED, TurnMessage.Type.TOOL_RESULT,
+                TurnMessage.Type.TOOL_DISPATCHED, TurnMessage.Type.TOOL_RESULT, TurnMessage.Type.ASSISTANT);
     }
 
     @Test
@@ -996,8 +1009,7 @@ class AgentLoopTest {
         // one call per round, each with exactly that round's durable increment
         assertThat(rounds).containsExactly(
                 List.of(TurnMessage.Type.TOOL_CALL),
-                List.of(TurnMessage.Type.TOOL_DISPATCHED),
-                List.of(TurnMessage.Type.TOOL_RESULT),
+                List.of(TurnMessage.Type.TOOL_DISPATCHED, TurnMessage.Type.TOOL_RESULT),
                 List.of(TurnMessage.Type.ASSISTANT));
     }
 

@@ -12,17 +12,18 @@ public enum TurnStatus {
     RUNNING,
 
     /**
-     * Waits for its tools or sub-agents, none of which asks anything; it goes on by itself when
-     * they are done.
+     * Waits for its tools or sub-agents, at least one of which still works. A call beside them may
+     * ask already — the turn lists the question — but the turn asks and works then, and reads as
+     * waiting until nothing of it works any more.
      */
     WAITING,
 
     /**
-     * Has something to ask: whether a tool may run, something of the user, a human colleague.
-     * Read as soon as one of its calls, or of a sub-agent it waits for, asks, and for as long as
-     * a question is open — also while the calls beside the asking one run on, which may ask too.
-     * Each answer lets its call go on at once; the turn asks the model again once every call is
-     * done.
+     * Stands still with something to ask: whether a tool may run, something of the user, a human
+     * colleague. Read once nothing of the turn works any more — every call of it, and of the
+     * sub-agent turns it waits for, has ended or asks — and for as long as that holds, so what it
+     * lists then is all it asks. Each answer lets its call go on at once, and the turn works
+     * again; it asks the model again once every call is done.
      */
     INTERRUPTED,
 

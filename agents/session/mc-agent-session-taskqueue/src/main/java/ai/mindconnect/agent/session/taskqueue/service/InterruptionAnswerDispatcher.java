@@ -1,12 +1,10 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -30,14 +28,13 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Hands an answer to the call that asked: the answer is written onto the question, a message of
- * the asking turn's session, and the call's task is woken to read it. Whether a question is open
- * is read from that message, and the answer is set in the store's one step of changing a message
- * only where there is none yet: the first answer counts — somebody's or the approval time
- * limit's — and one that comes after it is not delivered.
- *
- * <p>An answer answers what its call asked last, and only a question of its kind: an approval or
- * a rejection a tool approval, a reply in words any other question
- * ({@link InterruptionAnswer#decidesApproval()}).
+ * the asking turn's session, and the call's task is woken to read it. Which question an answer
+ * is for and how it is written there is the loop's, the same for a bare loop
+ * ({@link TurnHistory#questionFor}, {@link InterruptionAnswer#writeOnto}): what its call asked
+ * last, of the answer's kind, and only where there is no answer yet — the first one counts,
+ * somebody's or the approval time limit's, and one that comes after it is not delivered. What a
+ * session adds is here: finding the call's task, telling the answer, waking the call, and the
+ * approval's time limit.
  */
 final class InterruptionAnswerDispatcher {
 
@@ -136,23 +133,15 @@ final class InterruptionAnswerDispatcher {
         if (session.isEmpty() || turn.isEmpty()) {
             return false;
         }
-        Optional<TurnMessage> question = TurnHistory.lastInterruption(
-                        sessionStore.messages(sessionId, turnId), answer.interruptionId())
-                .filter(open -> open.interruptionAnswer().isEmpty())
+        // The one writing of an answer, as a bare loop writes it; a time limit answers its own question only.
+        Optional<TurnMessage> kept = TurnHistory.questionFor(sessionStore.messages(sessionId, turnId), answer)
                 .filter(open -> limitOf.map(open.id()::equals).orElse(true))
-                .filter(open -> open.interruptionKind().filter(Interruption.TOOL_APPROVAL::equals).isPresent()
-                        == answer.decidesApproval());
-        if (question.isEmpty()) {
-            return false;
+                .flatMap(open -> answer.writeOnto(open, limitOf.isPresent(),
+                        (messageId, change) -> sessionStore.updateMessageMetadata(sessionId, messageId, change)));
+        if (kept.isEmpty()) {
+            return false;       // nothing open asks for it, or somebody's answer was written first
         }
-        String answerId = UUID.randomUUID().toString();
-        Instant at = Instant.now();
-        TurnMessage answered = sessionStore.updateMessageMetadata(sessionId, question.get().id(),
-                metadata -> question.get().withMetadata(metadata)
-                        .withInterruptionAnswer(answerId, answer, at, limitOf.isPresent()).metadata());
-        if (answered.interruptionAnswerId().filter(answerId::equals).isEmpty()) {
-            return false;       // somebody's answer was written first
-        }
+        TurnMessage answered = kept.get();
         told(answer, () -> {
             SessionEventTranslator stream = turnStream.of(session.get(), turn.get());
             stream.report(new TurnStreamEvent.MessageWritten(answered));

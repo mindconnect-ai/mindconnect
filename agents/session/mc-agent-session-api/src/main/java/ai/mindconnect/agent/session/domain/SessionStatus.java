@@ -3,9 +3,10 @@ package ai.mindconnect.agent.session.domain;
 /**
  * What goes on in a session and every session beneath it right now — its sub-agents' sessions,
  * also one whose turn runs in the background. One rule, in this order: something in the tree
- * waits for an approval, else for another answer, else something works, else nothing goes on. A
- * question outweighs work that runs elsewhere in the tree, as a turn reads as interrupted while
- * another of its tools still runs: whoever looks at the session is asked first.
+ * works, else something in it waits for an approval, else for another answer, else nothing goes
+ * on. Work outweighs a question, as a turn stands still only once nothing of it works any more:
+ * a tree that reads as asking lists all it has to ask. Each question is still told the moment
+ * it is asked, to whoever listens.
  *
  * <p>Derived from the turns in the tree. The names are kept in session metadata by whoever lists
  * sessions, so they stay as they are.
@@ -18,13 +19,16 @@ public enum SessionStatus {
      */
     IDLE,
 
-    /** A turn runs, waits for its tools or its turn, a message waits to be taken up, or a sub-agent's answer is on its way. */
+    /**
+     * A turn runs, waits for its tools or its turn, a message waits to be taken up, or a sub-agent's
+     * answer is on its way — also while a call in the tree asks already.
+     */
     BUSY,
 
-    /** A tool call in the session or a session beneath it waits for an approval. */
+    /** Nothing works, and a tool call in the session or a session beneath it waits for an approval. */
     NEEDS_APPROVAL,
 
-    /** The session or a session beneath it asked something else and waits for the answer. */
+    /** Nothing works, and the session or a session beneath it asked something else and waits for the answer. */
     NEEDS_INPUT;
 
     /**

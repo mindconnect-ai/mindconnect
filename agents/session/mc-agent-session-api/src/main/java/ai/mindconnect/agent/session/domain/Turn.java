@@ -29,7 +29,8 @@ import ai.mindconnect.agent.loop.domain.Usage;
  *                      agent laid over each other
  * @param interruptions  what the turn has to ask before it can go on — its
  *                      own and those of the sub-agent turns under it, each
- *                      call with what it asked last. Not empty exactly when
+ *                      call with what it asked last. Listed the moment a call
+ *                      asks, also while the turn still works; complete once
  *                      the status is {@link TurnStatus#INTERRUPTED}
  * @param outcome       how the turn ended; empty until it has come to an outcome, and for a
  *                      turn that failed. The turn a stop event carries ({@link TurnEvent#stopOf})
@@ -52,8 +53,8 @@ public record Turn(
     }
 
     /**
-     * Whether the turn stands still until someone answers what it asked; its interruption list says
-     * what.
+     * Whether the turn stands still until someone answers what it asked: nothing of it works any
+     * more, and its interruption list says all it asks.
      */
     public boolean waitsForAnswer() {
         return status == TurnStatus.INTERRUPTED;
@@ -103,9 +104,10 @@ public record Turn(
     }
 
     /**
-     * Whether the turn is over or waits for an answer: it needs somebody to act before it can
-     * end. A turn that waits for an answer may still work meanwhile — the calls beside the one
-     * that asks run on — and may list more questions a moment later.
+     * Whether nothing of the turn works any more: it is over, or every call of it — and of the
+     * sub-agent turns it waits for — has ended or asks, so it needs somebody to act before it can
+     * end. A turn one call of which asks while another still runs does not stand still: it lists
+     * the question already, and stands still once the other call has ended or asks too.
      */
     public boolean standsStill() {
         return status.isFinal() || waitsForAnswer();

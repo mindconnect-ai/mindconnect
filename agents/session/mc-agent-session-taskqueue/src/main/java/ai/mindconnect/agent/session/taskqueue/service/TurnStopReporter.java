@@ -22,7 +22,8 @@ import ai.mindconnect.taskqueue.TaskRecord;
 /**
  * Tells a turn's stops once the queue has recorded them: its end — {@code done},
  * {@code error} for a turn that failed, {@code cancelled} for one that was cancelled —
- * and that it waits for an answer, once a call of it that asks is parked. Told after the fact, so whoever hears a stop and asks for
+ * and that it waits for an answer, once it stands still: nothing of it works any more and a call
+ * of it asks. Told after the fact, so whoever hears a stop and asks for
  * the turn finds it stopped; and told for every way a turn task stops, so no stop goes unsaid.
  * Each stop carries the turn as the transition left it, and every turn it runs under
  * ({@link TurnEvent#stopOf}): what a follower needs is read here, at the transition, not
@@ -61,7 +62,7 @@ final class TurnStopReporter implements TaskListener {
     @Override
     public void onTerminal(TaskRecord task) {
         if (ToolCallWorker.TYPE.equals(task.type())) {
-            tellWaiting(task);
+            turnOf(task).ifPresent(this::tellWaiting);
         }
         if (TurnTaskMapper.TYPE.equals(task.type())) {
             Turn turn = turnTaskMapper.turn(task);
@@ -74,35 +75,46 @@ final class TurnStopReporter implements TaskListener {
     }
 
     /**
-     * A call's task parked: what it asked is open now, and its turn waits for the answer.
-     * A turn's own task parks too — in its session's line, or on its calls — and that says nothing
-     * about what it asks.
+     * A task parked. A call's task parks with its question, and a turn's own task parks on its
+     * calls: either may be the last of the turn to stop working, which is when the turn stands
+     * still.
      */
     @Override
     public void onSuspended(TaskRecord task) {
         if (ToolCallWorker.TYPE.equals(task.type())) {
+            turnOf(task).ifPresent(this::tellWaiting);
+        } else if (TurnTaskMapper.TYPE.equals(task.type())) {
             tellWaiting(task);
         }
     }
 
+    /** The task of the turn that made the call, as it stands now. */
+    private Optional<TaskRecord> turnOf(TaskRecord callTask) {
+        return Optional.ofNullable(callTask.parentTaskId()).flatMap(queue::get)
+                .filter(turnTask -> TurnTaskMapper.TYPE.equals(turnTask.type()));
+    }
+
     /**
-     * Tells that the turn of the call waits, where it stands still for an answer — to a question of a
-     * call of its own or to one of a sub-agent it waits for. Told at each step of a call that
-     * changes what the turn asks: the call parks with its question, or ends while the calls beside
-     * it still ask. A turn that waits for nothing but its tools asks nothing, and neither does one
-     * that is being stopped.
+     * Tells that the turn waits, where it stands still for an answer — to a question of a call of
+     * its own or to one of a sub-agent it waits for: nothing of it works any more. Looked at each
+     * time something of the turn stops working — a call parks or ends, its own task parks — and
+     * told when that was the last of it. A turn of which something still works stands not still,
+     * whatever it asks already; one that waits for nothing but its tools asks nothing, and
+     * neither does one that is being stopped.
      */
-    private void tellWaiting(TaskRecord callTask) {
-        Optional.ofNullable(callTask.parentTaskId()).flatMap(queue::get)
-                .filter(turnTask -> TurnTaskMapper.TYPE.equals(turnTask.type()) && !turnTask.cancelRequested())
-                // In the scope the turn was submitted in: what it asks is read from its session.
-                .ifPresent(turnTask -> scope.runIn(CallerBoundWorker.scopeOf(turnTask), () -> {
-                    Turn turn = turnTaskMapper.turn(turnTask);
-                    if (turn.waitsForAnswer()) {
-                        tell(turnTask, turn, TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(),
-                                new SessionStreamEvent.Waiting()));
-                    }
-                }));
+    private void tellWaiting(TaskRecord turnTask) {
+        // Parked before it began, it stands in its session's line and has made no call yet.
+        if (turnTask.cancelRequested() || !turnTask.state().containsKey(TurnTaskMapper.BEGUN)) {
+            return;
+        }
+        // In the scope the turn was submitted in: what it asks is read from its session.
+        scope.runIn(CallerBoundWorker.scopeOf(turnTask), () -> {
+            Turn turn = turnTaskMapper.turn(turnTask);
+            if (turn.waitsForAnswer()) {
+                tell(turnTask, turn, TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(),
+                        new SessionStreamEvent.Waiting()));
+            }
+        });
     }
 
     /**

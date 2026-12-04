@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
  * {@link Type#TOOL_RESULT}, {@code callIds} on {@link Type#TOOL_CALL}. An
  * adapter that maps stored messages into this type must fill those keys.
  * What a call asks somebody outside is a message too ({@link Type#INTERRUPTION}),
- * and the answer is written onto it: a session keeps it, no model reads it
+ * and the answer is written onto it: the journal keeps it, no model reads it
  * ({@link TurnHistory#asModelReadsIt}).
  * The loop adds its own: {@code inputTokens} and {@code outputTokens} on the
  * message a model call produced, with {@code cachedInputTokens} and
@@ -84,9 +84,10 @@ public record TurnMessage(
         TOOL_CALL,
 
         /**
-         * Marker: execution of {@code metadata.callId} has started — written
+         * Marker: {@code metadata.callId} is handed to the executor — written
          * BEFORE the executor is asked, so a resume can tell "never ran" from
-         * "may have run" and a non-idempotent tool is not run twice.
+         * "may have run" and a non-idempotent tool is not run twice. Written
+         * again when a call that asked is handed on with its answer.
          */
         TOOL_DISPATCHED,
 
@@ -102,9 +103,10 @@ public record TurnMessage(
          * that id, it replaces the open one told before. Never sent to a model
          * ({@link TurnHistory#asModelReadsIt}).
          *
-         * <p>A session writes these messages, one for each question of a call
-         * ({@code TurnService}). The journal of a bare loop holds none: there a question waits in
-         * the executor until {@code AgentLoop.resume} answers it.
+         * <p>Whoever runs the call writes one for each question of it, through its
+         * {@code ToolCallListener}; whoever answers writes the answer onto it
+         * ({@link InterruptionAnswer#writeOnto}) — {@code AgentLoop.resume} for a bare loop,
+         * {@code TurnService.submitResume} for a session.
          */
         INTERRUPTION
     }
@@ -169,7 +171,8 @@ public record TurnMessage(
     /**
      * Copy of an {@link Type#INTERRUPTION} with its answer written onto it; the message itself
      * where it has an answer already, so the first answer is the one that counts. Whoever answers
-     * applies it to the message as the store holds it, in the store's one step of changing a message.
+     * applies it to the message as the store holds it, in the store's one step of changing a message
+     * ({@link InterruptionAnswer#writeOnto}).
      *
      * @param answerId names this giving of the answer: whoever gave it reads it back from the
      *                 stored message ({@link #interruptionAnswerId()}) where its answer is the one

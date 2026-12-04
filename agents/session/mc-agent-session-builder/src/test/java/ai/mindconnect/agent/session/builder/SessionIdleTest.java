@@ -317,8 +317,6 @@ class SessionIdleTest {
         model.add(LEADS, TurnMessage.assistant("Ran both."));
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run them."), TurnListener.NOBODY);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
-        // The wait ends with the first question; the call beside it is still on its way to its own.
-        await(() -> turns().openInterruptions(session.id()).size() == 2);
         assertThat(turns().openInterruptions(session.id())).extracting(Interruption::id).containsExactlyInAnyOrder("c1", "c2");
 
         InterruptionAnswer unknown = InterruptionAnswer.approve("nothing-waits-under-this-id");
@@ -332,14 +330,6 @@ class SessionIdleTest {
         assertThat(turns().findTurn(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran both.");
         assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve("c2"))))
                 .isEqualTo(new AnswerDelivery(List.of(), List.of(InterruptionAnswer.approve("c2"))));
-    }
-
-    private static void await(BooleanSupplier condition) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + 10_000;
-        while (!condition.getAsBoolean()) {
-            assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
-            Thread.sleep(10);
-        }
     }
 
     private TurnService turns() {

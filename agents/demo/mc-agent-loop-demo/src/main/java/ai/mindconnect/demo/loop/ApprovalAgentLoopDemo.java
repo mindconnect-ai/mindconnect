@@ -27,7 +27,9 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 /**
  * A turn that stops for a person: the agent may list files freely, but every deletion waits until
  * someone allows it. The turn ends waiting, the program reads {@code y} or {@code n} per deletion
- * from {@code System.in} and resumes the same turn with the answers.
+ * from {@code System.in} and resumes the same turn with the answers. What a deletion asks is a
+ * message of the turn's journal, and resuming writes the answer onto it: the journal is all the
+ * turn goes on from, so a program that keeps it durably may answer after a restart.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls), answering at the prompts:
  * {@code mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.ApprovalAgentLoopDemo}
@@ -94,6 +96,10 @@ public final class ApprovalAgentLoopDemo {
             case TurnStreamEvent.TextDelta delta -> System.out.print(delta.text());
             case TurnStreamEvent.ToolCallResult result -> System.out.println("  " + result.toolName() + " -> " + result.result());
             case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  " + failed.toolName() + " failed: " + failed.error());
+            case TurnStreamEvent.MessageWritten written when written.message().type() == TurnMessage.Type.INTERRUPTION ->
+                    System.out.println(written.message().interruptionAnswer().isPresent()
+                            ? "  (the answer is written onto the question in the journal)"
+                            : "  (the question is a message of the journal)");
             default -> { }
         }
     }

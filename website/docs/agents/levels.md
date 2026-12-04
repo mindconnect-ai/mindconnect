@@ -99,8 +99,8 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 | Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(turnId, content)`, which returns a `Steering`; an accepted message is never lost | same | same | same |
 | Follow-up queued behind the running turn | — | `run(…)` or `submit(…)` while a turn runs | same | same | same |
 | Cancel | `loop.cancel(turnId)` | `cancel(turnId)` | same | same | same |
-| Turn waiting for an answer, same process | `loop.resume(turn, answers)` with the same journal | `resume(turnId, answers…)`, `submitResume(turnId, answers…)`; a host: `TurnService.submitResume(sessionId, answers)` | same | same | same |
-| Turn waiting for an answer, after a restart | — | with `dataDirectory(...)` and `plugin(new FileTaskQueuePlugin())` | — (the queue is in memory) | yes, on files; one process per data directory | `mindconnect.task-queue.persistence=file` or `postgres` |
+| Turn waiting for an answer, same process | `loop.resume(turn, answers)` with the same journal: the question is a message there, the answer is written onto it | `resume(turnId, answers…)`, `submitResume(turnId, answers…)`; a host: `TurnService.submitResume(sessionId, answers)` | same | same | same |
+| Turn waiting for an answer, after a restart | with a `TurnJournal` that outlives the process: a loop made anew resumes the turn from it | with `dataDirectory(...)` and `plugin(new FileTaskQueuePlugin())` | — (the queue is in memory) | yes, on files; one process per data directory | `mindconnect.task-queue.persistence=file` or `postgres` |
 | Finished turns cleaned up | — | their task-queue records are forgotten after `task-queue.retention`: 1 hour by default, in memory, on files and in Postgres; `0` keeps them | same | same | `mindconnect.task-queue.retention`, same default |
 
 ### The answer as a value

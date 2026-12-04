@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import org.junit.jupiter.api.Test;
@@ -254,6 +255,109 @@ class TurnHistoryTest {
         assertThat(TurnHistory.lastInterruption(turn, "c9")).isEmpty();
         assertThat(TurnHistory.openInterruptions(SessionId.of("s1"), turn)).singleElement()
                 .extracting(Interruption::kind).isEqualTo(Interruption.USER_INPUT);
+    }
+
+    // ── how a call stands ───────────────────────────────────────────────────
+
+    private static final ToolCall C1 = ToolCall.of("c1", "search", Map.of());
+
+    @Test
+    void a_call_that_asked_nothing_runs_and_one_with_its_result_is_over() {
+        List<TurnMessage> made = List.of(user("A", T1), callsIn(T1, "c1"), TurnMessage.dispatched("c1").inTurn(T1));
+        TurnMessage result = resultIn(T1, "c1", "found");
+
+        assertThat(TurnHistory.stateOf(made, C1)).isEqualTo(new ToolCallState.Runs(Optional.empty()));
+        assertThat(TurnHistory.stateOf(List.of(user("A", T1), callsIn(T1, "c1"), result), C1))
+                .isEqualTo(new ToolCallState.Over(result));
+    }
+
+    @Test
+    void a_call_whose_last_question_has_no_answer_waits() {
+        TurnMessage question = askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL);
+
+        assertThat(TurnHistory.stateOf(List.of(user("A", T1), callsIn(T1, "c1"), question), C1))
+                .isEqualTo(new ToolCallState.Waits(question));
+    }
+
+    @Test
+    void an_answered_approval_runs_the_call_with_the_answer_whether_it_approves_or_rejects() {
+        TurnMessage approved = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.approve("c1"));
+        TurnMessage rejected = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.reject("c1", "no"));
+
+        assertThat(TurnHistory.stateOf(List.of(user("A", T1), callsIn(T1, "c1"), approved), C1))
+                .isEqualTo(new ToolCallState.Runs(Optional.of(InterruptionAnswer.approve("c1"))));
+        assertThat(TurnHistory.stateOf(List.of(user("A", T1), callsIn(T1, "c1"), rejected), C1))
+                .isEqualTo(new ToolCallState.Runs(Optional.of(InterruptionAnswer.reject("c1", "no"))));
+    }
+
+    @Test
+    void the_answer_to_any_other_question_is_the_calls_result() {
+        TurnMessage replied = answered(askedIn(T1, "q1", "c1", Interruption.USER_INPUT), InterruptionAnswer.text("c1", "2026"));
+
+        assertThat(TurnHistory.stateOf(List.of(user("A", T1), callsIn(T1, "c1"), replied), C1))
+                .isEqualTo(new ToolCallState.Ends(new ToolOutput.Completed("2026", false)));
+    }
+
+    @Test
+    void a_call_that_asks_a_second_time_stands_as_its_last_question_says() {
+        TurnMessage approval = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.approve("c1"));
+        TurnMessage question = askedIn(T1, "q2", "c1", Interruption.USER_INPUT);
+        List<TurnMessage> asking = List.of(user("A", T1), callsIn(T1, "c1"), approval, question);
+        List<TurnMessage> replied = List.of(user("A", T1), callsIn(T1, "c1"), approval,
+                answered(question, InterruptionAnswer.text("c1", "yes")));
+
+        assertThat(TurnHistory.stateOf(asking, C1)).isEqualTo(new ToolCallState.Waits(question));
+        assertThat(TurnHistory.stateOf(replied, C1)).isEqualTo(new ToolCallState.Ends(new ToolOutput.Completed("yes", false)));
+    }
+
+    @Test
+    void a_call_somebody_refused_before_in_the_turn_ends_with_the_refusal_at_once() {
+        InterruptionAnswer refusal = InterruptionAnswer.reject("c1", "no");
+        List<TurnMessage> turn = List.of(user("A", T1), callsIn(T1, "c1"),
+                answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), refusal),
+                TurnMessage.toolResult("c1", "search", refusal.refusal(), true).inTurn(T1), callsIn(T1, "c2"));
+
+        assertThat(TurnHistory.stateOf(turn, ToolCall.of("c2", "search", Map.of())))
+                .isEqualTo(new ToolCallState.Ends(new ToolOutput.Completed(refusal.refusal(), true)));
+        assertThat(TurnHistory.stateOf(turn, ToolCall.of("c2", "search", Map.of("q", "other"))))
+                .isEqualTo(new ToolCallState.Runs(Optional.empty()));
+    }
+
+    @Test
+    void a_call_is_with_the_executor_from_its_marker_until_it_asks_and_again_once_handed_on_with_its_answer() {
+        TurnMessage marker = TurnMessage.dispatched("c1").inTurn(T1);
+        TurnMessage approval = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.approve("c1"));
+
+        assertThat(TurnHistory.handedOn(List.of(user("A", T1), callsIn(T1, "c1")), "c1")).isFalse();
+        assertThat(TurnHistory.handedOn(List.of(user("A", T1), callsIn(T1, "c1"), marker), "c1")).isTrue();
+        assertThat(TurnHistory.handedOn(List.of(user("A", T1), callsIn(T1, "c1"), marker, approval), "c1")).isFalse();
+        assertThat(TurnHistory.handedOn(List.of(user("A", T1), callsIn(T1, "c1"), marker, approval, marker), "c1")).isTrue();
+        assertThat(TurnHistory.handedOn(List.of(user("A", T1), callsIn(T1, "c1", "c2"), marker), "c2")).isFalse();
+    }
+
+    // ── which question an answer is for ─────────────────────────────────────
+
+    @Test
+    void an_answer_is_for_what_its_call_asked_last_while_that_is_open() {
+        TurnMessage approval = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.approve("c1"));
+        TurnMessage question = askedIn(T1, "q2", "c1", Interruption.USER_INPUT);
+        List<TurnMessage> turn = List.of(user("A", T1), callsIn(T1, "c1"), approval, question);
+
+        assertThat(TurnHistory.questionFor(turn, InterruptionAnswer.text("c1", "yes"))).contains(question);
+        assertThat(TurnHistory.questionFor(turn, InterruptionAnswer.text("c9", "yes"))).isEmpty();
+        assertThat(TurnHistory.questionFor(List.of(user("A", T1), callsIn(T1, "c1"), approval),
+                InterruptionAnswer.approve("c1"))).isEmpty();
+    }
+
+    @Test
+    void an_answer_of_another_kind_than_the_question_is_for_nothing() {
+        List<TurnMessage> approval = List.of(user("A", T1), callsIn(T1, "c1"), askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL));
+        List<TurnMessage> question = List.of(user("A", T1), callsIn(T1, "c1"), askedIn(T1, "q1", "c1", Interruption.USER_INPUT));
+
+        assertThat(TurnHistory.questionFor(approval, InterruptionAnswer.text("c1", "go ahead"))).isEmpty();
+        assertThat(TurnHistory.questionFor(approval, InterruptionAnswer.reject("c1", "no"))).isPresent();
+        assertThat(TurnHistory.questionFor(question, InterruptionAnswer.approve("c1"))).isEmpty();
+        assertThat(TurnHistory.questionFor(question, InterruptionAnswer.text("c1", "2026"))).isPresent();
     }
 
     @Test

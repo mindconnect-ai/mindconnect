@@ -111,9 +111,10 @@ take the flat fields they always took (`name`, `description`, `systemPrompt`,
 A session is answered as `{id, userId, parentId, agentId, title, type, status,
 workingDir, additionalDirs, createdAt}`. `status` says what goes on in it and in
 every session beneath it — a sub-agent's, also one in the background:
-`NEEDS_APPROVAL` (a tool call waits for an approval; it comes first),
-`NEEDS_INPUT` (the agent asked something and waits for the answer), `BUSY` (a
-turn runs) or `IDLE`. A single session is read as it is now; a list shows the
+`BUSY` (something works — a turn runs, also beside a call that asks already; it
+comes first), `NEEDS_APPROVAL` (nothing works and a tool call waits for an
+approval), `NEEDS_INPUT` (nothing works and the agent asked something else) or
+`IDLE`. A single session is read as it is now; a list shows the
 status last found, which is kept with each session whenever it changes.
 
 A server serves any number of namespaces. A call names the one it works in
@@ -253,7 +254,7 @@ a turn was signalled, 404 when none is running. The stream then ends with one
 the next cancel check.
 
 The chat stream is the turn's: it follows the turn from its beginning and ends
-where its turn stands still, also where the turn waits for an answer — how the
+where its turn stands still, also where the turn waits for an answer with nothing of it working any more — how the
 turn stood is read from its stop, not looked up afterwards. What goes on after the answer is on the
 session stream, which is the session's and stays open:
 
@@ -342,7 +343,7 @@ frame is one JSON object with a `type` and the `sessionId` it is about:
 |---|---|
 | `session_started` | `agentDefinitionId`, `sessionType` — a top-level session was opened (sub-agent sessions do not announce themselves); `sessionType` is `chat` for a chat and another word for a session a feature opened for itself, which a chat history leaves out |
 | `session_titled` | `title` — the session was renamed, or got its generated title after the first exchange |
-| `session_status` | `status` — what goes on in the session and every session beneath it now: `NEEDS_APPROVAL` (a tool call waits for an approval), `NEEDS_INPUT` (a question waits for the user's answer), `BUSY` (a turn runs) or `IDLE`; for a question a sub-agent raises, also one in the background after the session's own turn ended, it is the session you see that waits |
+| `session_status` | `status` — what goes on in the session and every session beneath it now: `BUSY` (something works, also beside a call that asks already), `NEEDS_APPROVAL` (nothing works and a tool call waits for an approval), `NEEDS_INPUT` (nothing works and a question waits for the user's answer) or `IDLE`; for a question a sub-agent raises, also one in the background after the session's own turn ended, it is the session you see that waits |
 | `session_deleted` | — |
 
 What a turn says is not here, and neither is what it asks. A client that

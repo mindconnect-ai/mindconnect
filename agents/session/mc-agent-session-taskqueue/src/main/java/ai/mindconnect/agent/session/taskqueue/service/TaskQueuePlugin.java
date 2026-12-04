@@ -11,6 +11,7 @@ import java.util.function.Supplier;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
+import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;

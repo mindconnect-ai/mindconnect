@@ -8,21 +8,25 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventTranslator;
 
 /**
- * Keeps what becomes of a call in the session of its turn: the question it asks and its result
- * are messages there. Each is stored first and told after, as the turn's worker tells what the
- * turn writes, so nobody hears of a message a reload would not show.
+ * Keeps what becomes of a call in the session of its turn, as the loop's listener keeps it in a
+ * journal: the question it asks and its result are messages there. Each is stored first and told
+ * after, as the turn's worker tells what the turn writes, so nobody hears of a message a reload
+ * would not show. Told by the task that runs the call ({@link ToolCallWorker}) and by the task
+ * that closes the calls a turn ended with ({@link TurnCloseWorker}).
  */
 final class StoredToolCallListener implements ToolCallListener {
 
@@ -40,26 +44,27 @@ final class StoredToolCallListener implements ToolCallListener {
 
     /** The question is a message of the session, then told as the request it is. */
     @Override
-    public void asked(AgentContext caller, ToolCall call, ToolOutput.Interrupted question) {
-        write(caller, TurnMessage.interruption(call.callId(), call.toolName(), question.kind(), question.details()),
-                translator -> translator.interrupted(new Interruption(caller.turnId(), caller.session().id(), question.kind(),
+    public void asked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question) {
+        write(turnId, sessionId, TurnMessage.interruption(call.callId(), call.toolName(), question.kind(), question.details()),
+                translator -> translator.interrupted(new Interruption(turnId, sessionId, question.kind(),
                         call, question.details())));
     }
 
     /** The result is a message of the session, with how long the call ran. */
     @Override
-    public void ended(AgentContext caller, ToolCall call, ToolOutput.Completed output, Optional<Duration> ran) {
+    public void ended(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Completed output,
+                      Optional<Duration> ran) {
         TurnMessage result = TurnMessage.toolResult(call.callId(), call.toolName(), output.text(), output.failed());
-        write(caller, ran.map(result::withDuration).orElse(result), translator -> { });
+        write(turnId, sessionId, ran.map(result::withDuration).orElse(result), translator -> { });
     }
 
     /**
      * Appends the message as the turn's and tells it, a tool's result as its event first. A store
      * that fails is the caller's failure; a listener that fails loses its event and nothing else.
      */
-    private void write(AgentContext caller, TurnMessage message, Consumer<SessionEventTranslator> then) {
-        Session session = caller.session();
-        Turn turn = turnTaskMapper.turn(caller.turnId()).orElseThrow();
+    private void write(TurnId turnId, SessionId sessionId, TurnMessage message, Consumer<SessionEventTranslator> then) {
+        Session session = sessionStore.find(sessionId).orElseThrow();
+        Turn turn = turnTaskMapper.turn(turnId).orElseThrow();
         TurnMessage stored = sessionStore.append(session.id(), List.of(message.inTurn(turn.id()))).getFirst();
         try {
             SessionEventTranslator translator = turnStream.of(session, turn);

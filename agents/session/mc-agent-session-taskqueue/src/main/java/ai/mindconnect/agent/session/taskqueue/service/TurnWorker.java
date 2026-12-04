@@ -171,13 +171,13 @@ final class TurnWorker implements TaskWorker {
         hookRunner.run(SessionHook.TURN_END, context, asked -> ended);
     }
 
+    /** How a turn ended whose loop came back with an outcome that does not wait. */
     private static TurnStatus statusOf(TurnOutcome outcome) {
         return switch (outcome.status()) {
             case COMPLETED -> TurnStatus.COMPLETED;
             case INCOMPLETE -> TurnStatus.INCOMPLETE;
             case CANCELLED -> TurnStatus.CANCELLED;
-            case WAITING -> TurnStatus.WAITING;
-            case INTERRUPTED -> TurnStatus.INTERRUPTED;
+            case WAITING, INTERRUPTED -> throw new IllegalStateException("A turn that waits has not ended");
         };
     }
 }

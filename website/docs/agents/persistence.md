@@ -187,7 +187,8 @@ store neither makes ids nor sorts. What remains the store's:
   is handed what is stored at that moment, has no effect beyond what it returns, and may be run again
   by a store that retries. The answer to what a tool call asks relies on the message `update`: it is
   written onto the question only where the stored question has none, so of two answers given at once
-  the first counts — with a store that reads and writes in two steps both would be delivered;
+  the first counts — with a store that reads and writes in two steps both would be delivered. A bare
+  loop's `TurnJournal` promises the same of its `updateMessageMetadata`, for the same reason;
 - `delete` removes the session's waiting steering messages too; `findSteering` answers
   `SessionSteering.none(id)` for a session that has none;
 - a waiting steering message keeps its content parts — an image, a document — as they were said;

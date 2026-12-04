@@ -56,7 +56,7 @@ There are 15 chairs and desks together in stock.
 
 | Class | What it shows |
 |-------|---------------|
-| [`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/ApprovalAgentLoopDemo.java) | `PermissionRule.ask`: each deletion waits for `y`/`n` on `System.in`, the same turn resumes |
+| [`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/ApprovalAgentLoopDemo.java) | `PermissionRule.ask`: each deletion waits for `y`/`n` on `System.in`, the same turn resumes; each question is a message of the journal, the answer is written onto it |
 | [`AskUserAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/AskUserAgentLoopDemo.java) | `AskUserTool`: the agent asks the person, the turn resumes with the answer |
 
 The same agents in sessions, which the runtime keeps: [`mc-agent-session-demo`](../mc-agent-session-demo/README.md),

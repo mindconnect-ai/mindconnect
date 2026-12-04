@@ -3,15 +3,11 @@ package ai.mindconnect.agent.loop.port.in;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
 /**
  * One turn of the agent loop's crank — one call, one round.
@@ -34,18 +30,21 @@ public interface AgentRound {
      * ({@link TurnHistory#currentTurn}), the model call gets everything — old calls
      * stay visible as context, only never executed again.
      *
-     * <p>Returns what the round produced, unpersisted; the caller turns again
-     * while {@link RoundOutcome.Outcome#continues()}.
+     * <p>A round that asks the model returns what the model said, unpersisted. A round that
+     * advances the tool calls writes as it goes, into the turn's journal: the marker of a call
+     * before the call is handed to the executor, and through the {@code ToolCallListener} what
+     * the call asks and ends with — so each is kept the moment it happens, in that order. The
+     * caller turns again while {@link RoundOutcome.Outcome#continues()}.
      *
-     * @param turnId    identifies the whole turn (the user's request)
-     * @param turnEventListener    where the model call reports the answer it is receiving
+     * @param turn       the turn the round belongs to: who it is, where it writes, who watches
+     * @param history    the conversation as it stands when the round begins
      * @param toolChoice which of the tools on offer a model call of this round may call;
      *                   {@link ToolChoice#NONE} for the last call of a turn at its round cap
      * @param cancelRequested whether the turn was told to stop, as it stands when asked: a round reads it
      *                   before it starts anything, since {@link #cancel} only reaches what is in flight
      */
-    RoundOutcome execute(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
-                         TurnEventListener turnEventListener, ToolChoice toolChoice, BooleanSupplier cancelRequested);
+    RoundOutcome execute(TurnContext turn, List<TurnMessage> history, ToolChoice toolChoice,
+                         BooleanSupplier cancelRequested);
 
     /**
      * Stops what a round of {@code turnId} has in flight — the model call,
@@ -54,23 +53,4 @@ public interface AgentRound {
      * one's.
      */
     void cancel(TurnId turnId);
-
-    /** The turn is over without waiting for anything: what its rounds kept for it may go. */
-    default void turnEnded(TurnId turnId) {
-    }
-
-    /** The calls of the turn that wait for someone outside; none when every open call waits for a tool. */
-    default List<Interruption> waitingInterruptions(TurnId turnId) {
-        return List.of();
-    }
-
-    /**
-     * Hands the answer to the call that waits for it, so the next round finds
-     * its result.
-     *
-     * @throws IllegalArgumentException when no call waits under the answer's id
-     */
-    default void answer(InterruptionAnswer answer) {
-        throw new IllegalArgumentException("No call " + answer.interruptionId() + " is waiting for an answer");
-    }
 }

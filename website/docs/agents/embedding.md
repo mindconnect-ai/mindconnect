@@ -52,7 +52,8 @@ runtime ends the model's HTTP client.
 
 A program whose turns may ask, or that says more than text, takes
 `runtime.run(TurnRequest)`: it waits until the turn stands still — completed, failed,
-cancelled, or waiting for an answer — and returns the `Turn` as it stands then. A waiting
+cancelled, or waiting for an answer with nothing of it working any more, so that it lists all it
+asks — and returns the `Turn` as it stands then. A waiting
 turn is answered with `runtime.resume(turn.id(), answers…)`, see
 [Tools that need an approval](#tools-that-need-an-approval). `Turn.outcome()` and
 `Turn.failure()` are `Optional`s: the outcome is there once the turn came to one, the
@@ -737,21 +738,25 @@ goes on listens first — `TurnService.listen(turnId, listener)`, or the session
 the listener given with `submit` is still in place.
 
 What a call asks is a message of the session that asked — type `INTERRUPTION`, with the call, the kind
-and the details in its metadata — and the answer is written onto that message. A question is open
+and the details in its metadata — and the answer is written onto that message. Whoever runs the call
+tells a `ToolCallListener` that it asked or ended, and the listener stores the question or the result:
+the messages are all that is kept of a call, and whoever runs one reads them first
+(`TurnHistory.stateOf`). A question is open
 while it has no answer and its call still waits, so the first answer counts, whoever gives it, and a
 restart finds the question where it was. The call that asks waits by itself: the calls beside it run
 on, and each writes its result into the session when it ends. No model is sent an `INTERRUPTION`
 (`TurnHistory.asModelReadsIt` leaves it out, as it leaves out the dispatch markers), and the history
 of a session, `getMessages` included, holds it. The answered question is told again as a `message`
-event under the same id: a message told again replaces the one told before. A bare loop writes no
-such message: its question waits in the loop's executor and is answered with `resume`.
+event under the same id: a message told again replaces the one told before. A bare loop keeps the
+same message in its `TurnJournal`: `loop.resume(turn, answers)` writes the answer onto it, and any
+loop over that journal — one made anew after a restart too — goes on from there.
 
 The same turn goes on from there — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent
 raises reaches the turn you ran. A listener is told the moment a call asks: an
-`approval_requested` event for that call, once, then `waiting(turn)` once the call has parked —
-and `waiting(turn)` again whenever what the turn asks changes while it still asks, so a turn two
-calls of which ask tells it more than once.
+`approval_requested` event for that call, once, then `waiting(turn)` once the turn stands still —
+nothing of it works any more, so a turn two calls of which ask side by side tells it once, with
+both — and `waiting(turn)` again when it stands still anew after an answer let it work on.
 
 A session's listener is told `waiting(turn)` for every turn of its tree — a
 sub-agent's too, also one that runs in the background and belongs to no turn you
@@ -789,7 +794,7 @@ A program whose sub-agents work in the background waits for the whole session tr
 SessionStatus status;
 while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))).needsAnswer()) {
     turnService.submitResume(session.id(), turnService.openInterruptions(session.id()).stream()
-            .map(open -> InterruptionAnswer.approve(open.id())).toList(), TurnListener.NOBODY);
+            .map(open -> InterruptionAnswer.approve(open.id())).toList());
 }
 // IDLE: everything is done — BUSY: the time limit passed first
 ```
@@ -797,21 +802,23 @@ while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))).nee
 `awaitIdle(sessionId, timeout)` waits for the session and every session beneath
 it: it returns `IDLE` once no turn runs or stands in line, no message waits, and no sub-agent in the
 background still works or has its answer on the way to the session; `NEEDS_APPROVAL` or
-`NEEDS_INPUT` as soon as something in the tree asks, though work may go on elsewhere in it; `BUSY`
+`NEEDS_INPUT` once nothing in the tree works any more and something in it asks, so that
+`openInterruptions` lists all it asks then; `BUSY`
 when the time limit passed first. `sessionStatus(sessionId)` says the same without waiting,
 `awaitIdle(sessionId)` waits without a time limit; a `SessionListener` is told each change
 instead ([the status and its rule](#what-changes-about-a-session)).
 
 One turn is waited for with `turnService.awaitStandstill(turnId)`, which is what `runtime.run` and
-`resume` do: it returns the turn once it has ended or waits for an answer, at once for a turn that
-stands so already, and with a timeout — `awaitStandstill(turnId, timeout)` — the turn as it runs
+`resume` do: it returns the turn once it has ended or stands still for an answer — nothing of it
+works any more — at once for a turn that stands so already, and with a timeout — `awaitStandstill(turnId, timeout)` — the turn as it runs
 when the time limit passed first (`turn.standsStill()` tells the two apart). Both waits ask how
 the turns stand, not what they say, so they need no listener and hold on every node of a shared
 task queue: a stop made by another process is found within two seconds.
 Whether a single turn stands still until someone answers is `turn.waitsForAnswer()` (the loop's
 `TurnOutcome.waitsForAnswer()` on its level). Loop and session use the same two words: `WAITING`
 for a turn that waits for its tools, `INTERRUPTED` for one that waits for an answer. A session's
-turn reads `INTERRUPTED` as soon as one of its calls asks, also while the calls beside it still run.
+turn reads `INTERRUPTED` once nothing of it works any more and a call of it asks; while one call asks
+and another still runs it reads `WAITING` and lists the question already.
 The wait is woken by the task queue's transitions in this process; where several processes share a
 queue (Postgres), it also looks again every two seconds for work that ended elsewhere.
 
@@ -830,7 +837,7 @@ public interface TurnListener {
     void event(TurnEvent event);             // a whole step: a tool call, its result, a question, a message, the end
     default void listening(TurnId turnId, Subscription place) { }  // told first: the turn heard, and the place to close early
     default void delta(TurnDelta delta) { }  // a piece of a message while the model writes it
-    default void waiting(Turn turn) { }      // a turn waits for an answer; again when what it asks changes
+    default void waiting(Turn turn) { }      // a turn stands still for an answer; again when it stands still anew
     default void ended(Turn turn) { }        // a turn is over: completed, failed or cancelled; once per turn
 }
 public interface SessionLifecycleListener { void session(SessionLifecycleEvent event); }  // opened, renamed, …
@@ -847,8 +854,10 @@ What a listener relies on:
   listener before `waiting` or `ended` for that stop. Both carry the turn as the stop told it — a
   waiting turn with what it asks in `interruptions()` — so the queue forgetting a finished turn
   under its retention does not matter to them. `ended` is told once per turn.
-- **Standstill.** A turn stands still when it has ended or waits for an answer to its own question
-  or to one of a sub-agent it waits for. A session listener is then told `waiting` for the
+- **Standstill.** A turn stands still when nothing of it works any more: it has ended, or every
+  call of it — and of the sub-agent turns it waits for — has ended or asks. One call that asks
+  while another still runs is no standstill: the question is told as its event at once, and
+  `waiting` follows with all the turn asks. A session listener is then told `waiting` for the
   sub-agent's turn and for every turn above it; the one to answer is the turn without a parent
   (`turn.parentId()`). A sub-agent in the background that asks is no standstill of the turn that
   started it, which runs on: only the session's listener is told, for the sub-agent's turn.
@@ -912,12 +921,13 @@ listener hears it for the sessions opened beneath it), `Renamed` (a title was fo
 
 | Status | When |
 |---|---|
-| `NEEDS_APPROVAL` | a tool call somewhere in the tree waits for an approval |
+| `BUSY` | something works: a turn runs, waits for its tools or stands in line, a call runs beside one that asks, a message waits to be taken up, a sub-agent in the background works or its answer is on its way |
+| `NEEDS_APPROVAL` | else a tool call somewhere in the tree waits for an approval |
 | `NEEDS_INPUT` | else something in the tree waits for another answer |
-| `BUSY` | else something works: a turn runs, waits for its tools or stands in line, a message waits to be taken up, a sub-agent in the background works or its answer is on its way |
 | `IDLE` | else |
 
-A question outweighs work elsewhere in the tree; `needsAnswer()` is true for the first two.
+Work outweighs a question, as a turn stands still only once nothing of it works: a tree that reads
+as asking lists all it asks. `needsAnswer()` is true for `NEEDS_APPROVAL` and `NEEDS_INPUT`.
 `StatusChanged` names the session at the top of the tree and is told only when the status differs
 from the one told last; `turnService.sessionStatus(sessionId)` reads it at any time.
 

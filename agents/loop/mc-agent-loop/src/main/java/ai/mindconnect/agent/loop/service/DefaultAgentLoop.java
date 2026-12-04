@@ -63,25 +63,50 @@ public final class DefaultAgentLoop implements AgentLoop {
 
     @Override
     public TurnOutcome run(TurnContext turn, TurnMessage userMessage) {
-        TurnContext watched = withGuardedListener(turn);
-        List<TurnMessage> history = new ArrayList<>(turn.journal().load());
+        TurnContext recorded = recorded(turn);
         // A repeated start finds its own question in the conversation and
         // must not ask it twice.
-        boolean asked = history.stream().anyMatch(message ->
+        boolean asked = recorded.journal().load().stream().anyMatch(message ->
                 message.type() == TurnMessage.Type.USER && turn.turnId().equals(message.turnId()));
         if (!asked) {
-            record(watched, history, List.of(userMessage));
+            record(recorded, List.of(userMessage));
         }
-        return turnToItsEnd(watched, history);
+        return turnToItsEnd(recorded);
     }
 
     @Override
     public TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answers) {
+        TurnContext recorded = recorded(turn);
+        answer(recorded, answers);
+        return turnToItsEnd(recorded);
+    }
+
+    /**
+     * Writes each answer onto the question it is for among the turn's messages. All of them are
+     * looked at first: an answer that cannot be taken must not leave the ones before it written.
+     */
+    private static void answer(TurnContext turn, List<InterruptionAnswer> answers) {
+        List<TurnMessage> asked = TurnHistory.currentTurn(turn.journal().load());
         for (InterruptionAnswer given : answers) {
-            round.answer(given);
+            if (TurnHistory.questionFor(asked, given).isEmpty()) {
+                throw new IllegalArgumentException(notTaken(asked, given));
+            }
         }
-        TurnContext watched = withGuardedListener(turn);
-        return turnToItsEnd(watched, new ArrayList<>(turn.journal().load()));
+        for (InterruptionAnswer given : answers) {
+            TurnHistory.questionFor(asked, given)
+                    .flatMap(question -> given.writeOnto(question, false, turn.journal()::updateMessageMetadata))
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Call " + given.interruptionId() + " was answered by somebody else meanwhile"));
+        }
+    }
+
+    /** Why the answer is none to anything the turn asks: its call does not wait, or asks for another kind of answer. */
+    private static String notTaken(List<TurnMessage> asked, InterruptionAnswer given) {
+        return TurnHistory.lastInterruption(asked, given.interruptionId())
+                .filter(question -> question.interruptionAnswer().isEmpty())
+                .map(question -> "Call " + given.interruptionId() + " asks for " + (given.decidesApproval()
+                        ? "a reply, which an approval is not" : "an approval, which a reply in words does not decide"))
+                .orElse("No call " + given.interruptionId() + " is waiting for an answer");
     }
 
     @Override
@@ -96,10 +121,12 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     /**
-     * A watcher that throws loses its event, never the turn — also for the
-     * events the model call reports through the same listener.
+     * The turn as this call runs it. Whatever the turn writes goes through its journal here, which
+     * keeps the history the rounds are turned over in step and reports each message once it is
+     * stored ({@link ReportingTurnJournal}). A watcher that throws loses its event, never the
+     * turn — also for the events the model call reports through the same listener.
      */
-    private static TurnContext withGuardedListener(TurnContext turn) {
+    private static TurnContext recorded(TurnContext turn) {
         TurnEventListener turnEventListener = turn.events();
         TurnEventListener guarded = event -> {
             try {
@@ -108,25 +135,22 @@ public final class DefaultAgentLoop implements AgentLoop {
                 log.warn("Turn event listener failed on {}: {}", event.getClass().getSimpleName(), e.toString());
             }
         };
-        return new TurnContext(turn.turnId(), turn.sessionId(), turn.journal(), guarded,
-                turn.steering(), turn.advisors());
+        return new TurnContext(turn.turnId(), turn.sessionId(), new ReportingTurnJournal(turn.journal(), guarded),
+                guarded, turn.steering(), turn.advisors());
     }
 
     /** Runs the rounds as the request underway here and reports how the turn left. */
-    private TurnOutcome turnToItsEnd(TurnContext turn, List<TurnMessage> history) {
+    private TurnOutcome turnToItsEnd(TurnContext turn) {
         TurnId turnId = turn.turnId();
         // A cancel that raced the end of an earlier call of this request is not this call's.
         cancelled.remove(turnId);
         running.add(turnId);
-        TurnOutcome outcome = null;
+        TurnOutcome outcome;
         try {
-            outcome = turnRounds(turn, history);
+            outcome = turnRounds(turn);
         } finally {
             running.remove(turnId);
             cancelled.remove(turnId);
-            if (outcome == null || !outcome.waits()) {
-                round.turnEnded(turnId);
-            }
         }
         if (!outcome.waits()) {
             turn.events().onEvent(TurnStreamEvent.TurnUsage.of(outcome.usage()));
@@ -134,7 +158,7 @@ public final class DefaultAgentLoop implements AgentLoop {
         return outcome;
     }
 
-    private TurnOutcome turnRounds(TurnContext turn, List<TurnMessage> history) {
+    private TurnOutcome turnRounds(TurnContext turn) {
         TurnId turnId = turn.turnId();
         SessionId sessionId = turn.sessionId();
         List<AgentRoundAdvisor> advisors = turn.advisors();
@@ -152,19 +176,18 @@ public final class DefaultAgentLoop implements AgentLoop {
             // The model is asked next: the one moment before a model call at
             // which a user message fits. With a call still open it would
             // split the call from its result.
-            if (TurnHistory.allToolCallDone(TurnHistory.currentTurn(history))) {
-                appendSteering(turn, history);
-            }
+            List<TurnMessage> before = turn.journal().load();
+            boolean modelNext = TurnHistory.allToolCallDone(TurnHistory.currentTurn(before));
+            List<TurnMessage> history = modelNext && appendSteering(turn) ? turn.journal().load() : before;
 
             // The round cap ends the work, not the turn: the model call after the last allowed
             // one may call no tool, and what it answers is the turn's answer.
-            boolean closing = modelRounds >= maxRounds && TurnHistory.allToolCallDone(TurnHistory.currentTurn(history));
+            boolean closing = modelRounds >= maxRounds && modelNext;
             ToolChoice toolChoice = closing ? ToolChoice.NONE : ToolChoice.AUTO;
-            AgentRoundAdvisor.RoundContext context = new AgentRoundAdvisor.RoundContext(
-                    turnId, sessionId, List.copyOf(history));
+            AgentRoundAdvisor.RoundContext context = new AgentRoundAdvisor.RoundContext(turnId, sessionId, history);
             // Advisors wrap the round, the first one outermost.
             AgentRoundAdvisor.Execution execution =
-                    () -> round.execute(turnId, sessionId, history, turn.events(), toolChoice, () -> isCancelled(turn));
+                    () -> round.execute(turn, history, toolChoice, () -> isCancelled(turn));
             for (int i = advisors.size() - 1; i >= 0; i--) {
                 AgentRoundAdvisor advisor = advisors.get(i);
                 AgentRoundAdvisor.Execution inner = execution;
@@ -173,7 +196,10 @@ public final class DefaultAgentLoop implements AgentLoop {
             RoundOutcome outcome = execution.proceed();
             total = total.plus(outcome.usage());
 
-            List<TurnMessage> persisted = record(turn, history, closing ? atRoundCap(costed(outcome)) : costed(outcome));
+            record(turn, closing ? atRoundCap(costed(outcome)) : costed(outcome));
+            // The round's durable increment: what the model said, or what its calls wrote as they went.
+            List<TurnMessage> written = turn.journal().load();
+            List<TurnMessage> persisted = written.subList(history.size(), written.size());
             for (AgentRoundAdvisor advisor : advisors) {
                 try {
                     advisor.afterRoundPersisted(context, persisted);
@@ -195,7 +221,7 @@ public final class DefaultAgentLoop implements AgentLoop {
                     modelRounds++;
                     // What the user said while the model was answering is not
                     // answered yet: the turn goes on instead of ending here.
-                    if (!appendSteering(turn, history)) {
+                    if (!appendSteering(turn)) {
                         return TurnOutcome.completed(total, modelRounds, answerIn(persisted));
                     }
                 }
@@ -210,15 +236,15 @@ public final class DefaultAgentLoop implements AgentLoop {
                                 maxRounds);
                         // Close the calls just asked for: a call without a result is a
                         // history no provider accepts.
-                        record(turn, history, refusedResults(history, maxRounds));
+                        record(turn, refusedResults(turn.journal().load(), maxRounds));
                         return TurnOutcome.incomplete(
                                 TurnOutcome.IncompleteReason.MAX_ROUNDS, total, modelRounds);
                     }
                 }
                 case TOOLS_ADVANCED -> { }
                 case WAITING -> {
-                    return TurnOutcome.waiting(Set.copyOf(outcome.waitingFor()),
-                            round.waitingInterruptions(turnId), total, modelRounds);
+                    return TurnOutcome.waiting(Set.copyOf(outcome.waitingFor()), TurnHistory.openInterruptions(
+                            sessionId, TurnHistory.currentTurn(turn.journal().load())), total, modelRounds);
                 }
             }
         }
@@ -261,32 +287,20 @@ public final class DefaultAgentLoop implements AgentLoop {
     }
 
     /** Appends what the user said meanwhile; whether there was anything. */
-    private boolean appendSteering(TurnContext turn, List<TurnMessage> history) {
+    private boolean appendSteering(TurnContext turn) {
         List<TurnMessage> said = turn.steering().drain();
         if (!said.isEmpty()) {
             log.debug("turn {} steered by {} user message(s)", turn.turnId(), said.size());
         }
-        record(turn, history, said);
+        record(turn, said);
         return !said.isEmpty();
     }
 
-    /**
-     * Appends one step's messages as this turn's, then reports them: durable
-     * first, visible after, so a watcher never sees something a reload would
-     * not show.
-     */
-    private static List<TurnMessage> record(TurnContext turn, List<TurnMessage> history, List<TurnMessage> added) {
-        if (added.isEmpty()) {
-            return List.of();
+    /** Appends one step's messages as this turn's. */
+    private static void record(TurnContext turn, List<TurnMessage> added) {
+        if (!added.isEmpty()) {
+            turn.journal().append(added.stream().map(message -> message.inTurn(turn.turnId())).toList());
         }
-        List<TurnMessage> persisted = turn.journal().append(
-                added.stream().map(message -> message.inTurn(turn.turnId())).toList());
-        history.addAll(persisted);
-        persisted.forEach(stored -> {
-            TurnStreamEvent.toolEventsOf(stored).forEach(turn.events()::onEvent);
-            turn.events().onEvent(new TurnStreamEvent.MessageWritten(stored));
-        });
-        return persisted;
     }
 
     /**

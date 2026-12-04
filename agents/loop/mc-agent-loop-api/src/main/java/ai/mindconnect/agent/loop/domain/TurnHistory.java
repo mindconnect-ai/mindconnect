@@ -20,10 +20,11 @@ import ai.mindconnect.schema.TypeSchema;
  *
  * <p>A {@link TurnMessage.Type#TOOL_CALL} without a
  * {@link TurnMessage.Type#TOOL_RESULT} of the same {@code metadata.callId} is
- * open; a {@link TurnMessage.Type#TOOL_DISPATCHED} for it means it is already
- * running. A call that waits for approval reads as running; what it asks is a
+ * open; a {@link TurnMessage.Type#TOOL_DISPATCHED} for it means it was handed
+ * to the executor. What a call asks somebody outside is a
  * {@link TurnMessage.Type#INTERRUPTION}, open until its answer is written onto
- * it ({@link #openInterruptions}).
+ * it ({@link #openInterruptions}); how a call stands is read from all of them
+ * together ({@link #stateOf}).
  *
  * <p><b>Tool calls are read turn-locally.</b> Pass {@link #currentTurn(List)},
  * not the whole history: everything before the user message that opened the
@@ -124,13 +125,33 @@ public final class TurnHistory {
                 .toList();
     }
 
-    /** The calls the turn dispatched whose result is not there yet. */
+    /** The calls the turn handed to the executor whose result is not there yet. */
     public static List<ToolCall> runningToolCalls(List<TurnMessage> turn) {
         Reading reading = Reading.of(turn);
         return reading.requested().values().stream()
                 .filter(call -> !reading.answered().contains(call.callId())
                         && reading.dispatched().contains(call.callId()))
                 .toList();
+    }
+
+    /**
+     * Whether the call is with the executor: a dispatch marker was written for it, and it has not
+     * asked since. A call that asked is handed to the executor anew once it is answered, behind a
+     * marker of its own — so a call that is with the executor and of which nothing is heard is
+     * under way there or lost, never one that was not handed on yet.
+     */
+    public static boolean handedOn(List<TurnMessage> turn, String callId) {
+        boolean handedOn = false;
+        for (TurnMessage message : turn) {
+            if (message.callId().filter(callId::equals).isPresent()) {
+                handedOn = switch (message.type()) {
+                    case TOOL_DISPATCHED -> true;
+                    case INTERRUPTION -> false;
+                    default -> handedOn;
+                };
+            }
+        }
+        return handedOn;
     }
 
     /** The calls the turn requested that have no result, running or not, in the order they were requested. */
@@ -171,9 +192,7 @@ public final class TurnHistory {
     /**
      * What the turn's calls ask somebody outside and have no answer to yet, in the order the model
      * made the calls. A call asks one thing at a time: the question it asked last counts, and it is
-     * open until its answer is written onto it. A session writes its calls' questions into its
-     * messages; the journal of a bare loop holds none, and its open questions are the ones the
-     * turn came back with ({@link TurnOutcome#interruptions()}).
+     * open until its answer is written onto it.
      *
      * @param sessionId the session of the turn, which each interruption names
      */
@@ -200,6 +219,55 @@ public final class TurnHistory {
                 .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION
                         && message.callId().filter(callId::equals).isPresent())
                 .reduce((earlier, later) -> later);
+    }
+
+    /** The result the call has among the turn's messages; empty while it has none. */
+    public static Optional<TurnMessage> resultOf(List<TurnMessage> turn, String callId) {
+        return turn.stream()
+                .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT
+                        && message.callId().filter(callId::equals).isPresent())
+                .findFirst();
+    }
+
+    /**
+     * How the call stands, the one reading for whoever runs it. A call that has its result is
+     * over. One whose last question has no answer waits. One whose last question was answered runs
+     * with the answer where it asked for a tool approval, and ends with the answer as its result
+     * where it asked anything else. A call that asked nothing runs — unless somebody refused the
+     * same call before in the turn ({@link #refusalOf}): then the refusal is its result at once.
+     *
+     * @param turn the messages of the call's turn, its questions among them
+     */
+    public static ToolCallState stateOf(List<TurnMessage> turn, ToolCall call) {
+        Optional<TurnMessage> result = resultOf(turn, call.callId());
+        if (result.isPresent()) {
+            return new ToolCallState.Over(result.get());
+        }
+        Optional<TurnMessage> asked = lastInterruption(turn, call.callId());
+        if (asked.isEmpty()) {
+            return refusalOf(turn, call)
+                    .<ToolCallState>map(refusal -> new ToolCallState.Ends(new ToolOutput.Completed(refusal.refusal(), true)))
+                    .orElseGet(() -> new ToolCallState.Runs(Optional.empty()));
+        }
+        Optional<InterruptionAnswer> answer = asked.get().interruptionAnswer();
+        if (answer.isEmpty()) {
+            return new ToolCallState.Waits(asked.get());
+        }
+        return answer.get().decidesApproval() ? new ToolCallState.Runs(answer)
+                : new ToolCallState.Ends(new ToolOutput.Completed(answer.get().text().orElse(""), false));
+    }
+
+    /**
+     * The question the answer is for: what its call asked last, where that has no answer yet and
+     * the answer is of its kind — an approval or a rejection for a tool approval, a reply in words
+     * for any other question ({@link InterruptionAnswer#decidesApproval()}). Empty for an answer
+     * nothing open asks for.
+     */
+    public static Optional<TurnMessage> questionFor(List<TurnMessage> turn, InterruptionAnswer answer) {
+        return lastInterruption(turn, answer.interruptionId())
+                .filter(open -> open.interruptionAnswer().isEmpty())
+                .filter(open -> open.interruptionKind().filter(Interruption.TOOL_APPROVAL::equals).isPresent()
+                        == answer.decidesApproval());
     }
 
     /**

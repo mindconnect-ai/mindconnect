@@ -22,7 +22,8 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 /**
  * A turn that asks the person something: the agent cannot answer without knowing the city, so it asks
  * through the {@code ask_user} tool. The turn ends waiting, the program reads the answer from
- * {@code System.in} and resumes the same turn with it.
+ * {@code System.in} and resumes the same turn with it: the question is a message of the journal,
+ * the answer is written onto it and is the call's result.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls), answering at the prompt:
  * {@code mvn -q -f agents/demo/mc-agent-loop-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.loop.AskUserAgentLoopDemo}

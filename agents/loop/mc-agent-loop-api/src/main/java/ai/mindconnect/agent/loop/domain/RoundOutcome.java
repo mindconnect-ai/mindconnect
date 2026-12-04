@@ -7,7 +7,8 @@ import java.util.List;
  * history: exactly what gets persisted and streamed. The caller appends it to
  * its list and turns again — or does not, and {@code outcome} says which.
  *
- * @param added      what this round produced, in order; empty when only waiting
+ * @param added      what the model said in this round, in order, to be persisted; empty for a
+ *                   round that advanced the tool calls, which writes as it goes
  * @param outcome    what the caller should do next
  * @param usage      token usage of this round; {@link Usage#ZERO} in tool rounds
  * @param waitingFor the callIds whose result is still outstanding — only
@@ -32,13 +33,13 @@ public record RoundOutcome(List<TurnMessage> added, Outcome outcome, Usage usage
          */
         TRUNCATED,
 
-        /** Dispatched, collected or refused something — turn again. */
+        /** Started a call, let one go on or closed a lost one — turn again. */
         TOOLS_ADVANCED,
 
         /**
-         * Nothing to do, a tool is still running — which one, says
-         * {@link RoundOutcome#waitingFor()}. Wait for those calls, then turn
-         * again; turning immediately would be a busy loop.
+         * Nothing to do: a tool is still running, or a call waits for an
+         * answer — which ones, says {@link RoundOutcome#waitingFor()}. Wait for
+         * those calls, then turn again; turning immediately would be a busy loop.
          */
         WAITING;
 

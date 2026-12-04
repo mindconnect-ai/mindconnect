@@ -149,7 +149,7 @@ class SessionListenerTest {
     }
 
     @Test
-    void a_question_outweighs_work_elsewhere_in_the_tree_and_an_approval_outweighs_another_question()
+    void work_elsewhere_in_the_tree_outweighs_a_question_and_an_approval_outweighs_another_question()
             throws Exception {
         Session lead = open();
         CompletableFuture<Void> leadMayGoOn = new CompletableFuture<>();
@@ -159,12 +159,14 @@ class SessionListenerTest {
         operator.callTool("q1", "ask_user", Map.of("question", "Which one?")).answer("That one, then.");
         TurnId leadTurn = turnService().submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY);
 
-        // The lead's turn is held in its model call: the wait ends all the same, with the question.
-        assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_INPUT);
+        // The lead's turn is held in its model call: the tree works, though the sub-agent asks already.
+        await(() -> turnService().openInterruptions(lead.id()).stream().map(asked -> asked.id()).toList().equals(List.of("q1")));
+        assertThat(turnService().sessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
         assertThat(turnService().findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.RUNNING);
 
         leadMayGoOn.complete(null);
-        await(() -> turnService().sessionStatus(lead.id()) == SessionStatus.NEEDS_APPROVAL);
+        // Nothing works any more: the wait ends with all that is asked, the approval first.
+        assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(turnService().openInterruptions(lead.id())).extracting(asked -> asked.id())
                 .containsExactlyInAnyOrder("c1", "q1");
 
@@ -175,8 +177,8 @@ class SessionListenerTest {
 
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         await(() -> statuses().getLast() == SessionStatus.IDLE);
-        assertThat(statuses()).containsExactly(SessionStatus.BUSY, SessionStatus.NEEDS_INPUT,
-                SessionStatus.NEEDS_APPROVAL, SessionStatus.NEEDS_INPUT, SessionStatus.BUSY, SessionStatus.IDLE);
+        assertThat(statuses()).containsExactly(SessionStatus.BUSY, SessionStatus.NEEDS_APPROVAL, SessionStatus.BUSY,
+                SessionStatus.NEEDS_INPUT, SessionStatus.BUSY, SessionStatus.IDLE);
     }
 
     @Test

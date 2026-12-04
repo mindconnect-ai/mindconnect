@@ -370,9 +370,10 @@ class InterruptionMessageTest {
 
         await(() -> openAt(turnId).equals(List.of("c1")));
 
-        assertThat(turns.findTurn(turnId).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        // It asks and works: the question is there to answer, but the turn does not stand still.
+        assertThat(turns.findTurn(turnId).orElseThrow().standsStill()).isFalse();
         assertThat(turns.openInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1");
-        assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
 
         turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));

@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -54,12 +53,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.agent.session.domain.EventType;
-import ai.mindconnect.agent.session.port.in.SessionListener;
-import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.taskqueue.TaskListener;
-import ai.mindconnect.taskqueue.TaskQueue;
-import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -108,10 +101,6 @@ class TurnFollowTest {
     private final List<CompletableFuture<?>> holds = new CopyOnWriteArrayList<>();
     private SessionRuntime runtime;
     private TurnService turnService;
-    private TaskQueue queue;
-    /** Set by a test: the turn that has dispatched its calls goes on only once this has counted down. */
-    private volatile CountDownLatch beforeTheCallsAreLookedAt;
-
     private Session open() {
         return open(input -> TurnAdmission.admit(input.request()));
     }
@@ -124,19 +113,9 @@ class TurnFollowTest {
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .inputGuard(guard)
-                // Told on the turn's own thread: a message written after its calls were dispatched holds it up.
-                .plugin(Plugin.of("held-after-dispatch", into -> into.contribute(SessionListener.class,
-                        SessionRecording.ofEvents(event -> {
-                            CountDownLatch held = beforeTheCallsAreLookedAt;
-                            if (held != null && event.is(EventType.MESSAGE_WRITTEN) && event
-                                    .as(EventType.MESSAGE_WRITTEN).orElseThrow().message().type() == TurnMessage.Type.TOOL_DISPATCHED) {
-                                await(held);
-                            }
-                        }))))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         turnService = registry.get(TurnService.class);
-        queue = registry.get(TaskQueue.class);
         return runtime.open(SessionSpec.of(LEAD));
     }
 
@@ -252,18 +231,7 @@ class TurnFollowTest {
     void a_turn_that_goes_on_after_its_own_answer_while_a_sub_agent_still_asks_tells_its_listener_that_it_waits()
             throws Exception {
         Session session = open();
-        // The turn's own call has come back asking before the turn looks at its calls, so the turn
-        // keeps the question while it waits for the sub-agent: both are open at once.
-        CountDownLatch ownCallAsked = new CountDownLatch(1);
-        queue.addListener(new TaskListener() {
-            @Override
-            public void onTerminal(TaskRecord task) {
-                if ("c0".equals(task.payload().get("callId"))) {
-                    ownCallAsked.countDown();
-                }
-            }
-        });
-        beforeTheCallsAreLookedAt = ownCallAsked;
+        // The turn's own call and the sub-agent's both ask: the turn stands still with two questions.
         say(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c0", "bash", Map.of()),
                 ToolCall.of("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")))));
         say(OPERATES, call("b1", "bash", Map.of()));
@@ -618,14 +586,6 @@ class TurnFollowTest {
             Thread.sleep(25);
         }
         assertThat(turnService.openInterruptions(session.id())).extracting(Interruption::id).containsExactly(interruptionIds);
-    }
-
-    private static void await(CountDownLatch held) {
-        try {
-            held.await(10, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     private void awaitIdle(Session session) {

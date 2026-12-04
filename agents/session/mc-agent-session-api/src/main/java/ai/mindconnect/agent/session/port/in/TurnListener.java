@@ -49,10 +49,10 @@ public interface TurnListener {
     }
 
     /**
-     * A turn waits for an answer: {@code turn} lists what it asks in its interruptions, as it stood
-     * then. Told each time what the turn asks changes while it asks — a call of it parks with its
-     * question, or ends while a call beside it still waits — so more than once for a turn several
-     * calls of which ask.
+     * A turn stands still for an answer ({@link Turn#standsStill()}): {@code turn} lists all it
+     * asks in its interruptions, as it stood then. Told each time the turn comes to stand still
+     * with something else to ask — so once for a turn several calls of which ask at once, and
+     * again when it stands still anew after an answer let it work on.
      */
     default void waiting(Turn turn) {
     }

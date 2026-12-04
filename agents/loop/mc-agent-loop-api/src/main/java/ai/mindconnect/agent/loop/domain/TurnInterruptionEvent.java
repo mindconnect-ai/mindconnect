@@ -6,9 +6,9 @@ import ai.mindconnect.agent.SessionId;
 
 /**
  * The turn stops to ask somebody and stands still until it is resumed with
- * an answer to {@link #interruptionId}. The loop itself only sees a call that has
- * not answered yet; whoever runs the tools knows that somebody is asked, and
- * tells so with one of these.
+ * an answer to {@link #interruptionId}. The question itself is a message of the
+ * turn, told as every message is; a session tells one of these beside it, for
+ * whoever shows the request as it is asked.
  *
  * <p>The id goes out as {@code callId}: an interruption is named by the call that waits.
  */

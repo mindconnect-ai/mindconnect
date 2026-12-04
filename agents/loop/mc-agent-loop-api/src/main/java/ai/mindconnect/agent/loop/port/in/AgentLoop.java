@@ -54,14 +54,17 @@ public interface AgentLoop extends AutoCloseable {
     /**
      * Continues a turn that returned waiting, with the answers to what it
      * listed in {@link TurnOutcome#interruptions()} — an approval, a reply to a
-     * question; none when it waited only for tools to finish. Nothing is
-     * appended first: the user's message, everything the turn did, its rounds
-     * and their cost are in the journal, which is why resuming twice is
-     * harmless.
+     * question; none when it waited only for tools to finish. Each answer is
+     * written onto its question in the journal ({@link InterruptionAnswer#writeOnto}),
+     * and the turn goes on from what the journal says: the user's message,
+     * everything the turn did, what its calls asked, its rounds and their cost
+     * are there. So any loop over the same journal can resume the turn — after
+     * a restart too — and resuming twice is harmless.
      *
-     * @throws IllegalArgumentException for an answer to a call that does not wait, and for one of
-     *                                  another kind than its question — a reply in words to an
-     *                                  approval, an approval to a question
+     * @throws IllegalArgumentException for an answer to a call that does not wait — one that asked
+     *                                  nothing, or was answered before — and for one of another
+     *                                  kind than its question — a reply in words to an approval,
+     *                                  an approval to a question; none of the answers is written then
      */
     TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answers);
 

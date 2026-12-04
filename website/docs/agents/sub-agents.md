@@ -65,7 +65,7 @@ but the lead's session does: its `SessionListener` is told `waiting(turn)` with 
 `TurnService.openInterruptions(leadSession)` lists it, and
 `TurnService.submitResume(leadSession, answers)` answers it, with any other answers given at once. `TurnService.awaitIdle(leadSession, timeout)`
 waits until the background sub-agent has ended and its answer has reached the lead and been dealt
-with, or returns `NEEDS_APPROVAL` as soon as it asks. Unanswered, it is
+with, or returns `NEEDS_APPROVAL` once it asks and nothing in the tree works any more. Unanswered, it is
 rejected after the approval time limit (`agent.approval.time-limit`, 10
 minutes by default), and the sub-agent goes on with that result.
 Its start and end are told to the lead's listeners as a waiting sub-agent's

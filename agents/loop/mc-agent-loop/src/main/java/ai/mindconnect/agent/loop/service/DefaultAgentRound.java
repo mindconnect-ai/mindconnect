@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.loop.service;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -10,23 +9,23 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolCallState;
 import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
-import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.AgentRound;
+import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
@@ -37,9 +36,14 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
  * the caller can persist, stream and resume.
  *
  * <pre>
- * 1. Open tool calls?  → dispatch, collect results
+ * 1. Open tool calls?  → hand on those just made or answered, close the lost ones
  * 2. None open?        → ask the model
  * </pre>
+ *
+ * <p>What becomes of a call the round does not hear: whoever runs it keeps the question it asks
+ * and its result among the turn's messages ({@link ToolCallListener}), and the round reads how
+ * each open call stands from them ({@link TurnHistory#stateOf}). The one result a round writes
+ * itself is that of a call whose execution is gone ({@link AgentRoundToolExecutor#lost}).
  *
  * <p>The instructions and the tools the {@link ToolResolver} offers are put
  * together anew for every call; a turn asked for a structured answer is
@@ -84,34 +88,18 @@ public final class DefaultAgentRound implements AgentRound {
     }
 
     @Override
-    public RoundOutcome execute(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
-                                TurnEventListener turnEventListener, ToolChoice toolChoice,
+    public RoundOutcome execute(TurnContext turn, List<TurnMessage> history, ToolChoice toolChoice,
                                 BooleanSupplier cancelRequested) {
-        List<TurnMessage> turn = TurnHistory.currentTurn(history);
-        return TurnHistory.allToolCallDone(turn)
-                ? askModel(turnId, sessionId, history, turnEventListener, toolChoice, cancelRequested)
-                : advanceCalls(turnId, sessionId, turn, cancelRequested);
+        List<TurnMessage> written = TurnHistory.currentTurn(history);
+        return TurnHistory.allToolCallDone(written)
+                ? askModel(turn.turnId(), turn.sessionId(), history, turn.events(), toolChoice, cancelRequested)
+                : advanceCalls(turn, written, cancelRequested);
     }
 
     @Override
     public void cancel(TurnId turnId) {
         llm.cancel(turnId);
         agentRoundToolExecutor.cancel(turnId);
-    }
-
-    @Override
-    public void turnEnded(TurnId turnId) {
-        agentRoundToolExecutor.turnEnded(turnId);
-    }
-
-    @Override
-    public List<Interruption> waitingInterruptions(TurnId turnId) {
-        return agentRoundToolExecutor.waitingInterruptions(turnId);
-    }
-
-    @Override
-    public void answer(InterruptionAnswer answer) {
-        agentRoundToolExecutor.answer(answer);
     }
 
     private RoundOutcome askModel(TurnId turnId, SessionId sessionId, List<TurnMessage> history,
@@ -158,45 +146,43 @@ public final class DefaultAgentRound implements AgentRound {
         return callsRequested ? RoundOutcome.Outcome.CALLS_REQUESTED : RoundOutcome.Outcome.ANSWERED;
     }
 
-    private RoundOutcome advanceCalls(TurnId turnId, SessionId sessionId, List<TurnMessage> turn,
-                                      BooleanSupplier cancelRequested) {
-        List<TurnMessage> added = new ArrayList<>();
-        List<String> running = new ArrayList<>();
+    /**
+     * @param turn    the turn, whose journal takes the markers and what the calls tell
+     * @param written the turn's messages as they stood when the round began
+     */
+    private RoundOutcome advanceCalls(TurnContext turn, List<TurnMessage> written, BooleanSupplier cancelRequested) {
+        ToolCallListener listener = new JournalToolCallListener(turn.journal());
+        List<String> waitingFor = new ArrayList<>();
         boolean advanced = false;
 
-        for (ToolCall call : TurnHistory.runningToolCalls(turn)) {
-            TurnMessage output = collect(sessionId, call);
-            if (output == null) {
-                running.add(call.callId());
-            } else {
-                added.add(output);
-                advanced = true;
+        for (ToolCall call : TurnHistory.openToolCalls(written)) {
+            switch (TurnHistory.stateOf(written, call)) {
+                case ToolCallState.Over over -> { }
+                case ToolCallState.Waits waits -> waitingFor.add(call.callId());
+                case ToolCallState.GoesOn state -> {
+                    if (TurnHistory.handedOn(written, call.callId())) {
+                        // With the executor, and no word of it since: under way there, or gone.
+                        Optional<String> lost = agentRoundToolExecutor.lost(call.callId());
+                        if (lost.isEmpty()) {
+                            waitingFor.add(call.callId());
+                        } else {
+                            turn.journal().append(List.of(TurnMessage.toolResult(call.callId(), call.toolName(),
+                                    "Error: tool call was interrupted before completion: " + lost.get(), true)
+                                    .inTurn(turn.turnId())));
+                            advanced = true;
+                        }
+                    } else if (!cancelRequested.getAsBoolean()) {       // told to stop: what is not started yet stays unstarted
+                        // Just made, or answered: the marker is kept before the executor is asked.
+                        turn.journal().append(List.of(TurnMessage.dispatched(call.callId()).inTurn(turn.turnId())));
+                        agentRoundToolExecutor.execute(turn.turnId(), turn.sessionId(), call, state, listener);
+                        advanced = true;
+                    }
+                }
             }
-        }
-        for (ToolCall call : TurnHistory.runnableToolCalls(turn)) {
-            if (cancelRequested.getAsBoolean()) {
-                break;      // told to stop: what is not started yet stays unstarted
-            }
-            // Marker before the dispatch: the caller stores `added` in this order.
-            added.add(TurnMessage.dispatched(call.callId()));
-            agentRoundToolExecutor.execute(turnId, sessionId, call);
-            advanced = true;
         }
         RoundOutcome.Outcome outcome = advanced
                 ? RoundOutcome.Outcome.TOOLS_ADVANCED
                 : RoundOutcome.Outcome.WAITING;
-        return new RoundOutcome(added, outcome, Usage.ZERO, running);
-    }
-
-    /** Collect a result. {@code null} means: still running, the next round asks again. */
-    private TurnMessage collect(SessionId sessionId, ToolCall call) {
-        return switch (agentRoundToolExecutor.result(sessionId, call.callId())) {
-            case ToolResult.Finished finished ->
-                    TurnMessage.toolResult(call.callId(), call.toolName(), finished.output(), finished.failed())
-                            .withDuration(Duration.ofMillis(finished.durationMs()));
-            case ToolResult.Lost lost -> TurnMessage.toolResult(call.callId(), call.toolName(),
-                    "Error: tool call was interrupted before completion: " + lost.reason(), true);
-            case ToolResult.Running ignored -> null;
-        };
+        return new RoundOutcome(List.of(), outcome, Usage.ZERO, waitingFor);
     }
 }

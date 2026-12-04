@@ -13,7 +13,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -90,10 +90,9 @@ final class TurnCloseWorker implements TaskWorker {
         Optional<Turn> turn = queue.get(turnId).map(turnTaskMapper::turn);
         if (session.isPresent() && turn.isPresent()) {
             List<TurnMessage> written = sessionStore.messages(sessionId, turn.get().id());
-            AgentContext caller = new AgentContext(session.get(), turn.get().agent(), turn.get().id());
             ToolOutput.Completed closed = new ToolOutput.Completed(reasonOf(turn.get()), true);
             for (ToolCall call : TurnHistory.openToolCalls(written)) {
-                toolCallListener.ended(caller, call, closed, calls.stream()
+                toolCallListener.ended(turn.get().id(), sessionId, call, closed, calls.stream()
                         .filter(task -> call.callId().equals(task.payload().get(ToolCallWorker.CALL_ID))).findFirst()
                         .flatMap(task -> ToolCallWorker.ran(task.startedAt(), task.state(), task.endedAt())));
             }

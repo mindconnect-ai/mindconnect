@@ -7,10 +7,12 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.ToolCallState;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
+import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.taskqueue.TaskContext;
@@ -24,10 +26,10 @@ import ai.mindconnect.taskqueue.TaskStatus;
  *
  * <p>Every call the model asks for becomes a task; whether the tool exists,
  * may run, has to ask or hands its call on is decided where the task runs
- * ({@link ToolCallWorker}), which writes the call's result into the session
- * itself. So no result is handed to the round here: a call reads as running
- * until the turn reads its messages again and finds the result there. Only a
- * call whose task ended without writing one is lost, and the round says so in
+ * ({@link ToolCallWorker}), which reads how the call stands from the session's
+ * messages then and tells its own listener what the call asks and ends with.
+ * An answer wakes the call's task itself, so a call is handed on here once. A
+ * call whose task ended without a result is lost, and the round says so in
  * its place.
  *
  * <p>One executor serves one execution of its turn, and looks once at how the
@@ -53,7 +55,8 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
 
     /** Submits the tool call as a child task of the turn's task; a call started before is not started twice. */
     @Override
-    public void execute(TurnId turnId, SessionId sessionId, ToolCall call) {
+    public void execute(TurnId turnId, SessionId sessionId, ToolCall call, ToolCallState.GoesOn state,
+                        ToolCallListener listener) {
         if (taskOf(taskContext.children(), call.callId()).isPresent()) {
             return;
         }
@@ -70,20 +73,20 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
     }
 
     @Override
-    public ToolResult result(SessionId sessionId, String callId) {
+    public Optional<String> lost(String callId) {
         if (calls == null) {
             calls = taskContext.children();
             written = null;
         }
         Optional<TaskRecord> child = taskOf(calls, callId);
         if (child.isEmpty()) {
-            return new ToolResult.Lost("no task was ever started for the call");
+            return Optional.of("no task was ever started for the call");
         }
-        if (!child.get().status().terminal() || ToolCallWorker.resultOf(written(), callId).isPresent()) {
+        if (!child.get().status().terminal() || TurnHistory.resultOf(written(), callId).isPresent()) {
             // The task writes the result: it is among the messages the turn reads next, or will be.
-            return new ToolResult.Running();
+            return Optional.empty();
         }
-        return new ToolResult.Lost(child.get().status() == TaskStatus.FAILED
+        return Optional.of(child.get().status() == TaskStatus.FAILED
                 ? "its task failed: " + child.get().failure().message()
                 : child.get().status() == TaskStatus.CANCELLED ? "the call was cancelled"
                 : "its task ended without a result");

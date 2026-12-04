@@ -85,8 +85,8 @@ public interface SessionRuntime extends AutoCloseable {
 
     /**
      * Starts a new turn with {@code request} and waits until it stands still: completed, failed,
-     * cancelled, or waiting for an answer ({@link Turn#waitsForAnswer()}), which lists what it asks
-     * in its interruptions, for {@link #resume}. While another turn of the session runs or waits,
+     * cancelled, or waiting for an answer with nothing of it working any more
+     * ({@link Turn#waitsForAnswer()}), which lists all it asks in its interruptions, for {@link #resume}. While another turn of the session runs or waits,
      * the new one stands in line behind it and this call waits that long. A request asked for a
      * typed answer ({@link TurnRequest#answerAs}) gives it with {@link Turn#answer(Class)}.
      *

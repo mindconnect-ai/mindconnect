@@ -4,16 +4,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
+import java.util.Optional;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import ai.mindconnect.agent.loop.domain.ToolResult;
+import ai.mindconnect.agent.loop.domain.ToolCallState;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -21,6 +23,7 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
+import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 
@@ -68,6 +71,16 @@ class AgentLoopOpenAiLiveTest {
             return stored;
         }
 
+        @Override public TurnMessage updateMessageMetadata(String messageId, UnaryOperator<Map<String, Object>> change) {
+            for (int i = 0; i < messages.size(); i++) {
+                if (messageId.equals(messages.get(i).id())) {
+                    messages.set(i, messages.get(i).withMetadata(change.apply(messages.get(i).metadata())));
+                    return messages.get(i);
+                }
+            }
+            throw new IllegalArgumentException("There is no message " + messageId);
+        }
+
         @Override public boolean cancelRequested() {
             return false;
         }
@@ -80,7 +93,6 @@ class AgentLoopOpenAiLiveTest {
     /** Runs a tool at once, in the caller's thread; the next round collects the result. */
     private static final class ImmediateExecutor implements AgentRoundToolExecutor {
         private final Map<String, Function<Map<String, Object>, String>> tools;
-        private final Map<String, ToolResult> results = new HashMap<>();
         private final List<ToolCall> executed = new ArrayList<>();
         private Runnable whileExecuting = () -> { };
 
@@ -88,14 +100,16 @@ class AgentLoopOpenAiLiveTest {
             this.tools = tools;
         }
 
-        @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call) {
+        @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call, ToolCallState.GoesOn state,
+                                      ToolCallListener listener) {
             executed.add(call);
             whileExecuting.run();
-            results.put(call.callId(), ToolResult.ok(tools.get(call.toolName()).apply(call.arguments())));
+            listener.ended(requestId, sessionId, call, new ToolOutput.Completed(
+                    tools.get(call.toolName()).apply(call.arguments()), false), Optional.empty());
         }
 
-        @Override public ToolResult result(SessionId sessionId, String callId) {
-            return results.getOrDefault(callId, new ToolResult.Lost("unknown callId"));
+        @Override public Optional<String> lost(String callId) {
+            return Optional.of("unknown callId");
         }
 
         @Override public void cancel(TurnId requestId) {

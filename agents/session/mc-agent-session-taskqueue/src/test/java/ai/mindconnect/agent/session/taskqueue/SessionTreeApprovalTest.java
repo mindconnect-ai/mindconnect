@@ -373,7 +373,8 @@ class SessionTreeApprovalTest {
         assertThat(awaitRequest().interruptionId()).isEqualTo("c1");
         askOnceParked.set(false);
         await(() -> openAt(leadTurn).equals(List.of("c1")));
-        assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        // The call beside it still runs: the session works, though it asks already.
+        assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
         await(() -> timeLimit(leadTurn, "c1").isPresent());
 
         turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve("c1")));

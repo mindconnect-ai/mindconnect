@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.loop.adapter.memory;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -49,5 +52,24 @@ class InMemoryTurnJournalTest {
         journal.append(List.of(TurnMessage.assistant("one")));
 
         assertThat(before).isEmpty();
+    }
+
+    @Test
+    void a_stored_message_is_changed_in_one_step_and_comes_back_as_it_then_stands() {
+        InMemoryTurnJournal journal = new InMemoryTurnJournal();
+        TurnMessage question = journal.append(List.of(
+                TurnMessage.interruption("c1", "delete_file", "tool_approval", Map.of()))).getFirst();
+
+        TurnMessage changed = journal.updateMessageMetadata(question.id(), metadata -> {
+            Map<String, Object> noted = new HashMap<>(metadata);
+            noted.put("seen", true);
+            return noted;
+        });
+
+        assertThat(changed.id()).isEqualTo(question.id());
+        assertThat(changed.metadata()).containsEntry("seen", true).containsEntry("callId", "c1");
+        assertThat(journal.load()).containsExactly(changed);
+        assertThatThrownBy(() -> journal.updateMessageMetadata("9", metadata -> metadata))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

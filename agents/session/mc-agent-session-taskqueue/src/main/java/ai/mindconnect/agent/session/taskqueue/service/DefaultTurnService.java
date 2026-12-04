@@ -40,8 +40,8 @@ import ai.mindconnect.taskqueue.TaskRecord;
  * <p>The turns of one session run one after the other, in the order they
  * were submitted.
  *
- * <p>A turn one of whose calls has to ask reads as {@link TurnStatus#INTERRUPTED} until
- * {@link #submitResume(TurnId, List)} hands the answers to the calls that wait.
+ * <p>A turn whose calls have all ended or ask reads as {@link TurnStatus#INTERRUPTED} until
+ * {@link #submitResume(TurnId, List)} hands an answer to a call that waits.
  *
  * <p>What only this object knows is what the turns it ran said — events are
  * heard in the process whose workers published them.

@@ -1,8 +1,12 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BiFunction;
+import java.util.function.UnaryOperator;
 
 /**
  * What someone answered to an {@link Interruption}, handed back with the
@@ -14,7 +18,9 @@ import java.util.Optional;
  * <p>An answer has the kind of its question: {@link #approve}, {@link #approveForSession} and
  * {@link #reject} answer a {@link Interruption#TOOL_APPROVAL} and nothing else, {@link #text}
  * answers every other kind and no approval ({@link #decidesApproval()}). An answer of the wrong
- * kind is not delivered, and its question stays open.
+ * kind is not delivered, and its question stays open. Which question an answer is for says
+ * {@link TurnHistory#questionFor}; {@link #writeOnto} writes it there, for a bare loop and for a
+ * session alike.
  *
  * @param interruptionId which interruption this answers: its {@link Interruption#id()}, the id of
  *                       the call that waits — the answer is to what that call asked last
@@ -113,6 +119,25 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         // A note that ends its own sentence gets no second full stop.
         return declined + (declined.matches("(?s).*[.!?]$") ? "" : ".")
                 + " Do not request it again; go on without it, or ask the user what to do instead.";
+    }
+
+    /**
+     * Writes this answer onto {@code question} ({@link TurnHistory#questionFor}), in the store's one
+     * step of changing a message, and only where the question has none yet: the first answer is
+     * the one that counts ({@link TurnMessage#withInterruptionAnswer}).
+     *
+     * @param timedOut whether the answer is a time limit's, given because nobody answered
+     * @param update   the store's step: changes the metadata of the message of that id and returns
+     *                 the message as it then stands ({@code TurnJournal.updateMessageMetadata})
+     * @return the answered question as stored; empty where another answer was written first
+     */
+    public Optional<TurnMessage> writeOnto(TurnMessage question, boolean timedOut,
+                                           BiFunction<String, UnaryOperator<Map<String, Object>>, TurnMessage> update) {
+        String answerId = UUID.randomUUID().toString();
+        Instant at = Instant.now();
+        TurnMessage answered = update.apply(question.id(), metadata -> question.withMetadata(metadata)
+                .withInterruptionAnswer(answerId, this, at, timedOut).metadata());
+        return Optional.of(answered).filter(kept -> kept.interruptionAnswerId().filter(answerId::equals).isPresent());
     }
 
     /** What was said — the reply of {@link #text}, the note of {@link #reject}; empty where nothing, or only blanks, was. */

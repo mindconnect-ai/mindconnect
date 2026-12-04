@@ -2,22 +2,20 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolCallState;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionHook;
-import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.service.HookRunner;
@@ -33,17 +31,18 @@ import ai.mindconnect.taskqueue.TaskWorker;
  *
  * <p>What becomes of the call the task tells its {@link ToolCallListener}, which keeps it in the
  * turn's session, and the task decides nothing from what it remembers: every execution first
- * waits for the sub-agents the call was handed to, if any still work, and then reads the turn's
- * messages. Its state holds only where to look — that the call may ask ({@link #ASKS}), and for
- * a call handed to sub-agents who they are and since when it runs. A call
- * that has its result there is over. A call that has to ask somebody tells its question and parks
- * until it is woken; woken, it finds the answer on the question — an approval runs the call or
- * refuses it, any other answer is the call's result — or parks again while there is none. Every
- * other call runs, and its output is the result the task tells before it ends: a failed output is
- * no failed task, the model reads the error and the turn goes on. A call the tool hands to other
- * agents keeps its task open until their answers are its result. A call the user refused before
- * in the same turn — the same tool with the same arguments — is not asked about again: the
- * refusal is its result at once. A task told to stop tells nothing more of its call.
+ * waits for the sub-agents the call was handed to, if any still work, and then reads how the
+ * call stands from the turn's messages, as a bare loop reads it ({@link TurnHistory#stateOf}).
+ * Its state holds only where to look — that the call may ask ({@link #ASKS}), and for a call
+ * handed to sub-agents who they are and since when it runs. A call that has its result is over.
+ * A call that has to ask somebody tells its question and parks until it is woken; woken, it
+ * finds the answer on the question — an approval runs the call or refuses it, any other answer
+ * is the call's result — or parks again while there is none. Every other call runs, and its
+ * output is the result the task tells before it ends: a failed output is no failed task, the
+ * model reads the error and the turn goes on. A call the tool hands to other agents keeps its
+ * task open until their answers are its result. A call the user refused before in the same
+ * turn is not asked about again: the refusal is its result at once. A task told to stop tells
+ * nothing more of its call.
  */
 final class ToolCallWorker implements TaskWorker {
 
@@ -75,8 +74,7 @@ final class ToolCallWorker implements TaskWorker {
     private static final TaskOutcome STOPPED = TaskOutcome.done("stopped");
 
     private final SessionStore sessionStore;
-    private final SessionToolResolver sessionToolResolver;
-    private final HookRunner hookRunner;
+    private final SessionToolRunner toolRunner;
     private final TurnTaskMapper turnTaskMapper;
     private final DelegatedCallDispatcher delegatedCallDispatcher;
     private final ToolCallListener toolCallListener;
@@ -90,8 +88,7 @@ final class ToolCallWorker implements TaskWorker {
                    TurnTaskMapper turnTaskMapper, DelegatedCallDispatcher delegatedCallDispatcher,
                    ToolCallListener toolCallListener, ApprovalTimeLimit approvalTimeLimit) {
         this.sessionStore = sessionStore;
-        this.sessionToolResolver = sessionToolResolver;
-        this.hookRunner = hookRunner;
+        this.toolRunner = new SessionToolRunner(sessionToolResolver, hookRunner);
         this.turnTaskMapper = turnTaskMapper;
         this.delegatedCallDispatcher = delegatedCallDispatcher;
         this.toolCallListener = toolCallListener;
@@ -110,45 +107,39 @@ final class ToolCallWorker implements TaskWorker {
         Session session = sessionStore.find(SessionId.of((String) payload.get(SESSION_ID))).orElseThrow();
         TurnId turnId = TurnId.of((String) payload.get(TURN_ID));
         ToolCall call = call(payload);
-        List<TurnMessage> written = sessionStore.messages(session.id(), turnId);
-        Optional<TurnMessage> result = resultOf(written, call.callId());
-        if (result.isPresent()) {
+        return switch (TurnHistory.stateOf(sessionStore.messages(session.id(), turnId), call)) {
             // Run again after it wrote its result: the call is over, and nothing is run or written twice.
-            return ended(result.get().failed());
+            case ToolCallState.Over over -> ended(over.result().failed());
+            // Woken for nothing: the question is still open.
+            case ToolCallState.Waits waits -> awaitsAnswer(taskContext, waits.question());
+            case ToolCallState.Ends ends -> finished(goingOn(taskContext, session, turnId, call), ends.output());
+            // Handed to sub-agents, their answers are its result. Else it runs, and what an approval's
+            // answer means is for the hook that asked.
+            case ToolCallState.Runs runs -> {
+                Execution execution = goingOn(taskContext, session, turnId, call);
+                yield delegatedCallDispatcher.delegatedResult(taskContext)
+                        .map(delegated -> finished(execution, delegated))
+                        .orElseGet(() -> run(execution, runs.approval()));
+            }
+        };
+    }
+
+    /** The execution of a call that goes on: what it asked, if it asked, has its answer, and it asks no more. */
+    private Execution goingOn(TaskContext taskContext, Session session, TurnId turnId, ToolCall call) {
+        if (taskContext.state().containsKey(ASKS)) {
+            taskContext.updateState(Map.of());
         }
-        Execution execution = new Execution(taskContext,
+        return new Execution(taskContext,
                 new AgentContext(session, turnTaskMapper.turn(turnId).orElseThrow().agent(), turnId), call);
-        Optional<ToolOutput.Completed> delegated = delegatedCallDispatcher.delegatedResult(taskContext);
-        if (delegated.isPresent()) {
-            return finished(execution, delegated.get());
-        }
-        Optional<TurnMessage> asked = TurnHistory.lastInterruption(written, call.callId());
-        if (asked.isEmpty()) {
-            return TurnHistory.refusalOf(written, call)
-                    .map(refusal -> finished(execution, new ToolOutput.Completed(refusal.refusal(), true)))
-                    .orElseGet(() -> run(execution, Optional.empty()));
-        }
-        Optional<InterruptionAnswer> answer = asked.get().interruptionAnswer();
-        if (answer.isEmpty()) {
-            return awaitsAnswer(taskContext, asked.get());   // woken for nothing: the question is still open
-        }
-        taskContext.updateState(Map.of());
-        // What an approval's answer means is for the hook that asked; any other answer is the call's result.
-        return answer.get().decidesApproval()
-                ? run(execution, answer)
-                : finished(execution, new ToolOutput.Completed(answer.get().text().orElse(""), false));
     }
 
     /**
-     * Runs the hooks and the tool.
+     * Runs the call, its hooks around the tool, and goes on as its output says.
      *
      * @param answer what was answered to the call's tool approval, when it asked for one
      */
     private TaskOutcome run(Execution execution, Optional<InterruptionAnswer> answer) {
-        ToolOutput output = hookRunner.run(SessionHook.TOOL_CALL,
-                new ToolInvocation(execution.caller(), execution.call(), answer),
-                invocation -> run(invocation.call(), invocation.context()));
-        return switch (output) {
+        return switch (toolRunner.run(execution.caller(), execution.call(), answer)) {
             case ToolOutput.Completed completed -> finished(execution, completed);
             case ToolOutput.Interrupted interrupted -> asks(execution, interrupted);
             case ToolOutput.Delegated handedOn -> delegatedCallDispatcher
@@ -156,19 +147,6 @@ final class ToolCallWorker implements TaskWorker {
                     .map(result -> finished(execution, result))
                     .orElseGet(TaskOutcome::suspendUntilChildren);
         };
-    }
-
-    private ToolOutput run(ToolCall call, AgentContext context) {
-        Optional<Tool> tool = sessionToolResolver.forSession(context.agent(), context.session()).resolve(call.toolName());
-        if (tool.isEmpty()) {
-            return ToolOutput.failed("Error: there is no tool named " + call.toolName());
-        }
-        try {
-            return tool.get().execute(call);
-        } catch (RuntimeException e) {
-            // A tool that throws must not take the turn with it: the model reads the error and decides.
-            return ToolOutput.failed("Error: " + e.getMessage());
-        }
     }
 
     /**
@@ -180,7 +158,7 @@ final class ToolCallWorker implements TaskWorker {
             return STOPPED;
         }
         execution.taskContext().updateState(Map.of(ASKS, true));
-        toolCallListener.asked(execution.caller(), execution.call(), question);
+        toolCallListener.asked(execution.caller().turnId(), execution.caller().session().id(), execution.call(), question);
         // The question as it is kept, which its time limit is named by and the answer is written onto.
         return TurnHistory.lastInterruption(
                         sessionStore.messages(execution.caller().session().id(), execution.caller().turnId()),
@@ -206,7 +184,7 @@ final class ToolCallWorker implements TaskWorker {
         if (taskContext.cancelRequested()) {
             return STOPPED;
         }
-        toolCallListener.ended(execution.caller(), execution.call(), output,
+        toolCallListener.ended(execution.caller().turnId(), execution.caller().session().id(), execution.call(), output,
                 ran(taskContext.task().startedAt(), taskContext.state(), Instant.now()));
         return ended(output.failed());
     }
@@ -233,14 +211,6 @@ final class ToolCallWorker implements TaskWorker {
     /** The task's own result is a word for whoever looks at the queue; the call's result is in the session. */
     private static TaskOutcome ended(boolean failed) {
         return TaskOutcome.done(failed ? "failed" : "ok");
-    }
-
-    /** The result the call has among the turn's messages; empty while it has none. */
-    static Optional<TurnMessage> resultOf(List<TurnMessage> written, String callId) {
-        return written.stream()
-                .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT
-                        && message.callId().filter(callId::equals).isPresent())
-                .findFirst();
     }
 
     /** The call a tool call task's payload carries ({@link QueuedToolExecutor#execute}). */

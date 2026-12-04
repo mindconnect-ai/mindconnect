@@ -2,6 +2,8 @@ package ai.mindconnect.agent.loop.adapter.memory;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
@@ -32,6 +34,18 @@ public final class InMemoryTurnJournal implements TurnJournal {
             stored.add(withId);
         }
         return stored;
+    }
+
+    @Override
+    public synchronized TurnMessage updateMessageMetadata(String messageId, UnaryOperator<Map<String, Object>> change) {
+        for (int i = 0; i < messages.size(); i++) {
+            if (messageId.equals(messages.get(i).id())) {
+                TurnMessage changed = messages.get(i).withMetadata(change.apply(messages.get(i).metadata()));
+                messages.set(i, changed);
+                return changed;
+            }
+        }
+        throw new IllegalArgumentException("There is no message " + messageId);
     }
 
     @Override
