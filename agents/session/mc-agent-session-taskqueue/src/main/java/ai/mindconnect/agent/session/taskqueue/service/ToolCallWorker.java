@@ -31,8 +31,10 @@ import ai.mindconnect.taskqueue.TaskWorker;
  *
  * <p>The output is the task's result. A failed output is no failed task:
  * the model reads the error and the turn goes on. A call that interrupts
- * completes its task too and leaves the interruption in its state for the
- * turn to pick up. A call the tool hands to other agents keeps its task
+ * completes its task too, leaves the interruption in its state for the
+ * turn to pick up and wakes the turn to it: a turn parks until all of its
+ * calls have ended, and a question does not wait for the calls beside it.
+ * A call the tool hands to other agents keeps its task
  * open until their answers become its result.
  */
 final class ToolCallWorker implements TaskWorker {
@@ -49,6 +51,8 @@ final class ToolCallWorker implements TaskWorker {
     static final String FAILED = "failed";
     static final String INTERRUPT_KIND = "interruptKind";
     static final String INTERRUPT_DETAILS = "interruptDetails";
+    /** The kind of the message a call that asks sends its turn. */
+    static final String CALL_ASKED = "call-asked";
 
     private final SessionStore sessionStore;
     private final SessionToolResolver sessionToolResolver;
@@ -92,6 +96,7 @@ final class ToolCallWorker implements TaskWorker {
             case ToolOutput.Interrupted interrupted -> {
                 taskContext.updateState(Map.of(INTERRUPT_KIND, interrupted.kind(),
                         INTERRUPT_DETAILS, interrupted.details()));
+                taskContext.notifyParent(Map.of(TurnWorker.KIND, CALL_ASKED));
                 yield TaskOutcome.done("");
             }
             case ToolOutput.Delegated handedOn ->

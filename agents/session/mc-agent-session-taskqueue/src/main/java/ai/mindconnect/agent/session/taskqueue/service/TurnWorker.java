@@ -47,8 +47,9 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * Runs a turn as a task. One execution turns the agent loop as far as it
  * goes; when the loop stops to wait, the task parks — holding no thread —
  * and the queue wakes it: when its tool calls and sub-agents are done, or
- * when a message arrives. A turn that is interrupted parks the same way and
- * is woken by the caller's answers.
+ * when a message arrives — a call of its own that asks ({@link ToolCallWorker#CALL_ASKED}),
+ * the caller's answer to one. A turn that is interrupted parks the same way,
+ * on the calls that still run or, with none left, until it is answered.
  *
  * <p>The task is the turn's only record ({@link TurnTaskMapper}). What the
  * turn has said is in the session; what it has decided about its calls is
@@ -59,7 +60,7 @@ final class TurnWorker implements TaskWorker {
 
     private static final Logger log = LoggerFactory.getLogger(TurnWorker.class);
 
-    private static final String KIND = "kind";
+    static final String KIND = "kind";
     /** A notification from the caller: an answer to an interruption. */
     private static final String INTERRUPTION_ANSWER = "interruption-answer";
     /** In an answer: it is the approval time limit's rejection, not somebody's. */

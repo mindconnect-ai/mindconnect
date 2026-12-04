@@ -114,9 +114,11 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
 
     @SuppressWarnings("unchecked")
     private ToolResult resultOf(String callId, TaskRecord child) {
-        if (child.status() == TaskStatus.COMPLETED && child.state().containsKey(ToolCallWorker.INTERRUPT_KIND)) {
+        if (child.state().containsKey(ToolCallWorker.INTERRUPT_KIND)
+                && (child.status() == TaskStatus.COMPLETED || child.status() == TaskStatus.RUNNING)) {
             // The call asked instead of answering: from here on it waits for
-            // an answer from outside, not for a task.
+            // an answer from outside, not for a task. It says so before its task ends,
+            // and wakes the turn with it: the turn may look while the task is still ending.
             // The turn's call tasks stand in the order they were submitted, which is the order of the calls.
             callDecisionLog.interrupt(
                     ToolCallWorker.call(child.payload()),

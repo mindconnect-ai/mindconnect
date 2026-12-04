@@ -16,8 +16,10 @@ public enum TurnStatus {
 
     /**
      * Stopped because it has to ask: whether a tool may run, something of
-     * the user, a human colleague. The turn has come back — nothing more
-     * happens until the caller resumes it with answers to its interruptions.
+     * the user, a human colleague. The turn has come back as soon as one of
+     * its calls asks: the calls beside it run on and may ask too, and the turn
+     * goes on once the caller has resumed it with answers to its interruptions
+     * and every call is done.
      */
     INTERRUPTED,
 

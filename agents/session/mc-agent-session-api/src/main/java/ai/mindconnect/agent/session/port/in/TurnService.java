@@ -219,8 +219,9 @@ public interface TurnService {
     /**
      * Waits until the turn stands still — it has ended, or it waits for an answer to what it or a
      * sub-agent it waits for asked ({@link Turn#standsStill()}) — and returns it as it stands then;
-     * at once for a turn that stands still already. A sub-agent in the background that asks is no
-     * standstill of this turn, which runs on.
+     * at once for a turn that stands still already. A turn stands still as soon as one of its calls
+     * asks, while the calls beside it run on: what it lists then may grow. A sub-agent in the
+     * background that asks is no standstill of this turn, which runs on.
      *
      * <p>Asked of the turn itself, as {@link #find} reads it, and so in any process: a stop made by
      * this process ends the wait as soon as it is told, one made in another process within moments.

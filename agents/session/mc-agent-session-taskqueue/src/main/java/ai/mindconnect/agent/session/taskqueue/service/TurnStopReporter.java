@@ -75,8 +75,9 @@ final class TurnStopReporter implements TaskListener {
     /**
      * Parked: that the turn waits, where it stands still for an answer — to a question of its own
      * or to one of a sub-agent it waits for, which may have asked before this turn parked — and
-     * the time limit of each approval among its own. A turn that stands in its session's line or
-     * waits for its tools parks too, and asks nothing.
+     * the time limit of each approval among its own. It is told at every park with a question, so
+     * also while calls beside the one that asked still run. A turn that stands in its session's line
+     * or waits for nothing but its tools parks too, and asks nothing.
      */
     @Override
     public void onSuspended(TaskRecord task) {

@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
@@ -44,6 +46,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -73,6 +76,7 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
  * A session's events include the approvals of every session beneath it: a sub-agent's request
  * reaches the lead's stream with the turn to resume, {@code openInterruptions} lists what waits
  * in the whole tree, and an approval nobody answers is rejected once its time limit has passed.
+ * A call's request is told when the call asks, whatever the calls beside it still do.
  */
 class SessionTreeApprovalTest {
 
@@ -106,7 +110,7 @@ class SessionTreeApprovalTest {
     private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
             ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
     private static final AgentDefinition BOSS = new AgentDefinition("boss", "Delegates.", LEADS, ModelSettings.NONE,
-            ToolBinding.allOf("bash", "pause"), 5, Map.of()).withSubAgents(List.of("operator"));
+            ToolBinding.allOf("bash", "pause", "hold"), 5, Map.of()).withSubAgents(List.of("operator"));
     private static final String REPORT_START = "[sub-agent session operator-1]";
 
     private final ScriptedGateway model = new ScriptedGateway();
@@ -114,6 +118,12 @@ class SessionTreeApprovalTest {
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final List<StreamEvent> heard = new CopyOnWriteArrayList<>();
     private final AtomicBoolean paused = new AtomicBoolean();
+    private final AtomicInteger bashRuns = new AtomicInteger();
+    /** Keeps the {@code hold} tool running until a test lets it go. */
+    private final CountDownLatch held = new CountDownLatch(1);
+    /** While set, a call of the lead's turn is ruled on only once that turn is parked on its calls. */
+    private final AtomicBoolean askOnceParked = new AtomicBoolean();
+    private SessionRecording recording;
     private SessionService sessions;
     private TurnService turns;
     private Session lead;
@@ -137,20 +147,25 @@ class SessionTreeApprovalTest {
         registry.provide(TaskQueue.class, () -> queue);
         registry.install(new TaskQueuePlugin());
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(BOSS, OPERATOR)));
-        registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(bash(), pause()))));
+        registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(bash(), pause(), hold()))));
         registry.install(new SubAgentPlugin());
         registry.install(new PermissionPlugin());
-        registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
+        registry.contribute(PermissionRuleSource.class, any -> {
+            awaitLeadParked();
+            return List.of(new PermissionRule("bash", PermissionEffect.ASK));
+        });
         registry.set(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit);
         registry.start();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
-        sessions.listen(lead.id(), SessionRecording.ofEvents(event -> heard.add(event.event())));
+        recording = SessionRecording.ofEvents(event -> heard.add(event.event()));
+        sessions.listen(lead.id(), recording);
     }
 
     @AfterEach
     void stop() {
+        held.countDown();
         queue.close();
         registry.close();
     }
@@ -307,7 +322,117 @@ class SessionTreeApprovalTest {
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");
     }
 
+    @Test
+    void a_call_that_asks_beside_a_working_sub_agent_is_told_and_answered_while_the_sub_agent_goes_on()
+            throws InterruptedException {
+        assemble(Duration.ofMinutes(10));
+        model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
+                ToolCall.of("c2", "run_agent", Map.of("name", "operator", "message", "Run it.")))));
+        model.add(LEADS, TurnMessage.assistant("Both done."));
+        model.add(OPERATES, call("b1", "bash", Map.of()));
+        model.add(OPERATES, TurnMessage.assistant("Ran it."));
+        askOnceParked.set(true);
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it, and have it run."), TurnListener.NOBODY);
+
+        // The lead's own request is told though the sub-agent beside it has not ended: it asks too.
+        await(() -> requested().containsAll(List.of("c1", "b1")));
+        askOnceParked.set(false);
+        await(() -> openAt(leadTurn).equals(List.of("c1", "b1")));
+        assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(turns.openInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1", "b1");
+        assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        await(() -> recording.waits.stream().anyMatch(waiting -> waiting.id().equals(leadTurn)
+                && waiting.interruptions().stream().anyMatch(open -> open.id().equals("c1"))));
+
+        // Answered while the sub-agent still waits for its own answer, the call runs.
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        await(() -> bashRuns.get() == 1);
+        await(() -> openAt(leadTurn).equals(List.of("b1")));
+        assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+
+        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("b1")), TurnListener.NOBODY);
+        assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");
+        assertThat(bashRuns).hasValue(2);
+        assertThat(requested()).containsExactlyInAnyOrder("c1", "b1");
+    }
+
+    @Test
+    void a_call_answered_while_the_call_beside_it_still_runs_runs_and_the_turn_goes_on_once_both_are_done()
+            throws InterruptedException {
+        assemble(Duration.ofMinutes(10));
+        model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
+                ToolCall.of("c2", "hold", Map.of()))));
+        model.add(LEADS, TurnMessage.assistant("Both done."));
+        askOnceParked.set(true);
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
+
+        assertThat(awaitRequest().interruptionId()).isEqualTo("c1");
+        askOnceParked.set(false);
+        await(() -> openAt(leadTurn).equals(List.of("c1")));
+        assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").isPresent());
+
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        await(() -> bashRuns.get() == 1);
+        assertThat(turns.find(leadTurn).orElseThrow().status().isFinal()).as("the other call still runs").isFalse();
+        assertThat(turns.openInterruptions(lead.id())).isEmpty();
+
+        held.countDown();
+        assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");
+        assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    void a_turn_stopped_while_it_asks_beside_a_running_call_ends_with_all_of_its_calls() throws InterruptedException {
+        assemble(Duration.ofMinutes(10));
+        model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
+                ToolCall.of("c2", "hold", Map.of()))));
+        askOnceParked.set(true);
+
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
+        awaitRequest();
+        await(() -> openAt(leadTurn).equals(List.of("c1")));
+
+        turns.cancel(leadTurn);
+
+        assertThat(awaitEnd(leadTurn).status()).isEqualTo(TurnStatus.CANCELLED);
+        await(() -> queue.children(leadTurn.value()).stream().allMatch(child -> child.status().terminal()));
+        assertThat(turns.openInterruptions(lead.id())).isEmpty();
+        assertThat(bashRuns).hasValue(0);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────
+
+    /** The ids of the approvals requested so far, as heard on the lead. */
+    private List<String> requested() {
+        return heard.stream().filter(ApprovalRequested.class::isInstance).map(ApprovalRequested.class::cast)
+                .map(ApprovalRequested::interruptionId).toList();
+    }
+
+    private List<String> openAt(TurnId turnId) {
+        return turns.find(turnId).orElseThrow().interruptions().stream().map(Interruption::id).toList();
+    }
+
+    /**
+     * Holds a ruling on a call of the lead's turn back until that turn is parked on its calls: the
+     * call then asks after its turn has looked at it for the last time before it parked.
+     */
+    private void awaitLeadParked() {
+        long deadline = System.currentTimeMillis() + 3_000;
+        while (askOnceParked.get() && System.currentTimeMillis() < deadline
+                && turns.unfinishedTurn(lead.id()).map(turn -> queue.get(turn.id().value()).orElseThrow())
+                        .filter(task -> !queue.children(task.id()).isEmpty() && task.status() != TaskStatus.SUSPENDED)
+                        .isPresent()) {
+            try {
+                Thread.sleep(5);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
 
     private void startBackgroundOperator() throws InterruptedException {
         model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.", "background", true)));
@@ -353,8 +478,22 @@ class SessionTreeApprovalTest {
         return TurnMessage.toolCalls(List.of(ToolCall.of(callId, toolName, arguments)));
     }
 
-    private static Tool bash() {
-        return tool("bash", () -> "ran bash");
+    private Tool bash() {
+        return tool("bash", () -> {
+            bashRuns.incrementAndGet();
+            return "ran bash";
+        });
+    }
+
+    private Tool hold() {
+        return tool("hold", () -> {
+            try {
+                held.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return "held";
+        });
     }
 
     private Tool pause() {
