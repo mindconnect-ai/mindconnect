@@ -42,8 +42,8 @@ class StoredInterruptionShapeTest {
             {"id":"m3","turnId":"t1","type":"INTERRUPTION","content":[],"toolCalls":[],
              "metadata":{"callId":"c1","toolName":"bash","kind":"tool_approval",
                          "details":{"tool":"bash","arguments":{"command":"ls"},"forSession":true},
-                         "answer":{"approved":true,"remember":true},"answeredAt":"2026-12-01T10:00:00Z",
-                         "timedOut":false}}""";
+                         "answer":{"approved":true,"remember":true},"answerId":"a1",
+                         "answeredAt":"2026-12-01T10:00:00Z","timedOut":false}}""";
 
     private static final TurnMessage CALL = TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of("command", "ls"))))
             .inTurn(TurnId.of("t1"));
@@ -53,9 +53,8 @@ class StoredInterruptionShapeTest {
         TurnMessage question = TurnMessage.interruption("c1", "bash", Interruption.TOOL_APPROVAL,
                         Map.of("tool", "bash", Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true))
                 .inTurn(TurnId.of("t1")).stored("m3");
-        TurnMessage answered = new TurnMessage(question.id(), question.turnId(), question.type(), question.content(),
-                question.toolCalls(), TurnMessage.answered(question.metadata(), InterruptionAnswer.approveForSession("c1"),
-                        Instant.parse("2026-12-01T10:00:00Z"), false).orElseThrow());
+        TurnMessage answered = question.withInterruptionAnswer("a1", InterruptionAnswer.approveForSession("c1"),
+                Instant.parse("2026-12-01T10:00:00Z"), false);
 
         assertThat(JSON.readTree(JSON.writeValueAsString(MESSAGES.toJson(question)))).isEqualTo(JSON.readTree(STORED_QUESTION));
         assertThat(JSON.readTree(JSON.writeValueAsString(MESSAGES.toJson(answered)))).isEqualTo(JSON.readTree(STORED_ANSWERED));
@@ -67,7 +66,7 @@ class StoredInterruptionShapeTest {
 
         List<Interruption> open = TurnHistory.openInterruptions(SessionId.of("s1"), List.of(CALL, question));
 
-        assertThat(question.givenAnswer()).isEmpty();
+        assertThat(question.interruptionAnswer()).isEmpty();
         assertThat(open).singleElement().satisfies(asked -> {
             assertThat(asked.id()).isEqualTo("c1");
             assertThat(asked.turnId()).isEqualTo(TurnId.of("t1"));
@@ -82,9 +81,11 @@ class StoredInterruptionShapeTest {
     void a_stored_answer_reads_back_with_the_typed_readers_and_its_question_is_open_no_longer() throws Exception {
         TurnMessage answered = MESSAGES.fromJson(JSON.readValue(STORED_ANSWERED, new TypeReference<>() { }));
 
-        assertThat(answered.timedOut()).isFalse();
-        assertThat(answered.givenAnswer()).contains(InterruptionAnswer.approveForSession("c1"));
-        assertThat(answered.givenAnswer().orElseThrow().remember()).isTrue();
+        assertThat(answered.interruptionTimedOut()).isFalse();
+        assertThat(answered.interruptionAnsweredAt()).contains(Instant.parse("2026-12-01T10:00:00Z"));
+        assertThat(answered.interruptionAnswerId()).contains("a1");
+        assertThat(answered.interruptionAnswer()).contains(InterruptionAnswer.approveForSession("c1"));
+        assertThat(answered.interruptionAnswer().orElseThrow().remember()).isTrue();
         assertThat(TurnHistory.openInterruptions(SessionId.of("s1"), List.of(CALL, answered))).isEmpty();
     }
 }

@@ -154,6 +154,18 @@ class SynchronousToolExecutorApprovalTest {
     }
 
     @Test
+    void a_reply_in_words_is_no_answer_to_an_approval_which_stays_open() {
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "delete_file"));
+
+        assertThatThrownBy(() -> executor.answer(InterruptionAnswer.text("c1", "go ahead")))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).extracting(Interruption::id).containsExactly("c1");
+        assertThat(executor.result(SessionId.of("s1"), "c1")).isInstanceOf(ToolResult.Running.class);
+        assertThat(deletions).hasValue(0);
+    }
+
+    @Test
     void onlyAWaitingCallCanBeDecided() {
         assertThatThrownBy(() -> executor.answer(InterruptionAnswer.approve("c9")))
                 .isInstanceOf(IllegalArgumentException.class);

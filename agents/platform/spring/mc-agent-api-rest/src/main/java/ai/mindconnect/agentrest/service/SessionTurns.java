@@ -10,6 +10,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import org.springframework.stereotype.Service;
@@ -67,11 +68,14 @@ public class SessionTurns {
      *
      * @param forSession with {@code approved}: the tool may run for the rest of the session
      * @return the turn that took the answer: the session's own where it waits for the call, else
-     *         the turn that asked — a sub-agent's in the background; empty for a card that is stale
+     *         the turn that asked — a sub-agent's in the background; empty where the answer was
+     *         not delivered: somebody answered first, the approval time limit rejected the call,
+     *         its turn has ended, or no such call asked
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        return registry.get(TurnService.class)
-                .answer(sessionId, List.of(InterruptionAnswer.approval(callId, approved, forSession)), TurnListener.NOBODY)
-                .turns().stream().findFirst();
+        AnswerDelivery delivery = registry.get(TurnService.class)
+                .answer(sessionId, List.of(InterruptionAnswer.approval(callId, approved, forSession)), TurnListener.NOBODY);
+        // The turns also name those that took an approval for the session beside this one.
+        return delivery.notDelivered().isEmpty() ? delivery.turns().stream().findFirst() : Optional.empty();
     }
 }

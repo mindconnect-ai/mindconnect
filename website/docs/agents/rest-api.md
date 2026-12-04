@@ -70,7 +70,7 @@ place in the session and the message as the turn wrote it:
 
 `type` is `USER`, `ASSISTANT`, `TOOL_CALL`, `TOOL_DISPATCHED`, `TOOL_RESULT` or
 `INTERRUPTION` — what a call asked before it went on, with `callId`, `toolName`, `kind`
-and `details` in `metadata`, and `answer`, `answeredAt` and `timedOut` once it is answered. A
+and `details` in `metadata`, and `answer`, `answerId`, `answeredAt` and `timedOut` once it is answered. A
 content part names its kind: `{"kind": "text", "text": "…"}`, or
 `{"kind": "image", "source": {…}, "detail": "AUTO"}`. A tool result carries its
 text in `content` and `callId`, `toolName` and `failed` in `metadata`.
@@ -243,7 +243,7 @@ Each event is one JSON frame with a `type`:
 | `steered` | `text`, `taskId` (the message's id) — a message of the user entered the running turn; show it as the user's |
 | `approval_requested` | a tool is waiting for a human: `text` is the call id, `subSessionId` the session it was made in, `turnId` the turn that waits, `forSession` whether `scope=session` counts for it — see below |
 | `approval_resolved` | the request no longer waits: `text` is the call id, `turnId`, `subSessionId` as on the request, `verdict` is `APPROVED`, `REJECTED` or `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected); take the card away |
-| `incomplete` | `turnId`, `pendingApprovals` — the turn now waits for every question listed; it goes on once they are answered (see [Approvals](#approvals)) |
+| `incomplete` | `turnId`, `pendingApprovals` — the turn waits for an answer; the questions open at that moment are listed, and a call that still runs may ask after it (see [Approvals](#approvals)) |
 | `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `verdict` `CANCELLED` and no `reason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and absent on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
 | `error` | the turn failed; `text` is the message. Only on this endpoint — it is the chat stream's way of reporting a broken turn, not a runtime event |
 
@@ -368,8 +368,10 @@ stays open until the client leaves.
 
 A tool marked "needs approval" parks its call and the turn waits for a human.
 The chat stream says so twice: `approval_requested` in the moment a question
-is raised, then an `incomplete` frame listing every question the turn waits
-on, with which the chat stream ends:
+is raised, then an `incomplete` frame, with which the chat stream ends. The
+frame lists the questions open at that moment — a snapshot: the calls beside
+the one that asks run on, and one of them may ask after the frame, which the
+session stream tells and the list of open questions below holds:
 
 ```json
 {"type":"incomplete","turnId":"6f1c…",
@@ -400,11 +402,14 @@ curl -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID?app
 rule for that tool in this conversation, which also releases sibling calls of
 the same tool that are already parked — for a question whose `forSession` is
 `false` it allows this call only. 204 means the decision was delivered,
-404 means the card was stale and its task is gone. The call id is enough: the
+404 that it was not: nothing waits under that call id any more — somebody
+answered first, the approval time limit rejected the call, its turn has
+ended — or no such call ever asked. The call id is enough: the
 server answers the turn whose call waits, a sub-agent's when one asks. The turn goes on
 at once, and the session stream carries it: the `approval_resolved` frame, what
 the tool does, the answer and the `done` frame — or another `approval_requested`
-when the turn stops again, for instance at a second call made in parallel.
+whenever a call asks: a second call made in parallel asks beside the first, without
+waiting for it to be answered, and stays open while the first runs.
 Answer that one the same way. A client that only had the chat stream attaches
 to the session stream before it answers — `afterSeq=0`, filtered by the `turnId`
 of the `incomplete` frame — so it misses nothing of the continuation.
@@ -419,7 +424,7 @@ without another round of the model, and the new message starts a new turn.
 |---|---|
 | `GET /api/sessions/{id}/memory` | the prompt-assembly view: which messages are live, compressed or truncated, plus token accounting |
 | `POST /api/sessions/{id}/compress` | summarise older turns to reclaim context |
-| `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | drop a range of messages |
+| `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | drop a range of messages; `409` while the range holds messages of a turn that has not ended — cancel the turn first |
 
 See [working memory](./memory.md) for what the strategies do.
 

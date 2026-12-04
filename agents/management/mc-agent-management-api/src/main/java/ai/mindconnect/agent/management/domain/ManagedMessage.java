@@ -40,8 +40,6 @@ public record ManagedMessage(
     }
 
     private static OptionalLong durationOf(TurnMessage message) {
-        return message.metadata().get("durationMs") instanceof Number measured
-                ? OptionalLong.of(measured.longValue())
-                : OptionalLong.empty();
+        return message.duration().map(ran -> OptionalLong.of(ran.toMillis())).orElse(OptionalLong.empty());
     }
 }

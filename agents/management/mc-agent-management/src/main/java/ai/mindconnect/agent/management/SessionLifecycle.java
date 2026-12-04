@@ -14,6 +14,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
@@ -97,6 +98,25 @@ public final class SessionLifecycle implements SessionLifecycleListener {
 
     Optional<Turn> unfinishedTurn(SessionId sessionId) {
         return unfinishedTurn.apply(sessionId);
+    }
+
+    /**
+     * Keeps what the session's turn that has not ended wrote from being deleted from under it: the
+     * turn reads its messages again at every step, and a call of it that asks waits on the question
+     * it stored. Whoever wants those messages gone stops the turn first.
+     *
+     * @param written the session's messages as its store keeps them
+     * @throws IllegalStateException if a message whose sequence lies between {@code from} and
+     *                               {@code to}, both included, was written by that turn
+     */
+    void refuseDeleting(SessionId sessionId, List<StoredMessage> written, long from, long to) {
+        unfinishedTurn(sessionId).ifPresent(turn -> {
+            if (written.stream().anyMatch(stored -> stored.sequence() >= from && stored.sequence() <= to
+                    && turn.id().equals(stored.message().turnId()))) {
+                throw new IllegalStateException("Turn " + turn.id().value() + " of session " + sessionId.value()
+                        + " has not ended: stop it before deleting what it wrote");
+            }
+        });
     }
 
     /** What goes on in the session and the sessions beneath it right now. */

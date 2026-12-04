@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.service;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -192,7 +193,7 @@ public final class DefaultAgentRound implements AgentRound {
         return switch (agentRoundToolExecutor.result(sessionId, call.callId())) {
             case ToolResult.Finished finished ->
                     TurnMessage.toolResult(call.callId(), call.toolName(), finished.output(), finished.failed())
-                            .with("durationMs", finished.durationMs());
+                            .withDuration(Duration.ofMillis(finished.durationMs()));
             case ToolResult.Lost lost -> TurnMessage.toolResult(call.callId(), call.toolName(),
                     "Error: tool call was interrupted before completion: " + lost.reason(), true);
             case ToolResult.Running ignored -> null;

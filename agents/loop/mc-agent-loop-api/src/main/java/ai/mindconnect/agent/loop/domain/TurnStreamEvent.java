@@ -41,7 +41,7 @@ public sealed interface TurnStreamEvent extends StreamEvent
                 events.add(new ToolCallStarted(call.callId(), call.toolName(), call.arguments(), i));
             }
         } else if (message.type() == TurnMessage.Type.TOOL_RESULT) {
-            String callId = String.valueOf(message.callId().orElse(null));
+            String callId = message.callId().orElse("");
             String toolName = message.toolName().orElse("tool");
             events.add(message.failed()
                     ? new ToolCallFailed(callId, toolName, message.text())
@@ -122,7 +122,12 @@ public sealed interface TurnStreamEvent extends StreamEvent
         }
     }
 
-    /** A message is in the conversation now — the stored one, with its id. */
+    /**
+     * A message is in the conversation now — the stored one, with its id. A message told again
+     * under the same id replaces the one told before: the question of a call
+     * ({@link TurnMessage.Type#INTERRUPTION}) is told when it is asked and again, with its answer
+     * on it, when it is answered.
+     */
     record MessageWritten(TurnMessage message) implements TurnStreamEvent {
         @Override public String kind() {
             return "message";

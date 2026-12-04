@@ -32,8 +32,10 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * than the turn that asked for it.
  *
  * <p>What becomes of the call the task tells its {@link ToolCallListener}, which keeps it in the
- * turn's session, and the task remembers nothing of it: every execution first waits for the
- * sub-agents the call was handed to, if any still work, and then reads the turn's messages. A call
+ * turn's session, and the task decides nothing from what it remembers: every execution first
+ * waits for the sub-agents the call was handed to, if any still work, and then reads the turn's
+ * messages. Its state holds only where to look — that the call may ask ({@link #ASKS}), and for
+ * a call handed to sub-agents who they are and since when it runs. A call
  * that has its result there is over. A call that has to ask somebody tells its question and parks
  * until it is woken; woken, it finds the answer on the question — an approval runs the call or
  * refuses it, any other answer is the call's result — or parks again while there is none. Every
@@ -50,7 +52,7 @@ final class ToolCallWorker implements TaskWorker {
     static final String SESSION_ID = "sessionId";
     static final String CALL_ID = "callId";
     static final String TOOL_NAME = "toolName";
-    /** In the payload: the tool the called name stands for; a task queued before has none and stands for its name. */
+    /** In the payload: the tool the called name stands for. */
     static final String TOOL = "tool";
     static final String ARGUMENTS = "arguments";
     /**
@@ -59,6 +61,12 @@ final class ToolCallWorker implements TaskWorker {
      * that whoever reads how a turn stands reads its messages for no other call.
      */
     static final String ASKS = "asks";
+
+    /**
+     * In the state of a call handed to sub-agents: since when the call runs, which their work is
+     * part of ({@link #ran}).
+     */
+    static final String RAN_SINCE = "ranSince";
 
     /**
      * How the task of a call ends that was told to stop while it ran: it tells nothing of the call,
@@ -74,12 +82,8 @@ final class ToolCallWorker implements TaskWorker {
     private final ToolCallListener toolCallListener;
     private final ApprovalTimeLimit approvalTimeLimit;
 
-    /** One execution of the task: the call, where it was made, and since when it runs. */
-    record Execution(TaskContext taskContext, AgentContext caller, ToolCall call, Instant since) {
-
-        Execution since(Instant earlier) {
-            return new Execution(taskContext, caller, call, earlier);
-        }
+    /** One execution of the task: the call and where it was made. */
+    record Execution(TaskContext taskContext, AgentContext caller, ToolCall call) {
     }
 
     ToolCallWorker(SessionStore sessionStore, SessionToolResolver sessionToolResolver, HookRunner hookRunner,
@@ -113,11 +117,10 @@ final class ToolCallWorker implements TaskWorker {
             return ended(result.get().failed());
         }
         Execution execution = new Execution(taskContext,
-                new AgentContext(session, turnTaskMapper.turn(turnId).orElseThrow().agent(), turnId), call, Instant.now());
+                new AgentContext(session, turnTaskMapper.turn(turnId).orElseThrow().agent(), turnId), call);
         Optional<ToolOutput.Completed> delegated = delegatedCallDispatcher.delegatedResult(taskContext);
         if (delegated.isPresent()) {
-            // The call's work was its sub-agents': their wait is part of how long it ran.
-            return finished(execution.since(DelegatedCallDispatcher.ranSince(taskContext)), delegated.get());
+            return finished(execution, delegated.get());
         }
         Optional<TurnMessage> asked = TurnHistory.lastInterruption(written, call.callId());
         if (asked.isEmpty()) {
@@ -125,9 +128,9 @@ final class ToolCallWorker implements TaskWorker {
                     .map(refusal -> finished(execution, new ToolOutput.Completed(refusal.refusal(), true)))
                     .orElseGet(() -> run(execution, Optional.empty()));
         }
-        Optional<InterruptionAnswer> answer = asked.get().givenAnswer();
+        Optional<InterruptionAnswer> answer = asked.get().interruptionAnswer();
         if (answer.isEmpty()) {
-            return TaskOutcome.suspendUntilNotified();      // woken for nothing: the question is still open
+            return awaitsAnswer(taskContext, asked.get());   // woken for nothing: the question is still open
         }
         taskContext.updateState(Map.of());
         // What an approval's answer means is for the hook that asked; any other answer is the call's result.
@@ -170,7 +173,7 @@ final class ToolCallWorker implements TaskWorker {
 
     /**
      * The call cannot go on by itself: its question is told, and the task parks until somebody's
-     * answer wakes it. An approval nobody answers is rejected when its time limit passes.
+     * answer wakes it.
      */
     private TaskOutcome asks(Execution execution, ToolOutput.Interrupted question) {
         if (execution.taskContext().cancelRequested()) {
@@ -178,22 +181,53 @@ final class ToolCallWorker implements TaskWorker {
         }
         execution.taskContext().updateState(Map.of(ASKS, true));
         toolCallListener.asked(execution.caller(), execution.call(), question);
-        approvalTimeLimit.watch(execution.taskContext().task(), execution.caller().turnId(), execution.call().callId(),
-                question);
-        return TaskOutcome.suspendUntilNotified();
+        // The question as it is kept, which its time limit is named by and the answer is written onto.
+        return TurnHistory.lastInterruption(
+                        sessionStore.messages(execution.caller().session().id(), execution.caller().turnId()),
+                        execution.call().callId())
+                .map(kept -> awaitsAnswer(execution.taskContext(), kept))
+                .orElseGet(TaskOutcome::suspendUntilNotified);
     }
 
     /**
-     * The call is over: its result is told before the task ends, with how long the call ran in
-     * this execution — the time somebody took to answer is not in it.
+     * The call waits for the answer to the question it asked last, which has none: the task parks
+     * until it is woken. An approval nobody answers is rejected when its time limit passes; the
+     * limit is the question's, so it is started for every question the call asks, and started
+     * here it is also there for a question whose task died right after asking.
      */
+    private TaskOutcome awaitsAnswer(TaskContext taskContext, TurnMessage question) {
+        approvalTimeLimit.watch(taskContext.task(), question);
+        return TaskOutcome.suspendUntilNotified();
+    }
+
+    /** The call is over: its result is told before the task ends, with how long the call ran ({@link #ran}). */
     private TaskOutcome finished(Execution execution, ToolOutput.Completed output) {
-        if (execution.taskContext().cancelRequested()) {
+        TaskContext taskContext = execution.taskContext();
+        if (taskContext.cancelRequested()) {
             return STOPPED;
         }
         toolCallListener.ended(execution.caller(), execution.call(), output,
-                Duration.between(execution.since(), Instant.now()));
+                ran(taskContext.task().startedAt(), taskContext.state(), Instant.now()));
         return ended(output.failed());
+    }
+
+    /**
+     * How long the call of a task ran until {@code until}, the one rule for every result
+     * ({@link TurnMessage#withDuration}): from when its task last began to run, since a task that
+     * was woken with an answer begins anew and the time somebody took to answer is none of the
+     * call's; for a call handed to sub-agents from when the execution began that handed it on,
+     * their work being the call's ({@link #RAN_SINCE}). Empty for a call that waits for an answer
+     * ({@link #ASKS}) and for one whose task never began to run.
+     *
+     * @param startedAt when the call's task last began to run; {@code null} for one that never did
+     * @param state     the task's state as it stands
+     */
+    static Optional<Duration> ran(Instant startedAt, Map<String, Object> state, Instant until) {
+        if (state.containsKey(ASKS)) {
+            return Optional.empty();
+        }
+        Instant since = state.get(RAN_SINCE) instanceof String kept ? Instant.parse(kept) : startedAt;
+        return Optional.ofNullable(since).map(from -> Duration.between(from, until));
     }
 
     /** The task's own result is a word for whoever looks at the queue; the call's result is in the session. */

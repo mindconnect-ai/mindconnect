@@ -279,7 +279,8 @@ config you stored yourself is not changed.
   `status` is `IDLE`, `BUSY`, `NEEDS_APPROVAL` or `NEEDS_INPUT`.
 - `GET /api/sessions/{id}/history` answers with the session's messages:
   `sequence`, `sentAt` and `message` (`type` `USER`, `ASSISTANT`, `TOOL_CALL`,
-  `TOOL_DISPATCHED`, `TOOL_RESULT`; content parts with `kind`). It was
+  `TOOL_DISPATCHED`, `TOOL_RESULT`, `INTERRUPTION` — what a call asked, with its
+  answer; content parts with `kind`). It was
   `sequenceNum`, `senderType` and `content` as text.
 - `GET /api/users/{id}/stream` sends `session_started`, `session_titled`,
   `session_status` and `session_deleted`; `turn_started`, `turn_finished`,

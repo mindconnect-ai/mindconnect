@@ -321,6 +321,50 @@ class ChatTurnDrawingTest {
         assertThat(reloaded.indexOf(notice)).as("the note stands under the card").isGreaterThan(reloaded.indexOf("✗ slow"));
     }
 
+    /**
+     * A turn that fails while a call of it runs stops the call and closes it in the store, as a stop
+     * does: the open page is drawn from there, and shows what a page loaded afterwards shows.
+     */
+    @Test
+    void a_turn_that_fails_while_its_tool_runs_shows_the_closed_call_the_same_live_and_reloaded() throws Exception {
+        // The turn dies starting its second call, as with a queue that is gone, while the first one runs.
+        ((ai.mindconnect.taskqueue.local.LocalTaskQueue) registry.get(ai.mindconnect.taskqueue.TaskQueue.class))
+                .addAdvisor(new ai.mindconnect.taskqueue.TaskAdvisor() {
+                    @Override
+                    public ai.mindconnect.taskqueue.TaskSubmission beforeSubmit(ai.mindconnect.taskqueue.TaskSubmission submission) {
+                        if ("e1".equals(submission.payload().get("callId"))) {
+                            throw new IllegalStateException("the queue is gone");
+                        }
+                        return submission;
+                    }
+                });
+        script.add(TurnMessage.toolCalls(List.of(
+                ToolCall.of("h1", "hold", Map.of()), ToolCall.of("e1", "echo", Map.of("say", "never")))));
+        Page page = attach();
+
+        controller.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
+
+        String reason = "The turn failed before the tool finished: the queue is gone";
+        java.util.regex.Pattern card = java.util.regex.Pattern.compile("✗ hold  \\((\\d+) ms\\)");
+        // Whichever is told first, the turn's end or the results that close its calls: the cards say what is stored.
+        page.waitFor(frame -> card.matcher(frame).find());
+        page.waitFor(frame -> frame.contains("✗ echo"));
+        page.waitFor(ChatTurnDrawingTest::isDone);
+        String live = page.since(0).stream().filter(frame -> card.matcher(frame).find())
+                .reduce((first, last) -> last).orElseThrow();
+        String reloaded = rendered();
+
+        java.util.regex.Matcher drawnLive = card.matcher(live);
+        java.util.regex.Matcher drawnReloaded = card.matcher(reloaded);
+        assertThat(drawnLive.find()).isTrue();
+        assertThat(drawnReloaded.find()).as("the reloaded page shows the call failed, with its duration").isTrue();
+        assertThat(drawnReloaded.group(1)).as("the reloaded page says what the open page said").isEqualTo(drawnLive.group(1));
+        assertThat(live).contains(reason);
+        assertThat(reloaded).contains(reason).contains("✗ echo").doesNotContain(runningCard());
+        assertThat(page.since(0)).as("the turn's end says that it failed")
+                .anyMatch(frame -> frame.contains("The turn failed:") && frame.contains("the queue is gone"));
+    }
+
     /** Stopped while the model writes, the turn keeps what it said and ends as a done whose status is cancelled. */
     @Test
     void a_turn_stopped_while_the_answer_streams_keeps_it_and_says_it_was_cancelled() throws Exception {
@@ -421,7 +465,7 @@ class ChatTurnDrawingTest {
         page.waitFor(frame -> frame.contains("approval-c1"));
         page.waitFor(frame -> frame.contains("echo early") && frame.contains("-e1-summary"));
         assertThat(page.since(0)).as("the question still stands").noneMatch(ChatTurnDrawingTest::isDone)
-                .noneMatch(frame -> frame.contains("\"op\":\"REMOVE\"") && frame.contains("approval-c1"));
+                .noneMatch(frame -> takesAway(frame, "approval-c1"));
         assertThat(rendered()).as("a page rendered now shows the result, the other call running and its question")
                 .contains("echo early").contains(runningCard("c1")).contains("approval-c1");
 
@@ -448,7 +492,7 @@ class ChatTurnDrawingTest {
         assertThat(answered).as("the answer takes its own card away").contains("\"approval-c1\"").doesNotContain("approval-c2");
         page.waitFor(frame -> frame.contains(runningCard("c1")) && frame.contains("slow done"), answeredAt);
         assertThat(page.since(answeredAt)).as("the other question stands on the open page")
-                .noneMatch(frame -> frame.contains("\"op\":\"REMOVE\"") && frame.contains("approval-c2"))
+                .noneMatch(frame -> takesAway(frame, "approval-c2"))
                 .noneMatch(ChatTurnDrawingTest::isDone);
         assertThat(rendered()).as("and on a page rendered now").contains("approval-c2").doesNotContain("approval-c1");
 
@@ -615,6 +659,11 @@ class ChatTurnDrawingTest {
             if (frames.get(i).contains(text)) return i;
         }
         return -1;
+    }
+
+    /** Whether the frame takes the card away for good: a card drawn again goes and comes back in one frame. */
+    private static boolean takesAway(String frame, String card) {
+        return frame.contains("\"op\":\"REMOVE\"") && frame.contains(card) && !frame.contains("\"op\":\"APPEND\"");
     }
 
     private static boolean isDone(String frame) {

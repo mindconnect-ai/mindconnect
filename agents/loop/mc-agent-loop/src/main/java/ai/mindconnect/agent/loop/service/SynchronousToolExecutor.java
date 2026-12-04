@@ -32,7 +32,9 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  * one whose tool asked instead of answering waits after. Either reads as
  * running, so the turn ends waiting for tools; the caller answers each and
  * resumes the turn. An approval runs the call or refuses it, every other
- * answer is the call's result.
+ * answer is the call's result; an answer of another kind than the question
+ * ({@link InterruptionAnswer#decidesApproval()}) is refused and the call
+ * waits on.
  *
  * <p>A call whose tool hands its work to other agents runs each of them
  * through the {@link AgentRunner}, one after the other, and their answers are
@@ -113,13 +115,18 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
 
     @Override
     public void answer(InterruptionAnswer answer) {
-        Interruption interruption = waiting.remove(answer.interruptionId());
+        Interruption interruption = waiting.get(answer.interruptionId());
         if (interruption == null) {
             throw new IllegalArgumentException("No call " + answer.interruptionId() + " is waiting for an answer");
         }
-        String said = answer.text().orElse(null);
-        if (!Interruption.TOOL_APPROVAL.equals(interruption.kind())) {
-            results.put(interruption.id(), ToolResult.ok(said == null ? "" : said));
+        boolean approval = Interruption.TOOL_APPROVAL.equals(interruption.kind());
+        if (approval != answer.decidesApproval()) {
+            throw new IllegalArgumentException("Call " + answer.interruptionId() + " asks for "
+                    + (approval ? "an approval, which a reply in words does not decide" : "a reply, which an approval is not"));
+        }
+        waiting.remove(answer.interruptionId());
+        if (!approval) {
+            results.put(interruption.id(), ToolResult.ok(answer.text().orElse("")));
         } else if (answer.approved()) {
             if (answer.remember()) {
                 alwaysApproved.add(interruption.call().tool());

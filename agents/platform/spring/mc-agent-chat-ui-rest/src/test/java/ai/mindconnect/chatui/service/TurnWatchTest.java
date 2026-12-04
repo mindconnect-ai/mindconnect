@@ -204,7 +204,7 @@ class TurnWatchTest {
     }
 
     @Test
-    void a_question_is_drawn_when_it_is_told_before_any_turn_stands_still_with_it() {
+    void a_question_is_drawn_when_it_is_told_before_any_turn_stands_still_with_it_and_from_the_list_at_each_standstill() {
         watch();
         tell(text(CHAT, FIRST, "asking a sub-agent"));
         Interruption question = question("c1", SUB, SUB_TURN);
@@ -217,9 +217,34 @@ class TurnWatchTest {
         tellWaiting(turn(SUB, SUB_TURN, TurnStatus.INTERRUPTED, question));
         tellWaiting(turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question));
 
-        assertThat(drawn).as("a standstill draws no question").containsExactly("asked c1");
+        assertThat(drawn).as("each standstill draws what is listed; the drawer draws a question once")
+                .containsExactly("asked c1", "asked c1", "asked c1");
         assertThat(drawings.getFirst().heard()).as("the chat's turn is told its own wait, not the sub-agent's")
                 .filteredOn(Turn.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    void a_question_asked_before_anybody_heard_the_chat_is_drawn_when_a_page_attaches() {
+        // Asked after the page was rendered and before its stream was there: nobody heard it told.
+        unfinished = turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question("c1", CHAT, FIRST));
+        open = List.of(question("c1", CHAT, FIRST));
+        TurnWatch watch = watch();
+
+        watch.pageAttached();
+
+        assertThat(drawn).containsExactly("asked c1");
+    }
+
+    @Test
+    void a_question_whose_telling_was_lost_is_drawn_when_its_turn_stands_still() {
+        watch();
+        tell(text(CHAT, FIRST, "Let me run it."));
+        Interruption question = question("c1", CHAT, FIRST);
+        open = List.of(question);
+
+        tellWaiting(turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question));
+
+        assertThat(drawn).containsExactly("asked c1");
     }
 
     @Test
@@ -271,10 +296,10 @@ class TurnWatchTest {
         open = List.of(second);
         tell(event(SUB, SUB_TURN, new SessionStreamEvent.ApprovalResolved("c1", SUB, SUB_TURN,
                 SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
-        // With the first answered the turn stands still again, with what is left.
+        // With the first answered the turn stands still again, with what is left: that is drawn, the answered one is not.
         tellWaiting(turn(SUB, SUB_TURN, TurnStatus.INTERRUPTED, second));
 
-        assertThat(drawn).containsExactly("asked c1", "asked c2", "settled c1");
+        assertThat(drawn).containsExactly("asked c1", "asked c2", "settled c1", "asked c2");
     }
 
     @Test
@@ -299,9 +324,8 @@ class TurnWatchTest {
         tell(text(CHAT, FIRST, "Let me run it."));
         tellAsked(question("c1", CHAT, FIRST));
         TurnMessage question = written.get(FIRST).getLast();
-        written.put(FIRST, List.of(written.get(FIRST).getFirst(), new TurnMessage(question.id(), FIRST,
-                TurnMessage.Type.INTERRUPTION, List.of(), List.of(), TurnMessage.answered(question.metadata(),
-                        InterruptionAnswer.approve("c1"), java.time.Instant.now(), false).orElseThrow())));
+        written.put(FIRST, List.of(written.get(FIRST).getFirst(),
+                question.withInterruptionAnswer("a1", InterruptionAnswer.approve("c1"), java.time.Instant.now(), false)));
         open = List.of();
         tell(event(CHAT, FIRST, new SessionStreamEvent.ApprovalResolved("c1", CHAT, FIRST,
                 SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
@@ -342,10 +366,12 @@ class TurnWatchTest {
 
         tell(text(CHAT, FIRST, "Let me run it."));
         tellEnded(turn(CHAT, FIRST, TurnStatus.CANCELLED));
+        // Told as a call's own result is: its event, then the stored message.
+        tell(event(CHAT, FIRST, new ai.mindconnect.agent.loop.domain.TurnStreamEvent.ToolCallFailed("c1", "bash", "Cancelled")));
         tell(event(CHAT, FIRST, closing));
 
         assertThat(drawings).as("the turn that ended is not drawn anew").hasSize(1);
-        assertThat(drawn).containsExactly("redraw");
+        assertThat(drawn).as("the stored message brings the list, once").containsExactly("redraw");
     }
 
     @Test

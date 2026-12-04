@@ -242,8 +242,8 @@ class ToolResultPluginTest {
             }
 
             @Override
-            public void updateMessageMetadata(SessionId sessionId, String messageId,
-                                              UnaryOperator<Map<String, Object>> change) {
+            public TurnMessage updateMessageMetadata(SessionId sessionId, String messageId,
+                                                     UnaryOperator<Map<String, Object>> change) {
                 throw new UnsupportedOperationException();
             }
         };

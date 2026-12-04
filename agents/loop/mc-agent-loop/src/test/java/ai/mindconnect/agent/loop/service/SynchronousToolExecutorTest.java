@@ -108,6 +108,16 @@ class SynchronousToolExecutorTest {
     }
 
     @Test
+    void an_approval_is_no_answer_to_a_question_which_stays_open() {
+        executor.execute(TurnId.of("r1"), SessionId.of("s1"), call("c1", "ask", Map.of("question", "Which year?")));
+
+        assertThatThrownBy(() -> executor.answer(InterruptionAnswer.approve("c1"))).isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(executor.waitingInterruptions(TurnId.of("r1"))).extracting(Interruption::id).containsExactly("c1");
+        assertThat(executor.result(SessionId.of("s1"), "c1")).isInstanceOf(ToolResult.Running.class);
+    }
+
+    @Test
     void answering_a_call_that_does_not_wait_is_refused() {
         assertThatThrownBy(() -> executor.answer(InterruptionAnswer.text("c9", "yes"))).isInstanceOf(IllegalArgumentException.class);
     }

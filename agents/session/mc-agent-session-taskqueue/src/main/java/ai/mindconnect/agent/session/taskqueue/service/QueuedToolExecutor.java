@@ -9,6 +9,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolResult;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -28,12 +29,21 @@ import ai.mindconnect.taskqueue.TaskStatus;
  * until the turn reads its messages again and finds the result there. Only a
  * call whose task ended without writing one is lost, and the round says so in
  * its place.
+ *
+ * <p>One executor serves one execution of its turn, and looks once at how the
+ * calls stand: the tasks first, the turn's messages after — a task that has
+ * ended wrote its result before, so the messages read after it hold it — and
+ * anew only after it started a call.
  */
 final class QueuedToolExecutor implements AgentRoundToolExecutor {
 
     private final TaskContext taskContext;
     private final SessionStore sessionStore;
     private final Turn turn;
+    /** The tasks of the turn's calls as they stood at the look; {@code null} before it and after a call was started. */
+    private List<TaskRecord> calls;
+    /** The turn's messages, read after {@link #calls} and only once one of them had ended; {@code null} until then. */
+    private List<TurnMessage> written;
 
     QueuedToolExecutor(TaskContext taskContext, SessionStore sessionStore, Turn turn) {
         this.taskContext = taskContext;
@@ -44,7 +54,7 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
     /** Submits the tool call as a child task of the turn's task; a call started before is not started twice. */
     @Override
     public void execute(TurnId turnId, SessionId sessionId, ToolCall call) {
-        if (childOf(call.callId()).isPresent()) {
+        if (taskOf(taskContext.children(), call.callId()).isPresent()) {
             return;
         }
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -56,16 +66,20 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
         payload.put(ToolCallWorker.ARGUMENTS, call.arguments());
         payload.put(ToolCallWorker.TOOL, call.tool());
         taskContext.submitChild(ToolCallWorker.TYPE, payload);
+        calls = null;
     }
 
     @Override
     public ToolResult result(SessionId sessionId, String callId) {
-        Optional<TaskRecord> child = childOf(callId);
+        if (calls == null) {
+            calls = taskContext.children();
+            written = null;
+        }
+        Optional<TaskRecord> child = taskOf(calls, callId);
         if (child.isEmpty()) {
             return new ToolResult.Lost("no task was ever started for the call");
         }
-        if (!child.get().status().terminal() || ToolCallWorker.resultOf(
-                sessionStore.messages(turn.sessionId(), turn.id()), callId).isPresent()) {
+        if (!child.get().status().terminal() || ToolCallWorker.resultOf(written(), callId).isPresent()) {
             // The task writes the result: it is among the messages the turn reads next, or will be.
             return new ToolResult.Running();
         }
@@ -75,9 +89,15 @@ final class QueuedToolExecutor implements AgentRoundToolExecutor {
                 : "its task ended without a result");
     }
 
-    private Optional<TaskRecord> childOf(String callId) {
-        List<TaskRecord> children = taskContext.children();
-        return children.stream()
+    private List<TurnMessage> written() {
+        if (written == null) {
+            written = sessionStore.messages(turn.sessionId(), turn.id());
+        }
+        return written;
+    }
+
+    private static Optional<TaskRecord> taskOf(List<TaskRecord> calls, String callId) {
+        return calls.stream()
                 .filter(child -> callId.equals(child.payload().get(ToolCallWorker.CALL_ID)))
                 .findFirst();
     }

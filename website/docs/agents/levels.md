@@ -157,12 +157,12 @@ with an `IllegalArgumentException` that names the part.
 | List | — | `SessionService.list(userId)` | same | `sessionManagement().list(user)`, with title and status | same; REST, Admin UI |
 | Fork | — | `open(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
 | Child sessions | — | sub-agents' sessions and forks as children; `listen(sessionId, …)` hears them, `SessionService.usageIncludingChildSessions` counts them | same | also `sessionManagement().children(id)` | same |
-| Edit and delete | — | — (`getMessages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)`, `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
+| Edit and delete | — | — (`getMessages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)` (refused for what a turn that has not ended wrote), `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
 | Deleted after a time without activity | — | — (the session level has no delete) | — | `sessions.retention` (`SessionRetentionPlugin.RETENTION`); unset, 24 hours for sessions in memory, never for sessions on files or in Postgres | `mindconnect.sessions.retention`, same defaults |
 | Images and documents | `TurnMessage.user(List<ContentPart>)` | `run(new TurnRequest(sessionId, List<ContentPart>, Map.of()))` | same | same, and `attachFile(id, attachment)` for the whole session | same |
 | Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `SessionService.usage(id)`, `usageIncludingChildSessions(id)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |
 | Title | — | found after the first turn (`SessionTitleGeneratorPlugin`) | same | same, and `rename(id, title)` | same |
-| Status | `TurnOutcome.status()`: `COMPLETED`, `INCOMPLETE`, `CANCELLED`, `WAITING` | `TurnService.sessionStatus(id)`: `IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`, told to a `SessionListener` as `StatusChanged`; `TurnService.awaitIdle(id, timeout)` | same | the same status kept with the session: `ManagedSession.status()` | same |
+| Status | `TurnOutcome.status()`: `COMPLETED`, `INCOMPLETE`, `CANCELLED`, `WAITING`, `INTERRUPTED` | `TurnService.sessionStatus(id)`: `IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`, told to a `SessionListener` as `StatusChanged`; `TurnService.awaitIdle(id, timeout)` | same | the same status kept with the session: `ManagedSession.status()` | same |
 
 ## Extending
 

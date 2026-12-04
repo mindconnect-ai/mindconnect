@@ -11,7 +11,13 @@ import java.util.Optional;
  * reads keys. Underneath the answer is a map — the shape a parked turn
  * stores and a client sends — whose keys stay as they are.
  *
- * @param interruptionId which interruption this answers: its {@link Interruption#id()}
+ * <p>An answer has the kind of its question: {@link #approve}, {@link #approveForSession} and
+ * {@link #reject} answer a {@link Interruption#TOOL_APPROVAL} and nothing else, {@link #text}
+ * answers every other kind and no approval ({@link #decidesApproval()}). An answer of the wrong
+ * kind is not delivered, and its question stays open.
+ *
+ * @param interruptionId which interruption this answers: its {@link Interruption#id()}, the id of
+ *                       the call that waits — the answer is to what that call asked last
  * @param answer         the answer as data; the factories write it, the readers read it
  */
 public record InterruptionAnswer(String interruptionId, Map<String, Object> answer) {
@@ -34,7 +40,7 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         answer = Map.copyOf(given);
     }
 
-    /** The call may run, this once. */
+    /** The call may run, this once. Answers a tool approval; no answer to any other question. */
     public static InterruptionAnswer approve(String interruptionId) {
         return new InterruptionAnswer(interruptionId, Map.of(APPROVED, true));
     }
@@ -42,12 +48,16 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
     /**
      * The call may run, and the tool is not to be asked about again in this session — under whatever
      * name it is called. Counts only where a remembered approval does; an {@code ask} rule asks again.
+     * Answers a tool approval; no answer to any other question.
      */
     public static InterruptionAnswer approveForSession(String interruptionId) {
         return new InterruptionAnswer(interruptionId, Map.of(APPROVED, true, REMEMBER, true));
     }
 
-    /** The call may not run; {@code note}, which may be {@code null}, is what the model reads instead of a result. */
+    /**
+     * The call may not run; {@code note}, which may be {@code null}, is what the model reads instead
+     * of a result. Answers a tool approval; no answer to any other question.
+     */
     public static InterruptionAnswer reject(String interruptionId, String note) {
         Map<String, Object> answer = new LinkedHashMap<>();
         answer.put(APPROVED, false);
@@ -68,7 +78,7 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         return remember ? approveForSession(interruptionId) : approve(interruptionId);
     }
 
-    /** A reply in words — to a question, a hand-off — which becomes the call's result. */
+    /** A reply in words — to a question, a hand-off — which becomes the call's result. No answer to a tool approval. */
     public static InterruptionAnswer text(String interruptionId, String text) {
         Map<String, Object> answer = new LinkedHashMap<>();
         answer.put(TEXT, text);

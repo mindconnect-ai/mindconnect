@@ -203,6 +203,7 @@ public interface SessionManagement {
      *
      * @return how many were deleted
      * @throws IllegalArgumentException if there is no such session
+     * @throws IllegalStateException    as {@link #deleteRange} does
      */
     int deleteFrom(SessionId sessionId, long sequence);
 
@@ -212,6 +213,7 @@ public interface SessionManagement {
      *
      * @return how many were deleted
      * @throws IllegalArgumentException if there is no such session, or no such message in it
+     * @throws IllegalStateException    as {@link #deleteRange} does
      */
     default int deleteFrom(SessionId sessionId, String messageId) {
         long sequence = getMessages(sessionId).stream()
@@ -225,10 +227,15 @@ public interface SessionManagement {
 
     /**
      * Deletes the messages whose sequence lies between {@code from} and
-     * {@code to}, both included.
+     * {@code to}, both included. What a turn that has not ended wrote is not
+     * deleted from under it — it runs, or waits for an answer to a question
+     * that is one of those messages: the turn is stopped first and has ended
+     * ({@code TurnService.cancel}, {@code TurnService.awaitStandstill}).
      *
      * @return how many were deleted
      * @throws IllegalArgumentException if there is no such session
+     * @throws IllegalStateException    if a message in the range was written by the session's turn
+     *                                  that has not ended; nothing is deleted
      */
     int deleteRange(SessionId sessionId, long from, long to);
 

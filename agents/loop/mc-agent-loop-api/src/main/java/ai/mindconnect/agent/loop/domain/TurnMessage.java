@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,7 +27,8 @@ import java.util.stream.Collectors;
  * {@link Type#TOOL_RESULT}, {@code callIds} on {@link Type#TOOL_CALL}. An
  * adapter that maps stored messages into this type must fill those keys.
  * What a call asks somebody outside is a message too ({@link Type#INTERRUPTION}),
- * and the answer is written onto it: a session keeps it, no model reads it.
+ * and the answer is written onto it: a session keeps it, no model reads it
+ * ({@link TurnHistory#asModelReadsIt}).
  * The loop adds its own: {@code inputTokens} and {@code outputTokens} on the
  * message a model call produced, with {@code cachedInputTokens} and
  * {@code reasoningTokens} where not zero ({@link #withUsage}), from which a turn's
@@ -64,8 +66,10 @@ public record TurnMessage(
     private static final String KIND = "kind";
     private static final String DETAILS = "details";
     private static final String ANSWER = "answer";
+    private static final String ANSWER_ID = "answerId";
     private static final String ANSWERED_AT = "answeredAt";
     private static final String TIMED_OUT = "timedOut";
+    private static final String DURATION_MS = "durationMs";
 
     /** What a message is — sender and kind in one, as far as the loop tells them apart. */
     public enum Type {
@@ -93,7 +97,14 @@ public record TurnMessage(
          * The call {@code metadata.callId} asks somebody outside before it goes on: {@code metadata.kind}
          * says what, {@code metadata.details} what whoever answers needs to know. Open until its
          * answer is written onto it: {@code metadata.answer} as it was given, {@code metadata.answeredAt}
-         * when, {@code metadata.timedOut} whether nobody gave it in time. Never sent to a model.
+         * when, {@code metadata.timedOut} whether nobody gave it in time, {@code metadata.answerId}
+         * which giving of an answer it was. The answered message keeps its id: told again under
+         * that id, it replaces the open one told before. Never sent to a model
+         * ({@link TurnHistory#asModelReadsIt}).
+         *
+         * <p>A session writes these messages, one for each question of a call
+         * ({@code TurnService}). The journal of a bare loop holds none: there a question waits in
+         * the executor until {@code AgentLoop.resume} answers it.
          */
         INTERRUPTION
     }
@@ -156,24 +167,26 @@ public record TurnMessage(
     }
 
     /**
-     * The metadata of an {@link Type#INTERRUPTION} with its answer written onto it; empty for one
-     * that has an answer already. Applied as the store's one step of changing a message's metadata,
-     * it makes the first answer the one that counts.
+     * Copy of an {@link Type#INTERRUPTION} with its answer written onto it; the message itself
+     * where it has an answer already, so the first answer is the one that counts. Whoever answers
+     * applies it to the message as the store holds it, in the store's one step of changing a message.
      *
-     * @param interruptionMetadata the question's metadata as the store holds it at that moment
-     * @param at                   when the answer was given
-     * @param timedOut             whether the answer is the time limit's, given because nobody answered
+     * @param answerId names this giving of the answer: whoever gave it reads it back from the
+     *                 stored message ({@link #interruptionAnswerId()}) where its answer is the one
+     *                 that counts, also beside an equal answer given at the same moment
+     * @param at       when the answer was given
+     * @param timedOut whether the answer is the time limit's, given because nobody answered
      */
-    public static Optional<Map<String, Object>> answered(Map<String, Object> interruptionMetadata,
-                                                         InterruptionAnswer answer, Instant at, boolean timedOut) {
-        if (interruptionMetadata.containsKey(ANSWER)) {
-            return Optional.empty();
+    public TurnMessage withInterruptionAnswer(String answerId, InterruptionAnswer answer, Instant at, boolean timedOut) {
+        if (metadata.containsKey(ANSWER)) {
+            return this;
         }
-        Map<String, Object> answered = new LinkedHashMap<>(interruptionMetadata);
+        Map<String, Object> answered = new LinkedHashMap<>(metadata);
         answered.put(ANSWER, answer.answer());
+        answered.put(ANSWER_ID, answerId);
         answered.put(ANSWERED_AT, at.toString());
         answered.put(TIMED_OUT, timedOut);
-        return Optional.of(answered);
+        return withMetadata(answered);
     }
 
     /** What an {@link Type#INTERRUPTION} asks; empty on other messages. */
@@ -190,14 +203,32 @@ public record TurnMessage(
 
     /** The answer an {@link Type#INTERRUPTION} was given, named by its call; empty while it is open, and on other messages. */
     @SuppressWarnings("unchecked")
-    public Optional<InterruptionAnswer> givenAnswer() {
+    public Optional<InterruptionAnswer> interruptionAnswer() {
         return type == Type.INTERRUPTION && metadata.get(ANSWER) instanceof Map<?, ?> answer
                 ? callId().map(callId -> new InterruptionAnswer(callId, (Map<String, Object>) answer)) : Optional.empty();
     }
 
-    /** Whether the answer of this {@link Type#INTERRUPTION} is the time limit's, given because nobody answered. */
-    public boolean timedOut() {
-        return Boolean.TRUE.equals(metadata.get(TIMED_OUT));
+    /**
+     * Which giving of an answer the answer of this {@link Type#INTERRUPTION} was
+     * ({@link #withInterruptionAnswer}); empty while it is open, and on other messages.
+     */
+    public Optional<String> interruptionAnswerId() {
+        return type == Type.INTERRUPTION && metadata.get(ANSWER_ID) instanceof String answerId
+                ? Optional.of(answerId) : Optional.empty();
+    }
+
+    /** When an {@link Type#INTERRUPTION} was answered; empty while it is open, and on other messages. */
+    public Optional<Instant> interruptionAnsweredAt() {
+        return type == Type.INTERRUPTION && metadata.get(ANSWERED_AT) instanceof String at
+                ? Optional.of(Instant.parse(at)) : Optional.empty();
+    }
+
+    /**
+     * Whether the answer of this {@link Type#INTERRUPTION} is the time limit's, given because nobody
+     * answered; {@code false} while it is open, and on other messages.
+     */
+    public boolean interruptionTimedOut() {
+        return type == Type.INTERRUPTION && Boolean.TRUE.equals(metadata.get(TIMED_OUT));
     }
 
     /**
@@ -229,11 +260,31 @@ public record TurnMessage(
                 .collect(Collectors.joining("\n"));
     }
 
-    /** Copy with one metadata entry added — e.g. the measured {@code durationMs}. */
+    /** Copy with one metadata entry added. */
     public TurnMessage with(String key, Object value) {
         Map<String, Object> extended = new LinkedHashMap<>(metadata);
         extended.put(key, value);
-        return new TurnMessage(id, turnId, type, content, toolCalls, extended);
+        return withMetadata(extended);
+    }
+
+    /** Copy with this metadata instead; id, turn, content and tool calls stay. */
+    public TurnMessage withMetadata(Map<String, Object> changed) {
+        return new TurnMessage(id, turnId, type, content, toolCalls, changed);
+    }
+
+    /**
+     * Copy of a tool result that says how long its call ran, in milliseconds ({@code metadata.durationMs}):
+     * the time its tool and the sub-agents it was handed to worked, without the time somebody took
+     * to answer what the call asked. Never less than zero.
+     */
+    public TurnMessage withDuration(Duration ran) {
+        return with(DURATION_MS, Math.max(0, ran.toMillis()));
+    }
+
+    /** How long the call of this tool result ran ({@link #withDuration}); empty where nobody measured it. */
+    public Optional<Duration> duration() {
+        return metadata.get(DURATION_MS) instanceof Number millis
+                ? Optional.of(Duration.ofMillis(millis.longValue())) : Optional.empty();
     }
 
     /**

@@ -69,11 +69,12 @@ public final class DefaultSessionStore implements SessionStore {
     }
 
     @Override
-    public void updateMessageMetadata(SessionId sessionId, String messageId,
-                                      UnaryOperator<Map<String, Object>> change) {
+    public TurnMessage updateMessageMetadata(SessionId sessionId, String messageId,
+                                             UnaryOperator<Map<String, Object>> change) {
         existing(sessionId);
-        sessionMessageRepository.update(sessionId, messageId, message -> new TurnMessage(message.id(), message.turnId(),
-                        message.type(), message.content(), message.toolCalls(), change.apply(message.metadata())))
+        return sessionMessageRepository.update(sessionId, messageId,
+                        message -> message.withMetadata(change.apply(message.metadata())))
+                .map(StoredMessage::message)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Session " + sessionId.value() + " has no message " + messageId));
     }

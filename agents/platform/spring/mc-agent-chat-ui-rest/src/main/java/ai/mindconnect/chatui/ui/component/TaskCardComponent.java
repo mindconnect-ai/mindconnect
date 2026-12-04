@@ -242,10 +242,6 @@ public final class TaskCardComponent implements UiComponent {
         return UiText.of(summaryId(taskId), doneSubAgentHeader(agentName, durationMs));
     }
 
-    public static UiText failedSubAgentSummary(String taskId, String agentName) {
-        return UiText.of(summaryId(taskId), failedSubAgentHeader(agentName));
-    }
-
     public static UiMarkdown subAgentAnswer(String taskId, String text) {
         String md = (text == null || text.isBlank())
                 ? "_Sub-agent finished (no text output)._"

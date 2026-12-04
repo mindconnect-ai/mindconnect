@@ -18,7 +18,6 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
-import ai.mindconnect.taskqueue.TaskStatus;
 
 /**
  * Tells a turn's stops once the queue has recorded them: its end — {@code done},
@@ -57,16 +56,11 @@ final class TurnStopReporter implements TaskListener {
     /**
      * COMPLETED, FAILED or CANCELLED: the turn's end, made from the turn as the queue left it. This
      * is the one place every end of a turn passes, so here the turn takes no steering message any
-     * more, and what it accepted and never read is said as a new turn once its end is told. A call
-     * stopped while it asked takes the time limit of its approval along: nobody will answer it now.
+     * more, and what it accepted and never read is said as a new turn once its end is told.
      */
     @Override
     public void onTerminal(TaskRecord task) {
         if (ToolCallWorker.TYPE.equals(task.type())) {
-            if (task.status() == TaskStatus.CANCELLED) {
-                ApprovalTimeLimit.withdraw(queue, TurnId.of((String) task.payload().get(ToolCallWorker.TURN_ID)),
-                        (String) task.payload().get(ToolCallWorker.CALL_ID));
-            }
             tellWaiting(task);
         }
         if (TurnTaskMapper.TYPE.equals(task.type())) {

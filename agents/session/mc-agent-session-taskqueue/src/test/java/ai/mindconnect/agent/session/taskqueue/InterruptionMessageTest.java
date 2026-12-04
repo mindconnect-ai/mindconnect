@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.taskqueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -12,9 +13,12 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -54,7 +58,11 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
+import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
@@ -64,6 +72,8 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
@@ -71,6 +81,7 @@ import ai.mindconnect.jackson.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.taskqueue.TaskAdvisor;
 import ai.mindconnect.taskqueue.TaskNotification;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
@@ -119,16 +130,26 @@ class InterruptionMessageTest {
     private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
             ModelSettings.NONE, ToolBinding.allOf("bash", "hold"), 5, Map.of());
     private static final AgentDefinition BOSS = new AgentDefinition("boss", "Delegates.", LEADS, ModelSettings.NONE,
-            ToolBinding.allOf("bash", "echo", "hold", "crash", "stubborn", "ask_user"), 8, Map.of()).withSubAgents(List.of("operator"));
+            ToolBinding.allOf("bash", "echo", "hold", "crash", "stubborn", "twice", "ask_user"), 8, Map.of()).withSubAgents(List.of("operator"));
 
     private final ScriptedGateway model = new ScriptedGateway();
-    private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
-    private final PluginRegistry registry = new DefaultPluginRegistry();
+    /** What outlives a runtime: the tasks, the sessions and their messages. */
+    private final InMemoryTaskStore tasks = new InMemoryTaskStore();
+    private final SessionRepository sessionRepository = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
+    private final SessionMessageRepository messageRepository = failingOnDispatch(
+            new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), Clock.systemUTC()));
+    private LocalTaskQueue queue = new LocalTaskQueue(tasks);
+    private PluginRegistry registry = new DefaultPluginRegistry();
     private final List<StreamEvent> heard = new CopyOnWriteArrayList<>();
     private final AtomicInteger bashRuns = new AtomicInteger();
     private final AtomicInteger stubbornRuns = new AtomicInteger();
+    private final AtomicInteger twiceRuns = new AtomicInteger();
     /** Keeps the {@code hold} tool running until a test lets it go. */
     private final CountDownLatch held = new CountDownLatch(1);
+    /** While set, the store fails the next write of dispatch markers, as a store that is gone does. */
+    private final AtomicBoolean storeFailsOnDispatch = new AtomicBoolean();
+    /** While set, the next time limit that is started is lost, as with a process that died before starting it. */
+    private final AtomicBoolean nextTimeLimitIsLost = new AtomicBoolean();
     private SessionService sessions;
     private TurnService turns;
     private Session lead;
@@ -148,13 +169,22 @@ class InterruptionMessageTest {
             }
         });
         registry.install(new JacksonPlugin());
+        registry.provide(SessionRepository.class, () -> sessionRepository);
+        registry.provide(SessionMessageRepository.class, () -> messageRepository);
+        queue.addAdvisor(new TaskAdvisor() {
+            @Override
+            public TaskSubmission beforeSubmit(TaskSubmission submission) {
+                return submission.type().equals("approval-time-limit") && nextTimeLimitIsLost.compareAndSet(true, false)
+                        ? submission.withId("lost").after(Duration.ofDays(1)) : submission;
+            }
+        });
         registry.install(new SessionPlugin());
         registry.install(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);
         registry.install(new TaskQueuePlugin());
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(BOSS, OPERATOR)));
         registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(
-                tool("bash", () -> "ran bash " + bashRuns.incrementAndGet()), tool("echo", () -> "echoed"), tool("crash", () -> "never"), stubborn(), hold()))));
+                tool("bash", () -> "ran bash " + bashRuns.incrementAndGet()), tool("echo", () -> "echoed"), tool("crash", () -> "never"), stubborn(), hold(), twice()))));
         registry.install(new SubAgentPlugin());
         registry.install(new PermissionPlugin());
         // A call of "crash" takes its task down with it, as a worker that dies does.
@@ -170,8 +200,19 @@ class InterruptionMessageTest {
         registry.start();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
-        lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
+        if (lead == null) {
+            lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));
+        }
         sessions.listen(lead.id(), SessionRecording.ofEvents(event -> heard.add(event.event())));
+    }
+
+    /** The runtime goes and another one starts on what it left: the same tasks, sessions and messages. */
+    private void restart(Duration approvalTimeLimit, String... askFirst) {
+        queue.close();
+        registry.close();
+        queue = new LocalTaskQueue(tasks);
+        registry = new DefaultPluginRegistry();
+        assemble(approvalTimeLimit, askFirst);
     }
 
     @AfterEach
@@ -358,27 +399,27 @@ class InterruptionMessageTest {
                         TurnMessage.Type.TOOL_RESULT, TurnMessage.Type.ASSISTANT);
         // The call ran for as long as the tool took: the time the answer took is not in it.
         assertThat(messages(turnId, TurnMessage.Type.TOOL_RESULT)).singleElement()
-                .satisfies(result -> assertThat(((Number) result.metadata().get("durationMs")).longValue()).isLessThan(300));
+                .satisfies(result -> assertThat(result.duration().orElseThrow()).isLessThan(Duration.ofMillis(300)));
         TurnMessage question = messages(turnId, TurnMessage.Type.INTERRUPTION).getFirst();
         assertThat(question.id()).isNotNull();
         assertThat(question.turnId()).isEqualTo(turnId);
         assertThat(question.content()).isEmpty();
-        assertThat(question.metadata()).containsOnlyKeys("callId", "toolName", "kind", "details", "answer", "answeredAt", "timedOut")
+        assertThat(question.metadata()).containsOnlyKeys("callId", "toolName", "kind", "details", "answer", "answerId", "answeredAt", "timedOut")
                 .containsEntry("callId", "c1").containsEntry("toolName", "bash").containsEntry("kind", "tool_approval")
                 .containsEntry("details", Map.of("tool", "bash", "arguments", Map.of("command", "ls"), "forSession", false))
                 .containsEntry("answer", Map.of("approved", true, "remember", true)).containsEntry("timedOut", false);
-        assertThat(Instant.parse((String) question.metadata().get("answeredAt"))).isBeforeOrEqualTo(Instant.now());
-        assertThat(question.givenAnswer()).contains(InterruptionAnswer.approveForSession("c1"));
+        assertThat(question.interruptionAnsweredAt().orElseThrow()).isBeforeOrEqualTo(Instant.now());
+        assertThat(question.interruptionAnswer()).contains(InterruptionAnswer.approveForSession("c1"));
         assertThat(model.requests).isNotEmpty().allSatisfy(request ->
                 assertThat(request.history()).noneMatch(message -> message.type() == TurnMessage.Type.INTERRUPTION));
-        // Told as it was written, when it was open; that it has its answer is told as the approval resolved.
+        // Told as it was written, when it was open, and again under the same id as it stands with its answer.
         assertThat(heard).filteredOn(TurnStreamEvent.MessageWritten.class::isInstance)
                 .extracting(event -> ((TurnStreamEvent.MessageWritten) event).message())
-                .filteredOn(message -> message.type() == TurnMessage.Type.INTERRUPTION).singleElement()
-                .satisfies(told -> {
+                .filteredOn(message -> message.type() == TurnMessage.Type.INTERRUPTION)
+                .satisfiesExactly(told -> {
                     assertThat(told.id()).isEqualTo(question.id());
-                    assertThat(told.givenAnswer()).isEmpty();
-                });
+                    assertThat(told.interruptionAnswer()).isEmpty();
+                }, told -> assertThat(told).isEqualTo(question));
         assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).hasSize(1);
     }
 
@@ -402,7 +443,7 @@ class InterruptionMessageTest {
         awaitEnd(turnId);
         assertThat(bashRuns).hasValue(0);
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement()
-                .satisfies(question -> assertThat(question.givenAnswer()).contains(InterruptionAnswer.reject("c1", "no")));
+                .satisfies(question -> assertThat(question.interruptionAnswer()).contains(InterruptionAnswer.reject("c1", "no")));
         assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).singleElement()
                 .extracting(event -> ((ApprovalResolved) event).resolution()).isEqualTo(ApprovalResolved.Resolution.REJECTED);
     }
@@ -414,15 +455,15 @@ class InterruptionMessageTest {
                 ToolCall.of("c2", "hold", Map.of()))));
         model.add(LEADS, TurnMessage.assistant("Nobody let me."));
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
-        await(() -> messages(turnId, TurnMessage.Type.INTERRUPTION).stream().anyMatch(asked -> asked.givenAnswer().isPresent()));
+        await(() -> messages(turnId, TurnMessage.Type.INTERRUPTION).stream().anyMatch(asked -> asked.interruptionAnswer().isPresent()));
         InterruptionAnswer late = InterruptionAnswer.approve("c1");
 
         AnswerDelivery delivery = turns.answer(lead.id(), List.of(late), TurnListener.NOBODY);
 
         assertThat(delivery.notDelivered()).containsExactly(late);
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement().satisfies(question -> {
-            assertThat(question.timedOut()).isTrue();
-            assertThat(question.givenAnswer().orElseThrow().approved()).isFalse();
+            assertThat(question.interruptionTimedOut()).isTrue();
+            assertThat(question.interruptionAnswer().orElseThrow().approved()).isFalse();
         });
         held.countDown();
         awaitEnd(turnId);
@@ -445,8 +486,8 @@ class InterruptionMessageTest {
         Thread.sleep(500);
 
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement().satisfies(question -> {
-            assertThat(question.timedOut()).isFalse();
-            assertThat(question.givenAnswer().orElseThrow().approved()).isTrue();
+            assertThat(question.interruptionTimedOut()).isFalse();
+            assertThat(question.interruptionAnswer().orElseThrow().approved()).isTrue();
         });
         assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).hasSize(1);
         held.countDown();
@@ -475,8 +516,14 @@ class InterruptionMessageTest {
                 .extracting(TurnMessage::text).isEqualTo("Berlin");
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).extracting(message -> message.interruptionKind().orElseThrow())
                 .containsExactly(Interruption.TOOL_APPROVAL, Interruption.USER_INPUT);
-        assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).extracting(TurnMessage::givenAnswer)
+        assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).extracting(TurnMessage::interruptionAnswer)
                 .containsExactly(Optional.of(InterruptionAnswer.approve("c1")), Optional.of(InterruptionAnswer.text("c1", "Berlin")));
+        // An answer in words has no event of its own: the question told again says it.
+        assertThat(heard).filteredOn(TurnStreamEvent.MessageWritten.class::isInstance)
+                .extracting(event -> ((TurnStreamEvent.MessageWritten) event).message())
+                .filteredOn(message -> message.interruptionKind().filter(Interruption.USER_INPUT::equals).isPresent())
+                .extracting(TurnMessage::interruptionAnswer)
+                .containsExactly(Optional.empty(), Optional.of(InterruptionAnswer.text("c1", "Berlin")));
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
         assertThat(heard).filteredOn(InputRequested.class::isInstance).hasSize(1);
     }
@@ -496,7 +543,7 @@ class InterruptionMessageTest {
         assertThat(delivery.turns()).isEmpty();
         assertThat(openAt(turnId)).containsExactly("c1", "c2");
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).hasSize(2)
-                .allSatisfy(question -> assertThat(question.givenAnswer()).isEmpty());
+                .allSatisfy(question -> assertThat(question.interruptionAnswer()).isEmpty());
         turns.cancel(turnId);
     }
 
@@ -538,7 +585,7 @@ class InterruptionMessageTest {
         assertThat(turns.find(turnId).orElseThrow().interruptions()).isEmpty();
         await(() -> turns.sessionStatus(lead.id()) == SessionStatus.IDLE);
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement()
-                .satisfies(question -> assertThat(question.givenAnswer()).isEmpty());
+                .satisfies(question -> assertThat(question.interruptionAnswer()).isEmpty());
         assertThat(bashRuns).hasValue(0);
     }
 
@@ -592,7 +639,7 @@ class InterruptionMessageTest {
                 .containsSubsequence(TurnMessage.Type.INTERRUPTION, TurnMessage.Type.TOOL_RESULT);
         assertThat(turns.messages(child.id(), asked.turnId()))
                 .filteredOn(message -> message.type() == TurnMessage.Type.INTERRUPTION).singleElement()
-                .satisfies(question -> assertThat(question.givenAnswer()).contains(InterruptionAnswer.approve("b1")));
+                .satisfies(question -> assertThat(question.interruptionAnswer()).contains(InterruptionAnswer.approve("b1")));
         assertThat(turns.messages(lead.id(), turnId)).noneMatch(message -> message.type() == TurnMessage.Type.INTERRUPTION);
     }
 
@@ -617,7 +664,7 @@ class InterruptionMessageTest {
     }
 
     @Test
-    void an_answer_kept_without_its_wake_is_read_once_another_answer_to_the_call_comes() throws InterruptedException {
+    void a_call_left_parked_on_an_answered_question_goes_on_when_a_runtime_starts() throws InterruptedException {
         assemble(PermissionPlugin.NO_APPROVAL_TIME_LIMIT, "bash");
         model.add(LEADS, call("c1", "bash", Map.of()));
         model.add(LEADS, TurnMessage.assistant("Done."));
@@ -626,18 +673,120 @@ class InterruptionMessageTest {
         String callTask = queue.children(turnId.value()).getFirst().id();
         await(() -> queue.get(callTask).orElseThrow().status() == TaskStatus.SUSPENDED);
         // As a process leaves it that died between keeping the answer and waking the call.
-        registry.get(SessionStore.class).updateMessageMetadata(lead.id(), messages(turnId, TurnMessage.Type.INTERRUPTION).getFirst().id(),
-                metadata -> TurnMessage.answered(metadata, InterruptionAnswer.approve("c1"), Instant.now(), false).orElseThrow());
+        TurnMessage question = messages(turnId, TurnMessage.Type.INTERRUPTION).getFirst();
+        registry.get(SessionStore.class).updateMessageMetadata(lead.id(), question.id(), metadata -> question
+                .withMetadata(metadata).withInterruptionAnswer("a1", InterruptionAnswer.approve("c1"), Instant.now(), false)
+                .metadata());
         Thread.sleep(100);
         assertThat(queue.get(callTask).orElseThrow().status()).isEqualTo(TaskStatus.SUSPENDED);
-        InterruptionAnswer repeated = InterruptionAnswer.reject("c1", "too late to say no");
 
-        AnswerDelivery delivery = turns.answer(lead.id(), List.of(repeated), TurnListener.NOBODY);
+        assertThat(turns.openInterruptions(lead.id())).as("there is no card to answer on a second time").isEmpty();
 
-        assertThat(delivery.notDelivered()).containsExactly(repeated);
-        assertThat(awaitEnd(turnId).text()).isEqualTo("Done.");
+        restart(PermissionPlugin.NO_APPROVAL_TIME_LIMIT, "bash");
+
+        await(() -> queue.get(turnId.value()).orElseThrow().status().terminal());
+        assertThat(turns.find(turnId).orElseThrow().text()).isEqualTo("Done.");
         assertThat(bashRuns).hasValue(1);
         assertThat(messages(turnId, TurnMessage.Type.TOOL_RESULT)).hasSize(1);
+    }
+
+    @Test
+    void a_turn_that_fails_stops_its_calls_and_closes_them_before_the_sessions_next_turn() throws InterruptedException {
+        assemble(PermissionPlugin.NO_APPROVAL_TIME_LIMIT);
+        model.add(LEADS, call("c1", "hold", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Fine."));
+        storeFailsOnDispatch.set(true);
+
+        TurnId failed = turns.submit(TurnRequest.text(lead.id(), "Hold on."), TurnListener.NOBODY);
+        assertThat(awaitEnd(failed).status()).isEqualTo(TurnStatus.FAILED);
+        TurnId next = turns.submit(TurnRequest.text(lead.id(), "Again."), TurnListener.NOBODY);
+
+        assertThat(awaitEnd(next).text()).isEqualTo("Fine.");
+        // The call was told to stop with its turn, and has the result that says why — before the next turn wrote anything.
+        assertThat(queue.children(failed.value())).allSatisfy(call -> assertThat(call.status().terminal()).isTrue());
+        assertThat(messages(failed, TurnMessage.Type.TOOL_RESULT)).singleElement().satisfies(closing -> {
+            assertThat(closing.failed()).isTrue();
+            assertThat(closing.text()).isEqualTo("The turn failed before the tool finished: the store is gone");
+        });
+        List<TurnMessage> said = registry.get(SessionStore.class).messages(lead.id());
+        assertThat(said.indexOf(messages(failed, TurnMessage.Type.TOOL_RESULT).getFirst()))
+                .isLessThan(said.indexOf(messages(next, TurnMessage.Type.USER).getFirst()));
+        // Told as a call's own result is: its event first, then the message.
+        assertThat(heard).filteredOn(TurnStreamEvent.ToolCallFailed.class::isInstance)
+                .extracting(event -> ((TurnStreamEvent.ToolCallFailed) event).callId()).containsExactly("c1");
+        awaitToldAsStored(failed);
+    }
+
+    @Test
+    void a_call_that_asks_for_approval_a_second_time_has_a_time_limit_for_that_question_too() throws InterruptedException {
+        assemble(Duration.ofMillis(400), "twice");
+        model.add(LEADS, call("c1", "twice", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Nobody let me."));
+        TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
+        await(() -> openAt(turnId).equals(List.of("c1")));
+
+        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+
+        // Nobody answers what the call asks next: its own time limit does.
+        assertThat(awaitEnd(turnId).text()).isEqualTo("Nobody let me.");
+        assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).extracting(TurnMessage::interruptionTimedOut)
+                .containsExactly(false, true);
+        assertThat(twiceRuns).hasValue(1);
+    }
+
+    @Test
+    void a_question_whose_time_limit_was_never_started_gets_it_when_its_call_is_woken() throws InterruptedException {
+        assemble(Duration.ofMillis(300), "bash");
+        model.add(LEADS, call("c1", "bash", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Nobody let me."));
+        nextTimeLimitIsLost.set(true);
+        TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
+        await(() -> openAt(turnId).equals(List.of("c1")));
+        String callTask = queue.children(turnId.value()).getFirst().id();
+        await(() -> queue.get(callTask).orElseThrow().status() == TaskStatus.SUSPENDED);
+        Thread.sleep(500);
+        assertThat(openAt(turnId)).containsExactly("c1");
+
+        // As the queue runs a call again whose worker died after it asked: it finds its question open.
+        queue.notify(callTask, TaskNotification.from("test"));
+
+        assertThat(awaitEnd(turnId).text()).isEqualTo("Nobody let me.");
+        assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement()
+                .satisfies(asked -> assertThat(asked.interruptionTimedOut()).isTrue());
+        assertThat(bashRuns).hasValue(0);
+    }
+
+    @Test
+    void a_call_the_time_limit_rejected_is_asked_about_again_when_the_model_makes_it_again() throws InterruptedException {
+        assemble(Duration.ofMillis(200), "bash");
+        model.add(LEADS, call("c1", "bash", Map.of("command", "ls")));
+        model.add(LEADS, call("c2", "bash", Map.of("command", "ls")));
+        TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
+
+        // Nobody decided anything about the first call: the same call asks again.
+        await(() -> openAt(turnId).equals(List.of("c2")));
+
+        assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).extracting(asked -> asked.callId().orElseThrow())
+                .containsExactly("c1", "c2");
+        assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(2);
+        turns.cancel(turnId);
+    }
+
+    @Test
+    void a_listener_given_with_answers_none_of_which_is_delivered_hears_nothing_of_the_turn() throws InterruptedException {
+        assemble(PermissionPlugin.NO_APPROVAL_TIME_LIMIT, "bash");
+        model.add(LEADS, call("c1", "bash", Map.of()));
+        model.add(LEADS, TurnMessage.assistant("Done."));
+        TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
+        await(() -> openAt(turnId).equals(List.of("c1")));
+        List<TurnEvent> heardWithTheAnswer = new CopyOnWriteArrayList<>();
+
+        // A reply in words is no answer to an approval: nothing goes on because of it.
+        turns.resume(turnId, List.of(InterruptionAnswer.text("c1", "go ahead")), heardWithTheAnswer::add);
+        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+
+        assertThat(awaitEnd(turnId).text()).isEqualTo("Done.");
+        assertThat(heardWithTheAnswer).isEmpty();
     }
 
     @Test
@@ -694,7 +843,7 @@ class InterruptionMessageTest {
             assertThat(deliveries).as("round %d", round).filteredOn(delivery -> delivery.notDelivered().isEmpty()).hasSize(1);
             assertThat(heard.stream().filter(ApprovalResolved.class::isInstance).count()).isEqualTo(resolvedBefore + 1);
             assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement()
-                    .satisfies(question -> assertThat(question.givenAnswer()).isPresent());
+                    .satisfies(question -> assertThat(question.interruptionAnswer()).isPresent());
             assertThat(messages(turnId, TurnMessage.Type.TOOL_RESULT)).hasSize(1);
         }
     }
@@ -787,12 +936,17 @@ class InterruptionMessageTest {
     // ── helpers ─────────────────────────────────────────────────────────────
 
     /**
-     * Every message of the turn that is stored is told, once, and nothing else: a message is told a
-     * moment after it is stored, and two calls that write at once are told in either order.
+     * Every message of the turn that is stored is told and nothing else, a question once more when
+     * it is answered: a message is told a moment after it is stored, and two calls that write at
+     * once are told in either order.
      */
     private void awaitToldAsStored(TurnId turnId) throws InterruptedException {
         await(() -> toldOf(turnId).containsAll(storedOf(turnId)));
-        assertThat(toldOf(turnId)).containsExactlyInAnyOrderElementsOf(storedOf(turnId));
+        List<String> answered = messages(turnId, TurnMessage.Type.INTERRUPTION).stream()
+                .filter(question -> question.interruptionAnswer().isPresent()).map(TurnMessage::id).toList();
+        await(() -> toldOf(turnId).size() == storedOf(turnId).size() + answered.size());
+        assertThat(toldOf(turnId)).containsExactlyInAnyOrderElementsOf(
+                Stream.concat(storedOf(turnId).stream(), answered.stream()).toList());
     }
 
     /** The ids of the turn's messages as the store has them, in their order. */
@@ -850,6 +1004,55 @@ class InterruptionMessageTest {
             }
             return "came back late";
         });
+    }
+
+    /** Asks for an approval itself the first time it runs, and answers the second time. */
+    private Tool twice() {
+        return new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return new ToolDefinition("twice", "A tool.", Map.of("type", "object"));
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return twiceRuns.incrementAndGet() == 1
+                        ? ToolOutput.interrupt(Interruption.TOOL_APPROVAL, Map.of("tool", "twice")) : ToolOutput.ok("ran twice");
+            }
+        };
+    }
+
+    private SessionMessageRepository failingOnDispatch(SessionMessageRepository kept) {
+        return new SessionMessageRepository() {
+            @Override
+            public List<StoredMessage> findBySession(SessionId session) {
+                return kept.findBySession(session);
+            }
+
+            @Override
+            public List<StoredMessage> append(SessionId session, List<TurnMessage> messages) {
+                if (messages.stream().anyMatch(message -> message.type() == TurnMessage.Type.TOOL_DISPATCHED)
+                        && storeFailsOnDispatch.compareAndSet(true, false)) {
+                    throw new IllegalStateException("the store is gone");
+                }
+                return kept.append(session, messages);
+            }
+
+            @Override
+            public void restore(SessionId session, List<StoredMessage> messages) {
+                kept.restore(session, messages);
+            }
+
+            @Override
+            public Optional<StoredMessage> update(SessionId session, String messageId, UnaryOperator<TurnMessage> change) {
+                return kept.update(session, messageId, change);
+            }
+
+            @Override
+            public int deleteRange(SessionId session, long from, long to) {
+                return kept.deleteRange(session, from, to);
+            }
+        };
     }
 
     private Tool hold() {

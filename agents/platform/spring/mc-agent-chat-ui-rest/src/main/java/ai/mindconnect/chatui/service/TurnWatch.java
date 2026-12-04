@@ -26,10 +26,14 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  * started the turn, and wherever its questions are answered. What a call of any turn of the tree
  * asks is drawn when it is told, as the turn service lists it then, and taken away once it is
  * answered or its turn has ended, with or without a turn of the chat under way: a sub-agent in the
- * background asks while the chat's own turn is over. The watch keeps nothing of the questions: a
- * page rendered at any moment reads the same list. The calls a turn was stopped with are closed in
- * the store once it has ended, and those results are told as any other: the cards show what is
- * stored, as a page rendered later does.
+ * background asks while the chat's own turn is over. What that list holds is drawn again when a
+ * page attaches and when a turn of the tree stands still, so a question whose telling nobody
+ * heard — asked between a page's rendering and its stream, or lost on the way — is on the page
+ * all the same; the drawer draws a question once, however often it is told to
+ * ({@link Drawer#asked}). The watch keeps nothing of the questions: a
+ * page rendered at any moment reads the same list. The calls a turn was stopped with, or failed
+ * with, are closed in the store once it has ended, and those results are told as any other: the
+ * cards show what is stored, as a page rendered later does.
  *
  * <p>A turn that was under way when the watch began to hear the session — nobody listened when it
  * began — is drawn {@code late}: its drawing starts from what the session has stored, not from the
@@ -48,7 +52,11 @@ public final class TurnWatch implements AutoCloseable {
          */
         TurnListener draw(TurnId turn, boolean late);
 
-        /** A call of a turn of the tree asks this, and nobody has answered it yet: the question is drawn. */
+        /**
+         * A call of a turn of the tree asks this, and nobody has answered it yet: the question is
+         * drawn. Told for a question more than once, and drawn once: what stands for it already is
+         * replaced.
+         */
         void asked(Interruption question);
 
         /**
@@ -119,8 +127,11 @@ public final class TurnWatch implements AutoCloseable {
         event.as(EventType.APPROVAL_RESOLVED).ifPresent(resolved -> drawer.settled(resolved.interruptionId(),
                 resolved.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
         if (drawing == null && event.sessionId().equals(chat) && !event.ofSubAgent() && !event.endsTurn()) {
-            if (closesStoppedTurn(event)) {
-                drawer.redraw();
+            if (closesEndedTurn(event)) {
+                // Each result is told as its tool event, then as the stored message, which brings the list.
+                if (event.is(EventType.MESSAGE_WRITTEN)) {
+                    drawer.redraw();
+                }
             } else {
                 event.turnId().ifPresent(this::begin);
             }
@@ -141,14 +152,15 @@ public final class TurnWatch implements AutoCloseable {
 
     /**
      * Whether the event is a result written into a turn that has ended: what closes a call the turn
-     * was stopped with, stored after the turn's end. Heard after the turn's drawing is over, it begins
-     * no new one — the chat is drawn as stored now, the call's card with it; heard before, it lands
-     * on the card as any result does.
+     * was stopped or failed with, stored after the turn's end. Heard after the turn's drawing is
+     * over, it begins no new one — the chat is drawn as stored now, the call's card with it; heard
+     * before, it lands on the card as any result does.
      */
-    private boolean closesStoppedTurn(TurnEvent event) {
-        return event.as(EventType.MESSAGE_WRITTEN)
-                        .filter(written -> written.message().type() == TurnMessage.Type.TOOL_RESULT).isPresent()
-                && event.turnId().flatMap(turnService::find).filter(turn -> turn.status().isFinal()).isPresent();
+    private boolean closesEndedTurn(TurnEvent event) {
+        boolean result = event.is(EventType.TOOL_CALL_RESULT) || event.is(EventType.TOOL_CALL_FAILED)
+                || event.as(EventType.MESSAGE_WRITTEN)
+                        .filter(written -> written.message().type() == TurnMessage.Type.TOOL_RESULT).isPresent();
+        return result && event.turnId().flatMap(turnService::find).filter(turn -> turn.status().isFinal()).isPresent();
     }
 
     private synchronized void heard(TurnDelta delta) {
@@ -161,6 +173,7 @@ public final class TurnWatch implements AutoCloseable {
     }
 
     private synchronized void stoodStill(Turn turn) {
+        drawOpen();
         if (turn.id().equals(drawn)) {
             drawing.waiting(turn);
         }
@@ -183,11 +196,21 @@ public final class TurnWatch implements AutoCloseable {
         }
     }
 
-    /** A page attached to the chat's stream: a turn under way that is not drawn yet is drawn from now on. */
+    /**
+     * A page attached to the chat's stream: a turn under way that is not drawn yet is drawn from now
+     * on, and what waits in the tree is drawn — also what was asked after the page was rendered and
+     * before anybody heard the chat.
+     */
     public synchronized void pageAttached() {
         if (drawing == null) {
             turnService.unfinishedTurn(chat).ifPresent(turn -> begin(turn.id()));
         }
+        drawOpen();
+    }
+
+    /** Draws what waits in the tree as the turn service lists it now, the list a page rendered now draws from. */
+    private void drawOpen() {
+        turnService.openInterruptions(chat).forEach(drawer::asked);
     }
 
     private void begin(TurnId turn) {

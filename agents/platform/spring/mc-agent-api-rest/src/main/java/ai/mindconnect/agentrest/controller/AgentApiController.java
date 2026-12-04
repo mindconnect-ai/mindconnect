@@ -607,7 +607,8 @@ public class AgentApiController {
 
     @Operation(tags = "Sessions", summary = "Delete a range of messages",
             description = "Removes messages with sequence numbers in [fromSeq, toSeq] from the "
-                    + "session history and returns how many were deleted.")
+                    + "session history and returns how many were deleted. Refused with 409 while the "
+                    + "range holds messages of a turn that has not ended: cancel the turn first.")
     @DeleteMapping("/sessions/{sessionId}/messages")
     public ResponseEntity<Map<String, Object>> deleteMessages(@PathVariable String sessionId,
                                                                @RequestParam int fromSeq,
@@ -616,7 +617,13 @@ public class AgentApiController {
         SessionId id = owned(sessionId, caller);
         log.info("DELETE /api/sessions/{}/messages fromSeq={} toSeq={}", sessionId, fromSeq, toSeq);
         if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
-        int deleted = management.deleteRange(id, fromSeq, toSeq);
+        int deleted;
+        try {
+            deleted = management.deleteRange(id, fromSeq, toSeq);
+        } catch (IllegalStateException turnUnderWay) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT)
+                    .body(Map.of("error", turnUnderWay.getMessage()));
+        }
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
                 "deletedMessages", deleted));
@@ -664,7 +671,9 @@ public class AgentApiController {
             description = "Deny, allow once, or allow the tool for the rest of the session "
                     + "(scope=once|session). The callId is the whole identity. No stream: the "
                     + "turn goes on the moment the decision arrives, seen on the session's event "
-                    + "stream. 204 when it was delivered, 404 for a stale card whose task is gone.")
+                    + "stream. 204 when it was delivered, 404 when it was not: nothing waits under "
+                    + "that callId — somebody answered first, the approval time limit rejected the "
+                    + "call, its turn has ended, or no such call asked.")
     @PostMapping("/sessions/{sessionId}/approvals/{callId}")
     public ResponseEntity<Void> answerApproval(@PathVariable String sessionId,
                                                @PathVariable String callId,

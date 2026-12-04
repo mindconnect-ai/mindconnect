@@ -90,6 +90,7 @@ class ApprovalSmokeTest extends RunningApplication {
     @Test
     void two_parallel_approvals_answered_one_after_the_other_both_run() throws Exception {
         String session = api.openSession(api.createAgent("two-cards", SmokeTools.CHANGE));
+        String both;
         try (SseStream sessionStream = api.attach(session, 0);
              SseStream turn = api.chat(session, script(CHANGE_A, "+call smoke_change {\"text\":\"b\"}",
                      "answer Both: {results}"))) {
@@ -99,6 +100,10 @@ class ApprovalSmokeTest extends RunningApplication {
             assertThat(api.answerApproval(session, eventOf(cards.get(0)).path("text").asText(), true, "once"))
                     .isEqualTo(204);
             sessionStream.await(type("approval_resolved"));
+            // The call answered first has ended before the second is answered: its result stands first.
+            String first = eventOf(sessionStream.await(type("tool_call_result"))).path("result").asText();
+            String second = first.equals("changed:a") ? "changed:b" : "changed:a";
+            assertThat(first).isIn("changed:a", "changed:b");
             assertThat(api.approvals(session)).as("the second still waits").hasSize(1);
             assertThat(sessionStream.types()).doesNotContain("done(COMPLETED)");
 
@@ -109,9 +114,10 @@ class ApprovalSmokeTest extends RunningApplication {
             assertThat(sessionStream.types().stream().filter("approval_resolved"::equals)).hasSize(2);
             assertThat(sessionStream.types()).endsWith("done(COMPLETED)");
             // Each call writes its result when it ends: they stand in the order the calls were answered and ran.
-            assertThat(tokens(sessionStream.frames())).isIn("Both: changed:a | changed:b", "Both: changed:b | changed:a");
+            both = "Both: " + first + " | " + second;
+            assertThat(tokens(sessionStream.frames())).isEqualTo(both);
         }
-        assertThat(text(api.history(session).getLast())).isIn("Both: changed:a | changed:b", "Both: changed:b | changed:a");
+        assertThat(text(api.history(session).getLast())).isEqualTo(both);
     }
 
     @Test

@@ -85,7 +85,7 @@ public final class SessionEventTranslator {
         }
     }
 
-    /** Something the turn stood still for has been answered: it goes on, though no worker of it is awake yet. */
+    /** Something the turn waited for has been answered, told for each answer: it goes on, though no worker of it is awake yet. */
     public void resumed() {
         publish(new SessionStreamEvent.Resumed());
     }

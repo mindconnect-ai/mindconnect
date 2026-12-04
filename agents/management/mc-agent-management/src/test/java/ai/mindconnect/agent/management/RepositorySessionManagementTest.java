@@ -418,6 +418,34 @@ class RepositorySessionManagementTest {
     }
 
     @Test
+    void what_a_turn_that_has_not_ended_wrote_is_not_deleted_from_under_it() {
+        SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
+        TurnId asking = TurnId.of("t2");
+        runtime.append(id, List.of(
+                TurnMessage.user("First question").inTurn(TurnId.of("t1")),
+                TurnMessage.assistant("First answer").inTurn(TurnId.of("t1")),
+                TurnMessage.user("Second question").inTurn(asking),
+                TurnMessage.interruption("c1", "bash", "tool_approval", Map.of()).inTurn(asking)));
+        java.util.concurrent.atomic.AtomicReference<Optional<ai.mindconnect.agent.session.domain.Turn>> unfinished =
+                new java.util.concurrent.atomic.AtomicReference<>(Optional.of(new ai.mindconnect.agent.session.domain.Turn(
+                        asking, Optional.empty(), id, HELPER, ai.mindconnect.agent.session.domain.TurnStatus.INTERRUPTED,
+                        List.of(), Optional.empty(), Optional.empty())));
+        SessionManagement whileAsking = management(SessionDirectoryPolicy.unrestricted(), LifecyclePublisher.lifecycle(
+                sessions, session -> unfinished.get(), session -> SessionStatus.NEEDS_APPROVAL,
+                request -> { throw new UnsupportedOperationException("no turns here"); }, List.of()));
+
+        assertThatThrownBy(() -> whileAsking.deleteFrom(id, 3)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("t2");
+        assertThatThrownBy(() -> whileAsking.deleteRange(id, 1, 4)).isInstanceOf(IllegalStateException.class);
+        assertThat(runtime.messages(id)).hasSize(4);
+
+        // What an earlier turn wrote is nobody's any more, and once the turn has ended so is what it wrote.
+        assertThat(whileAsking.deleteRange(id, 1, 2)).isEqualTo(2);
+        unfinished.set(Optional.empty());
+        assertThat(whileAsking.deleteFrom(id, 3)).isEqualTo(2);
+    }
+
+    @Test
     void messages_are_deleted_from_one_named_by_its_id_and_an_unknown_id_is_refused() {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
         runtime.append(id, List.of(TurnMessage.assistant("one"), TurnMessage.assistant("two"),

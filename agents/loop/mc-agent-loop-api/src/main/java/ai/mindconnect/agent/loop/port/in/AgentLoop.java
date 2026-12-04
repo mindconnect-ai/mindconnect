@@ -59,7 +59,9 @@ public interface AgentLoop extends AutoCloseable {
      * and their cost are in the journal, which is why resuming twice is
      * harmless.
      *
-     * @throws IllegalArgumentException for an answer to a call that does not wait
+     * @throws IllegalArgumentException for an answer to a call that does not wait, and for one of
+     *                                  another kind than its question — a reply in words to an
+     *                                  approval, an approval to a question
      */
     TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answers);
 

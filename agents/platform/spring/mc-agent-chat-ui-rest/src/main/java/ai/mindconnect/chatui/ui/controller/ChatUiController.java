@@ -1362,7 +1362,11 @@ public class ChatUiController {
         if (toSeq != Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
         }
-        sessionManagement.deleteFrom(sessionId, fromSeq);
+        try {
+            sessionManagement.deleteFrom(sessionId, fromSeq);
+        } catch (IllegalStateException turnUnderWay) {
+            return rejected(turnUnderWay);
+        }
 
         return ResponseEntity.ok(
                 buildChatPage(sessionOpt.get(), agentOpt.get()).headerOnly());
@@ -1418,7 +1422,9 @@ public class ChatUiController {
                 "session".equalsIgnoreCase(scope)).isPresent();
         log.info("POST /chat/api/sessions/{}/approval call={} approved={} scope={} delivered={}",
                 sessionId.value(), callId, approved, scope, delivered);
-        boolean open = sessionTurns.open(sessionId).stream().anyMatch(question -> question.id().equals(callId));
+        // A delivered answer is on its question; only one that was not taken leaves the question to be looked up.
+        boolean open = !delivered
+                && sessionTurns.open(sessionId).stream().anyMatch(question -> question.id().equals(callId));
         return ResponseEntity.ok(open ? UiPatch.of()
                 : ai.mindconnect.chatui.ui.component.MessageListComponent.removeApprovalCard(callId));
     }
@@ -1452,7 +1458,11 @@ public class ChatUiController {
         }
 
         // Inclusive: the turn below adds the user message again.
-        sessionManagement.deleteFrom(sessionId, seq);
+        try {
+            sessionManagement.deleteFrom(sessionId, seq);
+        } catch (IllegalStateException turnUnderWay) {
+            return rejected(turnUnderWay);
+        }
         log.info("Regenerate session={} from seq={} (deleted to end, re-running turn)", sessionId, seq);
 
         // The deleted messages leave every page before the turn is drawn: on its stream, ahead of it.
@@ -1512,7 +1522,7 @@ public class ChatUiController {
                 if (answered.contains(call.callId())
                         || ai.mindconnect.chatui.ui.component.ToolCallHistory.isSubAgent(call.tool())) continue;
                 open.add(new LiveTask(ai.mindconnect.chatui.ui.component.ToolCallHistory.runningCallNodeId(turn,
-                        call.callId()), call.callId(), call.toolName(), false, call.arguments(), null));
+                        call.callId()), call.callId(), call.toolName(), call.arguments(), null));
             }
         }
         return open;
@@ -1615,19 +1625,17 @@ public class ChatUiController {
         /** The call it shows; {@code null} for a sub-agent. */
         final String callId;
         final String name;
-        final boolean isSubAgent;
         /** The immediate parent sub-agent's task id; {@code null} for top-level tasks. */
         final java.util.UUID parentTaskId;
         java.util.Map<String, Object> input;   // may be null for sub-agents (no args at start)
         boolean done;
         final long startedAt = System.currentTimeMillis();
 
-        LiveTask(String nodeId, String callId, String name, boolean isSubAgent,
+        LiveTask(String nodeId, String callId, String name,
                  java.util.Map<String, Object> input, java.util.UUID parentTaskId) {
             this.nodeId = nodeId;
             this.callId = callId;
             this.name = name;
-            this.isSubAgent = isSubAgent;
             this.input = input;
             this.parentTaskId = parentTaskId;
         }
@@ -1861,7 +1869,8 @@ public class ChatUiController {
          * said: the stored list says that it was cancelled. The calls it was stopped with are closed
          * in the store around its end; while some still lack their result, what was drawn stays, and
          * the results bring the stored list ({@link TurnWatch.Drawer#redraw}). A failed one keeps what
-         * was drawn and says how it failed: for the calls it cut short no result comes any more.
+         * was drawn and says how it failed; the calls it cut short are closed in the store as a
+         * stopped turn's are, and their results bring the stored list too.
          */
         @Override
         public void ended(Turn ended) {
@@ -1881,7 +1890,6 @@ public class ChatUiController {
                         // The failure's own words: where the turn ran, the queue's line says it.
                         String failure = ended.failure().map(TurnFailure::message).orElse("The turn failed");
                         log.debug("Chat turn {} failed in session {}: {}", turn.value(), chat.value(), failure);
-                        failOpenTasks("The turn failed before the tool finished: " + failure);
                         publish(view.streamError(failure, typingId));
                         bus.publish("error", failure);
                     }
@@ -1920,7 +1928,7 @@ public class ChatUiController {
             String scope = scopeOf(parentTaskId);
             String node = ai.mindconnect.chatui.ui.component.ToolCallHistory.runningCallNodeId(callTurn, call.callId());
             tasks.put(toolKey(scope, call.callId()),
-                    new LiveTask(node, call.callId(), call.toolName(), false, call.arguments(), parentTaskId));
+                    new LiveTask(node, call.callId(), call.toolName(), call.arguments(), parentTaskId));
             publish(appendCard(scope, TaskCardComponent.runningTool(node, call.toolName(), call.arguments(),
                     objectMapper)));
         }
@@ -1932,7 +1940,7 @@ public class ChatUiController {
             boolean failed = Boolean.TRUE.equals(result.metadata().get("failed"));
             log.info("tool {}: {}", failed ? "failed" : "done", lt.name);
             SessionId keptIn = parentTaskId == null ? chat : taskToSession.get(parentTaskId);
-            long durationMs = result.metadata().get("durationMs") instanceof Number measured ? measured.longValue() : 0;
+            long durationMs = result.duration().map(java.time.Duration::toMillis).orElse(0L);
             publish(view.streamTaskUpdate(TaskCardComponent.finishedTool(lt.nodeId, lt.name,
                     TaskCardComponent.prettyJson(lt.input, objectMapper), new TaskCardComponent.ToolOutcome(
                             result.text(), durationMs, failed, ToolResultDownloadController.url(keptIn, result.id())))));
@@ -1943,35 +1951,6 @@ public class ChatUiController {
             return "tool-" + (scope == null ? "top" : scope) + "-" + callId;
         }
 
-        /**
-         * Innermost first. When the turn fails the tool's own result event never
-         * comes, so the card would spin until a reload.
-         */
-        private void failOpenTasks(String reason) {
-            var open = new ArrayList<>(tasks.entrySet());
-            java.util.Collections.reverse(open);
-            for (var e : open) {
-                LiveTask lt = e.getValue();
-                if (lt.done) continue;
-                lt.done = true;
-                long durationMs = System.currentTimeMillis() - lt.startedAt;
-                if (lt.isSubAgent) {
-                    java.util.UUID taskId = java.util.UUID.fromString(e.getKey().substring("sub-".length()));
-                    SessionId subSession = taskToSession.get(taskId);
-                    String tid = subSession != null ? subSession.value() : taskId.toString();
-                    publish(view.streamSubAgentDone(
-                            TaskCardComponent.failedSubAgentSummary(tid, lt.name),
-                            TaskCardComponent.stackId(tid),
-                            TaskCardComponent.subAgentAnswer(tid, reason)));
-                } else {
-                    publish(view.streamTaskUpdate(
-                            TaskCardComponent.finishedTool(lt.nodeId, lt.name,
-                                    TaskCardComponent.prettyJson(lt.input, objectMapper),
-                                    new TaskCardComponent.ToolOutcome(reason, durationMs, true, null))));
-                }
-            }
-        }
-
         /** Keyed on the sub-session, so a reload rebuilds the identical node. */
         private void startSubAgentCard(java.util.UUID parentTaskId, SessionId subSession, String agentName) {
             java.util.UUID taskId = taskOf(subSession);
@@ -1979,7 +1958,7 @@ public class ChatUiController {
             taskToSession.put(taskId, subSession);
             String scope = scopeOf(parentTaskId);
             String node = "task-sub-" + cardKey;
-            tasks.put("sub-" + taskId, new LiveTask(node, null, agentName, true, null, parentTaskId));
+            tasks.put("sub-" + taskId, new LiveTask(node, null, agentName, null, parentTaskId));
             // No Input block: SubAgentStarted does not carry the task message.
             publish(appendCard(scope, TaskCardComponent.runningSubAgent(
                     new TaskCardComponent.SubAgentCall(node, agentName, cardKey, ""))));

@@ -688,8 +688,8 @@ for good writes an `allow` rule. The chat's card says the same: *Reject*, *Allow
 this session* only where it counts; it shows the arguments the tool runs with, the binding's fixed
 parameters in (`Interruption.runsWith()`, `approvableForSession()`).
 
-Where nobody can answer, an ask does not hang: a bare loop's turn stops `WAITING` and the caller
-answers with `resume`; a session's approval is rejected after `agent.approval.time-limit`
+Where nobody can answer, an ask does not hang: a bare loop's turn comes back `INTERRUPTED` and the
+caller answers with `resume`; a session's approval is rejected after `agent.approval.time-limit`
 (10 minutes; `0s` rejects at once — how a program without a user says that nobody will answer).
 
 ## Tools that need an approval
@@ -714,29 +714,39 @@ while (turn.waitsForAnswer()) {
 
 `resume(turnId, answers…)` answers the turn's own questions and those of a sub-agent it waits
 for; interruptions left unanswered stay open, and the turn comes back with them. An answer is made with `approve`, `approveForSession`, `reject` and
-`text` and read with `approved()`, `remember()` and `text()`; an interruption reads with
+`text` and read with `approved()`, `remember()` and `text()`. It names its call and answers what
+that call asked last — a call that asks for approval and then asks the user is answered twice under
+the same id — and it has the kind of its question: `approve`, `approveForSession` and `reject`
+answer an approval, `text` every other question, and an answer of the wrong kind is not delivered.
+An an interruption reads with
 `toolApproval()` (the call) and `question()` (what the agent asks the user). A host that holds the
 session rather than the turn — a controller, a later process — asks the `TurnService`:
 `openInterruptions(sessionId)` lists what waits in the whole session tree, each once, and
-`answer(sessionId, answers)` takes a list: it finds the call that waits for each answer anywhere in
+`answer(sessionId, answers, listener)` takes a list: it finds the call that waits for each answer anywhere in
 the session tree — in the session's own turn, in a sub-agent's it waits for, or in a sub-agent's in
-the background. It returns an `AnswerDelivery`: `turns()` to follow, and `notDelivered()`, the
-answers nothing waited for any more (someone answered first, the time limit rejected it, it was never
-asked, it answered the same question twice in the list, or it is none to what the call asks — a reply
-in words to an approval, an approval to a question).
+the background. It returns an `AnswerDelivery`: `turns()` to follow, in the order they took an
+answer, and `notDelivered()`, those of your answers nothing waited for any more, in the order you
+gave them (someone answered first, the time limit rejected it, it was never asked, it answered the
+same question twice in the list, or it is none to what the call asks — a reply in words to an
+approval, an approval to a question). What an approval for the session approved beside your answers
+is never listed there.
 
 What a call asks is a message of the session that asked — type `INTERRUPTION`, with the call, the kind
 and the details in its metadata — and the answer is written onto that message. A question is open
 while it has no answer and its call still waits, so the first answer counts, whoever gives it, and a
 restart finds the question where it was. The call that asks waits by itself: the calls beside it run
-on, and each writes its result into the session when it ends. No model is sent an `INTERRUPTION`. `answer(sessionId, answer)` is the same
-for one answer and returns the turn to follow, empty when nothing was delivered.
+on, and each writes its result into the session when it ends. No model is sent an `INTERRUPTION`
+(`TurnHistory.asModelReadsIt` leaves it out, as it leaves out the dispatch markers), and the history
+of a session, `getMessages` included, holds it. The answered question is told again as a `message`
+event under the same id: a message told again replaces the one told before. A bare loop writes no
+such message: its question waits in the loop's executor and is answered with `resume`.
 
 The same turn goes on from there — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent
-raises reaches the turn you ran. A listener is told the moment a turn starts to
-wait: an `approval_requested` event for each tool call that asks, once, then
-`waiting(turn)`.
+raises reaches the turn you ran. A listener is told the moment a call asks: an
+`approval_requested` event for that call, once, then `waiting(turn)` once the call has parked —
+and `waiting(turn)` again whenever what the turn asks changes while it still asks, so a turn two
+calls of which ask tells it more than once.
 
 A session's listener is told `waiting(turn)` for every turn of its tree — a
 sub-agent's too, also one that runs in the background and belongs to no turn you
@@ -786,9 +796,9 @@ when the time limit passed first (`turn.standsStill()` tells the two apart). Bot
 the turns stand, not what they say, so they need no listener and hold on every node of a shared
 task queue: a stop made by another process is found within two seconds.
 Whether a single turn stands still until someone answers is `turn.waitsForAnswer()` (the loop's
-`TurnOutcome.waitsForAnswer()` on its level): the loop says `WAITING` both for a turn that waits for
-its tools and for one that waits for an answer, the session's `TurnStatus` names them `WAITING` and
-`INTERRUPTED`.
+`TurnOutcome.waitsForAnswer()` on its level). Loop and session use the same two words: `WAITING`
+for a turn that waits for its tools, `INTERRUPTED` for one that waits for an answer. A session's
+turn reads `INTERRUPTED` as soon as one of its calls asks, also while the calls beside it still run.
 The wait is woken by the task queue's transitions in this process; where several processes share a
 queue (Postgres), it also looks again every two seconds for work that ended elsewhere.
 
@@ -807,7 +817,7 @@ public interface TurnListener {
     void event(TurnEvent event);             // a whole step: a tool call, its result, a question, a message, the end
     default void listening(TurnId turnId, Subscription place) { }  // told first: the turn heard, and the place to close early
     default void delta(TurnDelta delta) { }  // a piece of a message while the model writes it
-    default void waiting(Turn turn) { }      // a turn stands still with a question, each time it does
+    default void waiting(Turn turn) { }      // a turn waits for an answer; again when what it asks changes
     default void ended(Turn turn) { }        // a turn is over: completed, failed or cancelled; once per turn
 }
 public interface SessionLifecycleListener { void session(SessionLifecycleEvent event); }  // opened, renamed, …
@@ -862,8 +872,8 @@ question the turn stops for) and what the runtime adds about the turn as a whole
 | `tool_call_started`, `tool_call_result`, `tool_call_failed` | a tool call and how it came out |
 | `approval_requested`, `input_requested` | the turn stops to ask — a tool call that needs an approval, or anything else |
 | `approval_resolved` | an approval has its answer — approved, rejected, or timed out |
-| `waiting` | the turn has asked everything of this stop and stands still |
-| `resumed` | something the turn stood still for has been answered: it goes on |
+| `waiting` | the turn waits for an answer; told again when what it asks changes |
+| `resumed` | something the turn waited for has been answered, told for each answer; other questions may still be open |
 | `steered` | a steering message entered the turn |
 | `turn_usage` | what the turn has cost |
 | `done`, `error`, `cancelled` | the turn came to its end, failed (with its `TurnFailure`), or was cancelled; an event kept as `error` with the status `CANCELLED` (before `cancelled` existed) still reads as `Cancelled` |

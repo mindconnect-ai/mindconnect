@@ -181,8 +181,7 @@ class TurnHistoryTest {
     }
 
     private static TurnMessage answered(TurnMessage question, InterruptionAnswer answer) {
-        return new TurnMessage(question.id(), question.turnId(), question.type(), question.content(), question.toolCalls(),
-                TurnMessage.answered(question.metadata(), answer, Instant.parse("2026-12-01T10:00:00Z"), false).orElseThrow());
+        return question.withInterruptionAnswer("a1", answer, Instant.parse("2026-12-01T10:00:00Z"), false);
     }
 
     @Test
@@ -205,18 +204,44 @@ class TurnHistoryTest {
         List<TurnMessage> afterwards = List.of(user("A", T1), callsIn(T1, "c1", "c2"), secondAnswered, first);
 
         assertThat(TurnHistory.openInterruptions(SessionId.of("s1"), afterwards)).extracting(Interruption::id).containsExactly("c1");
-        assertThat(secondAnswered.givenAnswer()).contains(InterruptionAnswer.approve("c2"));
-        assertThat(first.givenAnswer()).isEmpty();
+        assertThat(secondAnswered.interruptionAnswer()).contains(InterruptionAnswer.approve("c2"));
+        assertThat(first.interruptionAnswer()).isEmpty();
     }
 
     @Test
     void an_answered_question_takes_no_second_answer() {
         TurnMessage answered = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.reject("c1", "no"));
 
-        assertThat(TurnMessage.answered(answered.metadata(), InterruptionAnswer.approve("c1"),
-                Instant.parse("2026-12-01T10:00:01Z"), true)).isEmpty();
-        assertThat(answered.givenAnswer()).contains(InterruptionAnswer.reject("c1", "no"));
-        assertThat(answered.timedOut()).isFalse();
+        TurnMessage again = answered.withInterruptionAnswer("a2", InterruptionAnswer.approve("c1"),
+                Instant.parse("2026-12-01T10:00:01Z"), true);
+
+        assertThat(again).isSameAs(answered);
+        assertThat(again.interruptionAnswer()).contains(InterruptionAnswer.reject("c1", "no"));
+        assertThat(again.interruptionAnswerId()).contains("a1");
+        assertThat(again.interruptionAnsweredAt()).contains(Instant.parse("2026-12-01T10:00:00Z"));
+        assertThat(again.interruptionTimedOut()).isFalse();
+    }
+
+    @Test
+    void a_refusal_counts_for_the_same_call_later_in_the_turn_and_a_time_limits_rejection_does_not() {
+        TurnMessage refused = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.reject("c1", "no"));
+        TurnMessage unanswered = askedIn(T1, "q2", "c2", Interruption.TOOL_APPROVAL).withInterruptionAnswer("a2",
+                InterruptionAnswer.reject("c2", "Nobody answered"), Instant.parse("2026-12-01T10:00:00Z"), true);
+        ToolCall again = ToolCall.of("c3", "search", Map.of());
+
+        assertThat(TurnHistory.refusalOf(List.of(user("A", T1), callsIn(T1, "c1"), refused), again))
+                .contains(InterruptionAnswer.reject("c1", "no"));
+        assertThat(TurnHistory.refusalOf(List.of(user("A", T1), callsIn(T1, "c2"), unanswered), again)).isEmpty();
+    }
+
+    @Test
+    void no_model_reads_what_a_call_asked_somebody_outside() {
+        List<TurnMessage> history = List.of(user("A", T1), callsIn(T1, "c1"), TurnMessage.dispatched("c1").inTurn(T1),
+                answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.approve("c1")),
+                resultIn(T1, "c1", "ok"), TurnMessage.assistant("Done.").inTurn(T1));
+
+        assertThat(TurnHistory.asModelReadsIt(history)).extracting(TurnMessage::type).containsExactly(
+                TurnMessage.Type.USER, TurnMessage.Type.TOOL_CALL, TurnMessage.Type.TOOL_RESULT, TurnMessage.Type.ASSISTANT);
     }
 
     @Test

@@ -39,7 +39,9 @@ public record TurnOutcome(Status status, Optional<IncompleteReason> incompleteRe
     /**
      * How the loop says a turn left; a finished turn keeps it by name, so the names stay as they are.
      * {@link #WAITING} waits for its tools, {@link #INTERRUPTED} for someone to answer what
-     * {@link TurnOutcome#interruptions()} lists — the words a session's turn uses too.
+     * {@link TurnOutcome#interruptions()} lists. A session's turn uses the same words for where it
+     * stands, read from its calls and not from this outcome: there {@code INTERRUPTED} holds as
+     * soon as one call asks, while the calls beside it run on.
      */
     public enum Status { COMPLETED, INCOMPLETE, CANCELLED, WAITING, INTERRUPTED }
 

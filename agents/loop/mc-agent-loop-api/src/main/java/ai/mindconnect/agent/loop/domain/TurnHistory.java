@@ -133,9 +133,17 @@ public final class TurnHistory {
                 .toList();
     }
 
+    /** The calls the turn requested that have no result, running or not, in the order they were requested. */
+    public static List<ToolCall> openToolCalls(List<TurnMessage> turn) {
+        Reading reading = Reading.of(turn);
+        return reading.requested().values().stream()
+                .filter(call -> !reading.answered().contains(call.callId()))
+                .toList();
+    }
+
     /** Whether every call the turn requested has its result: nothing runnable, nothing running. */
     public static boolean allToolCallDone(List<TurnMessage> turn) {
-        return runnableToolCalls(turn).isEmpty() && runningToolCalls(turn).isEmpty();
+        return openToolCalls(turn).isEmpty();
     }
 
     /**
@@ -163,7 +171,9 @@ public final class TurnHistory {
     /**
      * What the turn's calls ask somebody outside and have no answer to yet, in the order the model
      * made the calls. A call asks one thing at a time: the question it asked last counts, and it is
-     * open until its answer is written onto it.
+     * open until its answer is written onto it. A session writes its calls' questions into its
+     * messages; the journal of a bare loop holds none, and its open questions are the ones the
+     * turn came back with ({@link TurnOutcome#interruptions()}).
      *
      * @param sessionId the session of the turn, which each interruption names
      */
@@ -175,7 +185,7 @@ public final class TurnHistory {
             }
         }
         return Reading.of(turn).requested().values().stream()
-                .filter(call -> asked.containsKey(call.callId()) && asked.get(call.callId()).givenAnswer().isEmpty())
+                .filter(call -> asked.containsKey(call.callId()) && asked.get(call.callId()).interruptionAnswer().isEmpty())
                 .map(call -> {
                     TurnMessage question = asked.get(call.callId());
                     return new Interruption(question.turnId(), sessionId, question.interruptionKind().orElseThrow(),
@@ -194,7 +204,8 @@ public final class TurnHistory {
 
     /**
      * The refusal somebody gave to the approval of the same call before in the turn — the same tool
-     * with the same arguments; empty where that call was never refused.
+     * with the same arguments; empty where nobody refused that call. A rejection by the approval
+     * time limit is nobody's decision and no refusal: the same call asks again.
      */
     public static Optional<InterruptionAnswer> refusalOf(List<TurnMessage> turn, ToolCall call) {
         Map<String, ToolCall> requested = Reading.of(turn).requested();
@@ -204,7 +215,8 @@ public final class TurnHistory {
                         .filter(made -> call.tool().equals(made.tool())
                                 && call.canonicalArguments().equals(made.canonicalArguments()))
                         .isPresent())
-                .flatMap(question -> question.givenAnswer().stream())
+                .filter(question -> !question.interruptionTimedOut())
+                .flatMap(question -> question.interruptionAnswer().stream())
                 .filter(answer -> !answer.approved())
                 .findFirst();
     }
@@ -215,7 +227,10 @@ public final class TurnHistory {
      * after a crash, an earlier version, a later turn — moves up to its call;
      * a call without a result gets a failed one saying so; a result whose call
      * is not in the list — cut off by a memory window or a summary — is left
-     * out, and so are the dispatch markers. A history that is whole comes back
+     * out, and so are the dispatch markers and what a call asked somebody
+     * outside ({@link TurnMessage.Type#INTERRUPTION}): whoever sends a history
+     * to a model, counts or summarises it for one, reads it through here. A history
+     * that is whole and holds neither comes back
      * as it was. Nothing is stored: the model is asked only once the running
      * turn's calls have their results, so every call it finds open belongs to
      * a turn no one will answer any more.
@@ -230,7 +245,7 @@ public final class TurnHistory {
         List<TurnMessage> read = new ArrayList<>(history.size());
         for (TurnMessage message : history) {
             switch (message.type()) {
-                case TOOL_RESULT, TOOL_DISPATCHED -> { }
+                case TOOL_RESULT, TOOL_DISPATCHED, INTERRUPTION -> { }
                 case TOOL_CALL -> {
                     read.add(message);
                     read.addAll(resultsOf(message, results));

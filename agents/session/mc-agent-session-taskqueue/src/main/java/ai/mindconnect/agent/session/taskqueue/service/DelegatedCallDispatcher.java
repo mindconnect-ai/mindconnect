@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -52,8 +51,6 @@ final class DelegatedCallDispatcher {
     private static final String DELEGATED_SESSIONS = "delegatedSessions";
     /** In the task's state: the positions of the tasks steered into a running turn; they have no turn below the call. */
     private static final String STEERED = "steered";
-    /** In the task's state: since when the call runs, kept while it waits for its sub-agents. */
-    private static final String RAN_SINCE = "ranSince";
     /**
      * How the result names a sub-agent's session: a line of the platform's before the answer, for the
      * model to pass to send_to_agent. The answer after it stays word for word what the sub-agent said.
@@ -121,7 +118,7 @@ final class DelegatedCallDispatcher {
             List<String> sessionNames = children.stream()
                     .map(child -> child.subAgentSessionName().orElse("null")).toList();
             taskContext.updateState(Map.of(DELEGATED_TO, names, DELEGATED_SESSIONS, sessionNames,
-                    STEERED, List.copyOf(steered), RAN_SINCE, execution.since().toString()));
+                    STEERED, List.copyOf(steered), ToolCallWorker.RAN_SINCE, taskContext.task().startedAt().toString()));
             accepted.values().forEach(turn -> taskContext.submitChild(turnTaskMapper.submission(turn,
                     turnService.lineUp(turn.turn()), CallerBoundWorker.callerOf(taskContext.task()), Optional.empty())));
             return accepted.isEmpty()
@@ -149,11 +146,6 @@ final class DelegatedCallDispatcher {
     /** Whether a turn the call started still works: the call waits for it. */
     boolean waitsForSubAgents(TaskContext taskContext) {
         return taskContext.children().stream().anyMatch(child -> !child.status().terminal());
-    }
-
-    /** Since when the call of this task runs, as it was kept when the call was handed on. */
-    static Instant ranSince(TaskContext taskContext) {
-        return Instant.parse((String) taskContext.task().state().get(RAN_SINCE));
     }
 
     /**

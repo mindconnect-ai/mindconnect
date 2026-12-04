@@ -10,8 +10,10 @@ import ai.mindconnect.agent.SessionId;
  * A tool call that cannot go on without someone outside: whether a tool may
  * run, a question to the user, a hand-off to a human colleague, a login. The
  * turn stops and comes back with it, and goes on when the caller resumes it
- * with an {@link InterruptionAnswer}. Nothing waits in a thread meanwhile:
- * between the question and the answer may lie a minute or a restart.
+ * with an {@link InterruptionAnswer}. Nothing waits in a thread meanwhile. In
+ * a session the question is a stored message, so between it and the answer
+ * may lie a minute or a restart; a bare loop keeps it in its executor, for as
+ * long as that executor lives.
  *
  * <p>One value for the bare loop and for the session: the {@link #kind}
  * tells a caller how to show it and what an answer looks like; what becomes
@@ -53,7 +55,11 @@ public record Interruption(TurnId turnId, SessionId sessionId, String kind, Tool
         details = Map.copyOf(details);
     }
 
-    /** What an answer names ({@link InterruptionAnswer#interruptionId()}): the call that waits, since a call waits for one thing at a time. */
+    /**
+     * What an answer names ({@link InterruptionAnswer#interruptionId()}): the call that waits. A
+     * call waits for one thing at a time, so an answer answers what its call asked last — a call
+     * that asks a second time is answered under the same id.
+     */
     public String id() {
         return call.callId();
     }

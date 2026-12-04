@@ -241,11 +241,20 @@ public final class MessageListComponent implements UiComponent {
         return UiPatch.Operation.append(id(), wrapper);
     }
 
-    /** Static, as the card is: it is drawn in a chat with or without a turn of the chat under way. */
-    public static UiPatch.Operation appendApprovalCard(SessionId chat, UiList.Item card) {
-        var wrapper = UiList.of("approval-wrapper-" + card.getId(), null);
+    /**
+     * Static, as the card is: it is drawn in a chat with or without a turn of the chat under way.
+     * A question has one card, named by the call that asks: the card a page has of it already —
+     * rendered with the list, or appended before — goes as this one comes, so a question drawn
+     * once when it is told and again from the list of open ones stands on the page once.
+     */
+    public static UiPatch appendApprovalCard(SessionId chat, UiList.Item card) {
+        String wrapperId = "approval-wrapper-" + card.getId();
+        var wrapper = UiList.of(wrapperId, null);
         wrapper.item(card);
-        return UiPatch.Operation.append(SessionOwnership.channelOf(chat), wrapper);
+        return UiPatch.of()
+                .patch(UiPatch.Operation.remove(wrapperId))
+                .patch(UiPatch.Operation.remove(card.getId()))
+                .patch(UiPatch.Operation.append(SessionOwnership.channelOf(chat), wrapper));
     }
 
     /**

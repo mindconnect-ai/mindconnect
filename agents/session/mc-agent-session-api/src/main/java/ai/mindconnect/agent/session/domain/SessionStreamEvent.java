@@ -25,8 +25,10 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 public sealed interface SessionStreamEvent extends StreamEvent {
 
     /**
-     * The turn has asked everything it has to ask and stands still: told
-     * once after the requests of one stop, however many they are.
+     * The turn waits for an answer: told when a call of it has asked and parks, and again each
+     * time what the turn asks changes while it still asks — another call asks, or a call ends
+     * while the one beside it still waits. So a turn may tell it more than once before it goes
+     * on; what it asks then is what {@code TurnService.find} lists.
      */
     record Waiting() implements SessionStreamEvent {
         @Override public String kind() {
@@ -39,9 +41,10 @@ public sealed interface SessionStreamEvent extends StreamEvent {
     }
 
     /**
-     * The turn goes on: something it stood still for has been answered. What
-     * the answer set in motion — a tool that runs now — may take its time
-     * before the model is asked again.
+     * Something the turn waited for has been answered: told once for each answer that is
+     * delivered, before the call that was answered does anything with it. Other questions of the
+     * turn may still be open, and what the answer set in motion — a tool that runs now — may take
+     * its time before the model is asked again.
      */
     record Resumed() implements SessionStreamEvent {
         @Override public String kind() {

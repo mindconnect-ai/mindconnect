@@ -266,12 +266,12 @@ public final class MemoryPlugin implements Plugin {
         return ModelSettingsResolver.effective(agent.modelSettings(), session, registry.all(ModelSettingsResolver.class));
     }
 
-    /** What the summary does not cover; everything, when there is none or its last message is not in the history. */
-    /** The session's messages as a turn loads them: what its calls asked somebody outside is none of a model's. */
+    /** The session's messages as a turn loads them ({@link StoredTurnJournal#load}): what memory fits is what a turn would send. */
     private static List<TurnMessage> historyOf(SessionStore sessionStore, SessionId sessionId) {
         return new StoredTurnJournal(sessionStore, sessionId, () -> false).load();
     }
 
+    /** What the summary does not cover; everything, when there is none or its last message is not in the history. */
     private static List<TurnMessage> after(Optional<ConversationSummary> summary, List<TurnMessage> messages) {
         return summary.map(covered -> {
             for (int i = 0; i < messages.size(); i++) {

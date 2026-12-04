@@ -159,9 +159,10 @@ public final class TaskQueuePlugin implements Plugin {
                     () -> registry.all(ModelSettingsResolver.class), hookRunner);
             ScopeSupplier scope = registry.get(ScopeSupplier.class);
             TurnTaskMapper turnTaskMapper = turnTaskMapper(registry);
-            StoredToolCallListener toolCallListener = new StoredToolCallListener(sessionStore, sessionEventHub, turnTaskMapper);
+            TurnStream turnStream = new TurnStream(sessionEventHub, turnTaskMapper, queue);
+            ToolCallListener toolCallListener = new StoredToolCallListener(sessionStore, turnStream, turnTaskMapper);
             InterruptionAnswerDispatcher answerDispatcher =
-                    new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, toolCallListener);
+                    new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, turnStream, scope);
             ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
                     registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
             work.accept(ApprovalTimeLimit.TYPE, new CallerBoundWorker(approvalTimeLimit, scope));
@@ -179,12 +180,12 @@ public final class TaskQueuePlugin implements Plugin {
             stopWaiters = turnService.stopWaiters();
             queue.addListener(stopWaiters);
             work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
-                    new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner), hookRunner, sessionEventHub, turnTaskMapper,
+                    new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner), hookRunner, turnStream, turnTaskMapper,
                             new InstructionRenderer(registry.get(PromptRenderer.class),
                                     () -> registry.all(PromptVariableProvider.class))),
                     scope));
             work.accept(TurnCloseWorker.TYPE, new CallerBoundWorker(
-                    new TurnCloseWorker(sessionStore, queue, turnTaskMapper, sessionEventHub), scope));
+                    new TurnCloseWorker(sessionStore, queue, turnTaskMapper, toolCallListener), scope));
             BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
             work.accept(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
             work.accept(ToolCallWorker.TYPE, new CallerBoundWorker(
@@ -193,6 +194,10 @@ public final class TaskQueuePlugin implements Plugin {
                             backgroundTurnReporter), toolCallListener, approvalTimeLimit), scope));
             work.accept(QueuedBackgroundWork.TYPE, new CallerBoundWorker(
                     registry.get(QueuedBackgroundWork.class), scope));
+            if (registry.setting(RUN_WORKERS)) {
+                // What a process that died while it answered left parked goes on with the answer it kept.
+                answerDispatcher.wakeAnswered();
+            }
             return turnService;
         });
     }

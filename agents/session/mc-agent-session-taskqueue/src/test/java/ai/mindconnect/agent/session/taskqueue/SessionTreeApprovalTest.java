@@ -8,6 +8,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -31,6 +32,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent.ApprovalRequested;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -257,11 +259,11 @@ class SessionTreeApprovalTest {
 
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         awaitRequest();
-        await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").isPresent());
+        await(() -> timeLimit(leadTurn, "c1").isPresent());
         turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
         awaitEnd(leadTurn);
 
-        assertThat(queue.get("approval-time-limit/" + leadTurn.value() + "/c1")).get()
+        assertThat(timeLimit(leadTurn, "c1")).get()
                 .extracting(TaskRecord::status).isEqualTo(TaskStatus.CANCELLED);
     }
 
@@ -272,11 +274,11 @@ class SessionTreeApprovalTest {
 
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         awaitRequest();
-        await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").isPresent());
+        await(() -> timeLimit(leadTurn, "c1").isPresent());
         turns.cancel(leadTurn);
         awaitEnd(leadTurn);
 
-        await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").orElseThrow().status()
+        await(() -> timeLimit(leadTurn, "c1").orElseThrow().status()
                 == TaskStatus.CANCELLED);
     }
 
@@ -295,7 +297,7 @@ class SessionTreeApprovalTest {
         await(() -> turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         Thread.sleep(200);
 
-        assertThat(queue.get("approval-time-limit/" + leadTurn.value() + "/c1")).isEmpty();
+        assertThat(timeLimit(leadTurn, "c1")).isEmpty();
         assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
         turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Ran it.");
@@ -372,7 +374,7 @@ class SessionTreeApprovalTest {
         askOnceParked.set(false);
         await(() -> openAt(leadTurn).equals(List.of("c1")));
         assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
-        await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").isPresent());
+        await(() -> timeLimit(leadTurn, "c1").isPresent());
 
         turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
         await(() -> bashRuns.get() == 1);
@@ -464,6 +466,12 @@ class SessionTreeApprovalTest {
     private Turn awaitEnd(TurnId turnId) throws InterruptedException {
         await(() -> turns.find(turnId).orElseThrow().status().isFinal());
         return turns.find(turnId).orElseThrow();
+    }
+
+    /** The task of the time limit of what the call asked last; empty where it asked nothing or has no limit. */
+    private Optional<TaskRecord> timeLimit(TurnId turnId, String callId) {
+        return TurnHistory.lastInterruption(turns.messages(lead.id(), turnId), callId)
+                .flatMap(question -> queue.get("approval-time-limit/" + question.id()));
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

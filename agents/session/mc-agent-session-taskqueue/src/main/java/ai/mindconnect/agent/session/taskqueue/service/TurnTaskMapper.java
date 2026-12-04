@@ -240,11 +240,6 @@ final class TurnTaskMapper {
         return Map.of(BEGUN, true, STATUS, status.name(), OUTCOME, outcomeJson);
     }
 
-    /** The task above this one, or {@code null} at the top: events of a turn are heard on every turn above it. */
-    String parentOf(String taskId) {
-        return queue.get(taskId).map(TaskRecord::parentTaskId).orElse(null);
-    }
-
     /**
      * The turn of this task and whatever it runs under, nearest first: the
      * turn that called it and the turns above that one — which is whom a
@@ -261,7 +256,8 @@ final class TurnTaskMapper {
         String parentId = task.parentTaskId();
         while (parentId != null) {
             turns.add(TurnId.of(parentId));
-            parentId = parentOf(parentId);
+            // The task above that one, or none at the top: a turn's events are heard on every turn above it.
+            parentId = queue.get(parentId).map(TaskRecord::parentTaskId).orElse(null);
         }
         return turns;
     }
@@ -368,8 +364,21 @@ final class TurnTaskMapper {
     }
 
     /**
+     * Stops the calls of a turn that ends by itself while they have not ended, as a stop of the
+     * turn does: the calls, and the sub-agent turns under them, are told to stop, and those left
+     * without a result are closed once all have ended ({@link TurnCloseWorker}). Called before
+     * the turn's task ends, since the session's next turn looks for the closing task then.
+     */
+    void stopCalls(TurnId turnId) {
+        submitClose(turnId);
+        queue.children(turnId.value()).stream()
+                .filter(child -> !child.status().terminal())
+                .forEach(child -> queue.cancel(child.id()));
+    }
+
+    /**
      * Puts a task on the queue for the turn, and for each sub-agent turn under it, that has not ended:
-     * it closes the calls the turn is stopped with, once the turn has ended ({@link TurnCloseWorker}).
+     * it closes the calls the turn ends with, once the turn has ended ({@link TurnCloseWorker}).
      */
     void submitClose(TurnId turnId) {
         unfinishedTurnTasks(turnId).forEach(task -> queue.submit(TurnCloseWorker.submission(task)));
@@ -394,7 +403,8 @@ final class TurnTaskMapper {
 
     /**
      * The tasks of this call under the task, of its turn and of the sub-agent turns under it, ended
-     * or not: a call that asked and has its answer by now has one, a call id nobody made has none.
+     * or not: a call the turn made has one from its start to its end and after, a call id nobody
+     * made has none.
      */
     List<TaskRecord> calls(String taskId, String callId) {
         List<TaskRecord> calls = new ArrayList<>();

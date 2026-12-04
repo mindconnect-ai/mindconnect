@@ -207,7 +207,7 @@ public final class ChatPage {
     }
 
     public static UiPatch appendApprovalCard(SessionId chat, ai.mindconnect.ui.model.UiList.Item card) {
-        return patch(MessageListComponent.appendApprovalCard(chat, card));
+        return MessageListComponent.appendApprovalCard(chat, card);
     }
 
     /** Answered anywhere, timed out, or its turn ended: the card goes, and a timeout leaves a note. */

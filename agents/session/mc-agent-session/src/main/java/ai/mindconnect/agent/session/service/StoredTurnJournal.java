@@ -13,8 +13,10 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  * {@link SessionStore}, and the cancel as the turn's task knows it. Rounds
  * and their cost are counted from the messages, as the journal does by
  * default. What a call asks somebody outside is the session's to keep and
- * none of the loop's business: the loop, its advisors and the model are
- * handed the history without it.
+ * none of the loop's business: this is the one place where a session hands
+ * its history on without it, so the loop, its advisors, the hooks and
+ * plugins that read a model call's history, and the model never see a
+ * question — nor does whoever reads a session's history as a turn does.
  */
 public final class StoredTurnJournal implements TurnJournal {
 

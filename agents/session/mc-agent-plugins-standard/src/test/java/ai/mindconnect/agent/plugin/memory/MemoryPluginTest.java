@@ -109,9 +109,11 @@ class MemoryPluginTest {
         });
         registry.provide(SessionStore.class, () -> new SessionStore() {
             @Override
-            public void updateMessageMetadata(SessionId sessionId, String messageId,
-                                              UnaryOperator<Map<String, Object>> change) {
-                remembered.put(messageId, (String) change.apply(Map.of()).get(SessionStore.COMPRESSED));
+            public TurnMessage updateMessageMetadata(SessionId sessionId, String messageId,
+                                                     UnaryOperator<Map<String, Object>> change) {
+                Map<String, Object> changed = change.apply(Map.of());
+                remembered.put(messageId, (String) changed.get(SessionStore.COMPRESSED));
+                return TurnMessage.assistant("").stored(messageId).withMetadata(changed);
             }
 
             @Override

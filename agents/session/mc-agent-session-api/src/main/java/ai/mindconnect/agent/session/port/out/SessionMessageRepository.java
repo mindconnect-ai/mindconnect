@@ -41,7 +41,15 @@ public interface SessionMessageRepository {
      */
     void restore(SessionId session, List<StoredMessage> messages);
 
-    /** Replaces one message by what {@code change} makes of it; empty if the session has no such message. */
+    /**
+     * Replaces one message by what {@code change} makes of it and returns it as it then stands;
+     * empty if the session has no such message. Reading, changing and writing that message are
+     * one step: {@code change} is handed the message as stored at that moment, and of two updates
+     * of one message made at once — by two threads, two processes — the second is handed what the
+     * first wrote. {@code change} has no effect beyond what it returns, and a repository that
+     * tries the step again runs it again. The answers to what a session's calls ask rely on it:
+     * the first one written is the one that counts.
+     */
     Optional<StoredMessage> update(SessionId session, String messageId, UnaryOperator<TurnMessage> change);
 
     /** Removes the messages whose sequence lies between both, included; how many were removed. */

@@ -8,9 +8,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.HashMap;
 import java.util.List;
@@ -21,6 +23,8 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -150,18 +154,56 @@ public abstract class SessionStoreContract {
                 TurnMessage.toolResult("c1", "bash", "a long listing", false),
                 TurnMessage.assistant("Done.")));
 
-        store.updateMessageMetadata(session.id(), stored.get(0).id(), metadata -> {
+        TurnMessage changedTo = store.updateMessageMetadata(session.id(), stored.get(0).id(), metadata -> {
             Map<String, Object> changed = new HashMap<>(metadata);
             changed.put(SessionStore.COMPRESSED, "[removed]");
             return changed;
         });
 
         List<TurnMessage> read = store.messages(session.id());
+        assertThat(changedTo).isEqualTo(read.get(0));
         assertThat(read.get(0).id()).isEqualTo(stored.get(0).id());
         assertThat(read.get(0).text()).isEqualTo("a long listing");
         assertThat(read.get(0).metadata()).containsEntry(SessionStore.COMPRESSED, "[removed]")
                 .containsEntry("callId", "c1");
         assertThat(read.get(1)).isEqualTo(stored.get(1));
+    }
+
+    @Test
+    void of_answers_written_onto_one_question_at_once_the_first_counts_and_every_writer_reads_it() throws Exception {
+        SessionStore store = store();
+        Session session = aSession("s1");
+        store.create(session);
+        TurnMessage question = store.append(session.id(),
+                List.of(TurnMessage.interruption("c1", "bash", Interruption.TOOL_APPROVAL, Map.of()))).get(0);
+        int writers = 8;
+        CountDownLatch together = new CountDownLatch(1);
+        ExecutorService threads = Executors.newFixedThreadPool(writers);
+        try {
+            List<Future<TurnMessage>> written = new ArrayList<>();
+            for (int i = 0; i < writers; i++) {
+                String answerId = "a" + i;
+                written.add(threads.submit(() -> {
+                    together.await();
+                    return store.updateMessageMetadata(session.id(), question.id(), metadata ->
+                            question.withMetadata(metadata).withInterruptionAnswer(answerId,
+                                    InterruptionAnswer.approve("c1"), Instant.parse("2026-12-01T10:00:00Z"), false)
+                                    .metadata());
+                }));
+            }
+            together.countDown();
+
+            List<TurnMessage> read = new ArrayList<>();
+            for (Future<TurnMessage> writer : written) {
+                read.add(writer.get(10, TimeUnit.SECONDS));
+            }
+            TurnMessage kept = store.messages(session.id()).get(0);
+            assertThat(kept.interruptionAnswerId()).isPresent();
+            // Whoever wrote first reads its own answer back, and so does everybody after it.
+            assertThat(read).containsOnly(kept);
+        } finally {
+            threads.shutdownNow();
+        }
     }
 
     @Test

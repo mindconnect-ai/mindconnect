@@ -31,7 +31,6 @@ import ai.mindconnect.agent.session.service.AnswerHookAdvisor;
 import ai.mindconnect.agent.session.service.HookedModelGateway;
 import ai.mindconnect.agent.session.service.HookRunner;
 import ai.mindconnect.agent.session.service.InstructionRenderer;
-import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.SessionEventTranslator;
 import ai.mindconnect.agent.session.service.StoredTurnJournal;
 import ai.mindconnect.taskqueue.TaskContext;
@@ -51,6 +50,10 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * its calls asked and came back with, is in the session, read again on every
  * wake — a wake says only that there may be something to read — so a turn can
  * go on wherever a worker picks it up.
+ *
+ * <p>A turn that fails leaves no call behind: the calls that have not ended are stopped and closed
+ * as those of a turn that is stopped ({@link TurnTaskMapper#stopCalls}), so none of them asks into
+ * a turn that is over or writes its result after the session's next turn began.
  */
 final class TurnWorker implements TaskWorker {
 
@@ -60,19 +63,19 @@ final class TurnWorker implements TaskWorker {
     private final SessionToolResolver sessionToolResolver;
     private final Function<AgentContext, ModelGateway> turnModel;
     private final HookRunner hookRunner;
-    private final SessionEventHub sessionEventHub;
+    private final TurnStream turnStream;
     private final TurnTaskMapper turnTaskMapper;
     private final InstructionRenderer instructionRenderer;
 
     /** @param turnModel the model a turn asks, with the session's hooks around it ({@link HookedModelGateway}) */
     TurnWorker(SessionStore sessionStore, SessionToolResolver sessionToolResolver,
                Function<AgentContext, ModelGateway> turnModel, HookRunner hookRunner,
-               SessionEventHub sessionEventHub, TurnTaskMapper turnTaskMapper, InstructionRenderer instructionRenderer) {
+               TurnStream turnStream, TurnTaskMapper turnTaskMapper, InstructionRenderer instructionRenderer) {
         this.sessionStore = sessionStore;
         this.sessionToolResolver = sessionToolResolver;
         this.turnModel = turnModel;
         this.hookRunner = hookRunner;
-        this.sessionEventHub = sessionEventHub;
+        this.turnStream = turnStream;
         this.turnTaskMapper = turnTaskMapper;
         this.instructionRenderer = instructionRenderer;
     }
@@ -88,9 +91,7 @@ final class TurnWorker implements TaskWorker {
         Turn turn = turnTaskMapper.turn(taskContext.task());
         TurnId turnId = turn.id();
         Session session = sessionStore.find(turn.sessionId()).orElseThrow();
-        SessionEventTranslator sessionEventTranslator =
-                new SessionEventTranslator(sessionEventHub, session, turn, turnTaskMapper.withTurnsAbove(taskContext.task()),
-                        turn.parentId().or(() -> startedBy(taskContext)));
+        SessionEventTranslator sessionEventTranslator = turnStream.of(session, turn);
 
         AgentContext agentContext = new AgentContext(session, turn.agent(), turnId);
         AgentLoop loop = new DefaultAgentLoop(
@@ -143,6 +144,8 @@ final class TurnWorker implements TaskWorker {
             // The queue records the message as the turn's error; the kind is kept beside it.
             TurnFailure failure = new TurnFailure(TurnFailedException.failureOf(e).kind(), e.getMessage());
             taskContext.updateState(TurnTaskMapper.failedState(failure.kind()));
+            // Before the task fails: the session's next turn waits for the task that closes this one's calls.
+            turnTaskMapper.stopCalls(turnId);
             ended(agentContext, turn, TurnStatus.FAILED, Optional.empty(), Optional.of(failure));
             throw e;
         }
@@ -158,12 +161,6 @@ final class TurnWorker implements TaskWorker {
         sessionEventTranslator.ended(outcome);
         ended(agentContext, turn, statusOf(outcome), Optional.of(outcome), Optional.empty());
         return TaskOutcome.done(outcome.text());
-    }
-
-    /** The turn whose call started this one in the background; empty for any other turn. */
-    private static Optional<TurnId> startedBy(TaskContext taskContext) {
-        return taskContext.task().payload().get(TurnTaskMapper.STARTED_BY) instanceof String turnId
-                ? Optional.of(TurnId.of(turnId)) : Optional.empty();
     }
 
     /** Lets the plugins know the turn is over. The turn has ended by then; nothing here can change that. */

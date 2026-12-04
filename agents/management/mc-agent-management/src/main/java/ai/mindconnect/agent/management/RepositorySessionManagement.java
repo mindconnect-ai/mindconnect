@@ -279,13 +279,13 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public int deleteFrom(SessionId sessionId, long sequence) {
-        existing(sessionId);
-        return store.deleteRange(sessionId, sequence, Long.MAX_VALUE);
+        return deleteRange(sessionId, sequence, Long.MAX_VALUE);
     }
 
     @Override
     public int deleteRange(SessionId sessionId, long from, long to) {
         existing(sessionId);
+        lifecycle.refuseDeleting(sessionId, store.history(sessionId), from, to);
         return store.deleteRange(sessionId, from, to);
     }
 
