@@ -33,6 +33,7 @@ resolve from environment variables), see
 | `agent-default` | alias → `openai-default` | — | whatever the target needs; the default every bundled agent uses |
 | `embeddings` | LM Studio (local), `EMBEDDING` | `text-embedding-nomic-embed-text-v1.5` | none — `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL` to override |
 | `openai-embeddings` | OpenAI, `EMBEDDING` | `text-embedding-3-small` | `OPENAI_API_KEY`, `OPENAI_EMBEDDING_MODEL` |
+| `speech-to-text` | OpenAI, `SPEECH_TO_TEXT` | `whisper-1` | `OPENAI_API_KEY`, `SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL` |
 
 :::info `agent-default` is the default
 Every bundled agent references **`agent-default`**. It is an alias, not a
@@ -65,14 +66,13 @@ change its `llmConfigName` instead.
     "maxAttempts": 5,
     "baseBackoffMillis": 2000,
     "maxBackoffMillis": 30000
-  },
-  "fallbackModels": ["openai-default", "gemini-default"]
+  }
 }
 ```
 
 | Field | Meaning |
 |-------|---------|
-| `provider` | `ANTHROPIC`, `OPENAI`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY` or `FIREWORKS` |
+| `provider` | `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY` or `FIREWORKS` |
 | `model` | Model id. `${VAR:default}` reads an env var with a fallback |
 | `baseUrl` | API endpoint. Optional: each provider knows its own (`LlmModelProvider.defaultBaseUrl()`), so set it only for a proxy, a local server, or an Azure resource |
 | `apiKey` | API key, usually injected from an env var |
@@ -200,7 +200,7 @@ mindconnect:
   testing a running server without a model.
 - **The default config.** An agent whose model settings name no config runs on the one
   `mindconnect.llm.default-config` names, stored or stated in the file; without it, on the one config of
-  `mindconnect.llm.configs` when there is exactly one. Otherwise an agent names its config, as before.
+  `mindconnect.llm.configs` when there is exactly one. Otherwise an agent names its config.
 - **Mistakes stop the start**, naming the property: an unknown provider
   (`mindconnect.llm.configs.luna.provider 'openia' is no provider; one of …`), a missing provider or
   model, a missing base URL for Azure OpenAI, an alias with more than `delegates-to`. A name with

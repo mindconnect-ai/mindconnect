@@ -42,8 +42,8 @@ method:
   fix is still to remove the seam and let the tests use the real constructor.
 - **`@Facade`** (`ai.mindconnect.common.Facade`) marks an entry point an SDK user holds — the
   runtime port of a level (`AgentLoop`, `SessionRuntime`, `ManagementRuntime`) or its builder —
-  whose methods are what a user can do on that level, so the method limit does not apply to it.
-  Nothing else carries it: a service behind the facade stays small.
+  and the method limit does not apply to it. Nothing else carries it. A runtime with sessions is a
+  container: it hands out services and closes, and what a user does is a method of one service.
 
 | Good, from the code | Why it works |
 | --- | --- |
@@ -63,6 +63,10 @@ method:
 
 A verb that says what, not how; a method does what its name says and nothing
 else. A static bag of unrelated functions belongs to the types it operates on.
+On a service, `get…` yields what it names — a list, or the thing itself, else an
+exception — and `find…` answers an `Optional`, because what it looks for may be
+absent. Of a call with a waiting and a non-waiting form, the one that returns at
+once is `submit…`: `run` and `submit`, `resume` and `submitResume`.
 
 | Good | Bad |
 | --- | --- |

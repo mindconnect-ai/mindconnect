@@ -121,7 +121,7 @@ The types most programs name:
 |---|---|---|
 | `AgentDefinition` | `ai.mindconnect.agent.runtime.domain` | `ai.mindconnect.agent.loop.domain` |
 | `AgentRuntimeBuilder` | `ai.mindconnect.agent.builder` | gone: `ai.mindconnect.agent.session.builder.SessionRuntimeBuilder`, `ai.mindconnect.agent.loop.builder.AgentLoopBuilder`, `ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder` |
-| `AgentRuntime` | `ai.mindconnect.agent.runtime.port.in` | gone: `ai.mindconnect.agent.session.port.in.SessionRuntime` |
+| `AgentRuntime` | `ai.mindconnect.agent.runtime.port.in` | gone: `ai.mindconnect.agent.session.port.in.SessionRuntime`, a container: sessions are opened and read through its `SessionService`, turns run and answered through its `TurnService` ([containers and services](./levels.md#containers-and-services)) |
 | `RuntimeFeature` | `ai.mindconnect.agent.runtime.feature` | gone: `ai.mindconnect.plugin.Plugin` |
 | `LlmConfig` | `ai.mindconnect.llm.domain` | `ai.mindconnect.llm.management.domain` |
 | `LlmProvider` | `ai.mindconnect.llm.domain` | `LlmModelProvider` / `StandardLlmModelProvider` in `ai.mindconnect.llm.management.domain` |
@@ -323,7 +323,11 @@ in place.
 
 `mindconnect.migrations.enabled=false` switches the migrations off.
 
-What is **not** carried over and needs nothing from you: working-memory
+A turn that runs or waits for an approval when you upgrade is **not** carried
+over: let it end, answer it or stop it first. Its session goes on with the next
+message.
+
+What is not carried over and needs nothing from you: working-memory
 snapshots and conversation summaries of the earlier runtime (the agent's
 `memory` setting fits a long chat into the model's context anew).
 

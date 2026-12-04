@@ -30,7 +30,7 @@ try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
         .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
                 PermissionRule.allow("file_edit"))
         .build()) {
-    Session session = runtime.open(SessionSpec.of(coder).inDirectory(project));
+    Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
     ...
 }
 ```
@@ -53,7 +53,7 @@ sub-agent started, with where it came from — read off the events (`SkillPlugin
 
 [`ParallelSessionsDemo`](src/main/java/ai/mindconnect/demo/directory/ParallelSessionsDemo.java)
 opens three sessions for the one user of the machine (`SessionSpec.LOCAL_USER`) and sets a question going in each without waiting
-(`submit`). One `SessionListener`, handed to each `runtime.open(spec, listener)`, hears all three;
+(`submit`). One `SessionListener`, given to `sessionService().listen(sessionId, listener)` for each, hears all three;
 each line is prefixed with the first characters of its session's id, so the turns are seen to
 interleave: each session's status as it changes, what its turn does, and its answer when the turn has
 ended (`ended(turn)`). It ends once the listener has heard each turn end.
@@ -69,14 +69,14 @@ writes every tool call to an audit line (`SessionHook.TOOL_CALL`).
 
 [`CompanyPolicyDemo`](src/main/java/ai/mindconnect/demo/directory/CompanyPolicyDemo.java) is for a
 department that ships its own harness. Of the permission rules of every source that cover a tool the
-strongest holds — deny beats ask every time beats ask beats allow — whatever their order. The company's
+strongest holds — deny beats ask beats allow — whatever their order. The company's
 plugin contributes one `PermissionRuleSource`, and the developer's `allow` in their `settings.json`
 cannot loosen it. The demo writes a read-only company file that forbids `bash` and makes `file_write`
-ask every time, and a home `settings.json` that allows both. It answers each approval "allow always",
-which a rule that asks every time does not remember, so the second turn asks again:
+ask, and a home `settings.json` that allows both. It answers each approval "allow always"
+(`approveForSession`), which does not count where an `ask` rule holds, so the second turn asks again:
 
 ```
-company {"permissions": {"deny": ["bash"], "askEveryTime": ["file_write"]}}
+company {"permissions": {"deny": ["bash"], "ask": ["file_write"]}}
 home    {"permissions": {"allow": ["bash", "file_write"]}}
 > Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.
   offered: [file_write, file_read]
@@ -93,8 +93,8 @@ I wrote notes.txt, but I cannot run bash here.
 ```
 
 `CompanyPolicyDemoTest` checks it with a scripted model and no model call: rules given in code hold
-against the home file's `allow` too, and their `ask` is satisfied by "allow always"; the company's ask
-every time is not.
+against the home file's `allow` too, and neither their `ask` nor the company's is satisfied by "allow
+always".
 
 ## Run
 

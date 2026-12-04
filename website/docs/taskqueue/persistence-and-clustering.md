@@ -23,11 +23,12 @@ no leader election, no extra queue service.
 
 | Store | Purpose |
 |-------|---------|
-| `JdbcTaskStore(dataSource, nodeId, lease)` | Task records. Claiming uses `SELECT … FOR UPDATE SKIP LOCKED`; a claimed task carries a **lease** (`lease_owner` / `lease_expires_at`) that the queue renews while the worker runs — `recoverExpired()` requeues tasks whose node died. |
-| `JdbcChannelStore(dataSource, eventClass)` | Durable channel events (`append` / `readAfter` / `purge…`) — the store behind `PersistentChannel`, also usable as a cluster event relay. |
-| `JdbcSharedStateStore(dataSource)` | Shared per-task-tree state; `putIfAbsent` is `INSERT … ON CONFLICT DO NOTHING`. |
+| `JdbcTaskStore(dataSource, nodeId, lease, json)` | Task records. Claiming uses `SELECT … FOR UPDATE SKIP LOCKED`; a claimed task carries a **lease** (`lease_owner` / `lease_expires_at`) that the queue renews while the worker runs — `recoverExpired()` requeues tasks whose node died. |
+| `JdbcChannelStore(dataSource, eventClass, json)` | Durable channel events (`append` / `readAfter` / `purge…`) — the store behind `PersistentChannel`, also usable as a cluster event relay. |
+| `JdbcSharedStateStore(dataSource, json)` | Shared per-task-tree state; `putIfAbsent` is `INSERT … ON CONFLICT DO NOTHING`. |
 
-Each store has an idempotent `initSchema()` (`CREATE TABLE IF NOT EXISTS`); the
+`json` is a `JsonMapperFactory`, `new JsonMapperFactory(List.of())` in a
+standalone app. Each store has an idempotent `initSchema()` (`CREATE TABLE IF NOT EXISTS`); the
 DDL also ships as plain SQL files under
 `ai/mindconnect/taskqueue/jdbc/` if you prefer migrations.
 

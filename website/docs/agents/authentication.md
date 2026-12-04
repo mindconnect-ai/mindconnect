@@ -24,8 +24,8 @@ way they come in.
 The Admin UI signs users in with Keycloak (OIDC, authorization code). The
 tokens stay on the server; the browser holds an `HttpOnly` session cookie, and
 writing requests carry the `X-XSRF-TOKEN` header the UI sends on its own. See
-[Deploying](https://github.com/mindconnect-ai/mindconnect/tree/main/deploy) for
-setting up the realm.
+[Admin UI → Keycloak login](./admin-ui/index.md#optional-keycloak-login-for-deployments)
+for setting up the realm.
 
 ## Programs: a bearer token
 
@@ -58,8 +58,8 @@ lost token cannot be displayed again — create a new one. A token acts with its
 owner's rights and nobody else's; **Revoke** ends it at once.
 
 Tokens are stored with the rest of the installation's data
-(`<data>/<namespace>/system/api-tokens/` or the `mc_api_token` table), so an
-agent server sharing the Admin UI's data directory or database — and namespace —
+(`<data>/system/api-tokens/` or the `mc_api_token` table), for all its
+namespaces, so an agent server sharing the Admin UI's data directory or database
 accepts the tokens created there.
 
 ### JWTs of the identity provider
@@ -82,7 +82,7 @@ list that audience in `MC_JWT_AUDIENCES`.
 ## What a caller can reach
 
 Everything that belongs to a user answers only to that user: sessions and all
-that hangs off them (chat, stream, history, memory, approvals, attached files),
+that hangs off them (chat, stream, history, memory, open questions, attached files),
 the user's workspace files, uploaded files, transcriptions, and the responses
 of the Responses API. Somebody else's id is answered exactly like an id that
 does not exist — `404` — so an id seen in a URL or a log opens nothing.

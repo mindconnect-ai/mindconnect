@@ -436,8 +436,10 @@ tool that cannot work for nobody says so in its result, or a provider returns
 
 `execute` returns a `ToolOutput`: `ToolOutput.ok(text)` or
 `ToolOutput.failed(text)` for a result, `ToolOutput.interrupt(kind, details)`
-when the tool has a question for the user and the call stays open until it is
-answered, and `ToolOutput.delegate(new AgentTask(agent, task))` to hand the
+when the tool has a question for somebody outside: the question becomes a
+message of the turn, the call stays open — the calls beside it run on — and the
+answer is its result, without the tool being called again
+([what a call asks](./embedding.md#tools-that-need-an-approval)). And `ToolOutput.delegate(new AgentTask(agent, task))` to hand the
 call to other agents, whose answers become its result.
 
 ### Times: the user's zone, not the server's

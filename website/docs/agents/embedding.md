@@ -9,8 +9,11 @@ description: Build an agent runtime in plain Java with one builder — the engin
 dependency and one builder, `SessionRuntimeBuilder`, that put the engine and the
 default capabilities together in the process, with agents, tools and skills
 handed over in code. What `build()` returns is the runtime API's port
-`SessionRuntime` (`mc-agent-session-api`): `open` a session, `run` a turn in it,
-`resume` it with the answers to what it asks, and `close()`. A program takes it, with the model,
+`SessionRuntime` (`mc-agent-session-api`), a container that hands out two services and
+closes them: the `SessionService`, which opens, finds and reads sessions, and the
+`TurnService`, which runs, answers, steers and cancels turns. Application code is given
+the service it needs, not the runtime ([containers and services](./levels.md#containers-and-services)).
+A program takes the builder, with the model,
 the built-in tools and the stores on files, as `mc-agent-bundle`; one installation
 for several users as `mc-agent-management-bundle` (see
 [Modules](./modules.md#dependencies--one-per-use-case)).
@@ -29,15 +32,15 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .build())
         .tool(weather)
         .build()) {
-    SessionId session = runtime.open(SessionSpec.of(assistant)).id();
-    System.out.println(runtime.ask(session, "Weather in Paris?"));
-    System.out.println(runtime.ask(session, "And in Rome?"));      // the same conversation
+    SessionId session = runtime.sessionService().open(SessionSpec.of(assistant)).id();
+    System.out.println(runtime.turnService().ask(session, "Weather in Paris?"));
+    System.out.println(runtime.turnService().ask(session, "And in Rome?"));      // the same conversation
 }
 ```
 
-`runtime.ask(sessionId, message)` says the message, waits for the turn and returns
-the answer. A turn that ends without one — it stops to ask, reaches the round
-cap or is cancelled — is thrown as a `TurnNotCompletedException` rather than
+`turnService().ask(sessionId, message)` says the message, waits for the turn and returns
+the answer. A turn that ends without one — it stops to ask, runs out of output
+tokens or is cancelled — is thrown as a `TurnNotCompletedException` rather than
 returned as an empty answer, the same exception the loop's `ask` throws; its
 outcome says which and lists what the turn asks. A turn that failed is thrown
 as a `TurnFailedException`, whose `failure()` is a `TurnFailure` with a `kind` a
@@ -51,25 +54,27 @@ the config its model settings name, one that names none on the first; it needs
 runtime ends the model's HTTP client.
 
 A program whose turns may ask, or that says more than text, takes
-`runtime.run(TurnRequest)`: it waits until the turn stands still — completed, failed,
+`turnService().run(TurnRequest)`: it waits until the turn stands still — completed, failed,
 cancelled, or waiting for an answer with nothing of it working any more, so that it lists all it
-asks — and returns the `Turn` as it stands then. A waiting
-turn is answered with `runtime.resume(turn.id(), answers…)`, see
+asks — and returns the `Turn` as it stands then. What it asks is in `turn.interruptions()`, and
+`turnService().resume(turn.id(), InterruptionAnswer.approve(id))` answers and waits again, see
 [Tools that need an approval](#tools-that-need-an-approval). `Turn.outcome()` and
 `Turn.failure()` are `Optional`s: the outcome is there once the turn came to one, the
 failure only for a turn that failed. A program that shows the turn as it goes takes
-`runtime.submit(request, listener)`, which returns at once with the turn's id:
+`turnService().submit(request, listener)`, which returns at once with the turn's id:
 
 ```java
-TurnId turnId = runtime.submit(TurnRequest.text(session, "Weather in Paris?"), new TurnListener() {
+TurnService turnService = runtime.turnService();
+TurnId turnId = turnService.submit(TurnRequest.text(session, "Weather in Paris?"), new TurnListener() {
     @Override public void event(TurnEvent event) {                     // a whole step
         if (event.event() instanceof SessionStreamEvent.SubAgentStarted called) {
             System.out.println("[" + called.agentName() + "]");
         }
     }
     @Override public void delta(TurnDelta delta) { System.out.print(delta.text()); }   // a piece, as it is written
-    @Override public void waiting(Turn turn) {      // the turn asks: turn.interruptions()
-        runtime.submitResume(turn.id(), InterruptionAnswer.approve(turn.interruptions().getFirst().id()));
+    @Override public void waiting(Turn turn) {      // all the turn asks; here every one an approval
+        turnService.submitResume(turn.id(), turn.interruptions().stream()
+                .map(asked -> InterruptionAnswer.approve(asked.id())).toList());
     }
     @Override public void ended(Turn turn) { System.out.println(); }   // completed, failed or cancelled; told once
 });
@@ -77,21 +82,13 @@ TurnId turnId = runtime.submit(TurnRequest.text(session, "Weather in Paris?"), n
 
 The `TurnListener` hears the turn to its end, through every wait for an answer, so
 `submitResume` takes none; only `event` has to be written. A listener for a whole session,
-whichever turn runs in it, goes to `runtime.open(spec, listener)` or
-`runtime.listen(sessionId, listener)`. Who hears what, and what the events are:
-[Listening](#listening).
+whichever turn runs in it, goes to `sessionService().listen(sessionId, listener)`. Who hears
+what, and what the events are: [Listening](#listening).
 
 `run` waits for its own turn. A program whose sub-agents work in the background waits
-for the whole session tree with `TurnService.awaitIdle(sessionId, timeout)`
-([Waiting until the work is done](#waiting-until-the-work-is-done)). It gets the services,
-`turnService` and `sessionService` on this page, from the `PluginRegistry` it hands to the builder:
-
-```java
-PluginRegistry registry = new DefaultPluginRegistry();
-SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).model(config).tool(weather).build();
-TurnService turnService = registry.get(TurnService.class);
-SessionService sessionService = registry.get(SessionService.class);
-```
+for the whole session tree with `turnService().awaitIdle(sessionId, timeout)`
+([Waiting until the work is done](#waiting-until-the-work-is-done)). Below, `turnService` and
+`sessionService` are the runtime's two services.
 
 The long way, for a program that keeps several models:
 
@@ -109,8 +106,8 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
              .defaultModel("gpt")             // the config of an agent that names none
              .tool(weather)
              .build()) {
-    Session session = runtime.open(SessionSpec.of(assistant));
-    System.out.println(runtime.run(TurnRequest.text(session.id(), "Weather?")).text());
+    Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+    System.out.println(runtime.turnService().run(TurnRequest.text(session.id(), "Weather?")).text());
 }
 ```
 
@@ -120,24 +117,24 @@ A program that lets its user talk while a turn runs, or comes back to a session
 after a restart:
 
 ```java
-Session stored = runtime.getSession(sessionId);                     // continue after a restart
-TurnId turnId = runtime.submit(TurnRequest.text(session, "Compare the vendors."), listener);
-Steering steering = runtime.steer(turnId,                           // into the turn under way
+Optional<Session> stored = sessionService.findSession(session);     // continue after a restart
+TurnId turnId = turnService.submit(TurnRequest.text(session, "Compare the vendors."), listener);
+Steering steering = turnService.steer(turnId,                       // into the turn under way
         List.of(ContentPart.text("Skip vendor C, they went out of business.")));
-Turn next = runtime.run(TurnRequest.text(session, "Then summarise it in three lines."));  // in line behind it
-Turn turn = runtime.getTurn(turnId);                                // how a turn stands
-List<TurnMessage> messages = runtime.getMessages(session);          // what the session stored, oldest first
-runtime.cancel(turnId);                                             // stop it; it ends cancelled
+Turn next = turnService.run(TurnRequest.text(session, "Then summarise it in three lines."));  // in line behind it
+Optional<Turn> turn = turnService.findTurn(turnId);                 // how a turn stands
+List<TurnMessage> messages = sessionService.getMessages(session);   // what the session stored, oldest first
+turnService.cancel(turnId);                                         // stop it; it ends cancelled
 ```
 
-- `getSession(sessionId)` throws an `IllegalArgumentException` when there is no such session;
-  it needs a durable store (files, Postgres) to outlive the process.
+- `findSession(sessionId)` is empty when there is no such session; a session outlives the
+  process only in a durable store (files, Postgres).
 - A turn outlives the process only on a durable queue: with sessions on files
   (`dataDirectory(...)`), install `FileTaskQueuePlugin` too, and a turn
-  waiting for an approval is found by `turnService.unfinishedTurn(sessionId)` after a
+  waiting for an approval is found by `turnService.findUnfinishedTurn(sessionId)` after a
   restart and answered with `resume` (see [Persistence](./persistence.md#turns-on-files)).
-- `steer` names the turn: the id `submit` returned, or for a host the one
-  `turnService.unfinishedTurn(sessionId)` finds. The turn reads the message — text, with
+- `steer` names the turn: the id `submit` returned, or the one
+  `turnService.findUnfinishedTurn(sessionId)` finds. The turn reads the message — text, with
   an image or a document beside it — between two rounds: after the tool calls of the
   model's current answer are done and before the model is asked again; a model call under
   way is not interrupted (that is `cancel`). Every steering message waiting then goes in
@@ -151,18 +148,20 @@ runtime.cancel(turnId);                                             // stop it; 
 - `run` while a turn of the session runs or waits stands in line behind it and waits that
   long: the turns of a session run one after the other. `submit` queues the same way and
   returns at once. Unlike a steered message, the turn under way never reads it (`FollowUpDemo`).
-- `getMessages` returns every message the session stored — the user's, the tool
-  calls and results, the answers of all its turns — in order; a hook on
+- `sessionService.getMessages(session)` returns every message the session stored — the user's,
+  the tool calls, what they asked and their results, the answers of all its turns — in order;
+  `turnService.getMessages(session, turnId)` those of one turn. A hook on
   `MODEL_CALL` changes what the model reads, not this.
 
-`turnService.waitingMessages(sessionId)` lists the steering messages
-and follow-ups that wait, each with its `content` (`text()` joins its text parts); `withdraw(sessionId, messageId)` and
-`withdrawAll(sessionId)` take them back. Withdrawing returns `false` for a
+`turnService.getWaitingMessages(sessionId)` lists the steering messages
+and follow-ups that wait, each with its `content` (`text()` joins its text parts);
+`withdrawMessage(sessionId, messageId)` and `withdrawAllMessages(sessionId)` take them back. Withdrawing returns `false` for a
 message already taken up or a follow-up that has started.
 
 An agent belongs to its session: a turn names the session and runs as the
-session's agent (`sessionService.changeAgent(…)` changes it). What a host's plugins
-provide it asks the registry for the same way: `registry.get(X.class)`.
+session's agent (`sessionService.changeAgent(…)` changes it). What plugins
+provide, a host asks the `PluginRegistry` for that it handed to the builder
+(`registry(registry)`): `registry.get(X.class)`.
 
 ### Images and documents in a turn
 
@@ -172,7 +171,7 @@ A message can carry more than text: the input of a `TurnRequest` is a
 
 ```java
 ContentPart.Image image = ContentPart.Image.of(Path.of("triangle.png"));   // or Image.of(bytes, "image/png")
-Turn turn = runtime.run(new TurnRequest(session, List.of(
+Turn turn = turnService.run(new TurnRequest(session, List.of(
         ContentPart.text("What number is written on the triangle?"), image), Map.of()));
 ```
 
@@ -192,12 +191,12 @@ A harness that shows its user's earlier sessions, or tries a second approach
 from where a session stands, needs no management:
 
 ```java
-List<Session> mine = sessionService.list(user);                                   // newest first
-Session fork = runtime.open(SessionSpec.forkOf(session));                         // a copy that goes its own way
-Session child = runtime.open(SessionSpec.forkOf(session).childOf(session.id()));  // the same, under the session
+List<Session> mine = sessionService.getSessions(user);                                   // newest first
+Session fork = sessionService.open(SessionSpec.forkOf(session));                         // a copy that goes its own way
+Session child = sessionService.open(SessionSpec.forkOf(session).childOf(session.id()));  // the same, under the session
 ```
 
-- `list(user)` returns the user's sessions that stand under no other, newest
+- `getSessions(user)` returns the user's sessions that stand under no other, newest
   first: those opened and their forks, not the sessions of sub-agents nor forks
   taken as children. `SessionSpec.of(agent)` is a session of
   `SessionSpec.LOCAL_USER`, so a program without users lists with that.
@@ -209,7 +208,7 @@ Session child = runtime.open(SessionSpec.forkOf(session).childOf(session.id()));
   with the source, and so does what it asks; steering messages and follow-ups
   waiting for the source stay too (`ForkDemo`).
 - `childOf(session.id())` makes the same copy with the source as its parent: it is not in
-  `list`, and a listener of the source hears it.
+  `getSessions`, and a listener of the source hears it.
 
 With management installed, `SessionManagement.fork` and `forkAsChild` make the
 same copy and add what management keeps about a session: the title marked as a
@@ -224,8 +223,8 @@ asked for (`TurnMessage.usage()`, `llmConfigName()`, `modelName()`). A session's
 usage is counted from them:
 
 ```java
-SessionUsage own = sessionService.usage(session);                        // the model calls of its own turns
-SessionUsage all = sessionService.usageIncludingChildSessions(session);  // and those of its sub-agents' sessions
+SessionUsage own = sessionService.getUsage(session.id());                        // the model calls of its own turns
+SessionUsage all = sessionService.getUsageIncludingChildSessions(session.id());  // and those of its sub-agents' sessions
 own.total();      // Usage(inputTokens, outputTokens, cachedInputTokens, reasoningTokens)
 own.byModel();    // per config, model and UTC day
 ```
@@ -241,8 +240,8 @@ provider's prompt cache (OpenAI's `cached_tokens`, Anthropic's
 its output without a share of its own). A message stored before the shares were
 kept reads them as zero.
 
-`usage` counts each round of each turn of the session. A sub-agent runs in a
-session of its own, so its calls are in `usageIncludingChildSessions`; the
+`getUsage` counts each round of each turn of the session. A sub-agent runs in a
+session of its own, so its calls are in `getUsageIncludingChildSessions`; the
 history a fork started with is its source's and is not counted again; what the
 runtime asks on its own, such as a session's title, writes no message and is not
 counted. A message stored before messages named their model counts with the
@@ -282,7 +281,8 @@ ScriptedModel model = new ScriptedModel()
         .answer("SUP-42 is open.");
 try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).tool(lookUpTicket)
         .without(SessionTitleGeneratorPlugin.class).build()) {
-    assertThat(runtime.ask(runtime.open(SessionSpec.of(agent)).id(), "How is SUP-42?")).isEqualTo("SUP-42 is open.");
+    Session session = runtime.sessionService().open(SessionSpec.of(agent));
+    assertThat(runtime.turnService().ask(session.id(), "How is SUP-42?")).isEqualTo("SUP-42 is open.");
 }
 assertThat(model.requests().get(1).messages().getLast().text()).contains("open");
 ```
@@ -319,7 +319,7 @@ too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
 | `dataDirectory(Path)` / `store(Plugin…)` | the sessions on files under the directory, or in the stores the plugins provide (`store()` alone: memory); the turns' task queue stays in memory unless a plugin such as `FileTaskQueuePlugin` provides another |
 | `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`) provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
 | `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.of(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence.md#a-store-of-your-own)), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
-| `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for the `SessionService`, the `TurnService` and what the plugins provide; started and closed by the runtime |
+| `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what the plugins provide; started and closed by the runtime |
 | `without(Class)` | leaves a default capability out |
 
 An agent is offered only the tools it names, so a tool handed to `tool(…)` that no agent names would
@@ -400,9 +400,10 @@ saved after the runtime is built is a tool of it from the next lookup on.
 made: sessions, stored agents, stored skills, users, namespaces and each user's own tools under one
 data directory, `ManagementPlugin` over them, the tool registry with the tools of the class path and
 the built-in tools working in each session's working directory. It builds a
-`ManagementRuntime` (`mc-agent-management-api`): `sessionRuntime()`, `agentManagement()`,
-`sessionManagement()`, `userService()`, `userToolService()`, `namespaceService()` and
-`runIn(scope, body)`. `sessionManagement().listen(user, listener)` tells what changes about a
+`ManagementRuntime` (`mc-agent-management-api`): a `SessionRuntime` — `sessionService()` and
+`turnService()` are its own methods — that adds `agentManagement()`, `sessionManagement()`,
+`userService()`, `userToolService()`, `namespaceService()` and `runIn(scope, body)`;
+`sessionRuntime()` hands it on as the plain `SessionRuntime`. `sessionManagement().listen(user, listener)` tells what changes about a
 user's sessions, in every namespace ([Listening](#listening)).
 
 A session on a stored agent is opened through the management, with the same `SessionSpec` the
@@ -412,7 +413,7 @@ definition of its own is `sessionManagement().open(SessionSpec.of(user, definiti
 spec without an agent. The spec
 also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
 …)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is
-started like any other, with `sessionRuntime().submit(TurnRequest.text(sessionId, text), listener)`, and
+started like any other, with the `TurnService`, and
 runs on the definition the session keeps.
 
 A session keeps the stored agent's definition as it was when the session began; what is changed in
@@ -462,7 +463,7 @@ no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from els
 On its own files the installation goes on in the next runtime over the same data directory — the
 next process of a command-line tool that runs one command per process: the sessions and their
 messages are there, and so is a turn waiting for an approval or an answer, which
-`TurnService.getOpenInterruptions(sessionId)` finds and `TurnService.submitResume(sessionId, answers)` answers; the turns of a
+`TurnService.getOpenInterruptions(sessionId)` lists and `TurnService.submitResume(sessionId, answers)` answers; the turns of a
 session keep their order. A turn that was running when the process died is not: the next runtime
 fails it when its queue starts, and the session goes on with the next turn. One that was running
 when the runtime was closed is handed back and runs again from its start in the next runtime. A
@@ -495,9 +496,10 @@ installation, under `<data>/system`.
 try (ManagementRuntime runtime = new ManagementRuntimeBuilder().model(config).dataDirectory(data).build()) {
     Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
     runtime.userToolService().add(anna.user(), NewUserTool.builder("order_status").build());
-    String answer = runtime.runIn(anna, () -> runtime.sessionRuntime().ask(
-            runtime.sessionRuntime().open(SessionSpec.of(anna.user(), assistant)).id(),
-            "What is the status of order A-1002?"));
+    String answer = runtime.runIn(anna, () -> {
+        Session session = runtime.sessionService().open(SessionSpec.of(anna.user(), assistant));
+        return runtime.turnService().ask(session.id(), "What is the status of order A-1002?");
+    });
 }
 ```
 
@@ -526,8 +528,8 @@ from code (`agent(…)`), the project and the home.
 
 ```java
 try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(coder).build()) {
-    SessionId session = runtime.open(SessionSpec.of(coder).inDirectory(project)).id();
-    System.out.println(runtime.ask(session, "Fix the failing test."));
+    SessionId session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)).id();
+    System.out.println(runtime.turnService().ask(session, "Fix the failing test."));
 }
 ```
 
@@ -591,8 +593,8 @@ try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
             return BeforeOutcome.proceed(invocation);
         }))
         .build()) {
-    runtime.ask(runtime.open(SessionSpec.of(companyCoder).inDirectory(project)).id(),
-            "A customer asks about SUP-42. What do I tell them?");
+    Session session = runtime.sessionService().open(SessionSpec.of(companyCoder).inDirectory(project));
+    runtime.turnService().ask(session.id(), "A customer asks about SUP-42. What do I tell them?");
 }
 ```
 
@@ -656,7 +658,7 @@ too, and a rule naming an alias covers nothing. A rule has one of three effects,
 `DENY` (`permissionMode(…)` on every builder, the setting `agent.tools.permission-mode`, in the
 Spring starter `mindconnect.agent.tools.permission-mode`; `agent.tools.unruled` is still read).
 An *approval* is a person's answer to one call: `approve`, `approveForSession` or `reject(note)`.
-Given through `submitResume` — of the facade, or `TurnService.submitResume(turnId or sessionId, answers)` — `approveForSession` also approves the other calls of
+Given in a session (`resume`, `submitResume`), `approveForSession` also approves the other calls of
 the same tool that wait in the same turn, where an approval for the session counts.
 
 **The decision**, from the strongest down — the first line that applies holds:
@@ -700,7 +702,7 @@ marked `needsApproval`, an `ASK` rule — does not end the turn. The turn waits,
 `run` returns it with what it asks:
 
 ```java
-Turn turn = runtime.run(TurnRequest.text(session.id(), "Restart billing."));
+Turn turn = turnService.run(TurnRequest.text(session.id(), "Restart billing."));
 while (turn.waitsForAnswer()) {
     List<InterruptionAnswer> answers = new ArrayList<>();
     for (Interruption open : turn.interruptions()) {
@@ -709,49 +711,54 @@ while (turn.waitsForAnswer()) {
                 ? InterruptionAnswer.approve(open.id())          // approveForSession: for the rest of the session
                 : InterruptionAnswer.reject(open.id(), "not now"));
     }
-    turn = runtime.resume(turn.id(), answers.toArray(InterruptionAnswer[]::new));
+    turn = turnService.resume(turn.id(), answers.toArray(InterruptionAnswer[]::new));
 }
 ```
 
 `resume(turnId, answers…)` answers the turn's own questions and those of a sub-agent it waits
-for; interruptions left unanswered stay open, and the turn comes back with them. An answer is made with `approve`, `approveForSession`, `reject` and
-`text` and read with `approved()`, `remember()` and `text()`. It names its call and answers what
-that call asked last — a call that asks for approval and then asks the user is answered twice under
-the same id — and it has the kind of its question: `approve`, `approveForSession` and `reject`
-answer an approval, `text` every other question, and an answer of the wrong kind is not delivered.
-An an interruption reads with
-`toolApproval()` (the call) and `question()` (what the agent asks the user). A host that holds the
-session rather than the turn — a controller, a later process — asks the `TurnService`:
-`openInterruptions(sessionId)` lists what waits in the whole session tree, each once, and
-`submitResume(sessionId, answers)` takes a list: it finds the call that waits for each answer anywhere in
-the session tree — in the session's own turn, in a sub-agent's it waits for, or in a sub-agent's in
-the background. It returns an `AnswerDelivery`: `turns()` to follow, in the order they took an
-answer, and `notDelivered()`, those of your answers nothing waited for any more, in the order you
-gave them (someone answered first, the time limit rejected it, it was never asked, it answered the
-same question twice in the list, or it is none to what the call asks — a reply in words to an
-approval, an approval to a question). What an approval for the session approved beside your answers
-is never listed there. `submitResume(turnId, answers)` — and the facade's
-`submitResume(turnId, answers…)` — answers under one turn by the same rule and returns the same
-`AnswerDelivery`; there an answer to a call the turn never had is an `IllegalArgumentException`, and
-nothing is delivered. An answer takes no listener: the turn exists, so whoever wants to hear how it
-goes on listens first — `TurnService.listen(turnId, listener)`, or the session — and answers then;
-the listener given with `submit` is still in place.
+for; interruptions left unanswered stay open, and the turn comes back with them. An answer is made
+with `approve`, `approveForSession`, `reject` and `text` and read with `approved()`, `remember()` and
+`text()`. It names its call and answers what that call asked last — a call that asks for approval and
+then asks the user is answered twice under the same id — and it has the kind of its question:
+`approve`, `approveForSession` and `reject` answer an approval, `text` every other question. An
+interruption reads with `toolApproval()` (the call) and `question()` (what the agent asks the user).
+
+The first answer to a question counts, whoever gives it. An answer that comes later — after somebody
+else's or the time limit's — is not delivered, and neither is one of the wrong kind; the question of
+a wrong answer stays open. `resume` passes over such an answer; `submitResume(turnId, answers)`, the
+same without waiting, says what arrived in an `AnswerDelivery`: `turns()`, the turns that took an
+answer and go on, and `notDelivered()`, those of your answers that were not delivered. An answer to a
+call the turn never had is an `IllegalArgumentException`, and nothing is delivered.
+
+Whoever holds the session rather than the turn — a controller, a later process — answers by session:
+`getOpenInterruptions(sessionId)` lists what waits in the whole session tree, each once, and
+`submitResume(sessionId, answers)` finds the call each answer is for anywhere in it — in the session's
+own turn, in a sub-agent's it waits for, or in a sub-agent's in the background. Here an answer to a
+call nothing waits for is not delivered, and no exception.
+
+An answer takes no listener: the turn exists, so whoever wants to hear how it goes on listens
+first — `turnService.listen(turnId, listener)`, or to the session — and answers then; the listener
+given with `submit` is still in place.
 
 What a call asks is a message of the session that asked — type `INTERRUPTION`, with the call, the kind
-and the details in its metadata — and the answer is written onto that message. Whoever runs the call
-tells a `ToolCallListener` that it asked or ended, and the listener stores the question or the result:
-the messages are all that is kept of a call, and whoever runs one reads them first
-(`TurnHistory.stateOf`). A question is open
-while it has no answer and its call still waits, so the first answer counts, whoever gives it, and a
-restart finds the question where it was. The call that asks waits by itself: the calls beside it run
-on, and each writes its result into the session when it ends. No model is sent an `INTERRUPTION`
-(`TurnHistory.asModelReadsIt` leaves it out, as it leaves out the dispatch markers), and the history
-of a session, `getMessages` included, holds it. The answered question is told again as a `message`
-event under the same id: a message told again replaces the one told before. A bare loop keeps the
-same message in its `TurnJournal`: `loop.resume(turn, answers)` writes the answer onto it, and any
-loop over that journal — one made anew after a restart too — goes on from there.
+and the details in its metadata — and the answer is written onto that message. A question is open
+while it has no answer and its call still waits, so a restart finds it where it was. The call that
+asks waits by itself: the calls beside it run on, and each writes its result into the session the
+moment it ends. `getMessages` holds the questions; no model is sent one, nor the dispatch markers
+(`TurnHistory.asModelReadsIt`). The answered question is told again as a `message` event under the same
+id: a message told again replaces the one told before. A bare loop keeps the same message in its
+`TurnJournal`: `loop.resume(turn, answers)` writes the answer onto it — and refuses, with an
+`IllegalArgumentException`, one that comes late or is of the wrong kind —, and any loop over that
+journal, one made anew after a restart too, goes on from there.
 
-The same turn goes on from there — until it completes or asks again — so the
+Who runs the calls of a turn is an `AgentRoundToolExecutor`. It keeps nothing of a call: it is handed
+the call with its state (`ToolCallState`, read from the messages by `TurnHistory.stateOf`) and tells a
+`ToolCallListener` what the call asks or ends with, which writes the question or the result into the
+journal. That the first answer counts rests on changing a stored message in one step: a `TurnJournal` of
+your own does it in `updateMessageMetadata`, a session store in the message repository's `update`
+([a store of your own](./persistence.md#a-store-of-your-own)).
+
+An answered turn goes on where it stood — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent
 raises reaches the turn you ran. A listener is told the moment a call asks: an
 `approval_requested` event for that call, once, then `waiting(turn)` once the turn stands still —
@@ -761,7 +768,7 @@ both — and `waiting(turn)` again when it stands still anew after an answer let
 A session's listener is told `waiting(turn)` for every turn of its tree — a
 sub-agent's too, also one that runs in the background and belongs to no turn you
 ran. The turn carries what the answer needs, so a program answers without
-searching: `runtime.submitResume(turn.id(), …)` for a turn without a parent
+searching: `turnService.submitResume(turn.id(), …)` for a turn without a parent
 (`turn.parentId()`); a sub-agent's turn under another is answered through that
 one, which is told to wait as well. `BackgroundApprovalDemo` shows it, and
 [Listening](#listening) says who is told what.
@@ -775,8 +782,8 @@ When the answer reaches the turn, `approval_resolved` says how: `APPROVED`,
 `REJECTED` or `TIMED_OUT`. An approval nobody answers is rejected after
 `PermissionPlugin.APPROVAL_TIME_LIMIT` (`agent.approval.time-limit`, 10
 minutes by default; `0s` rejects at once, for a program without a user) —
-the model reads that nobody answered within the limit. An answer that comes
-after that, or after someone else's, is passed over.
+the model reads that nobody answered within the limit. The time limit's answer is no
+refusal by a person: the same call, made again in the turn, asks again.
 
 A question that is no approval has no event of its own for its answer: the question told again
 as a `message` with its answer says it, for every kind. A client that draws questions reads them
@@ -793,8 +800,9 @@ A program whose sub-agents work in the background waits for the whole session tr
 ```java
 SessionStatus status;
 while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))).needsAnswer()) {
-    turnService.submitResume(session.id(), turnService.openInterruptions(session.id()).stream()
-            .map(open -> InterruptionAnswer.approve(open.id())).toList());
+    turnService.submitResume(session.id(), turnService.getOpenInterruptions(session.id()).stream()
+            .map(open -> open.toolApproval().isPresent() ? InterruptionAnswer.approve(open.id())
+                    : InterruptionAnswer.text(open.id(), "Decide for yourself.")).toList());
 }
 // IDLE: everything is done — BUSY: the time limit passed first
 ```
@@ -803,12 +811,12 @@ while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))).nee
 it: it returns `IDLE` once no turn runs or stands in line, no message waits, and no sub-agent in the
 background still works or has its answer on the way to the session; `NEEDS_APPROVAL` or
 `NEEDS_INPUT` once nothing in the tree works any more and something in it asks, so that
-`openInterruptions` lists all it asks then; `BUSY`
+`getOpenInterruptions` lists all it asks then; `BUSY`
 when the time limit passed first. `sessionStatus(sessionId)` says the same without waiting,
 `awaitIdle(sessionId)` waits without a time limit; a `SessionListener` is told each change
 instead ([the status and its rule](#what-changes-about-a-session)).
 
-One turn is waited for with `turnService.awaitStandstill(turnId)`, which is what `runtime.run` and
+One turn is waited for with `turnService.awaitStandstill(turnId)`, which is what `run` and
 `resume` do: it returns the turn once it has ended or stands still for an answer — nothing of it
 works any more — at once for a turn that stands so already, and with a timeout — `awaitStandstill(turnId, timeout)` — the turn as it runs
 when the time limit passed first (`turn.standsStill()` tells the two apart). Both waits ask how
@@ -828,9 +836,9 @@ Who listens decides what is heard:
 
 | Who listens | With | Hears |
 |---|---|---|
-| one turn: `runtime.submit(request, listener)`; for a host `turnService.submit(request, listener)`, and for a turn that exists `turnService.listen(turnId, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
-| one session: `runtime.open(spec, listener)`, `runtime.listen(sessionId, listener)`, for a host `sessionService.listen` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `waiting(turn)` and `ended(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
-| all sessions of a user: `SessionManagement.listen(userId, listener)` | `SessionLifecycleListener` | what changes about the user's sessions that stand under no other; never what a turn says |
+| one turn: `turnService.submit(request, listener)`, and for a turn that exists `turnService.listen(turnId, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
+| one session: `sessionService.listen(sessionId, listener)` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `waiting(turn)` and `ended(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
+| all sessions of a user: `sessionManagement.listen(userId, listener)` | `SessionLifecycleListener` | what changes about the user's sessions that stand under no other; never what a turn says |
 
 ```java
 public interface TurnListener {
@@ -861,13 +869,13 @@ What a listener relies on:
   sub-agent's turn and for every turn above it; the one to answer is the turn without a parent
   (`turn.parentId()`). A sub-agent in the background that asks is no standstill of the turn that
   started it, which runs on: only the session's listener is told, for the sub-agent's turn.
-- **From now on.** `listen` hears until its `Subscription` is closed, the listener of
-  `open(spec, listener)` from the session's first moment until the runtime is closed. Nothing is
-  replayed: a client that opens while a turn runs asks `turnService.unfinishedTurn(sessionId)`
+- **From now on.** `listen` hears until its `Subscription` is closed, or the runtime is. Nothing is
+  replayed, and nothing happens in a session before its first turn: whoever listens right after `open`
+  hears all of it. A client that opens while a turn runs asks `turnService.findUnfinishedTurn(sessionId)`
   (over REST a session's `turnId` and `turnStatus`) and listens to the session.
 - **With what sets the turn going.** A turn's listener is given with `submit`, or put on a
-  turn that exists with `TurnService.listen` before it is answered, and is in place before the turn runs or goes on, so it misses nothing and hears nothing
-  said before; there is no attaching to a turn under way. It is told first, on the caller's
+  turn that exists with `turnService.listen` before it is answered, and is in place before the turn
+  runs or goes on, so it misses nothing and hears nothing said before. It is told first, on the caller's
   thread, which turn it hears and its place (`listening(turnId, place)`), and is let go at the
   turn's end; a host that streams a turn to its first standstill closes the place in `waiting` or
   `ended`, which come after everything the turn said up to there, and one whose client left closes
@@ -875,7 +883,7 @@ What a listener relies on:
   thrown by `submit` itself, and no listener stays behind.
 - **One process.** Listeners are told inside the process that runs the turn. With a task queue
   shared by several nodes, a listener on another node hears nothing, a turn's `waiting` and
-  `ended` included; how a turn stands is right on every node (`unfinishedTurn`, `getTurn`), and so
+  `ended` included; how a turn stands is right on every node (`findUnfinishedTurn`, `findTurn`), and so
   are the waits for it ([Waiting until the work is done](#waiting-until-the-work-is-done)).
 
 #### What a turn tells
@@ -884,7 +892,7 @@ A `TurnEvent` is a whole step: a `kind`, the session and the turn it is from, th
 that one (`parentTurnId`, set for what a sub-agent does), and `details` — plain values, so the
 event is the same in a buffer and on the wire. `event.event()` gives the runtime's own kinds in
 their typed form: what the loop reports (`TurnStreamEvent`, and as a `TurnInterruptionEvent` a
-question the turn stops for) and what the runtime adds about the turn as a whole
+question one of its calls asks) and what the runtime adds about the turn as a whole
 (`SessionStreamEvent`). Each of the two is sealed; they share no sealed root, so a `switch` over
 `event.event()` needs a `default`.
 
@@ -892,9 +900,9 @@ question the turn stops for) and what the runtime adds about the turn as a whole
 |------|-------|
 | `asking_llm` | the model is asked — before every call of the model |
 | `tool_call_started`, `tool_call_result`, `tool_call_failed` | a tool call and how it came out |
-| `approval_requested`, `input_requested` | the turn stops to ask — a tool call that needs an approval, or anything else |
+| `approval_requested`, `input_requested` | a call asks — for an approval, or anything else — told the moment it asks, also while other calls run |
 | `approval_resolved` | an approval has its answer — approved, rejected, or timed out |
-| `waiting` | the turn waits for an answer; told again when what it asks changes |
+| `waiting` | the turn stands still for an answer; told again when it stands still anew after one |
 | `resumed` | something the turn waited for has been answered, told for each answer; other questions may still be open |
 | `steered` | a steering message entered the turn |
 | `turn_usage` | what the turn has cost |
@@ -974,7 +982,7 @@ public final class AuditPlugin implements Plugin {
   `find` resolve it once. Providing a type again replaces the earlier answer;
   to decorate one, ask for it first and provide your wrapper around it.
 - The hook points are in `SessionHook`: `INSTRUCTIONS`, `TOOL_OFFER`,
-  `TOOL_CALL`, `MODEL_CALL`, `ANSWER`, `TURN_INPUT`, `TURN_END` — each with
+  `TOOL_CALL`, `MODEL_CALL`, `ANSWER`, `TURN_INPUT`, `TURN_AGENT`, `TURN_END` — each with
   `before`, `after`, `around` and `listen`. One hook needs no class of its
   own: `builder.plugin(Plugin.before(SessionHook.MODEL_CALL, call -> …))`, and
   likewise `Plugin.around(…)` and `Plugin.after(…)`.

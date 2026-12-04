@@ -88,16 +88,17 @@ public final class SessionDemo {
                         .build())
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 
-            System.out.println(runtime.ask(session.id(), "How many chairs and desks are in stock?"));
-            System.out.println(runtime.ask(session.id(), "And how many of both together?"));
+            System.out.println(runtime.turnService().ask(session.id(), "How many chairs and desks are in stock?"));
+            System.out.println(runtime.turnService().ask(session.id(), "And how many of both together?"));
         }
     }
 }
 ```
 
-The imports are in the
+The runtime is a container that hands out its two services
+([containers and services](./agents/levels.md#containers-and-services)). The imports are in the
 [demo source](https://github.com/mindconnect-ai/mindconnect/blob/main/agents/demo/mc-agent-session-demo/src/main/java/ai/mindconnect/demo/session/SessionDemo.java).
 [Getting started](./agents/getting-started.md) begins one level lower, with
 the loop, and then runs the Admin UI.
@@ -107,8 +108,8 @@ the loop, and then runs the Admin UI.
 - **Approvals are a rule set.** A tool that changes something asks before it
   runs unless a rule allows it. Rules come from code, from a user's and a
   project's `settings.json` and from a company's own source; of all rules that
-  cover a tool the strongest holds — deny, then ask every time, then ask, then
-  allow — so a developer's `allow` cannot loosen a company's `deny`.
+  cover a tool the strongest holds — deny, then ask, then allow — so a
+  developer's `allow` cannot loosen a company's `deny`.
 - **A waiting turn survives a restart** when both the sessions and the turns'
   queue are kept: `SessionRuntimeBuilder` with `dataDirectory(path)` and
   `plugin(new FileTaskQueuePlugin())` (`RestartDemo`), `ManagementRuntimeBuilder`

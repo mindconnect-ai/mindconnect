@@ -77,9 +77,9 @@ management, the session and the tools know no management, and nothing outside
 | `loop/` | The agent loop on its own: one turn as rounds of model calls and tool calls, no storage. |
 | `session/` | Sessions around the loop: the runtime API, turns on a task queue, the session stores, the capabilities as plugins. |
 | `tools/` | The tool SPI and the tools: built-in (`core/`), mail and calendar (`office/`), MCP servers (`mcp/`), knowledge (`vector/`). |
-| `vectorstore/` | The vector store the knowledge tools and the uploaded files are indexed in: an SPI with a backend on files and one on pgvector. A library beside the levels, used by `tools/vector/` and `mc-agent-plugin-filestore`. |
+| `vectorstore/` | The embedding index of the knowledge tools and the uploaded files, on files or on pgvector. A library beside the levels, used by `tools/vector/` and `mc-agent-plugin-filestore`. |
 | `management/` | The product core without Spring: stored agents and sessions, skills, migration, and the installation around them — users, namespaces, credentials, extensions, the registry. |
-| `platform/` | Delivery: the protocol, `mc-agent-session-directory-builder` and `mc`, plain Java; Spring lives under `platform/spring/` and nowhere else — the starters, the REST and screen libraries, security and the applications. |
+| `platform/` | Delivery: the protocol and `mc`, plain Java; Spring lives under `platform/spring/` and nowhere else — the starters, the REST and screen libraries, security and the applications. |
 | `demo/` | Runnable examples, not published. |
 
 A module's own adapters lie beside it: `-file` keeps its data on files (through
@@ -93,7 +93,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 | Module | What it holds | Brings |
 |--------|---------------|--------|
 | `mc-agent-domain` | The ids the area shares: `SessionId`, `UserId`, `AgentId`, `EntityId`. | — |
-| `mc-agent-scope` | Who works where: `Namespace`, `Scope`, `ScopeSupplier`, `PerNamespace`, the thread-bound scope of a server. | — |
+| `mc-agent-scope` | Who works where: `Namespace`, `Scope`, `ScopeSupplier`, `NamespaceMap`, the thread-bound scope of a server. | — |
 | `mc-agent-jackson` | How the ids stand in JSON (`IdJsonModule`). | Jackson |
 
 ### `loop/`
@@ -114,7 +114,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 | Module | What it holds | Brings |
 |--------|---------------|--------|
 | `mc-agent-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
-| `mc-agent-session-api` | The runtime API: `SessionService`, `TurnService`, the ports agents, tools, skills, guards, the model and the session store sit behind, the hook points. | — |
+| `mc-agent-session-api` | The runtime API: `SessionRuntime` with its `SessionService` and `TurnService`, the ports agents, tools, skills, guards, the model and the session store sit behind, the hook points. | — |
 | `mc-agent-session` | What the runtime does whatever runs the turns: sessions opened, changed and forked, their events, the stores in memory; skills, tool search, sub-agents, guards and permissions as core plugins. Runs no turn itself. | — |
 | `mc-agent-session-taskqueue` | Runs turns on the task queue (`TaskQueuePlugin`): a turn is a task, each tool call a child task. | — |
 | `mc-agent-session-taskqueue-file` | The turns' task queue on files (`FileTaskQueuePlugin`), so a waiting turn survives a restart. | — |
@@ -122,6 +122,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 | `mc-agent-session-file` | Sessions and their messages on files (`FileSessionRepositoryPlugin`). | Jackson |
 | `mc-agent-session-pg` | Sessions on Postgres, a JSONB document per session. | — |
 | `mc-agent-session-directory` | What a session finds in the home and the working directory: `AGENTS.md`, `SKILL.md` files, agent files, `settings.json`. | Jackson |
+| `mc-agent-session-directory-builder` | `DirectorySessionRuntimeBuilder`: one person on one machine, everything under `~/.mindconnect` — see [Embedding](./embedding.md#one-person-on-one-machine-without-management). | — |
 | `mc-agent-session-view` | A session's events as the views a client shows (`TurnEventView`), drawn on by the REST API and the CLI. | — |
 | `mc-agent-plugins-standard` | What a runtime can leave out, a plugin each: [memory](./memory.md), attachments, tool results, reviewers, session titles, date and time. | — |
 | `mc-agent-plugin-llm` | The model port over the LLM gateway in the registry (`ModelGatewayPlugin`). | Jackson |
@@ -173,8 +174,8 @@ ones do: [Built-in tools](./built-in-tools.md).
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-vector-store` | The vector-store SPI (chunks, similarity search, backends through the ServiceLoader) and the backend on files. | Jackson |
-| `mc-vector-store-pgvector` | The pgvector backend, one table per store with an HNSW index. | PostgreSQL driver |
+| `mc-vector-store` | The embedding index (`EmbeddingIndex`: chunks by entity, similarity search) and its implementation on the heap, with or without files. | Jackson |
+| `mc-vector-store-pgvector` | The index in one pgvector table (`PgEmbeddingIndex`). | PostgreSQL driver |
 
 See [Vector store & file store](./vector-store.md).
 
@@ -227,7 +228,6 @@ See [Vector store & file store](./vector-store.md).
 | `mc-agent-protocol` | The protocol vocabulary: `Response`, `Item`, `Conversation`, events and commands. | — |
 | `mc-agent-protocol-runtime` | The protocol on the runtime: a response is a turn, a session a managed session. | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
-| `mc-agent-session-directory-builder` | `DirectorySessionRuntimeBuilder`: one person on one machine, everything under `~/.mindconnect` — see [Embedding](./embedding.md). | — |
 | `mc-agent-command-app` | `mc`, the runtime as a shell command — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). An application. | Jackson, SLF4J Simple |
 | `mc-agent-seeds` | Resources only: the [initial data](./initial-data.md) the CLI and the Admin UI ship. | — |
 

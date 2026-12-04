@@ -106,10 +106,10 @@ public final class SessionDemo {
                         .build())
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 
-            System.out.println(runtime.ask(session.id(), "How many chairs and desks are in stock?"));
-            System.out.println(runtime.ask(session.id(), "And how many of both together?"));
+            System.out.println(runtime.turnService().ask(session.id(), "How many chairs and desks are in stock?"));
+            System.out.println(runtime.turnService().ask(session.id(), "And how many of both together?"));
         }
     }
 }
@@ -118,7 +118,8 @@ public final class SessionDemo {
 Any provider of `StandardLlmModelProvider` works the same way (Anthropic,
 Gemini, Azure OpenAI, Mistral, Ollama, LM Studio, …). From a checkout:
 `mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SessionDemo`.
-More in [Getting started](https://mindconnect-ai.github.io/mindconnect/agents/getting-started)
+The runtime is a container: it hands out the `SessionService` and the
+`TurnService`, and closes what they run on. More in [Getting started](https://mindconnect-ai.github.io/mindconnect/agents/getting-started)
 and the [demo index](agents/demo/README.md).
 
 ## What makes it different
@@ -126,9 +127,8 @@ and the [demo index](agents/demo/README.md).
 - **Approvals are a rule set.** A tool that changes something says so, and
   asks before it runs unless a rule allows it. Rules come from code, from a
   user's and a project's `settings.json`, and from a company's own source;
-  of all rules that cover a tool the strongest holds — deny, then ask every
-  time, then ask, then allow — so a developer's `allow` cannot loosen a
-  company's `deny`
+  of all rules that cover a tool the strongest holds — deny, then ask, then
+  allow — so a developer's `allow` cannot loosen a company's `deny`
   ([`CompanyPolicyDemo`](agents/demo/mc-agent-directory-demo/src/main/java/ai/mindconnect/demo/directory/CompanyPolicyDemo.java)).
 - **A waiting turn survives a restart** — when both the sessions and the
   turns' queue are kept: `SessionRuntimeBuilder` with `dataDirectory(path)` and

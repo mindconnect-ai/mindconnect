@@ -161,8 +161,7 @@ vector, say) is skipped with a warning.
 
 ## Embeddings
 
-Embedding happens **inside the tools** through the gateway's `LlmEmbeddings`
-port. It needs an [LLM config](./llm-config-json.md) of `type: EMBEDDING` —
+Embedding happens **inside the tools** through the LLM gateway (`LlmEmbeddingGateway`). It needs an [LLM config](./llm-config-json.md) of `type: EMBEDDING` —
 by default one named **`embeddings`** (`mindconnect.vector-store.embedding-config`).
 
 :::info Two embedding configs are bundled
@@ -291,7 +290,7 @@ message, so a model that reads it sees the picture with the question:
   attached; the chat shows the re-shown attachment as such.
 - The chat bubble shows the image; the REST API accepts parts in the JSON
   chat body, the protocol bridge accepts `Image` and `Document` parts, and
-  a `TurnRequest` with those parts, handed to `runtime.run(…)`, takes them in an embedding.
+  a `TurnRequest` with those parts, handed to `TurnService.run(…)`, takes them in an embedding.
 
 Images are not named in the attachment notice or the system-prompt
 section — they are not indexed, and the part (or its placeholder) speaks

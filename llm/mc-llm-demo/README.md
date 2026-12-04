@@ -54,7 +54,8 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
 
 The caller knows the name of a config, nothing else: no provider, no model, no key.
 The builder keeps the configs in memory for the `local` namespace and resolves `${VAR}`
-from the process environment; `.configs(...)`, `.prices(...)` and `.secrets(...)` replace
+from the process environment; `.configRepository(...)`, `.priceRepository(...)` and
+`.secretResolver(...)` replace
 those defaults, with a store whose `LlmScopeSupplier` answers per call for a host that
 serves several namespaces. Only the providers whose chat models you hand in are reachable; a config
 naming another provider fails at the call.

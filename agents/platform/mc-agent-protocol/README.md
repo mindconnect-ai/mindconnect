@@ -11,7 +11,7 @@ The decisions behind the protocol are recorded in [doc/decisions](../../../doc/d
 ai.mindconnect.agent.protocol
 │  Response            one execution: lifecycle + output items (+ parent/spawnedBy for sub-agents)
 │  ResponseStatus      QUEUED → IN_PROGRESS → COMPLETED | INCOMPLETE | FAILED | CANCELLED
-│  IncompleteReason    WAITING_FOR_APPROVAL | WAITING_FOR_TOOL_OUTPUT | MAX_ROUNDS
+│  IncompleteReason    WAITING_FOR_ANSWER | WAITING_FOR_TOOL_OUTPUT | MAX_ROUNDS
 │                      | MAX_OUTPUT_TOKENS | CONTEXT_OVERFLOW | CONTENT_FILTER
 │  Conversation        durable append-only item log (the state behind responses)
 │  Session             the binding: conversation ↔ named agent (definition stays admin-domain)
@@ -20,8 +20,8 @@ ai.mindconnect.agent.protocol
 │
 ├─ item                the atom — turn, storage, stream and API format in one
 │    ConversationItem  sealed: Message · Reasoning · FunctionCall · FunctionCallDispatched
-│                              FunctionCallOutput · AgentCall · ApprovalRequest
-│                              ApprovalResponse
+│                              FunctionCallOutput · AgentCall · InterruptionRequest
+│                              InterruptionResponse
 │    ConversationItemRecord  id (opaque String) + per-conversation seq + item
 │    Role              USER · ASSISTANT · SYSTEM
 │    ContentPart       sealed: Text · Image(detail) · Audio · Document
@@ -30,7 +30,8 @@ ai.mindconnect.agent.protocol
 ├─ event               projections of the transcript, per-response seq
 │    ResponseEvent     sealed: Created · InProgress · Completed · Incomplete · Failed · Cancelled
 │                              OutputItemAdded · OutputItemDone
-│                              OutputTextDelta · ArgumentsDelta · ReasoningDelta   (live only)
+│                              OutputTextDelta · ArgumentsDelta · ReasoningDelta
+│                              Activity   (the deltas and activities live only)
 │
 ├─ client              protocol-only client helpers, for any backend
 │    ToolHandler       a client-side tool: its definition plus the code that runs it
@@ -47,8 +48,8 @@ ai.mindconnect.agent.protocol
 ## Naming
 
 A `ConversationItem` is **not** a message — a message is one KIND of item,
-next to function calls, their outputs, reasoning blocks and approval
-requests. That generalization is exactly what Chat Completions lacked (tool
+next to function calls, their outputs, reasoning blocks and the questions
+a call asks (`InterruptionRequest`). That generalization is exactly what Chat Completions lacked (tool
 calls crammed into assistant messages, results as `role: "tool"`).
 
 The name says where they live: the **conversation** owns the durable log, a
@@ -60,7 +61,7 @@ appends are two entries.
 ## The five rules encoded here
 
 1. **Items are append-only.** "Mutation" is a later item referring back
-   (output closes call, tombstone hides, approval answers).
+   (output closes call, response answers request).
 2. **Openness is derived.** Call without output = open → re-executed on resume;
    `FunctionCallDispatched` guards non-idempotent tools against double execution.
 3. **Streams are projections.** Replay from `afterSeq=0` re-renders stored items;

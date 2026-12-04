@@ -34,7 +34,7 @@ framework centred on Gemini and Google Cloud. All four are Apache-2.0.
 | MCP | client (stdio processes, Docker, HTTP), per-user servers through a gateway; no MCP server | client (stdio, HTTP, WebSocket, Docker) [15]; server not verified | client and server starters [16] | client (stdio, SSE, streamable HTTP); server not verified [17] |
 | A2A | none | client [1] | separate project `spring-ai-a2a` [18] | client and server in its `a2a` module [19] |
 | Streaming events | text deltas, tool calls, approvals, sub-agent start and end, turn end on one session stream; REST SSE | `TokenStream` with tool callbacks; Reactor `Flux` [20] | `Flux` of tokens or responses; tool events in the stream not verified [2] | `Flowable<Event>` with model, tool-call and tool-response events [3] |
-| Structured output (typed result) | no typed-result API | POJO, enum, boolean return types [20] | `entity(Class<T>)` [2] | `outputSchema` as a GenAI `Schema`; mapping to a POJO not verified [21] |
+| Structured output (typed result) | records and simple classes: `loop.ask(…, Type.class)`, `TurnRequest.answerAs(Type.class)` | POJO, enum, boolean return types [20] | `entity(Class<T>)` [2] | `outputSchema` as a GenAI `Schema`; mapping to a POJO not verified [21] |
 | Observability | stored traces of every model call, usage and cost per session; no OpenTelemetry or Micrometer integration | Micrometer metrics and Observation (partly experimental) [22] | Micrometer observations with OpenTelemetry GenAI names [23] | OpenTelemetry traces and metrics [24] |
 | Model providers | OpenAI, Anthropic, Gemini, Azure OpenAI, Mistral, Ollama, LM Studio, OpenRouter and more (`StandardLlmModelProvider`) | see the list of chat-model providers [25] | see the list of chat models [26] | Gemini and Claude natively, others through LangChain4j or Spring AI bridges [27] |
 | RAG and vector stores | vector stores on pgvector or files | see the list of embedding stores [28] | see the list of vector databases [29] | not verified |
@@ -50,8 +50,6 @@ framework centred on Gemini and Google Cloud. All four are Apache-2.0.
 - **Integrations.** LangChain4j and Spring AI list many more chat-model
   providers and vector or embedding stores [25][26][28][29]; Mindconnect has
   fewer providers and two vector-store back ends.
-- **Structured output.** LangChain4j and Spring AI map a model's answer to a
-  Java type; Mindconnect has no typed-result API.
 - **Observability.** Spring AI and LangChain4j emit Micrometer observations,
   ADK OpenTelemetry traces; Mindconnect keeps its own call traces and has no
   integration with either.
@@ -66,9 +64,10 @@ framework centred on Gemini and Google Cloud. All four are Apache-2.0.
 - **Approvals as a rule set.** A tool says that it changes things, and such
   tools ask by default. Rules from code, from a user's and a project's
   `settings.json` and from a company's source are combined so that the
-  strongest holds (deny, ask every time, ask, allow); a sub-agent's approval
+  strongest holds (deny, ask, allow); a sub-agent's approval
   in the background reaches the lead's session and expires after a time limit.
-- **Turns as tasks on a queue.** A turn waiting for an approval is a task; with
+- **Turns as tasks on a queue.** What a tool call asks is a message of its
+  session, and the turn waiting for the answer a task; with the sessions and
   the queue on files or in Postgres a new process finds it and finishes it.
   Follow-up and steering messages queue up behind a running turn.
 - **Sub-agents with sessions.** A sub-agent keeps its session; the lead can

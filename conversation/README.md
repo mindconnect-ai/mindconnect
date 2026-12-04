@@ -26,6 +26,7 @@ not here.
 | Module | What |
 |---|---|
 | `mc-conversation-api` | the model, `ConversationManager`, the store ports and the channel SPI; no implementation. Its test-jar holds `ConversationStoreContract`, the test every store passes |
+| `mc-conversation-jackson` | the stored JSON form of a message's content parts, as a Jackson module |
 | `mc-conversation` | `ConversationService` and the stores in memory: enough to run conversations |
 | `mc-conversation-file` | the store on files (`<namespace>/conversation-threads/<id>/`) |
 | `mc-conversation-pg` | the store in Postgres (`mc_conversation_thread`, `mc_conversation_entry`) |

@@ -56,7 +56,8 @@ step.getVariableAssignments()
 
 ## Block
 
-Groups a list of steps; its result is the result of its last step.
+Groups a list of steps; its result is what its optional `resultFrom` names — a
+variable or an expression — and `null` without one.
 
 ```json
 {
@@ -191,7 +192,7 @@ Makes an HTTP request and exposes the response.
 | Field | Meaning |
 |-------|---------|
 | `url`, `method` | Request URL and method (default `GET`) |
-| `headers` | Map of request headers |
+| `headers` | List of request headers, each `{ "varName": "<header name>", "expressionOrVarName": "<value>" }` |
 | `body`, `contentType` | Request body and its content type |
 | `failOnError` | Throw on non-2xx (default true) |
 | `timeoutMs` | Request timeout (0 = use the client default) |

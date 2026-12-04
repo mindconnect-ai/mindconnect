@@ -119,7 +119,7 @@ new SessionRuntimeBuilder()
 ```
 
 A runtime started anew over the same directory finds a waiting turn with
-`TurnService.findUnfinishedTurn(sessionId)` and goes on with it through `runtime.resume(turnId, …)`
+`TurnService.findUnfinishedTurn(sessionId)` and goes on with it through `TurnService.resume(turnId, …)`
 (`RestartDemo`). What happens to a turn that was in the middle of a model call:
 
 - **The runtime was closed**: the queue hands the turn back as queued, and the next
@@ -244,7 +244,7 @@ What happens on start:
   keeping records in Postgres and files on a volume is a valid pairing.
 - The file adapters step back automatically. `mindconnect.data.base-dir`
   still exists for what has no database form: workflow scratch files,
-  vector-store files of the `memory` backend, code-execution mounts.
+  the embedding index where the database has no pgvector, code-execution mounts.
 
 ### How the data is stored
 
@@ -280,14 +280,13 @@ The vector stores keep nothing on disk in Postgres mode — as long as the
 database has the pgvector extension. Their registry of templates and instances
 is in `mc_vector_store_template` and `mc_vector_store_instance` (filled once
 per namespace from `vector-stores/templates|instances`), and their vectors are
-in one pgvector table per store, in the application's own database: `pgvector`
-is the default backend there and needs no URL of its own. A plain
-`postgres:16-alpine` has no pgvector; then the vectors stay on the `memory`
-backend in `<data-dir>/<namespace>/vector-stores/*.jsonl`, with a warning at
+in the embedding index, the table `mc_embedding` of the application's own
+database, which needs no URL of its own. A plain
+`postgres:16-alpine` has no pgvector; then the index is on files, under
+`<data-dir>/<namespace>/embeddings`, with a warning at
 start. Install pgvector into the image — for an existing Alpine data directory
-an Alpine build, since a Debian image changes the text collation — and the
-stores move into the database on first use — see
-[Vector stores](./vector-store.md#the-pgvector-backend).
+an Alpine build, since a Debian image changes the text collation — see
+[Vector store](./vector-store.md#the-embedding-index).
 
 ### Embedding without Spring
 

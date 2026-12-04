@@ -15,7 +15,10 @@ you can:
   `overrides`).
 - **Test** a tool by running it with sample input and seeing the result.
 
-The catalogue itself is read-only.
+- Change a tool's **Settings**: switch it off for every agent, or replace what
+  it and its parameters tell the model.
+
+The catalogue itself comes from the code on the classpath.
 
 Tools are assigned to agents in the [Agents](./agents.md) section — open an
 agent's detail view and add the tools it's allowed to call (e.g. `web_search`,

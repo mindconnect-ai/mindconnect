@@ -57,7 +57,7 @@ holds.
 - a coding agent that reads the home's and the project's `AGENTS.md`, skills and agents → `ProjectDirectoryDemo` (directory)
 - the company's harness: a company agent, an own tool, a skill, a rule and an audit plugin in one builder chain → `CompanyHarnessDemo` (directory)
 - company rules a developer's `settings.json` cannot loosen → `CompanyPolicyDemo` (directory)
-- several sessions of one user at once, heard through one subscription → `ParallelSessionsDemo` (directory)
+- several sessions of one user at once, heard by one listener → `ParallelSessionsDemo` (directory)
 - refuse bash commands by pattern → `BashGuardDemo` (session)
 
 ## I operate a server or a platform
@@ -65,7 +65,7 @@ holds.
 - several namespaces with agents of the same name → `NamespaceDemo` (management)
 - a tool switched on for one user alone → `UserToolDemo` (management)
 - an MCP server registered once and switched on per user → `UserMcpDemo` (mcp)
-- a session that follows its stored agent as it is edited → `StoredAgentDemo` (management)
+- a session that keeps its stored agent as it began, and a fork that takes up the edited one → `StoredAgentDemo` (management)
 - stored agents as each other's sub-agents → `ManagedSubAgentDemo` (management)
 - a user's sessions with what each waits for, answered by session → `SessionStatusDemo` (management)
 - a user's sessions listed, one renamed, its agent changed mid-conversation, messages deleted and a question asked again → `SessionEditingDemo` (management)

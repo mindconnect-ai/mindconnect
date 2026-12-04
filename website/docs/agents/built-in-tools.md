@@ -8,7 +8,7 @@ sidebar_position: 9
 Tools are the capabilities you grant to an agent. Most ship in a
 `mc-agent-tools-*` module and register via the `ToolFactory` SPI — add the
 module to the runtime and the tool is available to assign. Some come with a
-capability of the runtime — `skill`, `run_agent`/`run_agents` and
+capability of the runtime — `ask_user`, `skill`, `run_agent`/`run_agents` and
 `tool_search` with the skills, sub-agents and tool search of
 `mc-agent-session`, `fetch_tool_result` with the plugins of
 `mc-agent-plugins-standard` — and dynamic bundles like Gmail or workflow tools use
@@ -78,6 +78,8 @@ Always available; no API keys required.
 |------|-------------|-------|
 | `run_agent` | Delegates a task to another agent by name — see [sub-agents](./sub-agents.md). Added by the runtime when the agent names sub-agents (`subAgents`). | — |
 | `run_agents` | Fans several sub-agent calls out in parallel. Added with `run_agent`. | — |
+| `send_to_agent` | Sends a message into a sub-agent's session, which still knows what it did there. Added with `run_agent`. | — |
+| `ask_user` | Asks the user a question; the answer is the call's result, and the turn waits for it — see [what a call asks](./embedding.md#tools-that-need-an-approval). Offered to an agent that names it. | — |
 | `tool_search` | Lets the agent find and activate its *deferred* tools on demand. Added by the runtime when a tool is deferred. | — |
 | `skill` | Loads the full instructions of one [skill](./skills.md); the prompt carries only names and descriptions. Injected, not assigned. | The agent's `skills` config |
 | `view_attachment` | Shows an attached image or PDF to the model again — as a message of its own in the running turn, since media goes with a message in its own turn only. Activated for a session when an image or PDF is attached; see [images and documents as message parts](./vector-store.md#images-and-documents-as-message-parts). | — |

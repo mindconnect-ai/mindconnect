@@ -57,8 +57,8 @@ Live example: `OpenAiSubAgentsExampleTest`.
    types) — one class cannot implement Sessions + AgentResponses +
    Conversations together; this backend composes them (`sessions()`,
    `responses()`, `conversations()`).
-2. ~~UUID ids are too narrow~~ — **resolved**: protocol ids are opaque
-   Strings now; the whole `IdMap` layer was deleted.
+2. **Ids are opaque Strings** in the protocol, so OpenAI's own travel through
+   without a mapping layer.
 3. The **ToolLoop belongs to the protocol, not to a backend** — the
    `WAITING_FOR_TOOL_OUTPUT` mechanic drives tools identically everywhere.
 

@@ -13,8 +13,9 @@ memory and message history. A main agent decomposes a task and hands
 sub-tasks to specialized sub-agents — for parallelism, specialization,
 and a smaller main context.
 
-This area is a self-contained platform — it builds and runs on its own
-and does not require `semantic-ui/` or `workflow/`.
+The levels below are plain Java and usable on their own; the area builds on the
+other areas of this repository — the task queue, the LLM gateway, the file store,
+workflows — and its screens on the published semantic-ui artifacts.
 
 ![System overview](doc/images/system-overview.svg)
 
@@ -23,7 +24,8 @@ and does not require `semantic-ui/` or `workflow/`.
 The model picks a sub-agent through a tool call
 (`run_agent("web-researcher", "Research Qdrant")`). The sub-agent runs in
 its **own session** — own prompt, tools and model — does its work, and
-returns the result. Sub-agents can call sub-agents recursively.
+returns the result. Sub-agents can call sub-agents recursively. What a
+sub-agent's tool asks a person reaches the session that called it.
 
 ![Sub-agent recursion](doc/images/sub-agent-recursion.svg)
 
@@ -57,11 +59,11 @@ The modules lie in one directory per level:
 |-----------|------------------|----------------|
 | `shared/` | The ids, the scope and their JSON form | `mc-agent-domain`, `mc-agent-scope` |
 | `loop/` | The agent loop on its own: rounds of model calls and tool calls, no storage | `mc-agent-loop-builder` (`AgentLoopBuilder`) |
-| `session/` | Sessions around the loop: the runtime API, turns on the task queue, session stores, the capabilities as plugins | `mc-agent-session-builder` (`SessionRuntimeBuilder`) |
+| `session/` | Sessions around the loop: the runtime API, turns on the task queue, session stores, the capabilities as plugins | `mc-agent-session-builder` (`SessionRuntimeBuilder` → `SessionRuntime`, which hands out `SessionService` and `TurnService`) |
 | `tools/` | The tool SPI (`core/mc-agent-tool-api`) and the tools: built-in in `core/`, mail and calendar in `office/`, MCP servers in `mcp/`, knowledge in `vector/` | `mc-agent-tools`, `mc-agent-tools-web` |
-| `vectorstore/` | The vector store the knowledge tools and uploaded files are indexed in: an SPI with a backend on files and one on pgvector | `mc-vector-store` |
+| `vectorstore/` | The embedding index the knowledge tools and uploaded files are indexed in, on files or on pgvector | `mc-vector-store` |
 | `management/` | The product core without Spring: stored agents and sessions, skills, migration, users, namespaces, credentials, extensions, the registry | `mc-agent-management-builder` (`ManagementRuntimeBuilder`) |
-| `platform/` | Delivery: the protocol, `mc-agent-session-directory-builder` and `mc` (`mc-agent-command-app`) in plain Java; under `platform/spring/` the starters, the REST and screen libraries, security and the applications | `mc-agent-session-directory-builder`, `mc-agent-starter-session` |
+| `platform/` | Delivery: the protocol and `mc` (`mc-agent-command-app`) in plain Java; under `platform/spring/` the starters, the REST and screen libraries, security and the applications | `mc-agent-command-app`, `mc-agent-starter-session` |
 | `demo/` | Runnable examples, not published | |
 
 The loop knows no session and no management, the session and the tools know no

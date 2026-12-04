@@ -8,21 +8,25 @@ rules the build enforces on this structure are the ArchUnit rules D1 and D2
 
 ## Areas
 
-Four areas plus one shared parent POM. Each area is self-contained and works
-without the others; only `common/` is a shared dependency. `workflow` is a
+Seven areas plus one shared parent POM and the BOM. `common/` is shared, and every
+area but `agents/` works without `agents/`. `workflow` is a
 small workflow engine that embeds as a library, `taskqueue` a dependency-free
-task queue, `agents` the agent platform. The server-driven UI framework lives
+task queue, `llm` the LLM gateway and its configs, `filestore` the uploads,
+`conversation` the conversations between people and bots, `agents` the agent
+platform, which builds on the others. The server-driven UI framework lives
 in its own repository, [mindconnect-ai/mc-semantic-ui](https://github.com/mindconnect-ai/mc-semantic-ui),
 and is consumed as published artifacts (`semantic-ui.version` in `mc-java-parent/pom.xml`).
 
 Each area has its own README; read it before working there:
 [agents](../../agents/README.md), [workflow](../../workflow/README.md),
-[taskqueue](../../taskqueue/README.md), [common](../../common/README.md).
+[taskqueue](../../taskqueue/README.md), [llm](../../llm/README.md),
+[filestore](../../filestore/README.md), [conversation](../../conversation/README.md),
+[common](../../common/README.md).
 
 ## Repository layout
 
-The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the shared
-`common/` libraries, then `taskqueue/`, `workflow/` and `agents/`.
+The root `pom.xml` is an aggregator that lists every published module once; Maven orders them by
+their dependencies.
 
 - **`mc-java-parent/`** — the one repo-wide parent POM (install first; base
   Java 21 config, plugin management, Lombok, Spring Boot BOM, the Maven Central
@@ -95,7 +99,8 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
       trigger it
     - `mc-agent-session-api` / `mc-agent-session` (packages `ai.mindconnect.agent.session.domain`, `…port.in`, `…port.out` /
       `ai.mindconnect.agent.session.service`, `ai.mindconnect.agent.plugin.*`): the session level — the
-      services sessions and turns run through, the ports and the hook points (`SessionHook`) plugins
+      runtime, a container (`SessionRuntime`), with the two services sessions and turns run through
+      (`SessionService`, `TurnService`), the ports and the hook points (`SessionHook`) plugins
       attach to / the session service, the store over a session and a message repository, and the
       core plugins: skills, tool search, sub-agents, guards, permissions. `mc-agent-session-taskqueue`
       runs the turns on the task queue (`TaskQueuePlugin`), `mc-agent-session-taskqueue-file` keeps that
@@ -160,7 +165,7 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
   - the Postgres adapters lie beside their module in its level directory; the `mc-*-pg`
     modules store domain objects as JSONB documents via `common/mc-jdbc`
   - `platform/spring/mc-agent-starter-*` — Spring Boot starters: `mc-agent-starter-session` builds the runtime
-    from the features and exports its beans; `mc-agent-starter-file` (default) and
+    with `ManagementRuntimeBuilder` and exports its beans; `mc-agent-starter-file` (default) and
     `mc-agent-starter-postgres` supply the `Persistence` (`mindconnect.persistence` picks)
     plus users and tokens; `mc-agent-starter-namespace` the per-request scope;
     `mc-agent-starter-registry` and `mc-agent-starter-extension` wire the registry and the
@@ -168,15 +173,17 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     the gateway's purge of a deleted namespace, since it knows both; `mc-agent-starter-workflow`
     the workflow stores per namespace and the agent and tool steps (`mc-agent-tools-workflow`
     carries none either)
-  - `session/mc-agent-session-builder` + `demo/mc-agent-session-demo` — Spring-free
-    embedding facade and runnable examples. The builder installs the session level as plugins in
+  - `session/mc-agent-session-builder` + `demo/mc-agent-session-demo` — the Spring-free
+    builder and runnable examples. The builder installs the session level as plugins in
     one plugin registry: the turn service on the task queue, the default plugins (`SessionPluginList`)
     and what the program hands over in code; `without(Class)` leaves a default plugin out,
     `plugin(…)` adds one
   - `session/mc-agent-session-directory` — adapters of session ports to files in the user's home
     and the session's working directory: `AGENTS.md`, skill files, a project's and the user's
     agents, `settings.json`. An adapter lives on the level of the port it implements, so these
-    are not management's; management adds only the stored skills below the files
+    are not management's; management adds only the stored skills below the files.
+    `session/mc-agent-session-directory-builder` is the builder over them
+    (`DirectorySessionRuntimeBuilder`, the session runtime for one machine, without management)
   - `management/` — the product core, plain Java without Spring: stored agents and sessions
     (`mc-agent-management-api` / `mc-agent-management` / `-file` / `-pg`), skills, migration, and
     the installation around them. Each area is cut like the session level: an `-api` module with
@@ -199,8 +206,8 @@ The root `pom.xml` is an aggregator that builds, in order: the parent POMs, the 
     `mc-agent-tools-virtual-env` and the Spring extension
     `mc-extension-demo`, are listed there). Directly under `platform/` lie the
     Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
-    `mc-agent-protocol-runtime`, `mc-agent-session-directory-builder` (`DirectorySessionRuntimeBuilder`, the session
-    runtime for one machine, without management) and `mc-agent-command-app` (`mc`, the runtime
+    `mc-agent-protocol-runtime`, `mc-agent-seeds` (the bundled initial data)
+    and `mc-agent-command-app` (`mc`, the runtime
     as a shell command on `ManagementRuntimeBuilder`)
     - `spring/`, one flat folder per module:
       - apps: `mc-agent-api-app` (agent server, streaming via SSE), `mc-agent-admin-ui-app`
@@ -222,8 +229,11 @@ The agents area implements **meta-assistants**: an agent is *system prompt + mod
 with its own session, memory and message history. A main agent can call specialized
 sub-agents via a tool (e.g. `run_agent("web-researcher", "…")`); each sub-agent runs in its
 own session and can call sub-agents recursively. Turns and tool calls run as tasks on the
-task queue; tools can require human approval per agent binding. Architecture diagrams live
-in [`agents/doc/`](agents/doc/).
+task queue. What becomes of a tool call is in the messages of its session and nowhere else:
+whoever runs it tells a `ToolCallListener` what it asks (an `INTERRUPTION`, onto which the answer
+is written; the first one counts) and what it ends with, and reads them back
+(`TurnHistory.stateOf`). The bare loop keeps the same messages in its `TurnJournal`. Architecture diagrams live
+in [`agents/doc/`](../../agents/doc/).
 
 ### Semantic UI (external)
 
@@ -276,6 +286,10 @@ the thing to grep for.
   with: the installation's plugin list and its order live there). `build()` returns the port, closes what it made,
   and takes the adapters with foreign jars as optional dependencies, failing at once with the
   missing artifact; the rules are in [conventions](conventions.md#assembling-a-component).
+- **A runtime is a container, a service is the API.** `SessionRuntime` hands out
+  `sessionService()` and `turnService()` and closes; `ManagementRuntime` extends it with the
+  management's services. Every method lives once, on its service, and whoever works with sessions or
+  turns is given the service, not the runtime. The rule for users: `website/docs/agents/levels.md`.
 - **Plugins.** A session runtime is plugins in one `PluginRegistry`: the ports and hook points
   in `mc-agent-session-api`, the core plugins in `mc-agent-session`, the ones a runtime can leave
   out in `mc-agent-plugins-standard`, and one module per dependency a plugin brings
@@ -283,7 +297,8 @@ the thing to grep for.
   them; the Spring starter (`mc-agent-starter-session`) builds the runtime with it and exports
   its beans.
 - **Installers live with the entity.** A registry installer is contributed by the module
-  that owns the entity (the workflow one sits in `mc-agent-tools-workflow`).
+  that owns the entity (the workflow one is `mc-agent-registry-workflow`, so the registry does not
+  bring the engine).
 - **Provider seams.** A kind of external account plugs in through a `ServiceLoader`
   provider, not through a new tool: `MailProvider` (IMAP is one), `CalendarProvider`
   (CalDAV is one), `MailListViewFactory` for a new kind of mail list. Tools name an account

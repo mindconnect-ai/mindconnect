@@ -316,7 +316,10 @@ page.
 
 ## The main sections
 
-The navigation has eight top-level entries:
+The navigation files the sections under **AI**, **Tools**, **Data** and
+**Install**, beside **Chat** and **API**. Somebody who is a user of the
+namespace and no admin sees **Chat** alone, plus what an
+[extension](./extensions.md) opens to users.
 
 | Section | What you do there |
 |---------|-------------------|
@@ -324,8 +327,11 @@ The navigation has eight top-level entries:
 | **[Tools](./tools.md)** | Browse the available tools, inspect their schemas, and test a tool. |
 | **[Skills](./skills.md)** | Create, edit and delete the instruction packs agents load on demand. |
 | **[LLM Configs](./llm-configs.md)** | Create, edit, delete and **test** LLM configs. API keys come from environment variables. |
+| **MCP Servers** | Register MCP servers and see the tools they bring. |
 | **Workflows** | The embedded workflow admin UI (`mc-workflow-admin-rest`): edit, save and run workflows. |
 | **[Vector Stores](./vector-stores.md)** | Manage vector-store templates and stores, upload files, run semantic searches. |
+| **Memory** | Read and delete the long-term memory agents keep about users. |
+| **[Registry](../registry.md)** | Import agents, LLM configs, workflows, skills and packages from GitHub. |
 | **[Migrations](./migrations.md)** | Review and apply changes to the bundled seed data (agents, LLM configs, workflows). |
 | **[Extensions](./extensions.md)** | What the jars on the classpath declare they bring, and the switch per namespace. |
 | **API** | Embedded Swagger UI for the REST API under `/api/**`. |
@@ -340,9 +346,10 @@ without polling.
 
 The same stream carries what happens in your sessions while you are not
 looking at them: a turn started or finished, a tool waiting for your answer, a
-chat that got its title. The chat's history reflects it — a conversation with
-a turn in flight says `running` where its age would be, one where a tool call
-waits for an approval — its own or a sub-agent's — says `needs approval`, one
+chat that got its title. The chat's history reflects it — a conversation in
+which something works, a sub-agent in the background included, says `running`
+where its age would be; once nothing works any more, one where a tool call
+waits for an approval — its own or a sub-agent's — says `needs approval`, and one
 where the agent asked you something says `needs input` — and it does so in
 every tab, whichever one sent the message. The sessions table of an agent says
 `Needs approval` and `Needs input` in its status column.
@@ -350,7 +357,7 @@ every tab, whichever one sent the message. The sessions table of an agent says
 An open chat shows every turn of its conversation as it runs, whoever set it
 going — you, another tab, the REST API, or the server itself when a sub-agent
 that worked in the background reports back — from its first word through every
-approval it waits for to its answer, wherever that approval is answered. A tool
+question it waits for to its answer, wherever that question is answered. A tool
 you allowed shows as running until its result is in, and a reload at any point
 shows the chat as it was, then goes on live.
 
@@ -371,7 +378,7 @@ A click on the badge opens the task queue, the admin UI's Task Manager:
   a chat turn, under it the tool calls it dispatched, and under a `run_agent`
   call the sub-agent's turn. Every row shows the agent or tool, what it is
   doing (session title, round), the status (`running`, `queued`, `suspended`
-  while a turn waits on its sub-tasks, `cancelling`), the user it belongs to
+  while a turn waits on its sub-tasks or a call for an answer, `cancelling`), the user it belongs to
   and how long it has been at it.
 - **Finished recently** — the last tasks that completed, failed or were
   cancelled; a failed one opens to show the reason.

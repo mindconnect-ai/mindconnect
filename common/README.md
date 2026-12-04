@@ -19,6 +19,7 @@ used on its own — pull in just the one you need.
 | `mc-webscraper` | Web scraping and content extraction |
 | `mc-pathaccessor` | Navigate and read/write nested object & JSON paths |
 | `mc-script-mini` | Minimal embeddable script runner |
+| `mc-schema` | A small typed model of the JSON-Schema subset inputs are declared with, built with a fluent API |
 | `mc-jdbc` | Tiny JDBC helper: JSONB document tables, typed rows, transactions — no ORM |
 | `mc-file-repo` | The file counterpart: JSON documents read without locks, written atomically, one writer per file across the JVM |
 | `mc-scope` | Which namespace, and for whom, the current call works in — `Tenant`, `TenantScope`, `TenantMap`; no dependencies |

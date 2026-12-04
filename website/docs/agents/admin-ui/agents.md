@@ -18,8 +18,9 @@ config as a badge. From here you can:
 - **Copy** — duplicate an existing agent as a starting point for a variant.
 - **Delete** — remove an agent.
 
-Click an agent to open its **detail** view — three tabs: **Details** (with Edit
-and Delete), **Tools (n)** and **Sessions**.
+Click an agent to open its **detail** view — the tabs **Details** (with Edit
+and Delete), **Tools (n)**, **Sessions** and **Memory**, what the agent keeps
+about users.
 
 ## Creating & editing an agent
 
@@ -31,7 +32,8 @@ object instead of dropping them.
 
 - **Name** and description.
 - **Group** — the rubric the list files it under. `reviewer` is the one group
-  with a meaning: only agents filed there are offered as Response Reviewers.
+  with a meaning: only agents filed there are offered as Response Reviewers —
+  and an **Icon**.
 - **System prompt** — the agent's role and instructions — and an optional
   **Welcome Message**.
 - **LLM Config** — which model it uses, picked from your
@@ -43,6 +45,10 @@ object instead of dropping them.
   in one last call without tools and a note under the answer says so (a lead
   that called it as a sub-agent reads the same note); raise it for agents that build, test and
   fix in one go (the workflow builder, deep research).
+- **Max tool result chars** — how much of one tool result the model is shown at
+  a time; it reads on with `fetch_tool_result`.
+- **Memory (JSON)** — how the history is fitted into the model's context, see
+  [Memory](../memory.md).
 - **Skills** — which [skills](../skills.md) the agent may load: all, specific
   ones (a checkbox per skill appears), or none.
 - **Sub-agents** — the agents this one may hand work to, a
@@ -62,8 +68,9 @@ an existing agent.
 
 On the **Tools** tab you manage the agent's tool list — add the tools it's
 allowed to call (e.g. `web_search`, `file_read`, `run_agent`) and remove ones
-it shouldn't have. Each row shows the binding's **Overrides**, **Enabled**,
-**Deferred** and **Approval** flags with View / Edit / Delete actions, and a
+it shouldn't have. Each row shows the binding's **Availability** in this
+installation, its **Overrides** and the **Deferred** and **Approval** flags with
+View / Edit / Delete actions, and a
 **test dialog** lets you run a tool with concrete arguments right there. The
 tool catalogue itself lives in the [Tools](./tools.md) section.
 
@@ -74,13 +81,12 @@ MCP tool ([the list](../built-in-tools.md#which-tools-ask-first)) — asks
 anyway, flag or not, unless the installation allows it: set
 `mindconnect.agent.tools.permission-mode=ALLOW` (environment
 `MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE=ALLOW`) to let every tool no permission rule
-covers run unasked, as all of them did before; `DENY` offers no such tool at
-all. Unset, a tool that only reads runs and one that changes things asks.
+covers run unasked; `DENY` offers no such tool at all. Unset, a tool that only reads runs and one that changes things asks.
 
 ## Sessions
 
-The **Sessions** tab lists the agent's conversations (title, status, user,
-started/completed, sortable). Here you can:
+The **Sessions** tab lists your conversations with the agent (title, status,
+user, started). Here you can:
 
 - **New Session** — start a fresh conversation with this agent.
 - **Open** — continue an existing session where you left off.
@@ -101,14 +107,21 @@ a turn is not supported yet. The chat view also offers:
 
 - **file attachments** on a turn, and a **Stop** button for a running stream
   (streams survive a page reload — you can re-attach);
-- **tool-call approvals** — a tool flagged `needsApproval`, and a tool that
-  changes things where the installation does not allow it, pause the turn with
-  an approve/deny card. A sub-agent's request shows in the chat too, also one
-  of a sub-agent running in the background, and its card names the sub-agent
-  session that asks (`operator-1`). The card goes once the request is answered
-  — here or in another tab; one nobody answers within the approval time limit
-  is rejected, and a short note in the chat says so;
-- **Regenerate** a turn, **delete from a message onward**, and clear the chat;
+- **a card for every question** a tool call asks. A tool flagged
+  `needsApproval`, and a tool that changes things where the installation does
+  not allow it, asks whether it may run: **Reject**, **Allow once** or, where it
+  counts, **Allow for this session**. An agent that asks you something
+  (`ask_user`) shows its question with a field for your answer in words. The
+  calls beside the one that asks run on meanwhile. A sub-agent's question shows
+  in the chat too, also one of a sub-agent running in the background, and its
+  card names the sub-agent session that asks (`operator-1`). The card goes once
+  the question is answered — here, in another tab or over the REST API. An
+  approval nobody answers within the
+  [approval time limit](../environment-variables.md#runtime-configuration-spring-properties)
+  is rejected, and the call's own card then says *approval timed out*;
+- **Regenerate** a turn and **delete from a message onward** — refused while the
+  messages belong to a turn that has not ended, one that waits for an answer
+  included;
 - inspectors for **working memory** (with a manual Compress action),
   **traces** (each call with its tokens and its cost), **usage and cost** and
   **todos** — open to the session's owner and to an admin of its namespace;

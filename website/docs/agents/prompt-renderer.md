@@ -6,9 +6,8 @@ sidebar_position: 5
 # Prompt renderer
 
 An agent's `systemPrompt` is a **template**, not a fixed string. Before each
-turn the runtime renders it against a live context — the date, the agent's own
-metadata, its tools, the user's notes, the current todo list — so the same
-definition produces a prompt tailored to the moment.
+turn the runtime renders it against a live context — the date, the agent's name,
+its tools, the current todo list — so the same definition produces a prompt tailored to the moment.
 
 ## Templating with Pebble
 
@@ -21,19 +20,13 @@ Jinja2-style engine). Three constructs cover almost everything:
 {% for item in items %} … {% endfor %}  # loop
 ```
 
-A plain prompt with no `{{ }}` or `{% %}` passes through unchanged, so existing
-text prompts keep working. If a template fails to render, the runtime returns
+A plain prompt with no `{{ }}` or `{% %}` passes through unchanged. If a template fails to render, the runtime returns
 the original string rather than crashing the turn.
 
-Example from a bundled agent:
+For example:
 
 ```text
 Today is {{ current_date }}.
-
-{% if user_notes %}
-What you remember about this user:
-{{ user_notes }}
-{% endif %}
 
 {% if todo_list_md %}
 Your current plan:
@@ -184,7 +177,7 @@ Where the zone comes from:
 It is a `UserTimeZone` port in `mc-agent-tool-api` — `ZoneId zoneOf(UserId)` —
 which the Admin UI and the agent server fill from the user records. An
 embedding provides a `UserTimeZone` (and, for a test, a `Clock`) to the registry, which
-`DateTimePlugin` takes in place of its defaults; without one, the JVM's zone applies, as before.
+`DateTimePlugin` takes in place of its defaults; without one, the JVM's zone applies.
 The section's last sentence, that the time of day is `get_current_datetime`'s to tell, is written
 only for an agent that has that tool. A tool reaches it with
 `UserTimeZone.of(env)` in `bind` and asks it per call with the scope's user — see

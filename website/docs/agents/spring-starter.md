@@ -91,8 +91,8 @@ CommandLineRunner askOnce(SessionRuntime runtime) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
                 .withTools("current_time");
-        Session session = runtime.open(SessionSpec.of(assistant));
-        System.out.println(runtime.ask(session.id(), "What time is it in Canberra?"));
+        Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+        System.out.println(runtime.turnService().ask(session.id(), "What time is it in Canberra?"));
     };
 }
 ```
@@ -105,7 +105,8 @@ reading tools or a `PermissionRule` bean. The whole rule:
 
 Each export is the runtime's own service, `registry.get(X.class)` on the registry the starter built:
 
-- the runtime: `SessionRuntime`, `PluginRegistry`, `SessionService`, `TurnService`;
+- the runtime: `SessionRuntime`, `PluginRegistry`, and the two services, `SessionService` and
+  `TurnService`, which a bean that works with sessions or turns injects instead of the runtime;
 - management: `AgentManagement`, `SessionManagement`, `ToolActivation`, `ToolRegistry`,
   `ToolRepository` (on files), `SkillRepository`, `UserSkillDirectory`, `MemoryCompaction`,
   `TodoListService`, `UserMemoryService`, `UserHome`, `WorkingDirBrowser`, `WorkingDirPolicy`;

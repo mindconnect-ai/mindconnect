@@ -55,7 +55,9 @@ or in a sub-agent's session beneath it, one in the background too — the turn
 waits and the CLI asks at the prompt: `y` allows the call once, `a` allows the
 tool for the rest of the session, `n` denies it; a question takes a line of
 text; then Enter. A bare Enter leaves it open: an empty line at `You:`, or
-opening the session again, shows what is still open.
+opening the session again, shows what is still open. Answer it before the next
+message, which stands in line behind the turn that waits. While an answer
+streams, `q` and Enter cancels the turn.
 
 ### Tools & inspection
 
@@ -78,6 +80,9 @@ opening the session again, shows what is still open.
 | `/delete-message <from>-<to>` | Delete a sequence range (inclusive) |
 | `/delete-message <from>-last` | Delete from `<from>` to the end |
 | `/delete-message last-<n>` | Delete the last `<n>` messages |
+
+The messages of a turn that waits for an answer cannot be deleted before the
+turn has ended.
 
 ### Sessions & navigation
 
@@ -214,8 +219,8 @@ million tokens reads:
 | `mc session rename <id> <title>` | gives a session a title |
 | `mc session delete <id>` | deletes a session and the sessions under it |
 | `mc ask <session> "text"` | runs a turn until it has ended or waits, then until the session tree rests (see below); text mode streams the answers |
-| `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what waits in the session or a session under it (repeatable; the answers to one turn go to it together) and runs on, as `ask` |
-| `mc pending <session>` | what waits for an answer, sub-agents' sessions included; exit code 10 when something waits, 0 when nothing does |
+| `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what waits in the session or a session under it (repeatable; the answers to one turn go to it together) and runs on, as `ask`; an id nothing waits under is exit 4 and delivers nothing, an answer of the wrong kind — `--answer` to an approval, `--approve` to a question — leaves the question open |
+| `mc pending <session>` | what waits for an answer, sub-agents' sessions included, with `--json` as `{"sessionId", "interruptions"}`; exit code 10 when something waits, 0 when nothing does |
 | `mc cancel <session>` | ends the session's unfinished turn, with the sub-agent turns under it: it is `cancelled` when the call returns |
 | `mc agent list [--dir DIR]`, `mc agent show <name> [--dir DIR]` | the agents a session opened in `DIR` (default: the current directory) can run on, looked up where `session open --agent` looks: `project`, `home`, `stored`, `built-in`, each with its source; on a name clash the first is the one `session open` takes and `list` marks the others `shadowed`; `show` shows the one `session open` takes |
 | `mc help` | the usage text |
@@ -253,17 +258,20 @@ call.
  "interruptions": [{"id": "call_1", "kind": "tool_approval", "toolName": "bash",
                     "details": {"arguments": {"command": "make deploy"}, "forSession": true},
                     "sessionId": "...", "turnId": "..."}],
- "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null, "errorKind": null,
+ "usage": {"inputTokens": 1234, "outputTokens": 56, "cachedInputTokens": 0, "reasoningTokens": 0},
+ "error": null, "errorKind": null,
  "turns": [{"turnId": "...", "status": "done", "text": "Started.",
-            "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null, "errorKind": null}]}
+            "usage": {"inputTokens": 1234, "outputTokens": 56, "cachedInputTokens": 0, "reasoningTokens": 0},
+            "error": null, "errorKind": null}]}
 ```
 
 The fields speak for the whole call. `status` is the session tree's:
-`needs_approval` or `needs_input` while anything in it waits (`interruptions`
-lists it, also when a sub-agent's session asks — `sessionId` names that session,
-and `resume` on the session you asked in answers it), `busy` when
-`--background-wait` passed, else the last turn's: `done`, `failed` or
-`cancelled`. `turnId` is the turn the call started or answered, `text` and
+`needs_approval` or `needs_input` when nothing in it works any more and
+something waits (`interruptions` lists it, also when a sub-agent's session asks —
+`sessionId` names that session, and `resume` on the session you asked in answers
+it), `busy` when `--background-wait` passed while something still worked —
+`interruptions` then lists what is asked already —, else the last turn's: `done`,
+`failed` or `cancelled`. `turnId` is the turn the call started or answered, `text` and
 `error` are the last turn's, `usage` is what the turns' model calls cost
 together (counted from their messages, so a turn that waits reports what it has
 cost so far; a sub-agent's calls are in its own session). `turns` holds each
@@ -274,7 +282,7 @@ answers in a last model call without tools and completes. A turn that failed als
 kind of failure it was in `errorKind`: `rate_limited` (the provider's rate
 limit; trying later may succeed), `model_unavailable` (the provider cannot serve
 for now), `model_not_configured` (the agent names a model no config is called)
-or `other`; it is `null` for a turn that did not fail. Text mode prints the same
+or `other` (anything else); it is `null` for a turn that did not fail. Text mode prints the same
 as readable lines (`error kind: rate_limited`).
 
 ### Exit codes

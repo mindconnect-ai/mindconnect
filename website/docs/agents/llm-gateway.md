@@ -42,8 +42,8 @@ caller → LlmChatGateway (DefaultLlmChatGateway) → LlmChatModel of the config
 caller → LlmTranscriptionGateway (DefaultLlmTranscriptionGateway) → LlmTranscriptionModel → provider
 ```
 
-`DefaultLlmChatGateway` looks up the agent's `llmConfigName`, finds the matching
-`LlmConfig` (provider, model, endpoint, credentials, default params), resolves
+`DefaultLlmChatGateway` takes the config name of the request — for an agent the
+one its definition names —, finds the matching `LlmConfig` (provider, model, endpoint, credentials, default params), resolves
 its secrets, lays the request's overrides over the config's defaults once, and
 hands the resulting endpoint and request to the chat model registered for that
 provider. Every call is streamed — chunks arrive in order and end with a single
@@ -72,7 +72,7 @@ itself:
    a different limit — but it can be any config, including an alias. Names that
    match no config are skipped, and a list that circles back to the primary
    never calls it twice. With no fallbacks named, the rate-limit error reaches
-   the caller, which is the behaviour of every version before this one.
+   the caller.
 
 A fallback is only taken **before anything has streamed**. Once the first chunk
 has reached the caller, switching models would duplicate a partial answer, so
@@ -168,17 +168,19 @@ the [LLM configs reference](./llm-configs-reference.md) for every field.
 
 ## Running it as a separate server
 
-Today the gateway runs **in-process**: it is a library linked into the agent
-server, so an LLM call is a method call, not a network hop.
+In the agent servers the gateway runs **in-process**: it is a library linked
+into them, so an LLM call is a method call, not a network hop.
 
-:::note Not implemented yet
-A standalone LLM-gateway server — exposing the same routing, provider adapters,
-and retry/throttle behaviour over a network API so several apps could share one
-gateway — is **designed but not built**. There is no runnable service yet.
-:::
+`mc-llm-gateway-app` serves the same gateway on its own, over REST and SSE: chat
+with a model by the name of its config, with the same routing, fallbacks, retry
+and throttling, and manage configs and prices, all under
+`/api/ns/{namespace}/…`. The provider credentials then stay on that server. It
+serves chat only, keeps its configs in Postgres and has no security of its own:
+run it only where nobody else can reach it.
 
-The shape it would take: wrap `DefaultLlmChatGateway` in a thin REST/SSE app
-(the same way `mc-agent-api-app` wraps the runtime), point clients at its URL, and
-keep the provider credentials on the gateway server instead of in every app. The
-ports already make this a packaging exercise rather than a rewrite — the routing
-and adapters wouldn't change.
+```bash
+mvn -f llm/mc-llm-gateway-app/pom.xml spring-boot:run    # port 8095
+```
+
+Its [README](https://github.com/mindconnect-ai/mindconnect/blob/main/llm/mc-llm-gateway-app/README.md)
+has the endpoints and settings. The agent servers do not call it.
