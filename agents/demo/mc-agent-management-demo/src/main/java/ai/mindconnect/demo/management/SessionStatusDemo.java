@@ -17,7 +17,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -30,7 +29,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * A user's sessions as a list shows them, each with what it waits for: one is idle, one waits for an
  * approval ({@code NEEDS_APPROVAL}: its tool {@code restart_service} asks before it runs), one waits for
  * the user's input ({@code NEEDS_INPUT}: its agent asked with {@code ask_user}). The program answers the
- * open ones through {@code TurnService.answer} by session — approves the call, answers the question —
+ * open ones through {@code TurnService.submitResume} by session — approves the call, answers the question —
  * and the list shows all three idle again.
  *
  * <p>Prints the list (title, status) twice, and between the two what was asked and how it was answered.
@@ -85,10 +84,10 @@ public final class SessionStatusDemo {
                     Optional<ToolCall> approval = open.toolApproval();
                     if (approval.isPresent()) {
                         System.out.println(managedSession.title().orElse("") + ": allow " + approval.get().toolName() + "? yes");
-                        turnService.answer(managedSession.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY);
+                        turnService.submitResume(managedSession.id(), List.of(InterruptionAnswer.approve(open.id())));
                     } else {
                         System.out.println(managedSession.title().orElse("") + ": " + open.question().orElseThrow() + " Grace");
-                        turnService.answer(managedSession.id(), List.of(InterruptionAnswer.text(open.id(), "Grace")), TurnListener.NOBODY);
+                        turnService.submitResume(managedSession.id(), List.of(InterruptionAnswer.text(open.id(), "Grace")));
                     }
                 }
                 turnService.awaitIdle(managedSession.id(), Duration.ofMinutes(1));

@@ -209,7 +209,7 @@ class SessionForkTest {
 
     /** Queues the message as the session's next turn and returns it as it stands then. */
     private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
-        return turnService.find(turnService.submit(
+        return turnService.findTurn(turnService.submit(
                 ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message), TurnListener.NOBODY)).orElseThrow();
     }
 

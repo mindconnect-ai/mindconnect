@@ -4,19 +4,19 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 
 /**
  * An event of a turn as a client shows it: what {@link TurnEventViewMapper} makes of the events
- * of a session's stream. The cases carry the names of the events they come from; what a client
- * does not show has no case.
+ * of a session's stream. The cases carry the names of the events they come from — a question
+ * that of the interruption its message is; what a client does not show has no case.
  */
 public sealed interface TurnEventView
         permits TurnEventView.AskingLlm, TurnEventView.TextDelta, TurnEventView.Thinking,
                 TurnEventView.ToolCallStarted, TurnEventView.ToolCallResult, TurnEventView.ToolCallFailed,
-                TurnEventView.ApprovalRequested, TurnEventView.ApprovalResolved, TurnEventView.TurnUsage,
+                TurnEventView.InterruptionRequested, TurnEventView.InterruptionResolved, TurnEventView.TurnUsage,
                 TurnEventView.Done, TurnEventView.Failed, TurnEventView.Cancelled, TurnEventView.Steered,
                 TurnEventView.SubAgentStarted,
                 TurnEventView.SubAgentDone, TurnEventView.SubAgentEvent {
@@ -38,17 +38,34 @@ public sealed interface TurnEventView
     record ToolCallFailed(String toolName, String error) implements TurnEventView {}
 
     /**
-     * A tool call waits for an approval, shown with the turn whoever asks: its user answers it.
+     * A tool call asks a person and waits for the answer — whether it may run, a question to the
+     * user, what a tool of its own kind asks. Shown with the turn whoever asks: its user answers it.
      *
-     * @param originSessionId the session the call was made in — a sub-agent's when one asks
-     * @param turnId          the turn whose call waits, which the answer resumes
+     * @param interruptionId what an answer names: the id of the call that waits
+     * @param kind           what is asked ({@code Interruption.kind()})
+     * @param toolName       the tool of the call that waits
+     * @param details        what whoever answers needs to know ({@code Interruption.details()})
+     * @param sessionId      the session the call was made in — a sub-agent's when one asks
+     * @param turnId         the turn whose call waits
      */
-    record ApprovalRequested(String interruptionId, String toolName, Map<String, Object> arguments,
-                             String originSessionId, String turnId, boolean forSession) implements TurnEventView {}
+    record InterruptionRequested(String interruptionId, String kind, String toolName, Map<String, Object> details,
+                                 SessionId sessionId, TurnId turnId) implements TurnEventView {}
 
-    /** An approval no longer waits, so whoever shows the request takes it away. */
-    record ApprovalResolved(String interruptionId, String originSessionId, String turnId, Resolution resolution)
-            implements TurnEventView {}
+    /** What a call asked no longer waits, so whoever shows the question takes it away. */
+    record InterruptionResolved(String interruptionId, String kind, Resolution resolution) implements TurnEventView {
+
+        /** How the question was settled. */
+        public enum Resolution {
+            /** The call may run. */
+            APPROVED,
+            /** The call may not run. */
+            REJECTED,
+            /** Nobody answered within the time limit: the call was rejected as by a user. */
+            TIMED_OUT,
+            /** A reply in words, which is the call's result. */
+            ANSWERED
+        }
+    }
 
     /** What the turn has cost; only the turn's own. */
     record TurnUsage(long inputTokens, long outputTokens) implements TurnEventView {}

@@ -117,7 +117,7 @@ class CancelledTurnOpenCallTest {
     private void assertTheCallIsClosedBeforeTheNextTurn(TurnId stopped, TurnId next) throws Exception {
         model.answer("Next.");
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
-        assertThat(turnService.find(next).orElseThrow().text()).isEqualTo("Next.");
+        assertThat(turnService.findTurn(next).orElseThrow().text()).isEqualTo("Next.");
         List<TurnMessage> said = registry.get(SessionStore.class).messages(session.id());
         List<TurnMessage> results = said.stream()
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT).toList();

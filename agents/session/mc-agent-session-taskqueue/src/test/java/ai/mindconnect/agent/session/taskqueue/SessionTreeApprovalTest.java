@@ -188,7 +188,7 @@ class SessionTreeApprovalTest {
         });
 
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        turns.resume(request.turnId(), List.of(InterruptionAnswer.approve(request.interruptionId())), TurnListener.NOBODY);
+        turns.submitResume(request.turnId(), List.of(InterruptionAnswer.approve(request.interruptionId())));
 
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
         assertThat(turns.openInterruptions(lead.id())).isEmpty();
@@ -205,9 +205,9 @@ class SessionTreeApprovalTest {
 
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY);
         ApprovalRequested request = awaitRequest();
-        await(() -> turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
+        await(() -> turns.findTurn(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
 
-        assertThat(turns.find(leadTurn).orElseThrow().interruptions()).hasSize(1);
+        assertThat(turns.findTurn(leadTurn).orElseThrow().interruptions()).hasSize(1);
         List<Interruption> open = turns.openInterruptions(lead.id());
         assertThat(open).singleElement().extracting(Interruption::turnId).isEqualTo(request.turnId());
     }
@@ -222,7 +222,7 @@ class SessionTreeApprovalTest {
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.TIMED_OUT);
         Turn background = awaitEnd(request.turnId());
         assertThat(background.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turns.messages(background.sessionId(), background.id()))
+        assertThat(turns.getMessages(background.sessionId(), background.id()))
                 .filteredOn(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .singleElement().extracting(TurnMessage::text).asString()
                 .contains("Nobody answered the approval request within 300 milliseconds");
@@ -230,8 +230,8 @@ class SessionTreeApprovalTest {
         assertThat(turns.openInterruptions(lead.id())).isEmpty();
 
         // An answer that comes after the time limit finds the call answered: it is passed over.
-        assertThatCode(() -> turns.resume(request.turnId(),
-                List.of(InterruptionAnswer.approve(request.interruptionId())), TurnListener.NOBODY)).doesNotThrowAnyException();
+        assertThatCode(() -> turns.submitResume(request.turnId(),
+                List.of(InterruptionAnswer.approve(request.interruptionId())))).doesNotThrowAnyException();
         assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).hasSize(1);
     }
 
@@ -244,7 +244,7 @@ class SessionTreeApprovalTest {
         Turn ended = awaitEnd(turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turns.messages(ended.sessionId(), ended.id()))
+        assertThat(turns.getMessages(ended.sessionId(), ended.id()))
                 .filteredOn(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .singleElement().extracting(TurnMessage::text).asString()
                 .contains("did not approve", "Nobody answers approval requests here");
@@ -260,7 +260,7 @@ class SessionTreeApprovalTest {
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         awaitRequest();
         await(() -> timeLimit(leadTurn, "c1").isPresent());
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
         awaitEnd(leadTurn);
 
         assertThat(timeLimit(leadTurn, "c1")).get()
@@ -294,12 +294,12 @@ class SessionTreeApprovalTest {
 
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         awaitRequest();
-        await(() -> turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
+        await(() -> turns.findTurn(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         Thread.sleep(200);
 
         assertThat(timeLimit(leadTurn, "c1")).isEmpty();
-        assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        assertThat(turns.findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Ran it.");
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
     }
@@ -316,11 +316,11 @@ class SessionTreeApprovalTest {
         await(paused::get);
         // The pause has ended and written its result; the call that asks is all the turn still waits for.
         await(() -> queue.children(leadTurn.value()).stream().filter(child -> !child.status().terminal()).count() == 1
-                && turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
+                && turns.findTurn(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         Thread.sleep(200);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
 
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(request.interruptionId())), TurnListener.NOBODY);
+        turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve(request.interruptionId())));
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");
     }
 
@@ -341,19 +341,19 @@ class SessionTreeApprovalTest {
         await(() -> requested().containsAll(List.of("c1", "b1")));
         askOnceParked.set(false);
         await(() -> openAt(leadTurn).equals(List.of("c1", "b1")));
-        assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(turns.findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
         assertThat(turns.openInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1", "b1");
         assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         await(() -> recording.waits.stream().anyMatch(waiting -> waiting.id().equals(leadTurn)
                 && waiting.interruptions().stream().anyMatch(open -> open.id().equals("c1"))));
 
         // Answered while the sub-agent still waits for its own answer, the call runs.
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
         await(() -> bashRuns.get() == 1);
         await(() -> openAt(leadTurn).equals(List.of("b1")));
-        assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(turns.findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
 
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("b1")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("b1")));
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");
         assertThat(bashRuns).hasValue(2);
         assertThat(requested()).containsExactlyInAnyOrder("c1", "b1");
@@ -376,9 +376,9 @@ class SessionTreeApprovalTest {
         assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         await(() -> timeLimit(leadTurn, "c1").isPresent());
 
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
         await(() -> bashRuns.get() == 1);
-        assertThat(turns.find(leadTurn).orElseThrow().status().isFinal()).as("the other call still runs").isFalse();
+        assertThat(turns.findTurn(leadTurn).orElseThrow().status().isFinal()).as("the other call still runs").isFalse();
         assertThat(turns.openInterruptions(lead.id())).isEmpty();
 
         held.countDown();
@@ -414,7 +414,7 @@ class SessionTreeApprovalTest {
     }
 
     private List<String> openAt(TurnId turnId) {
-        return turns.find(turnId).orElseThrow().interruptions().stream().map(Interruption::id).toList();
+        return turns.findTurn(turnId).orElseThrow().interruptions().stream().map(Interruption::id).toList();
     }
 
     /**
@@ -464,13 +464,13 @@ class SessionTreeApprovalTest {
     }
 
     private Turn awaitEnd(TurnId turnId) throws InterruptedException {
-        await(() -> turns.find(turnId).orElseThrow().status().isFinal());
-        return turns.find(turnId).orElseThrow();
+        await(() -> turns.findTurn(turnId).orElseThrow().status().isFinal());
+        return turns.findTurn(turnId).orElseThrow();
     }
 
     /** The task of the time limit of what the call asked last; empty where it asked nothing or has no limit. */
     private Optional<TaskRecord> timeLimit(TurnId turnId, String callId) {
-        return TurnHistory.lastInterruption(turns.messages(lead.id(), turnId), callId)
+        return TurnHistory.lastInterruption(turns.getMessages(lead.id(), turnId), callId)
                 .flatMap(question -> queue.get("approval-time-limit/" + question.id()));
     }
 

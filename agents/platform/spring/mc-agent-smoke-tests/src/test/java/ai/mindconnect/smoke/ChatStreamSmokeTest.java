@@ -40,17 +40,17 @@ class ChatStreamSmokeTest extends RunningApplication {
                     + ",\"message\":" + quoted(script("hold 400", "call smoke_change {\"text\":\"bg\"}", "answer Done."))
                     + ",\"background\":true}", "answer Started in the background."));
 
-            JsonNode asked = sessionStream.await(SseStream.type("approval_requested"));
+            JsonNode asked = sessionStream.await(SseStream.type("interruption_requested"));
             assertThat(asked.path("seq").asLong()).as("asked once the lead's turn had ended")
                     .isGreaterThan(sessionStream.await(SseStream.type("done")).path("seq").asLong());
-            String callId = SseStream.eventOf(asked).path("text").asText();
+            String callId = SseStream.eventOf(asked).path("interruption").path("id").asText();
 
-            chat.await(patch -> patch.toString().contains("approval-" + callId));
+            chat.await(patch -> patch.toString().contains("interruption-" + callId));
             assertThat(chat.frames()).as("the open page was sent the card itself, not a page that happens to hold it")
-                    .filteredOn(patch -> patch.toString().contains("approval-" + callId))
+                    .filteredOn(patch -> patch.toString().contains("interruption-" + callId))
                     .first().satisfies(patch -> assertThat(patch.toString()).doesNotContain("Started in the background."));
             assertThat(api.chatPage(session)).as("a page loaded now shows the card too")
-                    .contains("approval-" + callId);
+                    .contains("interruption-" + callId);
         }
     }
 
@@ -79,15 +79,15 @@ class ChatStreamSmokeTest extends RunningApplication {
         assertThat(api.chatPage(session)).isNotEmpty();
         try (SseStream chat = api.attachChat(session); SseStream sessionStream = api.attach(session, 0)) {
             api.chatSubmit(session, script("call smoke_change {\"text\":\"x\"}", "answer Changed."));
-            String callId = SseStream.eventOf(sessionStream.await(SseStream.type("approval_requested"))).path("text")
+            String callId = SseStream.eventOf(sessionStream.await(SseStream.type("interruption_requested"))).path("interruption").path("id")
                     .asText();
-            chat.await(patch -> patch.toString().contains("approval-" + callId));
+            chat.await(patch -> patch.toString().contains("interruption-" + callId));
 
             assertThat(api.stop(session)).isEqualTo(204);
 
-            chat.await(patch -> patch.toString().contains("\"REMOVE\"") && patch.toString().contains("approval-" + callId));
+            chat.await(patch -> patch.toString().contains("\"REMOVE\"") && patch.toString().contains("interruption-" + callId));
             assertThat(api.chatPage(session)).as("a page loaded now asks nothing either")
-                    .doesNotContain("approval-" + callId);
+                    .doesNotContain("interruption-" + callId);
         }
     }
 }

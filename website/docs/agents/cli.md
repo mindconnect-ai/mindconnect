@@ -250,8 +250,9 @@ call.
 
 ```json
 {"sessionId": "...", "turnId": "...", "status": "needs_approval", "text": "Started.",
- "interruptions": [{"id": "call_1", "kind": "tool_approval", "sessionId": "...",
-                    "tool": "bash", "arguments": {"command": "make deploy"}, "question": null}],
+ "interruptions": [{"id": "call_1", "kind": "tool_approval", "toolName": "bash",
+                    "details": {"arguments": {"command": "make deploy"}, "forSession": true},
+                    "sessionId": "...", "turnId": "..."}],
  "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null, "errorKind": null,
  "turns": [{"turnId": "...", "status": "done", "text": "Started.",
             "usage": {"inputTokens": 1234, "outputTokens": 56}, "error": null, "errorKind": null}]}

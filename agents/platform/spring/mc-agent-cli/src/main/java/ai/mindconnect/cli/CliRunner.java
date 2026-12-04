@@ -535,7 +535,7 @@ public class CliRunner implements CommandLineRunner {
             }
             List<InterruptionAnswer> late = new ArrayList<>();
             followTurn(session, (started, shown) ->
-                    late.addAll(client.answer(session.id(), answers, started, shown).notDelivered()), client);
+                    late.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()), client);
             if (!late.isEmpty()) {
                 System.out.println("[" + late.size() + " answer(s) no longer awaited — answered elsewhere or timed out.]");
             }
@@ -664,12 +664,12 @@ public class CliRunner implements CommandLineRunner {
                         streamedLines[0]++;
                     }
                     // Asked at the prompt once the turn stands still (answerOpenInterruptions).
-                    case TurnEventView.ApprovalRequested ar -> {
+                    case TurnEventView.InterruptionRequested asked -> {
                         if (inStatus[0]) { System.out.print("\r\033[K"); inStatus[0] = false; }
                     }
                     // Answered here or elsewhere, or timed out.
-                    case TurnEventView.ApprovalResolved resolved -> {
-                        System.out.println("\033[90m  approval: " + resolved.resolution() + "\033[0m");
+                    case TurnEventView.InterruptionResolved resolved -> {
+                        System.out.println("\033[90m  " + resolved.kind() + ": " + resolved.resolution() + "\033[0m");
                         streamedLines[0]++;
                     }
                     // A message of the user's that entered the running turn: shown as what the user said.

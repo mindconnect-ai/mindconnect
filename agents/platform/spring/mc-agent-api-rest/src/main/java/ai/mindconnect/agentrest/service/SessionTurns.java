@@ -1,5 +1,6 @@
 package ai.mindconnect.agentrest.service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -9,10 +10,13 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agentrest.dto.AnswerDeliveryJson;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -20,9 +24,9 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
  * The turns of a managed session, as the REST API and the chat page address
- * them: by the session, and an approval by its tool call. The runtime
- * addresses a turn by its own id and a question by the interruption's; this
- * is where the one is looked up from the other.
+ * them: by the session, and a question a tool call asks by that call. The
+ * runtime addresses a turn by its own id; this is where the one is looked up
+ * from the other.
  */
 @Service
 public class SessionTurns {
@@ -63,19 +67,35 @@ public class SessionTurns {
     }
 
     /**
-     * Answers the approval a tool call waits for, and the turn goes on. The answer goes to the
-     * turn whose call waits, which is a sub-agent's when one of them asks.
-     *
-     * @param forSession with {@code approved}: the tool may run for the rest of the session
-     * @return the turn that took the answer: the session's own where it waits for the call, else
-     *         the turn that asked — a sub-agent's in the background; empty where the answer was
-     *         not delivered: somebody answered first, the approval time limit rejected the call,
-     *         its turn has ended, or no such call asked
+     * When the question was asked: when its message was kept in the session of the call that asks;
+     * empty where that session no longer holds it.
      */
-    public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        AnswerDelivery delivery = registry.get(TurnService.class)
-                .answer(sessionId, List.of(InterruptionAnswer.approval(callId, approved, forSession)), TurnListener.NOBODY);
-        // The turns also name those that took an approval for the session beside this one.
-        return delivery.notDelivered().isEmpty() ? delivery.turns().stream().findFirst() : Optional.empty();
+    public Optional<Instant> requestedAt(Interruption open) {
+        return registry.get(SessionManagement.class).getMessages(open.sessionId()).stream()
+                .filter(kept -> kept.message().type() == TurnMessage.Type.INTERRUPTION
+                        && kept.message().callId().filter(open.id()::equals).isPresent())
+                .reduce((earlier, later) -> later)
+                .map(ManagedMessage::sentAt);
+    }
+
+    /**
+     * Answers what a tool call of the session tree asks, and its turn goes on. The answer goes to
+     * the turn whose call waits, which is a sub-agent's when one of them asks.
+     *
+     * @return whether the answer was delivered and the turns that took it, or why it was not: the
+     *         question is of another kind than the answer and still open, or nothing waits under
+     *         that id — somebody answered first, the approval time limit rejected the call, its turn
+     *         has ended, or no such call asked
+     */
+    public AnswerDeliveryJson submitResume(SessionId sessionId, InterruptionAnswer answer) {
+        AnswerDelivery delivery = registry.get(TurnService.class).submitResume(sessionId, List.of(answer));
+        if (delivery.notDelivered().isEmpty()) {
+            return AnswerDeliveryJson.delivered(delivery.turns());
+        }
+        // Read after the answer was passed over: a question still listed then was not answered meanwhile.
+        boolean ofAnotherKind = open(sessionId).stream().anyMatch(open -> open.id().equals(answer.interruptionId())
+                && open.toolApproval().isPresent() != answer.decidesApproval());
+        return AnswerDeliveryJson.notDelivered(ofAnotherKind ? AnswerDeliveryJson.Reason.WRONG_KIND
+                : AnswerDeliveryJson.Reason.NOT_OPEN);
     }
 }

@@ -109,6 +109,13 @@ public sealed interface ConversationItem {
         }
     }
 
-    /** The human's answer, sent as input of the next response on the conversation. */
+    /**
+     * The human's answer, sent as input of the next response on the conversation.
+     *
+     * @param approved whether the call may run, for a request of kind {@code tool_approval}; not
+     *                 read for any other kind
+     * @param note     what was said: beside a rejection what the model reads with the refusal, for
+     *                 a request of any other kind the reply in words, which is the call's result
+     */
     record ApprovalResponse(String requestId, boolean approved, String note) implements ConversationItem {}
 }

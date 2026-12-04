@@ -27,7 +27,7 @@ final class RepositoryLlmCallTraceListener implements LlmCallTraceListener {
 
     @Override
     public void onCall(TurnId turnId, LlmCallEvent event) {
-        turns.get().find(turnId).ifPresent(turn -> llmCallTraceRepository.save(LlmCallTrace.of(
+        turns.get().findTurn(turnId).ifPresent(turn -> llmCallTraceRepository.save(LlmCallTrace.of(
                 new TraceContext(turn.sessionId(), turnId, null, 0, turn.agent().name()),
                 event)));
     }

@@ -162,7 +162,7 @@ class TurnOnFilesAfterRestartTest {
                     assertThat(turn.id()).isEqualTo(handedBack));
             queued = turnService().submit(TurnRequest.text(session.id(), "And test it."), TurnListener.NOBODY);
             assertThat(model.isAskedWithin(Duration.ofMillis(500))).as("nothing runs without workers").isFalse();
-            assertThat(turnService().find(queued)).hasValueSatisfying(turn ->
+            assertThat(turnService().findTurn(queued)).hasValueSatisfying(turn ->
                     assertThat(turn.status()).isEqualTo(TurnStatus.QUEUED));
         }
 
@@ -203,7 +203,7 @@ class TurnOnFilesAfterRestartTest {
         try (SessionRuntime after = runtime(crashed)) {
             Session resumed = after.getSession(session.id());
 
-            assertThat(turnService().find(running)).hasValueSatisfying(turn ->
+            assertThat(turnService().findTurn(running)).hasValueSatisfying(turn ->
                     assertThat(turn.status()).isEqualTo(TurnStatus.FAILED));
             assertThat(turnService().unfinishedTurn(resumed.id())).isEmpty();
             model.answer(TurnMessage.assistant("Hello again."));

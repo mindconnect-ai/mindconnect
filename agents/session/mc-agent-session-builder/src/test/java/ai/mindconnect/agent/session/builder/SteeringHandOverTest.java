@@ -73,7 +73,7 @@ class SteeringHandOverTest {
         assertThat(next.userTexts()).containsExactly("Compare the vendors.", "Skip vendor C.");
         model.answer("A and B.");
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
-        assertThat(turnService.find(turnId).orElseThrow().text()).isEqualTo("A and B.");
+        assertThat(turnService.findTurn(turnId).orElseThrow().text()).isEqualTo("A and B.");
     }
 
     @Test
@@ -134,9 +134,9 @@ class SteeringHandOverTest {
         assertThat(next.messages().getLast().text()).isEqualTo("Skip vendor C.");
         model.answer("A and B.");
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
-        assertThat(turnService.find(ended).orElseThrow().status()).isEqualTo(endedAs);
-        assertThat(turnService.find(next.turnId()).orElseThrow().text()).isEqualTo("A and B.");
-        assertThat(turnService.messages(session.id(), next.turnId())).first()
+        assertThat(turnService.findTurn(ended).orElseThrow().status()).isEqualTo(endedAs);
+        assertThat(turnService.findTurn(next.turnId()).orElseThrow().text()).isEqualTo("A and B.");
+        assertThat(turnService.getMessages(session.id(), next.turnId())).first()
                 .extracting(TurnMessage::text).isEqualTo("Skip vendor C.");
         assertThat(turnService.waitingMessages(session.id())).isEmpty();
     }

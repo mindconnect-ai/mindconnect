@@ -100,7 +100,7 @@ class CancelledTurnOnFilesTest {
             runtime.cancel(turnId);
 
             assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
-            assertThat(turnService.find(turnId).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
+            assertThat(turnService.findTurn(turnId).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
             assertThat(runtime.getMessages(session.id()))
                     .filteredOn(message -> message.type() == TurnMessage.Type.ASSISTANT)
                     .extracting(TurnMessage::text)

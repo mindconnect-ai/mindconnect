@@ -7,8 +7,8 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
- * What became of answers given to a session tree with
- * {@link ai.mindconnect.agent.session.port.in.TurnService#answer}.
+ * What became of answers given to a turn or a session tree with
+ * {@link ai.mindconnect.agent.session.port.in.TurnService#submitResume}.
  *
  * @param turns        the turns that took the answers and go on because of them, each once, in the
  *                     order they first took one, which the listener given with the answers hears:

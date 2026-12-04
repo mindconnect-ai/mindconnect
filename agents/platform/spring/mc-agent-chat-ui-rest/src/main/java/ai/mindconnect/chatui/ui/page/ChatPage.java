@@ -137,8 +137,8 @@ public final class ChatPage {
         return this;
     }
 
-    public ChatPage withBubbledApprovals(List<ai.mindconnect.ui.model.UiList.Item> cards) {
-        this.messageListComponent.withBubbledApprovals(cards);
+    public ChatPage withInterruptionCards(List<ai.mindconnect.ui.model.UiList.Item> cards) {
+        this.messageListComponent.withInterruptionCards(cards);
         return this;
     }
 
@@ -206,14 +206,13 @@ public final class ChatPage {
         return patch(messageListComponent.replaceAll());
     }
 
-    public static UiPatch appendApprovalCard(SessionId chat, ai.mindconnect.ui.model.UiList.Item card) {
-        return MessageListComponent.appendApprovalCard(chat, card);
+    public static UiPatch appendInterruptionCard(SessionId chat, ai.mindconnect.ui.model.UiList.Item card) {
+        return MessageListComponent.appendInterruptionCard(chat, card);
     }
 
-    /** Answered anywhere, timed out, or its turn ended: the card goes, and a timeout leaves a note. */
-    public static UiPatch approvalSettled(SessionId chat, String callId, boolean timedOut) {
-        UiPatch removed = MessageListComponent.removeApprovalCard(callId);
-        return timedOut ? removed.patch(MessageListComponent.appendApprovalTimedOutNotice(chat, callId)) : removed;
+    /** Answered anywhere, timed out, or its turn ended: the card goes; the call's own card says what became of it. */
+    public static UiPatch interruptionSettled(String interruptionId) {
+        return MessageListComponent.removeInterruptionCard(interruptionId);
     }
 
     /**

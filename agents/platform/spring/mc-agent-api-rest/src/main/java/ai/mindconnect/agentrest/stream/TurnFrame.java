@@ -3,6 +3,7 @@ package ai.mindconnect.agentrest.stream;
 import java.util.Map;
 
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agentrest.dto.InterruptionJson;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
 /**
@@ -21,7 +22,7 @@ public record TurnFrame(String type, String text, String toolName,
                         String error, String subSessionId,
                         TurnFrame inner,
                         Long inputTokens, Long outputTokens,
-                        String turnId, Integer roundCap, Boolean forSession) {
+                        Integer roundCap, InterruptionJson interruption, String interruptionId) {
 
     /**
      * The view as the frame a client reads. {@code durationMs} is 0 for a tool call that ended and
@@ -35,11 +36,9 @@ public record TurnFrame(String type, String text, String toolName,
             case TurnEventView.ToolCallStarted call -> toolCallStarted(call.toolName(), call.arguments());
             case TurnEventView.ToolCallResult result -> toolCallResult(result.toolName(), result.result(), 0);
             case TurnEventView.ToolCallFailed failed -> toolCallFailed(failed.toolName(), failed.error(), 0);
-            case TurnEventView.ApprovalRequested asked -> approvalRequested(asked.interruptionId(),
-                    asked.toolName(), asked.arguments(), asked.originSessionId(), asked.turnId(), asked.forSession());
-            case TurnEventView.ApprovalResolved resolved -> approvalResolved(resolved.interruptionId(),
-                    resolved.interruptionId(), resolved.originSessionId(), resolved.turnId(),
-                    resolved.resolution().name());
+            case TurnEventView.InterruptionRequested asked -> interruptionRequested(InterruptionJson.of(asked));
+            case TurnEventView.InterruptionResolved resolved ->
+                    interruptionResolved(resolved.interruptionId(), resolved.resolution().name());
             case TurnEventView.TurnUsage usage -> turnUsage(usage.inputTokens(), usage.outputTokens());
             case TurnEventView.Done done -> done(done);
             case TurnEventView.Failed failed -> error(failed.message());
@@ -97,7 +96,7 @@ public record TurnFrame(String type, String text, String toolName,
     private static TurnFrame done(TurnEventView.Done done) {
         return new TurnFrame("done", done.text(), null, null, null, null, null, done.status().name(),
                 done.incompleteReason().map(Enum::name).orElse(null), null, null, null, null, null, null, null, null,
-                null, null, done.roundCap().orElse(null), null);
+                null, done.roundCap().orElse(null), null, null);
     }
 
     /**
@@ -116,29 +115,25 @@ public record TurnFrame(String type, String text, String toolName,
     }
 
     /**
-     * A tool call waits for an approval. The ids ride the generic fields:
-     * {@code text} is the call's id, {@code taskId} and {@code error} the
-     * request's — the same id —, {@code subSessionId} the session the call was
-     * made in; {@code turnId} is the turn that waits — a sub-agent's when one
-     * asks, possibly one running in the background — which the answer resumes;
-     * {@code forSession} whether "allow for this session" may answer it.
+     * A tool call asks a person and waits for the answer: {@code interruption} is the question as
+     * {@code GET /api/sessions/{id}/interruptions} lists it — its {@code id}, which the answer
+     * names, its {@code kind} and {@code details}, and the session and turn that wait, a
+     * sub-agent's when one asks, possibly one running in the background.
      */
-    private static TurnFrame approvalRequested(String callId, String toolName, Map<String, Object> arguments,
-                                              String originSessionId, String turnId, boolean forSession) {
-        return new TurnFrame("approval_requested", callId, toolName, arguments, null, null, null, null, null,
-                null, callId, null, null, callId, originSessionId, null, null, null, turnId, null, forSession);
+    private static TurnFrame interruptionRequested(InterruptionJson interruption) {
+        return new TurnFrame("interruption_requested", null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, interruption, null);
     }
 
     /**
-     * An approval no longer waits, so a client takes its card away: the ids
-     * as on {@link #approvalRequested}, {@code verdict} how it was settled —
-     * {@code APPROVED}, {@code REJECTED}, or {@code TIMED_OUT} when nobody
-     * answered within the time limit.
+     * A question no longer waits, so a client takes its card away: {@code interruptionId} is the
+     * question's id, {@code verdict} how it was settled — {@code APPROVED} or {@code REJECTED} for
+     * an approval, {@code TIMED_OUT} when nobody answered within the time limit, {@code ANSWERED}
+     * for a reply in words, which the call's result frame carries.
      */
-    private static TurnFrame approvalResolved(String requestId, String callId, String originSessionId,
-                                             String turnId, String resolution) {
-        return new TurnFrame("approval_resolved", callId, null, null, null, null, null, resolution, null,
-                null, requestId, null, null, requestId, originSessionId, null, null, null, turnId, null, null);
+    private static TurnFrame interruptionResolved(String interruptionId, String resolution) {
+        return new TurnFrame("interruption_resolved", null, null, null, null, null, null, resolution, null, null,
+                null, null, null, null, null, null, null, null, null, null, interruptionId);
     }
 
     /**

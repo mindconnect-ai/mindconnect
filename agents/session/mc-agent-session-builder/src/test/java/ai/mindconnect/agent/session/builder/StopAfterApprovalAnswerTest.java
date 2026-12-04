@@ -101,7 +101,7 @@ class StopAfterApprovalAnswerTest {
         turnService.submit(TurnRequest.text(other.id(), "Something else."), TurnListener.NOBODY);
         model.nextRequest();
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
         turnService.cancel(turnId);
         release.complete(null);
 
@@ -126,7 +126,7 @@ class StopAfterApprovalAnswerTest {
         });
         stopAt.set("a worker picked the call up");
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
         assertStopped(turnId);
         assertThat(deployed).as("the approved call did not run").hasValue(0);
@@ -139,7 +139,7 @@ class StopAfterApprovalAnswerTest {
         TurnId turnId = askedForApproval();
         stopAt.set("the worker applies the answer");
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
         assertStopped(turnId);
         assertThat(deployed).as("the approved call did not run").hasValue(0);
@@ -153,7 +153,7 @@ class StopAfterApprovalAnswerTest {
         model.answer("finished");
         stopAt.set("the model call is on its way");
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
         assertStopped(turnId);
         assertThat(deployed).as("the call ran before the stop").hasValue(1);
@@ -180,15 +180,15 @@ class StopAfterApprovalAnswerTest {
 
     private void assertStopped(TurnId turnId) {
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
-        assertThat(turnService.find(turnId).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
-        assertThat(turnService.messages(session.id(), turnId)).extracting(TurnMessage::type)
+        assertThat(turnService.findTurn(turnId).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
+        assertThat(turnService.getMessages(session.id(), turnId)).extracting(TurnMessage::type)
                 .as("nothing of a continued answer is kept").doesNotContain(TurnMessage.Type.ASSISTANT);
     }
 
     /** The results of the turn's calls, once the calls the stop left open are closed. */
     private List<String> toolResults(TurnId turnId) {
         queue.await("turn-close-" + turnId.value(), Duration.ofSeconds(10));
-        return turnService.messages(session.id(), turnId).stream()
+        return turnService.getMessages(session.id(), turnId).stream()
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .map(TurnMessage::text).toList();
     }

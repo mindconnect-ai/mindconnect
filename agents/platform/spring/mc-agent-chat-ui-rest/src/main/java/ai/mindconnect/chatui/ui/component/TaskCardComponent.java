@@ -110,11 +110,14 @@ public final class TaskCardComponent implements UiComponent {
     }
 
     /**
-     * @param output        the result, or the error when the call failed
-     * @param fullResultUrl  where the whole output is downloaded; {@code null}
-     *                       when there is nowhere
+     * @param output           the result, or the error when the call failed
+     * @param fullResultUrl    where the whole output is downloaded; {@code null}
+     *                         when there is nowhere
+     * @param approvalTimedOut whether the call failed because nobody answered its approval within
+     *                         the time limit
      */
-    public record ToolOutcome(String output, long durationMs, boolean failed, String fullResultUrl) {
+    public record ToolOutcome(String output, long durationMs, boolean failed, String fullResultUrl,
+                              boolean approvalTimedOut) {
     }
 
     /**
@@ -138,7 +141,8 @@ public final class TaskCardComponent implements UiComponent {
     public static TaskCardComponent finishedTool(String nodeId, String toolName, String inputJson,
                                                  ToolOutcome outcome) {
         return new TaskCardComponent(nodeId,
-                outcome.failed() ? failedToolHeader(toolName, outcome.durationMs(), outcome.output())
+                outcome.failed() ? failedToolHeader(toolName, outcome.durationMs(), outcome.output(),
+                                outcome.approvalTimedOut())
                         : doneToolHeader(toolName, outcome.durationMs()),
                 taskCardBody(inputJson, outcome.output(), outcome.fullResultUrl()),
                 false);
@@ -315,8 +319,17 @@ public final class TaskCardComponent implements UiComponent {
         return "✗ " + toolName + "  (" + durationMs + " ms)";
     }
 
-    /** A call the user did not approve never ran: no failure mark, no duration. */
-    public static String failedToolHeader(String toolName, long durationMs, String output) {
+    /**
+     * A call that was not approved never ran: no failure mark, no duration. It says who did not
+     * approve it — the user, or nobody within the approval time limit.
+     *
+     * @param approvalTimedOut whether the call's approval was answered by the time limit, as its
+     *                         stored question says ({@code TurnMessage.interruptionTimedOut()})
+     */
+    public static String failedToolHeader(String toolName, long durationMs, String output, boolean approvalTimedOut) {
+        if (approvalTimedOut) {
+            return "⊘ " + toolName + "  (approval timed out)";
+        }
         return isRefusal(output) ? "⊘ " + toolName + "  (not approved)" : failedToolHeader(toolName, durationMs);
     }
 

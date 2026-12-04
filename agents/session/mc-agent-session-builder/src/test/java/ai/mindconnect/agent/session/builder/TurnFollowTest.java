@@ -147,10 +147,11 @@ class TurnFollowTest {
         return firstStop.stop();
     }
 
-    /** Answers the turn and listens to it to its next standstill, where the listener is let go. */
+    /** Listens to the turn, then answers it, to its next standstill, where the listener is let go. */
     private Turn answered(TurnId turnId, InterruptionAnswer answer, TurnListener listener) {
         FirstStop firstStop = new FirstStop(listener);
-        turnService.resume(turnId, List.of(answer), firstStop);
+        turnService.listen(turnId, firstStop);
+        turnService.submitResume(turnId, List.of(answer));
         return firstStop.stop().join();
     }
 
@@ -237,7 +238,8 @@ class TurnFollowTest {
         TurnId manager = asked.turnId();
         BlockingQueue<Turn> waitTold = new LinkedBlockingQueue<>();
 
-        turnService.resume(manager, List.of(InterruptionAnswer.approve(asked.id())), waitsTo(waitTold));
+        turnService.listen(manager, waitsTo(waitTold));
+        turnService.submitResume(manager, List.of(InterruptionAnswer.approve(asked.id())));
 
         Turn waiting = waitTold.poll(10, TimeUnit.SECONDS);
         assertThat(waiting.id()).as("the turn between the lead's and the one that asks").isEqualTo(manager).isNotEqualTo(lead);
@@ -269,7 +271,8 @@ class TurnFollowTest {
         awaitOpen(session, "c0", "b1");
         BlockingQueue<Turn> waitTold = new LinkedBlockingQueue<>();
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c0")), waitsTo(waitTold));
+        turnService.listen(lead, waitsTo(waitTold));
+        turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c0")));
 
         Turn waiting = waitTold.poll(10, TimeUnit.SECONDS);
         assertThat(waiting.id()).isEqualTo(lead);
@@ -378,13 +381,13 @@ class TurnFollowTest {
             heard.add(event.kind());
             if (event.kind().equals("approval_requested")) {
                 // Someone else answers, and the turn ends, before this listener reaches the wait.
-                turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY).turns().stream().findFirst();
+                turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1"))).turns().stream().findFirst();
                 awaitIdle(session);
             }
         });
         Turn turn = stopped.get(10, TimeUnit.SECONDS);
 
-        assertThat(turnService.find(turn.id()).orElseThrow().status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(turnService.findTurn(turn.id()).orElseThrow().status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.waitsForAnswer()).as("the stop as it was told, not the turn as it stands now").isTrue();
         assertThat(turn.interruptions()).extracting(asked -> asked.id()).containsExactly("c1");
         assertThat(heard).last().isEqualTo("waiting");
@@ -447,7 +450,7 @@ class TurnFollowTest {
 
         assertThat(waiting.waitsForAnswer()).isTrue();
         assertThat(turnService.awaitStandstill(turnId).interruptions()).isEqualTo(waiting.interruptions());
-        turnService.resume(turnId, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turnService.submitResume(turnId, List.of(InterruptionAnswer.approve("c1")));
         Turn ended = turnService.awaitStandstill(turnId);
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(ended.text()).isEqualTo("Ran it.");
@@ -503,7 +506,7 @@ class TurnFollowTest {
         TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Run it."), heard);
         assertThat(waitTold.poll(10, TimeUnit.SECONDS).waitsForAnswer()).isTrue();
         assertThat(heard.ends).as("a wait is no end").isEmpty();
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
         assertThat(endTold.poll(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(heard.told).containsSubsequence("event waiting", "waiting " + turnId.value(),
@@ -540,7 +543,7 @@ class TurnFollowTest {
 
         place.get().close();
         int before = heard.told.size();
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
         assertThat(turnService.awaitStandstill(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
         awaitIdle(session);

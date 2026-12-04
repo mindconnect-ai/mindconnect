@@ -138,7 +138,7 @@ public final class TaskQueuePlugin implements Plugin {
                 new SessionFork(registry.get(SessionStore.class),
                         sessionId -> registry.get(TurnService.class).unfinishedTurn(sessionId)),
                 new SessionUsageReader(registry.get(SessionStore.class), registry.get(SessionRepository.class),
-                        turnId -> registry.get(TurnService.class).find(turnId)),
+                        turnId -> registry.get(TurnService.class).findTurn(turnId)),
                 registry.get(SessionEventHub.class)));
         registry.provide(QueuedBackgroundWork.class,
                 () -> new QueuedBackgroundWork(queue.get(),

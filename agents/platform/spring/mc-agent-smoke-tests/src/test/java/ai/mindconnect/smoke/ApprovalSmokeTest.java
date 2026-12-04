@@ -8,14 +8,16 @@ import static ai.mindconnect.smoke.TurnSmokeTest.tokens;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * A tool that asks first: the turn's stream ends at the question with an {@code incomplete} frame, the
- * answer goes over its own request, and the session's stream carries the turn on to its end.
+ * A tool that asks first — for approval, or the user a question: the turn's stream ends at the question
+ * with an {@code incomplete} frame, the answer goes over its own request, and the session's stream
+ * carries the turn on to its end.
  */
 class ApprovalSmokeTest extends RunningApplication {
 
@@ -27,16 +29,16 @@ class ApprovalSmokeTest extends RunningApplication {
         try (SseStream sessionStream = api.attach(session, 0)) {
             String callId = askedAndStopped(session, script(CHANGE_A, "answer Done: {results}"));
 
-            assertThat(api.answerApproval(session, callId, true, "once")).isEqualTo(204);
+            assertThat(api.answer(session, callId, Map.of("approved", true))).isEqualTo(200);
 
-            JsonNode resolved = eventOf(sessionStream.await(type("approval_resolved")));
+            JsonNode resolved = eventOf(sessionStream.await(type("interruption_resolved")));
             assertThat(resolved.path("verdict").asText()).isEqualTo("APPROVED");
             sessionStream.await(type("done"));
-            assertThat(sessionStream.types()).containsSubsequence("approval_requested", "approval_resolved",
+            assertThat(sessionStream.types()).containsSubsequence("interruption_requested", "interruption_resolved",
                     "tool_call_result", "token", "done(COMPLETED)");
             assertThat(tokens(sessionStream.frames())).isEqualTo("Done: changed:a");
         }
-        assertThat(api.approvals(session)).isEmpty();
+        assertThat(api.interruptions(session)).isEmpty();
         // What the call asked is kept with the call's marker, whichever was stored first, before its result.
         assertThat(api.history(session)).extracting(entry -> entry.path("message").path("type").asText())
                 .contains("TOOL_DISPATCHED").filteredOn(type -> !type.equals("TOOL_DISPATCHED"))
@@ -49,16 +51,16 @@ class ApprovalSmokeTest extends RunningApplication {
         try (SseStream sessionStream = api.attach(session, 0)) {
             String callId = askedAndStopped(session, script(CHANGE_A, "answer After the refusal: {results}"));
 
-            assertThat(api.answerApproval(session, callId, false, "once")).isEqualTo(204);
+            assertThat(api.answer(session, callId, Map.of("approved", false))).isEqualTo(200);
 
-            assertThat(eventOf(sessionStream.await(type("approval_resolved"))).path("verdict").asText())
+            assertThat(eventOf(sessionStream.await(type("interruption_resolved"))).path("verdict").asText())
                     .isEqualTo("REJECTED");
             sessionStream.await(type("done"));
             assertThat(sessionStream.types()).endsWith("done(COMPLETED)");
-            assertThat(sessionStream.types().stream().filter("approval_requested"::equals)).hasSize(1);
+            assertThat(sessionStream.types().stream().filter("interruption_requested"::equals)).hasSize(1);
             assertThat(tokens(sessionStream.frames())).startsWith("After the refusal: ").doesNotContain("changed:a");
         }
-        assertThat(api.approvals(session)).isEmpty();
+        assertThat(api.interruptions(session)).isEmpty();
     }
 
     @Test
@@ -67,17 +69,18 @@ class ApprovalSmokeTest extends RunningApplication {
         try (SseStream sessionStream = api.attach(session, 0);
              SseStream turn = api.chat(session, script(CHANGE_A, "+call smoke_change {\"text\":\"b\"}",
                      "call smoke_change {\"text\":\"c\"}", "answer All: {results}"))) {
-            List<JsonNode> cards = turn.awaitCount(type("approval_requested"), 2);
-            assertThat(cards).allSatisfy(card -> assertThat(eventOf(card).path("forSession").asBoolean()).isTrue());
+            List<JsonNode> cards = turn.awaitCount(type("interruption_requested"), 2);
+            assertThat(cards).allSatisfy(card -> assertThat(eventOf(card).path("interruption").path("details")
+                    .path("forSession").asBoolean()).isTrue());
             turn.awaitClosed();
 
-            assertThat(api.answerApproval(session, eventOf(cards.get(0)).path("text").asText(), true, "session"))
-                    .isEqualTo(204);
+            assertThat(api.answer(session, eventOf(cards.get(0)).path("interruption").path("id").asText(),
+                    Map.of("approved", true, "remember", true))).isEqualTo(200);
 
             sessionStream.await(type("done"));
-            assertThat(sessionStream.types().stream().filter("approval_requested"::equals))
+            assertThat(sessionStream.types().stream().filter("interruption_requested"::equals))
                     .as("the third call, a round later, does not ask").hasSize(2);
-            assertThat(sessionStream.types().stream().filter("approval_resolved"::equals)).hasSize(2);
+            assertThat(sessionStream.types().stream().filter("interruption_resolved"::equals)).hasSize(2);
             assertThat(sessionStream.types()).endsWith("done(COMPLETED)");
             assertThat(tokens(sessionStream.frames())).isEqualTo("All: changed:c");
         }
@@ -94,24 +97,24 @@ class ApprovalSmokeTest extends RunningApplication {
         try (SseStream sessionStream = api.attach(session, 0);
              SseStream turn = api.chat(session, script(CHANGE_A, "+call smoke_change {\"text\":\"b\"}",
                      "answer Both: {results}"))) {
-            List<JsonNode> cards = turn.awaitCount(type("approval_requested"), 2);
+            List<JsonNode> cards = turn.awaitCount(type("interruption_requested"), 2);
             turn.awaitClosed();
 
-            assertThat(api.answerApproval(session, eventOf(cards.get(0)).path("text").asText(), true, "once"))
-                    .isEqualTo(204);
-            sessionStream.await(type("approval_resolved"));
+            assertThat(api.answer(session, eventOf(cards.get(0)).path("interruption").path("id").asText(),
+                    Map.of("approved", true))).isEqualTo(200);
+            sessionStream.await(type("interruption_resolved"));
             // The call answered first has ended before the second is answered: its result stands first.
             String first = eventOf(sessionStream.await(type("tool_call_result"))).path("result").asText();
             String second = first.equals("changed:a") ? "changed:b" : "changed:a";
             assertThat(first).isIn("changed:a", "changed:b");
-            assertThat(api.approvals(session)).as("the second still waits").hasSize(1);
+            assertThat(api.interruptions(session)).as("the second still waits").hasSize(1);
             assertThat(sessionStream.types()).doesNotContain("done(COMPLETED)");
 
-            assertThat(api.answerApproval(session, eventOf(cards.get(1)).path("text").asText(), true, "once"))
-                    .isEqualTo(204);
+            assertThat(api.answer(session, eventOf(cards.get(1)).path("interruption").path("id").asText(),
+                    Map.of("approved", true))).isEqualTo(200);
 
             sessionStream.await(type("done"));
-            assertThat(sessionStream.types().stream().filter("approval_resolved"::equals)).hasSize(2);
+            assertThat(sessionStream.types().stream().filter("interruption_resolved"::equals)).hasSize(2);
             assertThat(sessionStream.types()).endsWith("done(COMPLETED)");
             // Each call writes its result when it ends: they stand in the order the calls were answered and ran.
             both = "Both: " + first + " | " + second;
@@ -127,7 +130,7 @@ class ApprovalSmokeTest extends RunningApplication {
             try (SseStream sessionStream = api.attach(session, 0)) {
                 String callId = askedAndStopped(session, script(CHANGE_A, "hold 1500", "answer finished"));
 
-                assertThat(api.answerApproval(session, callId, true, "once")).isEqualTo(204);
+                assertThat(api.answer(session, callId, Map.of("approved", true))).isEqualTo(200);
                 int stopped = api.stop(session);
 
                 sessionStream.await(type("done"));
@@ -140,16 +143,52 @@ class ApprovalSmokeTest extends RunningApplication {
         }
     }
 
+    @Test
+    void a_question_to_the_user_is_told_listed_and_answered_in_words_and_the_reply_is_the_calls_result() throws Exception {
+        String session = api.openSession(api.createAgent("ask", "ask_user"));
+        try (SseStream sessionStream = api.attach(session, 0)) {
+            String callId;
+            try (SseStream turn = api.chat(session, script("call ask_user {\"question\":\"Which city?\"}",
+                    "answer Weather for {results}"))) {
+                JsonNode asked = eventOf(turn.await(type("interruption_requested"))).path("interruption");
+                JsonNode incomplete = turn.await(frame -> frame.path("type").asText().equals("incomplete"));
+                turn.awaitClosed();
+                assertThat(asked.path("kind").asText()).isEqualTo("user_input");
+                assertThat(asked.path("details").path("question").asText()).isEqualTo("Which city?");
+                assertThat(incomplete.path("interruptions")).singleElement()
+                        .satisfies(open -> assertThat(open.path("details").path("question").asText()).isEqualTo("Which city?"));
+                callId = asked.path("id").asText();
+            }
+            assertThat(api.interruptions(session)).singleElement().satisfies(open -> {
+                assertThat(open.path("id").asText()).isEqualTo(callId);
+                assertThat(open.path("kind").asText()).isEqualTo("user_input");
+                assertThat(open.path("requestedAt").asText()).isNotEmpty();
+            });
+
+            assertThat(api.answer(session, callId, Map.of("approved", true))).as("a decision answers no question").isEqualTo(409);
+            assertThat(api.answer(session, callId, Map.of("text", "Berlin"))).isEqualTo(200);
+            assertThat(api.answer(session, callId, Map.of("text", "Paris"))).as("the first answer counted").isEqualTo(404);
+
+            assertThat(eventOf(sessionStream.await(type("interruption_resolved"))).path("verdict").asText())
+                    .isEqualTo("ANSWERED");
+            sessionStream.await(type("done"));
+            assertThat(sessionStream.types()).containsSubsequence("interruption_requested", "interruption_resolved",
+                    "tool_call_result", "token", "done(COMPLETED)");
+            assertThat(tokens(sessionStream.frames())).isEqualTo("Weather for Berlin");
+        }
+        assertThat(api.interruptions(session)).isEmpty();
+    }
+
     /** Starts the turn and follows its own stream to the question; the call id of the card. */
     private String askedAndStopped(String session, String script) throws Exception {
         try (SseStream turn = api.chat(session, script)) {
-            JsonNode card = eventOf(turn.await(type("approval_requested")));
+            JsonNode card = eventOf(turn.await(type("interruption_requested")));
             JsonNode incomplete = turn.await(frame -> frame.path("type").asText().equals("incomplete"));
             turn.awaitClosed();
-            assertThat(incomplete.path("pendingApprovals")).hasSize(1);
-            assertThat(card.path("toolName").asText()).isEqualTo(SmokeTools.CHANGE);
+            assertThat(incomplete.path("interruptions")).hasSize(1);
+            assertThat(card.path("interruption").path("toolName").asText()).isEqualTo(SmokeTools.CHANGE);
             assertThat(turn.types()).doesNotContain("done(COMPLETED)");
-            return card.path("text").asText();
+            return card.path("interruption").path("id").asText();
         }
     }
 }

@@ -171,7 +171,7 @@ class BackgroundSubAgentTest {
         assertThat(ended.interruptions()).isEmpty();
 
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())), TurnListener.NOBODY);
+        turns.submitResume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
 
         await(() -> model.requests.stream().anyMatch(request -> request.instructions().startsWith(LEADS)
                 && request.history().getLast().text().equals(REPORT)));
@@ -194,15 +194,15 @@ class BackgroundSubAgentTest {
         Turn waiting = awaitRest(leadTurn);
         assertThat(waiting.status()).isEqualTo(TurnStatus.INTERRUPTED);
         Turn background = awaitRest(backgroundTurn());
-        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())), TurnListener.NOBODY);
+        turns.submitResume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
         await(() -> turns.waitingMessages(lead.id()).stream().anyMatch(message -> message.text().equals(REPORT)));
 
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())), TurnListener.NOBODY);
+        turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
         Turn ended = awaitRest(leadTurn);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Both ran.");
-        assertThat(turns.messages(ended.sessionId(), leadTurn)).extracting(TurnMessage::text).contains(REPORT);
+        assertThat(turns.getMessages(ended.sessionId(), leadTurn)).extracting(TurnMessage::text).contains(REPORT);
         assertThat(turns.unfinishedTurn(lead.id())).isEmpty();
     }
 
@@ -248,7 +248,7 @@ class BackgroundSubAgentTest {
             assertThat(started.parentTurnId()).contains(leadTurn);
         });
 
-        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())), TurnListener.NOBODY);
+        turns.submitResume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
         assertThat(awaitRest(background.id()).status()).isEqualTo(TurnStatus.COMPLETED);
         await(() -> subAgentEvents(tree).size() == 2);
 
@@ -281,10 +281,10 @@ class BackgroundSubAgentTest {
     /** Waits until the turn stands still: ended, or interrupted and waiting for an answer. */
     private Turn awaitRest(TurnId turnId) throws InterruptedException {
         await(() -> {
-            Turn turn = turns.find(turnId).orElseThrow();
+            Turn turn = turns.findTurn(turnId).orElseThrow();
             return turn.status().isFinal() || turn.status() == TurnStatus.INTERRUPTED;
         });
-        return turns.find(turnId).orElseThrow();
+        return turns.findTurn(turnId).orElseThrow();
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {
@@ -302,7 +302,7 @@ class BackgroundSubAgentTest {
     }
 
     private List<String> toolResults(TurnId turnId) {
-        return turns.messages(turns.find(turnId).orElseThrow().sessionId(), turnId).stream()
+        return turns.getMessages(turns.findTurn(turnId).orElseThrow().sessionId(), turnId).stream()
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .map(TurnMessage::text)
                 .toList();

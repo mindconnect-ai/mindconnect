@@ -209,10 +209,10 @@ class SessionIdleTest {
         Interruption open = turns().openInterruptions(session.id()).getFirst();
         assertThat(open.toolApproval()).hasValueSatisfying(asked -> assertThat(asked.toolName()).isEqualTo("bash"));
 
-        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY).turns().stream().findFirst()).contains(turnId);
+        assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve(open.id()))).turns().stream().findFirst()).contains(turnId);
 
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
-        assertThat(turns().find(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran it.");
+        assertThat(turns().findTurn(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran it.");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -235,16 +235,16 @@ class SessionIdleTest {
         assertThat(open.id()).isEqualTo("b1");
         assertThat(open.sessionId()).isNotEqualTo(session.id().value());
 
-        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve("nothing-waits-under-this-id")), TurnListener.NOBODY).turns().stream().findFirst()).isEmpty();
+        assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve("nothing-waits-under-this-id"))).turns().stream().findFirst()).isEmpty();
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         // No turn of the lead runs: the caller follows the sub-agent's turn that was answered.
-        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY).turns().stream().findFirst())
+        assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve(open.id()))).turns().stream().findFirst())
                 .contains(open.turnId());
 
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(runtime.getMessages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
         // Answered once: a second answer finds nothing waiting.
-        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY).turns().stream().findFirst()).isEmpty();
+        assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve(open.id()))).turns().stream().findFirst()).isEmpty();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -264,7 +264,7 @@ class SessionIdleTest {
         TurnId next = turns().submit(TurnRequest.text(session.id(), "And meanwhile?"), TurnListener.NOBODY);
         assertThat(turns().unfinishedTurn(session.id())).map(Turn::id).contains(next);
 
-        AnswerDelivery delivery = turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY);
+        AnswerDelivery delivery = turns().submitResume(session.id(), List.of(InterruptionAnswer.approve(open.id())));
 
         // The session's turn does not wait for this question: whoever followed it would hear nothing of the answered one.
         assertThat(delivery.turns()).containsExactly(open.turnId());
@@ -321,14 +321,14 @@ class SessionIdleTest {
 
         InterruptionAnswer unknown = InterruptionAnswer.approve("nothing-waits-under-this-id");
         InterruptionAnswer again = InterruptionAnswer.reject("c1", "twice");
-        AnswerDelivery delivery = turns().answer(session.id(), List.of(InterruptionAnswer.approve("c1"), unknown,
-                InterruptionAnswer.approve("c2"), again), TurnListener.NOBODY);
+        AnswerDelivery delivery = turns().submitResume(session.id(), List.of(InterruptionAnswer.approve("c1"), unknown,
+                InterruptionAnswer.approve("c2"), again));
 
         assertThat(delivery.turns()).containsExactly(turnId);
         assertThat(delivery.notDelivered()).containsExactly(unknown, again);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
-        assertThat(turns().find(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran both.");
-        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve("c2")), TurnListener.NOBODY))
+        assertThat(turns().findTurn(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran both.");
+        assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve("c2"))))
                 .isEqualTo(new AnswerDelivery(List.of(), List.of(InterruptionAnswer.approve("c2"))));
     }
 

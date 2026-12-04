@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -50,6 +51,7 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -64,6 +66,7 @@ import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agentrest.service.ChatOpening;
 import ai.mindconnect.agentrest.service.SessionTurns;
@@ -75,15 +78,17 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
- * The session stream on a real runtime: one connection stays open across a turn that waits for an
- * approval, the answer through the plain POST, the continuation, the turn's end and the next turn,
- * and only the session's deletion closes it; the chat's own turn stream ends where its turn waits.
+ * The session stream and the interruptions of a session on a real runtime: one connection stays open
+ * across a turn that waits for an answer, the answer through the plain POST, the continuation, the
+ * turn's end and the next turn, and only the session's deletion closes it; the chat's own turn stream
+ * ends where its turn waits. What a call asks — an approval, a question to the user — is told, listed
+ * and answered in one shape.
  */
 @Timeout(60)
 class AgentApiControllerSessionStreamTest {
 
     private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", "You operate.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+            ModelSettings.ofModel("any"), ToolBinding.allOf("bash", "ask_user"), 5, Map.of());
 
     @TempDir
     Path dir;
@@ -136,13 +141,15 @@ class AgentApiControllerSessionStreamTest {
             lifecycle.add(listener);
             return (Subscription) () -> lifecycle.remove(listener);
         });
+        when(management.getMessages(any())).thenAnswer(call -> registry.get(SessionStore.class)
+                .history(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
         AgentApiController controller = new AgentApiController(
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 new SessionTurns(registry), new TurnFrameStream(registry), registry, mock(MemoryCompaction.class),
                 mock(ChatOpening.class),
                 new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                         new JsonMapperFactory(List.of(new IdJsonModule()))),
-                mock(SessionAccess.class), new ObjectMapper(), null);
+                mock(SessionAccess.class), new ObjectMapper().findAndRegisterModules(), null);
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
         callers.actAs("alice");
     }
@@ -170,20 +177,24 @@ class AgentApiControllerSessionStreamTest {
         await(turn, content -> content.contains("\"type\":\"incomplete\""));
         awaitClosed(turn);
         assertThat(contentOf(turn)).as("the turn stream ends where its turn waits")
-                .contains("\"type\":\"approval_requested\"").contains("\"forSession\":false")
+                .contains("\"type\":\"interruption_requested\"").contains("\"interruption\":{\"id\":\"c1\"")
+                .contains("\"kind\":\"tool_approval\"").contains("\"forSession\":false")
                 .doesNotContain("\"type\":\"done\"");
-        await(stream, content -> content.contains("\"type\":\"approval_requested\""));
+        await(stream, content -> content.contains("\"type\":\"interruption_requested\""));
 
         // A client that comes now learns that the turn waits, and for what.
         MvcResult late = mvc.perform(get("/api/sessions/{id}/stream", id).param("afterSeq", lastSeq(stream)))
                 .andExpect(request().asyncStarted()).andReturn();
         await(late, content -> content.contains("\"type\":\"attached\""));
-        assertThat(contentOf(late)).contains("\"pendingApprovals\":[{").contains("\"callId\":\"c1\"")
+        assertThat(contentOf(late)).contains("\"interruptions\":[{\"id\":\"c1\"")
                 .as("whether allowing it for the session counts").contains("\"forSession\":false")
                 .containsPattern("\"liveTurnId\":\"[^\"]+\"");
 
-        mvc.perform(post("/api/sessions/{id}/approvals/{callId}", id, "c1").param("approved", "true"))
-                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.delivered").value(true))
+                .andExpect(jsonPath("$.turns[0]").value(liveTurnOf(late)));
         await(stream, content -> content.contains("\"type\":\"done\""));
 
         mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN).content("Hi again."))
@@ -191,9 +202,10 @@ class AgentApiControllerSessionStreamTest {
         await(stream, content -> count(content, "\"type\":\"done\"") == 2);
 
         String all = contentOf(stream);
-        assertThat(all).containsSubsequence("\"type\":\"attached\"", "\"type\":\"approval_requested\"",
-                "\"type\":\"approval_resolved\"", "\"type\":\"tool_call_result\"", "\"type\":\"done\"",
+        assertThat(all).containsSubsequence("\"type\":\"attached\"", "\"type\":\"interruption_requested\"",
+                "\"type\":\"interruption_resolved\"", "\"type\":\"tool_call_result\"", "\"type\":\"done\"",
                 "\"type\":\"done\"");
+        assertThat(all).contains("\"verdict\":\"APPROVED\"").contains("\"interruptionId\":\"c1\"");
         assertThat(isClosed(stream)).as("still open after all of it").isFalse();
         assertThat(isClosed(late)).isFalse();
 
@@ -243,13 +255,167 @@ class AgentApiControllerSessionStreamTest {
     }
 
     @Test
-    void approving_has_no_stream_of_its_own() throws Exception {
+    void a_question_to_the_user_is_listed_with_its_text_answered_in_words_and_the_reply_is_the_calls_result()
+            throws Exception {
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
+        script.add(TurnMessage.assistant("Berlin it is."));
+        MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
+                .andExpect(request().asyncStarted()).andReturn();
+
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
+                .content("Weather?")).andExpect(request().asyncStarted()).andReturn();
+        awaitClosed(turn);
+
+        assertThat(contentOf(turn)).as("asked on the turn's stream, with what a client draws and answers")
+                .containsSubsequence("\"type\":\"interruption_requested\"", "\"interruption\":{\"id\":\"q1\"",
+                        "\"kind\":\"user_input\"", "\"toolName\":\"ask_user\"", "\"question\":\"Which city?\"")
+                .as("and listed where the stream ends")
+                .containsSubsequence("\"type\":\"incomplete\"", "\"interruptions\":[{\"id\":\"q1\"",
+                        "\"question\":\"Which city?\"");
+        mvc.perform(get("/api/sessions/{id}/interruptions", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value("q1"))
+                .andExpect(jsonPath("$[0].kind").value("user_input"))
+                .andExpect(jsonPath("$[0].toolName").value("ask_user"))
+                .andExpect(jsonPath("$[0].details.question").value("Which city?"))
+                .andExpect(jsonPath("$[0].sessionId").value(id))
+                .andExpect(jsonPath("$[0].turnId").isNotEmpty())
+                .andExpect(jsonPath("$[0].requestedAt").isNotEmpty());
+
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Berlin\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.delivered").value(true))
+                .andExpect(jsonPath("$.turns.length()").value(1))
+                .andExpect(jsonPath("$.reason").doesNotExist());
+
+        await(stream, content -> content.contains("\"type\":\"done\""));
+        assertThat(contentOf(stream)).containsSubsequence("\"type\":\"interruption_requested\"",
+                "\"type\":\"interruption_resolved\"", "\"type\":\"tool_call_result\"", "\"type\":\"done\"")
+                .contains("\"verdict\":\"ANSWERED\"").contains("\"interruptionId\":\"q1\"")
+                .contains("\"toolName\":\"ask_user\",\"arguments\":null,\"result\":\"Berlin\"")
+                .contains("\"type\":\"done\",\"text\":\"Berlin it is.\"");
+        mvc.perform(get("/api/sessions/{id}/interruptions", id)).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void an_answer_of_the_other_kind_is_a_conflict_and_the_question_stays_open() throws Exception {
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
+                ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
+                .content("Go.")).andExpect(request().asyncStarted()).andReturn();
+        awaitClosed(turn);
+        await(() -> openIds(id).equals(List.of("c1", "q1")));
+
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.delivered").value(false))
+                .andExpect(jsonPath("$.turns.length()").value(0))
+                .andExpect(jsonPath("$.reason").value("WRONG_KIND"));
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Berlin\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.reason").value("WRONG_KIND"));
+
+        assertThat(openIds(id)).as("both still wait").containsExactly("c1", "q1");
+        // A client that attaches while the turn waits learns of both kinds.
+        MvcResult late = mvc.perform(get("/api/sessions/{id}/stream", id))
+                .andExpect(request().asyncStarted()).andReturn();
+        await(late, content -> content.contains("\"type\":\"attached\""));
+        assertThat(contentOf(late)).containsSubsequence("\"interruptions\":[{\"id\":\"c1\"",
+                "\"kind\":\"tool_approval\"", "{\"id\":\"q1\"", "\"kind\":\"user_input\"");
+    }
+
+    @Test
+    void a_second_answer_and_one_to_a_call_that_never_asked_find_nothing_open() throws Exception {
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
+                .content("Weather?")).andExpect(request().asyncStarted()).andReturn();
+        awaitClosed(turn);
+
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Berlin\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Paris\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.delivered").value(false))
+                .andExpect(jsonPath("$.reason").value("NOT_OPEN"));
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "never")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"note\":\"no\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.reason").value("NOT_OPEN"));
+    }
+
+    @Test
+    void a_body_that_is_neither_a_decision_nor_a_reply_or_both_is_a_bad_request() throws Exception {
         Session session = runtime.open(SessionSpec.of(OPERATOR));
 
-        MvcResult answered = mvc.perform(post("/api/sessions/{id}/approvals/{callId}/continue",
-                session.id().value(), "c1").param("approved", "true")).andExpect(status().isNotFound()).andReturn();
+        for (String body : List.of("{}", "{\"approved\":true,\"text\":\"Berlin\"}", "{\"note\":\"no\"}")) {
+            mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", session.id().value(), "c1")
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error").isNotEmpty());
+        }
+    }
 
-        assertThat(answered.getHandler()).as("no endpoint answers and streams").isNull();
+    @Test
+    void a_rejection_carries_its_note_to_the_model() throws Exception {
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
+        MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
+                .andExpect(request().asyncStarted()).andReturn();
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
+                .content("Run it.")).andExpect(request().asyncStarted()).andReturn();
+        awaitClosed(turn);
+
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"note\":\"Not on Fridays\"}"))
+                .andExpect(status().isOk());
+
+        await(stream, content -> content.contains("\"type\":\"done\""));
+        assertThat(contentOf(stream)).contains("\"verdict\":\"REJECTED\"").contains("Not on Fridays");
+    }
+
+    @Test
+    void the_approvals_endpoints_are_gone() throws Exception {
+        Session session = runtime.open(SessionSpec.of(OPERATOR));
+
+        assertThat(mvc.perform(get("/api/sessions/{id}/approvals", session.id().value()))
+                .andExpect(status().isNotFound()).andReturn().getHandler()).isNull();
+        assertThat(mvc.perform(post("/api/sessions/{id}/approvals/{callId}", session.id().value(), "c1")
+                .param("approved", "true")).andExpect(status().isNotFound()).andReturn().getHandler()).isNull();
+    }
+
+    /** The ids of what the session waits for, as the list answers them. */
+    private List<String> openIds(String sessionId) throws Exception {
+        String listed = contentOf(mvc.perform(get("/api/sessions/{id}/interruptions", sessionId)).andReturn());
+        List<String> ids = new java.util.ArrayList<>();
+        new ObjectMapper().readTree(listed).forEach(open -> ids.add(open.path("id").asText()));
+        return ids;
+    }
+
+    private static void await(java.util.concurrent.Callable<Boolean> reached) throws Exception {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!reached.call() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+        assertThat(reached.call()).as("reached").isTrue();
+    }
+
+    private static String liveTurnOf(MvcResult attached) throws Exception {
+        Matcher live = Pattern.compile("\"liveTurnId\":\"([^\"]+)\"").matcher(contentOf(attached));
+        assertThat(live.find()).isTrue();
+        return live.group(1);
     }
 
     private static String contentOf(MvcResult result) throws Exception {

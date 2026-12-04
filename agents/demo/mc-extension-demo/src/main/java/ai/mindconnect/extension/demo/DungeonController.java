@@ -180,7 +180,7 @@ public class DungeonController {
         try {
             long deadline = System.nanoTime() + ANSWER_WAIT.toNanos();
             while (!ended.isDone()) {
-                Turn now = registry.get(TurnService.class).find(turnId).orElseThrow();
+                Turn now = registry.get(TurnService.class).findTurn(turnId).orElseThrow();
                 if (now.status().isFinal()) {
                     ended.complete(now);
                 } else if (!now.interruptions().isEmpty() || System.nanoTime() > deadline) {

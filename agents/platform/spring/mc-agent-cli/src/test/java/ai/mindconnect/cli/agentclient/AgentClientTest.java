@@ -133,7 +133,7 @@ class AgentClientTest {
 
     /** Answers as the prompt does and shows the turn that goes on; the answers nothing waited for any more. */
     private List<InterruptionAnswer> answer(AgentClient client, SessionId session, InterruptionAnswer answer) {
-        return client.answer(session, List.of(answer), turn -> { }, seen::add).notDelivered();
+        return client.submitResume(session, List.of(answer), turn -> { }, seen::add).notDelivered();
     }
 
     @Test

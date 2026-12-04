@@ -141,7 +141,7 @@ class SessionAutoConfigurationTest {
 
     private static Turn awaitEnd(TurnService turns, TurnId turnId) throws InterruptedException {
         for (int i = 0; i < 200; i++) {
-            Turn turn = turns.find(turnId).orElseThrow();
+            Turn turn = turns.findTurn(turnId).orElseThrow();
             if (turn.status() != TurnStatus.QUEUED && turn.status() != TurnStatus.RUNNING) {
                 return turn;
             }

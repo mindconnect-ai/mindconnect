@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.view;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -10,15 +11,18 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
+import ai.mindconnect.agent.session.view.TurnEventView.InterruptionResolved.Resolution;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 
 class TurnEventViewMapperTest {
@@ -95,17 +99,44 @@ class TurnEventViewMapperTest {
     }
 
     @Test
-    void an_approval_a_sub_agent_asks_for_stands_with_the_turn_and_names_the_turn_that_waits() {
-        assertThat(view(sub(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), SessionId.of("child"), TurnId.of("t2"), true))))
-                .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "child", "t2", true));
+    void a_question_of_any_kind_is_shown_from_its_message_with_what_it_asks() {
+        TurnMessage approval = TurnMessage.interruption("b1", "bash", Interruption.TOOL_APPROVAL,
+                Map.of(Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true)).inTurn(TURN);
+        TurnMessage question = TurnMessage.interruption("q1", "ask_user", Interruption.USER_INPUT,
+                Map.of(Interruption.QUESTION, "Which city?")).inTurn(TURN);
+
+        assertThat(view(own(new TurnStreamEvent.MessageWritten(approval))))
+                .contains(new TurnEventView.InterruptionRequested("b1", Interruption.TOOL_APPROVAL, "bash",
+                        Map.of(Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true),
+                        SESSION, TURN));
+        assertThat(view(own(new TurnStreamEvent.MessageWritten(question))))
+                .contains(new TurnEventView.InterruptionRequested("q1", Interruption.USER_INPUT, "ask_user",
+                        Map.of(Interruption.QUESTION, "Which city?"), SESSION, TURN));
     }
 
     @Test
-    void an_approval_without_an_origin_names_the_session_of_its_event() {
-        assertThat(view(own(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), null, TurnId.of("t1"), true))))
-                .contains(new TurnEventView.ApprovalRequested("b1", "bash", Map.of(), "s1", "t1", true));
-        assertThat(view(sub(new SessionStreamEvent.ApprovalResolved("b1", null, TurnId.of("t2"), Resolution.TIMED_OUT))))
-                .contains(new TurnEventView.ApprovalResolved("b1", "child", "t2", Resolution.TIMED_OUT));
+    void a_question_a_sub_agent_asks_stands_with_the_turn_and_names_the_session_and_turn_that_wait() {
+        TurnMessage question = TurnMessage.interruption("q1", "ask_user", Interruption.USER_INPUT,
+                Map.of(Interruption.QUESTION, "Which city?")).inTurn(SUB_TURN);
+
+        assertThat(view(sub(new TurnStreamEvent.MessageWritten(question))))
+                .contains(new TurnEventView.InterruptionRequested("q1", Interruption.USER_INPUT, "ask_user",
+                        Map.of(Interruption.QUESTION, "Which city?"), CHILD, SUB_TURN));
+    }
+
+    @Test
+    void a_question_told_again_with_its_answer_is_shown_as_resolved_and_says_how() {
+        TurnMessage approval = TurnMessage.interruption("b1", "bash", Interruption.TOOL_APPROVAL, Map.of()).inTurn(TURN);
+        TurnMessage question = TurnMessage.interruption("q1", "ask_user", Interruption.USER_INPUT, Map.of()).inTurn(SUB_TURN);
+
+        assertThat(view(own(written(approval, InterruptionAnswer.approve("b1"), false))))
+                .contains(new TurnEventView.InterruptionResolved("b1", Interruption.TOOL_APPROVAL, Resolution.APPROVED));
+        assertThat(view(own(written(approval, InterruptionAnswer.reject("b1", "no"), false))))
+                .contains(new TurnEventView.InterruptionResolved("b1", Interruption.TOOL_APPROVAL, Resolution.REJECTED));
+        assertThat(view(own(written(approval, InterruptionAnswer.reject("b1", null), true))))
+                .contains(new TurnEventView.InterruptionResolved("b1", Interruption.TOOL_APPROVAL, Resolution.TIMED_OUT));
+        assertThat(view(sub(written(question, InterruptionAnswer.text("q1", "Berlin"), false))))
+                .contains(new TurnEventView.InterruptionResolved("q1", Interruption.USER_INPUT, Resolution.ANSWERED));
     }
 
     @Test
@@ -121,13 +152,24 @@ class TurnEventViewMapperTest {
         assertThat(view(own(new SessionStreamEvent.Resumed()))).isEmpty();
         assertThat(view(sub(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.OTHER, "broken"))))).isEmpty();
         assertThat(view(sub(new SessionStreamEvent.Cancelled("cancelled")))).isEmpty();
-        assertThat(view(own(new TurnInterruptionEvent.InputRequested("q1", "question", "ask_user", Map.of()))))
+        // A question is shown from its message; the events that tell of it beside are passed by.
+        assertThat(view(own(new TurnInterruptionEvent.InputRequested("q1", "user_input", "ask_user", Map.of()))))
                 .isEmpty();
+        assertThat(view(own(new TurnInterruptionEvent.ApprovalRequested("b1", "bash", Map.of(), SESSION, TURN, true))))
+                .isEmpty();
+        assertThat(view(own(new SessionStreamEvent.ApprovalResolved("b1", SESSION, TURN,
+                SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)))).isEmpty();
+        assertThat(view(own(new TurnStreamEvent.MessageWritten(TurnMessage.assistant("Hi").inTurn(TURN))))).isEmpty();
         assertThat(view(new TurnEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of()))).isEmpty();
     }
 
     private Optional<TurnEventView> view(TurnEvent event) {
         return mapper.view(event);
+    }
+
+    /** The question told again once it has its answer. */
+    private static TurnStreamEvent.MessageWritten written(TurnMessage question, InterruptionAnswer answer, boolean timedOut) {
+        return new TurnStreamEvent.MessageWritten(question.withInterruptionAnswer("a1", answer, Instant.EPOCH, timedOut));
     }
 
     private static TurnEvent own(StreamEvent event) {

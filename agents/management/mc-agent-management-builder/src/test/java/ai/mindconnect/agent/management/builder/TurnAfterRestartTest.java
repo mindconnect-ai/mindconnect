@@ -187,7 +187,7 @@ class TurnAfterRestartTest {
             model.answer(TurnMessage.assistant("Hello."));
             first = before.sessionRuntime().run(TurnRequest.text(session.id(), "Hi."));
             assertThat(first.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(turns().find(first.id())).isPresent();
+            assertThat(turns().findTurn(first.id())).isPresent();
         }
         endedTwoHoursAgo(data.resolve("task-queue/tasks"));
 
@@ -197,8 +197,8 @@ class TurnAfterRestartTest {
             Turn second = sessions.run(TurnRequest.text(session.id(), "Still there?"));
 
             assertThat(second.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(turns().find(first.id())).isEmpty();
-            assertThat(turns().find(second.id())).isPresent();
+            assertThat(turns().findTurn(first.id())).isEmpty();
+            assertThat(turns().findTurn(second.id())).isPresent();
             assertThat(taskFiles()).noneMatch(file -> file.getFileName().toString().startsWith(first.id().value()));
             assertThat(model.prompts.stream().filter(prompt -> prompt.history().getLast().text().equals("Still there?"))
                     .findFirst().orElseThrow().history()).extracting(TurnMessage::text).contains("Hi.", "Hello.");

@@ -155,9 +155,9 @@ class ShippedAgentsRunATurnTest {
     }
 
     private static Turn ended(TurnService turns, TurnId id) throws InterruptedException {
-        while (!turns.find(id).orElseThrow().status().isFinal()) {
+        while (!turns.findTurn(id).orElseThrow().status().isFinal()) {
             Thread.sleep(10);
         }
-        return turns.find(id).orElseThrow();
+        return turns.findTurn(id).orElseThrow();
     }
 }

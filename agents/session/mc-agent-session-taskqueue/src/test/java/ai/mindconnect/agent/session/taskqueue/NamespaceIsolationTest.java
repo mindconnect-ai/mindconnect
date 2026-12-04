@@ -169,9 +169,9 @@ class NamespaceIsolationTest {
         script.add(TurnMessage.assistant("Answer for A."));
         Turn inA = in("a", () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question of A"), TurnListener.NOBODY)));
 
-        assertThat(in("b", () -> turns.find(inA.id()))).isEmpty();
-        assertThat(in("b", () -> turns.messages(inA.sessionId(), inA.id()))).isEmpty();
-        assertThat(in("a", () -> turns.find(inA.id()))).isPresent();
+        assertThat(in("b", () -> turns.findTurn(inA.id()))).isEmpty();
+        assertThat(in("b", () -> turns.getMessages(inA.sessionId(), inA.id()))).isEmpty();
+        assertThat(in("a", () -> turns.findTurn(inA.id()))).isPresent();
     }
 
     @Test
@@ -238,7 +238,7 @@ class NamespaceIsolationTest {
 
     private Turn awaitEnd(TurnId turnId) {
         long deadline = System.currentTimeMillis() + 5_000;
-        Turn turn = turns.find(turnId).orElseThrow();
+        Turn turn = turns.findTurn(turnId).orElseThrow();
         while (!turn.status().isFinal() && System.currentTimeMillis() < deadline) {
             try {
                 Thread.sleep(10);
@@ -246,7 +246,7 @@ class NamespaceIsolationTest {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException(e);
             }
-            turn = turns.find(turnId).orElseThrow();
+            turn = turns.findTurn(turnId).orElseThrow();
         }
         // A listener is told on a thread of its own, a moment after the turn stands still.
         try {

@@ -151,12 +151,12 @@ class ToolPermissionSettingTest {
                     TurnService turns = context.getBean(TurnService.class);
                     TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."), TurnListener.NOBODY);
                     long deadline = System.currentTimeMillis() + 10_000;
-                    while (!turns.find(id).orElseThrow().status().isFinal()
-                            && !turns.find(id).orElseThrow().waitsForAnswer()) {
+                    while (!turns.findTurn(id).orElseThrow().status().isFinal()
+                            && !turns.findTurn(id).orElseThrow().waitsForAnswer()) {
                         assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
                         Thread.sleep(10);
                     }
-                    ended[0] = turns.find(id).orElseThrow();
+                    ended[0] = turns.findTurn(id).orElseThrow();
                 });
         return ended[0];
     }

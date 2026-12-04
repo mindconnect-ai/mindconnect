@@ -138,7 +138,7 @@ class AgentApiControllerOwnershipTest {
         mvc.perform(get("/api/sessions/{id}/history", alices))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
-        mvc.perform(get("/api/sessions/{id}/approvals", alices)).andExpect(status().isOk());
+        mvc.perform(get("/api/sessions/{id}/interruptions", alices)).andExpect(status().isOk());
         mvc.perform(post("/api/sessions/{id}/compress", alices))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.compressedMessages").value(0));
@@ -215,8 +215,9 @@ class AgentApiControllerOwnershipTest {
                 delete("/api/sessions/{id}/messages", sessionId).param("fromSeq", "1").param("toSeq", "2"),
                 get("/api/sessions/{id}/memory", sessionId),
                 post("/api/sessions/{id}/compress", sessionId),
-                get("/api/sessions/{id}/approvals", sessionId),
-                post("/api/sessions/{id}/approvals/{callId}", sessionId, "call-1").param("approved", "true"),
+                get("/api/sessions/{id}/interruptions", sessionId),
+                post("/api/sessions/{id}/interruptions/{interruptionId}/answer", sessionId, "call-1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"),
                 delete("/api/sessions/{id}", sessionId));
     }
 }

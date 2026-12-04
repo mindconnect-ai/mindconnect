@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,8 +20,8 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -59,10 +60,10 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  * else is answered like one that does not exist. Who the caller is, the
  * host says with every call ({@code caller}).
  *
- * <p>A turn that has to ask before it may run a tool ends the response
- * {@code INCOMPLETE} with the questions; the answer — an
- * {@code ApprovalResponse} as the next input — lets the same turn go on as a
- * new response.
+ * <p>A turn that has to ask — whether it may run a tool, the user a question —
+ * ends the response {@code INCOMPLETE} with the questions, of every kind; the
+ * answer — an {@code ApprovalResponse} as the next input, a decision or a
+ * reply in words — lets the same turn go on as a new response.
  */
 public final class AgentRuntimeBackend {
 
@@ -152,7 +153,7 @@ public final class AgentRuntimeBackend {
     private void forgetEndedBefore(Instant cutoff) {
         TurnService turnService = registry.get(TurnService.class);
         responses.entrySet().removeIf(entry -> entry.getValue().createdAt().isBefore(cutoff)
-                && turnService.find(entry.getValue().turnId()).map(turn -> turn.status().isFinal()).orElse(true));
+                && turnService.findTurn(entry.getValue().turnId()).map(turn -> turn.status().isFinal()).orElse(true));
     }
 
     private Optional<ResponseAssembler> ownedResponse(String responseId) {
@@ -229,13 +230,53 @@ public final class AgentRuntimeBackend {
             return sessionManagement().submit(new TurnRequest(session.id(), input, Map.of()), listener);
         }
 
-        /** The turn that waits for this answer, going on with it. */
-        private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer, TurnListener listener) {
-            return registry.get(TurnService.class).answer(session.id(),
-                            List.of(InterruptionAnswer.approval(answer.requestId(), answer.approved(), false)), listener)
-                    .turns().stream().findFirst()
-                    .orElseThrow(() -> new RuntimeBackendException("No open approval request "
-                            + answer.requestId() + " in session " + session.id().value()));
+        /**
+         * The turn that waits for this answer, going on with it: a decision for a request that asks
+         * for a tool approval, the note as the reply in words for every other kind.
+         */
+        private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer,
+                                ResponseTurnListener listener) {
+            TurnService turnService = registry.get(TurnService.class);
+            Interruption open = turnService.openInterruptions(session.id()).stream()
+                    .filter(asked -> asked.id().equals(answer.requestId())).findFirst()
+                    .orElseThrow(() -> notOpen(session, answer));
+            boolean approval = open.toolApproval().isPresent();
+            if (!approval && answer.note() == null) {
+                throw new RuntimeBackendException("Request " + answer.requestId() + " in session "
+                        + session.id().value() + " asks for a reply in words, not for a decision");
+            }
+            InterruptionAnswer given = !approval ? InterruptionAnswer.text(answer.requestId(), answer.note())
+                    : answer.approved() ? InterruptionAnswer.approve(answer.requestId())
+                    : InterruptionAnswer.reject(answer.requestId(), answer.note());
+            // Listening first: the turn exists, and nothing of how it goes on is missed.
+            TurnId goesOn = answeredThrough(turnService, open.turnId());
+            turnService.listen(goesOn, listener);
+            if (turnService.submitResume(goesOn, List.of(given)).turns().isEmpty()) {
+                listener.letGo();
+                throw notOpen(session, answer);
+            }
+            return goesOn;
+        }
+
+        /**
+         * The turn a question is answered through and that goes on with the answer: the turn that
+         * asked, or the one above it that waits for it — the turn without a parent.
+         */
+        private TurnId answeredThrough(TurnService turnService, TurnId asked) {
+            TurnId turnId = asked;
+            for (Optional<TurnId> parent = parentOf(turnService, turnId); parent.isPresent(); parent = parentOf(turnService, turnId)) {
+                turnId = parent.get();
+            }
+            return turnId;
+        }
+
+        private Optional<TurnId> parentOf(TurnService turnService, TurnId turnId) {
+            return turnService.findTurn(turnId).flatMap(Turn::parentId);
+        }
+
+        private RuntimeBackendException notOpen(ManagedSession session, ConversationItem.ApprovalResponse answer) {
+            return new RuntimeBackendException("No open request " + answer.requestId() + " in session "
+                    + session.id().value() + " that this answers");
         }
 
         @Override
@@ -249,7 +290,7 @@ public final class AgentRuntimeBackend {
                 return false;
             }
             TurnId turnId = responses.get(responseId).turnId();
-            Optional<Turn> turn = turnId == null ? Optional.empty() : registry.get(TurnService.class).find(turnId);
+            Optional<Turn> turn = turnId == null ? Optional.empty() : registry.get(TurnService.class).findTurn(turnId);
             if (turn.isEmpty() || turn.get().status().isFinal()) {
                 return false;
             }
@@ -354,15 +395,6 @@ public final class AgentRuntimeBackend {
             }
         }
     };
-
-    /** The question a tool call waits on, as the item a client answers. */
-    static ConversationItem.ApprovalRequest toApprovalRequest(ToolCall open) {
-        return new ConversationItem.ApprovalRequest(open.callId(),
-                ConversationItem.ApprovalRequest.TOOL_APPROVAL,
-                Map.of("callId", open.callId(), "name", open.toolName(),
-                        "arguments", open.arguments()),
-                null);
-    }
 
     private final Files filesApi = new Files() {
 

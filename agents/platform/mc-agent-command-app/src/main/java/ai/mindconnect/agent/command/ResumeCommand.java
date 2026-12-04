@@ -10,13 +10,12 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * {@code mc resume <session> --approve ID [--always] | --reject ID WHY | --answer ID TEXT ...}:
  * answers what waits in the session tree and follows the work on as {@code mc ask} does. The
  * runtime takes the answers to one turn to it together and finds the turn that waits for each — a
- * sub-agent's, also one in the background ({@link TurnService#answer}). Unknown ids are refused
+ * sub-agent's, also one in the background ({@link TurnService#submitResume}). Unknown ids are refused
  * before anything is delivered.
  */
 record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) implements Command {
@@ -54,7 +53,7 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
     public CommandResult execute(CommandContext context) {
         TurnService turnService = context.turnService();
         Session session = context.session(sessionId);
-        // TurnService.answer delivers what it can match and reports the rest: checked first, an
+        // TurnService.submitResume delivers what it can match and reports the rest: checked first, an
         // unknown id delivers nothing.
         Set<String> open = turnService.openInterruptions(session.id()).stream().map(Interruption::id)
                 .collect(Collectors.toSet());
@@ -64,7 +63,7 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
                             + " has no open interruption " + unknown);
                 });
         return new TurnFollower(context, session).follow(() -> {
-            turnService.answer(session.id(), answers, TurnListener.NOBODY);
+            turnService.submitResume(session.id(), answers);
             return turnService.unfinishedTurn(session.id()).map(Turn::id);
         });
     }

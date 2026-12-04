@@ -48,7 +48,7 @@ class StopWaitersTest {
     private final AtomicReference<Turn> stands = new AtomicReference<>(turn(TurnStatus.RUNNING));
     private final TurnService turnService = (TurnService) Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[] {TurnService.class}, (proxy, method, arguments) -> {
-                if (!method.getName().equals("find")) {
+                if (!method.getName().equals("findTurn")) {
                     throw new UnsupportedOperationException(method.getName());
                 }
                 return Optional.of(stands.get());

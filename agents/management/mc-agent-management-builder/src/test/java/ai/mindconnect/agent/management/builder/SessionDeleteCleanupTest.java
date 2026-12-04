@@ -106,10 +106,10 @@ class SessionDeleteCleanupTest {
         try (ManagementRuntime runtime = runtime(Duration.ofMillis(1), registry)) {
             TurnService turns = registry.get(TurnService.class);
             long deadline = System.currentTimeMillis() + 10_000;
-            while (turns.find(waiting).isPresent() && System.currentTimeMillis() < deadline) {
+            while (turns.findTurn(waiting).isPresent() && System.currentTimeMillis() < deadline) {
                 Thread.sleep(20);
             }
-            assertThat(turns.find(waiting)).as("forgotten after the retention").isEmpty();
+            assertThat(turns.findTurn(waiting)).as("forgotten after the retention").isEmpty();
             assertThat(Files.list(data.resolve("task-queue/tasks")).map(Path::getFileName).map(Path::toString))
                     .noneMatch(file -> file.startsWith(waiting.value()));
         }

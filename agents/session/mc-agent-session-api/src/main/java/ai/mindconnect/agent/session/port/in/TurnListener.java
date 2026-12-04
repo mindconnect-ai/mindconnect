@@ -7,7 +7,7 @@ import ai.mindconnect.agent.session.domain.TurnEvent;
 
 /**
  * Hears turns. A listener given with what sets a turn going ({@link SessionRuntime#submit},
- * {@link TurnService#submit}, {@link TurnService#resume}, {@link TurnService#answer}) hears that
+ * {@link TurnService#submit}), or put on a turn that exists ({@link TurnService#listen}), hears that
  * turn and the turns that run under it — the sub-agents it called and waits for, which
  * {@link TurnEvent#ofSubAgent()} marks — from then to its end, through every wait for an answer,
  * and {@link #waiting} and {@link #ended} for that turn alone. Nothing of another turn of the same
@@ -26,11 +26,10 @@ public interface TurnListener {
     TurnListener NOBODY = event -> { };
 
     /**
-     * Told first, on the caller's thread, before the turn is set going: the turn this listener
-     * hears and its place, which lets go of the listener before the turn's end when closed — at a
-     * first standstill, or when whoever it tells has left. With answers that push on several turns
-     * it is told once for each. Never called for the listener of a session, which is handed its
-     * place where it begins to listen.
+     * Told first, on the caller's thread, before the turn is set going or anything of it is heard:
+     * the turn this listener hears and its place, which lets go of the listener before the turn's
+     * end when closed — at a first standstill, or when whoever it tells has left. Never called for
+     * the listener of a session, which is handed its place where it begins to listen.
      */
     default void listening(TurnId turnId, Subscription place) {
     }

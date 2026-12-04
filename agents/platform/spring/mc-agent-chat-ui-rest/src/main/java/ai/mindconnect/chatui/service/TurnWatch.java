@@ -4,11 +4,10 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -60,12 +59,10 @@ public final class TurnWatch implements AutoCloseable {
         void asked(Interruption question);
 
         /**
-         * A question waits no longer — it was answered, or the turn that asked has ended: what was
-         * drawn for it goes.
-         *
-         * @param timedOut nobody answered within the time limit
+         * A question waits no longer — it was answered, by somebody or the time limit, or the turn
+         * that asked has ended: what was drawn for it goes.
          */
-        void settled(String questionId, boolean timedOut);
+        void settled(String questionId);
 
         /**
          * A turn of the tree ended while no turn of the chat is drawn, or a call an ended turn of the
@@ -121,11 +118,8 @@ public final class TurnWatch implements AutoCloseable {
     }
 
     private synchronized void heard(TurnEvent event) {
-        event.as(EventType.APPROVAL_REQUESTED).map(TurnInterruptionEvent::interruptionId)
-                .or(() -> event.as(EventType.INPUT_REQUESTED).map(TurnInterruptionEvent::interruptionId))
-                .ifPresent(this::asked);
-        event.as(EventType.APPROVAL_RESOLVED).ifPresent(resolved -> drawer.settled(resolved.interruptionId(),
-                resolved.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
+        event.as(EventType.MESSAGE_WRITTEN).map(TurnStreamEvent.MessageWritten::message)
+                .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION).ifPresent(this::told);
         if (drawing == null && event.sessionId().equals(chat) && !event.ofSubAgent() && !event.endsTurn()) {
             if (closesEndedTurn(event)) {
                 // Each result is told as its tool event, then as the stored message, which brings the list.
@@ -142,12 +136,19 @@ public final class TurnWatch implements AutoCloseable {
     }
 
     /**
-     * A question was told: it is drawn as the turn service lists it, the list a page rendered now
-     * draws from. One answered before the watch heard of it is listed no more and is not drawn.
+     * A question was told, as the message it is — of any kind: when its call asks, and again with
+     * its answer. Asked, it is drawn as the turn service lists it, the list a page rendered now
+     * draws from; one answered before the watch heard of it is listed no more and is not drawn.
+     * Answered, what was drawn for it goes.
      */
-    private void asked(String questionId) {
-        turnService.openInterruptions(chat).stream()
-                .filter(open -> open.id().equals(questionId)).findFirst().ifPresent(drawer::asked);
+    private void told(TurnMessage question) {
+        String questionId = question.callId().orElseThrow();
+        if (question.interruptionAnswer().isPresent()) {
+            drawer.settled(questionId);
+        } else {
+            turnService.openInterruptions(chat).stream()
+                    .filter(open -> open.id().equals(questionId)).findFirst().ifPresent(drawer::asked);
+        }
     }
 
     /**
@@ -160,7 +161,7 @@ public final class TurnWatch implements AutoCloseable {
         boolean result = event.is(EventType.TOOL_CALL_RESULT) || event.is(EventType.TOOL_CALL_FAILED)
                 || event.as(EventType.MESSAGE_WRITTEN)
                         .filter(written -> written.message().type() == TurnMessage.Type.TOOL_RESULT).isPresent();
-        return result && event.turnId().flatMap(turnService::find).filter(turn -> turn.status().isFinal()).isPresent();
+        return result && event.turnId().flatMap(turnService::findTurn).filter(turn -> turn.status().isFinal()).isPresent();
     }
 
     private synchronized void heard(TurnDelta delta) {
@@ -185,8 +186,8 @@ public final class TurnWatch implements AutoCloseable {
      * chat's own turn ends.
      */
     private synchronized void over(Turn turn) {
-        TurnHistory.openInterruptions(turn.sessionId(), turnService.messages(turn.sessionId(), turn.id()))
-                .forEach(question -> drawer.settled(question.id(), false));
+        TurnHistory.openInterruptions(turn.sessionId(), turnService.getMessages(turn.sessionId(), turn.id()))
+                .forEach(question -> drawer.settled(question.id()));
         if (turn.id().equals(drawn)) {
             drawing.ended(turn);
             drawn = null;

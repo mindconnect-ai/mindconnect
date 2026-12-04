@@ -159,10 +159,6 @@ public class AgentClient {
 
         @Override
         public void listening(TurnId turnId, Subscription place) {
-            if (this.place != null) {
-                place.close();      // answers pushed on more than one turn: the first is the one shown
-                return;
-            }
             this.place = place;
             this.mapper = new TurnEventViewMapper(turnId);
             started.accept(turnId);
@@ -213,20 +209,45 @@ public class AgentClient {
     }
 
     /**
-     * Answers what waits in the session tree; each turn that waited goes on with its answers, and
-     * the first of them is shown as {@link #submit} shows a turn, until it stands still. Returns at
-     * once where no answer was awaited any more.
+     * Answers what waits in the session tree; each turn that waited goes on with its answers. The
+     * turn the first answer to an open question is given through is shown as {@link #submit} shows a
+     * turn, until it stands still: it is listened to before the answers are given, so nothing of how
+     * it goes on is missed. Returns at once where that turn took no answer.
      *
      * @return the turns that took the answers and the answers nothing waited for any more
      */
-    public AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers, Consumer<TurnId> started,
-                                 Consumer<TurnEventView> eventHandler) {
+    public AnswerDelivery submitResume(SessionId sessionId, List<InterruptionAnswer> answers, Consumer<TurnId> started,
+                                       Consumer<TurnEventView> eventHandler) {
         ShownTurn shown = new ShownTurn(started, eventHandler);
-        AnswerDelivery delivery = turns().answer(sessionId, answers, shown);
-        if (!delivery.turns().isEmpty()) {
+        Optional<TurnId> goesOn = answeredThrough(sessionId, answers);
+        Optional<Subscription> following = goesOn.map(turnId -> turns().listen(turnId, shown));
+        AnswerDelivery delivery = turns().submitResume(sessionId, answers);
+        if (goesOn.filter(delivery.turns()::contains).isPresent()) {
             shown.await();
+        } else {
+            following.ifPresent(Subscription::close);
         }
         return delivery;
+    }
+
+    /**
+     * The turn the first of the answers to an open question is given through, which goes on with it:
+     * the turn that asked, or the one above it that waits for it — the turn without a parent.
+     */
+    private Optional<TurnId> answeredThrough(SessionId sessionId, List<InterruptionAnswer> answers) {
+        List<Interruption> open = turns().openInterruptions(sessionId);
+        Optional<TurnId> turnId = answers.stream()
+                .flatMap(answer -> open.stream().filter(asked -> asked.id().equals(answer.interruptionId())))
+                .map(Interruption::turnId).findFirst();
+        for (Optional<TurnId> parent = turnId.flatMap(this::parentOf); parent.isPresent();
+                parent = turnId.flatMap(this::parentOf)) {
+            turnId = parent;
+        }
+        return turnId;
+    }
+
+    private Optional<TurnId> parentOf(TurnId turnId) {
+        return turns().findTurn(turnId).flatMap(Turn::parentId);
     }
 
     /** Tells the turn to stop; it ends cancelled at the next point it can. */

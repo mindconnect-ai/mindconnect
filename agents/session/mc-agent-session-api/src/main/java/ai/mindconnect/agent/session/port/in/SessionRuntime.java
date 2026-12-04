@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Steering;
@@ -123,8 +124,15 @@ public interface SessionRuntime extends AutoCloseable {
      */
     Turn resume(TurnId id, InterruptionAnswer... answers);
 
-    /** As {@link #resume}, without waiting: how the turn goes on is heard by the listener of {@link #submit}. */
-    void submitResume(TurnId id, InterruptionAnswer... answers);
+    /**
+     * As {@link #resume}, without waiting: how the turn goes on is heard by the listener of {@link #submit}.
+     *
+     * @return what arrived: the turns that took the answers and those of {@code answers} that were
+     *         not delivered — answered first by someone else or the approval time limit, or of another
+     *         kind than the question ({@link TurnService#submitResume(TurnId, List)})
+     * @throws IllegalArgumentException as {@link #resume}
+     */
+    AnswerDelivery submitResume(TurnId id, InterruptionAnswer... answers);
 
     /**
      * Says {@code content} into a turn that has not ended — text, and images or documents beside

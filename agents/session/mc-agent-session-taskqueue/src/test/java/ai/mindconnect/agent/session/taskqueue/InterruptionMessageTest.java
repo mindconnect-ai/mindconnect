@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.taskqueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -67,6 +68,7 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
@@ -232,9 +234,9 @@ class InterruptionMessageTest {
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
         await(() -> openAt(turnId).equals(List.of("c1", "c2")));
 
-        AnswerDelivery first = turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        AnswerDelivery first = turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
         List<String> openRightAfter = turns.openInterruptions(lead.id()).stream().map(Interruption::id).toList();
-        AnswerDelivery second = turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c2")), TurnListener.NOBODY);
+        AnswerDelivery second = turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c2")));
 
         assertThat(first.notDelivered()).isEmpty();
         assertThat(openRightAfter).containsExactly("c2");
@@ -261,9 +263,9 @@ class InterruptionMessageTest {
         await(() -> heard.stream().anyMatch(event -> event instanceof TurnStreamEvent.ToolCallResult told
                 && told.callId().equals("c2")));
         await(() -> openAt(turnId).equals(List.of("c1")));
-        assertThat(turns.find(turnId).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(turns.findTurn(turnId).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
 
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
         assertThat(awaitEnd(turnId).text()).isEqualTo("Both done.");
         // Each result is told once, by the call that wrote it: the turn that reads them afterwards tells none again.
         assertThat(heard).filteredOn(TurnStreamEvent.ToolCallResult.class::isInstance)
@@ -332,7 +334,7 @@ class InterruptionMessageTest {
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).hasSize(1);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
         assertThat(bashRuns).hasValue(0);
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
         assertThat(awaitEnd(turnId).text()).isEqualTo("Done.");
     }
 
@@ -368,12 +370,12 @@ class InterruptionMessageTest {
 
         await(() -> openAt(turnId).equals(List.of("c1")));
 
-        assertThat(turns.find(turnId).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(turns.findTurn(turnId).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
         assertThat(turns.openInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1");
         assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
 
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
         await(() -> bashRuns.get() == 1);
         held.countDown();
         assertThat(awaitEnd(turnId).text()).isEqualTo("Both done.");
@@ -389,11 +391,11 @@ class InterruptionMessageTest {
         await(() -> openAt(turnId).equals(List.of("c1")));
         Thread.sleep(300);
 
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approveForSession("c1")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.approveForSession("c1")));
         awaitEnd(turnId);
 
         // The marker of a call is stored once the round that started it is over, which the call need not wait for.
-        assertThat(turns.messages(lead.id(), turnId)).extracting(TurnMessage::type)
+        assertThat(turns.getMessages(lead.id(), turnId)).extracting(TurnMessage::type)
                 .filteredOn(type -> type != TurnMessage.Type.TOOL_DISPATCHED).containsExactly(
                         TurnMessage.Type.USER, TurnMessage.Type.TOOL_CALL, TurnMessage.Type.INTERRUPTION,
                         TurnMessage.Type.TOOL_RESULT, TurnMessage.Type.ASSISTANT);
@@ -433,8 +435,8 @@ class InterruptionMessageTest {
         await(() -> openAt(turnId).equals(List.of("c1")));
         InterruptionAnswer approval = InterruptionAnswer.approve("c1");
 
-        AnswerDelivery first = turns.answer(lead.id(), List.of(InterruptionAnswer.reject("c1", "no")), TurnListener.NOBODY);
-        AnswerDelivery second = turns.answer(lead.id(), List.of(approval), TurnListener.NOBODY);
+        AnswerDelivery first = turns.submitResume(lead.id(), List.of(InterruptionAnswer.reject("c1", "no")));
+        AnswerDelivery second = turns.submitResume(lead.id(), List.of(approval));
 
         assertThat(first.notDelivered()).isEmpty();
         assertThat(second.turns()).isEmpty();
@@ -458,7 +460,7 @@ class InterruptionMessageTest {
         await(() -> messages(turnId, TurnMessage.Type.INTERRUPTION).stream().anyMatch(asked -> asked.interruptionAnswer().isPresent()));
         InterruptionAnswer late = InterruptionAnswer.approve("c1");
 
-        AnswerDelivery delivery = turns.answer(lead.id(), List.of(late), TurnListener.NOBODY);
+        AnswerDelivery delivery = turns.submitResume(lead.id(), List.of(late));
 
         assertThat(delivery.notDelivered()).containsExactly(late);
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement().satisfies(question -> {
@@ -481,7 +483,7 @@ class InterruptionMessageTest {
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
         await(() -> openAt(turnId).equals(List.of("c1")));
 
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
         await(() -> bashRuns.get() == 1);
         Thread.sleep(500);
 
@@ -503,11 +505,11 @@ class InterruptionMessageTest {
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Weather?"), TurnListener.NOBODY);
         await(() -> openKinds(turnId).equals(List.of(Interruption.TOOL_APPROVAL)));
 
-        AnswerDelivery approved = turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        AnswerDelivery approved = turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
         await(() -> openKinds(turnId).equals(List.of(Interruption.USER_INPUT)));
-        assertThat(turns.find(turnId).orElseThrow().interruptions()).singleElement()
+        assertThat(turns.findTurn(turnId).orElseThrow().interruptions()).singleElement()
                 .satisfies(open -> assertThat(open.question()).contains("Which city?"));
-        AnswerDelivery replied = turns.answer(lead.id(), List.of(InterruptionAnswer.text("c1", "Berlin")), TurnListener.NOBODY);
+        AnswerDelivery replied = turns.submitResume(lead.id(), List.of(InterruptionAnswer.text("c1", "Berlin")));
 
         assertThat(approved.notDelivered()).isEmpty();
         assertThat(replied.notDelivered()).isEmpty();
@@ -537,7 +539,7 @@ class InterruptionMessageTest {
         await(() -> openAt(turnId).equals(List.of("c1", "c2")));
         List<InterruptionAnswer> crossed = List.of(InterruptionAnswer.text("c1", "Berlin"), InterruptionAnswer.approve("c2"));
 
-        AnswerDelivery delivery = turns.answer(lead.id(), crossed, TurnListener.NOBODY);
+        AnswerDelivery delivery = turns.submitResume(lead.id(), crossed);
 
         assertThat(delivery.notDelivered()).isEqualTo(crossed);
         assertThat(delivery.turns()).isEmpty();
@@ -556,7 +558,7 @@ class InterruptionMessageTest {
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Clean up."), TurnListener.NOBODY);
         await(() -> openAt(turnId).equals(List.of("c1")));
 
-        turns.answer(lead.id(), List.of(InterruptionAnswer.reject("c1", "too risky")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.reject("c1", "too risky")));
 
         assertThat(awaitEnd(turnId).text()).isEqualTo("Then not.");
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).hasSize(1);
@@ -578,11 +580,11 @@ class InterruptionMessageTest {
 
         turns.cancel(turnId);
         assertThat(awaitEnd(turnId).status()).isEqualTo(TurnStatus.CANCELLED);
-        AnswerDelivery delivery = turns.answer(lead.id(), List.of(late), TurnListener.NOBODY);
+        AnswerDelivery delivery = turns.submitResume(lead.id(), List.of(late));
 
         assertThat(delivery.notDelivered()).containsExactly(late);
         assertThat(turns.openInterruptions(lead.id())).isEmpty();
-        assertThat(turns.find(turnId).orElseThrow().interruptions()).isEmpty();
+        assertThat(turns.findTurn(turnId).orElseThrow().interruptions()).isEmpty();
         await(() -> turns.sessionStatus(lead.id()) == SessionStatus.IDLE);
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement()
                 .satisfies(question -> assertThat(question.interruptionAnswer()).isEmpty());
@@ -606,12 +608,12 @@ class InterruptionMessageTest {
         assertThat(turnTask.status()).isEqualTo(TaskStatus.SUSPENDED);
         assertThat(turnTask.waitingFor()).hasSize(2);
 
-        turns.resume(turnId, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(turnId, List.of(InterruptionAnswer.approve("c1")));
         Turn stood = turns.awaitStandstill(turnId, Duration.ofSeconds(2));
 
         assertThat(stood.interruptions()).extracting(Interruption::id).containsExactly("c2");
         assertThat(stood.status()).isEqualTo(TurnStatus.INTERRUPTED);
-        turns.resume(turnId, List.of(InterruptionAnswer.approve("c2")), TurnListener.NOBODY);
+        turns.submitResume(turnId, List.of(InterruptionAnswer.approve("c2")));
         assertThat(turns.awaitStandstill(turnId, Duration.ofSeconds(5)).text()).isEqualTo("Both done.");
     }
 
@@ -629,18 +631,18 @@ class InterruptionMessageTest {
         Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
 
         assertThat(asked.sessionId()).isEqualTo(child.id());
-        assertThat(turns.find(turnId).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
-        AnswerDelivery delivery = turns.answer(lead.id(), List.of(InterruptionAnswer.approve("b1")), TurnListener.NOBODY);
+        assertThat(turns.findTurn(turnId).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        AnswerDelivery delivery = turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("b1")));
 
         assertThat(delivery.notDelivered()).isEmpty();
         assertThat(delivery.turns()).containsExactly(turnId);
         assertThat(awaitEnd(turnId).text()).isEqualTo("The operator ran it.");
-        assertThat(turns.messages(child.id(), asked.turnId())).extracting(TurnMessage::type)
+        assertThat(turns.getMessages(child.id(), asked.turnId())).extracting(TurnMessage::type)
                 .containsSubsequence(TurnMessage.Type.INTERRUPTION, TurnMessage.Type.TOOL_RESULT);
-        assertThat(turns.messages(child.id(), asked.turnId()))
+        assertThat(turns.getMessages(child.id(), asked.turnId()))
                 .filteredOn(message -> message.type() == TurnMessage.Type.INTERRUPTION).singleElement()
                 .satisfies(question -> assertThat(question.interruptionAnswer()).contains(InterruptionAnswer.approve("b1")));
-        assertThat(turns.messages(lead.id(), turnId)).noneMatch(message -> message.type() == TurnMessage.Type.INTERRUPTION);
+        assertThat(turns.getMessages(lead.id(), turnId)).noneMatch(message -> message.type() == TurnMessage.Type.INTERRUPTION);
     }
 
     @Test
@@ -655,7 +657,7 @@ class InterruptionMessageTest {
         await(() -> turns.openInterruptions(lead.id()).size() == 1);
         Interruption asked = turns.openInterruptions(lead.id()).getFirst();
 
-        AnswerDelivery delivery = turns.answer(lead.id(), List.of(InterruptionAnswer.approve("b1")), TurnListener.NOBODY);
+        AnswerDelivery delivery = turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("b1")));
 
         assertThat(asked.turnId()).isNotEqualTo(leadTurn);
         assertThat(delivery.turns()).containsExactly(asked.turnId());
@@ -685,7 +687,7 @@ class InterruptionMessageTest {
         restart(PermissionPlugin.NO_APPROVAL_TIME_LIMIT, "bash");
 
         await(() -> queue.get(turnId.value()).orElseThrow().status().terminal());
-        assertThat(turns.find(turnId).orElseThrow().text()).isEqualTo("Done.");
+        assertThat(turns.findTurn(turnId).orElseThrow().text()).isEqualTo("Done.");
         assertThat(bashRuns).hasValue(1);
         assertThat(messages(turnId, TurnMessage.Type.TOOL_RESULT)).hasSize(1);
     }
@@ -725,7 +727,7 @@ class InterruptionMessageTest {
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         await(() -> openAt(turnId).equals(List.of("c1")));
 
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
 
         // Nobody answers what the call asks next: its own time limit does.
         assertThat(awaitEnd(turnId).text()).isEqualTo("Nobody let me.");
@@ -773,20 +775,47 @@ class InterruptionMessageTest {
     }
 
     @Test
-    void a_listener_given_with_answers_none_of_which_is_delivered_hears_nothing_of_the_turn() throws InterruptedException {
+    void a_listener_put_on_a_waiting_turn_before_its_answer_misses_nothing_of_how_it_goes_on() throws InterruptedException {
         assemble(PermissionPlugin.NO_APPROVAL_TIME_LIMIT, "bash");
         model.add(LEADS, call("c1", "bash", Map.of()));
         model.add(LEADS, TurnMessage.assistant("Done."));
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         await(() -> openAt(turnId).equals(List.of("c1")));
-        List<TurnEvent> heardWithTheAnswer = new CopyOnWriteArrayList<>();
+        List<String> told = new CopyOnWriteArrayList<>();
+        List<Turn> ends = new CopyOnWriteArrayList<>();
 
-        // A reply in words is no answer to an approval: nothing goes on because of it.
-        turns.resume(turnId, List.of(InterruptionAnswer.text("c1", "go ahead")), heardWithTheAnswer::add);
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        Subscription following = turns.listen(turnId, new TurnListener() {
+            @Override
+            public void listening(TurnId listened, Subscription place) {
+                told.add("listening " + listened.equals(turnId));
+            }
 
-        assertThat(awaitEnd(turnId).text()).isEqualTo("Done.");
-        assertThat(heardWithTheAnswer).isEmpty();
+            @Override
+            public void event(TurnEvent event) {
+                told.add(event.kind());
+            }
+
+            @Override
+            public void ended(Turn turn) {
+                ends.add(turn);
+            }
+        });
+        // A reply in words is no answer to an approval: nothing goes on because of it, and nothing is heard.
+        AnswerDelivery passedOver = turns.submitResume(turnId, List.of(InterruptionAnswer.text("c1", "go ahead")));
+        assertThat(passedOver.turns()).isEmpty();
+        assertThat(told).as("in place, and told so first, before anything is said").containsExactly("listening true");
+
+        AnswerDelivery delivered = turns.submitResume(turnId, List.of(InterruptionAnswer.approve("c1")));
+
+        assertThat(delivered.turns()).containsExactly(turnId);
+        await(() -> !ends.isEmpty());
+        assertThat(told).as("from the answered question on, to the turn's end")
+                .containsSubsequence("listening true", "message", "approval_resolved", "resumed", "tool_call_result",
+                        "asking_llm", "done");
+        assertThat(ends).singleElement().satisfies(ended -> assertThat(ended.text()).isEqualTo("Done."));
+        following.close();
+        assertThatThrownBy(() -> turns.listen(TurnId.of("no-such-turn"), TurnListener.NOBODY))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -797,8 +826,7 @@ class InterruptionMessageTest {
         sessions.listen(lead.id(), SessionRecording.ofEvents(event -> {
             if (event.event() instanceof ApprovalRequested requested) {
                 statusWhenAsked.add(turns.sessionStatus(lead.id()));
-                deliveries.add(turns.answer(lead.id(), List.of(InterruptionAnswer.approve(requested.interruptionId())),
-                        TurnListener.NOBODY));
+                deliveries.add(turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve(requested.interruptionId()))));
             }
         }));
         model.add(LEADS, call("c1", "bash", Map.of()));
@@ -831,7 +859,7 @@ class InterruptionMessageTest {
                         } catch (InterruptedException e) {
                             Thread.currentThread().interrupt();
                         }
-                        deliveries.add(turns.answer(lead.id(), List.of(answer), TurnListener.NOBODY));
+                        deliveries.add(turns.submitResume(lead.id(), List.of(answer)));
                     })).toList();
 
             together.countDown();
@@ -867,7 +895,7 @@ class InterruptionMessageTest {
             assertThat(closing.text()).contains("Cancelled by user");
         });
         List<TurnMessage> session = registry.get(SessionStore.class).messages(lead.id());
-        int nextBegins = session.indexOf(turns.messages(lead.id(), next).getFirst());
+        int nextBegins = session.indexOf(turns.getMessages(lead.id(), next).getFirst());
         assertThat(session.subList(nextBegins, session.size())).allSatisfy(message ->
                 assertThat(message.turnId()).isEqualTo(next));
     }
@@ -914,7 +942,7 @@ class InterruptionMessageTest {
                 .containsExactly("c2");
         awaitToldAsStored(turnId);
 
-        turns.answer(lead.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
         await(() -> messages(turnId, TurnMessage.Type.TOOL_RESULT).size() == 2);
         awaitToldAsStored(turnId);
 
@@ -951,7 +979,7 @@ class InterruptionMessageTest {
 
     /** The ids of the turn's messages as the store has them, in their order. */
     private List<String> storedOf(TurnId turnId) {
-        return turns.messages(lead.id(), turnId).stream().map(TurnMessage::id).toList();
+        return turns.getMessages(lead.id(), turnId).stream().map(TurnMessage::id).toList();
     }
 
     /** The ids of the turn's messages as they were told on the session's stream, in the order told. */
@@ -962,20 +990,20 @@ class InterruptionMessageTest {
     }
 
     private List<String> openAt(TurnId turnId) {
-        return turns.find(turnId).orElseThrow().interruptions().stream().map(Interruption::id).toList();
+        return turns.findTurn(turnId).orElseThrow().interruptions().stream().map(Interruption::id).toList();
     }
 
     private List<String> openKinds(TurnId turnId) {
-        return turns.find(turnId).orElseThrow().interruptions().stream().map(Interruption::kind).toList();
+        return turns.findTurn(turnId).orElseThrow().interruptions().stream().map(Interruption::kind).toList();
     }
 
     private List<TurnMessage> messages(TurnId turnId, TurnMessage.Type type) {
-        return turns.messages(lead.id(), turnId).stream().filter(message -> message.type() == type).toList();
+        return turns.getMessages(lead.id(), turnId).stream().filter(message -> message.type() == type).toList();
     }
 
     private Turn awaitEnd(TurnId turnId) throws InterruptedException {
-        await(() -> turns.find(turnId).orElseThrow().status().isFinal());
-        return turns.find(turnId).orElseThrow();
+        await(() -> turns.findTurn(turnId).orElseThrow().status().isFinal());
+        return turns.findTurn(turnId).orElseThrow();
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

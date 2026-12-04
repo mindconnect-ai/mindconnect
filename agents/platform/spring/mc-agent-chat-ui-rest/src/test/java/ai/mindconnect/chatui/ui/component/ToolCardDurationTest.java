@@ -47,7 +47,7 @@ class ToolCardDurationTest {
         var card = TaskCardComponent.historicSubAgent(
                 new TaskCardComponent.SubAgentCall("task-sub-s-2", "web-researcher", "s-2", null),
                 TaskCardComponent.subAgentChildList("s-2"),
-                new TaskCardComponent.ToolOutcome("Paris.", 0L, false, null));
+                new TaskCardComponent.ToolOutcome("Paris.", 0L, false, null, false));
 
         String rendered = JSON.writeValueAsString(card.render());
 

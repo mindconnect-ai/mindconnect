@@ -162,12 +162,12 @@ public class ChatUiController {
 
             @Override
             public void asked(Interruption question) {
-                approvalCard(chat, question).ifPresent(card -> publish(ChatPage.appendApprovalCard(chat, card)));
+                publish(ChatPage.appendInterruptionCard(chat, interruptionCard(chat, question)));
             }
 
             @Override
-            public void settled(String questionId, boolean timedOut) {
-                publish(ChatPage.approvalSettled(chat, questionId, timedOut));
+            public void settled(String questionId) {
+                publish(ChatPage.interruptionSettled(questionId));
             }
 
             @Override
@@ -1134,7 +1134,7 @@ public class ChatUiController {
                 objectMapper)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
                         llmConfigRepository, environment, ChatAgent.model(agent)))
-                .withBubbledApprovals(openApprovalCards(SessionOwnership.idOf(session)))
+                .withInterruptionCards(openInterruptionCards(SessionOwnership.idOf(session)))
                 .withHostLinks(hostLinks)
                 .withOfferedTools(offeredToolNames());
         page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));
@@ -1170,37 +1170,32 @@ public class ChatUiController {
     }
 
     /**
-     * The cards of the session's open approval questions, its own and its sub-agents', as the turn
-     * service lists them now: answered or cancelled means gone.
+     * The cards of the session's open questions, of every kind, its own and its sub-agents', as the
+     * turn service lists them now: answered or cancelled means gone.
      */
-    private List<UiList.Item> openApprovalCards(SessionId sessionId) {
+    private List<UiList.Item> openInterruptionCards(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
-                .flatMap(open -> approvalCard(sessionId, open).stream())
+                .map(open -> interruptionCard(sessionId, open))
                 .toList();
     }
 
     /**
      * The card of a question a call in the chat's session tree asks — the one card, for a page that
-     * is rendered and for one that is open when the question is told; none for a question that asks
-     * for no approval.
+     * is rendered and for one that is open when the question is told: an approval with what the
+     * tool runs with, any other question with what it asks.
      */
-    private Optional<UiList.Item> approvalCard(SessionId chat, Interruption question) {
-        if (question.toolApproval().isEmpty()) {
-            return Optional.empty();
-        }
-        String argsJson;
+    private UiList.Item interruptionCard(SessionId chat, Interruption question) {
+        Map<String, Object> shown = question.toolApproval().isPresent() ? question.runsWith() : question.details();
+        String json;
         try {
-            argsJson = objectMapper
-                    .writerWithDefaultPrettyPrinter()
-                    .writeValueAsString(question.runsWith());
+            json = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(shown);
         } catch (Exception e) {
-            argsJson = String.valueOf(question.runsWith());
+            json = String.valueOf(shown);
         }
-        return Optional.of(ai.mindconnect.chatui.ui.component.ApprovalCardComponent.approvalCard(chat, question.id(),
-                new ai.mindconnect.chatui.ui.component.ApprovalCardComponent.ApprovalCall(
-                        question.call().toolName(), argsJson, question.approvableForSession()),
-                SessionViewTextFormatter.DT_FMT.format(java.time.Instant.now()),
-                askingSessionName(chat, question.sessionId())));
+        return ai.mindconnect.chatui.ui.component.InterruptionCardComponent.card(chat, question, json,
+                SessionViewTextFormatter.DT_FMT.format(
+                        sessionTurns.requestedAt(question).orElseGet(java.time.Instant::now)),
+                askingSessionName(chat, question.sessionId()));
     }
 
     /** The sub-agent session's name ({@code operator-1}), else its id; {@code null} when the chat's own agent asks. */
@@ -1234,7 +1229,7 @@ public class ChatUiController {
 
             @Override
             public boolean cancelled(TurnMessage message) {
-                return Optional.ofNullable(message.turnId()).flatMap(registry.get(TurnService.class)::find)
+                return Optional.ofNullable(message.turnId()).flatMap(registry.get(TurnService.class)::findTurn)
                         .filter(turn -> turn.status() == TurnStatus.CANCELLED).isPresent();
             }
         };
@@ -1304,7 +1299,7 @@ public class ChatUiController {
                         new TaskCardComponent.SubAgentCall(nodeId, agentName,
                                 SessionOwnership.idOf(child).value(), childInput),
                         childList,
-                        running ? null : new TaskCardComponent.ToolOutcome(answer, 0L, failed, null)));
+                        running ? null : new TaskCardComponent.ToolOutcome(answer, 0L, failed, null, false)));
             } catch (Exception e) {
                 log.warn("Failed to build sub-agent card for session {}: {}",
                         SessionOwnership.idOf(child), e.getMessage());
@@ -1319,7 +1314,7 @@ public class ChatUiController {
         return turnService.unfinishedTurn(session).or(() -> history.stream()
                 .max(java.util.Comparator.comparingLong(ai.mindconnect.agent.management.domain.ManagedMessage::sequence))
                 .map(last -> last.message().turnId())
-                .flatMap(turnService::find));
+                .flatMap(turnService::findTurn));
     }
 
     /** The task a (sub-)session was given. */
@@ -1401,7 +1396,9 @@ public class ChatUiController {
     }
 
     /**
-     * The answer to any approval card; the call id is the whole identity. The turn goes on, and the
+     * The answer to any card of a question; the call id is the whole identity. A decision on an
+     * approval comes as {@code approved} and {@code remember}, a reply in words as the {@code text}
+     * of the card's form; a reply without words answers nothing. The turn goes on, and the
      * session's watch draws it on, as it does for an answer given anywhere else. The answer is stored
      * before it is handed back, so the card stands afterwards as the turn service lists the question:
      * gone once it is answered — here, or before by somebody else or the time limit —, still there
@@ -1410,23 +1407,28 @@ public class ChatUiController {
      * <p>Only the card goes, never the whole list: a list rebuilt from history
      * would land on top of the woken tool's live card and wipe it.
      */
-    @PostMapping("/sessions/{sessionId}/approval")
-    public ResponseEntity<UiPatch> approvalAnswered(@PathVariable("sessionId") String sessionIdValue,
-                                                    @RequestParam String callId,
-                                                    @RequestParam boolean approved,
-                                                    @RequestParam(defaultValue = "once") String scope,
-                                                    @CurrentUser UserId user) {
+    @PostMapping("/sessions/{sessionId}/interruptions/answer")
+    public ResponseEntity<UiPatch> interruptionAnswered(@PathVariable("sessionId") String sessionIdValue,
+                                                        @RequestParam String interruptionId,
+                                                        @RequestParam(required = false) Boolean approved,
+                                                        @RequestParam(required = false) Boolean remember,
+                                                        @RequestBody(required = false) Map<String, Object> raw,
+                                                        @CurrentUser UserId user) {
         SessionId sessionId = SessionId.of(sessionIdValue);
         if (ownedSession(sessionId, user).isEmpty()) return ResponseEntity.notFound().build();
-        boolean delivered = sessionTurns.answerApproval(sessionId, callId, approved,
-                "session".equalsIgnoreCase(scope)).isPresent();
-        log.info("POST /chat/api/sessions/{}/approval call={} approved={} scope={} delivered={}",
-                sessionId.value(), callId, approved, scope, delivered);
+        String text = raw == null ? null : new FormBody(raw).str("text");
+        if (approved == null && (text == null || text.isBlank())) {
+            return ResponseEntity.ok(UiPatch.of());
+        }
+        boolean delivered = sessionTurns.submitResume(sessionId, new ai.mindconnect.agentrest.dto.InterruptionAnswerJson(
+                approved, remember, null, approved == null ? text : null).answerTo(interruptionId)).delivered();
+        log.info("POST /chat/api/sessions/{}/interruptions/answer interruption={} approved={} remember={} delivered={}",
+                sessionId.value(), interruptionId, approved, remember, delivered);
         // A delivered answer is on its question; only one that was not taken leaves the question to be looked up.
         boolean open = !delivered
-                && sessionTurns.open(sessionId).stream().anyMatch(question -> question.id().equals(callId));
+                && sessionTurns.open(sessionId).stream().anyMatch(question -> question.id().equals(interruptionId));
         return ResponseEntity.ok(open ? UiPatch.of()
-                : ai.mindconnect.chatui.ui.component.MessageListComponent.removeApprovalCard(callId));
+                : ai.mindconnect.chatui.ui.component.MessageListComponent.removeInterruptionCard(interruptionId));
     }
 
     /**
@@ -1491,8 +1493,8 @@ public class ChatUiController {
         TurnDrawing drawing = new TurnDrawing(chat, turn, handle, buildChatPage(session, agent));
         if (late) {
             var turns = registry.get(TurnService.class);
-            drawing.join(openCalls(turns.messages(chat, turn), turn));
-            turns.find(turn).filter(Turn::waitsForAnswer).ifPresent(drawing::waiting);
+            drawing.join(openCalls(turns.getMessages(chat, turn), turn));
+            turns.findTurn(turn).filter(Turn::waitsForAnswer).ifPresent(drawing::waiting);
         } else {
             drawing.begin();
         }
@@ -1502,7 +1504,7 @@ public class ChatUiController {
     /** Whether every call the turn made has its result in the store. */
     private boolean callsClosed(SessionId chat, TurnId turn) {
         return ai.mindconnect.agent.loop.domain.TurnHistory.allToolCallDone(
-                registry.get(TurnService.class).messages(chat, turn));
+                registry.get(TurnService.class).getMessages(chat, turn));
     }
 
     /** The chat's page as stored now. */
@@ -1629,6 +1631,8 @@ public class ChatUiController {
         final java.util.UUID parentTaskId;
         java.util.Map<String, Object> input;   // may be null for sub-agents (no args at start)
         boolean done;
+        /** Nobody answered the call's approval within the time limit. */
+        boolean approvalTimedOut;
         final long startedAt = System.currentTimeMillis();
 
         LiveTask(String nodeId, String callId, String name,
@@ -1910,7 +1914,7 @@ public class ChatUiController {
             }
         }
 
-        /** Any message other than a tool call or result draws nothing. */
+        /** Any message other than a tool call, what it asked or its result draws nothing. */
         private void drawToolMessage(TurnMessage message, java.util.UUID parentTaskId) {
             switch (message.type()) {
                 // A sub-agent's call shows as the sub-agent's card, as the history shows it.
@@ -1918,6 +1922,13 @@ public class ChatUiController {
                         .filter(call -> !ai.mindconnect.chatui.ui.component.ToolCallHistory.isSubAgent(call.tool()))
                         .forEach(call -> startToolCard(parentTaskId, message.turnId(), call));
                 case TOOL_RESULT -> finishToolCard(parentTaskId, message);
+                // The call's result follows: its card says that nobody answered in time.
+                case INTERRUPTION -> {
+                    LiveTask asking = tasks.get(toolKey(scopeOf(parentTaskId), message.callId().orElse("")));
+                    if (asking != null && message.interruptionTimedOut()) {
+                        asking.approvalTimedOut = true;
+                    }
+                }
                 default -> { }
             }
         }
@@ -1943,7 +1954,8 @@ public class ChatUiController {
             long durationMs = result.duration().map(java.time.Duration::toMillis).orElse(0L);
             publish(view.streamTaskUpdate(TaskCardComponent.finishedTool(lt.nodeId, lt.name,
                     TaskCardComponent.prettyJson(lt.input, objectMapper), new TaskCardComponent.ToolOutcome(
-                            result.text(), durationMs, failed, ToolResultDownloadController.url(keptIn, result.id())))));
+                            result.text(), durationMs, failed, ToolResultDownloadController.url(keptIn, result.id()),
+                            lt.approvalTimedOut))));
         }
 
         /** A call's card within its scope: the call ids of two sub-agents may meet. */

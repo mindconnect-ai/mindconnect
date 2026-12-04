@@ -136,7 +136,7 @@ class SessionStatusTest {
         await(() -> listed() == SessionStatus.BUSY);
 
         release.countDown();
-        await(() -> turns.find(turn).orElseThrow().status().isFinal());
+        await(() -> turns.findTurn(turn).orElseThrow().status().isFinal());
         await(() -> listed() == SessionStatus.IDLE);
     }
 
@@ -151,10 +151,10 @@ class SessionStatusTest {
         await(() -> listed() == SessionStatus.NEEDS_APPROVAL);
 
         Interruption open = turns.openInterruptions(lead.id()).getFirst();
-        turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY);
-        await(() -> turns.find(turn).orElseThrow().status().isFinal());
+        turns.submitResume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
+        await(() -> turns.findTurn(turn).orElseThrow().status().isFinal());
         await(() -> listed() == SessionStatus.IDLE);
-        assertThat(turns.find(turn).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Deployed.");
+        assertThat(turns.findTurn(turn).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Deployed.");
     }
 
     @Test
@@ -167,12 +167,12 @@ class SessionStatusTest {
         model.add(OPERATES, TurnMessage.assistant("Deployed it."));
 
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it deployed."), TurnListener.NOBODY);
-        await(() -> turns.find(leadTurn).orElseThrow().status().isFinal());
+        await(() -> turns.findTurn(leadTurn).orElseThrow().status().isFinal());
         await(() -> listed() == SessionStatus.NEEDS_APPROVAL);
 
         Interruption open = turns.openInterruptions(lead.id()).getFirst();
         assertThat(open.sessionId()).isNotEqualTo(lead.id().value());
-        turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY);
+        turns.submitResume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
 
         // The report reaches the lead as a turn of its own; once that one ended, nothing goes on in the tree.
         await(() -> model.prompts.stream().anyMatch(prompt -> prompt.instructions().startsWith(LEADS)

@@ -93,13 +93,13 @@ class BackgroundSubAgentAfterRestartTest {
             assertThat(started.is(EventType.SUB_AGENT_STARTED)).isTrue();
             background = started.turnId().orElseThrow();
             TurnId waiting = background;
-            await(() -> turnService().find(waiting).map(Turn::waitsForAnswer).orElse(false));
+            await(() -> turnService().findTurn(waiting).map(Turn::waitsForAnswer).orElse(false));
         }
 
         try (SessionRuntime after = runtime()) {
             List<TurnEvent> heard = new CopyOnWriteArrayList<>();
             after.listen(lead.id(), SessionRecording.ofEvents(heard::add));
-            Turn waiting = turnService().find(background).orElseThrow();
+            Turn waiting = turnService().findTurn(background).orElseThrow();
             operator.answer("Ran it.");
             model.answer("Noted.");
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,10 +16,13 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
@@ -39,6 +43,11 @@ class TurnFrameWireFormatTest {
     private static final SessionId CHILD = SessionId.of("child");
     private static final TurnId TURN = TurnId.of("t1");
     private static final TurnId SUB_TURN = TurnId.of("t2");
+
+    private static final TurnMessage APPROVAL = TurnMessage.interruption("c5", "bash", Interruption.TOOL_APPROVAL,
+            Map.of(Interruption.ARGUMENTS, Map.of("command", "rm x"))).inTurn(SUB_TURN);
+    private static final TurnMessage QUESTION = TurnMessage.interruption("c7", "ask_user", Interruption.USER_INPUT,
+            Map.of(Interruption.QUESTION, "Why?")).inTurn(TURN);
 
     private final ObjectMapper mapper = new ObjectMapper();
 
@@ -85,14 +94,17 @@ class TurnFrameWireFormatTest {
                 sub(new TurnStreamEvent.ToolCallStarted("c4", "glob", Map.of("pattern", "*.java"), 1)),
                 sub(new TurnStreamEvent.ToolCallResult("c3", "grep", "Main.java")),
                 sub(new TurnStreamEvent.ToolCallFailed("c4", "glob", "timed out")),
+                sub(new TurnStreamEvent.MessageWritten(APPROVAL)),
                 sub(new TurnInterruptionEvent.ApprovalRequested("c5", "bash", Map.of("command", "rm x"), SessionId.of("child"),
                         TurnId.of("t2"), true)),
-                own(new TurnInterruptionEvent.ApprovalRequested("c6", "write_file", Map.of("path", "b.txt"), null,
-                        TurnId.of("t1"), true)),
-                sub(new TurnInterruptionEvent.InputRequested("c7", "question", "ask_user", Map.of("text", "Why?"))),
+                own(new TurnStreamEvent.MessageWritten(QUESTION)),
+                own(new TurnInterruptionEvent.InputRequested("c7", "user_input", "ask_user", Map.of("question", "Why?"))),
                 sub(new SessionStreamEvent.Waiting()),
+                sub(new TurnStreamEvent.MessageWritten(APPROVAL.withInterruptionAnswer("a1",
+                        InterruptionAnswer.reject("c5", null), Instant.EPOCH, true))),
                 sub(new SessionStreamEvent.ApprovalResolved("c5", null, TurnId.of("t2"), Resolution.TIMED_OUT)),
-                own(new SessionStreamEvent.ApprovalResolved("c6", SessionId.of("s1"), TurnId.of("t1"), Resolution.APPROVED)),
+                own(new TurnStreamEvent.MessageWritten(QUESTION.withInterruptionAnswer("a2",
+                        InterruptionAnswer.text("c7", "Because."), Instant.EPOCH, false))),
                 sub(new SessionStreamEvent.Resumed()),
                 sub(new SessionStreamEvent.Steered("m0", "Not there.")),
                 sub(new TurnStreamEvent.TurnUsage(3, 4, 0, 0)),

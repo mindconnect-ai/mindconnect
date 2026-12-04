@@ -58,8 +58,8 @@ class ApprovalCommandTest {
         assertThat(interruption.get("id").asText()).isEqualTo("c1");
         assertThat(interruption.get("kind").asText()).isEqualTo("tool_approval");
         assertThat(interruption.get("sessionId").asText()).isEqualTo(session);
-        assertThat(interruption.get("tool").asText()).isEqualTo("file_write");
-        assertThat(interruption.get("arguments").get("path").asText()).isEqualTo("notes.txt");
+        assertThat(interruption.get("toolName").asText()).isEqualTo("file_write");
+        assertThat(interruption.get("details").get("arguments").get("path").asText()).isEqualTo("notes.txt");
         assertThat(project.resolve("notes.txt")).doesNotExist();
 
         Outcome pending = mc().run("pending", session);
@@ -101,7 +101,7 @@ class ApprovalCommandTest {
 
         assertThat(asked.exitCode()).isEqualTo(10);
         assertThat(asked.json().get("status").asText()).isEqualTo("needs_input");
-        assertThat(asked.json().get("interruptions").get(0).get("question").asText()).isEqualTo("Which name?");
+        assertThat(asked.json().get("interruptions").get(0).get("details").get("question").asText()).isEqualTo("Which name?");
         model.answer(TurnMessage.assistant("Ada it is."));
 
         Outcome resumed = mc().run("resume", session, "--answer", "c1", "Ada");
@@ -293,7 +293,7 @@ class ApprovalCommandTest {
         assertThat(model.prompts.getLast().tools()).extracting(ToolDefinition::name)
                 .contains("bash", "file_edit", "glob", "file_read", "file_write", "file_list", "grep");
         assertThat(asked.exitCode()).isEqualTo(10);
-        assertThat(asked.json().get("interruptions").get(0).get("tool").asText()).isEqualTo("bash");
+        assertThat(asked.json().get("interruptions").get(0).get("toolName").asText()).isEqualTo("bash");
         assertThat(project.resolve("out.txt")).doesNotExist();
         model.answer(TurnMessage.assistant("Ran it."));
         assertThat(mc().run("resume", session, "--approve", "c1").exitCode()).isZero();

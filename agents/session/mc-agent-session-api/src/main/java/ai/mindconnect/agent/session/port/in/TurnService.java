@@ -27,7 +27,7 @@ public interface TurnService {
     /**
      * Accepts the turn and returns at once with its id; the turn runs in the
      * background. Nothing else comes back: how the turn stands, as which
-     * agent it runs and how it ended is asked with {@link #find}; what
+     * agent it runs and how it ended is asked with {@link #findTurn}; what
      * happens in it {@code listener} hears.
      *
      * <p>The listener is in place before the turn is set going and hears it, and the turns under
@@ -36,7 +36,7 @@ public interface TurnService {
      * own after everything the turn said up to that stop. It is told its turn and its place first
      * ({@link TurnListener#listening}). Listening is of this process: of a turn another process
      * runs a listener hears nothing, its stops included, and a listener does not outlive the
-     * process; how such a turn stands is asked with {@link #find} and waited for with
+     * process; how such a turn stands is asked with {@link #findTurn} and waited for with
      * {@link #awaitStandstill}, and a session is listened to with {@link SessionService#listen}.
      *
      * <p>The turns of a session run one after the other, in the order they
@@ -52,6 +52,20 @@ public interface TurnService {
      *         input; its reason is what the user is told, and no listener stays behind
      */
     TurnId submit(TurnRequest request, TurnListener listener);
+
+    /**
+     * Hears a turn that exists, as the listener given with {@link #submit} hears the turn it sets
+     * going: in place from the moment this returns, told {@link TurnListener#listening} first, on
+     * the caller's thread, then every {@link TurnListener#event} and {@link TurnListener#delta} of
+     * the turn and of the turns under it, each {@link TurnListener#waiting} of the turn and its
+     * {@link TurnListener#ended}, where it is let go. Nothing said before is told: whoever answers
+     * what a turn asks listens first, and misses nothing of how it goes on. Of a turn that has ended
+     * nothing more is heard. Listening is of this process, as with {@link #submit}.
+     *
+     * @return the listener's place: closing it lets go of the listener before the turn's end
+     * @throws IllegalArgumentException if there is no such turn
+     */
+    Subscription listen(TurnId turnId, TurnListener listener);
 
     /**
      * Says {@code content} into a turn that has not ended — text, and images or
@@ -103,7 +117,7 @@ public interface TurnService {
      * interruptions it came back with, its outcome once it is over. Empty
      * for an id no turn was accepted under.
      */
-    Optional<Turn> find(TurnId turnId);
+    Optional<Turn> findTurn(TurnId turnId);
 
     /**
      * The turn of this session that has not ended: the one that runs, waits
@@ -124,57 +138,63 @@ public interface TurnService {
      * its own session, and not among these. Empty for a turn that wrote
      * nothing there.
      */
-    List<TurnMessage> messages(SessionId sessionId, TurnId turnId);
+    List<TurnMessage> getMessages(SessionId sessionId, TurnId turnId);
 
     /**
-     * Pushes on a turn that came back interrupted: each answer is kept in the session of the
-     * call that asked, beside its question, and that call runs, is refused or gets the answer as
-     * its result, while the turn goes on in the background as after {@link #submit}. Interruptions
-     * left unanswered stay open, and the calls beside them go on meanwhile.
+     * Answers what waits under one turn — a call of its own, or of a sub-agent it waits for — and
+     * the turn goes on in the background as after {@link #submit}. Each answer is kept in the session
+     * of the call that asked, beside its question, and that call runs, is refused or gets the answer
+     * as its result. Interruptions left unanswered stay open, and the calls beside them go on
+     * meanwhile.
      *
-     * <p>An answer names its call ({@link InterruptionAnswer#interruptionId()}) and answers what
-     * that call asked last: a call that asks a second time — for approval, then the user — is
-     * answered under the same id. An answer comes late when the call it answers waits no longer —
-     * someone answered first, or the approval time limit rejected it: it is passed over, since the
-     * call has its answer. So is an answer of another kind than the question: a reply in words to
-     * an approval, an approval to a question ({@link InterruptionAnswer#decidesApproval()}); the
-     * question stays open.
+     * <p>The rule of an answer, here and for {@link #submitResume(SessionId, List)}:
+     * it names its call ({@link InterruptionAnswer#interruptionId()}) and answers what that call
+     * asked last — a call that asks a second time, for approval, then the user, is answered under
+     * the same id. The first answer to a question counts: whether it still waits is read from the
+     * messages of the session that asked when the answer is handed over, and an answer that comes
+     * late — someone answered first, the approval time limit rejected the call, its turn has
+     * ended — is not delivered. Neither is an answer of another kind than the question: a reply in
+     * words to an approval, an approval to a question ({@link InterruptionAnswer#decidesApproval()});
+     * the question stays open. An {@link InterruptionAnswer#approveForSession} also approves the
+     * other calls of the same tool that wait in the same turn and are not answered here: had they
+     * come one call later, they would not have asked.
      *
-     * @param answers  answers to interruptions of {@link Turn#interruptions()};
-     *                 one for a call the turn never had is refused
-     * @param listener who hears the turn from here on, as with {@link #submit}: in place before the
-     *                 answers are handed over, and let go again where none of them is delivered;
-     *                 {@link TurnListener#NOBODY} where nobody does
+     * <p>No listener is given with an answer: the turn exists, so whoever wants to hear how it goes
+     * on listens first ({@link #listen}, or to the session) and answers then. The listener given
+     * with {@link #submit} is still in place and hears it.
+     *
+     * @param answers answers to interruptions of {@link Turn#interruptions()}, each naming its
+     *                {@link InterruptionAnswer#interruptionId()}
+     * @return what arrived: the turns that took the answers and go on, in the order they first took
+     *         one, and those of {@code answers} that were not delivered, in the order they were
+     *         given — see {@link AnswerDelivery}
+     * @throws IllegalArgumentException if there is no such turn, or for an answer to a call the turn
+     *         never had; nothing is delivered then
      */
-    void resume(TurnId turnId, List<InterruptionAnswer> answers, TurnListener listener);
+    AnswerDelivery submitResume(TurnId turnId, List<InterruptionAnswer> answers);
 
     /**
      * What waits for an answer in this session and in every session beneath it — a
      * sub-agent's, also one that runs in the background: the interruptions of their turns that
-     * have not ended, each once. Each names the turn to {@link #resume} with its answer; or
-     * {@link #answer} finds the turns itself.
+     * have not ended, each once. Each names the turn to {@link #submitResume(TurnId, List)}
+     * with its answer; or {@link #submitResume(SessionId, List)} finds the turns itself.
      */
     List<Interruption> openInterruptions(SessionId sessionId);
 
     /**
-     * Answers what waits in the session tree, as {@link #resume} does for one turn: each answer goes
-     * to the call it names, found under the session's own turn — a call of its own, or of a sub-agent
-     * it waits for — else under the turn of a sub-agent in the background. An answer answers what
-     * its call asked last, and only a question of its kind, as with {@link #resume}. Whether a
-     * question still waits is read from the messages of the session that asked when its answer is
-     * handed over: the first answer to it counts. An
-     * {@link InterruptionAnswer#approveForSession} also approves the other calls of the same tool
-     * that wait in the same turn and are not answered here: had they come one call later, they would
-     * not have asked.
+     * Answers what waits in the session tree, as {@link #submitResume(TurnId, List)}
+     * does for one turn and by the same rule: each answer goes to the call it names, found under the
+     * session's own turn — a call of its own, or of a sub-agent it waits for — else under the turn
+     * of a sub-agent in the background. An answer to a call nothing in the tree waits under is not
+     * delivered, and no exception.
      *
-     * @param answers  answers to what waits in the session tree, each naming its
-     *                 {@link InterruptionAnswer#interruptionId()}
-     * @param listener who hears each turn that takes an answer from here on, as with {@link #resume}
-     * @return the turns that took the answers — a turn's listener hears its turn and the turns under
-     *         it, so the session's own turn is named only where it waits for the question — and
-     *         those of {@code answers} that were not delivered, see {@link AnswerDelivery}
+     * @param answers answers to what waits in the session tree, each naming its
+     *                {@link InterruptionAnswer#interruptionId()}
+     * @return what arrived, as {@link #submitResume(TurnId, List)} says it — a turn's listener hears
+     *         its turn and the turns under it, so the session's own turn is named only where it
+     *         waits for the question
      */
-    AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers, TurnListener listener);
+    AnswerDelivery submitResume(SessionId sessionId, List<InterruptionAnswer> answers);
 
     /**
      * Waits until the turn stands still — it has ended, or it waits for an answer to what it or a
@@ -183,7 +203,7 @@ public interface TurnService {
      * asks, while the calls beside it run on: what it lists then may grow. A sub-agent in the
      * background that asks is no standstill of this turn, which runs on.
      *
-     * <p>Asked of the turn itself, as {@link #find} reads it, and so in any process: a stop made by
+     * <p>Asked of the turn itself, as {@link #findTurn} reads it, and so in any process: a stop made by
      * this process ends the wait as soon as it is told, one made in another process within moments.
      * A standstill someone answers before the wait has seen it is passed over.
      *
@@ -219,7 +239,7 @@ public interface TurnService {
      *
      * @return {@link SessionStatus#IDLE} when all is done; {@link SessionStatus#NEEDS_APPROVAL} or
      *         {@link SessionStatus#NEEDS_INPUT} when something waits for an answer, which
-     *         {@link #openInterruptions} lists and {@link #answer} gives
+     *         {@link #openInterruptions} lists and {@link #submitResume(SessionId, List)} gives
      * @throws IllegalStateException if the waiting thread is interrupted
      */
     SessionStatus awaitIdle(SessionId sessionId);

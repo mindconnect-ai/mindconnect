@@ -241,9 +241,9 @@ Each event is one JSON frame with a `type`:
 | `sub_agent_started` / `sub_agent_event` / `sub_agent_done` / `sub_agent_error` | `agentName`, `taskId`, `subSessionId`; `sub_agent_event` wraps the sub-agent's own frame in `inner`; `sub_agent_done` carries the sub-agent's answer in `text` |
 | `reviewing` / `reviewer_decision` / `response_revised` | the response-reviewer chain |
 | `steered` | `text`, `taskId` (the message's id) — a message of the user entered the running turn; show it as the user's |
-| `approval_requested` | a tool is waiting for a human: `text` is the call id, `subSessionId` the session it was made in, `turnId` the turn that waits, `forSession` whether `scope=session` counts for it — see below |
-| `approval_resolved` | the request no longer waits: `text` is the call id, `turnId`, `subSessionId` as on the request, `verdict` is `APPROVED`, `REJECTED` or `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected); take the card away |
-| `incomplete` | `turnId`, `pendingApprovals` — the turn waits for an answer; the questions open at that moment are listed, and a call that still runs may ask after it (see [Approvals](#approvals)) |
+| `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `id`, `kind` and `details` and the session and turn that wait — see below |
+| `interruption_resolved` | the question no longer waits: `interruptionId` is its id, `verdict` how it was settled — `APPROVED` or `REJECTED` for an approval, `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected), `ANSWERED` for a reply in words, which the call's `tool_call_result` carries; take the card away |
+| `incomplete` | `turnId`, `interruptions` — the turn waits for an answer; the questions open at that moment are listed, of every kind, and a call that still runs may ask after it (see [Interruptions](#interruptions)) |
 | `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `verdict` `CANCELLED` and no `reason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and absent on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
 | `error` | the turn failed; `text` is the message. Only on this endpoint — it is the chat stream's way of reporting a broken turn, not a runtime event |
 
@@ -253,16 +253,16 @@ a turn was signalled, 404 when none is running. The stream then ends with one
 the next cancel check.
 
 The chat stream is the turn's: it follows the turn from its beginning and ends
-where its turn stands still, also where the turn waits for an approval — how the
+where its turn stands still, also where the turn waits for an answer — how the
 turn stood is read from its stop, not looked up afterwards. What goes on after the answer is on the
 session stream, which is the session's and stays open:
 
 | stream | ends when |
 |---|---|
-| `POST /api/sessions/{id}/chat` — the turn stream | the turn ended (`done`, or `error` when it failed) or it waits for an approval (`incomplete`); also when the client disconnects; never by a time limit, however long the turn runs |
+| `POST /api/sessions/{id}/chat` — the turn stream | the turn ended (`done`, or `error` when it failed) or it waits for an answer (`incomplete`); also when the client disconnects; never by a time limit, however long the turn runs |
 | `GET /api/sessions/{id}/stream` — the session stream | the client disconnects or the session is deleted; never by itself — not when a turn waits, is answered, goes on or ends, not between turns, not for a turn the server starts itself |
 | `GET /api/users/{userId}/stream` — the user stream | the client disconnects |
-| `POST /api/sessions/{id}/approvals/{callId}` | no stream: 204 once the answer is delivered |
+| `POST /api/sessions/{id}/interruptions/{interruptionId}/answer` | no stream: 200 once the answer is delivered |
 
 A stream that stays open gets an SSE comment line every 25 seconds, so a proxy
 keeps the quiet connection and the server notices a client that went away.
@@ -281,13 +281,13 @@ The first frame is always the `attached` frame:
 ```json
 {"type":"attached","firstBufferedSeq":1,"latestSeq":128,
  "liveTurnId":"6f1c…","liveRun":1,
- "pendingApprovals":[{"callId":"call_1","toolName":"bash","content":"{…}", …}]}
+ "interruptions":[{"id":"call_1","kind":"tool_approval","toolName":"bash","details":{…}, …}]}
 ```
 
 It says what the buffer still holds, whether a turn is underway
 (`liveTurnId` is `null` when the session is idle) and what waits for an
-approval right now — a client that attaches while a turn waits learns for what
-without having seen the `approval_requested` frame. Then the buffered events
+answer right now — a client that attaches while a turn waits learns for what
+without having seen the `interruption_requested` frame. Then the buffered events
 replay and the stream continues live, each frame carrying its cursor and turn
 coordinates:
 
@@ -348,7 +348,7 @@ frame is one JSON object with a `type` and the `sessionId` it is about:
 What a turn says is not here, and neither is what it asks. A client that
 sees a session turn `BUSY` attaches to that session's stream if it shows it,
 and updates a badge if not; one that sees `NEEDS_APPROVAL` or `NEEDS_INPUT` reads the question from
-`GET /api/sessions/{id}/approvals`.
+`GET /api/sessions/{id}/interruptions`.
 
 The stream tells what changes from the moment it is attached; nothing is
 replayed. A client that was away reads `GET /api/sessions` anew — every
@@ -364,55 +364,126 @@ node carries none of its frames and is not told where the turn stands still: it
 stays open until the client leaves.
 :::
 
-## Approvals
+## Interruptions
 
-A tool marked "needs approval" parks its call and the turn waits for a human.
-The chat stream says so twice: `approval_requested` in the moment a question
-is raised, then an `incomplete` frame, with which the chat stream ends. The
-frame lists the questions open at that moment — a snapshot: the calls beside
-the one that asks run on, and one of them may ask after the frame, which the
-session stream tells and the list of open questions below holds:
+A tool call that cannot go on without a person parks, and the turn waits. What
+it asks has a `kind`: `tool_approval` — a tool marked "needs approval" asks
+whether it may run — or `user_input` — the agent asks the user something with
+`ask_user`, and the answer in words is the call's result; a tool may bring a
+kind of its own, answered in words too. Every kind is told, listed and
+answered the same way.
+
+The chat stream says so twice: `interruption_requested` in the moment a
+question is asked, then an `incomplete` frame, with which the chat stream
+ends. The frame lists the questions open at that moment — a snapshot: the
+calls beside the one that asks run on, and one of them may ask after the
+frame, which the session stream tells and the list of open questions below
+holds:
 
 ```json
+{"type":"interruption_requested",
+ "interruption":{"id":"call_1","kind":"tool_approval","toolName":"bash",
+                 "details":{"arguments":{"command":"make deploy"},"forSession":true},
+                 "sessionId":"…","turnId":"6f1c…"}}
 {"type":"incomplete","turnId":"6f1c…",
- "pendingApprovals":[{"callId":"call_1","toolName":"bash","content":"{…}", …}]}
+ "interruptions":[{"id":"call_1","kind":"tool_approval","toolName":"bash", …}]}
 ```
 
 The questions are also there for a client that connects later:
 
 ```bash
-curl "http://localhost:8080/api/sessions/$SESSION/approvals"
+curl "http://localhost:8080/api/sessions/$SESSION/interruptions"
 ```
 
-That returns the still-open questions, oldest first — the ones raised by the
-agent's own tools and the ones of the sessions beneath it alike, also a
-sub-agent's that runs in the background after the turn that started it has
-ended. Each entry
-carries the `callId` (the identity of the question), the `toolName`, the
-call JSON in `content`, and `forSession`: whether allowing it for the session
-counts, so a client offers that choice only where it does.
+```json
+[{"id":"call_1","kind":"tool_approval","toolName":"bash",
+  "details":{"arguments":{"command":"make deploy"},"forSession":true},
+  "sessionId":"…","turnId":"6f1c…","requestedAt":"2026-01-01T10:00:00Z"},
+ {"id":"call_2","kind":"user_input","toolName":"ask_user",
+  "details":{"question":"Which stage?"},
+  "sessionId":"…","turnId":"6f1c…","requestedAt":"2026-01-01T10:00:01Z"}]
+```
 
-The answer is a plain request; it has no stream of its own:
+That returns the still-open questions — the ones asked by the agent's own
+tools and the ones of the sessions beneath it alike, also a sub-agent's that
+runs in the background after the turn that started it has ended. An entry is
+the question as the frame carries it:
+
+| field | |
+|---|---|
+| `id` | the id of the call that waits — the identity of the question, which the answer names |
+| `kind` | `tool_approval`, `user_input`, or a tool's own |
+| `toolName` | the tool of the call that waits |
+| `details` | what whoever answers needs to know: for a `tool_approval` the `arguments` the tool runs with and `forSession` — whether allowing it for the session counts, so a client offers that choice only where it does; for a `user_input` the `question` |
+| `sessionId`, `turnId` | the session and the turn whose call waits — a sub-agent's when one asks |
+| `requestedAt` | when the question was asked; absent on the frame, which is told in that moment |
+
+The answer is a plain request; it has no stream of its own. Its body is a
+decision on a `tool_approval`, or a reply in words to every other kind:
 
 ```bash
-curl -X POST "http://localhost:8080/api/sessions/$SESSION/approvals/$CALL_ID?approved=true&scope=once"
+# allow once; with "remember": true for the rest of the session
+curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
+  -H 'Content-Type: application/json' -d '{"approved": true}'
+# reject; the note is what the model reads with the refusal
+curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
+  -H 'Content-Type: application/json' -d '{"approved": false, "note": "not on Fridays"}'
+# answer a question of ask_user: the text is the call's result
+curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
+  -H 'Content-Type: application/json' -d '{"text": "On staging"}'
 ```
 
-`scope=once` allows exactly this call; `scope=session` makes it a standing
-rule for that tool in this conversation, which also releases sibling calls of
-the same tool that are already parked — for a question whose `forSession` is
-`false` it allows this call only. 204 means the decision was delivered,
-404 that it was not: nothing waits under that call id any more — somebody
-answered first, the approval time limit rejected the call, its turn has
-ended — or no such call ever asked. The call id is enough: the
-server answers the turn whose call waits, a sub-agent's when one asks. The turn goes on
-at once, and the session stream carries it: the `approval_resolved` frame, what
-the tool does, the answer and the `done` frame — or another `approval_requested`
-whenever a call asks: a second call made in parallel asks beside the first, without
-waiting for it to be answered, and stays open while the first runs.
-Answer that one the same way. A client that only had the chat stream attaches
-to the session stream before it answers — `afterSeq=0`, filtered by the `turnId`
-of the `incomplete` frame — so it misses nothing of the continuation.
+`{"approved": true}` allows exactly this call; with `"remember": true` it is
+a standing rule for that tool in this conversation, which also releases
+sibling calls of the same tool that are already parked — for a question whose
+`forSession` is `false` it allows this call only. The response says what
+became of the answer:
+
+```json
+{"delivered": true, "turns": ["6f1c…"], "reason": null}
+```
+
+| status | `delivered` | `reason` | |
+|---|---|---|---|
+| 200 | `true` | — | the call has the answer; `turns` are the turns that go on with it |
+| 404 | `false` | `NOT_OPEN` | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
+| 409 | `false` | `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
+| 400 | | | the body is neither a decision nor a reply, or both (`{"error": …}`) |
+| 404 | | | the session is not the caller's (no body) |
+
+The id is enough: the server answers the turn whose call waits, a sub-agent's
+when one asks. The turn goes on at once, and the session stream carries it:
+the `interruption_resolved` frame, what the tool does — for a question its
+`tool_call_result` with the reply —, the answer and the `done` frame — or
+another `interruption_requested` whenever a call asks: a second call made in
+parallel asks beside the first, without waiting for it to be answered, and
+stays open while the first runs. Answer that one the same way. A client that
+only had the chat stream attaches to the session stream before it answers —
+`afterSeq=0`, filtered by the `turnId` of the `incomplete` frame — so it
+misses nothing of the continuation.
+
+A turn that asks the user with `ask_user`, from the first frame to its end:
+
+```json
+{"type":"tool_call_started","toolName":"ask_user","arguments":{"question":"Which stage?"}}
+{"type":"interruption_requested",
+ "interruption":{"id":"call_2","kind":"user_input","toolName":"ask_user",
+                 "details":{"question":"Which stage?"},"sessionId":"…","turnId":"6f1c…"}}
+{"type":"incomplete","turnId":"6f1c…","interruptions":[{"id":"call_2","kind":"user_input", …}]}
+```
+
+```bash
+curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/call_2/answer" \
+  -H 'Content-Type: application/json' -d '{"text": "On staging"}'
+```
+
+and on the session stream:
+
+```json
+{"seq":7,"turnId":"6f1c…","run":1,"event":{"type":"interruption_resolved","interruptionId":"call_2","verdict":"ANSWERED"}}
+{"seq":9,"turnId":"6f1c…","run":1,"event":{"type":"tool_call_result","toolName":"ask_user","result":"On staging","durationMs":0}}
+{"seq":14,"turnId":"6f1c…","run":1,"event":{"type":"done","verdict":"COMPLETED","text":"Deploying to staging."}}
+```
 
 A new message on a session whose turn waits for an approval ends that turn:
 its parked calls are closed as not approved ("superseded by a new message"),

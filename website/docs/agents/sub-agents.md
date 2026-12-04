@@ -63,7 +63,7 @@ asked on its own turn, which waits for it; the lead's turn does not show it,
 but the lead's session does: its `SessionListener` is told `waiting(turn)` with the turn to answer
 ([Listening](./embedding.md#listening)),
 `TurnService.openInterruptions(leadSession)` lists it, and
-`TurnService.answer(leadSession, answers, listener)` answers it, with any other answers given at once. `TurnService.awaitIdle(leadSession, timeout)`
+`TurnService.submitResume(leadSession, answers)` answers it, with any other answers given at once. `TurnService.awaitIdle(leadSession, timeout)`
 waits until the background sub-agent has ended and its answer has reached the lead and been dealt
 with, or returns `NEEDS_APPROVAL` as soon as it asks. Unanswered, it is
 rejected after the approval time limit (`agent.approval.time-limit`, 10

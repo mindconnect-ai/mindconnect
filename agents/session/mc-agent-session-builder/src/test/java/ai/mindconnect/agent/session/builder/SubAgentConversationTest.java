@@ -175,8 +175,8 @@ class SubAgentConversationTest {
         TurnService turnService = registry.get(TurnService.class);
         TurnId background = heard.stream().filter(event -> event.is(EventType.SUB_AGENT_STARTED))
                 .findFirst().orElseThrow().turnId().orElseThrow();
-        await(() -> turnService.find(background).map(Turn::waitsForAnswer).orElse(false));
-        return turnService.find(background).orElseThrow();
+        await(() -> turnService.findTurn(background).map(Turn::waitsForAnswer).orElse(false));
+        return turnService.findTurn(background).orElseThrow();
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

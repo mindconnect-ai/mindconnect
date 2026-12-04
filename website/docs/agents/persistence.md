@@ -136,7 +136,7 @@ refused. Several nodes on one queue need the Postgres task store
 (`mindconnect.task-queue.persistence=postgres`). The queue on files removes a finished task tree an
 hour after it ended (`task-queue.retention`, the same for every queue), when it opens and while it
 runs: it reads every task file when it opens, and a program started per command would otherwise get
-slower with its history. A turn removed so is no longer found by `TurnService.find`; its messages
+slower with its history. A turn removed so is no longer found by `TurnService.findTurn`; its messages
 stay with the session. What is kept how long, and what is cleaned up when, is on
 [What is kept and what is cleaned up](./retention.md).
 `ManagementRuntimeBuilder` installs this plugin with its stores on files. A Spring application gets it with `mindconnect.task-queue.persistence=file`, as the

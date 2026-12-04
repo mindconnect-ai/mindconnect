@@ -39,7 +39,6 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * "Allow for this session" counts for the calls of the same tool that already wait in the turn, not
@@ -81,7 +80,7 @@ class ApprovalForSessionOfWaitingCallsTest {
             Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
             assertThat(asking.interruptions()).extracting(Interruption::id).containsExactly("c1", "c2");
 
-            turnService.answer(session.id(), List.of(InterruptionAnswer.approveForSession("c1")), TurnListener.NOBODY);
+            turnService.submitResume(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
 
             Turn ended = turnService.awaitStandstill(asking.id(), Duration.ofSeconds(10));
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -96,7 +95,7 @@ class ApprovalForSessionOfWaitingCallsTest {
             Session session = runtime.open(SessionSpec.of(AGENT));
             Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
 
-            turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+            turnService.submitResume(session.id(), List.of(InterruptionAnswer.approve("c1")));
 
             Turn waiting = turnService.awaitStandstill(asking.id(), Duration.ofSeconds(10));
             assertThat(waiting.interruptions()).extracting(Interruption::id).containsExactly("c2");
@@ -110,7 +109,7 @@ class ApprovalForSessionOfWaitingCallsTest {
             Session session = runtime.open(SessionSpec.of(AGENT));
             Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy to a and b."));
 
-            turnService.answer(session.id(), List.of(InterruptionAnswer.approveForSession("c1")), TurnListener.NOBODY);
+            turnService.submitResume(session.id(), List.of(InterruptionAnswer.approveForSession("c1")));
 
             Turn waiting = turnService.awaitStandstill(asking.id(), Duration.ofSeconds(10));
             assertThat(waiting.interruptions()).extracting(Interruption::id).containsExactly("c2");

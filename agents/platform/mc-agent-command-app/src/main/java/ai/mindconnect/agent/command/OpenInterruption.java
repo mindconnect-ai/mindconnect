@@ -5,21 +5,25 @@ import java.util.Map;
 import ai.mindconnect.agent.loop.domain.Interruption;
 
 /**
- * What a turn asks before it goes on, as {@code mc} prints it: the {@code id} a script answers with
- * {@code mc resume}, the session that asks — a sub-agent's, too — and the call that waits.
+ * What a turn asks before it goes on, as {@code mc} prints it, in the words the REST API lists it
+ * with: the {@code id} a script answers with {@code mc resume}, what is asked, the call that waits and
+ * the session and turn that ask — a sub-agent's, too.
  *
- * @param question what the agent asks the user; {@code null} for an approval
+ * @param details what whoever answers needs to know: for a {@code tool_approval} the
+ *                {@code arguments} the tool runs with, for a {@code user_input} the {@code question}
  */
-record OpenInterruption(String id, String kind, String sessionId, String tool, Map<String, Object> arguments,
-                        String question) {
+record OpenInterruption(String id, String kind, String toolName, Map<String, Object> details, String sessionId,
+                        String turnId) {
 
     static OpenInterruption of(Interruption interruption) {
-        return new OpenInterruption(interruption.id(), interruption.kind(), interruption.sessionId().value(),
-                interruption.call().toolName(), interruption.call().arguments(), interruption.question().orElse(null));
+        return new OpenInterruption(interruption.id(), interruption.kind(), interruption.call().toolName(),
+                interruption.details(), interruption.sessionId().value(), interruption.turnId().value());
     }
 
     String line() {
-        return "interruption " + id + ": " + kind + " " + tool + " " + arguments + " (session " + sessionId + ")"
+        Object question = details.get(Interruption.QUESTION);
+        return "interruption " + id + ": " + kind + " " + toolName + " "
+                + details.getOrDefault(Interruption.ARGUMENTS, Map.of()) + " (session " + sessionId + ")"
                 + (question == null ? "" : System.lineSeparator() + "  question: " + question);
     }
 }

@@ -4,12 +4,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.UUID;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.view.TurnEventView.InterruptionResolved.Resolution;
 
 /**
  * An event or a piece of a session's stream as the view a client shows of one turn — one view, or
@@ -32,7 +35,6 @@ public final class TurnEventViewMapper {
     public Optional<TurnEventView> view(TurnEvent event) {
         boolean own = event.turnId().filter(turnId::equals).isPresent();
         String task = event.turnId().map(TurnEventViewMapper::taskId).orElse(null);
-        String session = event.sessionId().value();
         return switch (event.event()) {
             case TurnStreamEvent.AskingLlm asking -> shown(own, task, new TurnEventView.AskingLlm());
             // One card per request; a request for several calls announces the first, the rest show
@@ -44,15 +46,7 @@ public final class TurnEventViewMapper {
             case TurnStreamEvent.ToolCallFailed failed ->
                     shown(own, task, new TurnEventView.ToolCallFailed(failed.toolName(), failed.error()));
             // Whoever asks, the question is the turn's: it stands with the turn.
-            case TurnInterruptionEvent.ApprovalRequested asked -> Optional.of(new TurnEventView.ApprovalRequested(
-                    asked.interruptionId(), asked.toolName(), asked.arguments(),
-                    asked.originSessionId() == null ? session : asked.originSessionId().value(), value(asked.turnId()),
-                    asked.forSession()));
-            // Told once, whoever answered or when the time limit passed: the request goes where it stood.
-            case SessionStreamEvent.ApprovalResolved resolved -> Optional.of(new TurnEventView.ApprovalResolved(
-                    resolved.interruptionId(),
-                    resolved.originSessionId() == null ? session : resolved.originSessionId().value(),
-                    value(resolved.turnId()), resolved.resolution()));
+            case TurnStreamEvent.MessageWritten written -> interruption(written.message(), event.sessionId());
             case TurnStreamEvent.TurnUsage usage -> own
                     ? Optional.of(new TurnEventView.TurnUsage(usage.inputTokens(), usage.outputTokens()))
                     : Optional.empty();
@@ -70,8 +64,8 @@ public final class TurnEventViewMapper {
             case SessionStreamEvent.SubAgentDone ended -> own ? Optional.empty()
                     : Optional.of(new TurnEventView.SubAgentDone(task, ended.agentName(), event.sessionId(),
                             ended.text()));
-            // The rest — a question that is no approval, a whole message, a plugin's event — is
-            // nothing a client shows.
+            // The rest — the events that tell of a question beside its message, a plugin's event —
+            // is nothing a client shows.
             default -> Optional.empty();
         };
     }
@@ -85,6 +79,33 @@ public final class TurnEventViewMapper {
         return delta.turnId().equals(turnId) ? view : new TurnEventView.SubAgentEvent(taskId(delta.turnId()), view);
     }
 
+    /**
+     * A question as its message says it: told when the call asks, and again once it has its answer —
+     * somebody's or the time limit's. The one telling every kind of question has; no other message is shown.
+     */
+    private static Optional<TurnEventView> interruption(TurnMessage message, SessionId session) {
+        Optional<String> kind = message.interruptionKind();
+        Optional<String> id = message.callId();
+        if (kind.isEmpty() || id.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(message.interruptionAnswer()
+                .<TurnEventView>map(answer -> new TurnEventView.InterruptionResolved(id.get(), kind.get(),
+                        resolution(answer, message.interruptionTimedOut())))
+                .orElseGet(() -> new TurnEventView.InterruptionRequested(id.get(), kind.get(),
+                        message.toolName().orElse(null), message.interruptionDetails(), session, message.turnId())));
+    }
+
+    private static Resolution resolution(InterruptionAnswer answer, boolean timedOut) {
+        if (timedOut) {
+            return Resolution.TIMED_OUT;
+        }
+        if (!answer.decidesApproval()) {
+            return Resolution.ANSWERED;
+        }
+        return answer.approved() ? Resolution.APPROVED : Resolution.REJECTED;
+    }
+
     private static Optional<TurnEventView> shown(boolean own, String task, TurnEventView view) {
         return Optional.of(own ? view : new TurnEventView.SubAgentEvent(task, view));
     }
@@ -92,9 +113,5 @@ public final class TurnEventViewMapper {
     /** The task a sub-agent's turn is shown as: the same for every event of that turn. */
     private static String taskId(TurnId turnId) {
         return UUID.nameUUIDFromBytes(turnId.value().getBytes(StandardCharsets.UTF_8)).toString();
-    }
-
-    private static String value(TurnId turnId) {
-        return turnId == null ? null : turnId.value();
     }
 }

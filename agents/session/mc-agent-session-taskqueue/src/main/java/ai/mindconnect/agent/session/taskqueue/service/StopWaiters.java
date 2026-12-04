@@ -112,8 +112,8 @@ final class StopWaiters implements TaskListener {
      * @throws IllegalArgumentException if there is no such turn
      */
     Turn awaitStandstill(TurnId turnId, Optional<Duration> timeout) {
-        turnService.find(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
-        Supplier<Turn> stands = () -> turnService.find(turnId).orElseThrow(() -> new IllegalStateException(
+        turnService.findTurn(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
+        Supplier<Turn> stands = () -> turnService.findTurn(turnId).orElseThrow(() -> new IllegalStateException(
                 "Turn " + turnId.value() + " has ended and the queue has forgotten it"));
         return await(new Waiter<>(scope.get(),
                 ended -> ended.filter(turn -> turn.id().equals(turnId))

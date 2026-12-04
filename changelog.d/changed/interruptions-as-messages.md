@@ -8,6 +8,6 @@
   more than once, `resumed` for each answer. A rejection by the approval time limit is no refusal: the same
   call asks again. A turn that fails stops its calls and closes them like a stopped one. Messages of a turn
   that has not ended are not deleted (`deleteFrom`, `deleteRange`: `IllegalStateException`, REST 409).
-  `TurnService.answer` is no default method any more; `SessionStore.updateMessageMetadata` returns the
+  `TurnService.submitResume` is no default method; `SessionStore.updateMessageMetadata` returns the
   message, and `SessionEventTranslator` has `interrupted(Interruption)`, `resolved(callId, resolution)` and
   `resumed()`. Turns that wait for an answer when the upgrade is made are not carried over.

@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Steering;
@@ -135,7 +136,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public Turn getTurn(TurnId id) {
-        return turnService().find(id).orElseThrow(() -> new IllegalArgumentException("There is no turn " + id.value()));
+        return turnService().findTurn(id).orElseThrow(() -> new IllegalArgumentException("There is no turn " + id.value()));
     }
 
     @Override
@@ -145,10 +146,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
-    public void submitResume(TurnId id, InterruptionAnswer... answers) {
-        if (answers.length > 0) {
-            turnService().resume(id, List.of(answers), TurnListener.NOBODY);
-        }
+    public AnswerDelivery submitResume(TurnId id, InterruptionAnswer... answers) {
+        return turnService().submitResume(id, List.of(answers));
     }
 
     @Override

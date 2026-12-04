@@ -70,6 +70,14 @@ public final class ToolCallHistory {
         java.util.Map<String, ToolCall> calls = new java.util.LinkedHashMap<>();
         java.util.Map<String, TurnMessage> messageByCallId = new java.util.HashMap<>();
 
+        // The calls whose approval nobody answered in time, as their stored questions say.
+        java.util.Set<String> approvalTimedOut = new java.util.HashSet<>();
+        for (ManagedMessage m : sorted) {
+            if (m.message().interruptionTimedOut()) {
+                m.message().callId().ifPresent(approvalTimedOut::add);
+            }
+        }
+
         // Reserve the slots: the thought that led to the calls, then one per call.
         for (ManagedMessage m : sorted) {
             if (m.sequence() <= fromSeq || m.sequence() >= toSeq) continue;
@@ -128,7 +136,8 @@ public final class ToolCallHistory {
                 } else {
                     displayName = toolName;
                     header = failed
-                            ? TaskCardComponent.failedToolHeader(displayName, duration, result)
+                            ? TaskCardComponent.failedToolHeader(displayName, duration, result,
+                                    approvalTimedOut.contains(callId))
                             : TaskCardComponent.doneToolHeader(displayName, duration);
                 }
 

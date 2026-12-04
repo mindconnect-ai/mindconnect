@@ -159,7 +159,7 @@ class BackgroundSubAgentCommandTest {
         assertThat(result.get("text").asText()).isEqualTo("Started.");
         JsonNode interruption = result.get("interruptions").get(0);
         assertThat(interruption.get("id").asText()).isEqualTo("b1");
-        assertThat(interruption.get("tool").asText()).isEqualTo("bash");
+        assertThat(interruption.get("toolName").asText()).isEqualTo("bash");
         assertThat(interruption.get("sessionId").asText()).isNotEqualTo(session);
         assertThat(project.resolve("ran.txt")).doesNotExist();
         assertThat(mc().run("pending", session).exitCode()).isEqualTo(10);

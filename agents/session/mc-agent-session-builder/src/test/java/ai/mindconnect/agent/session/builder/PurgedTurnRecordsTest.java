@@ -108,8 +108,8 @@ class PurgedTurnRecordsTest {
         forgotten(first);
 
         assertThat(runtime.getMessages(session.id())).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
-        assertThat(turns().find(first)).isEmpty();
-        assertThat(turns().messages(session.id(), first)).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
+        assertThat(turns().findTurn(first)).isEmpty();
+        assertThat(turns().getMessages(session.id(), first)).extracting(TurnMessage::text).containsExactly("Hi.", "Hello.");
         assertThat(turns().unfinishedTurn(session.id())).isEmpty();
         assertThat(turns().openInterruptions(session.id())).isEmpty();
         assertThat(turns().waitingMessages(session.id())).isEmpty();
@@ -143,13 +143,13 @@ class PurgedTurnRecordsTest {
         // The next turn stands behind the one that waits, not beside it.
         Turn next = queued(session.id(), "Now this.");
         assertThat(turns().waitingMessages(session.id())).extracting(message -> message.text()).containsExactly("Now this.");
-        assertThat(turns().find(next.id()).orElseThrow().status()).isNotIn(TurnStatus.RUNNING, TurnStatus.COMPLETED);
+        assertThat(turns().findTurn(next.id()).orElseThrow().status()).isNotIn(TurnStatus.RUNNING, TurnStatus.COMPLETED);
 
         model.add(TurnMessage.assistant("Ran it."));
         model.add(TurnMessage.assistant("Did this."));
         // Waited for before it can end: once ended, the queue may forget it before a wait asked later finds it.
         CompletableFuture<Turn> nextStopped = CompletableFuture.supplyAsync(() -> stopped(next.id()));
-        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY).turns().stream().findFirst()).contains(waiting);
+        assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve("c1"))).turns().stream().findFirst()).contains(waiting);
 
         assertThat(nextStopped.get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
@@ -196,10 +196,10 @@ class PurgedTurnRecordsTest {
     /** Waits until the queue has forgotten the turn's records. */
     private void forgotten(TurnId turnId) throws InterruptedException {
         long deadline = System.currentTimeMillis() + LONG_ENOUGH.toMillis();
-        while (turns().find(turnId).isPresent() && System.currentTimeMillis() < deadline) {
+        while (turns().findTurn(turnId).isPresent() && System.currentTimeMillis() < deadline) {
             Thread.sleep(20);
         }
-        assertThat(turns().find(turnId)).as("forgotten after the retention").isEmpty();
+        assertThat(turns().findTurn(turnId)).as("forgotten after the retention").isEmpty();
     }
 
     private TurnService turns() {
@@ -208,7 +208,7 @@ class PurgedTurnRecordsTest {
 
     /** Queues the message as the session's next turn and returns it as it stands then. */
     private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
-        return turnService.find(turnService.submit(
+        return turnService.findTurn(turnService.submit(
                 ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message), TurnListener.NOBODY)).orElseThrow();
     }
 

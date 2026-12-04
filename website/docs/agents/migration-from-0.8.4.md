@@ -289,10 +289,11 @@ config you stored yourself is not changed.
 - The chat stream ends a cancelled turn with `done`, whose `verdict`
   is `CANCELLED`, instead of `error`; every `done` frame carries the turn's answer as `text`. `GET /api/sessions/{id}/stream` closes a cancelled turn
   with that `done` frame and a failed one with an `error` frame, so a second
-  client attached to the session learns that the turn is over. New frames: `approval_resolved` (`verdict` `APPROVED`,
-  `REJECTED`, `TIMED_OUT`) and `steered`; `approval_requested` carries the
-  `turnId`. `GET /api/sessions/{id}/approvals` lists the approvals of the whole
-  session tree.
+  client attached to the session learns that the turn is over. New frames: `steered`, and for what a tool call asks — an approval, a
+  question of `ask_user` — `interruption_requested` and `interruption_resolved` (`verdict` `APPROVED`,
+  `REJECTED`, `TIMED_OUT`, `ANSWERED`) in place of the approval frames. `GET /api/sessions/{id}/interruptions`
+  lists the open questions of the whole session tree and `POST …/interruptions/{interruptionId}/answer`
+  answers one, in place of `…/approvals` ([REST API](./rest-api.md#interruptions)).
 - In Java, a cancelled turn is the event kind `cancelled`
   (`EventType.CANCELLED`, `SessionStreamEvent.Cancelled`) and `error`
   (`EventType.FAILED`, `SessionStreamEvent.Failed`) is a failed turn only.

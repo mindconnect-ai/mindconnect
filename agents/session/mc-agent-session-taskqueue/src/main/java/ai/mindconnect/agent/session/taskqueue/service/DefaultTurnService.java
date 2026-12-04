@@ -2,13 +2,10 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
@@ -44,7 +41,7 @@ import ai.mindconnect.taskqueue.TaskRecord;
  * were submitted.
  *
  * <p>A turn one of whose calls has to ask reads as {@link TurnStatus#INTERRUPTED} until
- * {@link #resume} or {@link #answer} hands the answers to the calls that wait.
+ * {@link #submitResume(TurnId, List)} hands the answers to the calls that wait.
  *
  * <p>What only this object knows is what the turns it ran said — events are
  * heard in the process whose workers published them.
@@ -114,6 +111,13 @@ public final class DefaultTurnService implements TurnService {
         return turn.id();
     }
 
+    @Override
+    public Subscription listen(TurnId turnId, TurnListener listener) {
+        Turn turn = turnTaskMapper.turn(turnId).orElseThrow(() ->
+                new IllegalArgumentException("There is no turn " + turnId));
+        return eventHub.follow(turn.sessionId(), turnId, listener);
+    }
+
     /** Puts the listener in place on the turn, before it is set going; nobody takes no place. */
     private Subscription listen(Turn turn, TurnListener listener) {
         return listener == TurnListener.NOBODY ? () -> { } : eventHub.follow(turn.sessionId(), turn.id(), listener);
@@ -153,7 +157,7 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public Optional<Turn> find(TurnId turnId) {
+    public Optional<Turn> findTurn(TurnId turnId) {
         return turnTaskMapper.turn(turnId);
     }
 
@@ -163,31 +167,21 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
+    public List<TurnMessage> getMessages(SessionId sessionId, TurnId turnId) {
         return sessionStore.messages(sessionId, turnId);
     }
 
     @Override
-    public void resume(TurnId turnId, List<InterruptionAnswer> answers, TurnListener listener) {
+    public AnswerDelivery submitResume(TurnId turnId, List<InterruptionAnswer> answers) {
         Turn turn = turnTaskMapper.turn(turnId).orElseThrow(() ->
                 new IllegalArgumentException("There is no turn " + turnId));
         // All of them looked up first: an answer to a call nobody made must not leave the ones before it delivered.
-        List<List<TaskRecord>> calls = new ArrayList<>();
         for (InterruptionAnswer given : answers) {
-            List<TaskRecord> named = turnTaskMapper.calls(turnId.value(), given.interruptionId());
-            if (named.isEmpty()) {
+            if (turnTaskMapper.calls(turnId.value(), given.interruptionId()).isEmpty()) {
                 throw new IllegalArgumentException("Turn " + turnId + " has no open interruption " + given.interruptionId());
             }
-            calls.add(InterruptionAnswerDispatcher.waiting(named));
         }
-        Subscription place = listen(turn, listener);
-        boolean delivered = false;
-        for (int i = 0; i < answers.size(); i++) {
-            delivered |= answerDispatcher.deliver(calls.get(i), turn, answers.get(i), Optional.empty());
-        }
-        if (!delivered) {
-            place.close();      // nothing goes on because of these answers: no listener stays behind
-        }
+        return submitResume(List.of(turn), answers);
     }
 
     @Override
@@ -211,41 +205,41 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers, TurnListener listener) {
+    public AnswerDelivery submitResume(SessionId sessionId, List<InterruptionAnswer> answers) {
         // The session's own turn first: a sub-agent's call it waits for is found under it, one in the background under its own.
-        List<Turn> unfinished = unfinishedTurnsOfTree(sessionId);
-        Map<TurnId, Subscription> places = new LinkedHashMap<>();
+        return submitResume(unfinishedTurnsOfTree(sessionId), answers);
+    }
+
+    /**
+     * Hands each answer to the call it names under the first of {@code turns} it waits under, and
+     * says what arrived.
+     *
+     * @param turns the turns the answers may be for: one turn, or the turns of a session tree that
+     *              have not ended, the session's own first
+     */
+    private AnswerDelivery submitResume(List<Turn> turns, List<InterruptionAnswer> answers) {
         Set<TurnId> resumed = new LinkedHashSet<>();
         List<InterruptionAnswer> notDelivered = new ArrayList<>();
         for (InterruptionAnswer answer : answers) {
-            hand(answer, unfinished, turn -> places.computeIfAbsent(turn.id(), any -> listen(turn, listener)))
-                    .ifPresentOrElse(resumed::add, () -> notDelivered.add(answer));
+            hand(answer, turns).ifPresentOrElse(resumed::add, () -> notDelivered.add(answer));
         }
         // What an approval for the session covers besides: the caller gave no such answer, so none of them is reported back.
-        for (InterruptionAnswer covered : InterruptionAnswerDispatcher.sessionApprovals(answers, openInterruptions(unfinished))) {
-            hand(covered, unfinished, turn -> places.computeIfAbsent(turn.id(), any -> listen(turn, listener)))
-                    .ifPresent(resumed::add);
+        for (InterruptionAnswer covered : InterruptionAnswerDispatcher.sessionApprovals(answers, openInterruptions(turns))) {
+            hand(covered, turns).ifPresent(resumed::add);
         }
-        places.forEach((turnId, place) -> {
-            if (!resumed.contains(turnId)) {
-                place.close();      // nothing goes on because of these answers: no listener stays behind
-            }
-        });
         return new AnswerDelivery(List.copyOf(resumed), notDelivered);
     }
 
     /**
      * Hands the answer to the call it names under the first of the turns it waits under.
      *
-     * @param unfinished the turns of the session tree that have not ended, the session's own first
-     * @param listening  puts the listener in place on that turn, before the answer is handed over
+     * @param turns the turns the answer may be for, in the order they are looked through
      * @return the turn that took the answer; empty when it was not delivered
      */
-    private Optional<TurnId> hand(InterruptionAnswer answer, List<Turn> unfinished, Consumer<Turn> listening) {
-        for (Turn turn : unfinished) {
+    private Optional<TurnId> hand(InterruptionAnswer answer, List<Turn> turns) {
+        for (Turn turn : turns) {
             List<TaskRecord> waiting = answerDispatcher.waiting(turn.id(), answer);
             if (!waiting.isEmpty()) {
-                listening.accept(turn);
                 return answerDispatcher.deliver(waiting, turn, answer, Optional.empty())
                         ? Optional.of(turn.id()) : Optional.empty();
             }

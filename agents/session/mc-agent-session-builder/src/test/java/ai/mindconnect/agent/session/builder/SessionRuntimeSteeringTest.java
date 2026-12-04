@@ -226,7 +226,7 @@ class SessionRuntimeSteeringTest {
         Turn ended = started.get(10, TimeUnit.SECONDS);
         assertThat(accepted).containsExactly(Steering.ACCEPTED);
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turnService.messages(ended.sessionId(), ended.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
+        assertThat(turnService.getMessages(ended.sessionId(), ended.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
                 .extracting(TurnMessage::text).containsExactly("Compare the vendors.", "Skip vendor C.");
     }
 
@@ -285,7 +285,7 @@ class SessionRuntimeSteeringTest {
         Turn ended = stood(turn.id());
 
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("A and B.");
-        assertThat(turnService.messages(turn.sessionId(), turn.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
+        assertThat(turnService.getMessages(turn.sessionId(), turn.id())).filteredOn(m -> m.type() == TurnMessage.Type.USER)
                 .extracting(TurnMessage::text)
                 .containsExactly("Compare the vendors.", "Skip vendor C.", "And keep it short.");
         assertThat(turnService.waitingMessages(session.id())).isEmpty();
@@ -391,9 +391,9 @@ class SessionRuntimeSteeringTest {
         assertThat(model.nextRequest().userTexts()).containsExactly("Compare the vendors.", "And translate it.");
         model.answer(TurnMessage.assistant("A und B."));
         assertThat(stood(afterIt.id()).status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turnService.find(followUp.id())).hasValueSatisfying(turn ->
+        assertThat(turnService.findTurn(followUp.id())).hasValueSatisfying(turn ->
                 assertThat(turn.status()).isEqualTo(TurnStatus.CANCELLED));
-        assertThat(turnService.messages(followUp.sessionId(), followUp.id())).isEmpty();
+        assertThat(turnService.getMessages(followUp.sessionId(), followUp.id())).isEmpty();
     }
 
     @Test
@@ -435,7 +435,7 @@ class SessionRuntimeSteeringTest {
 
     /** Queues the message as the session's next turn and returns it as it stands then. */
     private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
-        return turnService.find(turnService.submit(
+        return turnService.findTurn(turnService.submit(
                 ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message), TurnListener.NOBODY)).orElseThrow();
     }
 

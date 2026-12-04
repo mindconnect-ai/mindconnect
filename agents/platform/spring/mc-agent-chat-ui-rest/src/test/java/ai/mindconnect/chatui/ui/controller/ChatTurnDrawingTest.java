@@ -192,9 +192,9 @@ class ChatTurnDrawingTest {
         Page page = attach();
 
         controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
-        page.waitFor(frame -> frame.contains("approval-c1"));
+        page.waitFor(frame -> frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
-        controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE);
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
 
         page.waitFor(frame -> frame.contains("chat-typing"), answeredAt);
         assertThat(page.since(0)).as("the card stands from the call on, as running")
@@ -218,14 +218,14 @@ class ChatTurnDrawingTest {
         Page page = attach();
 
         controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
-        page.waitFor(frame -> frame.contains("approval-c1"));
+        page.waitFor(frame -> frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
         // As the REST API or another tab answers: not through this chat's endpoint.
-        registry.get(TurnService.class).answer(chat, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY).turns().stream().findFirst();
+        registry.get(TurnService.class).submitResume(chat, List.of(InterruptionAnswer.approve("c1"))).turns().stream().findFirst();
 
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
         List<String> after = page.since(answeredAt);
-        assertThat(after).anyMatch(frame -> frame.contains("approval-c1"));
+        assertThat(after).anyMatch(frame -> frame.contains("interruption-c1"));
         assertThat(after).anyMatch(frame -> frame.contains(runningCard()) && frame.contains("slow done"));
         assertThat(after).anyMatch(frame -> frame.contains("It ran."));
     }
@@ -237,15 +237,15 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("It ran."));
         Page page = attach();
         controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
-        page.waitFor(frame -> frame.contains("approval-c1"));
+        page.waitFor(frame -> frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
-        controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE);
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
         page.waitFor(frame -> frame.contains("chat-typing"), answeredAt);
 
         String reloaded = new ObjectMapper().writeValueAsString(controller.getSession(chat.value(), ALICE).getBody());
 
         assertThat(reloaded).contains(runningCard()).contains("slow — running").contains("chat-form--streaming")
-                .doesNotContain("approval-c1");
+                .doesNotContain("interruption-c1");
         assertThat(sessionStreams.catchUp(SessionOwnership.channelOf(chat)).orElseThrow().bubblePatch())
                 .as("a page joining now gets the typing bubble").contains("chat-typing");
     }
@@ -266,9 +266,9 @@ class ChatTurnDrawingTest {
         page.waitFor(frame -> frame.contains("chat-form--streaming"));
         assertThat(page.since(0)).as("the list as stored, with the call running and its question open")
                 .anyMatch(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains(runningCard())
-                        && frame.contains("approval-c1"));
+                        && frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
-        controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE);
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
 
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
         assertThat(page.since(answeredAt)).anyMatch(frame -> frame.contains(runningCard()) && frame.contains("slow done"))
@@ -284,8 +284,8 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         Page page = attach();
         controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
-        page.waitFor(frame -> frame.contains("approval-c1"));
-        controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE);
+        page.waitFor(frame -> frame.contains("interruption-c1"));
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
         assertThat(slowRuns.await(10, TimeUnit.SECONDS)).isTrue();
         TimeUnit.MILLISECONDS.sleep(120);
 
@@ -402,15 +402,15 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         Page page = attach();
         controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
-        page.waitFor(frame -> frame.contains("approval-c1"));
+        page.waitFor(frame -> frame.contains("interruption-c1"));
 
         int stoppedAt = page.frames.size();
         assertThat(controller.cancelChat(chat.value(), ALICE).getStatusCode().value()).isEqualTo(204);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         assertThat(page.since(stoppedAt)).as("the card goes, in both shapes it can have")
-                .anyMatch(frame -> frame.contains("{\"op\":\"REMOVE\",\"targetId\":\"approval-wrapper-approval-c1\"")
-                        && frame.contains("{\"op\":\"REMOVE\",\"targetId\":\"approval-c1\""))
+                .anyMatch(frame -> frame.contains("{\"op\":\"REMOVE\",\"targetId\":\"interruption-wrapper-interruption-c1\"")
+                        && frame.contains("{\"op\":\"REMOVE\",\"targetId\":\"interruption-c1\""))
                 .anyMatch(frame -> frame.contains("The turn was cancelled."));
         // Whichever is told first, the turn's end or the result that closes its call: the last list is the stored one.
         String notice = "turn-cancelled-" + runtime.sessionManagement().getMessages(chat).get(0).message().turnId().value();
@@ -420,10 +420,10 @@ class ChatTurnDrawingTest {
         String live = page.since(stoppedAt).stream().filter(stored).reduce((first, last) -> last).orElseThrow();
         String reloaded = rendered();
         assertThat(live).as("the open page: the call closed, the note under it, no question")
-                .doesNotContain("approval-c1").doesNotContain(runningCard());
+                .doesNotContain("interruption-c1").doesNotContain(runningCard());
         assertThat(reloaded).as("a page rendered now shows the same")
                 .contains("Cancelled by user before the tool finished").contains(notice)
-                .doesNotContain("approval-c1").doesNotContain(runningCard());
+                .doesNotContain("interruption-c1").doesNotContain(runningCard());
     }
 
     @Test
@@ -435,17 +435,17 @@ class ChatTurnDrawingTest {
         controller.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
 
         assertThat(holdRuns.await(10, TimeUnit.SECONDS)).isTrue();
-        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("approval-c1"));
+        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-c1"));
         assertThat(page.since(0)).as("the call beside it has no result yet").noneMatch(frame -> frame.contains("hold done"));
         assertThat(rendered()).as("a page rendered now shows the question, and both calls running")
-                .contains("approval-c1").contains(runningCard("c1")).contains(runningCard("h1"));
+                .contains("interruption-c1").contains(runningCard("c1")).contains(runningCard("h1"));
 
         int answeredAt = page.frames.size();
         slowMayFinish.countDown();
-        controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE);
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
         page.waitFor(frame -> frame.contains(runningCard("c1")) && frame.contains("slow done"), answeredAt);
         assertThat(rendered()).as("answered, the question is gone from a page rendered while the other call runs on")
-                .doesNotContain("approval-c1").contains("slow done").contains(runningCard("h1"));
+                .doesNotContain("interruption-c1").contains("slow done").contains(runningCard("h1"));
 
         holdMayFinish.countDown();
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
@@ -462,14 +462,14 @@ class ChatTurnDrawingTest {
 
         controller.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
 
-        page.waitFor(frame -> frame.contains("approval-c1"));
+        page.waitFor(frame -> frame.contains("interruption-c1"));
         page.waitFor(frame -> frame.contains("echo early") && frame.contains("-e1-summary"));
         assertThat(page.since(0)).as("the question still stands").noneMatch(ChatTurnDrawingTest::isDone)
-                .noneMatch(frame -> takesAway(frame, "approval-c1"));
+                .noneMatch(frame -> takesAway(frame, "interruption-c1"));
         assertThat(rendered()).as("a page rendered now shows the result, the other call running and its question")
-                .contains("echo early").contains(runningCard("c1")).contains("approval-c1");
+                .contains("echo early").contains(runningCard("c1")).contains("interruption-c1");
 
-        controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE);
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
         page.waitFor(ChatTurnDrawingTest::isDone);
     }
 
@@ -481,24 +481,24 @@ class ChatTurnDrawingTest {
         slowMayFinish.countDown();
         Page page = attach();
         controller.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
-        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("approval-c1"));
-        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("approval-c2"));
-        assertThat(rendered()).contains("approval-c1").contains("approval-c2");
+        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-c1"));
+        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-c2"));
+        assertThat(rendered()).contains("interruption-c1").contains("interruption-c2");
 
         int answeredAt = page.frames.size();
         String answered = new ObjectMapper().writeValueAsString(
-                controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE).getBody());
+                controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE).getBody());
 
-        assertThat(answered).as("the answer takes its own card away").contains("\"approval-c1\"").doesNotContain("approval-c2");
+        assertThat(answered).as("the answer takes its own card away").contains("\"interruption-c1\"").doesNotContain("interruption-c2");
         page.waitFor(frame -> frame.contains(runningCard("c1")) && frame.contains("slow done"), answeredAt);
         assertThat(page.since(answeredAt)).as("the other question stands on the open page")
-                .noneMatch(frame -> takesAway(frame, "approval-c2"))
+                .noneMatch(frame -> takesAway(frame, "interruption-c2"))
                 .noneMatch(ChatTurnDrawingTest::isDone);
-        assertThat(rendered()).as("and on a page rendered now").contains("approval-c2").doesNotContain("approval-c1");
+        assertThat(rendered()).as("and on a page rendered now").contains("interruption-c2").doesNotContain("interruption-c1");
 
-        controller.approvalAnswered(chat.value(), "c2", true, "once", ALICE);
+        controller.interruptionAnswered(chat.value(), "c2", true, false, null, ALICE);
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
-        assertThat(rendered()).doesNotContain("approval-c2");
+        assertThat(rendered()).doesNotContain("interruption-c2");
     }
 
     @Test
@@ -507,20 +507,20 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("It ran."));
         Page page = attach();
         controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
-        page.waitFor(frame -> frame.contains("approval-c1"));
-        registry.get(TurnService.class).answer(chat, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        page.waitFor(frame -> frame.contains("interruption-c1"));
+        registry.get(TurnService.class).submitResume(chat, List.of(InterruptionAnswer.approve("c1")));
 
         String answered = new ObjectMapper().writeValueAsString(
-                controller.approvalAnswered(chat.value(), "c1", false, "once", ALICE).getBody());
+                controller.interruptionAnswered(chat.value(), "c1", false, false, null, ALICE).getBody());
 
         assertThat(answered).as("nothing waits for the answer: the stale card goes").contains("\"op\":\"REMOVE\"")
-                .contains("\"approval-c1\"");
+                .contains("\"interruption-c1\"");
         assertThat(slowRuns.await(10, TimeUnit.SECONDS)).as("the first answer counted").isTrue();
     }
 
     /**
-     * The chat has no card for a question that is no approval; what the endpoint answers such a
-     * question with is not taken, and the question stays open: nothing is taken off the page for it.
+     * A decision is no answer to a question in words: it is not taken, the question stays open and
+     * its card stays on the page.
      */
     @Test
     void an_answer_that_is_not_taken_takes_nothing_off_the_page_while_its_question_is_open() throws Exception {
@@ -530,32 +530,81 @@ class ChatTurnDrawingTest {
         controller.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
         eventually(() -> !registry.get(TurnService.class).openInterruptions(chat).isEmpty());
 
-        String answered = new ObjectMapper().writeValueAsString(
-                controller.approvalAnswered(chat.value(), "q1", true, "once", ALICE).getBody());
+        String decided = new ObjectMapper().writeValueAsString(
+                controller.interruptionAnswered(chat.value(), "q1", true, false, null, ALICE).getBody());
+        String wordless = new ObjectMapper().writeValueAsString(
+                controller.interruptionAnswered(chat.value(), "q1", null, null, Map.of("text", "  "), ALICE).getBody());
 
-        assertThat(registry.get(TurnService.class).openInterruptions(chat)).as("an approval answers no question in words")
+        assertThat(registry.get(TurnService.class).openInterruptions(chat)).as("neither answers a question in words")
                 .extracting(ai.mindconnect.agent.loop.domain.Interruption::id).containsExactly("q1");
-        assertThat(answered).doesNotContain("REMOVE");
+        assertThat(decided).doesNotContain("REMOVE");
+        assertThat(wordless).doesNotContain("REMOVE");
+        assertThat(rendered()).contains("interruption-q1");
     }
 
     @Test
-    void a_question_to_the_user_answered_in_words_ends_its_call_with_the_answer_as_the_result() throws Exception {
+    void a_question_to_the_user_has_a_card_with_its_text_live_and_reloaded_and_the_reply_is_the_calls_result()
+            throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which stage?")))));
         script.add(TurnMessage.assistant("Staging it is."));
         Page page = attach();
         controller.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
-        eventually(() -> !registry.get(TurnService.class).openInterruptions(chat).isEmpty());
-        assertThat(rendered()).as("the call stands as running while it asks; the chat has no card for the question")
-                .contains(runningCard("q1")).doesNotContain("approval-q1");
+
+        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-q1")
+                && frame.contains("Which stage?") && frame.contains("interruption-reply-q1"));
+        assertThat(rendered()).as("a page rendered now shows the same card, and the call as running while it asks")
+                .contains("interruption-q1").contains("Which stage?").contains("interruption-reply-q1")
+                .contains(runningCard("q1"));
 
         int answeredAt = page.frames.size();
-        registry.get(TurnService.class).answer(chat, List.of(InterruptionAnswer.text("q1", "On staging")), TurnListener.NOBODY);
+        String answered = new ObjectMapper().writeValueAsString(controller.interruptionAnswered(
+                chat.value(), "q1", null, null, Map.of("text", "On staging"), ALICE).getBody());
 
+        assertThat(answered).as("the answer takes its card away").contains("\"op\":\"REMOVE\"").contains("\"interruption-q1\"");
+        page.waitFor(frame -> takesAway(frame, "interruption-q1"), answeredAt);
         page.waitFor(frame -> frame.contains(runningCard("q1")) && frame.contains("On staging"), answeredAt);
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
-        assertThat(page.since(0)).as("the question was drawn as no card of its own").noneMatch(frame -> frame.contains("approval-q1"));
-        assertThat(rendered()).as("a page rendered now shows the answer as the call's result")
-                .contains("On staging").contains("Staging it is.").doesNotContain(runningCard("q1"));
+        assertThat(rendered()).as("a page rendered now shows the answer as the call's result, and no card")
+                .contains("On staging").contains("Staging it is.").doesNotContain(runningCard("q1"))
+                .doesNotContain("interruption-q1");
+    }
+
+    @Test
+    void a_question_answered_elsewhere_takes_its_card_off_the_open_page() throws Exception {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which stage?")))));
+        script.add(TurnMessage.assistant("Staging it is."));
+        Page page = attach();
+        controller.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
+        page.waitFor(frame -> frame.contains("interruption-q1"));
+
+        int answeredAt = page.frames.size();
+        registry.get(TurnService.class).submitResume(chat, List.of(InterruptionAnswer.text("q1", "On staging")));
+
+        page.waitFor(frame -> takesAway(frame, "interruption-q1"), answeredAt);
+        page.waitFor(frame -> frame.contains(runningCard("q1")) && frame.contains("On staging"), answeredAt);
+        page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
+    }
+
+    @Test
+    void an_approval_nobody_answered_in_time_says_so_on_the_calls_card_live_and_reloaded() throws Exception {
+        runtime.close();
+        start(new ManagementRuntimeBuilder().modelGateway(model)
+                .setting(ai.mindconnect.agent.plugin.permission.PermissionPlugin.APPROVAL_TIME_LIMIT,
+                        java.time.Duration.ofMillis(300)));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
+        script.add(TurnMessage.assistant("Nobody said yes."));
+        Page page = attach();
+
+        controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        page.waitFor(frame -> frame.contains("interruption-c1"));
+        page.waitFor(ChatTurnDrawingTest::isDone);
+
+        String timedOut = TaskCardComponent.failedToolHeader("slow", 0, "", true);
+        assertThat(page.since(0)).as("the question goes, and the call's card says why it did not run")
+                .anyMatch(frame -> takesAway(frame, "interruption-c1"))
+                .anyMatch(frame -> frame.contains(runningCard("c1")) && frame.contains(timedOut));
+        assertThat(rendered()).as("a page rendered now says the same").contains(timedOut)
+                .doesNotContain("(not approved)").doesNotContain("interruption-c1");
     }
 
     @Test
@@ -582,17 +631,17 @@ class ChatTurnDrawingTest {
                 .doesNotContain(TaskCardComponent.failedSubAgentHeader("helper"));
 
         helperMayAnswer.countDown();
-        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("approval-h1"), idleAt);
+        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-h1"), idleAt);
         assertThat(page.since(idleAt)).as("no turn of the chat began for it").noneMatch(frame -> frame.contains("chat-form--streaming"));
-        assertThat(rendered()).as("a page rendered now shows the same card").contains("approval-h1");
+        assertThat(rendered()).as("a page rendered now shows the same card").contains("interruption-h1");
 
-        controller.approvalAnswered(chat.value(), "h1", true, "once", ALICE);
+        controller.interruptionAnswered(chat.value(), "h1", true, false, null, ALICE);
 
         // The sub-agent's turn ends, and its report starts a turn of the chat, which ends too.
         eventually(() -> registry.get(TurnService.class).sessionStatus(chat)
                 == ai.mindconnect.agent.session.domain.SessionStatus.IDLE);
         assertThat(rendered()).contains(TaskCardComponent.historicSubAgentHeader("helper"))
-                .doesNotContain(TaskCardComponent.runningSubAgentHeader("helper")).doesNotContain("approval-h1");
+                .doesNotContain(TaskCardComponent.runningSubAgentHeader("helper")).doesNotContain("interruption-h1");
     }
 
     @Test
@@ -619,9 +668,9 @@ class ChatTurnDrawingTest {
         Page page = attach();
 
         controller.chatStream(chat.value(), Map.of("message", "First question."), ALICE);
-        page.waitFor(frame -> frame.contains("approval-c1"));
+        page.waitFor(frame -> frame.contains("interruption-c1"));
         controller.chatStream(chat.value(), Map.of("message", "Second question."), ALICE);
-        controller.approvalAnswered(chat.value(), "c1", true, "once", ALICE);
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
         slowMayFinish.countDown();
 
         eventually(() -> page.since(0).stream().filter(ChatTurnDrawingTest::isDone).count() == 2);

@@ -11,7 +11,6 @@ import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -31,7 +30,9 @@ import ai.mindconnect.agentrest.stream.IncompleteFrame;
 import ai.mindconnect.agentrest.dto.SessionMessageResponse;
 import ai.mindconnect.agentrest.dto.SessionResponse;
 import ai.mindconnect.agentrest.dto.StartSessionRequest;
-import ai.mindconnect.agentrest.dto.ToolApproval;
+import ai.mindconnect.agentrest.dto.AnswerDeliveryJson;
+import ai.mindconnect.agentrest.dto.InterruptionAnswerJson;
+import ai.mindconnect.agentrest.dto.InterruptionJson;
 import ai.mindconnect.agentrest.dto.UpdateToolsRequest;
 import ai.mindconnect.agentrest.stream.UserEventFrame;
 import ai.mindconnect.agentrest.dto.WorkingMemoryResponse;
@@ -41,6 +42,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -345,8 +347,9 @@ public class AgentApiController {
             description = "Submits the message (plain-text body) and streams the turn as "
                     + "Server-Sent Events: token deltas, tool calls, task updates, then a final "
                     + "Done frame. The stream closes when the turn completes or fails, or with an "
-                    + "incomplete frame when it waits for an approval: answer with "
-                    + "POST …/approvals/{callId}; the session's stream carries the turn on.")
+                    + "incomplete frame when it waits for an answer — to a tool approval, to a question "
+                    + "to the user: answer with POST …/interruptions/{interruptionId}/answer; the "
+                    + "session's stream carries the turn on.")
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streaming(@PathVariable String sessionId, @RequestBody String message,
                                 @CurrentUser UserId caller) {
@@ -410,7 +413,7 @@ public class AgentApiController {
 
     /**
      * Starts the turn and streams it as Server-Sent Events until it ends. A turn
-     * that waits at the approval gate ends the stream with an {@code incomplete}
+     * that waits for an answer ends the stream with an {@code incomplete}
      * frame; the session's stream carries it on once it is answered.
      */
     private SseEmitter streamTurn(SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> parts) {
@@ -432,7 +435,7 @@ public class AgentApiController {
 
             @Override
             public void asked(TurnId turnId) {
-                sendFrame(emitter, IncompleteFrame.of(turnId.value(), openApprovals(sessionId)));
+                sendFrame(emitter, IncompleteFrame.of(turnId.value(), openInterruptions(sessionId)));
             }
 
             @Override
@@ -526,11 +529,11 @@ public class AgentApiController {
             description = "The reconnect story: replays every buffered event after afterSeq, "
                     + "then continues live — a running turn's partial answer included. The "
                     + "first frame is {type:'attached'} with the buffer bounds, the live "
-                    + "turn (null when idle) and the approvals that wait (pendingApprovals); a "
+                    + "turn (null when idle) and the questions that wait (interruptions); a "
                     + "firstBufferedSeq beyond afterSeq+1 means the replay has a gap and the client "
                     + "should refresh from the history. Every following frame carries seq (the "
                     + "cursor for the next reconnect), turnId and run around the usual event payload. "
-                    + "The stream stays open across everything — a turn that waits for an approval, "
+                    + "The stream stays open across everything — a turn that waits for an answer, "
                     + "the answer, the continuation, later turns, turns the server starts itself — "
                     + "until the client disconnects or the session is deleted; after a dropped "
                     + "connection, reattaching with the last seen seq is the intended loop. "
@@ -563,7 +566,7 @@ public class AgentApiController {
                     compactMapper.writeValueAsString(new AttachedFrame("attached",
                             attachment.firstBufferedSeq(), attachment.latestSeq(),
                             attachment.liveTurnId(), attachment.liveTurnId() == null ? null : 1,
-                            openApprovals(id))),
+                            openInterruptions(id))),
                     MediaType.APPLICATION_JSON));
         } catch (Exception e) {
             attachment.subscription().close();
@@ -654,54 +657,48 @@ public class AgentApiController {
                 "compressedMessages", compressed));
     }
 
-    @Operation(tags = "Sessions", summary = "List the open approval requests",
-            description = "The still-unanswered questions of this conversation, oldest first — "
-                    + "root tool calls and the ones bubbled up from sub-agents alike. The "
-                    + "stream announces a request only in the moment it is raised, so a client "
-                    + "that connects later (or reattaches after a restart) rebuilds its cards "
-                    + "from here. Each entry's content is the call JSON the card shows.")
-    @GetMapping("/sessions/{sessionId}/approvals")
-    public List<ToolApproval> openApprovals(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        List<ToolApproval> open = openApprovals(owned(sessionId, caller));
-        log.info("GET /api/sessions/{}/approvals → {} open", sessionId, open.size());
+    @Operation(tags = "Sessions", summary = "List the open interruptions",
+            description = "What tool calls of this conversation ask a person and nobody has answered "
+                    + "yet, of every kind — a tool approval, a question to the user — a sub-agent's "
+                    + "like the session's own. The stream tells of a question only in the moment it "
+                    + "is asked, so a client that connects later (or reattaches after a restart) "
+                    + "rebuilds its cards from here. 404 when the session is not the caller's.")
+    @GetMapping("/sessions/{sessionId}/interruptions")
+    public List<InterruptionJson> openInterruptions(@PathVariable String sessionId, @CurrentUser UserId caller) {
+        List<InterruptionJson> open = openInterruptions(owned(sessionId, caller));
+        log.info("GET /api/sessions/{}/interruptions → {} open", sessionId, open.size());
         return open;
     }
 
-    @Operation(tags = "Sessions", summary = "Answer an approval request",
-            description = "Deny, allow once, or allow the tool for the rest of the session "
-                    + "(scope=once|session). The callId is the whole identity. No stream: the "
-                    + "turn goes on the moment the decision arrives, seen on the session's event "
-                    + "stream. 204 when it was delivered, 404 when it was not: nothing waits under "
-                    + "that callId — somebody answered first, the approval time limit rejected the "
-                    + "call, its turn has ended, or no such call asked.")
-    @PostMapping("/sessions/{sessionId}/approvals/{callId}")
-    public ResponseEntity<Void> answerApproval(@PathVariable String sessionId,
-                                               @PathVariable String callId,
-                                               @RequestParam boolean approved,
-                                               @RequestParam(defaultValue = "once") String scope,
-                                               @CurrentUser UserId caller) {
-        boolean delivered = sessionTurns.answerApproval(owned(sessionId, caller), callId, approved,
-                "session".equalsIgnoreCase(scope)).isPresent();
-        log.info("POST /api/sessions/{}/approvals/{} approved={} scope={} → delivered={}",
-                sessionId, callId, approved, scope, delivered);
-        return delivered ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+    @Operation(tags = "Sessions", summary = "Answer an interruption",
+            description = "The body is a decision on a tool approval — {approved, remember, note}: "
+                    + "allow once, allow the tool for the rest of the session, or reject with a note "
+                    + "for the model — or a reply in words to every other kind — {text}, which becomes "
+                    + "the call's result. No stream: the turn goes on the moment the answer arrives, "
+                    + "seen on the session's event stream. The response says what became of the answer "
+                    + "({delivered, turns, reason}): 200 when it was delivered; 404 with reason NOT_OPEN "
+                    + "when nothing waits under that id — somebody answered first, the approval time "
+                    + "limit rejected the call, its turn has ended, or no such call asked; 409 with "
+                    + "reason WRONG_KIND when the question is of the other kind and stays open; 400 "
+                    + "for a body that is neither a decision nor a reply, or both.")
+    @PostMapping("/sessions/{sessionId}/interruptions/{interruptionId}/answer")
+    public ResponseEntity<AnswerDeliveryJson> answerInterruption(@PathVariable String sessionId,
+                                                                 @PathVariable String interruptionId,
+                                                                 @RequestBody InterruptionAnswerJson answer,
+                                                                 @CurrentUser UserId caller) {
+        AnswerDeliveryJson delivery = sessionTurns.submitResume(owned(sessionId, caller), answer.answerTo(interruptionId));
+        log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={} reason={}",
+                sessionId, interruptionId, delivery.delivered(), delivery.reason());
+        HttpStatus status = delivery.delivered() ? HttpStatus.OK
+                : delivery.reason() == AnswerDeliveryJson.Reason.WRONG_KIND ? HttpStatus.CONFLICT : HttpStatus.NOT_FOUND;
+        return ResponseEntity.status(status).body(delivery);
     }
 
-    /** What the session's turn waits for, as the approval cards a client draws. */
-    private List<ToolApproval> openApprovals(SessionId sessionId) {
+    /** What the session tree waits for, as a client draws it. */
+    private List<InterruptionJson> openInterruptions(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
-                .filter(open -> open.toolApproval().isPresent())
-                .map(open -> new ToolApproval(open.id(), open.call().callId(), open.call().toolName(),
-                        callJson(open), open.sessionId(), sessionId, null, null, open.approvableForSession()))
+                .map(open -> InterruptionJson.of(open, sessionTurns.requestedAt(open).orElse(null)))
                 .toList();
-    }
-
-    private String callJson(Interruption open) {
-        try {
-            return compactMapper.writeValueAsString(open.call().arguments());
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            return "{}";
-        }
     }
 
     @jakarta.annotation.PreDestroy

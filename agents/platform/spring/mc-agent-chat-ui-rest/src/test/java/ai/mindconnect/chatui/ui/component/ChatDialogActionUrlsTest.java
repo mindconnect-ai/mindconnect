@@ -1,6 +1,9 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -12,12 +15,12 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The chat page's dialogs and shell: approval cards, the settings dialog, the
+ * The chat page's dialogs and shell: the cards of what a call asks, the settings dialog, the
  * sidebar's New chat, and removing an attachment.
  *
- * <p>The approval card is the one worth watching. Its three buttons differed
- * only in two query values glued onto a shared base string; they are now
- * arguments, so the builder writes the query and encodes callId.
+ * <p>The card of an approval is the one worth watching. Its three buttons differ
+ * only in two query values; they are arguments, so the builder writes the query
+ * and encodes the call's id.
  *
  * <p>URLs carry the bare session id value, never {@code namespace/value}.
  */
@@ -32,44 +35,77 @@ class ChatDialogActionUrlsTest {
 
     @Test
     void theThreeApprovalButtonsDifferOnlyInTheirAnswer() throws Exception {
-        String out = json(ApprovalCardComponent.approvalCard(SESSION, "call-1",
-                new ApprovalCardComponent.ApprovalCall("bash", "{}", true), "12:00", null));
+        String out = json(InterruptionCardComponent.card(SESSION, approval("call-1", "bash", true), "{}", "12:00", null));
 
-        String base = "/chat/api/sessions/" + SESSION_VALUE + "/approval?callId=call-1";
-        assertThat(out).contains("\"url\":\"" + base + "&approved=false&scope=once\"");
-        assertThat(out).contains("\"url\":\"" + base + "&approved=true&scope=once\"");
-        assertThat(out).contains("\"url\":\"" + base + "&approved=true&scope=session\"");
+        String base = "/chat/api/sessions/" + SESSION_VALUE + "/interruptions/answer?interruptionId=call-1";
+        assertThat(out).contains("\"url\":\"" + base + "&approved=false&remember=false\"");
+        assertThat(out).contains("\"url\":\"" + base + "&approved=true&remember=false\"");
+        assertThat(out).contains("\"url\":\"" + base + "&approved=true&remember=true\"");
     }
 
     /** Where an approval for the session would not count (an ask rule), the card does not offer it. */
     @Test
     void aToolThatAsksEveryTimeIsNotOfferedForTheSession() throws Exception {
-        String out = json(ApprovalCardComponent.approvalCard(SESSION, "call-1",
-                new ApprovalCardComponent.ApprovalCall("bash", "{}", false), "12:00", null));
+        String out = json(InterruptionCardComponent.card(SESSION, approval("call-1", "bash", false), "{}", "12:00", null));
 
-        assertThat(out).contains("Reject").contains("Allow once").doesNotContain("scope=session");
+        assertThat(out).contains("Reject").contains("Allow once").doesNotContain("remember=true");
     }
 
-    /** A callId with URL-significant characters must survive as one value. */
+    /** A call id with URL-significant characters must survive as one value. */
     @Test
     void theCallIdIsEncodedByTheBuilder() throws Exception {
-        String out = json(ApprovalCardComponent.approvalCard(SESSION, "call/with space",
-                new ApprovalCardComponent.ApprovalCall("bash", "{}", true), "12:00", null));
+        String out = json(InterruptionCardComponent.card(SESSION, approval("call/with space", "bash", true), "{}",
+                "12:00", null));
 
-        assertThat(out).doesNotContain("callId=call/with space");
-        assertThat(out).contains("callId=call/with%20space&approved=");
+        assertThat(out).doesNotContain("interruptionId=call/with space");
+        assertThat(out).contains("interruptionId=call/with%20space&approved=");
     }
 
     /** A sub-agent session's request, also one in the background, says who asks. */
     @Test
     void anApprovalOfASubAgentSessionNamesThatSession() throws Exception {
-        String own = json(ApprovalCardComponent.approvalCard(SESSION, "call-1",
-                new ApprovalCardComponent.ApprovalCall("bash", "{}", true), "12:00", null));
-        String sub = json(ApprovalCardComponent.approvalCard(SESSION, "call-2",
-                new ApprovalCardComponent.ApprovalCall("restart_service", "{}", true), "12:00", "operator-1"));
+        String own = json(InterruptionCardComponent.card(SESSION, approval("call-1", "bash", true), "{}", "12:00", null));
+        String sub = json(InterruptionCardComponent.card(SESSION, approval("call-2", "restart_service", true), "{}",
+                "12:00", "operator-1"));
 
         assertThat(own).contains("The agent wants to run **`bash`**.");
         assertThat(sub).contains("The sub-agent session **`operator-1`** wants to run **`restart_service`**.");
+    }
+
+    /** A question to the user is the same card with its text and a field for the reply, sent as the form's body. */
+    @Test
+    void aQuestionShowsItsTextAndTakesTheReplyInWords() throws Exception {
+        Interruption question = new Interruption(TurnId.of("t-1"), SESSION, Interruption.USER_INPUT,
+                ToolCall.of("q-1", "ask_user", Map.of("question", "Which stage?")),
+                Map.of(Interruption.QUESTION, "Which stage?"));
+
+        String own = json(InterruptionCardComponent.card(SESSION, question, "{}", "12:00", null));
+        String sub = json(InterruptionCardComponent.card(SESSION, question, "{}", "12:00", "operator-1"));
+
+        assertThat(own).contains("\"id\":\"interruption-q-1\"").contains("Question  [12:00]")
+                .contains("The agent asks:").contains("Which stage?")
+                .contains("\"id\":\"text\",\"label\":\"Your answer\",\"fieldType\":\"TEXTAREA\"").contains("Answer")
+                .contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/interruptions/answer?interruptionId=q-1\"")
+                .contains("interruption-reply-q-1")
+                .doesNotContain("Reject").doesNotContain("Allow once");
+        assertThat(sub).contains("The sub-agent session **`operator-1`** asks:");
+    }
+
+    /** What a tool of its own kind asks has no question in words: the card shows what it asks as data. */
+    @Test
+    void aQuestionOfAToolsOwnKindShowsItsDetailsAndTakesAReplyInWords() throws Exception {
+        Interruption handOff = new Interruption(TurnId.of("t-1"), SESSION, "hand_off",
+                ToolCall.of("h-1", "ask_colleague", Map.of()), Map.of("topic", "refund"));
+
+        String out = json(InterruptionCardComponent.card(SESSION, handOff, "{\"topic\":\"refund\"}", "12:00", null));
+
+        assertThat(out).contains("Answer required  [12:00]").contains("**`ask_colleague`** (`hand_off`)")
+                .contains("refund").contains("\"id\":\"text\",\"label\":\"Your answer\",\"fieldType\":\"TEXTAREA\"");
+    }
+
+    private static Interruption approval(String callId, String tool, boolean forSession) {
+        return new Interruption(TurnId.of("t-1"), SESSION, Interruption.TOOL_APPROVAL,
+                ToolCall.of(callId, tool, Map.of()), Map.of(Interruption.FOR_SESSION, forSession));
     }
 
     @Test

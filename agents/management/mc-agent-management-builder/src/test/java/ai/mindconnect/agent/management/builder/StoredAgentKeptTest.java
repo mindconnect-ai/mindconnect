@@ -169,7 +169,7 @@ class StoredAgentKeptTest {
 
     private static void awaitEnd(TurnService turns, TurnId id) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 10_000;
-        while (!turns.find(id).orElseThrow().status().isFinal()) {
+        while (!turns.findTurn(id).orElseThrow().status().isFinal()) {
             assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
             Thread.sleep(10);
         }

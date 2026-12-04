@@ -19,7 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * The application's REST API as a client calls it, over HTTP and nothing else: agents, sessions, a
- * turn's stream, the session's stream, approvals, stop. What it returns is the JSON the server sent.
+ * turn's stream, the session's stream, what a call asks and its answer, stop. What it returns is the JSON the server sent.
  */
 final class ApiClient {
 
@@ -74,9 +74,10 @@ final class ApiClient {
         return messages;
     }
 
-    List<JsonNode> approvals(String sessionId) {
+    /** What the session tree waits for, of every kind. */
+    List<JsonNode> interruptions(String sessionId) {
         List<JsonNode> open = new ArrayList<>();
-        send("GET", "/api/sessions/" + sessionId + "/approvals", null).forEach(open::add);
+        send("GET", "/api/sessions/" + sessionId + "/interruptions", null).forEach(open::add);
         return open;
     }
 
@@ -105,10 +106,22 @@ final class ApiClient {
                 .header("Accept", "text/event-stream").GET().build());
     }
 
-    /** @return the status: 204 delivered, 404 stale */
-    int answerApproval(String sessionId, String callId, boolean approved, String scope) {
-        return status("POST", "/api/sessions/" + sessionId + "/approvals/" + callId + "?approved=" + approved
-                + "&scope=" + scope);
+    /**
+     * @param answer a decision ({@code approved}, with {@code remember} or {@code note}) or a reply in words ({@code text})
+     * @return the status: 200 delivered, 404 nothing waits under the id, 409 the question is of the other kind
+     */
+    int answer(String sessionId, String interruptionId, Map<String, Object> answer) {
+        try {
+            return client.send(HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/interruptions/"
+                            + interruptionId + "/answer")).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(answer))).build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode();
+        } catch (IOException e) {
+            throw new AssertionError("answering " + interruptionId + " failed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(e);
+        }
     }
 
     /** @return the status: 204 a turn was told to stop, 404 none ran */

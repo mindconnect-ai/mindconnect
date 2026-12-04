@@ -79,7 +79,7 @@ class DeniedToolOfferTest {
             TurnService turns = registry.get(TurnService.class);
             TurnId id = turns.submit(TurnRequest.text(runtime.open(SessionSpec.of(agent)).id(), "Go."), TurnListener.NOBODY);
             long deadline = System.currentTimeMillis() + 10_000;
-            while (!turns.find(id).orElseThrow().standsStill()) {
+            while (!turns.findTurn(id).orElseThrow().standsStill()) {
                 assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
                 Thread.sleep(10);
             }

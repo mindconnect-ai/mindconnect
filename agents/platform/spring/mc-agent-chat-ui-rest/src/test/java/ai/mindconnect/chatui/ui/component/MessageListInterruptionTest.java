@@ -47,26 +47,33 @@ class MessageListInterruptionTest {
         assertThat(rendered(List.of(said, call, answered, result, answer)))
                 .as("the call's card and its result, as the open page showed them")
                 .isEqualTo(rendered(List.of(said, call, result, answer)))
-                .contains("deployed").doesNotContain("approval-c1");
+                .contains("deployed").doesNotContain("interruption-c1");
     }
 
     @Test
     void anOpenQuestionInTheHistoryDrawsNothingEither() throws Exception {
         assertThat(rendered(List.of(said, call, stored(3, question))))
                 .as("its card is what the turn service lists, not the message")
-                .isEqualTo(rendered(List.of(said, call))).doesNotContain("approval-c1");
+                .isEqualTo(rendered(List.of(said, call))).doesNotContain("interruption-c1");
     }
 
     @Test
     void aQuestionDrawnASecondTimeTakesTheCardThePageHasOfItAway() throws Exception {
-        var card = ai.mindconnect.ui.model.UiList.Item.of("approval-c1", "deploy");
+        var card = ai.mindconnect.ui.model.UiList.Item.of("interruption-c1", "deploy");
 
-        String patch = JSON.writeValueAsString(MessageListComponent.appendApprovalCard(new SessionId("s-1"), card));
+        String patch = JSON.writeValueAsString(MessageListComponent.appendInterruptionCard(new SessionId("s-1"), card));
 
         // Both shapes the card may have on a page — rendered with the list, or appended before — go first.
         assertThat(JSON.readTree(patch).findValues("op")).extracting(com.fasterxml.jackson.databind.JsonNode::asText)
                 .containsExactly("REMOVE", "REMOVE", "APPEND");
-        assertThat(patch.indexOf("approval-wrapper-approval-c1")).isLessThan(patch.indexOf("\"APPEND\""));
+        assertThat(patch.indexOf("interruption-wrapper-interruption-c1")).isLessThan(patch.indexOf("\"APPEND\""));
+    }
+
+    @Test
+    void aQuestionThatWaitsNoLongerTakesItsCardAwayInBothShapes() throws Exception {
+        String removed = JSON.writeValueAsString(MessageListComponent.removeInterruptionCard("b1"));
+
+        assertThat(removed).contains("interruption-wrapper-interruption-b1").contains("\"interruption-b1\"");
     }
 
     private static String rendered(List<ManagedMessage> history) throws Exception {

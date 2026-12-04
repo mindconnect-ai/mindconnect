@@ -1,8 +1,12 @@
 package ai.mindconnect.agent.protocol.runtime;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
@@ -31,6 +35,11 @@ final class ResponseTurnListener implements TurnListener {
     public void listening(TurnId turnId, Subscription place) {
         this.turnId = turnId;
         this.place = place;
+    }
+
+    /** Hears the turn no more: its answer was not delivered, so nothing goes on to hear. */
+    void letGo() {
+        place.close();
     }
 
     /** What the turn, or a turn of an agent it called, reports. */
@@ -66,8 +75,7 @@ final class ResponseTurnListener implements TurnListener {
         if (!settled.isDone()) {
             // Read from the turn its stop carried, not from the requests heard on the way.
             assembler.waitingForApproval(turn.interruptions().stream()
-                    .flatMap(open -> open.toolApproval().stream())
-                    .map(AgentRuntimeBackend::toApprovalRequest).toList());
+                    .map(ResponseTurnListener::toApprovalRequest).toList());
             ended(turn);
         }
     }
@@ -81,5 +89,17 @@ final class ResponseTurnListener implements TurnListener {
     /** Blocks until the response is settled: its outcome is in the assembler then. */
     void awaitSettled() {
         settled.join();
+    }
+
+    /**
+     * The question a tool call waits on, as the item a client answers: its kind, the call, and what
+     * whoever answers needs to know — the arguments a tool runs with, the question to the user.
+     */
+    private static ConversationItem.ApprovalRequest toApprovalRequest(Interruption open) {
+        Map<String, Object> payload = new LinkedHashMap<>(open.details());
+        payload.put("callId", open.id());
+        payload.put("name", open.call().toolName());
+        payload.put("arguments", open.runsWith());
+        return new ConversationItem.ApprovalRequest(open.id(), open.kind(), payload, null);
     }
 }

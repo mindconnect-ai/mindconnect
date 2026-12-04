@@ -128,6 +128,55 @@ class AgentRuntimeBackendApprovalTest {
                 .hasMessageContaining("no-such-call");
     }
 
+    @Test
+    void aQuestionToTheUserEndsTheResponseIncompleteAndTheReplyInWordsIsTheCallsResult() {
+        fixture.agent(new AgentDefinition("asking", "Asks the user.", "You ask the user.", ModelSettings.ofModel("any"),
+                List.of(ToolBinding.of("ask_user")), 5, Map.of()));
+        fixture.says("You ask the user.", () -> TurnMessage.toolCalls(
+                List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
+        fixture.says("You ask the user.", () -> TurnMessage.assistant("Berlin it is."));
+        Session session = backend.sessions().open("asking");
+
+        Response waiting = backend.responses().create(ResponseRequest.text(session.id(), "Weather?"));
+
+        assertThat(waiting.status()).isEqualTo(ResponseStatus.INCOMPLETE);
+        assertThat(waiting.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_APPROVAL);
+        ConversationItem.ApprovalRequest request = approvalIn(waiting);
+        assertThat(request.kind()).isEqualTo("user_input");
+        assertThat(request.requestId()).isEqualTo("q1");
+        assertThat(request.payload()).containsEntry("callId", "q1").containsEntry("name", "ask_user")
+                .containsEntry("question", "Which city?");
+
+        assertThatThrownBy(() -> backend.responses().create(ResponseRequest.approval(session.id(), "q1", true)))
+                .as("a decision is no answer to a question, which stays open")
+                .isInstanceOf(RuntimeBackendException.class).hasMessageContaining("q1");
+        Response done = backend.responses().create(ResponseRequest.reply(session.id(), "q1", "Berlin"));
+
+        assertThat(done.status()).isEqualTo(ResponseStatus.COMPLETED);
+        assertThat(done.outputText()).isEqualTo("Berlin it is.");
+        assertThat(backend.conversations().items(session.conversationId(), 0, 50))
+                .extracting(ConversationItemRecord::item)
+                .filteredOn(ConversationItem.FunctionCallOutput.class::isInstance)
+                .singleElement().extracting(item -> ((ConversationItem.FunctionCallOutput) item).output())
+                .isEqualTo("Berlin");
+    }
+
+    @Test
+    void aRejectionCarriesItsNoteToTheModel() {
+        Session session = backend.sessions().open("guarded");
+        Response waiting = backend.responses().create(ResponseRequest.text(session.id(), "go"));
+
+        backend.responses().create(new ResponseRequest(session.id(), List.of(new ConversationItem.ApprovalResponse(
+                approvalIn(waiting).requestId(), false, "Not on Fridays")), false, List.of()));
+
+        assertThat(backend.conversations().items(session.conversationId(), 0, 50))
+                .extracting(ConversationItemRecord::item)
+                .filteredOn(ConversationItem.FunctionCallOutput.class::isInstance)
+                .singleElement().extracting(item -> ((ConversationItem.FunctionCallOutput) item).output())
+                .asString().contains("Not on Fridays");
+        assertThat(runs).isEmpty();
+    }
+
     private static ConversationItem.ApprovalRequest approvalIn(Response response) {
         return response.output().stream()
                 .map(ConversationItemRecord::item)

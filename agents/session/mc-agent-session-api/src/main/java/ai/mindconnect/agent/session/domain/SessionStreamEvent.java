@@ -28,7 +28,7 @@ public sealed interface SessionStreamEvent extends StreamEvent {
      * The turn waits for an answer: told when a call of it has asked and parks, and again each
      * time what the turn asks changes while it still asks — another call asks, or a call ends
      * while the one beside it still waits. So a turn may tell it more than once before it goes
-     * on; what it asks then is what {@code TurnService.find} lists.
+     * on; what it asks then is what {@code TurnService.findTurn} lists.
      */
     record Waiting() implements SessionStreamEvent {
         @Override public String kind() {

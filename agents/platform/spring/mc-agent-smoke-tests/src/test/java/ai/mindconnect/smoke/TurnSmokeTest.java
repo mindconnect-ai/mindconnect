@@ -42,7 +42,7 @@ class TurnSmokeTest extends RunningApplication {
             turn.awaitClosed();
 
             assertThat(turn.types()).containsSubsequence("tool_call_started", "tool_call_result", "done(COMPLETED)")
-                    .doesNotContain("approval_requested");
+                    .doesNotContain("interruption_requested");
             assertThat(turn.await(type("tool_call_result")).path("result").asText()).contains("echo:ping");
             assertThat(tokens(turn.frames())).isEqualTo("The tool said echo:ping.");
         }

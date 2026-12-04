@@ -141,7 +141,7 @@ class TurnStopEventTest {
         session = sessions.open(SessionSpec.of(UserId.of("ada"), AGENT));
         sessions.listen(session.id(), SessionRecording.ofEvents(event -> {
             if (STOP.contains(event.kind())) {
-                statusAtStop.add(turns.find(event.turnId().orElseThrow()).orElseThrow().status());
+                statusAtStop.add(turns.findTurn(event.turnId().orElseThrow()).orElseThrow().status());
             }
             heard.add(event);
         }));
@@ -219,7 +219,7 @@ class TurnStopEventTest {
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
 
         assertThat(stopsOf(turnId, 1)).containsExactly("error");
-        assertThat(turns.find(turnId).orElseThrow().failure())
+        assertThat(turns.findTurn(turnId).orElseThrow().failure())
                 .contains(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));
         assertThat(heard).filteredOn(event -> event.is(EventType.FAILED)).singleElement()
                 .satisfies(event -> {
@@ -239,7 +239,7 @@ class TurnStopEventTest {
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
 
         stopsOf(turnId, 1);
-        assertThat(turns.find(turnId).orElseThrow().failure())
+        assertThat(turns.findTurn(turnId).orElseThrow().failure())
                 .contains(new TurnFailure(TurnFailure.Kind.OTHER, "the model is down"));
     }
 
@@ -273,8 +273,8 @@ class TurnStopEventTest {
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         stopsOf(turnId, 1);
 
-        turns.resume(turnId, List.of(InterruptionAnswer.approve(
-                turns.find(turnId).orElseThrow().interruptions().get(0).id())), TurnListener.NOBODY);
+        turns.submitResume(turnId, List.of(InterruptionAnswer.approve(
+                turns.findTurn(turnId).orElseThrow().interruptions().get(0).id())));
 
         assertThat(stopsOf(turnId, 2)).containsExactly("waiting", "done");
         assertThat(statusAtStop).containsExactly(TurnStatus.INTERRUPTED, TurnStatus.COMPLETED);
@@ -323,7 +323,7 @@ class TurnStopEventTest {
 
         assertThat(stopsOf(turnId, 1)).containsExactly("cancelled");
         // The loop ended the turn itself, so it has an outcome: its end reads no differently for that.
-        assertThat(turns.find(turnId).orElseThrow().outcome()).isPresent();
+        assertThat(turns.findTurn(turnId).orElseThrow().outcome()).isPresent();
         assertThat(heard).filteredOn(TurnEvent::endsTurn).singleElement()
                 .satisfies(event -> assertThat(event.event())
                         .isEqualTo(new SessionStreamEvent.Cancelled("The turn was cancelled")));
@@ -339,7 +339,7 @@ class TurnStopEventTest {
         turns.cancel(second);
 
         assertThat(stopsOf(second, 1)).containsExactly("cancelled");
-        assertThat(turns.find(second).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
+        assertThat(turns.findTurn(second).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
     }
 
     /**

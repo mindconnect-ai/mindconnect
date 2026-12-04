@@ -77,8 +77,8 @@ public final class MessageListComponent implements UiComponent {
     private String sessionTitle;
     /** Whether this chat changed its copy of the agent since it began. */
     private boolean changedInSession;
-    /** Open approval cards, rendered after the history. */
-    private List<UiList.Item> bubbledApprovalCards = List.of();
+    /** The cards of the open questions, rendered after the history. */
+    private List<UiList.Item> interruptionCards = List.of();
     /** {@code null} when the host contributes nothing. */
     private ai.mindconnect.ui.model.UiMenuButton overflow;
 
@@ -112,12 +112,12 @@ public final class MessageListComponent implements UiComponent {
     }
 
     /**
-     * The open approval questions of the session tree, built from what the turn service lists.
-     * The history draws no question, open or answered: an answered one leaves its call's card
-     * and result, as it did while the page was open.
+     * The cards of the open questions of the session tree, of every kind, built from what the turn
+     * service lists. The history draws no question, open or answered: an answered one leaves its
+     * call's card and result, as it did while the page was open.
      */
-    public MessageListComponent withBubbledApprovals(List<UiList.Item> cards) {
-        this.bubbledApprovalCards = cards != null ? cards : List.of();
+    public MessageListComponent withInterruptionCards(List<UiList.Item> cards) {
+        this.interruptionCards = cards != null ? cards : List.of();
         return this;
     }
 
@@ -213,7 +213,7 @@ public final class MessageListComponent implements UiComponent {
         if (callReader.cancelled(previous)) {
             list.item(ToolCallHistory.cancelledNotice(previous.turnId()));
         }
-        bubbledApprovalCards.forEach(list::item);
+        interruptionCards.forEach(list::item);
         return list;
     }
 
@@ -247,8 +247,8 @@ public final class MessageListComponent implements UiComponent {
      * rendered with the list, or appended before — goes as this one comes, so a question drawn
      * once when it is told and again from the list of open ones stands on the page once.
      */
-    public static UiPatch appendApprovalCard(SessionId chat, UiList.Item card) {
-        String wrapperId = "approval-wrapper-" + card.getId();
+    public static UiPatch appendInterruptionCard(SessionId chat, UiList.Item card) {
+        String wrapperId = wrapperId(card.getId());
         var wrapper = UiList.of(wrapperId, null);
         wrapper.item(card);
         return UiPatch.of()
@@ -258,27 +258,23 @@ public final class MessageListComponent implements UiComponent {
     }
 
     /**
-     * The card is gone by then; without the note the chat would not say why
-     * the agent went on without the tool. Not persisted.
-     */
-    public static UiPatch.Operation appendApprovalTimedOutNotice(SessionId chat, String callId) {
-        String id = "approval-timed-out-" + callId;
-        var wrapper = UiList.of(id + "-wrapper", null);
-        wrapper.item(UiList.Item.of(id, "Approval timed out")
-                .content(UiMarkdown.of(id + "-md",
-                                "Nobody answered the approval in time, so the tool call was rejected.")
-                        .withCssClass("bot-message")));
-        return UiPatch.Operation.append(SessionOwnership.channelOf(chat), wrapper);
-    }
-
-    /**
      * In both shapes the card can have: the wrapper the live stream appended,
      * or the bare item of a rendered list.
      */
-    public static UiPatch removeApprovalCard(String callId) {
+    public static UiPatch removeInterruptionCard(String interruptionId) {
+        String cardId = interruptionCardId(interruptionId);
         return UiPatch.of()
-                .patch(UiPatch.Operation.remove("approval-wrapper-approval-" + callId))
-                .patch(UiPatch.Operation.remove("approval-" + callId));
+                .patch(UiPatch.Operation.remove(wrapperId(cardId)))
+                .patch(UiPatch.Operation.remove(cardId));
+    }
+
+    /** The id of the card of the question a call asks: a call has one card, whatever it asks. */
+    public static String interruptionCardId(String interruptionId) {
+        return "interruption-" + interruptionId;
+    }
+
+    private static String wrapperId(String cardId) {
+        return "interruption-wrapper-" + cardId;
     }
 
     /** Rebuilds the list from persisted history once a turn ends, swapping the live cards for the stored ones. */

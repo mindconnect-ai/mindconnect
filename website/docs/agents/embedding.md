@@ -461,12 +461,12 @@ no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from els
 On its own files the installation goes on in the next runtime over the same data directory — the
 next process of a command-line tool that runs one command per process: the sessions and their
 messages are there, and so is a turn waiting for an approval or an answer, which
-`TurnService.openInterruptions(sessionId)` finds and `TurnService.answer(sessionId, answers, listener)` answers; the turns of a
+`TurnService.openInterruptions(sessionId)` finds and `TurnService.submitResume(sessionId, answers)` answers; the turns of a
 session keep their order. A turn that was running when the process died is not: the next runtime
 fails it when its queue starts, and the session goes on with the next turn. One that was running
 when the runtime was closed is handed back and runs again from its start in the next runtime. A
 finished turn stays in the queue for an hour, so that whoever started it can read how it ended
-(`TurnService.find`), and is removed after that — `find` then returns nothing; its messages stay
+(`TurnService.findTurn`), and is removed after that — `findTurn` then returns nothing; its messages stay
 with the session (`task-queue.retention`, an hour unless set; see
 [What is kept and what is cleaned up](./retention.md)). An approval's time limit
 (`agent.approval.time-limit`, 10 minutes) is a task in the queue as well and holds across processes;
@@ -655,7 +655,7 @@ too, and a rule naming an alias covers nothing. A rule has one of three effects,
 `DENY` (`permissionMode(…)` on every builder, the setting `agent.tools.permission-mode`, in the
 Spring starter `mindconnect.agent.tools.permission-mode`; `agent.tools.unruled` is still read).
 An *approval* is a person's answer to one call: `approve`, `approveForSession` or `reject(note)`.
-Given through `TurnService.answer(sessionId, answers, listener)`, `approveForSession` also approves the other calls of
+Given through `submitResume` — of the facade, or `TurnService.submitResume(turnId or sessionId, answers)` — `approveForSession` also approves the other calls of
 the same tool that wait in the same turn, where an approval for the session counts.
 
 **The decision**, from the strongest down — the first line that applies holds:
@@ -722,14 +722,19 @@ An an interruption reads with
 `toolApproval()` (the call) and `question()` (what the agent asks the user). A host that holds the
 session rather than the turn — a controller, a later process — asks the `TurnService`:
 `openInterruptions(sessionId)` lists what waits in the whole session tree, each once, and
-`answer(sessionId, answers, listener)` takes a list: it finds the call that waits for each answer anywhere in
+`submitResume(sessionId, answers)` takes a list: it finds the call that waits for each answer anywhere in
 the session tree — in the session's own turn, in a sub-agent's it waits for, or in a sub-agent's in
 the background. It returns an `AnswerDelivery`: `turns()` to follow, in the order they took an
 answer, and `notDelivered()`, those of your answers nothing waited for any more, in the order you
 gave them (someone answered first, the time limit rejected it, it was never asked, it answered the
 same question twice in the list, or it is none to what the call asks — a reply in words to an
 approval, an approval to a question). What an approval for the session approved beside your answers
-is never listed there.
+is never listed there. `submitResume(turnId, answers)` — and the facade's
+`submitResume(turnId, answers…)` — answers under one turn by the same rule and returns the same
+`AnswerDelivery`; there an answer to a call the turn never had is an `IllegalArgumentException`, and
+nothing is delivered. An answer takes no listener: the turn exists, so whoever wants to hear how it
+goes on listens first — `TurnService.listen(turnId, listener)`, or the session — and answers then;
+the listener given with `submit` is still in place.
 
 What a call asks is a message of the session that asked — type `INTERRUPTION`, with the call, the kind
 and the details in its metadata — and the answer is written onto that message. A question is open
@@ -768,6 +773,14 @@ minutes by default; `0s` rejects at once, for a program without a user) —
 the model reads that nobody answered within the limit. An answer that comes
 after that, or after someone else's, is passed over.
 
+A question that is no approval has no event of its own for its answer: the question told again
+as a `message` with its answer says it, for every kind. A client that draws questions reads them
+there: `TurnEventViewMapper` (`mc-agent-session-view`) makes `InterruptionRequested` of a question
+told as it is asked and `InterruptionResolved` — `APPROVED`, `REJECTED`, `TIMED_OUT`, or `ANSWERED`
+for a reply in words — of one told with its answer, which the REST API sends as
+`interruption_requested` and `interruption_resolved` and answers under
+[`…/interruptions`](./rest-api.md#interruptions).
+
 ### Waiting until the work is done
 
 A program whose sub-agents work in the background waits for the whole session tree instead of polling:
@@ -775,7 +788,7 @@ A program whose sub-agents work in the background waits for the whole session tr
 ```java
 SessionStatus status;
 while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))).needsAnswer()) {
-    turnService.answer(session.id(), turnService.openInterruptions(session.id()).stream()
+    turnService.submitResume(session.id(), turnService.openInterruptions(session.id()).stream()
             .map(open -> InterruptionAnswer.approve(open.id())).toList(), TurnListener.NOBODY);
 }
 // IDLE: everything is done — BUSY: the time limit passed first
@@ -808,7 +821,7 @@ Who listens decides what is heard:
 
 | Who listens | With | Hears |
 |---|---|---|
-| one turn: `runtime.submit(request, listener)`; for a host `turnService.submit(request, listener)`, `resume(turnId, answers, listener)`, `answer(sessionId, answers, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
+| one turn: `runtime.submit(request, listener)`; for a host `turnService.submit(request, listener)`, and for a turn that exists `turnService.listen(turnId, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
 | one session: `runtime.open(spec, listener)`, `runtime.listen(sessionId, listener)`, for a host `sessionService.listen` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `waiting(turn)` and `ended(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
 | all sessions of a user: `SessionManagement.listen(userId, listener)` | `SessionLifecycleListener` | what changes about the user's sessions that stand under no other; never what a turn says |
 
@@ -843,8 +856,8 @@ What a listener relies on:
   `open(spec, listener)` from the session's first moment until the runtime is closed. Nothing is
   replayed: a client that opens while a turn runs asks `turnService.unfinishedTurn(sessionId)`
   (over REST a session's `turnId` and `turnStatus`) and listens to the session.
-- **With what sets the turn going.** A turn's listener is given with `submit`, `resume` or
-  `answer` and is in place before the turn runs or goes on, so it misses nothing and hears nothing
+- **With what sets the turn going.** A turn's listener is given with `submit`, or put on a
+  turn that exists with `TurnService.listen` before it is answered, and is in place before the turn runs or goes on, so it misses nothing and hears nothing
   said before; there is no attaching to a turn under way. It is told first, on the caller's
   thread, which turn it hears and its place (`listening(turnId, place)`), and is let go at the
   turn's end; a host that streams a turn to its first standstill closes the place in `waiting` or

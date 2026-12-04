@@ -6,7 +6,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -74,10 +74,10 @@ class TurnWatchTest {
                 if (method.getName().equals("openInterruptions") && args[0].equals(CHAT)) {
                     return open;
                 }
-                if (method.getName().equals("find")) {
+                if (method.getName().equals("findTurn")) {
                     return Optional.ofNullable(told.get(args[0]));
                 }
-                if (method.getName().equals("messages")) {
+                if (method.getName().equals("getMessages")) {
                     return written.getOrDefault(args[1], List.of());
                 }
                 throw new UnsupportedOperationException(method.getName());
@@ -129,8 +129,8 @@ class TurnWatchTest {
             }
 
             @Override
-            public void settled(String questionId, boolean timedOut) {
-                drawn.add((timedOut ? "timed out " : "settled ") + questionId);
+            public void settled(String questionId) {
+                drawn.add("settled " + questionId);
             }
 
             @Override
@@ -248,16 +248,18 @@ class TurnWatchTest {
     }
 
     @Test
-    void a_question_that_is_no_approval_is_drawn_as_it_is_told_too() {
+    void a_question_that_is_no_approval_is_drawn_as_it_is_told_and_goes_when_it_is_answered_too() {
         watch();
         Interruption asked = new Interruption(FIRST, CHAT, Interruption.USER_INPUT,
                 ToolCall.of("q1", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which stage?"));
         open = List.of(asked);
 
-        tell(event(CHAT, FIRST, new TurnInterruptionEvent.InputRequested("q1", Interruption.USER_INPUT, "ask_user",
-                asked.details())));
+        tell(asked(asked));
+        open = List.of();
+        tell(answered(asked, InterruptionAnswer.text("q1", "Staging")));
 
-        assertThat(drawn).containsExactly("asked q1");
+        assertThat(drawn).as("drawn as it is told, and gone with its answer in words")
+                .containsExactly("asked q1", "settled q1");
     }
 
     @Test
@@ -277,8 +279,7 @@ class TurnWatchTest {
 
         // Told, but answered by the time the watch hears it: the turn service lists it no more.
         tell(asked(question("c1", CHAT, FIRST)));
-        tell(event(CHAT, FIRST, new SessionStreamEvent.ApprovalResolved("c1", CHAT, FIRST,
-                SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
+        tell(answered(question("c1", CHAT, FIRST), InterruptionAnswer.approve("c1")));
 
         assertThat(drawn).containsExactly("settled c1");
     }
@@ -294,8 +295,7 @@ class TurnWatchTest {
         open = List.of(first, second);
         tell(asked(second));
         open = List.of(second);
-        tell(event(SUB, SUB_TURN, new SessionStreamEvent.ApprovalResolved("c1", SUB, SUB_TURN,
-                SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
+        tell(answered(question("c1", SUB, SUB_TURN), InterruptionAnswer.approve("c1")));
         // With the first answered the turn stands still again, with what is left: that is drawn, the answered one is not.
         tellWaiting(turn(SUB, SUB_TURN, TurnStatus.INTERRUPTED, second));
 
@@ -327,8 +327,7 @@ class TurnWatchTest {
         written.put(FIRST, List.of(written.get(FIRST).getFirst(),
                 question.withInterruptionAnswer("a1", InterruptionAnswer.approve("c1"), java.time.Instant.now(), false)));
         open = List.of();
-        tell(event(CHAT, FIRST, new SessionStreamEvent.ApprovalResolved("c1", CHAT, FIRST,
-                SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
+        tell(answered(question("c1", CHAT, FIRST), InterruptionAnswer.approve("c1")));
 
         tellEnded(turn(CHAT, FIRST, TurnStatus.COMPLETED));
 
@@ -336,13 +335,14 @@ class TurnWatchTest {
     }
 
     @Test
-    void an_approval_nobody_answered_in_time_is_settled_as_timed_out() {
+    void an_approval_nobody_answered_in_time_goes_as_one_somebody_answered() {
         watch();
 
-        tell(event(SUB, SUB_TURN, new SessionStreamEvent.ApprovalResolved("c1", SUB, SUB_TURN,
-                SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT)));
+        tell(event(SUB, SUB_TURN, new TurnStreamEvent.MessageWritten(TurnMessage.interruption("c1", "deploy",
+                Interruption.TOOL_APPROVAL, Map.of()).inTurn(SUB_TURN).withInterruptionAnswer("a1",
+                InterruptionAnswer.reject("c1", null), java.time.Instant.now(), true))));
 
-        assertThat(drawn).containsExactly("timed out c1");
+        assertThat(drawn).containsExactly("settled c1");
     }
 
     @Test
@@ -466,16 +466,22 @@ class TurnWatchTest {
         tell(asked(question));
     }
 
-    /** The question as a message of its turn, behind the call that asks it, and the event that tells it. */
+    /** The question as a message of its turn, behind the call that asks it, and the event that tells that message. */
     private TurnEvent asked(Interruption question) {
         List<TurnMessage> messages = new ArrayList<>(written.getOrDefault(question.turnId(), List.of()));
         messages.add(TurnMessage.toolCalls(List.of(question.call())).inTurn(question.turnId()));
         messages.add(TurnMessage.interruption(question.id(), question.call().toolName(), question.kind(),
                 question.details()).inTurn(question.turnId()).stored("m-" + question.id()));
         written.put(question.turnId(), messages);
-        return event(question.sessionId(), question.turnId(), new TurnInterruptionEvent.ApprovalRequested(
-                question.id(), question.call().toolName(), question.runsWith(), question.sessionId(),
-                question.turnId(), question.approvableForSession()));
+        return event(question.sessionId(), question.turnId(), new TurnStreamEvent.MessageWritten(messages.getLast()));
+    }
+
+    /** The question told again with its answer, as whoever delivers the answer tells it. */
+    private static TurnEvent answered(Interruption question, InterruptionAnswer answer) {
+        return event(question.sessionId(), question.turnId(), new TurnStreamEvent.MessageWritten(
+                TurnMessage.interruption(question.id(), question.call().toolName(), question.kind(), question.details())
+                        .inTurn(question.turnId()).stored("m-" + question.id())
+                        .withInterruptionAnswer("a1", answer, java.time.Instant.now(), false)));
     }
 
     /** A wait as the hub tells it: the event that says so, then the turn as it stands still. */
