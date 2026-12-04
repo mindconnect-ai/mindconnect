@@ -63,8 +63,9 @@ public interface SessionService {
      * the session alone passes by the others.
      *
      * <p>From now on: what happened before is in the session, not replayed. Whether a turn runs
-     * in it at the moment of listening, {@link TurnService#unfinishedTurn} says. Whoever follows
-     * one turn it submits, from its first event, follows it instead ({@link TurnService#follow}).
+     * in it at the moment of listening, {@link TurnService#unfinishedTurn} says. Whoever wants to
+     * hear one turn it submits, from its first event, gives its listener with
+     * {@link TurnService#submit}.
      */
     Subscription listen(SessionId sessionId, SessionListener listener);
 

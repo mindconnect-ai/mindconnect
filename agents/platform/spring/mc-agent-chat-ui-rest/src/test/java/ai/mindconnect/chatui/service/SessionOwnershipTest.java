@@ -38,8 +38,7 @@ class SessionOwnershipTest {
     private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
     private final SessionManagement management = new RepositorySessionManagement(stored, new DefaultSessionStore(stored, messages),
             new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
-            List.of(),
-                ChatFixture.lifecycleWithoutTurns(stored));
+            ChatFixture.lifecycleWithoutTurns(stored));
     private final SessionOwnership ownership = new SessionOwnership(runtimeOver(management));
 
     private final ManagedSession alices = opened("alice");

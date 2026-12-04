@@ -43,19 +43,19 @@ public final class ChatPage {
 
     /**
      * @param streaming    whether the agent is mid-turn: the composer then shows Stop
-     * @param storedCalls {@link MessageListComponent.StoredCallReader#NONE}
+     * @param callReader {@link MessageListComponent.StoredCallReader#NONE}
      *                     for flat sub-agent cards
      * @param json         the mapper the components write with
      */
     public ChatPage(ManagedSession session, ManagedAgent agent,
                     List<ManagedMessage> history, WorkingMemory memory,
                     boolean streaming,
-                    MessageListComponent.StoredCallReader storedCalls, ObjectMapper json) {
+                    MessageListComponent.StoredCallReader callReader, ObjectMapper json) {
         this.session = session;
         this.agent = agent;
         this.sessionId = session.id();
         this.json = json;
-        this.messageListComponent = new MessageListComponent(sessionId, agent, history, memory, storedCalls, json)
+        this.messageListComponent = new MessageListComponent(sessionId, agent, history, memory, callReader, json)
                 .withSessionTitle(session.title().orElse(null))
                 .withParentSession(session.parentId().orElse(null))
                 .withChangedInSession(session.agent().map(SessionAgent::changedInSession).orElse(false));

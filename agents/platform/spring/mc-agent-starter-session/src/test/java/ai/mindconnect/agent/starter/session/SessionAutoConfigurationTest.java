@@ -40,6 +40,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /** The beans an application brings, and a turn through the services the starter hands out. */
 class SessionAutoConfigurationTest {
@@ -77,7 +78,7 @@ class SessionAutoConfigurationTest {
                     TurnService turns = context.getBean(TurnService.class);
                     Session session = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER));
 
-                    TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+                    TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
                     Turn ended = awaitEnd(turns, turnId);
 
                     assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);

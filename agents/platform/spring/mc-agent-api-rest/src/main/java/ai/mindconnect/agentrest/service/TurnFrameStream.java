@@ -1,7 +1,6 @@
 package ai.mindconnect.agentrest.service;
 
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -52,62 +51,82 @@ public class TurnFrameStream {
     }
 
     /**
-     * Streams the turn to its first standstill: its end, or a question it waits on — once answered,
-     * the turn goes on on the session's stream. Heard from its beginning, or from the standstill
-     * it last left: what it said before that was streamed to whoever asked then. The standstill is
-     * told after everything the turn said up to it, so the stream ends there complete. A turn that
-     * another process runs says nothing here, its standstill included.
+     * Streams the turn {@code starting} sets going to its first standstill: its end, or a question it
+     * waits on — once answered, the turn goes on on the session's stream. The stream's listener is
+     * handed to {@code starting} and is in place before the turn runs, so the stream is complete; the
+     * standstill is told after everything the turn said up to it. A turn that another process runs
+     * says nothing here, its standstill included.
      *
+     * @param starting sets the turn going with the listener it is given
      * @return lets go of the turn before its standstill, for a client that went away: the turn runs on,
      *         {@code sink} hears nothing more, its end included
      */
-    public Subscription stream(TurnId turnId, Sink sink) {
+    public Subscription stream(Consumer<TurnListener> starting, Sink sink) {
         // A failed turn is told by how its stream ends (Sink.ended with the error, which writes the
         // one error frame); a cancelled one closes with its done frame, as a turn that came to its end.
-        TurnEventViewMapper mapper = new TurnEventViewMapper(turnId);
-        AtomicBoolean stood = new AtomicBoolean();
-        // Closed at the standstill by the listener, which may be told it before the place is handed out.
-        CompletableFuture<Subscription> place = new CompletableFuture<>();
-        place.complete(registry.get(TurnService.class).follow(turnId, new TurnListener() {
-            @Override
-            public void event(TurnEvent event) {
-                if (!stood.get()) {
-                    mapper.view(event)
-                            .filter(view -> !(view instanceof TurnEventView.Failed))
-                            .map(TurnFrame::from).ifPresent(sink::frame);
-                }
-            }
+        StreamedTurn streamed = new StreamedTurn(sink);
+        starting.accept(streamed);
+        return streamed;
+    }
 
-            @Override
-            public void delta(TurnDelta delta) {
-                if (!stood.get()) {
-                    sink.frame(TurnFrame.from(mapper.view(delta)));
-                }
-            }
+    /** One turn on its way to a sink, until it stands still or whoever reads the sink has left. */
+    private static final class StreamedTurn implements TurnListener, Subscription {
 
-            @Override
-            public void waiting(Turn turn) {
-                if (stood.compareAndSet(false, true)) {
-                    place.thenAccept(Subscription::close);
-                    sink.asked(turn.id());
-                    sink.ended(null);
-                }
-            }
+        private final Sink sink;
+        private final AtomicBoolean stood = new AtomicBoolean();
+        private volatile TurnEventViewMapper mapper;
+        private volatile Subscription place = () -> { };
 
-            @Override
-            public void ended(Turn turn) {
-                if (stood.compareAndSet(false, true)) {
-                    place.thenAccept(Subscription::close);
-                    // A cancelled turn ends as one that came to its end: no failure, what was asked for.
-                    sink.ended(turn.status() == TurnStatus.FAILED
-                            ? turn.failure().map(TurnFailure::message).orElse("The turn failed") : null);
-                }
+        StreamedTurn(Sink sink) {
+            this.sink = sink;
+        }
+
+        @Override
+        public void listening(TurnId turnId, Subscription place) {
+            this.mapper = new TurnEventViewMapper(turnId);
+            this.place = place;
+        }
+
+        @Override
+        public void event(TurnEvent event) {
+            if (!stood.get()) {
+                mapper.view(event)
+                        .filter(view -> !(view instanceof TurnEventView.Failed))
+                        .map(TurnFrame::from).ifPresent(sink::frame);
             }
-        }));
-        return () -> {
+        }
+
+        @Override
+        public void delta(TurnDelta delta) {
+            if (!stood.get()) {
+                sink.frame(TurnFrame.from(mapper.view(delta)));
+            }
+        }
+
+        @Override
+        public void waiting(Turn turn) {
+            if (stood.compareAndSet(false, true)) {
+                place.close();
+                sink.asked(turn.id());
+                sink.ended(null);
+            }
+        }
+
+        @Override
+        public void ended(Turn turn) {
+            if (stood.compareAndSet(false, true)) {
+                place.close();
+                // A cancelled turn ends as one that came to its end: no failure, what was asked for.
+                sink.ended(turn.status() == TurnStatus.FAILED
+                        ? turn.failure().map(TurnFailure::message).orElse("The turn failed") : null);
+            }
+        }
+
+        @Override
+        public void close() {
             stood.set(true);
-            place.join().close();
-        };
+            place.close();
+        }
     }
 
     /**

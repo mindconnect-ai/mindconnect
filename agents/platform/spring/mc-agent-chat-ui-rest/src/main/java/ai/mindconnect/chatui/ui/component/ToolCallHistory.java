@@ -20,15 +20,15 @@ import java.util.List;
  */
 public final class ToolCallHistory {
 
-    private final MessageListComponent.StoredCallReader storedCalls;
+    private final MessageListComponent.StoredCallReader callReader;
     /** Whose messages these are: a long result is downloaded from that session. */
     private final ai.mindconnect.agent.SessionId sessionId;
     private final ObjectMapper json;
 
     public ToolCallHistory(ai.mindconnect.agent.SessionId sessionId,
-                           MessageListComponent.StoredCallReader storedCalls, ObjectMapper json) {
+                           MessageListComponent.StoredCallReader callReader, ObjectMapper json) {
         this.sessionId = sessionId;
-        this.storedCalls = storedCalls;
+        this.callReader = callReader;
         this.json = json;
     }
 
@@ -98,7 +98,7 @@ public final class ToolCallHistory {
 
                 // Prefer the nested tree of child sessions; a flat card only when none resolve.
                 if (isSubAgent && !callId.isEmpty()) {
-                    List<TaskCardComponent> subCards = storedCalls.cardsFor(
+                    List<TaskCardComponent> subCards = callReader.cardsFor(
                             callId, argsByCallId.get(callId), result);
                     if (subCards != null && !subCards.isEmpty()) {
                         byCallId.put(key, subCards);
@@ -133,11 +133,11 @@ public final class ToolCallHistory {
         calls.forEach((id, call) -> {
             if (!byCallId.get(id).isEmpty()) return;
             if (isSubAgent(call.tool())) {
-                List<TaskCardComponent> subCards = storedCalls.cardsFor(id, argsByCallId.get(id), null);
+                List<TaskCardComponent> subCards = callReader.cardsFor(id, argsByCallId.get(id), null);
                 if (subCards != null && !subCards.isEmpty()) {
                     byCallId.put(id, subCards);
                 }
-            } else if (storedCalls.underWay(messageByCallId.get(id))) {
+            } else if (callReader.underWay(messageByCallId.get(id))) {
                 byCallId.put(id, List.of(TaskCardComponent.runningTool(
                         runningCallNodeId(messageByCallId.get(id).turnId(), id), call.toolName(), call.arguments(), json)));
             }

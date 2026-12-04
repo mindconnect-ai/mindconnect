@@ -43,6 +43,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Every agent the app ships runs a turn on a fresh installation, as delivered and under the
@@ -145,7 +146,7 @@ class ShippedAgentsRunATurnTest {
             Map<String, String> failed = new ConcurrentHashMap<>();
             for (ManagedAgent agent : shipped) {
                 ManagedSession session = sessions.openOn(USER, agent.id());
-                Turn turn = ended(turns, sessions.submit(TurnRequest.text(session.id(), "Hello.")));
+                Turn turn = ended(turns, sessions.submit(TurnRequest.text(session.id(), "Hello."), TurnListener.NOBODY));
                 turn.failure().ifPresent(failure -> failed.put(agent.definition().name(), failure.message()));
             }
             assertThat(model.prompts).as("the scripted model answered").isNotEmpty();

@@ -57,6 +57,7 @@ import ai.mindconnect.chatui.ui.component.ToolCallHistory;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * The chat page draws every turn of its session the one way, on a real runtime: a turn that waits
@@ -202,7 +203,7 @@ class ChatTurnDrawingTest {
         page.waitFor(frame -> frame.contains("approval-c1"));
         int answeredAt = page.frames.size();
         // As the REST API or another tab answers: not through this chat's endpoint.
-        registry.get(TurnService.class).answer(chat, InterruptionAnswer.approve("c1"));
+        registry.get(TurnService.class).answer(chat, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY).turns().stream().findFirst();
 
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
         List<String> after = page.since(answeredAt);
@@ -237,7 +238,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         script.add(TurnMessage.assistant("It ran."));
         slowMayFinish.countDown();
-        new SessionTurns(registry).submit(chat, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Run it.")));
+        new SessionTurns(registry).submit(chat, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Run it.")), TurnListener.NOBODY);
         eventually(() -> registry.get(TurnService.class).unfinishedTurn(chat)
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 

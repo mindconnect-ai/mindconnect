@@ -41,6 +41,7 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /** The management API over the same repositories the runtime's session store writes to. */
 class RepositorySessionManagementTest {
@@ -57,16 +58,17 @@ class RepositorySessionManagementTest {
     /** The sessions a cleanup was told are gone. */
     private final List<Session> cleanedUp = new java.util.ArrayList<>();
     private final SessionManagement management = management(SessionDirectoryPolicy.unrestricted(),
-            List.of(cleanedUp::add), lifecycle(request -> { throw new UnsupportedOperationException("no turns here"); }));
+            lifecycle(List.of(cleanedUp::add), request -> { throw new UnsupportedOperationException("no turns here"); }));
 
     /** A lifecycle over a turn service in which nothing goes on. */
-    private SessionLifecycle lifecycle(java.util.function.Function<TurnRequest, TurnId> submit) {
-        return LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(), session -> SessionStatus.IDLE, submit);
+    private SessionLifecycle lifecycle(List<SessionCleanup> cleanups,
+                                       java.util.function.Function<TurnRequest, TurnId> submit) {
+        return LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(), session -> SessionStatus.IDLE, submit,
+                cleanups);
     }
 
-    private SessionManagement management(SessionDirectoryPolicy policy, List<SessionCleanup> cleanups,
-                                         SessionLifecycle lifecycle) {
-        return new RepositorySessionManagement(sessions, runtime, agents, policy, cleanups, lifecycle);
+    private SessionManagement management(SessionDirectoryPolicy policy, SessionLifecycle lifecycle) {
+        return new RepositorySessionManagement(sessions, runtime, agents, policy, lifecycle);
     }
 
     private Session open(String id, String user, String parent, String createdAt, Map<String, Object> metadata) {
@@ -252,8 +254,8 @@ class RepositorySessionManagementTest {
         ManagedAgent owl = agentManagement.create(ManagedAgent.of(new AgentDefinition("owl",
                 "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
         List<TurnRequest> submitted = new java.util.ArrayList<>();
-        SessionManagement submitting = management(SessionDirectoryPolicy.unrestricted(), List.of(),
-                lifecycle(request -> {
+        SessionManagement submitting = management(SessionDirectoryPolicy.unrestricted(),
+                lifecycle(List.of(), request -> {
                     submitted.add(request);
                     return TurnId.of("t1");
                 }));
@@ -262,11 +264,11 @@ class RepositorySessionManagementTest {
                 agent.definition().withInstructions("You know barn owls.")));
 
         TurnRequest request = TurnRequest.text(id, "Hoo?");
-        assertThat(submitting.submit(request)).isEqualTo(TurnId.of("t1"));
+        assertThat(submitting.submit(request, TurnListener.NOBODY)).isEqualTo(TurnId.of("t1"));
 
         assertThat(submitted).containsExactly(request);
         assertThat(runtime.find(id).orElseThrow().agent()).isEqualTo(owl.definition());
-        assertThatThrownBy(() -> submitting.submit(TurnRequest.text(SessionId.of("gone"), "?")))
+        assertThatThrownBy(() -> submitting.submit(TurnRequest.text(SessionId.of("gone"), "?"), TurnListener.NOBODY))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -307,8 +309,8 @@ class RepositorySessionManagementTest {
                 return Optional.of("/home/" + user.value() + "/" + session.value());
             }
         };
-        SessionManagement placing = management(homes, List.of(cleanedUp::add),
-                lifecycle(request -> { throw new UnsupportedOperationException("no turns here"); }));
+        SessionManagement placing = management(homes,
+                lifecycle(List.of(cleanedUp::add), request -> { throw new UnsupportedOperationException("no turns here"); }));
 
         ManagedSession referring = placing.open(placing.specOn(ADA, owl.id()));
         assertThat(referring.agent()).contains(new SessionAgent(owl.definition(), false, Optional.empty()));
@@ -380,8 +382,8 @@ class RepositorySessionManagementTest {
                 return Optional.of("/home/" + user.value() + "/" + session.value());
             }
         };
-        SessionManagement guarded = management(underSrv, List.of(cleanedUp::add),
-                lifecycle(request -> { throw new UnsupportedOperationException("no turns here"); }));
+        SessionManagement guarded = management(underSrv,
+                lifecycle(List.of(cleanedUp::add), request -> { throw new UnsupportedOperationException("no turns here"); }));
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
 
         assertThat(guarded.changeDirectories(id, new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice"))))
@@ -467,8 +469,8 @@ class RepositorySessionManagementTest {
     private final Map<SessionId, SessionStatus> read = new java.util.concurrent.ConcurrentHashMap<>();
     private final SessionLifecycle lifecycle = LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(),
             session -> read.getOrDefault(session, SessionStatus.IDLE),
-            request -> { throw new UnsupportedOperationException("no turns here"); });
-    private final SessionManagement watched = management(SessionDirectoryPolicy.unrestricted(), List.of(), lifecycle);
+            request -> { throw new UnsupportedOperationException("no turns here"); }, List.of());
+    private final SessionManagement watched = management(SessionDirectoryPolicy.unrestricted(), lifecycle);
 
     private static Object kept(SessionRepository sessions, SessionId id) {
         return sessions.find(id).orElseThrow().metadata().get(ManagedSession.STATUS);

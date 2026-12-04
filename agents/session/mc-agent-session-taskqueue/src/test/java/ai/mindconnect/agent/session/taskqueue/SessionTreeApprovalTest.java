@@ -67,6 +67,7 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A session's events include the approvals of every session beneath it: a sub-agent's request
@@ -170,7 +171,7 @@ class SessionTreeApprovalTest {
         });
 
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        turns.resume(request.turnId(), List.of(InterruptionAnswer.approve(request.interruptionId())));
+        turns.resume(request.turnId(), List.of(InterruptionAnswer.approve(request.interruptionId())), TurnListener.NOBODY);
 
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
         assertThat(turns.openInterruptions(lead.id())).isEmpty();
@@ -185,7 +186,7 @@ class SessionTreeApprovalTest {
         model.add(LEADS, call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
         model.add(OPERATES, call("b1", "bash", Map.of()));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY);
         ApprovalRequested request = awaitRequest();
         await(() -> turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
 
@@ -213,7 +214,7 @@ class SessionTreeApprovalTest {
 
         // An answer that comes after the time limit finds the call answered: it is passed over.
         assertThatCode(() -> turns.resume(request.turnId(),
-                List.of(InterruptionAnswer.approve(request.interruptionId())))).doesNotThrowAnyException();
+                List.of(InterruptionAnswer.approve(request.interruptionId())), TurnListener.NOBODY)).doesNotThrowAnyException();
         assertThat(heard).filteredOn(ApprovalResolved.class::isInstance).hasSize(1);
     }
 
@@ -223,7 +224,7 @@ class SessionTreeApprovalTest {
         model.add(LEADS, call("c1", "bash", Map.of()));
         model.add(LEADS, TurnMessage.assistant("Nobody let me."));
 
-        Turn ended = awaitEnd(turns.submit(TurnRequest.text(lead.id(), "Run it.")));
+        Turn ended = awaitEnd(turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turns.messages(ended.sessionId(), ended.id()))
@@ -239,10 +240,10 @@ class SessionTreeApprovalTest {
         model.add(LEADS, call("c1", "bash", Map.of()));
         model.add(LEADS, TurnMessage.assistant("Ran it."));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         awaitRequest();
         await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").isPresent());
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
         awaitEnd(leadTurn);
 
         assertThat(queue.get("approval-time-limit/" + leadTurn.value() + "/c1")).get()
@@ -254,7 +255,7 @@ class SessionTreeApprovalTest {
         assemble(Duration.ofMinutes(10));
         model.add(LEADS, call("c1", "bash", Map.of()));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         awaitRequest();
         await(() -> queue.get("approval-time-limit/" + leadTurn.value() + "/c1").isPresent());
         turns.cancel(leadTurn);
@@ -274,14 +275,14 @@ class SessionTreeApprovalTest {
         model.add(LEADS, call("c1", "bash", Map.of()));
         model.add(LEADS, TurnMessage.assistant("Ran it."));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run it."), TurnListener.NOBODY);
         awaitRequest();
         await(() -> turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         Thread.sleep(200);
 
         assertThat(queue.get("approval-time-limit/" + leadTurn.value() + "/c1")).isEmpty();
         assertThat(turns.find(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Ran it.");
         assertThat(awaitResolved().resolution()).isEqualTo(ApprovalResolved.Resolution.APPROVED);
     }
@@ -293,7 +294,7 @@ class SessionTreeApprovalTest {
                 ToolCall.of("c2", "pause", Map.of()))));
         model.add(LEADS, TurnMessage.assistant("Both done."));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run both."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
         ApprovalRequested request = awaitRequest();
         await(paused::get);
         // Woken by the pause's end, the turn parks again on the approval alone.
@@ -302,7 +303,7 @@ class SessionTreeApprovalTest {
         Thread.sleep(200);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
 
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(request.interruptionId())));
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(request.interruptionId())), TurnListener.NOBODY);
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");
     }
 
@@ -313,7 +314,7 @@ class SessionTreeApprovalTest {
         model.add(LEADS, TurnMessage.assistant("Started it."));
         model.add(OPERATES, call("b1", "bash", Map.of()));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
-        Turn started = awaitEnd(turns.submit(TurnRequest.text(lead.id(), "Have it run.")));
+        Turn started = awaitEnd(turns.submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY));
         assertThat(started.interruptions()).isEmpty();
     }
 

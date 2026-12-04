@@ -8,10 +8,10 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * What became of answers given to a session tree with
- * {@link ai.mindconnect.agent.session.port.in.TurnService#answer(ai.mindconnect.agent.SessionId, List)}.
+ * {@link ai.mindconnect.agent.session.port.in.TurnService#answer}.
  *
- * @param turns        the turns that took the answers and go on because of them, each once, for a
- *                     caller to follow: the session's turn that has not ended where the question is
+ * @param turns        the turns that took the answers and go on because of them, each once, which
+ *                     the listener given with the answers hears: the session's turn that has not ended where the question is
  *                     one it waits for, else the turn that asked — a sub-agent's in the background,
  *                     also while a turn of the session runs, which hears nothing of it. Empty when
  *                     nothing was delivered

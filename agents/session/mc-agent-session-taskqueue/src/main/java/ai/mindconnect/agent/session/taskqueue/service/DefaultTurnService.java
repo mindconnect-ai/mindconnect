@@ -81,25 +81,36 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public TurnId submit(TurnRequest request) {
-        return submit(request, Optional.empty());
+    public TurnId submit(TurnRequest request, TurnListener listener) {
+        return submit(request, Optional.empty(), listener);
     }
 
     /**
-     * As {@link #submit(TurnRequest)}, for a sub-agent's turn a tool call starts in the background:
-     * the turn is no child of the call, yet its start and end are told as a sub-agent's.
+     * As {@link #submit(TurnRequest, TurnListener)}, for a sub-agent's turn a tool call starts in the
+     * background: the turn is no child of the call, yet its start and end are told as a sub-agent's.
      *
      * @param startedBy the turn whose call starts this one
      */
     TurnId submitInBackground(TurnRequest request, TurnId startedBy) {
-        return submit(request, Optional.of(startedBy));
+        return submit(request, Optional.of(startedBy), TurnListener.NOBODY);
     }
 
-    private TurnId submit(TurnRequest request, Optional<TurnId> startedBy) {
+    private TurnId submit(TurnRequest request, Optional<TurnId> startedBy, TurnListener listener) {
         TurnAcceptor.Accepted accepted = acceptor.accept(request);
         Turn turn = accepted.turn();
-        turnTaskMapper.submit(accepted, order.enqueue(turn.sessionId(), turn.id()), startedBy);
+        Subscription place = listen(turn, listener);
+        try {
+            turnTaskMapper.submit(accepted, order.enqueue(turn.sessionId(), turn.id()), startedBy);
+        } catch (RuntimeException e) {
+            place.close();
+            throw e;
+        }
         return turn.id();
+    }
+
+    /** Puts the listener in place on the turn, before it is set going; nobody takes no place. */
+    private Subscription listen(Turn turn, TurnListener listener) {
+        return listener == TurnListener.NOBODY ? () -> { } : eventHub.follow(turn.sessionId(), turn.id(), listener);
     }
 
     /**
@@ -151,9 +162,16 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public void resume(TurnId turnId, List<InterruptionAnswer> answers) {
-        answerDispatcher.dispatch(turnTaskMapper.turn(turnId).orElseThrow(() ->
-                new IllegalArgumentException("There is no turn " + turnId)), answers);
+    public void resume(TurnId turnId, List<InterruptionAnswer> answers, TurnListener listener) {
+        Turn turn = turnTaskMapper.turn(turnId).orElseThrow(() ->
+                new IllegalArgumentException("There is no turn " + turnId));
+        Subscription place = listen(turn, listener);
+        try {
+            answerDispatcher.dispatch(turn, answers);
+        } catch (RuntimeException e) {
+            place.close();      // an answer the turn never asked for is refused: no listener stays behind
+            throw e;
+        }
     }
 
     @Override
@@ -165,13 +183,6 @@ public final class DefaultTurnService implements TurnService {
         }
         // A sub-agent's interruption is also its caller's turn's while the caller waits for it: once is enough.
         return open.stream().distinct().toList();
-    }
-
-    @Override
-    public Subscription follow(TurnId turnId, TurnListener listener) {
-        Turn turn = find(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
-        // Read again once the listener's place is fixed; a turn the queue forgets in between is taken as it stood.
-        return eventHub.follow(turn.sessionId(), turnId, () -> find(turnId).orElse(turn), listener);
     }
 
     @Override

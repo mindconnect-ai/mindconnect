@@ -50,7 +50,7 @@ public final class ChatFixture {
      */
     public static SessionLifecycle lifecycleWithoutTurns(SessionRepository stored) {
         return new SessionLifecycle(stored, session -> Optional.empty(), session -> SessionStatus.IDLE,
-                request -> { throw new UnsupportedOperationException("no turns here"); },
+                (request, listener) -> { throw new UnsupportedOperationException("no turns here"); },
                 new SessionEventPublisher() {
                     @Override
                     public void publish(TurnEvent event) {
@@ -59,7 +59,7 @@ public final class ChatFixture {
                     @Override
                     public void publish(SessionLifecycleEvent event) {
                     }
-                });
+                }, List.of());
     }
 
     /** A chat of {@code user} on {@code agent}, in those directories. */

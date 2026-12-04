@@ -14,6 +14,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
 /**
@@ -31,9 +32,13 @@ public class SessionTurns {
         this.registry = registry;
     }
 
-    /** Starts a turn in the session, on the agent the session keeps. */
-    public TurnId submit(SessionId sessionId, List<ContentPart> input) {
-        return registry.get(SessionManagement.class).submit(new TurnRequest(sessionId, input, Map.of()));
+    /**
+     * Starts a turn in the session, on the agent the session keeps.
+     *
+     * @param listener who hears the turn; {@link TurnListener#NOBODY} where a session listener does
+     */
+    public TurnId submit(SessionId sessionId, List<ContentPart> input, TurnListener listener) {
+        return registry.get(SessionManagement.class).submit(new TurnRequest(sessionId, input, Map.of()), listener);
     }
 
     /** The session's turn that runs or waits to run; empty when the session is idle. */
@@ -61,11 +66,12 @@ public class SessionTurns {
      * turn whose call waits, which is a sub-agent's when one of them asks.
      *
      * @param forSession with {@code approved}: the tool may run for the rest of the session
-     * @return the turn that took the answer, which a caller follows from here: the session's own
-     *         where it waits for the call, else the turn that asked — a sub-agent's in the
-     *         background; empty for a card that is stale
+     * @return the turn that took the answer: the session's own where it waits for the call, else
+     *         the turn that asked — a sub-agent's in the background; empty for a card that is stale
      */
     public Optional<TurnId> answerApproval(SessionId sessionId, String callId, boolean approved, boolean forSession) {
-        return registry.get(TurnService.class).answer(sessionId, InterruptionAnswer.approval(callId, approved, forSession));
+        return registry.get(TurnService.class)
+                .answer(sessionId, List.of(InterruptionAnswer.approval(callId, approved, forSession)), TurnListener.NOBODY)
+                .turns().stream().findFirst();
     }
 }

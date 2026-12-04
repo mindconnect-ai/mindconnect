@@ -32,8 +32,17 @@ public interface TurnService {
     /**
      * Accepts the turn and returns at once with its id; the turn runs in the
      * background. Nothing else comes back: how the turn stands, as which
-     * agent it runs and how it ended is asked with {@link #find}, what
-     * happens in it is heard with {@link #follow}.
+     * agent it runs and how it ended is asked with {@link #find}; what
+     * happens in it {@code listener} hears.
+     *
+     * <p>The listener is in place before the turn is set going and hears it, and the turns under
+     * it, to its end, where it is let go: each standstill with a question as
+     * {@link TurnListener#waiting}, the end once as {@link TurnListener#ended}, on a thread of its
+     * own after everything the turn said up to that stop. It is told its turn and its place first
+     * ({@link TurnListener#listening}). Listening is of this process: of a turn another process
+     * runs a listener hears nothing, its stops included, and a listener does not outlive the
+     * process; how such a turn stands is asked with {@link #find} and waited for with
+     * {@link #awaitStandstill}, and a session is listened to with {@link SessionService#listen}.
      *
      * <p>The turns of a session run one after the other, in the order they
      * were submitted: a turn submitted while another runs or waits for an
@@ -43,10 +52,11 @@ public interface TurnService {
      * <p>What can be known at once is refused at once: a session or an agent
      * that does not exist is an exception here, not a failed turn later.
      *
+     * @param listener who hears the turn; {@link TurnListener#NOBODY} where nobody does
      * @throws ai.mindconnect.agent.session.domain.TurnRefusedException if a guard refuses the
-     *         input; its reason is what the user is told
+     *         input; its reason is what the user is told, and no listener stays behind
      */
-    TurnId submit(TurnRequest request);
+    TurnId submit(TurnRequest request, TurnListener listener);
 
     /**
      * Says {@code content} into a turn that has not ended — text, and images or
@@ -131,16 +141,18 @@ public interface TurnService {
      * first, or the approval time limit rejected it: it is passed over, since the call has its
      * answer.
      *
-     * @param answers answers to interruptions of {@link Turn#interruptions()};
-     *                one for a call the turn never had is refused
+     * @param answers  answers to interruptions of {@link Turn#interruptions()};
+     *                 one for a call the turn never had is refused
+     * @param listener who hears the turn from here on, as with {@link #submit}: in place before the
+     *                 answers are handed over; {@link TurnListener#NOBODY} where nobody does
      */
-    void resume(TurnId turnId, List<InterruptionAnswer> answers);
+    void resume(TurnId turnId, List<InterruptionAnswer> answers, TurnListener listener);
 
     /**
      * What waits for an answer in this session and in every session beneath it — a
      * sub-agent's, also one that runs in the background: the interruptions of their turns that
      * have not ended, each once. Each names the turn to {@link #resume} with its answer; or
-     * {@link #answer(SessionId, List)} finds the turns itself.
+     * {@link #answer} finds the turns itself.
      */
     List<Interruption> openInterruptions(SessionId sessionId);
 
@@ -154,13 +166,14 @@ public interface TurnService {
      * that wait in the same turn and are not answered here: had they come one call later, they would
      * not have asked.
      *
-     * @param answers answers to what waits in the session tree, each naming its
-     *                {@link InterruptionAnswer#interruptionId()}
-     * @return the turns that took the answers, to listen to — a turn's listener hears its turn and the
-     *         turns under it, so the session's own turn is named only where it waits for the question — and the
+     * @param answers  answers to what waits in the session tree, each naming its
+     *                 {@link InterruptionAnswer#interruptionId()}
+     * @param listener who hears each turn that takes an answer from here on, as with {@link #resume}
+     * @return the turns that took the answers — a turn's listener hears its turn and the turns under
+     *         it, so the session's own turn is named only where it waits for the question — and the
      *         answers that were not delivered, see {@link AnswerDelivery}
      */
-    default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
+    default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers, TurnListener listener) {
         List<Interruption> open = openInterruptions(sessionId);
         Optional<Turn> unfinished = unfinishedTurn(sessionId);
         Map<TurnId, List<InterruptionAnswer>> byTurn = new LinkedHashMap<>();
@@ -179,7 +192,7 @@ public interface TurnService {
                     .orElse(asked.get().turnId());
             byTurn.computeIfAbsent(waiting, any -> new ArrayList<>()).add(answer);
         }
-        byTurn.forEach(this::resume);
+        byTurn.forEach((turnId, given) -> resume(turnId, given, listener));
         return new AnswerDelivery(List.copyOf(byTurn.keySet()), notDelivered);
     }
 
@@ -202,35 +215,6 @@ public interface TurnService {
         }
         return all;
     }
-
-    /**
-     * {@link #answer(SessionId, List)} for one answer.
-     *
-     * @return the turn a caller listens to from here; empty when nothing waited under the answer's
-     *         {@link InterruptionAnswer#interruptionId()} and nothing was delivered
-     */
-    default Optional<TurnId> answer(SessionId sessionId, InterruptionAnswer answer) {
-        return answer(sessionId, List.of(answer)).turns().stream().findFirst();
-    }
-
-    /**
-     * Listens to the turn: it and the turns under it are heard from where the turn was last set
-     * going — after the standstill it last left, or, for a turn that left none, from its beginning —
-     * so a listener put in place right after {@link #submit}, {@link #resume} or {@link #answer}
-     * misses nothing of what that set going, though the turn may stand still again by then, and
-     * hears nothing the turn said before. Each standstill with a question is told as
-     * {@link TurnListener#waiting}, the end once as {@link TurnListener#ended}, on the listener's own
-     * thread after everything the turn said up to that stop; at the end the listener is let go.
-     *
-     * <p>Listening is of this process: what a turn says is heard where its worker runs. Of a turn that
-     * another process runs a listener hears nothing, its stops included: only that it stands still
-     * when the listener is put in place is told, at once, on the caller's thread. How such a turn
-     * stands is asked with {@link #find} and waited for with {@link #awaitStandstill}.
-     *
-     * @return closing it lets go of the listener before the turn's end; the turn runs on
-     * @throws IllegalArgumentException if there is no such turn
-     */
-    Subscription follow(TurnId turnId, TurnListener listener);
 
     /**
      * Waits until the turn stands still — it has ended, or it waits for an answer to what it or a

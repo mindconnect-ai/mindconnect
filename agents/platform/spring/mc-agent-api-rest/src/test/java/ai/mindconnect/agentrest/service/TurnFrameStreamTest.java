@@ -1,10 +1,6 @@
 package ai.mindconnect.agentrest.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,10 +17,8 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The stream of the call that started a turn ends with exactly one closing frame: a cancelled turn
@@ -41,7 +35,6 @@ class TurnFrameStreamTest {
     private final List<TurnFrame> frames = new ArrayList<>();
     private final List<String> ends = new ArrayList<>();
     private final List<TurnId> asked = new ArrayList<>();
-    private final TurnService turns = mock(TurnService.class);
 
     private final TurnFrameStream.Sink sink = new TurnFrameStream.Sink() {
         @Override
@@ -60,15 +53,12 @@ class TurnFrameStreamTest {
         }
     };
 
-    /** The turn service hands the listener a place: the test tells what the turn says and when it stands still. */
+    /** Sets a turn going with the stream's listener: the test tells what the turn says and when it stands still. */
     private ai.mindconnect.agent.session.port.in.Subscription streamFollowingTheTurn() {
-        when(turns.follow(eq(TURN), any())).thenAnswer(call -> {
-            listener.set(call.getArgument(1));
-            return (ai.mindconnect.agent.session.port.in.Subscription) () -> listener.set(null);
-        });
-        PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(TurnService.class, () -> turns);
-        return new TurnFrameStream(registry).stream(TURN, sink);
+        return new TurnFrameStream(new DefaultPluginRegistry()).stream(streamed -> {
+            listener.set(streamed);
+            streamed.listening(TURN, () -> listener.set(null));
+        }, sink);
     }
 
     /** The turn says this, and the listener is told it stands still as it says. */

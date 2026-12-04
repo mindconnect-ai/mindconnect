@@ -411,7 +411,7 @@ definition of its own is `sessionManagement().open(SessionSpec.of(user, definiti
 spec without an agent. The spec
 also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
 …)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is
-started with `sessionManagement().submit(TurnRequest.text(sessionId, text))` or `TurnService.submit`;
+started with `sessionManagement().submit(TurnRequest.text(sessionId, text), listener)` or `TurnService.submit`;
 either runs on the definition the session keeps.
 
 A session keeps the stored agent's definition as it was when the session began; what is changed in
@@ -461,7 +461,7 @@ no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from els
 On its own files the installation goes on in the next runtime over the same data directory — the
 next process of a command-line tool that runs one command per process: the sessions and their
 messages are there, and so is a turn waiting for an approval or an answer, which
-`TurnService.openInterruptions(sessionId)` finds and `TurnService.answer(sessionId, answers)` answers; the turns of a
+`TurnService.openInterruptions(sessionId)` finds and `TurnService.answer(sessionId, answers, listener)` answers; the turns of a
 session keep their order. A turn that was running when the process died is not: the next runtime
 fails it when its queue starts, and the session goes on with the next turn. One that was running
 when the runtime was closed is handed back and runs again from its start in the next runtime. A
@@ -655,7 +655,7 @@ too, and a rule naming an alias covers nothing. A rule has one of three effects,
 `DENY` (`permissionMode(…)` on every builder, the setting `agent.tools.permission-mode`, in the
 Spring starter `mindconnect.agent.tools.permission-mode`; `agent.tools.unruled` is still read).
 An *approval* is a person's answer to one call: `approve`, `approveForSession` or `reject(note)`.
-Given through `TurnService.answer(sessionId, answers)`, `approveForSession` also approves the other calls of
+Given through `TurnService.answer(sessionId, answers, listener)`, `approveForSession` also approves the other calls of
 the same tool that wait in the same turn, where an approval for the session counts.
 
 **The decision**, from the strongest down — the first line that applies holds:
@@ -760,7 +760,7 @@ A program whose sub-agents work in the background waits for the whole session tr
 SessionStatus status;
 while ((status = turnService.awaitIdle(session.id(), Duration.ofMinutes(5))).needsAnswer()) {
     turnService.answer(session.id(), turnService.openInterruptions(session.id()).stream()
-            .map(open -> InterruptionAnswer.approve(open.id())).toList());
+            .map(open -> InterruptionAnswer.approve(open.id())).toList(), TurnListener.NOBODY);
 }
 // IDLE: everything is done — BUSY: the time limit passed first
 ```
@@ -792,13 +792,14 @@ Who listens decides what is heard:
 
 | Who listens | With | Hears |
 |---|---|---|
-| one turn: `runtime.submit(request, listener)`, for a host `turnService.follow(turnId, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
+| one turn: `runtime.submit(request, listener)`; for a host `turnService.submit(request, listener)`, `resume(turnId, answers, listener)`, `answer(sessionId, answers, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
 | one session: `runtime.open(spec, listener)`, `runtime.listen(sessionId, listener)`, for a host `sessionService.listen` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `waiting(turn)` and `ended(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
 | all sessions of a user: `SessionManagement.listen(userId, listener)` | `SessionLifecycleListener` | what changes about the user's sessions that stand under no other; never what a turn says |
 
 ```java
 public interface TurnListener {
     void event(TurnEvent event);             // a whole step: a tool call, its result, a question, a message, the end
+    default void listening(TurnId turnId, Subscription place) { }  // told first: the turn heard, and the place to close early
     default void delta(TurnDelta delta) { }  // a piece of a message while the model writes it
     default void waiting(Turn turn) { }      // a turn stands still with a question, each time it does
     default void ended(Turn turn) { }        // a turn is over: completed, failed or cancelled; once per turn
@@ -816,8 +817,7 @@ What a listener relies on:
 - **Stops come last, and carry the turn.** Every event and piece up to a stop has reached the
   listener before `waiting` or `ended` for that stop. Both carry the turn as the stop told it — a
   waiting turn with what it asks in `interruptions()` — so the queue forgetting a finished turn
-  under its retention does not matter to them. `ended` is told once per turn, to a turn's listener
-  also for a turn that was over before it listened.
+  under its retention does not matter to them. `ended` is told once per turn.
 - **Standstill.** A turn stands still when it has ended or waits for an answer to its own question
   or to one of a sub-agent it waits for. A session listener is then told `waiting` for the
   sub-agent's turn and for every turn above it; the one to answer is the turn without a parent
@@ -826,14 +826,15 @@ What a listener relies on:
 - **From now on.** `listen` hears until its `Subscription` is closed, the listener of
   `open(spec, listener)` from the session's first moment until the runtime is closed. Nothing is
   replayed: a client that opens while a turn runs asks `turnService.unfinishedTurn(sessionId)`
-  (over REST a session's `turnId` and `turnStatus`), and a host that follows that turn uses
-  `turnService.follow(turnId, listener)`, which hears it from where it was last set going: after
-  the standstill it last left, so a listener put in place right after a `submit` or an answer
-  misses nothing of what that set going, even where the turn stands still again by then. The
-  `Subscription` it returns holds the listener until the turn has ended or it is closed; a host
-  that streams a turn to its first standstill closes it in `waiting` or `ended`, which come after
-  everything the turn said up to there. A message a guard refuses is thrown by `submit` itself, and no listener stays
-  behind.
+  (over REST a session's `turnId` and `turnStatus`) and listens to the session.
+- **With what sets the turn going.** A turn's listener is given with `submit`, `resume` or
+  `answer` and is in place before the turn runs or goes on, so it misses nothing and hears nothing
+  said before; there is no attaching to a turn under way. It is told first, on the caller's
+  thread, which turn it hears and its place (`listening(turnId, place)`), and is let go at the
+  turn's end; a host that streams a turn to its first standstill closes the place in `waiting` or
+  `ended`, which come after everything the turn said up to there, and one whose client left closes
+  it then. Whoever does not listen passes `TurnListener.NOBODY`. A message a guard refuses is
+  thrown by `submit` itself, and no listener stays behind.
 - **One process.** Listeners are told inside the process that runs the turn. With a task queue
   shared by several nodes, a listener on another node hears nothing, a turn's `waiting` and
   `ended` included; how a turn stands is right on every node (`unfinishedTurn`, `getTurn`), and so

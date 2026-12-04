@@ -9,6 +9,7 @@ import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 
@@ -58,7 +59,7 @@ final class SteeringHandOver {
         }
         List<ContentPart> content = left.stream().flatMap(message -> message.content().stream()).toList();
         try {
-            turnService.submit(new TurnRequest(ended.sessionId(), content, Map.of()));
+            turnService.submit(new TurnRequest(ended.sessionId(), content, Map.of()), TurnListener.NOBODY);
         } finally {
             // Also when a guard refuses the turn: what it refuses is not said, and must not wait for good.
             sessionStore.updateSteering(ended.sessionId(), steering -> steering.without(left::contains));

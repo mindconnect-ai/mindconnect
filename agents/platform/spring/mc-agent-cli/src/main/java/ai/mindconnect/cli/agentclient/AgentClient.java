@@ -35,7 +35,6 @@ import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
@@ -126,65 +125,82 @@ public class AgentClient {
         return sessions().deleteRange(sessionId, fromSeq, toSeq);
     }
 
-    /** Starts a turn with the message, on the agent the session keeps; {@link #follow} shows it. */
-    public TurnId submit(SessionId sessionId, String userMessage) {
-        return sessions().submit(TurnRequest.text(sessionId, userMessage));
-    }
-
     /**
-     * Sets a turn going and blocks until its listener is told it stands still: it has ended, or it
-     * waits for an answer to something it or a session beneath it asks ({@link #openInterruptions}).
-     * What happens meanwhile goes to the handler, its sub-agents' work wrapped as theirs, all of it
-     * before this returns. The turn is heard from the standstill it last left, so nothing it says is
-     * missed and nothing it said before is told again.
-     * A sub-agent in the background that asks while the turn runs on does not stop it.
+     * Starts a turn with the message, on the agent the session keeps, and blocks until it stands
+     * still: it has ended, or it waits for an answer to something it or a session beneath it asks
+     * ({@link #openInterruptions}). What happens meanwhile goes to the handler, its sub-agents' work
+     * wrapped as theirs, all of it before this returns. A sub-agent in the background that asks
+     * while the turn runs on does not stop it.
      *
-     * @param starting submits or answers, and returns the turn to follow; empty when nothing was set going
+     * @param started told the turn before it runs, for whoever may cancel it meanwhile
      * @throws CancellationException if the turn was cancelled
      * @throws RuntimeException      with the turn's error if it broke off
      */
-    public void follow(Supplier<Optional<TurnId>> starting, Consumer<TurnEventView> eventHandler) {
-        Optional<TurnId> started = starting.get();
-        if (started.isEmpty()) {
-            return;
-        }
-        TurnId turnId = started.get();
-        TurnEventViewMapper mapper = new TurnEventViewMapper(turnId);
-        CompletableFuture<Turn> standstill = new CompletableFuture<>();
-        Turn turn;
-        // Past the standstill the turn is another listener's: an answer sets it going again.
-        try (Subscription following = turns().follow(turnId, new TurnListener() {
-            @Override
-            public void event(TurnEvent event) {
-                if (!standstill.isDone()) {
-                    mapper.view(event).ifPresent(eventHandler);
-                }
-            }
+    public void submit(SessionId sessionId, String userMessage, Consumer<TurnId> started,
+                       Consumer<TurnEventView> eventHandler) {
+        ShownTurn shown = new ShownTurn(started, eventHandler);
+        sessions().submit(TurnRequest.text(sessionId, userMessage), shown);
+        shown.await();
+    }
 
-            @Override
-            public void delta(TurnDelta delta) {
-                if (!standstill.isDone()) {
-                    eventHandler.accept(mapper.view(delta));
-                }
-            }
+    /** One turn shown to its first standstill, where its listener lets go: an answer sets it going again. */
+    private static final class ShownTurn implements TurnListener {
 
-            @Override
-            public void waiting(Turn stopped) {
-                standstill.complete(stopped);
-            }
+        private final Consumer<TurnId> started;
+        private final Consumer<TurnEventView> eventHandler;
+        private final CompletableFuture<Turn> standstill = new CompletableFuture<>();
+        private volatile TurnEventViewMapper mapper;
+        private volatile Subscription place;
 
-            @Override
-            public void ended(Turn stopped) {
-                standstill.complete(stopped);
+        ShownTurn(Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
+            this.started = started;
+            this.eventHandler = eventHandler;
+        }
+
+        @Override
+        public void listening(TurnId turnId, Subscription place) {
+            if (this.place != null) {
+                place.close();      // answers pushed on more than one turn: the first is the one shown
+                return;
             }
-        })) {
-            turn = standstill.join();
+            this.place = place;
+            this.mapper = new TurnEventViewMapper(turnId);
+            started.accept(turnId);
         }
-        if (turn.status() == TurnStatus.CANCELLED) {
-            throw new CancellationException("The turn was cancelled");
+
+        @Override
+        public void event(TurnEvent event) {
+            if (!standstill.isDone()) {
+                mapper.view(event).ifPresent(eventHandler);
+            }
         }
-        if (turn.status() == TurnStatus.FAILED) {
-            throw new RuntimeException(turn.failure().map(TurnFailure::message).orElse("The turn failed"));
+
+        @Override
+        public void delta(TurnDelta delta) {
+            if (!standstill.isDone()) {
+                eventHandler.accept(mapper.view(delta));
+            }
+        }
+
+        @Override
+        public void waiting(Turn stopped) {
+            ended(stopped);
+        }
+
+        @Override
+        public void ended(Turn stopped) {
+            place.close();
+            standstill.complete(stopped);
+        }
+
+        void await() {
+            Turn turn = standstill.join();
+            if (turn.status() == TurnStatus.CANCELLED) {
+                throw new CancellationException("The turn was cancelled");
+            }
+            if (turn.status() == TurnStatus.FAILED) {
+                throw new RuntimeException(turn.failure().map(TurnFailure::message).orElse("The turn failed"));
+            }
         }
     }
 
@@ -197,12 +213,20 @@ public class AgentClient {
     }
 
     /**
-     * Answers what waits in the session tree; each turn that waited goes on with its answers.
+     * Answers what waits in the session tree; each turn that waited goes on with its answers, and
+     * the first of them is shown as {@link #submit} shows a turn, until it stands still. Returns at
+     * once where no answer was awaited any more.
      *
-     * @return the turns to follow and the answers nothing waited for any more
+     * @return the turns that took the answers and the answers nothing waited for any more
      */
-    public AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers) {
-        return turns().answer(sessionId, answers);
+    public AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers, Consumer<TurnId> started,
+                                 Consumer<TurnEventView> eventHandler) {
+        ShownTurn shown = new ShownTurn(started, eventHandler);
+        AnswerDelivery delivery = turns().answer(sessionId, answers, shown);
+        if (!delivery.turns().isEmpty()) {
+            shown.await();
+        }
+        return delivery;
     }
 
     /** Tells the turn to stop; it ends cancelled at the next point it can. */

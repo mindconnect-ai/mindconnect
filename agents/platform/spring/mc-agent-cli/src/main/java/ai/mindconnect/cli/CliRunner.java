@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
-import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.cli.agentclient.AgentClient;
@@ -32,7 +31,8 @@ import java.util.OptionalInt;
 import java.util.Scanner;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Supplier;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 @Component
 public class CliRunner implements CommandLineRunner {
@@ -512,7 +512,7 @@ public class CliRunner implements CommandLineRunner {
 
     /** Sends the message and shows the turn, then asks at the prompt what it or a session beneath it waits for. */
     private void streamAgentResponse(Scanner scanner, ManagedSession session, String userMessage, AgentClient client) {
-        followTurn(session, () -> Optional.of(client.submit(session.id(), userMessage)), client);
+        followTurn(session, (started, shown) -> client.submit(session.id(), userMessage, started, shown), client);
         answerOpenInterruptions(scanner, session, client);
         printContextBar(session, client);
     }
@@ -534,11 +534,8 @@ public class CliRunner implements CommandLineRunner {
                 return;
             }
             List<InterruptionAnswer> late = new ArrayList<>();
-            followTurn(session, () -> {
-                AnswerDelivery delivery = client.answer(session.id(), answers);
-                late.addAll(delivery.notDelivered());
-                return delivery.turns().stream().findFirst();
-            }, client);
+            followTurn(session, (started, shown) ->
+                    late.addAll(client.answer(session.id(), answers, started, shown).notDelivered()), client);
             if (!late.isEmpty()) {
                 System.out.println("[" + late.size() + " answer(s) no longer awaited — answered elsewhere or timed out.]");
             }
@@ -575,7 +572,8 @@ public class CliRunner implements CommandLineRunner {
      * Shows the turn {@code starting} sets going until it stands still — it has ended, or it waits for
      * an answer — while {@code q} + enter cancels it.
      */
-    private void followTurn(ManagedSession session, Supplier<Optional<TurnId>> starting, AgentClient client) {
+    private void followTurn(ManagedSession session, BiConsumer<Consumer<TurnId>, Consumer<TurnEventView>> starting,
+                            AgentClient client) {
         System.out.println("\nAgent: \033[90m(press q + enter to cancel)\033[0m");
         boolean[] inStatus = {false};       // true while a status line is being shown
         boolean[] textActive = {false};     // true while we are currently printing tokens on a line
@@ -587,11 +585,7 @@ public class CliRunner implements CommandLineRunner {
         AtomicReference<TurnId> following = new AtomicReference<>();
         Thread cancelWatcher = startCancelWatcher(client, following, streamDone, cancelSent);
         try {
-            client.follow(() -> {
-                Optional<TurnId> turnId = starting.get();
-                turnId.ifPresent(following::set);
-                return turnId;
-            }, event -> {
+            starting.accept(following::set, event -> {
                 // After the user has pressed q, drop any further events. The LLM
                 // stream keeps producing tokens until the loop checks the cancel
                 // flag — without this filter those tokens would still render.

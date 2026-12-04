@@ -13,6 +13,7 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A turn of the runtime as an agent-call step waits for it: its first
@@ -29,7 +30,7 @@ final class RuntimeChatTurn implements WorkflowAgentCalls.PendingAnswer {
     /** Submits the message as a turn of the session. */
     RuntimeChatTurn(PluginRegistry registry, SessionId session, String message) {
         this.turnService = registry.get(TurnService.class);
-        this.turnId = turnService.submit(TurnRequest.text(session, message));
+        this.turnId = turnService.submit(TurnRequest.text(session, message), TurnListener.NOBODY);
     }
 
     @Override

@@ -11,6 +11,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -84,7 +85,7 @@ final class BackgroundTurnReporter implements TaskWorker {
         Optional<Turn> running = turnService.unfinishedTurn(callerSession);
         if (running.isEmpty()
                 || turnService.steer(running.get().id(), List.of(ContentPart.text(report))) == Steering.TURN_NOT_RUNNING) {
-            turnService.submit(TurnRequest.text(callerSession, report));
+            turnService.submit(TurnRequest.text(callerSession, report), TurnListener.NOBODY);
         }
         return TaskOutcome.done(report);
     }

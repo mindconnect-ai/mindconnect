@@ -20,6 +20,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * What is done with sessions beside running turns in them. A session is
@@ -178,11 +179,13 @@ public interface SessionManagement {
      * {@code TurnService.submit} on the agent the session runs on ({@link #agentOf}); refuses a
      * session without an agent.
      *
-     * @return the turn, to follow or wait for through the {@code TurnService}
+     * @param listener who hears the turn to its end, in place before the turn is set going;
+     *                 {@code TurnListener.NOBODY} where nobody does
+     * @return the turn, to wait for through the {@code TurnService}
      * @throws IllegalArgumentException if there is no such session
      * @throws IllegalStateException    for a session without an agent
      */
-    TurnId submit(TurnRequest request);
+    TurnId submit(TurnRequest request, TurnListener listener);
 
     /**
      * Deletes the session with what was said in it and every session under

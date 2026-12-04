@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -23,7 +24,7 @@ public final class LifecycleWithoutRuntime {
         AtomicReference<SessionLifecycle> heard = new AtomicReference<>();
         SessionLifecycle lifecycle = new SessionLifecycle(sessions, session -> Optional.empty(),
                 session -> SessionStatus.IDLE,
-                request -> { throw new UnsupportedOperationException("no turns here"); },
+                (request, listener) -> { throw new UnsupportedOperationException("no turns here"); },
                 new SessionEventPublisher() {
                     @Override
                     public void publish(TurnEvent event) {
@@ -34,7 +35,7 @@ public final class LifecycleWithoutRuntime {
                     public void publish(SessionLifecycleEvent event) {
                         heard.get().session(event);
                     }
-                });
+                }, List.of());
         heard.set(lifecycle);
         return lifecycle;
     }

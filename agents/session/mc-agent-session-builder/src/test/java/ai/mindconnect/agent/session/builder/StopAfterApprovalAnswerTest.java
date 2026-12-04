@@ -41,6 +41,7 @@ import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A stop that follows the answer to an approval ends the turn there, wherever the turn stands when the
@@ -97,10 +98,10 @@ class StopAfterApprovalAnswerTest {
         CompletableFuture<Void> release = new CompletableFuture<>();
         model.hold(release).answer("Elsewhere.");
         Session other = runtime.open(SessionSpec.of(AGENT));
-        turnService.submit(TurnRequest.text(other.id(), "Something else."));
+        turnService.submit(TurnRequest.text(other.id(), "Something else."), TurnListener.NOBODY);
         model.nextRequest();
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
         turnService.cancel(turnId);
         release.complete(null);
 
@@ -125,7 +126,7 @@ class StopAfterApprovalAnswerTest {
         });
         stopAt.set("a worker picked the turn up");
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
 
         assertStopped(turnId);
         assertThat(deployed).as("the approved call did not run").hasValue(0);
@@ -138,7 +139,7 @@ class StopAfterApprovalAnswerTest {
         TurnId turnId = askedForApproval();
         stopAt.set("the worker applies the answer");
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
 
         assertStopped(turnId);
         assertThat(deployed).as("the approved call did not run").hasValue(0);
@@ -152,7 +153,7 @@ class StopAfterApprovalAnswerTest {
         model.answer("finished");
         stopAt.set("the model call is on its way");
 
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
 
         assertStopped(turnId);
         assertThat(deployed).as("the call ran before the stop").hasValue(1);
@@ -163,7 +164,7 @@ class StopAfterApprovalAnswerTest {
     /** A turn that called the tool and waits for its approval; from here on a stop is the turn's. */
     private TurnId askedForApproval() throws InterruptedException {
         model.callTool("c1", "deploy", Map.of("to", "production"));
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Deploy it."));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
         model.nextRequest();
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         stop.set(() -> turnService.cancel(turnId));

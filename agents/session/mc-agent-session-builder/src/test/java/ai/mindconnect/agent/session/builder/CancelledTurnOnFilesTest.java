@@ -35,6 +35,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A turn stopped while the model streams, on the real task queue and a session kept on files: what
@@ -93,7 +94,7 @@ class CancelledTurnOnFilesTest {
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             TurnService turnService = services.get(TurnService.class);
             Session session = runtime.open(SessionSpec.of(STORYTELLER));
-            TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Tell me a long story."));
+            TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Tell me a long story."), TurnListener.NOBODY);
             assertThat(streaming.await(10, TimeUnit.SECONDS)).isTrue();
 
             runtime.cancel(turnId);

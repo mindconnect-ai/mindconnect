@@ -1020,7 +1020,7 @@ public class ChatUiController {
             // Spares the title generator a call for a session that is gone in a minute.
             sessionManagement.rename(test.id(), "Test: " + def.definition().name());
             TurnId turn = sessionTurns.submit(SessionOwnership.idOf(test),
-                    List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)));
+                    List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text(message)), TurnListener.NOBODY);
             Turn stood = registry.get(ai.mindconnect.agent.session.port.in.TurnService.class)
                     .awaitStandstill(turn, SUBAGENT_TEST_TIMEOUT);
             if (!stood.standsStill()) {
@@ -1129,7 +1129,7 @@ public class ChatUiController {
         String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(SessionOwnership.idOf(session));
         var handleOpt = activeStreams.findHandle(channelId);
         var page = new ChatPage(session, agent, history, memory, handleOpt.isPresent(),
-                storedCalls(SessionOwnership.idOf(session),
+                callReader(SessionOwnership.idOf(session),
                         handleOpt.map(ai.mindconnect.chatui.service.ActiveStreams.Handle::turn).orElse(null)),
                 objectMapper)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
@@ -1219,7 +1219,7 @@ public class ChatUiController {
      *
      * @param underWay the session's turn under way; {@code null} when none is
      */
-    private ai.mindconnect.chatui.ui.component.MessageListComponent.StoredCallReader storedCalls(
+    private ai.mindconnect.chatui.ui.component.MessageListComponent.StoredCallReader callReader(
             SessionId session, TurnId underWay) {
         return new ai.mindconnect.chatui.ui.component.MessageListComponent.StoredCallReader() {
             @Override
@@ -1269,7 +1269,7 @@ public class ChatUiController {
                 // A throwaway component reuses the historic-card grouping, recursing for this child.
                 var childComp = new ai.mindconnect.chatui.ui.component.MessageListComponent(
                         SessionOwnership.idOf(child), childAgent, childHistory, null,
-                        storedCalls(SessionOwnership.idOf(child), running ? turn.get().id() : null), objectMapper);
+                        callReader(SessionOwnership.idOf(child), running ? turn.get().id() : null), objectMapper);
 
                 var childList = TaskCardComponent.subAgentChildList(SessionOwnership.idOf(child).value());
                 for (TaskCardComponent t : childComp.allHistoricTaskCards()) {
@@ -1387,7 +1387,7 @@ public class ChatUiController {
      */
     private void submit(SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> input) {
         sessionStreams.bus(SessionOwnership.channelOf(sessionId));
-        sessionTurns.submit(sessionId, input);
+        sessionTurns.submit(sessionId, input, TurnListener.NOBODY);
     }
 
     /**

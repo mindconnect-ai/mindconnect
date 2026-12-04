@@ -72,6 +72,7 @@ import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * The session stream on a real runtime: one connection stays open across a turn that waits for an
@@ -128,8 +129,8 @@ class AgentApiControllerSessionStreamTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         // The chat submits through the management; here the runtime's turn service stands behind it.
-        when(management.submit(any())).thenAnswer(call ->
-                registry.get(TurnService.class).submit(call.<TurnRequest>getArgument(0)));
+        when(management.submit(any(), any())).thenAnswer(call ->
+                registry.get(TurnService.class).submit(call.<TurnRequest>getArgument(0), call.<TurnListener>getArgument(1)));
         when(management.listen(any(), any())).thenAnswer(call -> {
             SessionLifecycleListener listener = call.getArgument(1);
             lifecycle.add(listener);

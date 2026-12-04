@@ -64,7 +64,7 @@ class AgentUiControllerTest {
         var store = new DefaultSessionStore(sessionRepository, messages);
         agents = new RepositoryAgentManagement(agentRepository);
         sessions = new RepositorySessionManagement(sessionRepository, store, agentRepository,
-                SessionDirectoryPolicy.unrestricted(), List.of(),
+                SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(sessionRepository));
         scout = agents.create(ManagedAgent.of(SCOUT));
         store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(), SCOUT, Map.of(), NOW));

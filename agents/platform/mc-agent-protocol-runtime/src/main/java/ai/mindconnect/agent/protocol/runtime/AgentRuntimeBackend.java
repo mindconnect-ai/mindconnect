@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -43,10 +42,7 @@ import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnDelta;
-import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -210,87 +206,36 @@ public final class AgentRuntimeBackend {
                     new RuntimeBackendException("Session " + request.sessionId() + " has no agent"));
             ResponseAssembler assembler = new ResponseAssembler(responseId,
                     conversationOf(session), request.sessionId(), agent);
-            // Settled: the response has ended, or its own turn stopped to ask.
-            CompletableFuture<Void> settled = new CompletableFuture<>();
+            // In place before the turn is set going: a turn that is continued has said things
+            // before, and those are in the response that was answered then.
+            ResponseTurnListener listener = new ResponseTurnListener(assembler);
             TurnId turnId = request.input().size() == 1
                     && request.input().get(0) instanceof ConversationItem.ApprovalResponse answer
-                    ? answered(session, answer)
-                    : submitted(session, prepareInput(request));
+                    ? answered(session, answer, listener)
+                    : submitted(session, prepareInput(request), listener);
             forgetEndedBefore(clock.instant().minus(KEPT_FOR));
             responses.put(responseId, new Kept(assembler, turnId, caller.get(), clock.instant()));
             assembler.addMetadata("mc.turnId", turnId.value());
-            // Heard from the standstill the turn last left: a turn that is continued has said things
-            // before, and those are in the response that was answered then.
-            Runnable letGo = registry.get(TurnService.class).follow(turnId, new TurnListener() {
-                @Override
-                public void event(TurnEvent event) {
-                    if (!settled.isDone()) {
-                        heard(assembler, turnId, event);
-                    }
-                }
-
-                // Of a called agent's turn nothing is shown as it is written.
-                @Override
-                public void delta(TurnDelta delta) {
-                    if (!settled.isDone() && delta.turnId().equals(turnId)) {
-                        assembler.accept(delta);
-                    }
-                }
-
-                // The response waits for what its turn waits for — its own questions and those of the
-                // sub-agents it waits for — not for what a sub-agent in the background asked meanwhile.
-                @Override
-                public void waiting(Turn turn) {
-                    if (!settled.isDone()) {
-                        // Read from the turn its stop carried, not from the requests heard on the way.
-                        assembler.waitingForApproval(turn.interruptions().stream()
-                                .flatMap(open -> open.toolApproval().stream())
-                                .map(AgentRuntimeBackend::toApprovalRequest).toList());
-                        settled.complete(null);
-                    }
-                }
-
-                @Override
-                public void ended(Turn turn) {
-                    settled.complete(null);
-                }
-            })::close;
-            // Past its standstill the turn is another response's: an answer sets it going again.
-            settled.thenRun(letGo);
 
             if (!request.background()) {
-                settled.join();   // the outcome is in the assembler once this settled
+                listener.awaitSettled();
             }
             return assembler.snapshot();
         }
 
         /** A new turn of the session, on the agent the session keeps. */
-        private TurnId submitted(ManagedSession session, List<ai.mindconnect.agent.loop.domain.ContentPart> input) {
-            return sessionManagement().submit(new TurnRequest(session.id(), input, Map.of()));
+        private TurnId submitted(ManagedSession session, List<ai.mindconnect.agent.loop.domain.ContentPart> input,
+                                 TurnListener listener) {
+            return sessionManagement().submit(new TurnRequest(session.id(), input, Map.of()), listener);
         }
 
         /** The turn that waits for this answer, going on with it. */
-        private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer) {
+        private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer, TurnListener listener) {
             return registry.get(TurnService.class).answer(session.id(),
-                            InterruptionAnswer.approval(answer.requestId(), answer.approved(), false))
+                            List.of(InterruptionAnswer.approval(answer.requestId(), answer.approved(), false)), listener)
+                    .turns().stream().findFirst()
                     .orElseThrow(() -> new RuntimeBackendException("No open approval request "
                             + answer.requestId() + " in session " + session.id().value()));
-        }
-
-        /** What the turn, or a turn of an agent it called, reports; that it stands still its listener is told. */
-        private void heard(ResponseAssembler assembler, TurnId turnId, TurnEvent event) {
-            if (event.turnId().filter(turnId::equals).isPresent()) {
-                assembler.accept(event);
-                return;
-            }
-            // Of a called agent's turn only that it runs and how it ended: the rest is its own business.
-            switch (event.event()) {
-                case SessionStreamEvent.SubAgentStarted started -> assembler.subAgentStarted(event.turnId().orElseThrow().value(),
-                        started.agentName(), event.sessionId().value());
-                case SessionStreamEvent.SubAgentDone ended ->
-                        assembler.subAgentEnded(event.turnId().orElseThrow().value(), ended.text());
-                default -> { }
-            }
         }
 
         @Override

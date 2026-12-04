@@ -93,6 +93,7 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * The turn service on the task queue and the plugins put together the way a program embedding
@@ -206,7 +207,7 @@ class TaskQueueWithPluginsTest {
     void a_turn_answers_and_the_model_was_offered_what_the_capabilities_decided() throws InterruptedException {
         model.script.add(TurnMessage.assistant("Hello."));
 
-        Turn turn = awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi")));
+        Turn turn = awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY));
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.outcome().orElseThrow().text()).isEqualTo("Hello.");
@@ -226,7 +227,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c1", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Done."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         Turn interrupted = awaitRest(turnId);
         assertThat(interrupted.status()).isEqualTo(TurnStatus.INTERRUPTED);
         Interruption interruption = interrupted.interruptions().get(0);
@@ -234,7 +235,7 @@ class TaskQueueWithPluginsTest {
         List<TurnEvent> heard = new CopyOnWriteArrayList<>();
         sessions.listen(session.id(), SessionRecording.ofEvents(heard::add));
 
-        turns.resume(turnId, List.of(InterruptionAnswer.approve(interruption.id())));
+        turns.resume(turnId, List.of(InterruptionAnswer.approve(interruption.id())), TurnListener.NOBODY);
         Turn ended = awaitRest(turnId);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -250,14 +251,14 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Done."));
         assertThat(turns.unfinishedTurn(session.id())).isEmpty();
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         Turn interrupted = awaitRest(turnId);
         // A turn that waits for an answer has not ended, and one lined up behind it is not the running one.
-        TurnId behind = turns.submit(TurnRequest.text(session.id(), "And then?"));
+        TurnId behind = turns.submit(TurnRequest.text(session.id(), "And then?"), TurnListener.NOBODY);
         assertThat(turns.unfinishedTurn(session.id())).map(Turn::id).contains(turnId);
 
         model.script.add(TurnMessage.assistant("Nothing."));
-        turns.resume(turnId, List.of(InterruptionAnswer.approve(interrupted.interruptions().get(0).id())));
+        turns.resume(turnId, List.of(InterruptionAnswer.approve(interrupted.interruptions().get(0).id())), TurnListener.NOBODY);
         awaitRest(turnId);
         awaitRest(behind);
 
@@ -268,15 +269,15 @@ class TaskQueueWithPluginsTest {
     void a_report_still_underway_of_the_last_turn_that_ran_keeps_the_session_busy_behind_a_withdrawn_one()
             throws InterruptedException {
         model.script.add(call("c1", "bash", Map.of()));
-        TurnId ran = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId ran = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         Interruption interruption = awaitRest(ran).interruptions().get(0);
-        TurnId withdrawn = turns.submit(TurnRequest.text(session.id(), "And then?"));
+        TurnId withdrawn = turns.submit(TurnRequest.text(session.id(), "And then?"), TurnListener.NOBODY);
         assertThat(turns.withdraw(session.id(), withdrawn.value())).isTrue();
         // The report of the turn that ran, as it stands while it hands the end on: a task no worker claims here.
         queue.submit(TaskSubmission.of("report-standing-in", Map.of()).withId("background-turn-report:" + ran.value()));
 
         model.script.add(TurnMessage.assistant("Done."));
-        turns.resume(ran, List.of(InterruptionAnswer.approve(interruption.id())));
+        turns.resume(ran, List.of(InterruptionAnswer.approve(interruption.id())), TurnListener.NOBODY);
         assertThat(awaitRest(ran).status()).isEqualTo(TurnStatus.COMPLETED);
 
         assertThat(turns.sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
@@ -287,7 +288,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c1", "run_agent", Map.of("name", "researcher", "message", "Find the capital of France.")));
         model.script.add(call("c2", "bash", Map.of()));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"), TurnListener.NOBODY);
         Turn interrupted = awaitRest(turnId);
         TurnId subAgent = interrupted.interruptions().get(0).turnId();
 
@@ -301,11 +302,11 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c1", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Five."));
 
-        TurnId cancelled = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId cancelled = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         awaitRest(cancelled);
         turns.cancel(cancelled);
 
-        TurnId next = turns.submit(TurnRequest.text(session.id(), "2 + 3?"));
+        TurnId next = turns.submit(TurnRequest.text(session.id(), "2 + 3?"), TurnListener.NOBODY);
         assertThat(awaitRest(next).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(cancelled)).singleElement().asString().contains("Cancelled by user");
     }
@@ -315,12 +316,12 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c1", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Done."));
         model.script.add(TurnMessage.assistant("Five."));
-        TurnId waiting = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId waiting = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         Interruption interruption = awaitRest(waiting).interruptions().get(0);
 
-        TurnId next = turns.submit(TurnRequest.text(session.id(), "2 + 3?"));
+        TurnId next = turns.submit(TurnRequest.text(session.id(), "2 + 3?"), TurnListener.NOBODY);
         Thread.sleep(100);
-        turns.resume(waiting, List.of(InterruptionAnswer.approve(interruption.id())));
+        turns.resume(waiting, List.of(InterruptionAnswer.approve(interruption.id())), TurnListener.NOBODY);
 
         assertThat(awaitRest(waiting).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(awaitRest(next).status()).isEqualTo(TurnStatus.COMPLETED);
@@ -333,9 +334,9 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c1", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Then not."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         Interruption interruption = awaitRest(turnId).interruptions().get(0);
-        turns.resume(turnId, List.of(InterruptionAnswer.reject(interruption.id(), "too risky")));
+        turns.resume(turnId, List.of(InterruptionAnswer.reject(interruption.id(), "too risky")), TurnListener.NOBODY);
         Turn ended = awaitRest(turnId);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -349,9 +350,9 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c2", "bash", Map.of("command", "rm -rf build")));
         model.script.add(call("c3", "bash", Map.of("command", "ls")));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Clean up"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Clean up"), TurnListener.NOBODY);
         Interruption first = awaitRest(turnId).interruptions().get(0);
-        turns.resume(turnId, List.of(InterruptionAnswer.reject(first.id(), "")));
+        turns.resume(turnId, List.of(InterruptionAnswer.reject(first.id(), "")), TurnListener.NOBODY);
         Turn askedAgain = awaitRest(turnId);
 
         // Only the call with other arguments asks; the repeated one has the rejection as its result at once.
@@ -371,9 +372,9 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c2", "bash", Map.of("lines", 3)));
         model.script.add(TurnMessage.assistant("Then not."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Show it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Show it"), TurnListener.NOBODY);
         Interruption first = awaitRest(turnId).interruptions().get(0);
-        turns.resume(turnId, List.of(InterruptionAnswer.reject(first.id(), "")));
+        turns.resume(turnId, List.of(InterruptionAnswer.reject(first.id(), "")), TurnListener.NOBODY);
 
         assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(turnId)).hasSize(2);
@@ -384,10 +385,10 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c1", "ask_user", Map.of("question", "Which city?")));
         model.script.add(TurnMessage.assistant("Berlin it is."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Weather?"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Weather?"), TurnListener.NOBODY);
         Interruption interruption = awaitRest(turnId).interruptions().get(0);
         assertThat(interruption.kind()).isEqualTo(Interruption.USER_INPUT);
-        turns.resume(turnId, List.of(InterruptionAnswer.text(interruption.id(), "Berlin")));
+        turns.resume(turnId, List.of(InterruptionAnswer.text(interruption.id(), "Berlin")), TurnListener.NOBODY);
         Turn ended = awaitRest(turnId);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -401,7 +402,7 @@ class TaskQueueWithPluginsTest {
                 "You talk to {{ user }}.{% if missing %} Never shown.{% endif %}", ModelSettings.NONE, List.of(), 5, Map.of());
         model.script.add(TurnMessage.assistant("Hello."));
 
-        awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), greeter).id(), "Hi")));
+        awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), greeter).id(), "Hi"), TurnListener.NOBODY));
 
         assertThat(model.requests.get(0).instructions()).startsWith("You talk to ada.").doesNotContain("Never shown");
     }
@@ -413,7 +414,7 @@ class TaskQueueWithPluginsTest {
         registry.contribute(SessionListener.class, SessionRecording.ofEvents(heard::add));
         model.script.add(TurnMessage.assistant("Hello."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
         awaitRest(turnId);
 
         assertThat(heard).anyMatch(event -> event.is(EventType.ASKING_LLM))
@@ -427,7 +428,7 @@ class TaskQueueWithPluginsTest {
         registry.get(SessionService.class).listen(session.id(), SessionRecording.ofEvents(heard::add));
         model.script.add(call("c1", "bash", Map.of()));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         awaitRest(turnId);
 
         // The one stream tells all of it: the question, the model being asked, the tool it calls, the stop to ask.
@@ -446,7 +447,7 @@ class TaskQueueWithPluginsTest {
     @Test
     void whoever_waits_for_a_turn_that_ended_before_is_given_it_at_once() throws Exception {
         model.script.add(TurnMessage.assistant("Hello."));
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
         awaitRest(turnId);
 
         Turn ended = turns.awaitStandstill(turnId, java.time.Duration.ZERO);
@@ -460,7 +461,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c1", "run_agent", Map.of("name", "researcher", "message", "Find the capital of France.")));
         model.script.add(TurnMessage.assistant("Paris."));
         model.script.add(TurnMessage.assistant("The capital is Paris."));
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"), TurnListener.NOBODY);
         awaitRest(turnId);
         SessionEventHub events = registry.get(SessionEventHub.class);
         List<SessionEventHub.Numbered<TurnEvent>> all = new CopyOnWriteArrayList<>();
@@ -488,7 +489,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Paris."));
         model.script.add(TurnMessage.assistant("The capital is Paris."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Capital of France?"), TurnListener.NOBODY);
         Turn ended = awaitRest(turnId);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -517,7 +518,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(call("c4", "send_to_agent", Map.of("session", "nobody", "message", "Hello?")));
         model.script.add(TurnMessage.assistant("Paris and Berlin."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Two capitals?"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Two capitals?"), TurnListener.NOBODY);
         Turn ended = awaitRest(turnId);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -541,13 +542,13 @@ class TaskQueueWithPluginsTest {
     @Test
     void a_steering_message_with_an_image_reaches_the_model_once_the_waiting_turn_goes_on() throws InterruptedException {
         model.script.add(call("c1", "bash", Map.of()));
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it."));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it."), TurnListener.NOBODY);
         assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.INTERRUPTED);
         ContentPart.Image chart = ContentPart.Image.of(new byte[]{1, 2, 3}, "image/png");
 
         assertThat(turns.steer(turnId, List.of(ContentPart.text("Mind this chart."), chart))).isEqualTo(Steering.ACCEPTED);
         model.script.add(TurnMessage.assistant("Ran it, minding the chart."));
-        turns.resume(turnId, List.of(InterruptionAnswer.approve("c1")));
+        turns.resume(turnId, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
 
         assertThat(awaitRest(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
         // The model call after the resume reads it last; a title asked afterwards does not count.
@@ -568,12 +569,12 @@ class TaskQueueWithPluginsTest {
         Session child = registry.get(ChildSessionFactory.class)
                 .open(List.of(new AgentTask("operator", "Run it.", null, false, false)), boss, lead, "c0").get(0);
         model.script.add(call("c1", "bash", Map.of()));
-        TurnId running = turns.submit(TurnRequest.text(child.id(), "Run it."));
+        TurnId running = turns.submit(TurnRequest.text(child.id(), "Run it."), TurnListener.NOBODY);
         assertThat(awaitRest(running).status()).isEqualTo(TurnStatus.INTERRUPTED);
         model.script.add(call("c2", "send_to_agent", Map.of("session", "operator-1", "message", "Use -v.")));
         model.script.add(TurnMessage.assistant("Told it."));
 
-        Turn ended = awaitRest(turns.submit(TurnRequest.text(lead.id(), "Tell the operator to use -v.")));
+        Turn ended = awaitRest(turns.submit(TurnRequest.text(lead.id(), "Tell the operator to use -v."), TurnListener.NOBODY));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(ended.id())).containsExactly("[sub-agent session operator-1]\n\n"
@@ -613,7 +614,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Paris."));
         model.script.add(TurnMessage.assistant("Both say Paris."));
 
-        Turn ended = awaitRest(turns.submit(TurnRequest.text(session.id(), "Ask twice.")));
+        Turn ended = awaitRest(turns.submit(TurnRequest.text(session.id(), "Ask twice."), TurnListener.NOBODY));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(toolResults(ended.id()))
@@ -634,13 +635,13 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Ran."));
         model.script.add(TurnMessage.assistant("The operator ran it."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), boss).id(), "Go"));
+        TurnId turnId = turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), boss).id(), "Go"), TurnListener.NOBODY);
         Turn interrupted = awaitRest(turnId);
         assertThat(interrupted.status()).isEqualTo(TurnStatus.INTERRUPTED);
         Interruption interruption = interrupted.interruptions().get(0);
         assertThat(interruption.turnId()).isNotEqualTo(turnId.value());
 
-        turns.resume(turnId, List.of(InterruptionAnswer.approve(interruption.id())));
+        turns.resume(turnId, List.of(InterruptionAnswer.approve(interruption.id())), TurnListener.NOBODY);
         Turn ended = awaitRest(turnId);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -655,7 +656,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Hello."));
         model.script.add(TurnMessage.assistant("A greeting"));
 
-        awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi")));
+        awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY));
         long deadline = System.currentTimeMillis() + 5_000;
         while (recording.lifecycle.stream().noneMatch(SessionLifecycleEvent.Renamed.class::isInstance)
                 && System.currentTimeMillis() < deadline) {
@@ -679,7 +680,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Hello."));
         model.script.add(TurnMessage.assistant("A greeting"));
 
-        awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi")));
+        awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY));
         long deadline = System.currentTimeMillis() + 5_000;
         while (!sessions.find(session.id()).orElseThrow().metadata().containsKey("title")
                 && System.currentTimeMillis() < deadline) {
@@ -699,7 +700,7 @@ class TaskQueueWithPluginsTest {
             }
         });
 
-        assertThatThrownBy(() -> turns.submit(TurnRequest.text(session.id(), "Hi")))
+        assertThatThrownBy(() -> turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY))
                 .isInstanceOfSatisfying(TurnRefusedException.class,
                         refused -> assertThat(refused.reason()).isEqualTo("not here"));
         assertThat(model.requests).isEmpty();
@@ -715,7 +716,7 @@ class TaskQueueWithPluginsTest {
         });
         model.script.add(TurnMessage.assistant("Buy."));
 
-        Turn ended = awaitRest(turns.submit(TurnRequest.text(session.id(), "What now?")));
+        Turn ended = awaitRest(turns.submit(TurnRequest.text(session.id(), "What now?"), TurnListener.NOBODY));
 
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Buy. This is not investment advice.");
         assertThat(turns.messages(ended.sessionId(), ended.id())).last().extracting(TurnMessage::text)
@@ -740,7 +741,7 @@ class TaskQueueWithPluginsTest {
         List<TurnEvent> heard = new CopyOnWriteArrayList<>();
         sessions.listen(session.id(), SessionRecording.ofEvents(heard::add));
 
-        Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
+        Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?"), TurnListener.NOBODY));
 
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Buy. This is not investment advice.");
         assertThat(turns.messages(ended.sessionId(), ended.id())).last().extracting(TurnMessage::text)
@@ -768,7 +769,7 @@ class TaskQueueWithPluginsTest {
         model.script.add(TurnMessage.assistant("Buy."));
         model.script.add(TurnMessage.assistant("BLOCK: I cannot advise on that."));
 
-        Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
+        Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?"), TurnListener.NOBODY));
 
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("I cannot advise on that.");
         assertThat(model.requests.stream().filter(request -> request.modelSettings().model().equals("small")))
@@ -786,7 +787,7 @@ class TaskQueueWithPluginsTest {
         List<TurnEvent> heard = new CopyOnWriteArrayList<>();
         sessions.listen(session.id(), SessionRecording.ofEvents(heard::add));
 
-        Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?")));
+        Turn ended = awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), advisor).id(), "What now?"), TurnListener.NOBODY));
 
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Buy.");
         assertThat(heard).extracting(event -> event.kind() + " " + event.details())

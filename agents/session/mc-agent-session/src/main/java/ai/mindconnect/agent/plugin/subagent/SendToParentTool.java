@@ -13,6 +13,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /** Lets a child session tell the session it was started from something, without ending its own work. */
 final class SendToParentTool implements Tool {
@@ -56,7 +57,7 @@ final class SendToParentTool implements Tool {
             TurnId turnId = turns.get().submit(new TurnRequest(session.parentId().orElseThrow(),
                     List.of(new ContentPart.Text("[Message from sub-session " + session.id().value() + "]\n"
                             + message)),
-                    Map.of()));
+                    Map.of()), TurnListener.NOBODY);
             return ToolOutput.ok("The message was delivered; the other session answers it in turn "
                     + turnId.value() + ".");
         } catch (IllegalArgumentException e) {

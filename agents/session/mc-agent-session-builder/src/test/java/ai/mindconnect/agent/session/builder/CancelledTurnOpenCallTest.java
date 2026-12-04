@@ -31,6 +31,7 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A turn that is stopped leaves no call without a result, and the result is part of that turn: it
@@ -72,7 +73,7 @@ class CancelledTurnOpenCallTest {
     @RepeatedTest(20)
     void a_turn_stopped_while_its_tool_runs_closes_the_call_before_the_follow_up_in_line_begins() throws Exception {
         TurnId stopped = turnWhoseToolRuns();
-        TurnId followUp = turnService.submit(TurnRequest.text(session.id(), "And then?"));
+        TurnId followUp = turnService.submit(TurnRequest.text(session.id(), "And then?"), TurnListener.NOBODY);
 
         turnService.cancel(stopped);
 
@@ -94,10 +95,10 @@ class CancelledTurnOpenCallTest {
     void a_turn_stopped_while_it_waits_for_an_approval_closes_the_call_before_the_follow_up_in_line_begins()
             throws Exception {
         model.callTool("c1", "deploy", Map.of());
-        TurnId stopped = turnService.submit(TurnRequest.text(session.id(), "Deploy it."));
+        TurnId stopped = turnService.submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
         model.nextRequest();
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_APPROVAL);
-        TurnId followUp = turnService.submit(TurnRequest.text(session.id(), "And then?"));
+        TurnId followUp = turnService.submit(TurnRequest.text(session.id(), "And then?"), TurnListener.NOBODY);
 
         turnService.cancel(stopped);
 
@@ -107,7 +108,7 @@ class CancelledTurnOpenCallTest {
     /** A turn that called the slow tool, which runs and does not return. */
     private TurnId turnWhoseToolRuns() throws InterruptedException {
         model.callTool("c1", "wait", Map.of());
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Wait for it."));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Wait for it."), TurnListener.NOBODY);
         model.nextRequest();
         assertThat(waiting.await(10, TimeUnit.SECONDS)).isTrue();
         return turnId;

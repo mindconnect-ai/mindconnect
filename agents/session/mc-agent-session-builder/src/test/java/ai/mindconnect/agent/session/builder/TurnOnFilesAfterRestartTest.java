@@ -41,6 +41,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Turns on files: with {@code FileTaskQueuePlugin} beside {@code FileSessionRepositoryPlugin} a
@@ -118,7 +119,7 @@ class TurnOnFilesAfterRestartTest {
         TurnId running;
         try (SessionRuntime before = runtime(directory)) {
             session = before.open(SessionSpec.of(ASSISTANT));
-            running = turnService().submit(TurnRequest.text(session.id(), "Deploy it."));
+            running = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();                    // the model call is under way when the runtime closes
         }
 
@@ -148,7 +149,7 @@ class TurnOnFilesAfterRestartTest {
         TurnId handedBack;
         try (SessionRuntime before = runtime(directory)) {
             session = before.open(SessionSpec.of(ASSISTANT));
-            handedBack = turnService().submit(TurnRequest.text(session.id(), "Deploy it."));
+            handedBack = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();                    // closed mid model call: handed back as queued
         }
 
@@ -159,7 +160,7 @@ class TurnOnFilesAfterRestartTest {
             // Handed back, it reads as begun (RUNNING) until a worker takes it up again.
             assertThat(turnService().unfinishedTurn(found.id())).hasValueSatisfying(turn ->
                     assertThat(turn.id()).isEqualTo(handedBack));
-            queued = turnService().submit(TurnRequest.text(session.id(), "And test it."));
+            queued = turnService().submit(TurnRequest.text(session.id(), "And test it."), TurnListener.NOBODY);
             assertThat(model.isAskedWithin(Duration.ofMillis(500))).as("nothing runs without workers").isFalse();
             assertThat(turnService().find(queued)).hasValueSatisfying(turn ->
                     assertThat(turn.status()).isEqualTo(TurnStatus.QUEUED));
@@ -192,7 +193,7 @@ class TurnOnFilesAfterRestartTest {
         Path live = directory.resolve("live");
         try (SessionRuntime before = runtime(live)) {
             session = before.open(SessionSpec.of(ASSISTANT));
-            running = turnService().submit(TurnRequest.text(session.id(), "Deploy it."));
+            running = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();
             // What a crash leaves: the files as they are while the model call is under way.
             copy(live, crashed);

@@ -11,7 +11,9 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.Timeout;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -51,12 +54,17 @@ import java.util.concurrent.LinkedBlockingQueue;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.session.domain.EventType;
+import ai.mindconnect.agent.session.port.in.SessionListener;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.taskqueue.TaskListener;
+import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Following a turn: the listener hears the turn and the sub-agents it waits for from the standstill
- * the turn last left — from its beginning for a new turn, so a listener put in place after the turn
- * was set going misses nothing, though the turn may stand still again by then — and nothing of another turn: not of one before it in its session's
+ * Listening to a turn: a listener given with what sets the turn going is in place before it runs,
+ * so it hears the turn and the sub-agents it waits for from there on and misses nothing — and nothing of another turn: not of one before it in its session's
  * line, and of a sub-agent in the background only that it started and is done. It is told a wait at
  * a question the turn itself waits on, not one of a sub-agent in the background, and the end once,
  * through every wait, where it is let go. Waiting for a turn to stand still asks the turn, and
@@ -71,7 +79,7 @@ class TurnFollowTest {
     private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
     private static final AgentDefinition MANAGER = new AgentDefinition("manager", "Hands on.", MANAGES,
-            ModelSettings.ofModel("any"), List.of(), 5, Map.of())
+            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of())
             .withSubAgents(List.of("operator"));
     private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", LEADS,
             ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of())
@@ -100,6 +108,9 @@ class TurnFollowTest {
     private final List<CompletableFuture<?>> holds = new CopyOnWriteArrayList<>();
     private SessionRuntime runtime;
     private TurnService turnService;
+    private TaskQueue queue;
+    /** Set by a test: the turn that has dispatched its calls goes on only once this has counted down. */
+    private volatile CountDownLatch beforeTheCallsAreLookedAt;
 
     private Session open() {
         return open(input -> TurnAdmission.admit(input.request()));
@@ -113,25 +124,34 @@ class TurnFollowTest {
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .inputGuard(guard)
+                // Told on the turn's own thread: a message written after its calls were dispatched holds it up.
+                .plugin(Plugin.of("held-after-dispatch", into -> into.contribute(SessionListener.class,
+                        SessionRecording.ofEvents(event -> {
+                            CountDownLatch held = beforeTheCallsAreLookedAt;
+                            if (held != null && event.is(EventType.MESSAGE_WRITTEN) && event
+                                    .as(EventType.MESSAGE_WRITTEN).orElseThrow().message().type() == TurnMessage.Type.TOOL_DISPATCHED) {
+                                await(held);
+                            }
+                        }))))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         turnService = registry.get(TurnService.class);
+        queue = registry.get(TaskQueue.class);
         return runtime.open(SessionSpec.of(LEAD));
     }
 
     /** Says the message as a new turn and listens to it to its standstill, where the listener is let go. */
     private CompletableFuture<Turn> submit(SessionId sessionId, String message, TurnListener listener) {
-        return standstill(turnService.submit(TurnRequest.text(sessionId, message)), listener);
+        FirstStop firstStop = new FirstStop(listener);
+        turnService.submit(TurnRequest.text(sessionId, message), firstStop);
+        return firstStop.stop();
     }
 
     /** Answers the turn and listens to it to its next standstill, where the listener is let go. */
     private Turn answered(TurnId turnId, InterruptionAnswer answer, TurnListener listener) {
-        turnService.resume(turnId, List.of(answer));
-        return standstill(turnId, listener).join();
-    }
-
-    private CompletableFuture<Turn> standstill(TurnId turnId, TurnListener listener) {
-        return FirstStop.of(turnService, turnId, listener);
+        FirstStop firstStop = new FirstStop(listener);
+        turnService.resume(turnId, List.of(answer), firstStop);
+        return firstStop.stop().join();
     }
 
     @AfterEach
@@ -208,35 +228,82 @@ class TurnFollowTest {
     @Test
     void the_listener_of_a_sub_agents_turn_is_told_that_it_waits_when_a_sub_agent_it_called_asks() throws Exception {
         Session session = open();
-        CompletableFuture<Void> managerMayGoOn = hold();
         say(LEADS, call("c1", "run_agent", Map.of("name", "manager", "message", "Have it run.")));
-        say(MANAGES, () -> {
-            managerMayGoOn.join();
-            return call("m1", "run_agent", Map.of("name", "operator", "message", "Run it."));
-        });
+        say(MANAGES, call("b0", "bash", Map.of()));
+        say(MANAGES, call("m1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
         say(OPERATES, call("b1", "bash", Map.of()));
-        BlockingQueue<TurnId> askingBelow = new LinkedBlockingQueue<>();
-        runtime.listen(session.id(), SessionRecording.ofEvents(event -> {
-            if (event.kind().equals("asking_llm") && !event.sessionId().equals(session.id())) {
-                askingBelow.add(event.turnId().orElseThrow());
-            }
-        }));
-        TurnId lead = turnService.submit(TurnRequest.text(session.id(), "Have it run."));
-        TurnId manager = askingBelow.poll(10, TimeUnit.SECONDS);
+        TurnId lead = turnService.submit(TurnRequest.text(session.id(), "Have it run."), TurnListener.NOBODY);
+        Interruption asked = turnService.awaitStandstill(lead).interruptions().getFirst();
+        TurnId manager = asked.turnId();
         BlockingQueue<Turn> waitTold = new LinkedBlockingQueue<>();
 
-        turnService.follow(manager, waitsTo(waitTold));
-        managerMayGoOn.complete(null);
+        turnService.resume(manager, List.of(InterruptionAnswer.approve(asked.id())), waitsTo(waitTold));
 
         Turn waiting = waitTold.poll(10, TimeUnit.SECONDS);
         assertThat(waiting.id()).as("the turn between the lead's and the one that asks").isEqualTo(manager).isNotEqualTo(lead);
-        assertThat(waiting.interruptions()).extracting(asked -> asked.id()).containsExactly("b1");
-        // A listener put in place once it waits is told the same.
-        BlockingQueue<Turn> waitToldLater = new LinkedBlockingQueue<>();
-        turnService.follow(manager, waitsTo(waitToldLater));
-        assertThat(waitToldLater.poll(10, TimeUnit.SECONDS).interruptions()).extracting(asked -> asked.id())
-                .containsExactly("b1");
+        assertThat(waiting.interruptions()).extracting(Interruption::id).containsExactly("b1");
+        assertThat(turnService.awaitStandstill(lead).interruptions()).extracting(Interruption::id).containsExactly("b1");
         assertThat(waitTold).as("told once").isEmpty();
+    }
+
+    @Test
+    void a_turn_that_goes_on_after_its_own_answer_while_a_sub_agent_still_asks_tells_its_listener_that_it_waits()
+            throws Exception {
+        Session session = open();
+        // The turn's own call has come back asking before the turn looks at its calls, so the turn
+        // keeps the question while it waits for the sub-agent: both are open at once.
+        CountDownLatch ownCallAsked = new CountDownLatch(1);
+        queue.addListener(new TaskListener() {
+            @Override
+            public void onTerminal(TaskRecord task) {
+                if ("c0".equals(task.payload().get("callId"))) {
+                    ownCallAsked.countDown();
+                }
+            }
+        });
+        beforeTheCallsAreLookedAt = ownCallAsked;
+        say(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c0", "bash", Map.of()),
+                ToolCall.of("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")))));
+        say(OPERATES, call("b1", "bash", Map.of()));
+        TurnId lead = turnService.submit(TurnRequest.text(session.id(), "Run it, and have it run."), TurnListener.NOBODY);
+        awaitOpen(session, "c0", "b1");
+        BlockingQueue<Turn> waitTold = new LinkedBlockingQueue<>();
+
+        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c0")), waitsTo(waitTold));
+
+        Turn waiting = waitTold.poll(10, TimeUnit.SECONDS);
+        assertThat(waiting.id()).isEqualTo(lead);
+        assertThat(waiting.interruptions()).as("its own call runs; the sub-agent's question is what it waits for")
+                .extracting(Interruption::id).containsExactly("b1");
+    }
+
+    @Test
+    void a_listener_is_told_its_turn_and_its_place_before_anything_the_turn_says() throws Exception {
+        Session session = open();
+        say(LEADS, TurnMessage.assistant("Hello."));
+        BlockingQueue<Turn> endTold = new LinkedBlockingQueue<>();
+        List<String> told = new CopyOnWriteArrayList<>();
+
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
+            @Override
+            public void listening(TurnId heard, Subscription place) {
+                told.add("listening " + heard.value());
+            }
+
+            @Override
+            public void event(TurnEvent event) {
+                told.add(event.kind());
+            }
+
+            @Override
+            public void ended(Turn turn) {
+                endTold.add(turn);
+            }
+        });
+
+        assertThat(endTold.poll(10, TimeUnit.SECONDS).text()).isEqualTo("Hello.");
+        assertThat(told).first().isEqualTo("listening " + turnId.value());
+        assertThat(told).as("the whole turn, from its first word").contains("message", "asking_llm").last().isEqualTo("done");
     }
 
     /** A listener that hands on each wait it is told. */
@@ -268,11 +335,11 @@ class TurnFollowTest {
         CompletableFuture<Turn> first = submit(session.id(), "One.", heardOfFirst::add);
         Turn running = awaitUnfinished(session);
 
-        TurnId queued = turnService.submit(TurnRequest.text(session.id(), "Two."));
-        CompletableFuture<Turn> second = standstill(queued, heardOfSecond::add);
+        FirstStop second = new FirstStop(heardOfSecond::add);
+        TurnId queued = turnService.submit(TurnRequest.text(session.id(), "Two."), second);
         firstMayAnswer.complete(null);
 
-        assertThat(second.get(10, TimeUnit.SECONDS).text()).isEqualTo("Second.");
+        assertThat(second.stop().get(10, TimeUnit.SECONDS).text()).isEqualTo("Second.");
         assertThat(first.get(10, TimeUnit.SECONDS).text()).isEqualTo("First.");
         assertThat(heardOfSecond).isNotEmpty().allMatch(event -> event.turnId().orElseThrow().equals(queued));
         assertThat(heardOfSecond).extracting(TurnEvent::kind).contains("asking_llm").last().isEqualTo("done");
@@ -311,7 +378,7 @@ class TurnFollowTest {
             heard.add(event.kind());
             if (event.kind().equals("approval_requested")) {
                 // Someone else answers, and the turn ends, before this listener reaches the wait.
-                turnService.answer(session.id(), InterruptionAnswer.approve("c1"));
+                turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY).turns().stream().findFirst();
                 awaitIdle(session);
             }
         });
@@ -370,95 +437,17 @@ class TurnFollowTest {
     }
 
     @Test
-    void a_turn_under_way_is_followed_from_its_beginning_to_its_first_standstill() throws Exception {
-        Session session = open();
-        CompletableFuture<Void> modelMayAnswer = hold();
-        say(LEADS, () -> {
-            modelMayAnswer.join();
-            return call("c1", "bash", Map.of());
-        });
-        submit(session.id(), "Run it.", event -> { });
-        Turn running = awaitUnfinished(session);
-        List<String> heard = new CopyOnWriteArrayList<>();
-
-        CompletableFuture<Turn> stopped = standstill(running.id(), event -> heard.add(event.kind()));
-        modelMayAnswer.complete(null);
-
-        assertThat(stopped.get(10, TimeUnit.SECONDS).waitsForAnswer()).isTrue();
-        assertThat(heard).as("what it said before the follow was set up").containsSubsequence("asking_llm", "waiting");
-        assertThat(heard).last().isEqualTo("waiting");
-    }
-
-    @Test
-    void the_listener_of_a_turn_that_has_ended_hears_what_it_last_said_and_then_its_end() throws Exception {
-        Session session = open();
-        say(LEADS, TurnMessage.assistant("Hello."));
-        Turn ended = runtime.run(TurnRequest.text(session.id(), "Hi"));
-        BlockingQueue<Turn> endTold = new LinkedBlockingQueue<>();
-        SessionRecording heard = new SessionRecording() {
-            @Override
-            public void ended(Turn turn) {
-                super.ended(turn);
-                endTold.add(turn);
-            }
-        };
-
-        turnService.follow(ended.id(), heard);
-
-        assertThat(endTold.poll(10, TimeUnit.SECONDS).text()).isEqualTo("Hello.");
-        assertThat(heard.told).contains("event asking_llm")
-                .containsSubsequence("event done", "ended " + ended.id().value())
-                .last().isEqualTo("ended " + ended.id().value());
-        assertThat(heard.ends).hasSize(1);
-    }
-
-    @Test
-    void the_listener_of_a_turn_that_waits_already_hears_what_led_to_the_wait_then_the_wait_and_on_to_its_end()
-            throws Exception {
-        Session session = open();
-        say(LEADS, call("c1", "bash", Map.of()));
-        say(LEADS, TurnMessage.assistant("Ran it."));
-        Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it."));
-        BlockingQueue<Turn> waitTold = new LinkedBlockingQueue<>();
-        BlockingQueue<Turn> endTold = new LinkedBlockingQueue<>();
-        SessionRecording heard = new SessionRecording() {
-            @Override
-            public void waiting(Turn turn) {
-                super.waiting(turn);
-                waitTold.add(turn);
-            }
-
-            @Override
-            public void ended(Turn turn) {
-                super.ended(turn);
-                endTold.add(turn);
-            }
-        };
-
-        turnService.follow(waiting.id(), heard);
-
-        assertThat(waitTold.poll(10, TimeUnit.SECONDS).interruptions()).extracting(asked -> asked.id())
-                .containsExactly("c1");
-        assertThat(heard.told).containsSubsequence("event approval_requested", "event waiting")
-                .last().isEqualTo("waiting " + waiting.id().value());
-        turnService.answer(session.id(), InterruptionAnswer.approve("c1"));
-        assertThat(endTold.poll(10, TimeUnit.SECONDS).text()).isEqualTo("Ran it.");
-        assertThat(heard.waits).as("the wait is told once").hasSize(1);
-        assertThat(heard.told).contains("event approval_resolved").last().isEqualTo("ended " + waiting.id().value());
-    }
-
-    @Test
     void waiting_for_a_turn_returns_it_at_its_standstill_and_at_once_when_it_stands_still_already() {
         Session session = open();
         say(LEADS, call("c1", "bash", Map.of()));
         say(LEADS, TurnMessage.assistant("Ran it."));
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Run it."));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Run it."), TurnListener.NOBODY);
 
         Turn waiting = turnService.awaitStandstill(turnId);
 
         assertThat(waiting.waitsForAnswer()).isTrue();
         assertThat(turnService.awaitStandstill(turnId).interruptions()).isEqualTo(waiting.interruptions());
-        turnService.resume(turnId, List.of(InterruptionAnswer.approve("c1")));
+        turnService.resume(turnId, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
         Turn ended = turnService.awaitStandstill(turnId);
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(ended.text()).isEqualTo("Ran it.");
@@ -473,7 +462,7 @@ class TurnFollowTest {
             modelMayAnswer.join();
             return TurnMessage.assistant("At last.");
         });
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
 
         Turn running = turnService.awaitStandstill(turnId, Duration.ofMillis(50));
 
@@ -488,39 +477,6 @@ class TurnFollowTest {
 
         assertThatThrownBy(() -> turnService.awaitStandstill(TurnId.of("unknown")))
                 .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
-    void a_follow_set_up_once_the_turn_was_answered_hears_what_it_says_from_its_wait_on() throws Exception {
-        Session session = open();
-        say(LEADS, call("c1", "bash", Map.of()));
-        say(LEADS, TurnMessage.assistant("Ran it."));
-        Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it."));
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
-        List<String> heard = new CopyOnWriteArrayList<>();
-
-        Turn ended = standstill(waiting.id(), event -> heard.add(event.kind())).get(10, TimeUnit.SECONDS);
-
-        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(heard).contains("approval_resolved").last().isEqualTo("done");
-        assertThat(heard).as("nothing from before the wait").doesNotContain("approval_requested", "waiting");
-    }
-
-    @Test
-    void a_listener_put_in_place_once_the_answered_turn_has_ended_hears_what_the_answer_set_going_and_no_more()
-            throws Exception {
-        Session session = open();
-        say(LEADS, call("c1", "bash", Map.of()));
-        say(LEADS, TurnMessage.assistant("Ran it."));
-        Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it."));
-        runtime.resume(waiting.id(), InterruptionAnswer.approve("c1"));
-        List<String> heard = new CopyOnWriteArrayList<>();
-
-        Turn ended = standstill(waiting.id(), event -> heard.add(event.kind())).get(10, TimeUnit.SECONDS);
-
-        assertThat(ended.text()).isEqualTo("Ran it.");
-        assertThat(heard).contains("approval_resolved").last().isEqualTo("done");
-        assertThat(heard).as("nothing from before the wait").doesNotContain("approval_requested", "waiting");
     }
 
     @Test
@@ -544,11 +500,10 @@ class TurnFollowTest {
             }
         };
 
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Run it."));
-        turnService.follow(turnId, heard);
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Run it."), heard);
         assertThat(waitTold.poll(10, TimeUnit.SECONDS).waitsForAnswer()).isTrue();
         assertThat(heard.ends).as("a wait is no end").isEmpty();
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
 
         assertThat(endTold.poll(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(heard.told).containsSubsequence("event waiting", "waiting " + turnId.value(),
@@ -567,20 +522,25 @@ class TurnFollowTest {
         say(LEADS, call("c1", "bash", Map.of()));
         say(LEADS, TurnMessage.assistant("Ran it."));
         BlockingQueue<Turn> waitTold = new LinkedBlockingQueue<>();
+        AtomicReference<Subscription> place = new AtomicReference<>();
         SessionRecording heard = new SessionRecording() {
+            @Override
+            public void listening(TurnId turnId, Subscription given) {
+                place.set(given);
+            }
+
             @Override
             public void waiting(Turn turn) {
                 super.waiting(turn);
                 waitTold.add(turn);
             }
         };
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Run it."));
-        Subscription place = turnService.follow(turnId, heard);
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Run it."), heard);
         assertThat(waitTold.poll(10, TimeUnit.SECONDS)).isNotNull();
 
-        place.close();
+        place.get().close();
         int before = heard.told.size();
-        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")));
+        turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
 
         assertThat(turnService.awaitStandstill(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
         awaitIdle(session);
@@ -646,6 +606,23 @@ class TurnFollowTest {
         runtime = null;
 
         assertThatThrownBy(() -> ran.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(IllegalStateException.class);
+    }
+
+    /** Waits until exactly these wait for an answer in the session tree. */
+    private void awaitOpen(Session session, String... interruptionIds) throws InterruptedException {
+        for (int i = 0; i < 400 && !turnService.openInterruptions(session.id()).stream().map(Interruption::id).toList()
+                .equals(List.of(interruptionIds)); i++) {
+            Thread.sleep(25);
+        }
+        assertThat(turnService.openInterruptions(session.id())).extracting(Interruption::id).containsExactly(interruptionIds);
+    }
+
+    private static void await(CountDownLatch held) {
+        try {
+            held.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void awaitIdle(Session session) {

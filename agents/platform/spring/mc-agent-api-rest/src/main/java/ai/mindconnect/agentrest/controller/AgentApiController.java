@@ -416,7 +416,8 @@ public class AgentApiController {
     private SseEmitter streamTurn(SessionId sessionId, List<ai.mindconnect.agent.loop.domain.ContentPart> parts) {
         // No time limit: a turn takes as long as it takes; the heartbeat notices a client that left.
         SseEmitter emitter = new SseEmitter(0L);
-        var following = frameStream.stream(sessionTurns.submit(sessionId, parts), sinkTo(emitter, sessionId));
+        var following = frameStream.stream(listener -> sessionTurns.submit(sessionId, parts, listener),
+                sinkTo(emitter, sessionId));
         heartbeat.keep(emitter, following::close);
         return emitter;
     }

@@ -73,17 +73,16 @@ final class TurnStopReporter implements TaskListener {
     }
 
     /**
-     * Parked: that the turn waits, where it parked on questions of its own, and the time limit
-     * of each approval among them. A turn that stands in its session's line or waits for its
-     * tools parks too, and asks nothing.
+     * Parked: that the turn waits, where it stands still for an answer — to a question of its own
+     * or to one of a sub-agent it waits for, which may have asked before this turn parked — and
+     * the time limit of each approval among its own. A turn that stands in its session's line or
+     * waits for its tools parks too, and asks nothing.
      */
     @Override
     public void onSuspended(TaskRecord task) {
         if (TurnTaskMapper.TYPE.equals(task.type())) {
             Turn turn = turnTaskMapper.turn(task);
-            List<Interruption> asked = CallDecisionLog.fromState(task.state().get(TurnTaskMapper.DECISIONS))
-                    .interruptions(turn.id(), turn.sessionId());
-            if (!asked.isEmpty()) {
+            if (turn.waitsForAnswer()) {
                 tell(task, turn, TurnEvent.of(turn.sessionId(), Optional.of(turn.id()), turn.parentId(),
                         new SessionStreamEvent.Waiting()));
             }

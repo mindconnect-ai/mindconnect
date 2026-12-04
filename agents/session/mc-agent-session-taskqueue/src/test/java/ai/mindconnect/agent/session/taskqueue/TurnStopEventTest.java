@@ -63,6 +63,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Every stop of a turn is told once, after everything the turn said before it, and only once
@@ -157,7 +158,7 @@ class TurnStopEventTest {
             throws InterruptedException {
         script.add(TurnMessage.assistant("Hello."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
 
         assertThat(stopsOf(turnId, 1)).containsExactly("done");
         assertThat(statusAtStop).containsExactly(TurnStatus.COMPLETED);
@@ -169,7 +170,7 @@ class TurnStopEventTest {
             throws InterruptedException {
         script.add(TurnMessage.assistant("Hello."));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
         stopsOf(turnId, 1);
 
         assertThat(heard).filteredOn(TurnEvent::endsTurn).singleElement()
@@ -185,7 +186,7 @@ class TurnStopEventTest {
     void a_wait_carries_the_turn_with_what_it_asks_and_what_it_used_so_far() throws InterruptedException {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         stopsOf(turnId, 1);
 
         assertThat(heard).filteredOn(event -> event.is(EventType.WAITING)).singleElement()
@@ -202,7 +203,7 @@ class TurnStopEventTest {
     void a_turn_whose_model_fails_breaks_off_once_and_is_failed_when_that_is_heard() throws InterruptedException {
         script.add(new IllegalStateException("the model is down"));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
 
         assertThat(stopsOf(turnId, 1)).containsExactly("error");
         assertThat(statusAtStop).containsExactly(TurnStatus.FAILED);
@@ -215,7 +216,7 @@ class TurnStopEventTest {
         script.add(new TurnFailedException(
                 new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"), null));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
 
         assertThat(stopsOf(turnId, 1)).containsExactly("error");
         assertThat(turns.find(turnId).orElseThrow().failure())
@@ -235,7 +236,7 @@ class TurnStopEventTest {
     void a_failure_nobody_tells_apart_is_of_the_other_kind() throws InterruptedException {
         script.add(new IllegalStateException("the model is down"));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
 
         stopsOf(turnId, 1);
         assertThat(turns.find(turnId).orElseThrow().failure())
@@ -246,7 +247,7 @@ class TurnStopEventTest {
     void a_turn_that_fails_before_its_loop_starts_is_told_to_have_broken_off() throws InterruptedException {
         toolsBroken.set(true);
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
 
         assertThat(stopsOf(turnId, 1)).containsExactly("error");
         assertThat(statusAtStop).containsExactly(TurnStatus.FAILED);
@@ -257,7 +258,7 @@ class TurnStopEventTest {
             throws InterruptedException {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
 
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
 
         assertThat(stopsOf(turnId, 1)).containsExactly("waiting");
         assertThat(statusAtStop).containsExactly(TurnStatus.INTERRUPTED);
@@ -269,11 +270,11 @@ class TurnStopEventTest {
     void a_turn_resumed_after_waiting_is_done_once_and_has_waited_once() throws InterruptedException {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Done."));
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         stopsOf(turnId, 1);
 
         turns.resume(turnId, List.of(InterruptionAnswer.approve(
-                turns.find(turnId).orElseThrow().interruptions().get(0).id())));
+                turns.find(turnId).orElseThrow().interruptions().get(0).id())), TurnListener.NOBODY);
 
         assertThat(stopsOf(turnId, 2)).containsExactly("waiting", "done");
         assertThat(statusAtStop).containsExactly(TurnStatus.INTERRUPTED, TurnStatus.COMPLETED);
@@ -284,7 +285,7 @@ class TurnStopEventTest {
     @Test
     void a_waiting_turn_that_is_cancelled_breaks_off_once_as_cancelled() throws InterruptedException {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         stopsOf(turnId, 1);
 
         turns.cancel(turnId);
@@ -314,7 +315,7 @@ class TurnStopEventTest {
             }
             return TurnMessage.assistant("Half an answer.");
         });
-        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"));
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
         asked.await();
 
         turns.cancel(turnId);
@@ -331,9 +332,9 @@ class TurnStopEventTest {
     @Test
     void a_turn_cancelled_while_it_stands_in_line_breaks_off_once_as_cancelled() throws InterruptedException {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
-        TurnId first = turns.submit(TurnRequest.text(session.id(), "Run it"));
+        TurnId first = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         stopsOf(first, 1);
-        TurnId second = turns.submit(TurnRequest.text(session.id(), "And then?"));
+        TurnId second = turns.submit(TurnRequest.text(session.id(), "And then?"), TurnListener.NOBODY);
 
         turns.cancel(second);
 

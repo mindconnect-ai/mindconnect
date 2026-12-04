@@ -156,7 +156,7 @@ class SessionIdleTest {
         Session session = open(stores);
         model.add(LEADS, TurnMessage.assistant("Hello."));
 
-        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Hi."));
+        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Hi."), TurnListener.NOBODY);
 
         assertThat(stopped(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
@@ -176,7 +176,7 @@ class SessionIdleTest {
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
 
-        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
+        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."), TurnListener.NOBODY);
         Turn ended = stopped(leadTurn);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -201,7 +201,7 @@ class SessionIdleTest {
         model.add(LEADS, call("c1", "bash", Map.of()));
         model.add(LEADS, TurnMessage.assistant("Ran it."));
 
-        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run it."));
+        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run it."), TurnListener.NOBODY);
 
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Turn waiting = stopped(turnId);
@@ -209,7 +209,7 @@ class SessionIdleTest {
         Interruption open = turns().openInterruptions(session.id()).getFirst();
         assertThat(open.toolApproval()).hasValueSatisfying(asked -> assertThat(asked.toolName()).isEqualTo("bash"));
 
-        assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id()))).contains(turnId);
+        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY).turns().stream().findFirst()).contains(turnId);
 
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(turns().find(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran it.");
@@ -225,7 +225,7 @@ class SessionIdleTest {
         model.add(OPERATES, call("b1", "bash", Map.of()));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
+        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."), TurnListener.NOBODY);
 
         // A question outweighs work: the wait is over as soon as the sub-agent asks, whether or not the
         // lead's turn has ended by then, so the lead's turn is waited for by itself.
@@ -235,16 +235,16 @@ class SessionIdleTest {
         assertThat(open.id()).isEqualTo("b1");
         assertThat(open.sessionId()).isNotEqualTo(session.id().value());
 
-        assertThat(turns().answer(session.id(), InterruptionAnswer.approve("nothing-waits-under-this-id"))).isEmpty();
+        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve("nothing-waits-under-this-id")), TurnListener.NOBODY).turns().stream().findFirst()).isEmpty();
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         // No turn of the lead runs: the caller follows the sub-agent's turn that was answered.
-        assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id())))
+        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY).turns().stream().findFirst())
                 .contains(open.turnId());
 
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(runtime.getMessages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
         // Answered once: a second answer finds nothing waiting.
-        assertThat(turns().answer(session.id(), InterruptionAnswer.approve(open.id()))).isEmpty();
+        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY).turns().stream().findFirst()).isEmpty();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -256,15 +256,15 @@ class SessionIdleTest {
         model.add(LEADS, TurnMessage.assistant("Started it."));
         model.add(OPERATES, call("b1", "bash", Map.of()));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
-        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."));
+        TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."), TurnListener.NOBODY);
         assertThat(stopped(leadTurn).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Interruption open = turns().openInterruptions(session.id()).getFirst();
         CompletableFuture<Void> leadMayAnswer = model.hold(LEADS);
-        TurnId next = turns().submit(TurnRequest.text(session.id(), "And meanwhile?"));
+        TurnId next = turns().submit(TurnRequest.text(session.id(), "And meanwhile?"), TurnListener.NOBODY);
         assertThat(turns().unfinishedTurn(session.id())).map(Turn::id).contains(next);
 
-        AnswerDelivery delivery = turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())));
+        AnswerDelivery delivery = turns().answer(session.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY);
 
         // The session's turn does not wait for this question: whoever followed it would hear nothing of the answered one.
         assertThat(delivery.turns()).containsExactly(open.turnId());
@@ -315,20 +315,20 @@ class SessionIdleTest {
         model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
                 ToolCall.of("c2", "bash", Map.of()))));
         model.add(LEADS, TurnMessage.assistant("Ran both."));
-        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run them."));
+        TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run them."), TurnListener.NOBODY);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(turns().openInterruptions(session.id())).extracting(Interruption::id).containsExactlyInAnyOrder("c1", "c2");
 
         InterruptionAnswer unknown = InterruptionAnswer.approve("nothing-waits-under-this-id");
         InterruptionAnswer again = InterruptionAnswer.reject("c1", "twice");
         AnswerDelivery delivery = turns().answer(session.id(), List.of(InterruptionAnswer.approve("c1"), unknown,
-                InterruptionAnswer.approve("c2"), again));
+                InterruptionAnswer.approve("c2"), again), TurnListener.NOBODY);
 
         assertThat(delivery.turns()).containsExactly(turnId);
         assertThat(delivery.notDelivered()).containsExactly(unknown, again);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(turns().find(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran both.");
-        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve("c2"))))
+        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve("c2")), TurnListener.NOBODY))
                 .isEqualTo(new AnswerDelivery(List.of(), List.of(InterruptionAnswer.approve("c2"))));
     }
 

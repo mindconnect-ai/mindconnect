@@ -39,15 +39,24 @@ public final class PluginSessionRuntime implements SessionRuntime {
      */
     private final Set<Subscription> listening = ConcurrentHashMap.newKeySet();
 
-    /** The listener a turn was submitted with, held until the turn has ended. */
-    private final class SubmittedTurnListener implements TurnListener, Subscription {
+    /**
+     * The listener a turn was submitted with: its place is kept from the moment it is told it until
+     * the turn has ended, so closing the runtime finds it.
+     */
+    private final class SubmittedTurnListener implements TurnListener {
 
         private final TurnListener listener;
-        /** The listener's place on the turn; nothing to close before it has one. */
-        private volatile Subscription place = () -> { };
+        private volatile Subscription place;
 
         SubmittedTurnListener(TurnListener listener) {
             this.listener = listener;
+        }
+
+        @Override
+        public void listening(TurnId turnId, Subscription place) {
+            this.place = place;
+            listening.add(place);
+            listener.listening(turnId, place);
         }
 
         @Override
@@ -67,13 +76,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
         @Override
         public void ended(Turn turn) {
-            listening.remove(this);
+            listening.remove(place);
             listener.ended(turn);
-        }
-
-        @Override
-        public void close() {
-            place.close();
         }
     }
 
@@ -121,16 +125,12 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public Turn run(TurnRequest request) {
-        return turnService().awaitStandstill(turnService().submit(request));
+        return turnService().awaitStandstill(turnService().submit(request, TurnListener.NOBODY));
     }
 
     @Override
     public TurnId submit(TurnRequest request, TurnListener listener) {
-        TurnId turnId = turnService().submit(request);
-        SubmittedTurnListener submitted = new SubmittedTurnListener(listener);
-        listening.add(submitted);
-        submitted.place = turnService().follow(turnId, submitted);
-        return turnId;
+        return turnService().submit(request, new SubmittedTurnListener(listener));
     }
 
     @Override
@@ -147,7 +147,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
     @Override
     public void submitResume(TurnId id, InterruptionAnswer... answers) {
         if (answers.length > 0) {
-            turnService().resume(id, List.of(answers));
+            turnService().resume(id, List.of(answers), TurnListener.NOBODY);
         }
     }
 

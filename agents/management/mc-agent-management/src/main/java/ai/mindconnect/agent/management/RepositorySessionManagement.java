@@ -21,7 +21,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -37,6 +36,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Session management on the session repository and the runtime's session
@@ -53,19 +53,17 @@ public final class RepositorySessionManagement implements SessionManagement {
     private final SessionStore store;
     private final AgentRepository agentRepository;
     private final SessionDirectoryPolicy directoryPolicy;
-    private final List<SessionCleanup> cleanups;
     private final SessionLifecycle lifecycle;
     private final ManagedSessionFork fork;
     private final AgentPin pin;
 
     /**
-     * @param lifecycle where a session's status is read and kept, what is done to a session is said,
-     *                  and a user's listeners hear
+     * @param lifecycle where a session's status is read and kept, what is done to a session is said
+     *                  and cleaned up after, and a user's listeners hear
      */
     public RepositorySessionManagement(SessionRepository sessionRepository, SessionStore store,
                                        AgentRepository agentRepository, SessionDirectoryPolicy directoryPolicy,
-                                       List<SessionCleanup> cleanups, SessionLifecycle lifecycle) {
-        this.cleanups = List.copyOf(cleanups);
+                                       SessionLifecycle lifecycle) {
         this.lifecycle = lifecycle;
         this.sessionRepository = sessionRepository;
         this.store = store;
@@ -254,11 +252,11 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public TurnId submit(TurnRequest request) {
+    public TurnId submit(TurnRequest request, TurnListener listener) {
         SessionId sessionId = request.sessionId();
         agentOf(sessionId).orElseThrow(() ->
                 new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        return lifecycle.submit(request);
+        return lifecycle.submit(request, listener);
     }
 
 
@@ -269,7 +267,7 @@ public final class RepositorySessionManagement implements SessionManagement {
             lifecycle.deleting(sessionId);
             store.deleteMessages(sessionId);
             sessionRepository.delete(sessionId);
-            cleanups.forEach(cleanup -> cleanup.deleted(session));
+            lifecycle.deleted(session);
         });
     }
 

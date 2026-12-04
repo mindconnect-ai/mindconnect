@@ -99,7 +99,7 @@ class TaskMonitorTest {
         var sessions = new InMemorySessionRepository(namespaces);
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
-                new InMemoryAgentRepository(namespaces), SessionDirectoryPolicy.unrestricted(), List.of(),
+                new InMemoryAgentRepository(namespaces), SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(sessions));
         new DefaultSessionStore(sessions, messages).create(new Session(
                 alices,

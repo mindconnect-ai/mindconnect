@@ -56,6 +56,7 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Two namespaces that hold a session of the same id. The namespace is not
@@ -133,9 +134,9 @@ class NamespaceIsolationTest {
         script.add(TurnMessage.assistant("Answer for A."));
         script.add(TurnMessage.assistant("Answer for B."));
 
-        Turn inA = in("a", () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question of A"))));
+        Turn inA = in("a", () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question of A"), TurnListener.NOBODY)));
         int eventsOfA = heardInA.size();
-        Turn inB = in("b", () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question of B"))));
+        Turn inB = in("b", () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question of B"), TurnListener.NOBODY)));
 
         assertThat(inA.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(inB.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -156,7 +157,7 @@ class NamespaceIsolationTest {
         script.add(TurnMessage.assistant("Answer."));
         Scope submitted = Scope.of(new Namespace("a"), UserId.of("ada")).withAttribute("organisation", "acme");
 
-        Turn turn = namespaces.callIn(submitted, () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question"))));
+        Turn turn = namespaces.callIn(submitted, () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question"), TurnListener.NOBODY)));
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         // The lead's call, the sub-agent's — submitted by the tool call — and the lead's answer.
@@ -166,7 +167,7 @@ class NamespaceIsolationTest {
     @Test
     void a_turn_does_not_exist_for_another_namespace() {
         script.add(TurnMessage.assistant("Answer for A."));
-        Turn inA = in("a", () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question of A"))));
+        Turn inA = in("a", () -> awaitEnd(turns.submit(TurnRequest.text(SAME_ID, "Question of A"), TurnListener.NOBODY)));
 
         assertThat(in("b", () -> turns.find(inA.id()))).isEmpty();
         assertThat(in("b", () -> turns.messages(inA.sessionId(), inA.id()))).isEmpty();
@@ -175,7 +176,7 @@ class NamespaceIsolationTest {
 
     @Test
     void without_a_namespace_nothing_is_submitted() {
-        assertThatThrownBy(() -> turns.submit(TurnRequest.text(SAME_ID, "Question of nobody")))
+        assertThatThrownBy(() -> turns.submit(TurnRequest.text(SAME_ID, "Question of nobody"), TurnListener.NOBODY))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("namespace");
         assertThat(requests).isEmpty();
     }

@@ -103,7 +103,7 @@ class SessionDialogAccessTest {
         var sessions = new InMemorySessionRepository(scope);
         var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions, new DefaultSessionStore(sessions, messages),
-                new InMemoryAgentRepository(scope), SessionDirectoryPolicy.unrestricted(), List.of(),
+                new InMemoryAgentRepository(scope), SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(sessions));
         var store = new DefaultSessionStore(sessions, messages);
         store.create(new Session(ALICES, ALICE, Optional.empty(), HELPER, Map.of(), Instant.parse("2026-11-01T00:00:00Z")));

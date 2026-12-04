@@ -39,6 +39,7 @@ import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A session opened on a stored agent runs every turn on the agent's definition as it was when the session
@@ -66,10 +67,10 @@ class StoredAgentKeptTest {
             ManagedSession session = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ADA, stored.id()));
             TurnService turns = registry.get(TurnService.class);
 
-            awaitEnd(turns, turns.submit(TurnRequest.text(session.id(), "One.")));
+            awaitEnd(turns, turns.submit(TurnRequest.text(session.id(), "One."), TurnListener.NOBODY));
             assertThat(outdated(runtime, session.id())).isEmpty();
             edit(runtime, stored, "Second instructions.");
-            awaitEnd(turns, turns.submit(TurnRequest.text(session.id(), "Two.")));
+            awaitEnd(turns, turns.submit(TurnRequest.text(session.id(), "Two."), TurnListener.NOBODY));
 
             assertThat(model.instructions()).hasSize(2).allSatisfy(seen ->
                     assertThat(seen).contains("First instructions.").doesNotContain("Second instructions."));

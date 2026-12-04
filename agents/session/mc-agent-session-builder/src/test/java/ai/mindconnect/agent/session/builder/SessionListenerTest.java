@@ -157,7 +157,7 @@ class SessionListenerTest {
                 .hold(leadMayGoOn).callTool("c1", "bash", Map.of())
                 .answer("Ran mine.");
         operator.callTool("q1", "ask_user", Map.of("question", "Which one?")).answer("That one, then.");
-        TurnId leadTurn = turnService().submit(TurnRequest.text(lead.id(), "Have it run."));
+        TurnId leadTurn = turnService().submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY);
 
         // The lead's turn is held in its model call: the wait ends all the same, with the question.
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_INPUT);
@@ -171,7 +171,7 @@ class SessionListenerTest {
         model.alwaysAnswer("Noted.");
         runtime.resume(leadTurn, InterruptionAnswer.approve("c1"));
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_INPUT);
-        turnService().answer(lead.id(), InterruptionAnswer.text("q1", "The second."));
+        turnService().answer(lead.id(), List.of(InterruptionAnswer.text("q1", "The second.")), TurnListener.NOBODY).turns().stream().findFirst();
 
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         await(() -> statuses().getLast() == SessionStatus.IDLE);

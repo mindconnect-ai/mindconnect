@@ -52,7 +52,7 @@ public final class SessionFixture {
         AtomicReference<SessionLifecycle> heard = new AtomicReference<>();
         SessionLifecycle lifecycle = new SessionLifecycle(sessions, session -> Optional.empty(),
                 session -> SessionStatus.IDLE,
-                request -> { throw new UnsupportedOperationException("no turns here"); },
+                (request, listener) -> { throw new UnsupportedOperationException("no turns here"); },
                 new SessionEventPublisher() {
                     @Override
                     public void publish(TurnEvent event) {
@@ -63,11 +63,11 @@ public final class SessionFixture {
                     public void publish(SessionLifecycleEvent event) {
                         heard.get().session(event);
                     }
-                });
+                }, List.of());
         heard.set(lifecycle);
         management = org.mockito.Mockito.spy(new RepositorySessionManagement(sessions, store,
                 new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
-                List.of(), lifecycle));
+                lifecycle));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
         // Enough of the runtime's own session service to find a session by its id.

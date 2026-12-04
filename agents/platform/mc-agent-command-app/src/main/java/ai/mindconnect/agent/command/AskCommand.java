@@ -6,6 +6,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * {@code mc ask <session> <text>}: a turn in the session, run until it has ended or waits for an
@@ -38,6 +39,6 @@ record AskCommand(String sessionId, String text) implements Command {
         context.agents().current(session).filter(current -> !current.equals(session.agent()))
                 .ifPresent(current -> sessionManagement.changeAgent(session.id(), current));
         return new TurnFollower(context, session).follow(() -> Optional.of(
-                sessionManagement.submit(TurnRequest.text(session.id(), text))));
+                sessionManagement.submit(TurnRequest.text(session.id(), text), TurnListener.NOBODY)));
     }
 }

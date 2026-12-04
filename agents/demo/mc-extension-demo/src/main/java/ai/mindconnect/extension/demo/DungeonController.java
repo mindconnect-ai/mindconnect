@@ -31,6 +31,7 @@ import java.util.Random;
 import java.util.function.Consumer;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Runs the adventures through the runtime: starting one opens a session
@@ -174,7 +175,7 @@ public class DungeonController {
      */
     private String ask(String sessionId, String message) {
         TurnId turnId = registry.get(TurnService.class).submit(TurnRequest.text(
-                ai.mindconnect.agent.SessionId.of(sessionId), message));
+                ai.mindconnect.agent.SessionId.of(sessionId), message), TurnListener.NOBODY);
         java.util.concurrent.CompletableFuture<Turn> ended = new java.util.concurrent.CompletableFuture<>();
         try {
             long deadline = System.nanoTime() + ANSWER_WAIT.toNanos();

@@ -62,6 +62,7 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * {@code run_agent} with {@code background}: the lead goes on at once, and the sub-agent's
@@ -155,7 +156,7 @@ class BackgroundSubAgentTest {
         model.add(OPERATES, call("b1", "bash", Map.of()));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY);
         Turn ended = awaitRest(leadTurn);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -170,7 +171,7 @@ class BackgroundSubAgentTest {
         assertThat(ended.interruptions()).isEmpty();
 
         model.add(LEADS, TurnMessage.assistant("The operator ran it."));
-        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
+        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())), TurnListener.NOBODY);
 
         await(() -> model.requests.stream().anyMatch(request -> request.instructions().startsWith(LEADS)
                 && request.history().getLast().text().equals(REPORT)));
@@ -189,14 +190,14 @@ class BackgroundSubAgentTest {
         model.add(OPERATES, call("b1", "bash", Map.of()));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run, and run it yourself."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run, and run it yourself."), TurnListener.NOBODY);
         Turn waiting = awaitRest(leadTurn);
         assertThat(waiting.status()).isEqualTo(TurnStatus.INTERRUPTED);
         Turn background = awaitRest(backgroundTurn());
-        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
+        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())), TurnListener.NOBODY);
         await(() -> turns.waitingMessages(lead.id()).stream().anyMatch(message -> message.text().equals(REPORT)));
 
-        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
+        turns.resume(leadTurn, List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())), TurnListener.NOBODY);
         Turn ended = awaitRest(leadTurn);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -212,7 +213,7 @@ class BackgroundSubAgentTest {
         model.add(LEADS, TurnMessage.assistant("The operator did not get through."));
         model.add(OPERATES, call("b1", "bash", Map.of()));
 
-        assertThat(awaitRest(turns.submit(TurnRequest.text(lead.id(), "Have it run."))).status())
+        assertThat(awaitRest(turns.submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY)).status())
                 .isEqualTo(TurnStatus.COMPLETED);
         Turn background = awaitRest(backgroundTurn());
         // The lead's turn has ended, and with it nothing of the sub-agent's.
@@ -235,7 +236,7 @@ class BackgroundSubAgentTest {
         model.add(OPERATES, call("b1", "bash", Map.of()));
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY);
         awaitRest(leadTurn);
         Turn background = awaitRest(backgroundTurn());
         // Started while the sub-agent waits for its approval; nothing of its end yet.
@@ -247,7 +248,7 @@ class BackgroundSubAgentTest {
             assertThat(started.parentTurnId()).contains(leadTurn);
         });
 
-        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
+        turns.resume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())), TurnListener.NOBODY);
         assertThat(awaitRest(background.id()).status()).isEqualTo(TurnStatus.COMPLETED);
         await(() -> subAgentEvents(tree).size() == 2);
 

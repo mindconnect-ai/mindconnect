@@ -35,6 +35,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A rule is for the tool, not for a name: a rule naming the tool covers every alias an agent's binding
@@ -112,7 +113,7 @@ class AliasedToolPermissionTest {
         try (SessionRuntime runtime = builder.registry(registry).agent(agent).modelGateway(model).build()) {
             Session session = runtime.open(SessionSpec.of(agent));
             TurnService turns = registry.get(TurnService.class);
-            TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."));
+            TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."), TurnListener.NOBODY);
             long deadline = System.currentTimeMillis() + 10_000;
             while (!turns.find(id).orElseThrow().standsStill()) {
                 assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);

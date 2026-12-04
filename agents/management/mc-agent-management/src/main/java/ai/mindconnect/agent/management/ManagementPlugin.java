@@ -42,13 +42,13 @@ public final class ManagementPlugin implements Plugin {
                 registry.get(SessionRepository.class),
                 session -> registry.get(TurnService.class).unfinishedTurn(session),
                 session -> registry.get(TurnService.class).sessionStatus(session),
-                request -> registry.get(TurnService.class).submit(request),
-                registry.get(SessionEventPublisher.class)));
+                (request, listener) -> registry.get(TurnService.class).submit(request, listener),
+                registry.get(SessionEventPublisher.class), registry.all(SessionCleanup.class)));
         registry.provide(SessionManagement.class, () -> new RepositorySessionManagement(
                 registry.get(SessionRepository.class), registry.get(SessionStore.class),
                 registry.get(AgentRepository.class),
                 registry.find(SessionDirectoryPolicy.class).orElseGet(SessionDirectoryPolicy::unrestricted),
-                registry.all(SessionCleanup.class), registry.get(SessionLifecycle.class)));
+                registry.get(SessionLifecycle.class)));
         // Hears every session, of whatever namespace: what a user is told is about their sessions everywhere.
         registry.contribute(SessionLifecycleListener.class,
                 event -> registry.get(SessionLifecycle.class).session(event));

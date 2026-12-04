@@ -10,6 +10,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * {@code mc resume <session> --approve ID [--always] | --reject ID WHY | --answer ID TEXT ...}:
@@ -63,7 +64,7 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
                             + " has no open interruption " + unknown);
                 });
         return new TurnFollower(context, session).follow(() -> {
-            turnService.answer(session.id(), answers);
+            turnService.answer(session.id(), answers, TurnListener.NOBODY);
             return turnService.unfinishedTurn(session.id()).map(Turn::id);
         });
     }

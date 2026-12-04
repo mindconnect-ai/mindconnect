@@ -61,7 +61,7 @@ public final class MessageListComponent implements UiComponent {
     private final ManagedAgent agent;
     private final List<ManagedMessage> history;
     private final WorkingMemory memory;
-    private final StoredCallReader storedCalls;
+    private final StoredCallReader callReader;
     private final ObjectMapper json;
     /** Set for a sub-agent session. */
     private SessionId parentSessionId;
@@ -75,13 +75,13 @@ public final class MessageListComponent implements UiComponent {
 
     public MessageListComponent(SessionId sessionId, ManagedAgent agent,
                                 List<ManagedMessage> history, WorkingMemory memory,
-                                StoredCallReader storedCalls, ObjectMapper json) {
+                                StoredCallReader callReader, ObjectMapper json) {
         this.sessionId = sessionId;
         this.json = json;
         this.agent = agent;
         this.history = history;
         this.memory = memory;
-        this.storedCalls = storedCalls != null ? storedCalls : StoredCallReader.NONE;
+        this.callReader = callReader != null ? callReader : StoredCallReader.NONE;
     }
 
     /** {@code null} or blank for an untitled chat: the agent's name leads instead. */
@@ -383,6 +383,6 @@ public final class MessageListComponent implements UiComponent {
     }
 
     private ToolCallHistory toolCallHistory() {
-        return new ToolCallHistory(sessionId, storedCalls, json);
+        return new ToolCallHistory(sessionId, callReader, json);
     }
 }

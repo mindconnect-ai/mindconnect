@@ -17,6 +17,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -84,10 +85,10 @@ public final class SessionStatusDemo {
                     Optional<ToolCall> approval = open.toolApproval();
                     if (approval.isPresent()) {
                         System.out.println(managedSession.title().orElse("") + ": allow " + approval.get().toolName() + "? yes");
-                        turnService.answer(managedSession.id(), InterruptionAnswer.approve(open.id()));
+                        turnService.answer(managedSession.id(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY);
                     } else {
                         System.out.println(managedSession.title().orElse("") + ": " + open.question().orElseThrow() + " Grace");
-                        turnService.answer(managedSession.id(), InterruptionAnswer.text(open.id(), "Grace"));
+                        turnService.answer(managedSession.id(), List.of(InterruptionAnswer.text(open.id(), "Grace")), TurnListener.NOBODY);
                     }
                 }
                 turnService.awaitIdle(managedSession.id(), Duration.ofMinutes(1));

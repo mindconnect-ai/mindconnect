@@ -25,6 +25,7 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /** A session's turn is addressed by the session, an approval by its tool call. */
 class SessionTurnsTest {
@@ -45,7 +46,7 @@ class SessionTurnsTest {
 
         assertThat(sessionTurns.answerApproval(SESSION, "c1", true, false)).contains(TURN);
 
-        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("c1")));
+        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
     }
 
     @Test
@@ -54,7 +55,7 @@ class SessionTurnsTest {
 
         assertThat(sessionTurns.answerApproval(SESSION, "unknown", true, false)).isEmpty();
 
-        verify(turns, never()).resume(any(), any());
+        verify(turns, never()).resume(any(), any(), any());
     }
 
     @Test
@@ -72,7 +73,7 @@ class SessionTurnsTest {
 
         assertThat(sessionTurns.answerApproval(SESSION, "b1", false, false)).contains(SUB_TURN);
 
-        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.reject("b1", "")));
+        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.reject("b1", "")), TurnListener.NOBODY);
     }
 
     @Test
@@ -83,7 +84,7 @@ class SessionTurnsTest {
 
         assertThat(sessionTurns.answerApproval(SESSION, "b1", true, true)).contains(SUB_TURN);
 
-        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.approveForSession("b1")));
+        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.approveForSession("b1")), TurnListener.NOBODY);
     }
 
     @Test
@@ -95,7 +96,7 @@ class SessionTurnsTest {
 
         assertThat(sessionTurns.answerApproval(SESSION, "f1", true, false)).contains(TURN);
 
-        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("f1")));
+        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("f1")), TurnListener.NOBODY);
     }
 
     @Test

@@ -23,7 +23,6 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -40,6 +39,7 @@ import java.time.Instant;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A program that lists a user's sessions and branches one off: a fork starts with what was said and
@@ -146,7 +146,7 @@ class SessionForkTest {
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
         assertThat(turnService.unfinishedTurn(fork.id())).isEmpty();
         model.answer(TurnMessage.assistant("B is cheapest."));
-        assertThat(stood(running.id(), event -> { }).status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(stood(running.id()).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
     }
 
@@ -210,12 +210,11 @@ class SessionForkTest {
     /** Queues the message as the session's next turn and returns it as it stands then. */
     private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
         return turnService.find(turnService.submit(
-                ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message))).orElseThrow();
+                ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message), TurnListener.NOBODY)).orElseThrow();
     }
 
-    /** Listens to the turn to its standstill. */
-    private Turn stood(ai.mindconnect.agent.loop.domain.TurnId turnId,
-                       ai.mindconnect.agent.session.port.in.TurnListener listener) {
-        return FirstStop.of(turnService, turnId, listener).join();
+    /** The turn at its standstill. */
+    private Turn stood(ai.mindconnect.agent.loop.domain.TurnId turnId) {
+        return turnService.awaitStandstill(turnId);
     }
 }

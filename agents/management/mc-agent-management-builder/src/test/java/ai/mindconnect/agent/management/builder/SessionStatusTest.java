@@ -44,6 +44,7 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * The status a list of sessions shows is the one kept by the session lifecycle as the real turns
@@ -130,7 +131,7 @@ class SessionStatusTest {
         model.add(LEADS, call("h1", "hold"));
         model.add(LEADS, TurnMessage.assistant("Held."));
 
-        TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Hold on."));
+        TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Hold on."), TurnListener.NOBODY);
         assertThat(held.await(10, TimeUnit.SECONDS)).isTrue();
         await(() -> listed() == SessionStatus.BUSY);
 
@@ -146,11 +147,11 @@ class SessionStatusTest {
         model.add(LEADS, call("d1", "deploy"));
         model.add(LEADS, TurnMessage.assistant("Deployed."));
 
-        TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Deploy."));
+        TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Deploy."), TurnListener.NOBODY);
         await(() -> listed() == SessionStatus.NEEDS_APPROVAL);
 
         Interruption open = turns.openInterruptions(lead.id()).getFirst();
-        turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
+        turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY);
         await(() -> turns.find(turn).orElseThrow().status().isFinal());
         await(() -> listed() == SessionStatus.IDLE);
         assertThat(turns.find(turn).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Deployed.");
@@ -165,13 +166,13 @@ class SessionStatusTest {
         model.add(OPERATES, call("d1", "deploy"));
         model.add(OPERATES, TurnMessage.assistant("Deployed it."));
 
-        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it deployed."));
+        TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it deployed."), TurnListener.NOBODY);
         await(() -> turns.find(leadTurn).orElseThrow().status().isFinal());
         await(() -> listed() == SessionStatus.NEEDS_APPROVAL);
 
         Interruption open = turns.openInterruptions(lead.id()).getFirst();
         assertThat(open.sessionId()).isNotEqualTo(lead.id().value());
-        turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
+        turns.resume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())), TurnListener.NOBODY);
 
         // The report reaches the lead as a turn of its own; once that one ended, nothing goes on in the tree.
         await(() -> model.prompts.stream().anyMatch(prompt -> prompt.instructions().startsWith(LEADS)

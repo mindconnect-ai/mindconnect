@@ -8,7 +8,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -36,7 +35,6 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
-import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -130,18 +128,12 @@ class AgentClientTest {
     }
 
     private void follow(AgentClient client, SessionId session, String message) {
-        client.follow(() -> Optional.of(client.submit(session, message)), seen::add);
+        client.submit(session, message, turn -> { }, seen::add);
     }
 
-    /** Answers as the prompt does and follows the turn that goes on; the answers nothing waited for any more. */
+    /** Answers as the prompt does and shows the turn that goes on; the answers nothing waited for any more. */
     private List<InterruptionAnswer> answer(AgentClient client, SessionId session, InterruptionAnswer answer) {
-        List<InterruptionAnswer> late = new CopyOnWriteArrayList<>();
-        client.follow(() -> {
-            AnswerDelivery delivery = client.answer(session, List.of(answer));
-            late.addAll(delivery.notDelivered());
-            return delivery.turns().stream().findFirst();
-        }, seen::add);
-        return late;
+        return client.answer(session, List.of(answer), turn -> { }, seen::add).notDelivered();
     }
 
     @Test

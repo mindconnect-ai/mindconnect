@@ -61,24 +61,6 @@ final class TurnListenerFeed {
         }
     }
 
-    /**
-     * Tells a stop the turn stood at before the listener was put in place, read from the turn and
-     * not from an event; the event of the same wait, should it still come, tells it no second time.
-     */
-    void stoodStill(Turn stop) {
-        if (stop.waitsForAnswer()) {
-            asked.put(stop.id(), stop.interruptions());
-            tell(() -> listener.waiting(stop));
-        } else {
-            tell(() -> listener.ended(stop));
-        }
-    }
-
-    /** Whether both are the same standstill of a turn: the same end, or a wait for the same answers. */
-    static boolean sameStop(Turn one, Turn other) {
-        return other != null && one.status() == other.status() && one.interruptions().equals(other.interruptions());
-    }
-
     void delta(TurnDelta delta) {
         if (!closed) {
             tell(() -> listener.delta(delta));
@@ -88,6 +70,10 @@ final class TurnListenerFeed {
     /** From here on the listener is told nothing, though the stream may still hand things over. */
     void close() {
         closed = true;
+    }
+
+    boolean closed() {
+        return closed;
     }
 
     /** A listener that throws loses that call, and whoever tells it goes on. */

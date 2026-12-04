@@ -32,6 +32,7 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * The promise of steering: a message a turn accepted is never lost. A turn that goes on reads it;
@@ -61,7 +62,7 @@ class SteeringHandOverTest {
 
     @Test
     void a_message_accepted_while_the_turn_gives_its_last_answer_is_read_by_the_same_turn() throws Exception {
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Compare the vendors."));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Compare the vendors."), TurnListener.NOBODY);
         model.nextRequest();
 
         assertThat(turnService.steer(turnId, SKIP_C)).isEqualTo(Steering.ACCEPTED);
@@ -77,7 +78,7 @@ class SteeringHandOverTest {
 
     @Test
     void a_message_accepted_by_a_turn_cancelled_while_it_runs_becomes_the_next_turn() throws Exception {
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Compare the vendors."));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Compare the vendors."), TurnListener.NOBODY);
         model.nextRequest();
         assertThat(turnService.steer(turnId, SKIP_C)).isEqualTo(Steering.ACCEPTED);
 
@@ -91,7 +92,7 @@ class SteeringHandOverTest {
     void a_message_accepted_by_a_turn_cancelled_while_it_waits_for_an_approval_becomes_the_next_turn()
             throws Exception {
         model.callTool("bash", Map.of());
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Clean up."));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Clean up."), TurnListener.NOBODY);
         model.nextRequest();
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(turnService.steer(turnId, SKIP_C)).isEqualTo(Steering.ACCEPTED);
@@ -103,7 +104,7 @@ class SteeringHandOverTest {
 
     @Test
     void a_message_accepted_by_a_turn_that_fails_becomes_the_next_turn() throws Exception {
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Compare the vendors."));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Compare the vendors."), TurnListener.NOBODY);
         model.nextRequest();
         assertThat(turnService.steer(turnId, SKIP_C)).isEqualTo(Steering.ACCEPTED);
 
@@ -114,7 +115,7 @@ class SteeringHandOverTest {
 
     @Test
     void a_turn_that_ended_with_nothing_waiting_hands_nothing_on() throws Exception {
-        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Compare the vendors."));
+        TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Compare the vendors."), TurnListener.NOBODY);
         model.nextRequest();
 
         turnService.cancel(turnId);

@@ -46,6 +46,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * The task queue in memory forgets a finished turn's records after the retention, and the session
@@ -101,7 +102,7 @@ class PurgedTurnRecordsTest {
     void a_session_whose_turn_records_were_forgotten_reads_and_goes_on_as_before() throws Exception {
         Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
-        TurnId first = turns().submit(TurnRequest.text(session.id(), "Hi."));
+        TurnId first = turns().submit(TurnRequest.text(session.id(), "Hi."), TurnListener.NOBODY);
         assertThat(stopped(first).status()).isEqualTo(TurnStatus.COMPLETED);
 
         forgotten(first);
@@ -129,7 +130,7 @@ class PurgedTurnRecordsTest {
     void a_forgotten_follow_up_that_was_withdrawn_does_not_hide_the_turn_before_it_that_waits() throws Exception {
         Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
-        TurnId waiting = turns().submit(TurnRequest.text(session.id(), "Run it."));
+        TurnId waiting = turns().submit(TurnRequest.text(session.id(), "Run it."), TurnListener.NOBODY);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Turn withdrawn = queued(session.id(), "And then this.");
         assertThat(turns().withdraw(session.id(), withdrawn.id().value())).isTrue();
@@ -148,7 +149,7 @@ class PurgedTurnRecordsTest {
         model.add(TurnMessage.assistant("Did this."));
         // Waited for before it can end: once ended, the queue may forget it before a wait asked later finds it.
         CompletableFuture<Turn> nextStopped = CompletableFuture.supplyAsync(() -> stopped(next.id()));
-        assertThat(turns().answer(session.id(), InterruptionAnswer.approve("c1"))).contains(waiting);
+        assertThat(turns().answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY).turns().stream().findFirst()).contains(waiting);
 
         assertThat(nextStopped.get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
@@ -162,8 +163,9 @@ class PurgedTurnRecordsTest {
         Session session = runtime.open(SessionSpec.of(AGENT));
         model.add(TurnMessage.assistant("Hello."));
 
-        Turn turn = FirstStop.of(turnService, turnService.submit(TurnRequest.text(session.id(), "Hi.")),
-                this::holdUntilForgotten).get(10, TimeUnit.SECONDS);
+        FirstStop firstStop = new FirstStop(this::holdUntilForgotten);
+        turnService.submit(TurnRequest.text(session.id(), "Hi."), firstStop);
+        Turn turn = firstStop.stop().get(10, TimeUnit.SECONDS);
 
         assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turn.text()).isEqualTo("Hello.");
@@ -207,7 +209,7 @@ class PurgedTurnRecordsTest {
     /** Queues the message as the session's next turn and returns it as it stands then. */
     private Turn queued(ai.mindconnect.agent.SessionId sessionId, String message) {
         return turnService.find(turnService.submit(
-                ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message))).orElseThrow();
+                ai.mindconnect.agent.session.domain.TurnRequest.text(sessionId, message), TurnListener.NOBODY)).orElseThrow();
     }
 
     /** The turn at its standstill. */

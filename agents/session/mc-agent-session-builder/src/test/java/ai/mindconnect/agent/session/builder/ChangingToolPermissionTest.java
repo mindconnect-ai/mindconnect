@@ -36,6 +36,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A tool given to a session that says it changes things asks before it runs, unless a rule or the
@@ -149,7 +150,7 @@ class ChangingToolPermissionTest {
         try (SessionRuntime runtime = builder.registry(registry).agent(agent).modelGateway(model).build()) {
             Session session = runtime.open(SessionSpec.of(agent));
             TurnService turns = registry.get(TurnService.class);
-            TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."));
+            TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."), TurnListener.NOBODY);
             long deadline = System.currentTimeMillis() + 10_000;
             while (!turns.find(id).orElseThrow().status().isFinal() && !turns.find(id).orElseThrow().waitsForAnswer()) {
                 assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);

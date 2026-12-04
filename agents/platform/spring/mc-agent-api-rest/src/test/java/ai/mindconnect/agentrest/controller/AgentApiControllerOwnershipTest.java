@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Sessions are the caller's: opened for the caller, listed for the caller, and
@@ -179,8 +180,14 @@ class AgentApiControllerOwnershipTest {
     void a_message_a_guard_refuses_is_a_bad_request_with_the_reason() throws Exception {
         String alices = sessions.openOn(AGENT, "alice").id().value();
         callers.actAs("alice");
-        org.mockito.Mockito.when(sessionTurns.submit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+        org.mockito.Mockito.when(sessionTurns.submit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new ai.mindconnect.agent.session.domain.TurnRefusedException("no account numbers"));
+        // The stream sets the turn going with its listener, as the real one does.
+        org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(call -> {
+                    call.<java.util.function.Consumer<TurnListener>>getArgument(0).accept(TurnListener.NOBODY);
+                    return null;
+                });
 
         mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("IBAN DE00"))
                 .andExpect(status().isBadRequest())

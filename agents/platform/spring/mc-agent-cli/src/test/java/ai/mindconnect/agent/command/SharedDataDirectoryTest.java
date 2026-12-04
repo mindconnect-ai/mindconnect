@@ -64,7 +64,7 @@ class SharedDataDirectoryTest {
             ManagedSession session = client.startSession(helper.id(), SessionSpec.LOCAL_USER, project.toString());
             fromSpring = session.id().value();
             model.answer("Spring answers.");
-            client.submit(session.id(), "Hello from the Spring CLI.");
+            client.submit(session.id(), "Hello from the Spring CLI.", turn -> { }, shown -> { });
             assertThat(turns(cli).awaitIdle(session.id(), Duration.ofSeconds(30))).isNotEqualTo(SessionStatus.BUSY);
         }
 
@@ -87,7 +87,7 @@ class SharedDataDirectoryTest {
 
             model.answer("Spring goes on.");
             var mcSession = ai.mindconnect.agent.SessionId.of(fromMc);
-            client.submit(mcSession, "On in the Spring CLI.");
+            client.submit(mcSession, "On in the Spring CLI.", turn -> { }, shown -> { });
             assertThat(turns(cli).awaitIdle(mcSession, Duration.ofSeconds(30))).isNotEqualTo(SessionStatus.BUSY);
             assertThat(texts(client.loadHistory(mcSession)))
                     .containsSubsequence("A session of mc.", "mc answers again.", "On in the Spring CLI.", "Spring goes on.");
