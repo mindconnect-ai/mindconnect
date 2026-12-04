@@ -50,7 +50,6 @@ public final class ChatFixture {
      */
     public static SessionLifecycle lifecycleWithoutTurns(SessionRepository stored) {
         return new SessionLifecycle(stored, session -> Optional.empty(), session -> SessionStatus.IDLE,
-                (request, listener) -> { throw new UnsupportedOperationException("no turns here"); },
                 new SessionEventPublisher() {
                     @Override
                     public void publish(TurnEvent event) {

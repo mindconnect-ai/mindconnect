@@ -16,7 +16,6 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -31,12 +30,10 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
-import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Session management on the session repository and the runtime's session
@@ -250,15 +247,6 @@ public final class RepositorySessionManagement implements SessionManagement {
     public Optional<AgentDefinition> agentOf(SessionId sessionId) {
         return Optional.ofNullable(pin.kept(existing(sessionId)).agent());
     }
-
-    @Override
-    public TurnId submit(TurnRequest request, TurnListener listener) {
-        SessionId sessionId = request.sessionId();
-        agentOf(sessionId).orElseThrow(() ->
-                new IllegalStateException("Session " + sessionId.value() + " has no agent"));
-        return lifecycle.submit(request, listener);
-    }
-
 
     @Override
     public void delete(SessionId sessionId) {

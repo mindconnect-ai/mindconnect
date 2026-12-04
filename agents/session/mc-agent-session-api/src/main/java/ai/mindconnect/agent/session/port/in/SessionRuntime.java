@@ -97,8 +97,10 @@ public interface SessionRuntime extends AutoCloseable {
     /**
      * Starts a new turn with {@code request} and returns at once with its id. {@code listener} hears
      * the turn to its end, through every wait for an answer — which is why {@link #submitResume}
-     * takes none — and is let go then, or when the runtime is closed.
+     * takes none — and is let go then, or when the runtime is closed; {@link TurnListener#NOBODY}
+     * where nobody hears it.
      *
+     * @throws IllegalArgumentException if there is no such session, or it has no agent
      * @throws TurnRefusedException if a guard refuses the request; no turn exists then, and no
      *         listener stays behind
      */

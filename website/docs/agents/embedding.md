@@ -411,8 +411,8 @@ definition of its own is `sessionManagement().open(SessionSpec.of(user, definiti
 spec without an agent. The spec
 also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
 …)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is
-started with `sessionManagement().submit(TurnRequest.text(sessionId, text), listener)` or `TurnService.submit`;
-either runs on the definition the session keeps.
+started like any other, with `sessionRuntime().submit(TurnRequest.text(sessionId, text), listener)`, and
+runs on the definition the session keeps.
 
 A session keeps the stored agent's definition as it was when the session began; what is changed in
 the session — `changeAgent(sessionId, definition)` — changes the session's copy, never the stored

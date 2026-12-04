@@ -61,11 +61,9 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agentrest.service.ChatOpening;
@@ -75,7 +73,6 @@ import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * The session stream and the interruptions of a session on a real runtime: one connection stays open
@@ -133,9 +130,6 @@ class AgentApiControllerSessionStreamTest {
                 .permissionRule(PermissionRule.ask("bash"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        // The chat submits through the management; here the runtime's turn service stands behind it.
-        when(management.submit(any(), any())).thenAnswer(call ->
-                registry.get(TurnService.class).submit(call.<TurnRequest>getArgument(0), call.<TurnListener>getArgument(1)));
         when(management.listen(any(), any())).thenAnswer(call -> {
             SessionLifecycleListener listener = call.getArgument(1);
             lifecycle.add(listener);

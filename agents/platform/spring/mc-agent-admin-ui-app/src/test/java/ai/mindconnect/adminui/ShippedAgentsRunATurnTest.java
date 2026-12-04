@@ -146,7 +146,7 @@ class ShippedAgentsRunATurnTest {
             Map<String, String> failed = new ConcurrentHashMap<>();
             for (ManagedAgent agent : shipped) {
                 ManagedSession session = sessions.openOn(USER, agent.id());
-                Turn turn = ended(turns, sessions.submit(TurnRequest.text(session.id(), "Hello."), TurnListener.NOBODY));
+                Turn turn = ended(turns, turns.submit(TurnRequest.text(session.id(), "Hello."), TurnListener.NOBODY));
                 turn.failure().ifPresent(failure -> failed.put(agent.definition().name(), failure.message()));
             }
             assertThat(model.prompts).as("the scripted model answered").isNotEmpty();

@@ -43,7 +43,7 @@ public class SessionTurns {
      * @param listener who hears the turn; {@link TurnListener#NOBODY} where a session listener does
      */
     public TurnId submit(SessionId sessionId, List<ContentPart> input, TurnListener listener) {
-        return registry.get(SessionManagement.class).submit(new TurnRequest(sessionId, input, Map.of()), listener);
+        return registry.get(TurnService.class).submit(new TurnRequest(sessionId, input, Map.of()), listener);
     }
 
     /** The session's turn that runs or waits to run; empty when the session is idle. */

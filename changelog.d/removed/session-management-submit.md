@@ -1,0 +1,1 @@
+- **agents (management):** `SessionManagement.submit` is gone: a turn is started with `ManagementRuntime.sessionRuntime().submit(request, listener)` (or `TurnService.submit`), which refuses a session without an agent with an `IllegalArgumentException`.

@@ -4,25 +4,21 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.channel.ChannelRegistry;
 
 /**
@@ -46,7 +42,6 @@ public final class SessionLifecycle implements SessionLifecycleListener {
     private final SessionRepository sessionRepository;
     private final Function<SessionId, Optional<Turn>> unfinishedTurn;
     private final Function<SessionId, SessionStatus> status;
-    private final BiFunction<TurnRequest, TurnListener, TurnId> submit;
     private final SessionEventPublisher publisher;
     private final List<SessionCleanup> cleanups;
     private final ChannelRegistry channelRegistry = new ChannelRegistry().withIdleEviction(IDLE);
@@ -55,19 +50,16 @@ public final class SessionLifecycle implements SessionLifecycleListener {
      * @param unfinishedTurn the turn of a session that has not ended, if there is one
      * @param status         where a session and every session beneath it stand right now, as the
      *                       runtime's turn service reads it
-     * @param submit         starts a turn in a session, as the runtime's turn service does
      * @param publisher      the runtime's, which reaches whoever listens to a session's tree and
      *                       every contributed listener, this one included
      * @param cleanups       told once a session is gone
      */
     public SessionLifecycle(SessionRepository sessionRepository, Function<SessionId, Optional<Turn>> unfinishedTurn,
                             Function<SessionId, SessionStatus> status,
-                            BiFunction<TurnRequest, TurnListener, TurnId> submit,
                             SessionEventPublisher publisher, List<SessionCleanup> cleanups) {
         this.sessionRepository = sessionRepository;
         this.unfinishedTurn = unfinishedTurn;
         this.status = status;
-        this.submit = submit;
         this.publisher = publisher;
         this.cleanups = List.copyOf(cleanups);
     }
@@ -89,11 +81,6 @@ public final class SessionLifecycle implements SessionLifecycleListener {
     /** Tells every cleanup that the session is gone, once nothing of it is stored any more. */
     void deleted(Session session) {
         cleanups.forEach(cleanup -> cleanup.deleted(session));
-    }
-
-    /** Starts the turn; its beginning is heard like any other's. */
-    TurnId submit(TurnRequest request, TurnListener listener) {
-        return submit.apply(request, listener);
     }
 
     Optional<Turn> unfinishedTurn(SessionId sessionId) {

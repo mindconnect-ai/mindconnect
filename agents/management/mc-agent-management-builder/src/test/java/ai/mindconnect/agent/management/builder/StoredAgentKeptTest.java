@@ -1,10 +1,13 @@
 package ai.mindconnect.agent.management.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -33,6 +36,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
@@ -154,6 +158,23 @@ class StoredAgentKeptTest {
             assertThat(kept.metadata()).doesNotContainKey(ManagedSession.AGENT)
                     .containsKey(ManagedSession.AGENT_DIGEST).containsEntry(ManagedSession.TITLE, "Old chat");
             assertThat(outdated(runtime, old)).contains(SessionAgent.Outdated.AGENT_CHANGED);
+        }
+    }
+
+    @Test
+    void a_session_without_an_agent_is_refused_where_its_turn_is_submitted_and_so_is_one_that_is_not_there() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
+                .dataDirectory(data).build()) {
+            SessionId agentless = SessionId.of("agentless");
+            registry.get(SessionRepository.class).create(new Session(agentless, ADA, Optional.empty(), null,
+                    Map.of(), Instant.now()));
+
+            assertThatThrownBy(() -> runtime.sessionRuntime().submit(TurnRequest.text(agentless, "One."),
+                    TurnListener.NOBODY)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has no agent");
+            assertThatThrownBy(() -> runtime.sessionRuntime().submit(TurnRequest.text(SessionId.of("gone"), "One."),
+                    TurnListener.NOBODY)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gone");
+            assertThat(model.instructions()).as("no turn was set going").isEmpty();
         }
     }
 

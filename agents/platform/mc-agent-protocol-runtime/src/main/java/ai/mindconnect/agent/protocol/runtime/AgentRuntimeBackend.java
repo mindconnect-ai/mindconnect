@@ -227,7 +227,7 @@ public final class AgentRuntimeBackend {
         /** A new turn of the session, on the agent the session keeps. */
         private TurnId submitted(ManagedSession session, List<ai.mindconnect.agent.loop.domain.ContentPart> input,
                                  TurnListener listener) {
-            return sessionManagement().submit(new TurnRequest(session.id(), input, Map.of()), listener);
+            return registry.get(TurnService.class).submit(new TurnRequest(session.id(), input, Map.of()), listener);
         }
 
         /**

@@ -61,8 +61,7 @@ class SessionForkTest {
     /** The turn under way, per session, as the turn service would tell. */
     private final Map<SessionId, Turn> running = new HashMap<>();
     private final SessionLifecycle lifecycle = LifecyclePublisher.lifecycle(sessions,
-            session -> Optional.ofNullable(running.get(session)), session -> SessionStatus.IDLE,
-                request -> { throw new UnsupportedOperationException("no turns here"); }, List.of());
+            session -> Optional.ofNullable(running.get(session)), session -> SessionStatus.IDLE, List.of());
     private final SessionManagement management = new RepositorySessionManagement(sessions, store, agents,
             SessionDirectoryPolicy.unrestricted(), lifecycle);
     /** Told on the listener's own thread, in the order things happened. */

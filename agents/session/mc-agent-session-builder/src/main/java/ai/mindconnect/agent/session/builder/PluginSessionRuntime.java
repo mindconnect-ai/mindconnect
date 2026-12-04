@@ -131,7 +131,9 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public TurnId submit(TurnRequest request, TurnListener listener) {
-        return turnService().submit(request, new SubmittedTurnListener(listener));
+        // Nobody takes no place, so there is none to keep.
+        return turnService().submit(request,
+                listener == TurnListener.NOBODY ? listener : new SubmittedTurnListener(listener));
     }
 
     @Override

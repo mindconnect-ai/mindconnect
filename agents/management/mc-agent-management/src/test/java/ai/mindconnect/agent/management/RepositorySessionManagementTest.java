@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.management;
 
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.session.domain.TurnRequest;
 import java.nio.file.Path;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,7 +40,6 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /** The management API over the same repositories the runtime's session store writes to. */
 class RepositorySessionManagementTest {
@@ -58,12 +56,11 @@ class RepositorySessionManagementTest {
     /** The sessions a cleanup was told are gone. */
     private final List<Session> cleanedUp = new java.util.ArrayList<>();
     private final SessionManagement management = management(SessionDirectoryPolicy.unrestricted(),
-            lifecycle(List.of(cleanedUp::add), request -> { throw new UnsupportedOperationException("no turns here"); }));
+            lifecycle(List.of(cleanedUp::add)));
 
     /** A lifecycle over a turn service in which nothing goes on. */
-    private SessionLifecycle lifecycle(List<SessionCleanup> cleanups,
-                                       java.util.function.Function<TurnRequest, TurnId> submit) {
-        return LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(), session -> SessionStatus.IDLE, submit,
+    private SessionLifecycle lifecycle(List<SessionCleanup> cleanups) {
+        return LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(), session -> SessionStatus.IDLE,
                 cleanups);
     }
 
@@ -249,30 +246,6 @@ class RepositorySessionManagementTest {
     }
 
     @Test
-    void a_turn_is_submitted_on_the_definition_the_session_keeps() {
-        RepositoryAgentManagement agentManagement = new RepositoryAgentManagement(agents);
-        ManagedAgent owl = agentManagement.create(ManagedAgent.of(new AgentDefinition("owl",
-                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
-        List<TurnRequest> submitted = new java.util.ArrayList<>();
-        SessionManagement submitting = management(SessionDirectoryPolicy.unrestricted(),
-                lifecycle(List.of(), request -> {
-                    submitted.add(request);
-                    return TurnId.of("t1");
-                }));
-        SessionId id = submitting.open(submitting.specOn(ADA, owl.id())).id();
-        agentManagement.update(owl.id(), owl.version(), agent -> agent.withDefinition(
-                agent.definition().withInstructions("You know barn owls.")));
-
-        TurnRequest request = TurnRequest.text(id, "Hoo?");
-        assertThat(submitting.submit(request, TurnListener.NOBODY)).isEqualTo(TurnId.of("t1"));
-
-        assertThat(submitted).containsExactly(request);
-        assertThat(runtime.find(id).orElseThrow().agent()).isEqualTo(owl.definition());
-        assertThatThrownBy(() -> submitting.submit(TurnRequest.text(SessionId.of("gone"), "?"), TurnListener.NOBODY))
-                .isInstanceOf(IllegalArgumentException.class);
-    }
-
-    @Test
     void a_session_opened_on_a_stored_agent_runs_on_its_definition() {
         ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
                 "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
@@ -310,7 +283,7 @@ class RepositorySessionManagementTest {
             }
         };
         SessionManagement placing = management(homes,
-                lifecycle(List.of(cleanedUp::add), request -> { throw new UnsupportedOperationException("no turns here"); }));
+                lifecycle(List.of(cleanedUp::add)));
 
         ManagedSession referring = placing.open(placing.specOn(ADA, owl.id()));
         assertThat(referring.agent()).contains(new SessionAgent(owl.definition(), false, Optional.empty()));
@@ -383,7 +356,7 @@ class RepositorySessionManagementTest {
             }
         };
         SessionManagement guarded = management(underSrv,
-                lifecycle(List.of(cleanedUp::add), request -> { throw new UnsupportedOperationException("no turns here"); }));
+                lifecycle(List.of(cleanedUp::add)));
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
 
         assertThat(guarded.changeDirectories(id, new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice"))))
@@ -432,7 +405,7 @@ class RepositorySessionManagementTest {
                         List.of(), Optional.empty(), Optional.empty())));
         SessionManagement whileAsking = management(SessionDirectoryPolicy.unrestricted(), LifecyclePublisher.lifecycle(
                 sessions, session -> unfinished.get(), session -> SessionStatus.NEEDS_APPROVAL,
-                request -> { throw new UnsupportedOperationException("no turns here"); }, List.of()));
+                List.of()));
 
         assertThatThrownBy(() -> whileAsking.deleteFrom(id, 3)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("t2");
@@ -496,8 +469,7 @@ class RepositorySessionManagementTest {
     /** Where a session's tree stands, per session, as the turn service would read it: idle where it says nothing. */
     private final Map<SessionId, SessionStatus> read = new java.util.concurrent.ConcurrentHashMap<>();
     private final SessionLifecycle lifecycle = LifecyclePublisher.lifecycle(sessions, session -> Optional.empty(),
-            session -> read.getOrDefault(session, SessionStatus.IDLE),
-            request -> { throw new UnsupportedOperationException("no turns here"); }, List.of());
+            session -> read.getOrDefault(session, SessionStatus.IDLE), List.of());
     private final SessionManagement watched = management(SessionDirectoryPolicy.unrestricted(), lifecycle);
 
     private static Object kept(SessionRepository sessions, SessionId id) {

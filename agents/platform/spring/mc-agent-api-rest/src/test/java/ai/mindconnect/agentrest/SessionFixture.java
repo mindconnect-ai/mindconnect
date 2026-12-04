@@ -52,7 +52,6 @@ public final class SessionFixture {
         AtomicReference<SessionLifecycle> heard = new AtomicReference<>();
         SessionLifecycle lifecycle = new SessionLifecycle(sessions, session -> Optional.empty(),
                 session -> SessionStatus.IDLE,
-                (request, listener) -> { throw new UnsupportedOperationException("no turns here"); },
                 new SessionEventPublisher() {
                     @Override
                     public void publish(TurnEvent event) {

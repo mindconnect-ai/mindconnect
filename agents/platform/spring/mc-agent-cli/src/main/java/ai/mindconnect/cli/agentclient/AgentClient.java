@@ -139,7 +139,7 @@ public class AgentClient {
     public void submit(SessionId sessionId, String userMessage, Consumer<TurnId> started,
                        Consumer<TurnEventView> eventHandler) {
         ShownTurn shown = new ShownTurn(started, eventHandler);
-        sessions().submit(TurnRequest.text(sessionId, userMessage), shown);
+        turns().submit(TurnRequest.text(sessionId, userMessage), shown);
         shown.await();
     }
 

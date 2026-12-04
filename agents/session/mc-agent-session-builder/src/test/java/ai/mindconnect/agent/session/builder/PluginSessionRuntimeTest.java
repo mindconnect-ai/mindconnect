@@ -3,11 +3,13 @@ package ai.mindconnect.agent.session.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -42,6 +44,9 @@ import java.util.function.BooleanSupplier;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Waiting for a turn: run and answer come back once the turn stands still, however it stopped; the
@@ -82,6 +87,32 @@ class PluginSessionRuntimeTest {
                         Map.of("type", "object")), call -> "ran bash"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .without(SessionTitleGeneratorPlugin.class).build();
+    }
+
+    @Test
+    void a_turn_submitted_with_nobody_to_hear_it_takes_no_place_for_a_listener() {
+        AtomicReference<TurnListener> handedOn = new AtomicReference<>();
+        PluginRegistry registry = new DefaultPluginRegistry();
+        // The turn service as far as submit goes: it keeps the listener it is handed.
+        registry.provide(TurnService.class, () -> (TurnService) Proxy.newProxyInstance(
+                TurnService.class.getClassLoader(), new Class<?>[] {TurnService.class}, (service, method, arguments) -> {
+                    handedOn.set((TurnListener) arguments[1]);
+                    return TurnId.of("t1");
+                }));
+        SessionRuntime runtime = new PluginSessionRuntime(registry, () -> { });
+
+        runtime.submit(TurnRequest.text(SessionId.of("s1"), "Hi"), TurnListener.NOBODY);
+
+        // Nobody, as it is: wrapped, the turn service would take it for a listener and keep its place.
+        assertThat(handedOn.get()).isSameAs(TurnListener.NOBODY);
+    }
+
+    @Test
+    void a_turn_in_a_session_that_is_not_there_is_refused_where_it_is_submitted() {
+        try (SessionRuntime runtime = runtime()) {
+            assertThatThrownBy(() -> runtime.submit(TurnRequest.text(SessionId.of("gone"), "Hi"), TurnListener.NOBODY))
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gone");
+        }
     }
 
     @Test
