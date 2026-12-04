@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.schema.TypeSchema;
 
 /**
@@ -20,7 +21,9 @@ import ai.mindconnect.schema.TypeSchema;
  * <p>A {@link TurnMessage.Type#TOOL_CALL} without a
  * {@link TurnMessage.Type#TOOL_RESULT} of the same {@code metadata.callId} is
  * open; a {@link TurnMessage.Type#TOOL_DISPATCHED} for it means it is already
- * running. A call that waits for approval reads as running.
+ * running. A call that waits for approval reads as running; what it asks is a
+ * {@link TurnMessage.Type#INTERRUPTION}, open until its answer is written onto
+ * it ({@link #openInterruptions}).
  *
  * <p><b>Tool calls are read turn-locally.</b> Pass {@link #currentTurn(List)},
  * not the whole history: everything before the user message that opened the
@@ -155,6 +158,55 @@ public final class TurnHistory {
             }
         }
         return results;
+    }
+
+    /**
+     * What the turn's calls ask somebody outside and have no answer to yet, in the order the model
+     * made the calls. A call asks one thing at a time: the question it asked last counts, and it is
+     * open until its answer is written onto it.
+     *
+     * @param sessionId the session of the turn, which each interruption names
+     */
+    public static List<Interruption> openInterruptions(SessionId sessionId, List<TurnMessage> turn) {
+        Map<String, TurnMessage> asked = new LinkedHashMap<>();
+        for (TurnMessage message : turn) {
+            if (message.type() == TurnMessage.Type.INTERRUPTION) {
+                message.callId().ifPresent(callId -> asked.put(callId, message));
+            }
+        }
+        return Reading.of(turn).requested().values().stream()
+                .filter(call -> asked.containsKey(call.callId()) && asked.get(call.callId()).givenAnswer().isEmpty())
+                .map(call -> {
+                    TurnMessage question = asked.get(call.callId());
+                    return new Interruption(question.turnId(), sessionId, question.interruptionKind().orElseThrow(),
+                            call, question.interruptionDetails());
+                })
+                .toList();
+    }
+
+    /** What the call asked last; empty for a call that never asked. */
+    public static Optional<TurnMessage> lastInterruption(List<TurnMessage> turn, String callId) {
+        return turn.stream()
+                .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION
+                        && message.callId().filter(callId::equals).isPresent())
+                .reduce((earlier, later) -> later);
+    }
+
+    /**
+     * The refusal somebody gave to the approval of the same call before in the turn — the same tool
+     * with the same arguments; empty where that call was never refused.
+     */
+    public static Optional<InterruptionAnswer> refusalOf(List<TurnMessage> turn, ToolCall call) {
+        Map<String, ToolCall> requested = Reading.of(turn).requested();
+        return turn.stream()
+                .filter(message -> message.interruptionKind().filter(Interruption.TOOL_APPROVAL::equals).isPresent())
+                .filter(question -> question.callId().map(requested::get)
+                        .filter(made -> call.tool().equals(made.tool())
+                                && call.canonicalArguments().equals(made.canonicalArguments()))
+                        .isPresent())
+                .flatMap(question -> question.givenAnswer().stream())
+                .filter(answer -> !answer.approved())
+                .findFirst();
     }
 
     /**

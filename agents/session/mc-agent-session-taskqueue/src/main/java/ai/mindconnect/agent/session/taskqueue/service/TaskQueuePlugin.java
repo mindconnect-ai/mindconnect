@@ -159,18 +159,19 @@ public final class TaskQueuePlugin implements Plugin {
                     () -> registry.all(ModelSettingsResolver.class), hookRunner);
             ScopeSupplier scope = registry.get(ScopeSupplier.class);
             TurnTaskMapper turnTaskMapper = turnTaskMapper(registry);
+            StoredToolCallListener toolCallListener = new StoredToolCallListener(sessionStore, sessionEventHub, turnTaskMapper);
             InterruptionAnswerDispatcher answerDispatcher =
-                    new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, sessionEventHub);
+                    new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, toolCallListener);
             ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
                     registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
             work.accept(ApprovalTimeLimit.TYPE, new CallerBoundWorker(approvalTimeLimit, scope));
             DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue,
-                    new TurnQueueing(turnTaskMapper, order, answerDispatcher), sessionEventHub, scope,
+                    new TurnQueueing(turnTaskMapper, order, answerDispatcher, scope), sessionEventHub,
                     sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
                             .map(Session::id).toList());
             // A turn's stops are told once the queue has recorded them; at its end, what it accepted
             // and never read becomes a new turn, which the turn service submits.
-            queue.addListener(new TurnStopReporter(sessionStore, sessionEventHub, turnTaskMapper, scope, approvalTimeLimit,
+            queue.addListener(new TurnStopReporter(sessionStore, sessionEventHub, turnTaskMapper, scope, queue,
                     new SteeringHandOver(sessionStore, turnService)));
             // After the stop reporter: a tree's status is read once a turn's end is told and handed on.
             queue.addListener(statusPublisher);
@@ -189,7 +190,7 @@ public final class TaskQueuePlugin implements Plugin {
             work.accept(ToolCallWorker.TYPE, new CallerBoundWorker(
                     new ToolCallWorker(sessionStore, sessionToolResolver, hookRunner, turnTaskMapper, new DelegatedCallDispatcher(
                             () -> registry.find(ChildSessionFactory.class), acceptor, turnService, turnTaskMapper,
-                            backgroundTurnReporter)), scope));
+                            backgroundTurnReporter), toolCallListener, approvalTimeLimit), scope));
             work.accept(QueuedBackgroundWork.TYPE, new CallerBoundWorker(
                     registry.get(QueuedBackgroundWork.class), scope));
             return turnService;
@@ -213,15 +214,15 @@ public final class TaskQueuePlugin implements Plugin {
 
     /** The turn and the turns it runs under, nearest first; the turn alone where no task of it is left. */
     private List<TurnId> turnsAbove(PluginRegistry registry, TurnId turnId) {
-        TurnTaskMapper mapper = turnTaskMapper(registry);
-        return queue.get().get(turnId.value()).map(mapper::withTurnsAbove).orElse(List.of(turnId));
+        return turnTaskMapper(registry).withTurnsAbove(turnId);
     }
 
     private synchronized TurnTaskMapper turnTaskMapper(PluginRegistry registry) {
         if (turnTaskMapper == null) {
             ScopeSupplier scope = registry.get(ScopeSupplier.class);
             order = new SessionTurnOrder(registry.get(SharedStateStore.class), scope);
-            turnTaskMapper = new TurnTaskMapper(queue.get(), scope, order, registry.get(ObjectMapper.class));
+            turnTaskMapper = new TurnTaskMapper(queue.get(), scope, order, registry.get(ObjectMapper.class),
+                    registry.get(SessionStore.class));
         }
         return turnTaskMapper;
     }

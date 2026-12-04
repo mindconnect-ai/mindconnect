@@ -108,6 +108,17 @@ class AgentRuntimeBackendApprovalTest {
     }
 
     @Test
+    void theQuestionOfACallIsNoItemOfTheConversation() {
+        Session session = backend.sessions().open("guarded");
+        Response waiting = backend.responses().create(ResponseRequest.text(session.id(), "go"));
+        backend.responses().create(ResponseRequest.approval(session.id(), approvalIn(waiting).requestId(), true));
+
+        assertThat(backend.conversations().items(session.conversationId(), 0, 50))
+                .extracting(entry -> entry.item().getClass().getSimpleName())
+                .containsExactly("Message", "FunctionCall", "Message", "FunctionCallOutput", "Message");
+    }
+
+    @Test
     void anAnswerToNoOpenRequestIsRefused() {
         Session session = backend.sessions().open("guarded");
 

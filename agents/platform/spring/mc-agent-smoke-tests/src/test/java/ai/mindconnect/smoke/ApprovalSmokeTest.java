@@ -37,8 +37,10 @@ class ApprovalSmokeTest extends RunningApplication {
             assertThat(tokens(sessionStream.frames())).isEqualTo("Done: changed:a");
         }
         assertThat(api.approvals(session)).isEmpty();
+        // What the call asked is kept with the call's marker, whichever was stored first, before its result.
         assertThat(api.history(session)).extracting(entry -> entry.path("message").path("type").asText())
-                .containsExactly("USER", "TOOL_CALL", "TOOL_DISPATCHED", "TOOL_RESULT", "ASSISTANT");
+                .contains("TOOL_DISPATCHED").filteredOn(type -> !type.equals("TOOL_DISPATCHED"))
+                .containsExactly("USER", "TOOL_CALL", "INTERRUPTION", "TOOL_RESULT", "ASSISTANT");
     }
 
     @Test
@@ -106,9 +108,10 @@ class ApprovalSmokeTest extends RunningApplication {
             sessionStream.await(type("done"));
             assertThat(sessionStream.types().stream().filter("approval_resolved"::equals)).hasSize(2);
             assertThat(sessionStream.types()).endsWith("done(COMPLETED)");
-            assertThat(tokens(sessionStream.frames())).isEqualTo("Both: changed:a | changed:b");
+            // Each call writes its result when it ends: they stand in the order the calls were answered and ran.
+            assertThat(tokens(sessionStream.frames())).isIn("Both: changed:a | changed:b", "Both: changed:b | changed:a");
         }
-        assertThat(text(api.history(session).getLast())).isEqualTo("Both: changed:a | changed:b");
+        assertThat(text(api.history(session).getLast())).isIn("Both: changed:a | changed:b", "Both: changed:b | changed:a");
     }
 
     @Test

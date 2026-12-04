@@ -270,12 +270,17 @@ class ApprovalCommandTest {
 
         assertThat(shown.out()).containsPattern("#\\d+ tool_call: c1 file_write \\{.*path=notes.txt.*}")
                 .containsPattern("#\\d+ tool_dispatched: c1 file_write")
+                .containsPattern("#\\d+ interruption: c1 file_write")
                 .containsPattern("#\\d+ tool_result: c1 file_write \\S");
         JsonNode called = messages.get(1).get("calls").get(0);
         assertThat(messages.get(1).get("type").asText()).isEqualTo("tool_call");
         assertThat(called.get("tool").asText()).isEqualTo("file_write");
         assertThat(called.get("arguments").get("content").asText()).isEqualTo("hello");
+        // The marker of the call and what it asked, each naming the call; which is stored first is not fixed.
+        assertThat(List.of(messages.get(2).get("type").asText(), messages.get(3).get("type").asText()))
+                .containsExactlyInAnyOrder("tool_dispatched", "interruption");
         assertThat(messages.get(2).get("calls").get(0).get("callId").asText()).isEqualTo("c1");
+        assertThat(messages.get(3).get("calls").get(0).get("callId").asText()).isEqualTo("c1");
     }
 
     @Test

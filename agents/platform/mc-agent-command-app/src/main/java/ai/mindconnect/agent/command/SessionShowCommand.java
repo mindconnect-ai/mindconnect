@@ -38,7 +38,7 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
     /**
      * A message as {@code --messages} prints it.
      *
-     * @param calls the calls a tool call requests, or the one a dispatch or a result is about; empty otherwise
+     * @param calls the calls a tool call requests, or the one a dispatch, a result or a question is about; empty otherwise
      */
     record Message(long sequence, String type, String text, List<CalledTool> calls) {
 
@@ -47,7 +47,7 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
             List<CalledTool> calls = switch (message.type()) {
                 case TOOL_CALL -> message.toolCalls().stream()
                         .map(call -> new CalledTool(call.callId(), call.toolName(), call.arguments())).toList();
-                case TOOL_DISPATCHED, TOOL_RESULT -> {
+                case TOOL_DISPATCHED, TOOL_RESULT, INTERRUPTION -> {
                     String callId = String.valueOf(message.metadata().get("callId"));
                     ToolCall call = callsById.get(callId);
                     yield List.of(new CalledTool(callId, call == null ? null : call.toolName(), null));

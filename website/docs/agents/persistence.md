@@ -94,8 +94,9 @@ single-node deployments.
 
 ### Turns on files
 
-The sessions and their messages are not all a restart has to find: a turn that waits
-for an approval, or is queued behind another, lives in the task queue, and the queue
+The sessions and their messages are not all a restart has to find: what a call asks and
+what it is answered are messages of the session, but the turn that waits for the answer,
+or is queued behind another, lives in the task queue, and the queue
 keeps its tasks in memory unless a plugin brings another one. `FileTaskQueuePlugin`
 (module `mc-agent-session-taskqueue-file`) is that plugin for files: beside the sessions
 on files (`dataDirectory(...)`, which installs `FileSessionRepositoryPlugin`), it provides

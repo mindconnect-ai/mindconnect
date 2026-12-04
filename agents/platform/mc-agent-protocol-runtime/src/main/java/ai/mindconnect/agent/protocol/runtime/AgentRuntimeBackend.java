@@ -425,8 +425,9 @@ public final class AgentRuntimeBackend {
         public List<ConversationItemRecord> items(String conversationId, long afterSeq, int limit) {
             // Writes the tool calls of an item; nothing else here writes JSON.
             com.fasterxml.jackson.databind.ObjectMapper json = registry.get(JsonMapperFactory.class).create();
+            // What a call asks somebody outside is no item of the conversation: it is the approval request while it is open.
             return ownedSession(conversationId).map(session -> sessionManagement().getMessages(session.id()).stream()
-                            .filter(m -> m.sequence() > afterSeq)
+                            .filter(m -> m.sequence() > afterSeq && m.message().type() != TurnMessage.Type.INTERRUPTION)
                             .limit(limit)
                             .map(m -> toItem(m, json))
                             .toList())

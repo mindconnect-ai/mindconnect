@@ -90,7 +90,9 @@ final class EarlierMessages {
                             List.of(new ContentPart.Text(String.valueOf(content.getOrDefault("result", text)))),
                             List.of(), metadata);
                 }
-                case TOOL_DISPATCHED -> new TurnMessage(id, turnId, turnType, List.of(), List.of(), metadata);
+                // Without content: the metadata is all of it. No earlier conversation holds an interruption.
+                case TOOL_DISPATCHED, INTERRUPTION ->
+                        new TurnMessage(id, turnId, turnType, List.of(), List.of(), metadata);
                 case USER, ASSISTANT -> {
                     if (!metadata.containsKey(CONTENT) && stored.get("parts") instanceof List<?> parts) {
                         // Written the earlier way, with its media as parts of the repository's own.

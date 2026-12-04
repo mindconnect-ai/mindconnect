@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
@@ -15,11 +17,12 @@ import ai.mindconnect.taskqueue.TaskWorker;
 
 /**
  * Rejects a tool approval nobody answered in time, the way a user's rejection does: a task of
- * its own, delayed by the time limit, that hands the turn which asked a rejection saying that
- * nobody answered. A call answered meanwhile has its answer, and the rejection is passed over.
+ * its own, delayed by the time limit, that answers the call which asked with a rejection saying
+ * that nobody answered. A call answered meanwhile has its answer, and the rejection is not
+ * delivered.
  *
- * <p>Withdrawn when the approval is answered or its turn ends, so no task waits for a question
- * nobody asks any more. A delayed task, and not a timer in memory, so the limit holds across a
+ * <p>Withdrawn when the approval is answered or its call is stopped, so no task waits for a
+ * question nobody asks any more. A delayed task, and not a timer in memory, so the limit holds across a
  * restart.
  */
 final class ApprovalTimeLimit implements TaskWorker {
@@ -47,25 +50,20 @@ final class ApprovalTimeLimit implements TaskWorker {
     }
 
     /**
-     * Starts the time limit of an approval the turn of {@code turnTask} waits for, once: the
-     * task's id is made from the turn and the call, so starting it again on the next park
-     * starts nothing. A root task: as a child of the turn's task it would hold the turn until
-     * it ran. Without a limit nothing is started.
+     * Starts the time limit of what the call of {@code callTask} asks, where that is an approval,
+     * once: the task's id is made from the turn and the call, so starting it again starts nothing.
+     * A root task: as a child of the call's task it would hold the call's turn until it ran.
+     * Without a limit nothing is started.
      */
-    void watch(TaskRecord turnTask, Interruption approval) {
-        if (limit.isNegative()) {
+    void watch(TaskRecord callTask, TurnId turnId, String callId, ToolOutput.Interrupted question) {
+        if (limit.isNegative() || !Interruption.TOOL_APPROVAL.equals(question.kind())) {
             return;
         }
-        Map<String, Object> payload = new LinkedHashMap<>(CallerBoundWorker.callerOf(turnTask));
-        payload.put(TURN_ID, approval.turnId().value());
-        payload.put(CALL_ID, approval.id());
+        Map<String, Object> payload = new LinkedHashMap<>(CallerBoundWorker.callerOf(callTask));
+        payload.put(TURN_ID, turnId.value());
+        payload.put(CALL_ID, callId);
         payload.put(LIMIT, limit.toString());
-        queue.submit(TaskSubmission.of(TYPE, payload).after(limit).withId(idOf(approval.turnId(), approval.id())));
-    }
-
-    /** Withdraws the time limit of {@code approval}, if it waits. */
-    void withdraw(Interruption approval) {
-        withdraw(queue, approval.turnId(), approval.id());
+        queue.submit(TaskSubmission.of(TYPE, payload).after(limit).withId(idOf(turnId, callId)));
     }
 
     /** Withdraws the time limit of the approval of call {@code callId} of turn {@code turnId}, if it waits. */
@@ -82,9 +80,10 @@ final class ApprovalTimeLimit implements TaskWorker {
         Map<String, Object> payload = taskContext.task().payload();
         String callId = (String) payload.get(CALL_ID);
         String note = noteFor(Duration.parse((String) payload.get(LIMIT)));
+        // As somebody's rejection is delivered: one that finds the call answered changes nothing.
         turnTaskMapper.turn(TurnId.of((String) payload.get(TURN_ID)))
-                .filter(turn -> !turn.status().isFinal())
-                .ifPresent(turn -> answerDispatcher.timeLimitPassed(turn, callId, note));
+                .filter(turn -> answerDispatcher.deliver(turn.id(), InterruptionAnswer.reject(callId, note), true))
+                .ifPresent(answerDispatcher::resumed);
         return TaskOutcome.done("");
     }
 

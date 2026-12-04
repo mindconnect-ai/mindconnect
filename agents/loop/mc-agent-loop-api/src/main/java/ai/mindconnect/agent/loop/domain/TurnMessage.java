@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,6 +25,8 @@ import java.util.stream.Collectors;
  * calls of a turn on: {@code callId} on {@link Type#TOOL_DISPATCHED} and
  * {@link Type#TOOL_RESULT}, {@code callIds} on {@link Type#TOOL_CALL}. An
  * adapter that maps stored messages into this type must fill those keys.
+ * What a call asks somebody outside is a message too ({@link Type#INTERRUPTION}),
+ * and the answer is written onto it: a session keeps it, no model reads it.
  * The loop adds its own: {@code inputTokens} and {@code outputTokens} on the
  * message a model call produced, with {@code cachedInputTokens} and
  * {@code reasoningTokens} where not zero ({@link #withUsage}), from which a turn's
@@ -58,6 +61,11 @@ public record TurnMessage(
     private static final String CALL_ID = "callId";
     private static final String TOOL_NAME = "toolName";
     private static final String FAILED = "failed";
+    private static final String KIND = "kind";
+    private static final String DETAILS = "details";
+    private static final String ANSWER = "answer";
+    private static final String ANSWERED_AT = "answeredAt";
+    private static final String TIMED_OUT = "timedOut";
 
     /** What a message is — sender and kind in one, as far as the loop tells them apart. */
     public enum Type {
@@ -79,7 +87,15 @@ public record TurnMessage(
         TOOL_DISPATCHED,
 
         /** Result of {@code metadata.callId}; {@code metadata.failed} says whether it worked. */
-        TOOL_RESULT
+        TOOL_RESULT,
+
+        /**
+         * The call {@code metadata.callId} asks somebody outside before it goes on: {@code metadata.kind}
+         * says what, {@code metadata.details} what whoever answers needs to know. Open until its
+         * answer is written onto it: {@code metadata.answer} as it was given, {@code metadata.answeredAt}
+         * when, {@code metadata.timedOut} whether nobody gave it in time. Never sent to a model.
+         */
+        INTERRUPTION
     }
 
     public TurnMessage {
@@ -124,12 +140,75 @@ public record TurnMessage(
                 List.of(), metadata);
     }
 
-    /** The call a dispatch marker or a tool result belongs to; empty on other messages. */
+    /**
+     * What the call asks somebody outside; the content stays empty, the question is in the metadata.
+     *
+     * @param kind    what is asked ({@link Interruption#kind()})
+     * @param details what whoever answers needs to know ({@link Interruption#details()})
+     */
+    public static TurnMessage interruption(String callId, String toolName, String kind, Map<String, Object> details) {
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        metadata.put(CALL_ID, callId);
+        metadata.put(TOOL_NAME, toolName);
+        metadata.put(KIND, kind);
+        metadata.put(DETAILS, Map.copyOf(details));
+        return new TurnMessage(null, null, Type.INTERRUPTION, List.of(), List.of(), metadata);
+    }
+
+    /**
+     * The metadata of an {@link Type#INTERRUPTION} with its answer written onto it; empty for one
+     * that has an answer already. Applied as the store's one step of changing a message's metadata,
+     * it makes the first answer the one that counts.
+     *
+     * @param interruptionMetadata the question's metadata as the store holds it at that moment
+     * @param at                   when the answer was given
+     * @param timedOut             whether the answer is the time limit's, given because nobody answered
+     */
+    public static Optional<Map<String, Object>> answered(Map<String, Object> interruptionMetadata,
+                                                         InterruptionAnswer answer, Instant at, boolean timedOut) {
+        if (interruptionMetadata.containsKey(ANSWER)) {
+            return Optional.empty();
+        }
+        Map<String, Object> answered = new LinkedHashMap<>(interruptionMetadata);
+        answered.put(ANSWER, answer.answer());
+        answered.put(ANSWERED_AT, at.toString());
+        answered.put(TIMED_OUT, timedOut);
+        return Optional.of(answered);
+    }
+
+    /** What an {@link Type#INTERRUPTION} asks; empty on other messages. */
+    public Optional<String> interruptionKind() {
+        return type == Type.INTERRUPTION && metadata.get(KIND) instanceof String kind ? Optional.of(kind) : Optional.empty();
+    }
+
+    /** What whoever answers an {@link Type#INTERRUPTION} needs to know; empty on other messages. */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> interruptionDetails() {
+        return type == Type.INTERRUPTION && metadata.get(DETAILS) instanceof Map<?, ?> details
+                ? (Map<String, Object>) details : Map.of();
+    }
+
+    /** The answer an {@link Type#INTERRUPTION} was given, named by its call; empty while it is open, and on other messages. */
+    @SuppressWarnings("unchecked")
+    public Optional<InterruptionAnswer> givenAnswer() {
+        return type == Type.INTERRUPTION && metadata.get(ANSWER) instanceof Map<?, ?> answer
+                ? callId().map(callId -> new InterruptionAnswer(callId, (Map<String, Object>) answer)) : Optional.empty();
+    }
+
+    /** Whether the answer of this {@link Type#INTERRUPTION} is the time limit's, given because nobody answered. */
+    public boolean timedOut() {
+        return Boolean.TRUE.equals(metadata.get(TIMED_OUT));
+    }
+
+    /**
+     * The call a dispatch marker, a tool result or an interruption belongs to; empty on other
+     * messages.
+     */
     public Optional<String> callId() {
         return Optional.ofNullable(metadata.get(CALL_ID)).map(String::valueOf);
     }
 
-    /** The tool whose result this is; empty where the message does not name it. */
+    /** The tool whose result or interruption this is; empty where the message does not name it. */
     public Optional<String> toolName() {
         return metadata.get(TOOL_NAME) instanceof String name ? Optional.of(name) : Optional.empty();
     }

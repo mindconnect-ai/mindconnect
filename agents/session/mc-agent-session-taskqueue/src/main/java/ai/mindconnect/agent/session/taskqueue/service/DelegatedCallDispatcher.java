@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Iterator;
@@ -24,7 +25,6 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.taskqueue.TaskContext;
-import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
 
@@ -52,6 +52,8 @@ final class DelegatedCallDispatcher {
     private static final String DELEGATED_SESSIONS = "delegatedSessions";
     /** In the task's state: the positions of the tasks steered into a running turn; they have no turn below the call. */
     private static final String STEERED = "steered";
+    /** In the task's state: since when the call runs, kept while it waits for its sub-agents. */
+    private static final String RAN_SINCE = "ranSince";
     /**
      * How the result names a sub-agent's session: a line of the platform's before the answer, for the
      * model to pass to send_to_agent. The answer after it stays word for word what the sub-agent said.
@@ -79,11 +81,16 @@ final class DelegatedCallDispatcher {
     }
 
     /**
-     * Starts the turns the call asks for and steers what goes into a running one; the call
-     * waits for the turns it started, or is over at once when it started none.
+     * Starts the turns the call asks for and steers what goes into a running one.
+     *
+     * @return the call's result when it started no turn to wait for; empty while it waits for the
+     *         turns it started
      */
-    TaskOutcome delegate(TaskContext taskContext, ToolOutput.Delegated handedOn, String callId, AgentContext caller) {
+    Optional<ToolOutput.Completed> delegate(ToolOutput.Delegated handedOn, ToolCallWorker.Execution execution) {
         List<AgentTask> tasks = handedOn.agentTasks();
+        TaskContext taskContext = execution.taskContext();
+        String callId = execution.call().callId();
+        AgentContext caller = execution.caller();
         try {
             List<Session> children = sessionsOf(tasks, callId, caller);
             if (tasks.size() == 1 && tasks.getFirst().background()) {
@@ -114,15 +121,14 @@ final class DelegatedCallDispatcher {
             List<String> sessionNames = children.stream()
                     .map(child -> child.subAgentSessionName().orElse("null")).toList();
             taskContext.updateState(Map.of(DELEGATED_TO, names, DELEGATED_SESSIONS, sessionNames,
-                    STEERED, List.copyOf(steered)));
+                    STEERED, List.copyOf(steered), RAN_SINCE, execution.since().toString()));
             accepted.values().forEach(turn -> taskContext.submitChild(turnTaskMapper.submission(turn,
                     turnService.lineUp(turn.turn()), CallerBoundWorker.callerOf(taskContext.task()), Optional.empty())));
             return accepted.isEmpty()
-                    ? TaskOutcome.done(result(names, sessionNames, Set.copyOf(steered), List.of()))
-                    : TaskOutcome.suspendUntilChildren();
+                    ? Optional.of(new ToolOutput.Completed(result(names, sessionNames, Set.copyOf(steered), List.of()), false))
+                    : Optional.empty();
         } catch (IllegalArgumentException e) {
-            taskContext.updateState(Map.of(ToolCallWorker.FAILED, true));
-            return TaskOutcome.done("Error: " + e.getMessage());
+            return Optional.of(new ToolOutput.Completed("Error: " + e.getMessage(), true));
         }
     }
 
@@ -130,34 +136,45 @@ final class DelegatedCallDispatcher {
      * Starts the task as a turn of its own in its session, submitted as a user's turn is, and has
      * its end reported into the caller's session; the call is over at once.
      */
-    private TaskOutcome inBackground(TaskContext taskContext, AgentTask task, Session child, AgentContext caller) {
+    private Optional<ToolOutput.Completed> inBackground(TaskContext taskContext, AgentTask task, Session child, AgentContext caller) {
         String sessionName = child.subAgentSessionName().orElse("null");
         TurnId started = turnService.submitInBackground(new TurnRequest(child.id(),
                 List.of(new ContentPart.Text(task.task())), Map.of()), caller.turnId());
         backgroundTurnReporter.watch(started, sessionName, caller.session().id(),
                 CallerBoundWorker.callerOf(taskContext.task()));
-        return TaskOutcome.done(SESSION_HEADER.formatted(sessionName) + "\n\n" + STARTED_IN_BACKGROUND);
+        return Optional.of(new ToolOutput.Completed(
+                SESSION_HEADER.formatted(sessionName) + "\n\n" + STARTED_IN_BACKGROUND, false));
+    }
+
+    /** Whether a turn the call started still works: the call waits for it. */
+    boolean waitsForSubAgents(TaskContext taskContext) {
+        return taskContext.children().stream().anyMatch(child -> !child.status().terminal());
+    }
+
+    /** Since when the call of this task runs, as it was kept when the call was handed on. */
+    static Instant ranSince(TaskContext taskContext) {
+        return Instant.parse((String) taskContext.task().state().get(RAN_SINCE));
     }
 
     /**
      * The turns' answers are the call's result: the one answer as it is,
      * several under the names of their agents, each with the session it
      * came from. A turn that ended without an answer is an error the model
-     * reads; the call failed when all did and none was steered.
+     * reads; the call failed when all did and none was steered. Empty for a call that started no
+     * turn, which has no such result.
      */
-    TaskOutcome delegatedResult(TaskContext taskContext, List<TaskRecord> children) {
-        if (children.stream().anyMatch(child -> !child.status().terminal())) {
-            return TaskOutcome.suspendUntilChildren();
+    Optional<ToolOutput.Completed> delegatedResult(TaskContext taskContext) {
+        List<TaskRecord> children = taskContext.children();
+        if (children.isEmpty()) {
+            return Optional.empty();
         }
         Map<String, Object> state = taskContext.task().state();
         Set<Integer> steered = state.get(STEERED) instanceof List<?> kept
                 ? kept.stream().map(position -> ((Number) position).intValue()).collect(Collectors.toSet()) : Set.of();
         String result = result(strings(state.get(DELEGATED_TO)), strings(state.get(DELEGATED_SESSIONS)), steered,
                 children);
-        if (steered.isEmpty() && children.stream().noneMatch(DelegatedCallDispatcher::answered)) {
-            taskContext.updateState(Map.of(ToolCallWorker.FAILED, true));
-        }
-        return TaskOutcome.done(result);
+        return Optional.of(new ToolOutput.Completed(result,
+                steered.isEmpty() && children.stream().noneMatch(DelegatedCallDispatcher::answered)));
     }
 
     /**

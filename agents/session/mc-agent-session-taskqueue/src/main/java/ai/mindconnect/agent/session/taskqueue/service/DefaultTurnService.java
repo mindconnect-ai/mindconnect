@@ -2,8 +2,12 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
@@ -12,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -24,7 +29,6 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 /**
@@ -37,8 +41,8 @@ import ai.mindconnect.taskqueue.TaskQueue;
  * <p>The turns of one session run one after the other, in the order they
  * were submitted.
  *
- * <p>A turn that has to ask parks and reads as {@link TurnStatus#INTERRUPTED} until
- * {@link #resume} hands the answers to the tasks that wait.
+ * <p>A turn one of whose calls has to ask reads as {@link TurnStatus#INTERRUPTED} until
+ * {@link #resume} or {@link #answer} hands the answers to the calls that wait.
  *
  * <p>What only this object knows is what the turns it ran said — events are
  * heard in the process whose workers published them.
@@ -64,7 +68,7 @@ public final class DefaultTurnService implements TurnService {
      * @param childSessions the sessions opened under a session — a sub-agent's, a fork taken as a child
      */
     DefaultTurnService(TurnAcceptor acceptor, SessionStore sessionStore, TaskQueue queue,
-                       TurnQueueing queueing, SessionEventHub eventHub, ScopeSupplier scopeSupplier,
+                       TurnQueueing queueing, SessionEventHub eventHub,
                        Function<SessionId, List<SessionId>> childSessions) {
         this.acceptor = acceptor;
         this.sessionStore = sessionStore;
@@ -77,7 +81,7 @@ public final class DefaultTurnService implements TurnService {
         this.childSessions = childSessions;
         this.stopWaiters = new StopWaiters(this, queue, turnTaskMapper, sessionStore,
                 // A turn behind the one that began last never ran: it was withdrawn while it stood in line.
-                session -> order.lastBegun(session).or(() -> order.last(session)), childSessions, scopeSupplier);
+                session -> order.lastBegun(session).or(() -> order.last(session)), childSessions, queueing.scope());
     }
 
     @Override
@@ -165,24 +169,57 @@ public final class DefaultTurnService implements TurnService {
     public void resume(TurnId turnId, List<InterruptionAnswer> answers, TurnListener listener) {
         Turn turn = turnTaskMapper.turn(turnId).orElseThrow(() ->
                 new IllegalArgumentException("There is no turn " + turnId));
-        Subscription place = listen(turn, listener);
-        try {
-            answerDispatcher.dispatch(turn, answers);
-        } catch (RuntimeException e) {
-            place.close();      // an answer the turn never asked for is refused: no listener stays behind
-            throw e;
+        // All of them looked up first: an answer to a call nobody made must not leave the ones before it delivered.
+        for (InterruptionAnswer given : answers) {
+            if (turnTaskMapper.calls(turnId.value(), given.interruptionId()).isEmpty()) {
+                throw new IllegalArgumentException("Turn " + turnId + " has no open interruption " + given.interruptionId());
+            }
+        }
+        listen(turn, listener);
+        if (answers.stream().filter(given -> answerDispatcher.deliver(turnId, given, false)).count() > 0) {
+            answerDispatcher.resumed(turn);
         }
     }
 
     @Override
     public List<Interruption> openInterruptions(SessionId sessionId) {
-        List<Interruption> open = new ArrayList<>();
-        unfinishedTurn(sessionId).ifPresent(turn -> open.addAll(turn.interruptions()));
-        for (SessionId child : childSessions.apply(sessionId)) {
-            open.addAll(openInterruptions(child));
-        }
         // A sub-agent's interruption is also its caller's turn's while the caller waits for it: once is enough.
-        return open.stream().distinct().toList();
+        return unfinishedTurnsOfTree(sessionId).stream()
+                .flatMap(turn -> turn.interruptions().stream()).distinct().toList();
+    }
+
+    /** The turn that has not ended of the session and of each session beneath it, the session's own first. */
+    private List<Turn> unfinishedTurnsOfTree(SessionId sessionId) {
+        List<Turn> unfinished = new ArrayList<>();
+        unfinishedTurn(sessionId).ifPresent(unfinished::add);
+        for (SessionId child : childSessions.apply(sessionId)) {
+            unfinished.addAll(unfinishedTurnsOfTree(child));
+        }
+        return unfinished;
+    }
+
+    @Override
+    public AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers, TurnListener listener) {
+        // The session's own turn first: a sub-agent's call it waits for is found under it, one in the background under its own.
+        List<Turn> unfinished = unfinishedTurnsOfTree(sessionId);
+        Map<Turn, Subscription> places = new LinkedHashMap<>();
+        Set<Turn> resumed = new LinkedHashSet<>();
+        List<InterruptionAnswer> notDelivered = new ArrayList<>();
+        for (InterruptionAnswer answer : InterruptionAnswerDispatcher.withSessionApprovals(answers, openInterruptions(sessionId))) {
+            Optional<Turn> asking = unfinished.stream().filter(turn -> answerDispatcher.waits(turn.id(), answer)).findFirst();
+            // In place before the answer is handed over, once for each turn.
+            asking.ifPresent(turn -> places.computeIfAbsent(turn, any -> listen(turn, listener)));
+            asking.filter(turn -> answerDispatcher.deliver(turn.id(), answer, false))
+                    .ifPresentOrElse(resumed::add, () -> notDelivered.add(answer));
+        }
+        places.forEach((turn, place) -> {
+            if (resumed.contains(turn)) {
+                answerDispatcher.resumed(turn);
+            } else {
+                place.close();      // nothing goes on because of these answers: no listener stays behind
+            }
+        });
+        return new AnswerDelivery(resumed.stream().map(Turn::id).toList(), notDelivered);
     }
 
     @Override

@@ -50,6 +50,8 @@ class MemoryPluginTest {
 
     private static final Session SESSION =
             new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
+    private List<TurnMessage> history = HISTORY;
+
     private static final List<TurnMessage> HISTORY = List.of(
             said("m1", TurnMessage.Type.USER, "first question ...."),
             said("m2", TurnMessage.Type.ASSISTANT, "first answer ......."),
@@ -156,7 +158,7 @@ class MemoryPluginTest {
 
             @Override
             public List<TurnMessage> messages(SessionId sessionId) {
-                return HISTORY;
+                return history;
             }
 
             @Override
@@ -233,6 +235,24 @@ class MemoryPluginTest {
         assertThat(memory.messages().get(0).message().text()).isEqualTo("[note] first question ....");
         assertThat(memory.messages().get(0).sentAs()).as("added to, not shortened").isNull();
         assertThat(memory.messages().get(1).message().text()).isEqualTo("first answer .......");
+    }
+
+    @Test
+    void what_a_call_asked_somebody_outside_is_neither_shown_as_working_memory_nor_summarised() {
+        List<TurnMessage> withQuestion = new ArrayList<>(HISTORY);
+        withQuestion.add(1, TurnMessage.interruption("c1", "bash", "tool_approval", Map.of("tool", "bash"))
+                .inTurn(TurnId.of("turn-m1")).stored("q1"));
+        history = withQuestion;
+        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), new AgentDefinition("helper", "Helps.",
+                "You help.", ModelSettings.NONE, List.of(), 5,
+                Map.of(MemoryPlugin.MEMORY, Map.of("strategy", "compact"))), Map.of(), Instant.EPOCH);
+
+        WorkingMemory memory = registry.get(MemoryInspection.class).inspect(SESSION.id());
+        int summarised = registry.get(MemoryCompaction.class).compact(SESSION.id());
+
+        assertThat(memory.messages()).extracting(entry -> entry.message().id()).containsExactly("m1", "m2", "m3", "m4", "m5");
+        assertThat(summarised).isEqualTo(4);
+        assertThat(summaryRequests.get(0).history()).noneMatch(message -> message.type() == TurnMessage.Type.INTERRUPTION);
     }
 
     @Test

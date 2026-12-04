@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -12,8 +11,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -23,7 +20,6 @@ import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.service.DefaultAgentLoop;
 import ai.mindconnect.agent.loop.service.DefaultAgentRound;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.AgentContext;
@@ -39,32 +35,26 @@ import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.service.SessionEventTranslator;
 import ai.mindconnect.agent.session.service.StoredTurnJournal;
 import ai.mindconnect.taskqueue.TaskContext;
-import ai.mindconnect.taskqueue.TaskNotification;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskWorker;
 
 /**
  * Runs a turn as a task. One execution turns the agent loop as far as it
- * goes; when the loop stops to wait, the task parks — holding no thread —
- * and the queue wakes it: when its tool calls and sub-agents are done, or
- * when a message arrives — a call of its own that asks ({@link ToolCallWorker#CALL_ASKED}),
- * the caller's answer to one. A turn that is interrupted parks the same way,
- * on the calls that still run or, with none left, until it is answered.
+ * goes; when the loop stops to wait for its tool calls, the task parks on
+ * their tasks — holding no thread — and the queue wakes it when they have
+ * ended. A call that asks somebody has not ended: what it asks and what it is
+ * answered pass between the call's task and the session, and the turn waits
+ * for it as for any call that takes its time.
  *
- * <p>The task is the turn's only record ({@link TurnTaskMapper}). What the
- * turn has said is in the session; what it has decided about its calls is
- * in the task's state ({@link CallDecisionLog}); everything else is looked up
- * again on every wake, so a turn can go on wherever a worker picks it up.
+ * <p>The task is the turn's only record ({@link TurnTaskMapper}), and it
+ * remembers nothing of the turn's progress: what the turn has said, and what
+ * its calls asked and came back with, is in the session, read again on every
+ * wake — a wake says only that there may be something to read — so a turn can
+ * go on wherever a worker picks it up.
  */
 final class TurnWorker implements TaskWorker {
 
     private static final Logger log = LoggerFactory.getLogger(TurnWorker.class);
-
-    static final String KIND = "kind";
-    /** A notification from the caller: an answer to an interruption. */
-    private static final String INTERRUPTION_ANSWER = "interruption-answer";
-    /** In an answer: it is the approval time limit's rejection, not somebody's. */
-    private static final String TIMED_OUT = "timedOut";
 
     private final SessionStore sessionStore;
     private final SessionToolResolver sessionToolResolver;
@@ -87,23 +77,6 @@ final class TurnWorker implements TaskWorker {
         this.instructionRenderer = instructionRenderer;
     }
 
-    /** The caller's answer to an interruption, as a message to the task of the turn that asked. */
-    static TaskNotification interruptionAnswer(InterruptionAnswer answer) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put(KIND, INTERRUPTION_ANSWER);
-        payload.put("interruptionId", answer.interruptionId());
-        payload.put("answer", answer.answer());
-        return TaskNotification.from("caller", payload);
-    }
-
-    /** The approval time limit's rejection of a call nobody answered, as a message to the turn that asked. */
-    static TaskNotification timeLimitPassed(String callId, String note) {
-        Map<String, Object> payload = new LinkedHashMap<>(
-                interruptionAnswer(InterruptionAnswer.reject(callId, note)).payload());
-        payload.put(TIMED_OUT, true);
-        return TaskNotification.from(ApprovalTimeLimit.TYPE, payload);
-    }
-
     @Override
     public TaskOutcome execute(TaskContext taskContext) {
         // One turn of a session at a time: this one stands behind the turn
@@ -115,7 +88,6 @@ final class TurnWorker implements TaskWorker {
         Turn turn = turnTaskMapper.turn(taskContext.task());
         TurnId turnId = turn.id();
         Session session = sessionStore.find(turn.sessionId()).orElseThrow();
-        CallDecisionLog callDecisionLog = CallDecisionLog.fromState(taskContext.task().state().get(TurnTaskMapper.DECISIONS));
         SessionEventTranslator sessionEventTranslator =
                 new SessionEventTranslator(sessionEventHub, session, turn, turnTaskMapper.withTurnsAbove(taskContext.task()),
                         turn.parentId().or(() -> startedBy(taskContext)));
@@ -124,16 +96,12 @@ final class TurnWorker implements TaskWorker {
         AgentLoop loop = new DefaultAgentLoop(
                 new DefaultAgentRound(
                         turnModel.apply(agentContext),
-                        new QueuedToolExecutor(taskContext, callDecisionLog, turn, session),
+                        new QueuedToolExecutor(taskContext, sessionStore, turn),
                         () -> instructionRenderer.render(agentContext), sessionToolResolver.forSession(turn.agent(), session),
                         turn.agent().modelSettings(), turn.agent()::toolNameOf),
                 turn.agent().maxRounds());
-        // Before anything of the turn is started: a worker with a hook is left to stop by itself, and a
-        // cancel that comes while the answers are applied finds the turn's task with one.
+        // Before anything of the turn is started: a worker with a hook is left to stop by itself.
         taskContext.onCancel(() -> loop.cancel(turnId));
-        applyAnswers(taskContext, callDecisionLog, turn, session, sessionEventTranslator);
-        // What still waits was asked and told before: a request is told once, however often the turn parks.
-        List<Interruption> askedBefore = callDecisionLog.interruptions(turnId, session.id());
         StoredSteeringInbox steering = new StoredSteeringInbox(sessionStore, turn);
         TurnContext context = new TurnContext(turnId, turn.sessionId(),
                 new StoredTurnJournal(sessionStore, turn.sessionId(), taskContext::cancelRequested),
@@ -145,6 +113,7 @@ final class TurnWorker implements TaskWorker {
         TurnOutcome outcome;
         try {
             if (sessionStore.messages(turn.sessionId(), turnId).isEmpty()) {
+                taskContext.updateState(Map.of(TurnTaskMapper.BEGUN, true));
                 turnTaskMapper.began(turn);
                 sessionEventTranslator.began();
                 outcome = loop.run(context, TurnTaskMapper.userMessage(taskContext.task()));
@@ -173,19 +142,16 @@ final class TurnWorker implements TaskWorker {
             }
             // The queue records the message as the turn's error; the kind is kept beside it.
             TurnFailure failure = new TurnFailure(TurnFailedException.failureOf(e).kind(), e.getMessage());
-            taskContext.updateState(TurnTaskMapper.failedState(taskContext.task().state(), failure.kind()));
+            taskContext.updateState(TurnTaskMapper.failedState(failure.kind()));
             ended(agentContext, turn, TurnStatus.FAILED, Optional.empty(), Optional.of(failure));
             throw e;
         }
 
         if (outcome.waits()) {
-            List<Interruption> asked = callDecisionLog.interruptions(turnId, session.id()).stream()
-                    .filter(open -> askedBefore.stream().noneMatch(before -> before.id().equals(open.id())))
-                    .toList();
-            if (!asked.isEmpty()) {
-                sessionEventTranslator.interrupted(asked);
-            }
-            return park(taskContext, callDecisionLog, outcome);
+            // On its calls, and the queue decides whether one is left to wait for: with all of them
+            // ended between the loop's last look and this line the task is requeued at once, and
+            // reads the results they wrote.
+            return TaskOutcome.suspendUntilChildren();
         }
         taskContext.updateState(TurnTaskMapper.finishedState(statusOf(outcome), outcome));
         // The turn's own done is told once the queue has completed the task.
@@ -206,62 +172,6 @@ final class TurnWorker implements TaskWorker {
         Turn ended = new Turn(turn.id(), turn.parentId(), turn.sessionId(), turn.agent(), status,
                 List.of(), outcome, failure);
         hookRunner.run(SessionHook.TURN_END, context, asked -> ended);
-    }
-
-    /**
-     * The turn waits, and its task parks. What it has to ask needs no
-     * telling: whoever looks at the turn, or at a turn above it, reads the
-     * open interruptions from the parked tasks.
-     */
-    private static TaskOutcome park(TaskContext taskContext, CallDecisionLog callDecisionLog, TurnOutcome outcome) {
-        taskContext.updateState(Map.of(TurnTaskMapper.DECISIONS, callDecisionLog.toState()));
-        // A turn that waits for nothing but answers from outside is parked
-        // until it is told. Every other turn is parked on its children — and
-        // the queue decides whether there is one left to wait for: a tool
-        // that finished between the loop's last look and this line means
-        // the task is requeued at once, where "wait for a message" would
-        // let it sleep through a result that is already there.
-        boolean onlyAnswers = outcome.waitingFor().stream().allMatch(callDecisionLog::isInterrupted);
-        return onlyAnswers ? TaskOutcome.suspendUntilNotified() : TaskOutcome.suspendUntilChildren();
-    }
-
-    /**
-     * What the caller answered since the turn was parked. An answer to a
-     * tool approval runs the call again and hands it the answer — what the
-     * answer means is for the hook that asked. An answer to anything else —
-     * a question, a hand-off — is the call's result. That an approval has its answer is told
-     * here, once: an answer that finds nothing waiting under its id is passed over. The call of a
-     * turn told to stop meanwhile is not run: a cancel has walked the turn's tasks by then and would
-     * never reach a task started after it.
-     */
-    @SuppressWarnings("unchecked")
-    private void applyAnswers(TaskContext taskContext, CallDecisionLog callDecisionLog, Turn turn, Session session,
-                              SessionEventTranslator sessionEventTranslator) {
-        for (TaskNotification notification : taskContext.notifications()) {
-            if (!INTERRUPTION_ANSWER.equals(notification.payload().get(KIND))) {
-                continue;
-            }
-            String interruptionId = (String) notification.payload().get("interruptionId");
-            InterruptionAnswer answer = new InterruptionAnswer(interruptionId,
-                    (Map<String, Object>) notification.payload().get("answer"));
-            Interruption interruption = callDecisionLog.answered(interruptionId, turn.id(), session.id()).orElse(null);
-            if (interruption == null) {
-                continue;       // answered twice, or never asked: nothing waits under this id
-            }
-            if (Interruption.TOOL_APPROVAL.equals(interruption.kind())) {
-                sessionEventTranslator.resolved(interruption, Boolean.TRUE.equals(notification.payload().get(TIMED_OUT))
-                        ? Resolution.TIMED_OUT
-                        : answer.approved() ? Resolution.APPROVED
-                        : Resolution.REJECTED);
-                if (!taskContext.cancelRequested()) {
-                    QueuedToolExecutor.startTool(taskContext, interruption.turnId(), interruption.sessionId(),
-                            interruption.call(),
-                            Optional.of(answer));
-                }
-            } else {
-                callDecisionLog.resultFromAnswer(interruptionId, answer.text().orElse(""));
-            }
-        }
     }
 
     private static TurnStatus statusOf(TurnOutcome outcome) {

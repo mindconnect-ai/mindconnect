@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
@@ -22,6 +24,7 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -34,7 +37,8 @@ import ai.mindconnect.taskqueue.TaskSubmission;
  * place that knows how. The task's id is the turn's id. What a turn IS and
  * never changes is in the task's payload: its session, the agent and the
  * model settings it was accepted with. How it stands is the task itself:
- * its status, the interruptions in its state, the outcome it ended with.
+ * its status and the outcome it ended with. What it asks is in its session:
+ * the questions of its calls that have no answer, while those calls wait.
  *
  * <p>So there is no record of a turn next to its task that could disagree
  * with it: {@link #turn} reads the task as it is at that moment.
@@ -56,8 +60,11 @@ final class TurnTaskMapper {
      */
     static final String STARTED_BY = "startedBy";
 
-    /** State: what the turn decided about its calls, kept across parking. */
-    static final String DECISIONS = "callDecisions";
+    /**
+     * State: the turn has begun to run. A task parked without it stands in its session's line, and
+     * one cancelled without it was withdrawn there.
+     */
+    static final String BEGUN = "begun";
     /** State of a finished turn task: how its turn ended. */
     static final String STATUS = "turnStatus";
     private static final String OUTCOME = "outcome";
@@ -73,16 +80,20 @@ final class TurnTaskMapper {
     private final ScopeSupplier scope;
     private final SessionTurnOrder order;
     private final ObjectMapper json;
+    private final SessionStore sessionStore;
 
     /**
-     * @param order the sessions' lines of turns, which say where a turn whose task is forgotten stood
-     * @param json  the runtime's mapper, which the session stores write the agent with too
+     * @param order        the sessions' lines of turns, which say where a turn whose task is forgotten stood
+     * @param json         the runtime's mapper, which the session stores write the agent with too
+     * @param sessionStore where the turns' messages are, which say what their calls ask
      */
-    TurnTaskMapper(TaskQueue queue, ScopeSupplier scope, SessionTurnOrder order, ObjectMapper json) {
+    TurnTaskMapper(TaskQueue queue, ScopeSupplier scope, SessionTurnOrder order, ObjectMapper json,
+                   SessionStore sessionStore) {
         this.queue = queue;
         this.scope = scope;
         this.order = order;
         this.json = json;
+        this.sessionStore = sessionStore;
     }
 
     /**
@@ -213,11 +224,11 @@ final class TurnTaskMapper {
         return queue.get(turnId.value()).map(TurnTaskMapper::cancelledInLine).orElse(false);
     }
 
-    private static boolean cancelledInLine(TaskRecord task) {
-        return task.status() == TaskStatus.CANCELLED && task.state().isEmpty();
+    static boolean cancelledInLine(TaskRecord task) {
+        return task.status() == TaskStatus.CANCELLED && !task.state().containsKey(BEGUN);
     }
 
-    /** What a finished turn task keeps in its state, next to what it decided about its calls. */
+    /** What a finished turn task keeps in its state. */
     static Map<String, Object> finishedState(TurnStatus status, TurnOutcome outcome) {
         Map<String, Object> outcomeJson = new LinkedHashMap<>();
         outcomeJson.put("status", outcome.status().name());
@@ -226,7 +237,7 @@ final class TurnTaskMapper {
         outcomeJson.put("outputTokens", outcome.usage().outputTokens());
         outcomeJson.put("rounds", outcome.rounds());
         outcomeJson.put("answer", outcome.answer().map(MESSAGES::toJson).orElse(null));
-        return Map.of(STATUS, status.name(), OUTCOME, outcomeJson);
+        return Map.of(BEGUN, true, STATUS, status.name(), OUTCOME, outcomeJson);
     }
 
     /** The task above this one, or {@code null} at the top: events of a turn are heard on every turn above it. */
@@ -237,8 +248,13 @@ final class TurnTaskMapper {
     /**
      * The turn of this task and whatever it runs under, nearest first: the
      * turn that called it and the turns above that one — which is whom a
-     * turn's events are also for.
+     * turn's events are also for. The turn alone where no task of it is left.
      */
+    List<TurnId> withTurnsAbove(TurnId turnId) {
+        return queue.get(turnId.value()).map(this::withTurnsAbove).orElse(List.of(turnId));
+    }
+
+    /** {@link #withTurnsAbove(TurnId)} for the turn of this task. */
     List<TurnId> withTurnsAbove(TaskRecord task) {
         List<TurnId> turns = new ArrayList<>();
         turns.add(TurnId.of(task.id()));
@@ -281,11 +297,9 @@ final class TurnTaskMapper {
                 ? outcomeFromJson((Map<String, Object>) outcome).roundCap() : Optional.empty();
     }
 
-    /** What a failed turn task keeps in its state beside the rest: the kind of its failure. */
-    static Map<String, Object> failedState(Map<String, Object> state, TurnFailure.Kind kind) {
-        Map<String, Object> failed = new LinkedHashMap<>(state);
-        failed.put(FAILURE_KIND, kind.name());
-        return failed;
+    /** What a failed turn task keeps in its state: the kind of its failure. */
+    static Map<String, Object> failedState(TurnFailure.Kind kind) {
+        return Map.of(BEGUN, true, FAILURE_KIND, kind.name());
     }
 
     /** The failure of a failed turn task: its kind as kept in its state, its message as the queue recorded it. */
@@ -315,20 +329,41 @@ final class TurnTaskMapper {
     }
 
     /**
-     * What the turn has to ask right now: its own open interruptions and
-     * those of the sub-agent turns under it. Read from the tasks at this
-     * moment — a turn that has been answered and woken is no longer parked,
-     * and what it asked is no longer open, whatever its state still lists.
+     * What the turn has to ask right now: the questions among its messages that have no answer and
+     * whose call has not ended, then those of the sub-agent turns under it. A turn that has ended
+     * asks nothing: its calls ended with it. Whether the turn's own task runs or is parked says
+     * nothing about it — a turn woken for another call still asks.
+     *
+     * <p>The messages are read only where a call that has not ended says it may ask
+     * ({@link ToolCallWorker#ASKS}): a turn is read at every step of its calls, and most turns ask
+     * nothing. The call says so before its question is written, so no question is passed over.
      */
     private List<Interruption> interruptions(TaskRecord task) {
-        List<Interruption> interruptions = new ArrayList<>();
-        if (task.status() == TaskStatus.SUSPENDED) {
-            interruptions.addAll(CallDecisionLog.fromState(task.state().get(DECISIONS)).interruptions(
-                    TurnId.of(task.id()), SessionId.of((String) task.payload().get(SESSION_ID))));
+        if (task.status().terminal()) {
+            return List.of();
         }
-        // A turn a tool handed its call to hangs under that call's task, so
-        // the way down leads through tasks that are no turns.
-        interruptions.addAll(below(task));
+        Set<String> mayAsk = new HashSet<>();
+        List<Interruption> below = new ArrayList<>();
+        // A turn a tool handed its call to hangs under that call's task.
+        for (TaskRecord call : queue.children(task.id())) {
+            if (call.status().terminal()) {
+                continue;
+            }
+            if (ToolCallWorker.TYPE.equals(call.type()) && call.state().containsKey(ToolCallWorker.ASKS)) {
+                mayAsk.add((String) call.payload().get(ToolCallWorker.CALL_ID));
+            }
+            queue.children(call.id()).stream()
+                    .filter(child -> TYPE.equals(child.type()) && !child.status().terminal())
+                    .forEach(subAgent -> below.addAll(interruptions(subAgent)));
+        }
+        List<Interruption> interruptions = new ArrayList<>();
+        if (!mayAsk.isEmpty()) {
+            SessionId sessionId = SessionId.of((String) task.payload().get(SESSION_ID));
+            TurnHistory.openInterruptions(sessionId, sessionStore.messages(sessionId, TurnId.of(task.id()))).stream()
+                    .filter(open -> mayAsk.contains(open.id()))
+                    .forEach(interruptions::add);
+        }
+        interruptions.addAll(below);
         return interruptions;
     }
 
@@ -358,41 +393,34 @@ final class TurnTaskMapper {
     }
 
     /**
-     * Whether the turn, or a sub-agent turn under it, ever made this call — a call that asked
-     * and has its answer by now is one, a call id nobody made is not.
+     * The tasks of this call under the task, of its turn and of the sub-agent turns under it, ended
+     * or not: a call that asked and has its answer by now has one, a call id nobody made has none.
      */
-    boolean hasCall(TurnId turnId, String callId) {
-        return hasCall(turnId.value(), callId);
-    }
-
-    private boolean hasCall(String taskId, String callId) {
+    List<TaskRecord> calls(String taskId, String callId) {
+        List<TaskRecord> calls = new ArrayList<>();
         for (TaskRecord child : queue.children(taskId)) {
-            if (ToolCallWorker.TYPE.equals(child.type()) && callId.equals(child.payload().get(ToolCallWorker.CALL_ID))
-                    || hasCall(child.id(), callId)) {
-                return true;
+            if (ToolCallWorker.TYPE.equals(child.type()) && callId.equals(child.payload().get(ToolCallWorker.CALL_ID))) {
+                calls.add(child);
             }
+            calls.addAll(calls(child.id(), callId));
         }
-        return false;
+        return calls;
     }
 
-    private List<Interruption> below(TaskRecord task) {
-        List<Interruption> interruptions = new ArrayList<>();
-        for (TaskRecord child : queue.children(task.id())) {
-            if (!child.status().terminal()) {
-                interruptions.addAll(TYPE.equals(child.type()) ? interruptions(child) : below(child));
-            }
-        }
-        return interruptions;
-    }
-
+    /**
+     * A turn that has something to ask reads as interrupted, whatever its task does meanwhile: woken
+     * for a call beside the one that asks, it still waits for the answer.
+     */
     private static TurnStatus status(TaskRecord task, List<Interruption> interruptions) {
+        boolean asks = !interruptions.isEmpty();
         return switch (task.status()) {
             // A turn that was woken waits in the queue for a worker; it has long started.
-            case QUEUED -> task.startedAt() == null && task.attempt() == 0 ? TurnStatus.QUEUED : TurnStatus.RUNNING;
-            case RUNNING -> TurnStatus.RUNNING;
-            // Parked before it ever ran: it stands in its session's line.
-            case SUSPENDED -> task.state().isEmpty() ? TurnStatus.QUEUED
-                    : interruptions.isEmpty() ? TurnStatus.WAITING : TurnStatus.INTERRUPTED;
+            case QUEUED -> task.startedAt() == null && task.attempt() == 0 ? TurnStatus.QUEUED
+                    : asks ? TurnStatus.INTERRUPTED : TurnStatus.RUNNING;
+            case RUNNING -> asks ? TurnStatus.INTERRUPTED : TurnStatus.RUNNING;
+            // Parked before it began: it stands in its session's line.
+            case SUSPENDED -> !task.state().containsKey(BEGUN) ? TurnStatus.QUEUED
+                    : asks ? TurnStatus.INTERRUPTED : TurnStatus.WAITING;
             case COMPLETED -> TurnStatus.valueOf((String) task.state().get(STATUS));
             case CANCELLED -> TurnStatus.CANCELLED;
             // A cancel closes the connection under a running model call; what

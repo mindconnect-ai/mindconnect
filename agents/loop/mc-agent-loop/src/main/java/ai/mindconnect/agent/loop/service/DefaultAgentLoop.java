@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
-import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolChoice;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -284,29 +283,10 @@ public final class DefaultAgentLoop implements AgentLoop {
                 added.stream().map(message -> message.inTurn(turn.turnId())).toList());
         history.addAll(persisted);
         persisted.forEach(stored -> {
-            toolEventsOf(stored).forEach(turn.events()::onEvent);
+            TurnStreamEvent.toolEventsOf(stored).forEach(turn.events()::onEvent);
             turn.events().onEvent(new TurnStreamEvent.MessageWritten(stored));
         });
         return persisted;
-    }
-
-    /** The tool calls a message asks for, or the result it brings, each as an event of its own. */
-    private static List<TurnStreamEvent> toolEventsOf(TurnMessage message) {
-        List<TurnStreamEvent> events = new ArrayList<>();
-        if (message.type() == TurnMessage.Type.TOOL_CALL) {
-            List<ToolCall> calls = message.toolCalls();
-            for (int i = 0; i < calls.size(); i++) {
-                ToolCall call = calls.get(i);
-                events.add(new TurnStreamEvent.ToolCallStarted(call.callId(), call.toolName(), call.arguments(), i));
-            }
-        } else if (message.type() == TurnMessage.Type.TOOL_RESULT) {
-            String callId = String.valueOf(message.callId().orElse(null));
-            String toolName = message.toolName().orElse("tool");
-            events.add(message.failed()
-                    ? new TurnStreamEvent.ToolCallFailed(callId, toolName, message.text())
-                    : new TurnStreamEvent.ToolCallResult(callId, toolName, message.text()));
-        }
-        return events;
     }
 
     /**

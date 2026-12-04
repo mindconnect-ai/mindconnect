@@ -56,7 +56,7 @@ final class LlmChatGatewayRequestMapper {
         return new ToolChoice(ToolChoice.Type.valueOf(prompt.toolChoice().type().name()), prompt.toolChoice().name());
     }
 
-    /** One history message as the model reads it; empty for a marker the model never sees. */
+    /** One history message as the model reads it; empty for what the model never sees: a marker, what a call asks somebody outside. */
     private static Optional<LlmMessage> llmMessage(TurnMessage message, MediaParts mediaParts) {
         return switch (message.type()) {
             case USER -> Optional.of(LlmMessage.user(message.content().stream()
@@ -66,7 +66,7 @@ final class LlmChatGatewayRequestMapper {
                     thinkingBlocks(message), toolCalls(message)));
             case TOOL_RESULT -> Optional.of(LlmMessage.tool(
                     String.valueOf(message.callId().orElse(null)), message.text()));
-            case TOOL_DISPATCHED -> Optional.empty();
+            case TOOL_DISPATCHED, INTERRUPTION -> Optional.empty();
         };
     }
 

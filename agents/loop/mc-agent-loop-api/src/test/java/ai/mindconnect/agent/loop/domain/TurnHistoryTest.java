@@ -1,11 +1,13 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import ai.mindconnect.agent.SessionId;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -170,7 +172,63 @@ class TurnHistoryTest {
             case TOOL_RESULT -> (m.failed() && TurnHistory.NO_RESULT.equals(m.text()) ? "none " : "result ")
                     + m.callId().orElseThrow();
             case TOOL_DISPATCHED -> "dispatched " + m.callId().orElseThrow();
+            case INTERRUPTION -> "asked " + m.callId().orElseThrow();
         }).toList();
+    }
+
+    private static TurnMessage askedIn(TurnId turnId, String id, String callId, String kind) {
+        return TurnMessage.interruption(callId, "search", kind, Map.of("why", kind)).inTurn(turnId).stored(id);
+    }
+
+    private static TurnMessage answered(TurnMessage question, InterruptionAnswer answer) {
+        return new TurnMessage(question.id(), question.turnId(), question.type(), question.content(), question.toolCalls(),
+                TurnMessage.answered(question.metadata(), answer, Instant.parse("2026-12-01T10:00:00Z"), false).orElseThrow());
+    }
+
+    @Test
+    void a_question_is_open_until_its_answer_is_written_onto_it_and_the_open_ones_stand_in_the_order_of_the_calls() {
+        TurnMessage second = askedIn(T1, "q2", "c2", Interruption.TOOL_APPROVAL);
+        TurnMessage first = askedIn(T1, "q1", "c1", Interruption.USER_INPUT);
+        List<TurnMessage> turn = List.of(user("A", T1), callsIn(T1, "c1", "c2"), second, first);
+
+        assertThat(TurnHistory.openInterruptions(SessionId.of("s1"), turn)).extracting(Interruption::id)
+                .containsExactly("c1", "c2");
+        assertThat(TurnHistory.openInterruptions(SessionId.of("s1"), turn).getFirst()).satisfies(open -> {
+            assertThat(open.turnId()).isEqualTo(T1);
+            assertThat(open.sessionId()).isEqualTo(SessionId.of("s1"));
+            assertThat(open.kind()).isEqualTo(Interruption.USER_INPUT);
+            assertThat(open.call()).isEqualTo(ToolCall.of("c1", "search", Map.of()));
+            assertThat(open.details()).isEqualTo(Map.of("why", Interruption.USER_INPUT));
+        });
+
+        TurnMessage secondAnswered = answered(second, InterruptionAnswer.approve("c2"));
+        List<TurnMessage> afterwards = List.of(user("A", T1), callsIn(T1, "c1", "c2"), secondAnswered, first);
+
+        assertThat(TurnHistory.openInterruptions(SessionId.of("s1"), afterwards)).extracting(Interruption::id).containsExactly("c1");
+        assertThat(secondAnswered.givenAnswer()).contains(InterruptionAnswer.approve("c2"));
+        assertThat(first.givenAnswer()).isEmpty();
+    }
+
+    @Test
+    void an_answered_question_takes_no_second_answer() {
+        TurnMessage answered = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.reject("c1", "no"));
+
+        assertThat(TurnMessage.answered(answered.metadata(), InterruptionAnswer.approve("c1"),
+                Instant.parse("2026-12-01T10:00:01Z"), true)).isEmpty();
+        assertThat(answered.givenAnswer()).contains(InterruptionAnswer.reject("c1", "no"));
+        assertThat(answered.timedOut()).isFalse();
+    }
+
+    @Test
+    void a_call_that_asks_again_after_its_answer_is_open_with_what_it_asked_last() {
+        TurnMessage approval = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.approve("c1"));
+        TurnMessage question = askedIn(T1, "q2", "c1", Interruption.USER_INPUT);
+        List<TurnMessage> turn = List.of(user("A", T1), callsIn(T1, "c1"), approval, question);
+
+        assertThat(TurnHistory.lastInterruption(turn, "c1")).contains(question);
+        assertThat(TurnHistory.lastInterruption(turn, "c9")).isEmpty();
+        assertThat(TurnHistory.openInterruptions(SessionId.of("s1"), turn)).singleElement()
+                .extracting(Interruption::kind).isEqualTo(Interruption.USER_INPUT);
     }
 
     @Test

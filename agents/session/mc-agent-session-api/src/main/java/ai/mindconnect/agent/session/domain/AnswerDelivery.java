@@ -16,8 +16,9 @@ import ai.mindconnect.agent.loop.domain.TurnId;
  *                     also while a turn of the session runs, which hears nothing of it. Empty when
  *                     nothing was delivered
  * @param notDelivered the answers nothing in the session tree waited for — answered meanwhile, by
- *                     someone else or the approval time limit, never asked, or a second answer to
- *                     the same question in one call — in the order they were given
+ *                     someone else or the approval time limit, never asked, a second answer to
+ *                     the same question in one call, or an answer of another kind than the question,
+ *                     as a reply in words to an approval — in the order they were given
  */
 public record AnswerDelivery(List<TurnId> turns, List<InterruptionAnswer> notDelivered) {
 

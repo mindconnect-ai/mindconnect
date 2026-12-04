@@ -113,18 +113,18 @@ class StopAfterApprovalAnswerTest {
     }
 
     @Test
-    void a_stop_as_a_worker_picks_the_answered_turn_up_closes_the_call_and_runs_nothing() throws Exception {
+    void a_stop_as_a_worker_picks_the_answered_call_up_closes_the_call_and_runs_nothing() throws Exception {
         TurnId turnId = askedForApproval();
         queue.addAdvisor(new TaskAdvisor() {
             @Override
             public TaskOutcome aroundExecute(TaskContext taskContext, Execution chain) throws Exception {
-                if (taskContext.task().id().equals(turnId.value())) {
-                    stopAt("a worker picked the turn up");
+                if (turnId.value().equals(taskContext.task().parentTaskId())) {
+                    stopAt("a worker picked the call up");
                 }
                 return chain.proceed(taskContext);
             }
         });
-        stopAt.set("a worker picked the turn up");
+        stopAt.set("a worker picked the call up");
 
         turnService.answer(session.id(), List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
 

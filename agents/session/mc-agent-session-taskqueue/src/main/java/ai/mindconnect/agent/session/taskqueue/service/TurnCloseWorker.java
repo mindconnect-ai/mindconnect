@@ -5,6 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
@@ -25,7 +28,8 @@ import ai.mindconnect.taskqueue.TaskWorker;
 
 /**
  * Closes the calls a stopped turn leaves without a result, with the reason the user sees on their
- * cards, as a task of its own: submitted before the turn is stopped, it waits for the turn's end,
+ * cards, as a task of its own: submitted before the turn is stopped, it waits for the end of the
+ * turn and of its calls,
  * and the session's next turn waits for it ({@link TurnTaskMapper#stillAhead}). A stop ends a turn
  * no worker runs inside the queue, where nothing can be written before the next turn is let go;
  * a task the next turn stands behind is what puts the results before anything that turn writes,
@@ -72,17 +76,21 @@ final class TurnCloseWorker implements TaskWorker {
     public TaskOutcome execute(TaskContext taskContext) {
         String turnId = (String) taskContext.task().payload().get(TURN_ID);
         SessionId sessionId = SessionId.of((String) taskContext.task().payload().get(SESSION_ID));
-        // While the turn has not ended its worker may still write: nobody else writes into a turn that runs.
-        if (queue.get(turnId).filter(turn -> !turn.status().terminal()).isPresent()) {
-            return TaskOutcome.suspendUntil(turnId);
+        // While the turn or a call of it has not ended, their workers may still write: a call that
+        // ends as the turn is stopped has its own result, and gets no second one here.
+        Set<String> writing = Stream.concat(queue.get(turnId).stream(), queue.children(turnId).stream())
+                .filter(task -> !task.status().terminal()).map(TaskRecord::id).collect(Collectors.toSet());
+        if (!writing.isEmpty()) {
+            return TaskOutcome.suspendUntil(writing);
         }
         // A session deleted meanwhile took its messages along.
         Optional<Session> session = sessionStore.find(sessionId);
         if (session.isPresent()) {
             Optional<TaskRecord> turn = queue.get(turnId);
-            List<TurnMessage> results = TurnHistory.failedResultsForOpenToolCalls(
-                            sessionStore.messages(sessionId, TurnId.of(turnId)), "Cancelled by user before the tool finished")
-                    .stream().map(result -> turn.map(ended -> timed(result, ended)).orElse(result)).toList();
+            List<TurnMessage> written = sessionStore.messages(sessionId, TurnId.of(turnId));
+            List<TurnMessage> results = TurnHistory.failedResultsForOpenToolCalls(written,
+                            "Cancelled by user before the tool finished")
+                    .stream().map(result -> turn.map(ended -> timed(result, ended, written)).orElse(result)).toList();
             if (!results.isEmpty()) {
                 List<TurnMessage> stored = sessionStore.append(sessionId, results);
                 turn.ifPresent(ended -> tell(session.get(), ended, stored));
@@ -93,21 +101,25 @@ final class TurnCloseWorker implements TaskWorker {
 
     /**
      * The result with how long its call had run when the turn ended ({@code durationMs}, as a call
-     * that finished keeps it): from the submission of the task that ran the call to the turn's end.
-     * A call that never ran — not started yet, or still asking — has no duration.
+     * that finished keeps it): from the submission of its task to the turn's end, or from when the
+     * task last began to run for a call that had asked somebody first — the time the answer took is
+     * no part of it. A call that never ran, or still asked, has no duration.
+     *
+     * @param written the turn's messages, which say what the call asked and was answered
      */
-    private TurnMessage timed(TurnMessage result, TaskRecord turn) {
-        List<TaskRecord> tasks = queue.children(turn.id()).stream()
+    private TurnMessage timed(TurnMessage result, TaskRecord turn, List<TurnMessage> written) {
+        String callId = result.callId().orElseThrow();
+        Optional<TurnMessage> asked = TurnHistory.lastInterruption(written, callId);
+        if (asked.filter(question -> question.givenAnswer().isEmpty()).isPresent()) {
+            return result;
+        }
+        return queue.children(turn.id()).stream()
                 .filter(child -> ToolCallWorker.TYPE.equals(child.type())
-                        && result.callId().orElseThrow().equals(child.payload().get(ToolCallWorker.CALL_ID)))
-                .toList();
-        // A call that asked and was answered has two tasks: the one with the answer ran it.
-        return tasks.stream().filter(task -> task.payload().containsKey(ToolCallWorker.ANSWER)).findFirst()
-                .or(() -> tasks.stream().findFirst())
-                .filter(ran -> !ran.state().containsKey(ToolCallWorker.INTERRUPT_KIND)
-                        && ran.submittedAt() != null && turn.endedAt() != null)
-                .map(ran -> result.with("durationMs",
-                        Math.max(0, Duration.between(ran.submittedAt(), turn.endedAt()).toMillis())))
+                        && callId.equals(child.payload().get(ToolCallWorker.CALL_ID)))
+                .findFirst()
+                .filter(ran -> ran.startedAt() != null && turn.endedAt() != null)
+                .map(ran -> result.with("durationMs", Math.max(0, Duration.between(
+                        asked.isPresent() ? ran.startedAt() : ran.submittedAt(), turn.endedAt()).toMillis())))
                 .orElse(result);
     }
 

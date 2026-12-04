@@ -303,7 +303,7 @@ class SessionTreeApprovalTest {
     }
 
     @Test
-    void a_request_is_told_once_though_the_turn_parks_again_when_another_call_ends() throws InterruptedException {
+    void a_request_is_told_once_though_another_call_ends_beside_it() throws InterruptedException {
         assemble(Duration.ofMinutes(10));
         model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
                 ToolCall.of("c2", "pause", Map.of()))));
@@ -312,8 +312,8 @@ class SessionTreeApprovalTest {
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
         ApprovalRequested request = awaitRequest();
         await(paused::get);
-        // Woken by the pause's end, the turn parks again on the approval alone.
-        await(() -> queue.children(leadTurn.value()).stream().allMatch(child -> child.status().terminal())
+        // The pause has ended and written its result; the call that asks is all the turn still waits for.
+        await(() -> queue.children(leadTurn.value()).stream().filter(child -> !child.status().terminal()).count() == 1
                 && turns.find(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         Thread.sleep(200);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);

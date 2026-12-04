@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,6 +27,28 @@ public sealed interface TurnStreamEvent extends StreamEvent
         permits TurnStreamEvent.AskingLlm, TurnStreamEvent.TextDelta, TurnStreamEvent.Thinking,
                 TurnStreamEvent.ToolCallStarted, TurnStreamEvent.ToolCallResult, TurnStreamEvent.ToolCallFailed,
                 TurnStreamEvent.MessageWritten, TurnStreamEvent.TurnUsage, TurnInterruptionEvent {
+
+    /**
+     * The tool calls a message asks for, or the result it brings, each as an event of its own — told
+     * just before the message itself by whoever wrote it; none for any other message.
+     */
+    static List<TurnStreamEvent> toolEventsOf(TurnMessage message) {
+        List<TurnStreamEvent> events = new ArrayList<>();
+        if (message.type() == TurnMessage.Type.TOOL_CALL) {
+            List<ToolCall> calls = message.toolCalls();
+            for (int i = 0; i < calls.size(); i++) {
+                ToolCall call = calls.get(i);
+                events.add(new ToolCallStarted(call.callId(), call.toolName(), call.arguments(), i));
+            }
+        } else if (message.type() == TurnMessage.Type.TOOL_RESULT) {
+            String callId = String.valueOf(message.callId().orElse(null));
+            String toolName = message.toolName().orElse("tool");
+            events.add(message.failed()
+                    ? new ToolCallFailed(callId, toolName, message.text())
+                    : new ToolCallResult(callId, toolName, message.text()));
+        }
+        return events;
+    }
 
     /** The model is asked: told just before every call of the model, and for no other reason. */
     record AskingLlm() implements TurnStreamEvent {

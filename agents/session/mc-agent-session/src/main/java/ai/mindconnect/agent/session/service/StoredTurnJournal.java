@@ -12,7 +12,9 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
  * The loop's journal of one turn: the session's messages in the
  * {@link SessionStore}, and the cancel as the turn's task knows it. Rounds
  * and their cost are counted from the messages, as the journal does by
- * default.
+ * default. What a call asks somebody outside is the session's to keep and
+ * none of the loop's business: the loop, its advisors and the model are
+ * handed the history without it.
  */
 public final class StoredTurnJournal implements TurnJournal {
 
@@ -28,7 +30,9 @@ public final class StoredTurnJournal implements TurnJournal {
 
     @Override
     public List<TurnMessage> load() {
-        return sessionStore.messages(sessionId);
+        return sessionStore.messages(sessionId).stream()
+                .filter(message -> message.type() != TurnMessage.Type.INTERRUPTION)
+                .toList();
     }
 
     @Override

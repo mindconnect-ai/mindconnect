@@ -2,9 +2,11 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.taskqueue.TaskFailure;
 import ai.mindconnect.taskqueue.TaskRecord;
@@ -43,13 +46,19 @@ class StoredTurnShapeTest {
 
     /** The state of a turn task that reached its round cap. */
     private static final String STORED_INCOMPLETE = """
-            {"turnStatus":"INCOMPLETE",
+            {"begun":true,"turnStatus":"INCOMPLETE",
              "outcome":{"status":"INCOMPLETE","incompleteReason":"MAX_ROUNDS","inputTokens":10,
                         "outputTokens":2,"rounds":3,"answer":null}}""";
 
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
+    /** Asked nothing: no turn here has a call that may ask, and only such a turn's messages are read. */
+    private final SessionStore sessionStore = (SessionStore) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[] {SessionStore.class}, (proxy, method, arguments) -> {
+                throw new UnsupportedOperationException(method.getName());
+            });
     private final TurnTaskMapper turns = new TurnTaskMapper(queue, ScopeSupplier.fixed(new Namespace("test")),
-            new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.fixed(new Namespace("test"))), JSON);
+            new SessionTurnOrder(new InMemorySharedStateStore(), ScopeSupplier.fixed(new Namespace("test"))), JSON,
+            sessionStore);
 
     @AfterEach
     void close() {
@@ -102,15 +111,43 @@ class StoredTurnShapeTest {
     }
 
     @Test
-    void the_kind_of_a_failure_is_kept_beside_the_state_and_read_back() {
-        Map<String, Object> state = Map.of(TurnTaskMapper.DECISIONS, Map.of());
-        Map<String, Object> failed = TurnTaskMapper.failedState(state, TurnFailure.Kind.RATE_LIMITED);
+    void the_kind_of_a_failure_is_kept_in_the_state_and_read_back() {
+        Map<String, Object> failed = TurnTaskMapper.failedState(TurnFailure.Kind.RATE_LIMITED);
 
-        Map<String, Object> expected = new LinkedHashMap<>(state);
-        expected.put("failureKind", "RATE_LIMITED");
-        assertThat(failed).isEqualTo(expected);
+        assertThat(failed).isEqualTo(Map.of("begun", true, "failureKind", "RATE_LIMITED"));
         assertThat(turns.turn(task().withState(failed).failed(TaskFailure.of("OpenAI rate limit (HTTP 429)", 1)))
                 .failure()).contains(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "OpenAI rate limit (HTTP 429)"));
+    }
+
+    @Test
+    void a_parked_turn_that_has_begun_waits_and_one_that_has_not_stands_in_line() {
+        TaskRecord begun = task().withState(Map.of(TurnTaskMapper.BEGUN, true)).suspended(Set.of("call-task"));
+        TaskRecord inLine = TaskRecord.queued("t1", TaskSubmission.of(TurnTaskMapper.TYPE, task().payload()))
+                .suspended(Set.of("turn-before"));
+
+        assertThat(begun.state()).isEqualTo(Map.of("begun", true));
+        assertThat(turns.turn(begun).status()).isEqualTo(TurnStatus.WAITING);
+        assertThat(turns.turn(inLine).status()).isEqualTo(TurnStatus.QUEUED);
+    }
+
+    @Test
+    void a_turn_stopped_after_it_began_was_not_cancelled_in_line() {
+        TaskRecord stoppedWhileParked = task().withState(Map.of(TurnTaskMapper.BEGUN, true)).suspended(Set.of("call-task")).cancelled();
+        TaskRecord stoppedWhileItRan = task().withState(Map.of(TurnTaskMapper.BEGUN, true)).cancelled();
+        TaskRecord withdrawn = TaskRecord.queued("t1", TaskSubmission.of(TurnTaskMapper.TYPE, task().payload()))
+                .suspended(Set.of("turn-before")).cancelled();
+
+        assertThat(TurnTaskMapper.cancelledInLine(stoppedWhileParked)).isFalse();
+        assertThat(TurnTaskMapper.cancelledInLine(stoppedWhileItRan)).isFalse();
+        assertThat(TurnTaskMapper.cancelledInLine(withdrawn)).isTrue();
+        assertThat(turns.turn(stoppedWhileParked).status()).isEqualTo(TurnStatus.CANCELLED);
+    }
+
+    @Test
+    void a_turn_that_ended_asks_nothing_and_its_messages_are_not_read() {
+        assertThat(turns.turn(task().withState(Map.of(TurnTaskMapper.BEGUN, true)).cancelled()).interruptions()).isEmpty();
+        assertThat(turns.turn(task().failed(TaskFailure.of("boom", 1))).interruptions()).isEmpty();
+        assertThat(turns.turn(task().withState(Map.of(TurnTaskMapper.BEGUN, true)).suspended(Set.of())).interruptions()).isEmpty();
     }
 
     @Test

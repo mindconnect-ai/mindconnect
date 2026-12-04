@@ -32,6 +32,7 @@ import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.agent.session.service.InstructionRenderer;
+import ai.mindconnect.agent.session.service.StoredTurnJournal;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -103,7 +104,7 @@ public final class MemoryPlugin implements Plugin {
             return 0;
         }
         Optional<ConversationSummary> summary = summaries.get().find(sessionId);
-        List<TurnMessage> open = after(summary, sessionStore.messages(sessionId));
+        List<TurnMessage> open = after(summary, historyOf(sessionStore, sessionId));
         // The last turn stays as said: what follows a summary needs something to follow.
         List<TurnMessage> left = open.subList(0, firstTurnWhere(open, from -> true));
         if (left.isEmpty()) {
@@ -234,7 +235,7 @@ public final class MemoryPlugin implements Plugin {
 
         // As the other plugins hand them to the model, before memory fits them.
         List<MessageAsSent> views = registry.all(MessageAsSent.class);
-        List<TurnMessage> said = registry.get(SessionStore.class).messages(sessionId).stream().map(message -> {
+        List<TurnMessage> said = historyOf(registry.get(SessionStore.class), sessionId).stream().map(message -> {
             TurnMessage asSent = message;
             for (MessageAsSent view : views) {
                 asSent = view.of(asSent, session);
@@ -266,6 +267,11 @@ public final class MemoryPlugin implements Plugin {
     }
 
     /** What the summary does not cover; everything, when there is none or its last message is not in the history. */
+    /** The session's messages as a turn loads them: what its calls asked somebody outside is none of a model's. */
+    private static List<TurnMessage> historyOf(SessionStore sessionStore, SessionId sessionId) {
+        return new StoredTurnJournal(sessionStore, sessionId, () -> false).load();
+    }
+
     private static List<TurnMessage> after(Optional<ConversationSummary> summary, List<TurnMessage> messages) {
         return summary.map(covered -> {
             for (int i = 0; i < messages.size(); i++) {

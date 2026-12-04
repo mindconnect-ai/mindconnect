@@ -59,7 +59,8 @@ class StopWaitersTest {
                 throw new UnsupportedOperationException(method.getName());
             });
     private final TurnTaskMapper turnTaskMapper = new TurnTaskMapper(queue, SCOPE,
-            new SessionTurnOrder(new InMemorySharedStateStore(), SCOPE), new JsonMapperFactory(List.of()).create());
+            new SessionTurnOrder(new InMemorySharedStateStore(), SCOPE), new JsonMapperFactory(List.of()).create(),
+            sessionStore);
 
     @AfterEach
     void close() {

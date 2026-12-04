@@ -21,8 +21,9 @@ import ai.mindconnect.agent.session.domain.TurnEvent;
  * Puts one turn on its session's stream: what the agent loop reports of it
  * goes there — the pieces of a message as {@link TurnDelta}s, every whole step as a
  * {@link TurnEvent} — and around it what only the turn service knows — that the
- * turn is a sub-agent's, that it stops to ask, how it ended. One object per
- * execution of a turn.
+ * turn is a sub-agent's, that a call of it asks, how it ended. One object for
+ * whoever tells of the turn: each execution of it, and whoever writes into its
+ * session from outside.
  */
 public final class SessionEventTranslator {
 
@@ -85,31 +86,27 @@ public final class SessionEventTranslator {
     }
 
     /** Something the turn stood still for has been answered: it goes on, though no worker of it is awake yet. */
-    public static TurnEvent resumed(Session session, Turn turn) {
-        return TurnEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), new SessionStreamEvent.Resumed());
+    public void resumed() {
+        publish(new SessionStreamEvent.Resumed());
     }
 
     /**
-     * The turn came back with something to ask: one event for each thing it asks that it had not
-     * asked when it parked before — a request is told once, however often the turn parks. That it waits
-     * is told once the task is parked, by whoever watches the task.
+     * A call of the turn has something to ask: told once, when the question is written. That the
+     * turn waits is told once the call's task is parked, by whoever watches the task.
      */
-    public void interrupted(List<Interruption> interruptions) {
-        for (Interruption asked : interruptions) {
-            if (Interruption.TOOL_APPROVAL.equals(asked.kind())) {
-                publish(new TurnInterruptionEvent.ApprovalRequested(asked.id(), asked.call().toolName(),
-                        asked.runsWith(), asked.sessionId(), asked.turnId(), asked.approvableForSession()));
-            } else {
-                publish(new TurnInterruptionEvent.InputRequested(asked.id(), asked.kind(),
-                        asked.call().toolName(), asked.details()));
-            }
+    public void interrupted(Interruption asked) {
+        if (Interruption.TOOL_APPROVAL.equals(asked.kind())) {
+            publish(new TurnInterruptionEvent.ApprovalRequested(asked.id(), asked.call().toolName(),
+                    asked.runsWith(), asked.sessionId(), asked.turnId(), asked.approvableForSession()));
+        } else {
+            publish(new TurnInterruptionEvent.InputRequested(asked.id(), asked.kind(),
+                    asked.call().toolName(), asked.details()));
         }
     }
 
-    /** An approval the turn asked for has its answer, which the turn acts on now: told once for each. */
-    public void resolved(Interruption approval, SessionStreamEvent.ApprovalResolved.Resolution resolution) {
-        publish(new SessionStreamEvent.ApprovalResolved(approval.id(),
-                approval.sessionId(), approval.turnId(), resolution));
+    /** An approval a call of the turn asked for has its answer, which the call acts on now: told once for each. */
+    public void resolved(String callId, SessionStreamEvent.ApprovalResolved.Resolution resolution) {
+        publish(new SessionStreamEvent.ApprovalResolved(callId, session.id(), turn.id(), resolution));
     }
 
     private void publish(StreamEvent event) {

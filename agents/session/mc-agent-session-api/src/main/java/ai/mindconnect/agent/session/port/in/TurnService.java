@@ -1,13 +1,8 @@
 package ai.mindconnect.agent.session.port.in;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -132,14 +127,15 @@ public interface TurnService {
     List<TurnMessage> messages(SessionId sessionId, TurnId turnId);
 
     /**
-     * Pushes on a turn that came back interrupted: the answered calls run,
-     * are refused or get the answer as their result, and the turn goes on in
-     * the background as after {@link #submit}. Interruptions left unanswered
-     * stay open, and the turn comes back with them again.
+     * Pushes on a turn that came back interrupted: each answer is kept in the session of the
+     * call that asked, beside its question, and that call runs, is refused or gets the answer as
+     * its result, while the turn goes on in the background as after {@link #submit}. Interruptions
+     * left unanswered stay open, and the calls beside them go on meanwhile.
      *
      * <p>An answer comes late when the call it answers waits no longer — someone answered
      * first, or the approval time limit rejected it: it is passed over, since the call has its
-     * answer.
+     * answer. So is an answer that is none to what the call asks: a reply in words to an approval,
+     * an approval to a question.
      *
      * @param answers  answers to interruptions of {@link Turn#interruptions()};
      *                 one for a call the turn never had is refused
@@ -157,11 +153,11 @@ public interface TurnService {
     List<Interruption> openInterruptions(SessionId sessionId);
 
     /**
-     * Answers {@link #openInterruptions} of the session tree and pushes on each turn that waits for
-     * them, as {@link #resume} does, once with all of its answers: the session's own turn for a
-     * question that is one of its — a sub-agent's question it waits for, which it hands down — else
-     * the turn that asked, a sub-agent's in the background. Every answer is matched against what
-     * waits before any turn is pushed on, so several answers to one turn all reach it. An
+     * Answers what waits in the session tree, as {@link #resume} does for one turn: each answer goes
+     * to the call it names, found under the session's own turn — a call of its own, or of a sub-agent
+     * it waits for — else under the turn of a sub-agent in the background. Whether a question still
+     * waits is read from the messages of the session that asked when its answer is handed over: the
+     * first answer to it counts. An
      * {@link InterruptionAnswer#approveForSession} also approves the other calls of the same tool
      * that wait in the same turn and are not answered here: had they come one call later, they would
      * not have asked.
@@ -173,48 +169,7 @@ public interface TurnService {
      *         it, so the session's own turn is named only where it waits for the question — and the
      *         answers that were not delivered, see {@link AnswerDelivery}
      */
-    default AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers, TurnListener listener) {
-        List<Interruption> open = openInterruptions(sessionId);
-        Optional<Turn> unfinished = unfinishedTurn(sessionId);
-        Map<TurnId, List<InterruptionAnswer>> byTurn = new LinkedHashMap<>();
-        List<InterruptionAnswer> notDelivered = new ArrayList<>();
-        Set<String> answered = new HashSet<>();
-        for (InterruptionAnswer answer : withSessionApprovals(answers, open)) {
-            Optional<Interruption> asked = open.stream()
-                    .filter(waiting -> waiting.id().equals(answer.interruptionId()))
-                    .findFirst();
-            if (asked.isEmpty() || !answered.add(answer.interruptionId())) {
-                notDelivered.add(answer);
-                continue;
-            }
-            TurnId waiting = unfinished.filter(turn -> turn.interruptions().contains(asked.get()))
-                    .map(Turn::id)
-                    .orElse(asked.get().turnId());
-            byTurn.computeIfAbsent(waiting, any -> new ArrayList<>()).add(answer);
-        }
-        byTurn.forEach((turnId, given) -> resume(turnId, given, listener));
-        return new AnswerDelivery(List.copyOf(byTurn.keySet()), notDelivered);
-    }
-
-    /** The answers, and an approval for each open call an approval for the session covers. */
-    private static List<InterruptionAnswer> withSessionApprovals(List<InterruptionAnswer> answers,
-                                                                 List<Interruption> open) {
-        List<InterruptionAnswer> all = new ArrayList<>(answers);
-        Set<String> named = new HashSet<>();
-        answers.forEach(answer -> named.add(answer.interruptionId()));
-        for (InterruptionAnswer answer : answers) {
-            if (!answer.remember()) continue;
-            open.stream().filter(asked -> asked.id().equals(answer.interruptionId()) && asked.approvableForSession())
-                    .findFirst()
-                    .ifPresent(asked -> open.stream()
-                            .filter(other -> other.toolApproval().isPresent() && other.approvableForSession()
-                                    && other.turnId().equals(asked.turnId())
-                                    && other.call().tool().equals(asked.call().tool())
-                                    && named.add(other.id()))
-                            .forEach(other -> all.add(InterruptionAnswer.approve(other.id()))));
-        }
-        return all;
-    }
+    AnswerDelivery answer(SessionId sessionId, List<InterruptionAnswer> answers, TurnListener listener);
 
     /**
      * Waits until the turn stands still — it has ended, or it waits for an answer to what it or a

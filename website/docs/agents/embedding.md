@@ -718,12 +718,18 @@ for; interruptions left unanswered stay open, and the turn comes back with them.
 `toolApproval()` (the call) and `question()` (what the agent asks the user). A host that holds the
 session rather than the turn — a controller, a later process — asks the `TurnService`:
 `openInterruptions(sessionId)` lists what waits in the whole session tree, each once, and
-`answer(sessionId, answers)` takes a list: it finds the turn that waits for each answer anywhere in
-the session tree — the session's own, which hands a sub-agent's question down, or a sub-agent's in
-the background — and pushes each turn on once, with all of its answers, so several answers to one
-turn all reach it. It returns an `AnswerDelivery`: `turns()` to follow, and `notDelivered()`, the
+`answer(sessionId, answers)` takes a list: it finds the call that waits for each answer anywhere in
+the session tree — in the session's own turn, in a sub-agent's it waits for, or in a sub-agent's in
+the background. It returns an `AnswerDelivery`: `turns()` to follow, and `notDelivered()`, the
 answers nothing waited for any more (someone answered first, the time limit rejected it, it was never
-asked, or it answered the same question twice in the list). `answer(sessionId, answer)` is the same
+asked, it answered the same question twice in the list, or it is none to what the call asks — a reply
+in words to an approval, an approval to a question).
+
+What a call asks is a message of the session that asked — type `INTERRUPTION`, with the call, the kind
+and the details in its metadata — and the answer is written onto that message. A question is open
+while it has no answer and its call still waits, so the first answer counts, whoever gives it, and a
+restart finds the question where it was. The call that asks waits by itself: the calls beside it run
+on, and each writes its result into the session when it ends. No model is sent an `INTERRUPTION`. `answer(sessionId, answer)` is the same
 for one answer and returns the turn to follow, empty when nothing was delivered.
 
 The same turn goes on from there — until it completes or asks again — so the

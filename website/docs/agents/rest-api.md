@@ -68,7 +68,9 @@ place in the session and the message as the turn wrote it:
 ]
 ```
 
-`type` is `USER`, `ASSISTANT`, `TOOL_CALL`, `TOOL_DISPATCHED` or `TOOL_RESULT`. A
+`type` is `USER`, `ASSISTANT`, `TOOL_CALL`, `TOOL_DISPATCHED`, `TOOL_RESULT` or
+`INTERRUPTION` — what a call asked before it went on, with `callId`, `toolName`, `kind`
+and `details` in `metadata`, and `answer`, `answeredAt` and `timedOut` once it is answered. A
 content part names its kind: `{"kind": "text", "text": "…"}`, or
 `{"kind": "image", "source": {…}, "detail": "AUTO"}`. A tool result carries its
 text in `content` and `callId`, `toolName` and `failed` in `metadata`.

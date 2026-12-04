@@ -75,6 +75,15 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         return new InterruptionAnswer(interruptionId, answer);
     }
 
+    /**
+     * Whether this decides a tool approval — {@link #approve}, {@link #approveForSession} or
+     * {@link #reject} — and so answers no other kind of interruption, as a reply in words answers no
+     * approval.
+     */
+    public boolean decidesApproval() {
+        return answer.containsKey(APPROVED);
+    }
+
     /** Whether the call may run: {@code true} for {@link #approve} and {@link #approveForSession}. */
     public boolean approved() {
         return Boolean.TRUE.equals(answer.get(APPROVED));

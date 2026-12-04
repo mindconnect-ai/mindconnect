@@ -1,11 +1,7 @@
 package ai.mindconnect.agentrest.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -18,8 +14,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -35,27 +30,30 @@ class SessionTurnsTest {
     private static final SessionId SUB_SESSION = SessionId.of("s1-operator");
     private static final TurnId SUB_TURN = TurnId.of("t2");
 
-    /** The routing of an answer is the port's own: its default method runs, the rest is stubbed. */
-    private final TurnService turns = mock(TurnService.class, CALLS_REAL_METHODS);
+    private final TurnService turns = mock(TurnService.class);
     private final SessionTurns sessionTurns = new SessionTurns(runtimeWith(turns));
 
     @Test
-    void an_approval_is_answered_on_the_interruption_of_its_tool_call() {
-        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(TURN, SESSION, "c1")));
-        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
+    void an_approval_is_answered_in_the_session_under_its_tool_call_and_names_the_turn_that_took_it() {
+        when(turns.answer(SESSION, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY))
+                .thenReturn(new AnswerDelivery(List.of(SUB_TURN), List.of()));
+        when(turns.answer(SESSION, List.of(InterruptionAnswer.approveForSession("c2")), TurnListener.NOBODY))
+                .thenReturn(new AnswerDelivery(List.of(TURN), List.of()));
+        when(turns.answer(SESSION, List.of(InterruptionAnswer.reject("c3", "")), TurnListener.NOBODY))
+                .thenReturn(new AnswerDelivery(List.of(TURN), List.of()));
 
-        assertThat(sessionTurns.answerApproval(SESSION, "c1", true, false)).contains(TURN);
-
-        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("c1")), TurnListener.NOBODY);
+        assertThat(sessionTurns.answerApproval(SESSION, "c1", true, false)).contains(SUB_TURN);
+        assertThat(sessionTurns.answerApproval(SESSION, "c2", true, true)).contains(TURN);
+        assertThat(sessionTurns.answerApproval(SESSION, "c3", false, false)).contains(TURN);
     }
 
     @Test
     void a_card_nothing_waits_for_is_stale() {
-        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(TURN, SESSION, "c1")));
+        InterruptionAnswer late = InterruptionAnswer.approve("unknown");
+        when(turns.answer(SESSION, List.of(late), TurnListener.NOBODY))
+                .thenReturn(new AnswerDelivery(List.of(), List.of(late)));
 
         assertThat(sessionTurns.answerApproval(SESSION, "unknown", true, false)).isEmpty();
-
-        verify(turns, never()).resume(any(), any(), any());
     }
 
     @Test
@@ -67,48 +65,11 @@ class SessionTurnsTest {
     }
 
     @Test
-    void an_approval_a_background_sub_agent_asks_for_resumes_the_sub_sessions_turn() {
-        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
-        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.empty());
-
-        assertThat(sessionTurns.answerApproval(SESSION, "b1", false, false)).contains(SUB_TURN);
-
-        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.reject("b1", "")), TurnListener.NOBODY);
-    }
-
-    @Test
-    void a_background_sub_agents_approval_names_its_turn_though_the_sessions_own_turn_waits_for_another() {
-        when(turns.openInterruptions(SESSION))
-                .thenReturn(List.of(asked(TURN, SESSION, "c1"), asked(SUB_TURN, SUB_SESSION, "b1")));
-        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.of(waitingFor("c1")));
-
-        assertThat(sessionTurns.answerApproval(SESSION, "b1", true, true)).contains(SUB_TURN);
-
-        verify(turns).resume(SUB_TURN, List.of(InterruptionAnswer.approveForSession("b1")), TurnListener.NOBODY);
-    }
-
-    @Test
-    void an_approval_of_a_sub_agent_the_sessions_turn_waits_for_goes_through_that_turn_which_the_caller_follows() {
-        Interruption handedUp = asked(SUB_TURN, SUB_SESSION, "f1");
-        when(turns.openInterruptions(SESSION)).thenReturn(List.of(handedUp));
-        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.of(new Turn(TURN, Optional.empty(), SESSION, null,
-                TurnStatus.INTERRUPTED, List.of(handedUp), Optional.empty(), Optional.empty())));
-
-        assertThat(sessionTurns.answerApproval(SESSION, "f1", true, false)).contains(TURN);
-
-        verify(turns).resume(TURN, List.of(InterruptionAnswer.approve("f1")), TurnListener.NOBODY);
-    }
-
-    @Test
     void a_session_without_a_running_turn_has_nothing_to_cancel() {
         when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.empty());
 
         assertThat(sessionTurns.cancel(SESSION)).isFalse();
         assertThat(sessionTurns.open(SESSION)).isEmpty();
-    }
-
-    private static Turn waitingFor(String callId) {
-        return new Turn(TURN, Optional.empty(), SESSION, null, TurnStatus.INTERRUPTED, List.of(asked(TURN, SESSION, callId)), Optional.empty(), Optional.empty());
     }
 
     private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {

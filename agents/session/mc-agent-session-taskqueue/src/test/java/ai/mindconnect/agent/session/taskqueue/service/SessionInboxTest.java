@@ -44,9 +44,10 @@ class SessionInboxTest {
     private final InMemoryTaskStore tasks = new InMemoryTaskStore();
     private final LocalTaskQueue queue = new LocalTaskQueue(tasks);
     private final SessionTurnOrder order = new SessionTurnOrder(new InMemorySharedStateStore(), SCOPE);
-    private final TurnTaskMapper turns = new TurnTaskMapper(queue, SCOPE, order, new JsonMapperFactory(List.of()).create());
     private final SessionStore sessions = new DefaultSessionStore(new InMemorySessionRepository(SCOPE),
             new InMemorySessionMessageRepository(SCOPE, Clock.systemUTC()));
+    private final TurnTaskMapper turns = new TurnTaskMapper(queue, SCOPE, order, new JsonMapperFactory(List.of()).create(),
+            sessions);
     private final SessionInbox inbox = new SessionInbox(sessions, queue, turns);
 
     @AfterEach
