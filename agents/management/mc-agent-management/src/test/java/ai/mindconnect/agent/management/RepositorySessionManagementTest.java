@@ -123,6 +123,16 @@ class RepositorySessionManagementTest {
     }
 
     @Test
+    void a_session_that_is_not_there_is_found_empty_and_refused_where_it_has_to_be_there() {
+        SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
+
+        assertThat(management.findSession(id)).contains(management.getSession(id));
+        assertThat(management.findSession(SessionId.of("gone"))).isEmpty();
+        assertThatThrownBy(() -> management.getSession(SessionId.of("gone")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no session gone");
+    }
+
+    @Test
     void what_is_changed_here_is_what_the_runtime_finds() {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
         AgentDefinition other = new AgentDefinition("other", "Else.", "You do else.", ModelSettings.NONE,

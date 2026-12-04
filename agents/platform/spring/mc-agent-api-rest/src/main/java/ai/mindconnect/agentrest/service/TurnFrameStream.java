@@ -12,14 +12,13 @@ import ai.mindconnect.agentrest.stream.TurnFrame;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnDelta;
-import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.service.SessionEventHub;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.agent.session.view.TurnEventViewMapper;
+import ai.mindconnect.agent.session.view.TurnViewListener;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -70,11 +69,10 @@ public class TurnFrameStream {
     }
 
     /** One turn on its way to a sink, until it stands still or whoever reads the sink has left. */
-    private static final class StreamedTurn implements TurnListener, Subscription {
+    private static final class StreamedTurn extends TurnViewListener implements Subscription {
 
         private final Sink sink;
         private final AtomicBoolean stood = new AtomicBoolean();
-        private volatile TurnEventViewMapper mapper;
         private volatile Subscription place = () -> { };
 
         StreamedTurn(Sink sink) {
@@ -83,23 +81,14 @@ public class TurnFrameStream {
 
         @Override
         public void listening(TurnId turnId, Subscription place) {
-            this.mapper = new TurnEventViewMapper(turnId);
+            super.listening(turnId, place);
             this.place = place;
         }
 
         @Override
-        public void event(TurnEvent event) {
-            if (!stood.get()) {
-                mapper.view(event)
-                        .filter(view -> !(view instanceof TurnEventView.Failed))
-                        .map(TurnFrame::from).ifPresent(sink::frame);
-            }
-        }
-
-        @Override
-        public void delta(TurnDelta delta) {
-            if (!stood.get()) {
-                sink.frame(TurnFrame.from(mapper.view(delta)));
+        protected void view(TurnEventView view) {
+            if (!stood.get() && !(view instanceof TurnEventView.Failed)) {
+                sink.frame(TurnFrame.from(view));
             }
         }
 

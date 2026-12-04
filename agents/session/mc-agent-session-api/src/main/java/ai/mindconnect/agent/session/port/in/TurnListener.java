@@ -26,10 +26,12 @@ public interface TurnListener {
     TurnListener NOBODY = event -> { };
 
     /**
-     * Told first, on the caller's thread, before the turn is set going or anything of it is heard:
-     * the turn this listener hears and its place, which lets go of the listener before the turn's
-     * end when closed — at a first standstill, or when whoever it tells has left. Never called for
-     * the listener of a session, which is handed its place where it begins to listen.
+     * Told before anything else, on the caller's thread: the turn this listener hears and its place,
+     * which lets go of the listener before the turn's end when closed — at a first standstill, or when
+     * whoever it tells has left. No other method is called before this one has returned, and a turn
+     * submitted with the listener is not set going before, so what is made here of the turn's id is
+     * there for everything the listener hears. Never called for the listener of a session, which is
+     * handed its place where it begins to listen.
      */
     default void listening(TurnId turnId, Subscription place) {
     }

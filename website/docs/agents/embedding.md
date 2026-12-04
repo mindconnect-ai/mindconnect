@@ -791,7 +791,8 @@ there: `TurnEventViewMapper` (`mc-agent-session-view`) makes `InterruptionReques
 told as it is asked and `InterruptionResolved` — `APPROVED`, `REJECTED`, `TIMED_OUT`, or `ANSWERED`
 for a reply in words — of one told with its answer, which the REST API sends as
 `interruption_requested` and `interruption_resolved` and answers under
-[`…/interruptions`](./rest-api.md#interruptions).
+[`…/interruptions`](./rest-api.md#interruptions). A listener that wants these views of a turn extends
+`TurnViewListener` from the same module and is handed each of them.
 
 ### Waiting until the work is done
 
@@ -940,7 +941,8 @@ as asking lists all it asks. `needsAnswer()` is true for `NEEDS_APPROVAL` and `N
 from the one told last; `turnService.sessionStatus(sessionId)` reads it at any time.
 
 A list of sessions follows no turn. The management keeps each session's status with the session
-(`ManagedSession.status()`, read with `SessionManagement.getSessions` and `getSession`) and tells what changes
+(`ManagedSession.status()`, read with `SessionManagement.getSessions`, `getSession`, and `findSession`
+where the session may not be there) and tells what changes
 about a user's sessions:
 
 ```java

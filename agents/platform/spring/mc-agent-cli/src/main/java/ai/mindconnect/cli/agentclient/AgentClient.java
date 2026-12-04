@@ -17,17 +17,14 @@ import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnDelta;
-import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.Subscription;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.session.view.TurnEventView;
-import ai.mindconnect.agent.session.view.TurnEventViewMapper;
+import ai.mindconnect.agent.session.view.TurnViewListener;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -144,12 +141,11 @@ public class AgentClient {
     }
 
     /** One turn shown to its first standstill, where its listener lets go: an answer sets it going again. */
-    private static final class ShownTurn implements TurnListener {
+    private static final class ShownTurn extends TurnViewListener {
 
         private final Consumer<TurnId> started;
         private final Consumer<TurnEventView> eventHandler;
         private final CompletableFuture<Turn> standstill = new CompletableFuture<>();
-        private volatile TurnEventViewMapper mapper;
         private volatile Subscription place;
 
         ShownTurn(Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
@@ -159,22 +155,15 @@ public class AgentClient {
 
         @Override
         public void listening(TurnId turnId, Subscription place) {
+            super.listening(turnId, place);
             this.place = place;
-            this.mapper = new TurnEventViewMapper(turnId);
             started.accept(turnId);
         }
 
         @Override
-        public void event(TurnEvent event) {
+        protected void view(TurnEventView view) {
             if (!standstill.isDone()) {
-                mapper.view(event).ifPresent(eventHandler);
-            }
-        }
-
-        @Override
-        public void delta(TurnDelta delta) {
-            if (!standstill.isDone()) {
-                eventHandler.accept(mapper.view(delta));
+                eventHandler.accept(view);
             }
         }
 

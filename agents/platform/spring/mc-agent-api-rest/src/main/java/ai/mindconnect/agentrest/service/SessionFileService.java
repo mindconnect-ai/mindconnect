@@ -9,7 +9,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agentrest.auth.SessionAccess;
 import ai.mindconnect.agent.session.port.out.ToolActivation;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
@@ -194,7 +193,7 @@ public class SessionFileService {
 
     /** In attach order, images included. */
     public List<SessionAttachment> attachments(SessionId sessionId) {
-        return SessionAccess.existing(sessions(), sessionId).map(ManagedSession::attachments).orElse(List.of());
+        return sessions().findSession(sessionId).map(ManagedSession::attachments).orElse(List.of());
     }
 
     /**
@@ -265,7 +264,7 @@ public class SessionFileService {
                 }
             }
         }
-        SessionAccess.existing(sessions(), sessionId).ifPresent(session -> uploadsDir(session).ifPresent(dir -> {
+        sessions().findSession(sessionId).ifPresent(session -> uploadsDir(session).ifPresent(dir -> {
             try {
                 Files.deleteIfExists(dir.resolve(fileName));
             } catch (java.io.IOException ignored) {
@@ -316,7 +315,7 @@ public class SessionFileService {
     private AttachResult ingest(SessionId sessionId, StoredFile stored) {
         SessionAttachment attached = new SessionAttachment(Optional.of(stored.id().value()), stored.name(),
                 Optional.ofNullable(stored.contentType()), stored.size(), Optional.empty());
-        var sessionOpt = SessionAccess.existing(sessions(), sessionId);
+        var sessionOpt = sessions().findSession(sessionId);
         if (sessionOpt.isEmpty()) {
             return new AttachResult(stored, null, false, stored.name() + ": unknown session " + sessionId);
         }

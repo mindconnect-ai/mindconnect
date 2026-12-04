@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.component;
 
+import ai.mindconnect.adminui.service.NoSessionManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.AgentId;
@@ -36,14 +37,7 @@ class AgentDetailActionUrlsTest {
     }
 
     /** Renders without a runtime: the detail header only asks for the session list. */
-    private static final SessionManagement NO_SESSIONS = (SessionManagement) java.lang.reflect.Proxy.newProxyInstance(
-            SessionManagement.class.getClassLoader(), new Class<?>[] {SessionManagement.class},
-            (proxy, method, arguments) -> {
-                if (method.getName().equals("getSessions")) {
-                    return List.of();
-                }
-                throw new UnsupportedOperationException(method.getName());
-            });
+    private static final SessionManagement NO_SESSIONS = new NoSessionManagement();
 
     private static String json(Object node) throws Exception {
         return new ObjectMapper().writeValueAsString(node);

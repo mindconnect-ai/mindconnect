@@ -138,9 +138,9 @@ public final class AgentRuntimeBackend {
     private Optional<ManagedSession> ownedSession(String sessionId) {
         UserId user = caller.get();
         try {
-            return Optional.of(sessionManagement().getSession(runtimeId(sessionId)))
+            return sessionManagement().findSession(runtimeId(sessionId))
                     .filter(session -> session.isOwnedBy(user));
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException notASessionId) {
             return Optional.empty();
         }
     }

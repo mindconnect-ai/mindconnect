@@ -17,6 +17,9 @@ import org.junit.jupiter.api.Timeout;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -24,8 +27,15 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
+import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -46,13 +56,7 @@ class StopWaitersTest {
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
     /** How the turn stands in the queue the processes share. */
     private final AtomicReference<Turn> stands = new AtomicReference<>(turn(TurnStatus.RUNNING));
-    private final TurnService turnService = (TurnService) Proxy.newProxyInstance(getClass().getClassLoader(),
-            new Class<?>[] {TurnService.class}, (proxy, method, arguments) -> {
-                if (!method.getName().equals("findTurn")) {
-                    throw new UnsupportedOperationException(method.getName());
-                }
-                return Optional.of(stands.get());
-            });
+    private final TurnService turnService = new OneTurn(stands);
     /** Asked nothing: a turn that has ended is handed on as it reads. */
     private final SessionStore sessionStore = (SessionStore) Proxy.newProxyInstance(getClass().getClassLoader(),
             new Class<?>[] {SessionStore.class}, (proxy, method, arguments) -> {
@@ -87,5 +91,54 @@ class StopWaitersTest {
                         ? Optional.of(TurnOutcome.completed(Usage.ZERO, 1, TurnMessage.assistant("Done elsewhere.")))
                         : Optional.empty(),
                 Optional.empty());
+    }
+
+    /** Only finds the turn as it stands; everything else fails. */
+    private record OneTurn(AtomicReference<Turn> stands) implements TurnService {
+
+        @Override
+        public Optional<Turn> findTurn(TurnId turnId) {
+            return Optional.of(stands.get());
+        }
+
+        @Override public TurnId submit(TurnRequest request, TurnListener listener) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public Subscription listen(TurnId turnId, TurnListener listener) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public Steering steer(TurnId turnId, List<ContentPart> content) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public List<WaitingMessage> getWaitingMessages(SessionId sessionId) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public boolean withdrawMessage(SessionId sessionId, String messageId) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public int withdrawAllMessages(SessionId sessionId) { throw new UnsupportedOperationException(); }
+        @Override public Optional<Turn> findUnfinishedTurn(SessionId sessionId) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public List<TurnMessage> getMessages(SessionId sessionId, TurnId turnId) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public AnswerDelivery submitResume(TurnId turnId, List<InterruptionAnswer> answers) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public List<Interruption> getOpenInterruptions(SessionId sessionId) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public AnswerDelivery submitResume(SessionId sessionId, List<InterruptionAnswer> answers) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public Turn awaitStandstill(TurnId turnId) { throw new UnsupportedOperationException(); }
+        @Override public Turn awaitStandstill(TurnId turnId, Duration timeout) { throw new UnsupportedOperationException(); }
+        @Override public SessionStatus sessionStatus(SessionId sessionId) { throw new UnsupportedOperationException(); }
+        @Override public SessionStatus awaitIdle(SessionId sessionId) { throw new UnsupportedOperationException(); }
+        @Override public SessionStatus awaitIdle(SessionId sessionId, Duration timeout) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public void cancel(TurnId turnId) { throw new UnsupportedOperationException(); }
     }
 }

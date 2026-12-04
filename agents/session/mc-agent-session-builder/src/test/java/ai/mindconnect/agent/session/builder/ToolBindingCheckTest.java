@@ -3,7 +3,6 @@ package ai.mindconnect.agent.session.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -13,6 +12,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
+import org.slf4j.Marker;
+import org.slf4j.event.Level;
+import org.slf4j.helpers.LegacyAbstractLogger;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -133,12 +135,25 @@ class ToolBindingCheckTest {
 
     /** A logger that keeps the info and warn lines it is given, by their arguments. */
     private Logger logger() {
-        return (Logger) Proxy.newProxyInstance(Logger.class.getClassLoader(), new Class<?>[] {Logger.class},
-                (proxy, method, arguments) -> {
-                    if ((method.getName().equals("info") || method.getName().equals("warn")) && arguments != null) {
-                        lines.add(Arrays.toString(arguments));
-                    }
-                    return method.getReturnType() == boolean.class ? Boolean.TRUE : null;
-                });
+        return new LegacyAbstractLogger() {
+            @Override
+            protected void handleNormalizedLoggingCall(Level level, Marker marker, String message, Object[] arguments,
+                                                       Throwable thrown) {
+                if (level == Level.INFO || level == Level.WARN) {
+                    lines.add(message + " " + Arrays.toString(arguments));
+                }
+            }
+
+            @Override
+            protected String getFullyQualifiedCallerName() {
+                return null;
+            }
+
+            @Override public boolean isTraceEnabled() { return true; }
+            @Override public boolean isDebugEnabled() { return true; }
+            @Override public boolean isInfoEnabled() { return true; }
+            @Override public boolean isWarnEnabled() { return true; }
+            @Override public boolean isErrorEnabled() { return true; }
+        };
     }
 }

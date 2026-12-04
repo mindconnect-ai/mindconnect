@@ -2,7 +2,10 @@ package ai.mindconnect.agent.command;
 
 import java.util.Map;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * What a turn asks before it goes on, as {@code mc} prints it, in the words the REST API lists it
@@ -21,9 +24,9 @@ record OpenInterruption(String id, String kind, String toolName, Map<String, Obj
     }
 
     String line() {
-        Object question = details.get(Interruption.QUESTION);
-        return "interruption " + id + ": " + kind + " " + toolName + " "
-                + details.getOrDefault(Interruption.ARGUMENTS, Map.of()) + " (session " + sessionId + ")"
-                + (question == null ? "" : System.lineSeparator() + "  question: " + question);
+        Interruption asked = new Interruption(TurnId.of(turnId), SessionId.of(sessionId), kind,
+                ToolCall.of(id, toolName, Map.of()), details);
+        return "interruption " + id + ": " + kind + " " + toolName + " " + asked.runsWith() + " (session " + sessionId + ")"
+                + asked.question().map(question -> System.lineSeparator() + "  question: " + question).orElse("");
     }
 }

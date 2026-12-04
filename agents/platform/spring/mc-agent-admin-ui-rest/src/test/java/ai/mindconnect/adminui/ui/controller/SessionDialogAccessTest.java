@@ -129,8 +129,7 @@ class SessionDialogAccessTest {
 
         var sessionService = new SessionServiceStub()
                 .session(ALICES, SessionUsage.NONE)
-                .session(BOBS, SessionUsage.NONE)
-                .service();
+                .session(BOBS, SessionUsage.NONE);
         var costs = new SessionCostService(sessionService, new InMemoryLlmPriceRepository(LlmScopeSupplier.local()),
                 new InMemoryLlmConfigRepository(LlmScopeSupplier.local()));
         var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry, authEnabled)),

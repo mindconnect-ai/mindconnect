@@ -18,9 +18,10 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.invocation.InvocationOnMock;
 
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +30,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
 
 /**
  * A chat's watch draws every turn of the chat, whoever started it: one drawing per turn, from the
@@ -56,32 +61,27 @@ class TurnWatchTest {
     /** The turns whose end was told, as the turn service finds them afterwards. */
     private final Map<TurnId, Turn> told = new java.util.HashMap<>();
 
-    private final SessionService sessionService = (SessionService) Proxy.newProxyInstance(
-            SessionService.class.getClassLoader(), new Class<?>[]{SessionService.class}, (proxy, method, args) -> {
-                if (method.getName().equals("listen") && args[0].equals(CHAT)) {
-                    SessionListener listener = (SessionListener) args[1];
-                    listeners.add(listener);
-                    return (Subscription) () -> listeners.remove(listener);
-                }
-                throw new UnsupportedOperationException(method.getName());
-            });
+    /** Asked for anything a test does not answer, these fail. */
+    private final SessionService sessionService = mock(SessionService.class, TurnWatchTest::unexpected);
+    private final TurnService turnService = mock(TurnService.class, TurnWatchTest::unexpected);
 
-    private final TurnService turnService = (TurnService) Proxy.newProxyInstance(
-            TurnService.class.getClassLoader(), new Class<?>[]{TurnService.class}, (proxy, method, args) -> {
-                if (method.getName().equals("findUnfinishedTurn") && args[0].equals(CHAT)) {
-                    return Optional.ofNullable(unfinished);
-                }
-                if (method.getName().equals("getOpenInterruptions") && args[0].equals(CHAT)) {
-                    return open;
-                }
-                if (method.getName().equals("findTurn")) {
-                    return Optional.ofNullable(told.get(args[0]));
-                }
-                if (method.getName().equals("getMessages")) {
-                    return written.getOrDefault(args[1], List.of());
-                }
-                throw new UnsupportedOperationException(method.getName());
-            });
+    private static Object unexpected(InvocationOnMock call) {
+        throw new UnsupportedOperationException(call.getMethod().getName());
+    }
+
+    @BeforeEach
+    void answer_what_the_watch_asks() {
+        doAnswer(call -> {
+            SessionListener listener = call.getArgument(1);
+            listeners.add(listener);
+            return (Subscription) () -> listeners.remove(listener);
+        }).when(sessionService).listen(eq(CHAT), any());
+        doAnswer(call -> Optional.ofNullable(unfinished)).when(turnService).findUnfinishedTurn(CHAT);
+        doAnswer(call -> open).when(turnService).getOpenInterruptions(CHAT);
+        doAnswer(call -> Optional.ofNullable(told.get(call.<TurnId>getArgument(0)))).when(turnService).findTurn(any());
+        doAnswer(call -> written.getOrDefault(call.<TurnId>getArgument(1), List.of()))
+                .when(turnService).getMessages(any(), any());
+    }
 
     /**
      * Each drawing the watch made: the turn, whether late, and what it heard in order — events, pieces,

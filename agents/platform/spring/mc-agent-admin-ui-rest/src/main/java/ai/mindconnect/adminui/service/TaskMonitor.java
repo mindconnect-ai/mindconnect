@@ -358,9 +358,9 @@ public class TaskMonitor implements TaskListener {
 
     private Optional<ManagedSession> findSession(SessionId id) {
         try {
-            return Optional.of(registry.get(SessionManagement.class).getSession(id));
+            return registry.get(SessionManagement.class).findSession(id);
         } catch (RuntimeException e) {
-            return Optional.empty();
+            return Optional.empty();                 // one session that cannot be read does not cost the board
         }
     }
 

@@ -4,6 +4,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
 import ai.mindconnect.agent.session.domain.TurnStatus;
@@ -40,6 +42,7 @@ public sealed interface TurnEventView
     /**
      * A tool call asks a person and waits for the answer — whether it may run, a question to the
      * user, what a tool of its own kind asks. Shown with the turn whoever asks: its user answers it.
+     * What its details say reads typed, as on the {@link Interruption} it tells of.
      *
      * @param interruptionId what an answer names: the id of the call that waits
      * @param kind           what is asked ({@code Interruption.kind()})
@@ -49,7 +52,28 @@ public sealed interface TurnEventView
      * @param turnId         the turn whose call waits
      */
     record InterruptionRequested(String interruptionId, String kind, String toolName, Map<String, Object> details,
-                                 SessionId sessionId, TurnId turnId) implements TurnEventView {}
+                                 SessionId sessionId, TurnId turnId) implements TurnEventView {
+
+        /** The arguments the tool runs with, which a person approves; empty where the details name none. */
+        public Map<String, Object> runsWith() {
+            return interruption().runsWith();
+        }
+
+        /** Whether "allow for this session" would count for this approval ({@link Interruption#approvableForSession()}). */
+        public boolean approvableForSession() {
+            return interruption().approvableForSession();
+        }
+
+        /** What the agent asks the user, for a {@link Interruption#USER_INPUT}; empty for every other kind. */
+        public Optional<String> question() {
+            return interruption().question();
+        }
+
+        /** What is told of, to read its details; of the call that waits a view knows no more than its id and its tool. */
+        private Interruption interruption() {
+            return new Interruption(turnId, sessionId, kind, ToolCall.of(interruptionId, toolName, Map.of()), details);
+        }
+    }
 
     /** What a call asked no longer waits, so whoever shows the question takes it away. */
     record InterruptionResolved(String interruptionId, String kind, Resolution resolution) implements TurnEventView {

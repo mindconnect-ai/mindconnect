@@ -63,8 +63,7 @@ class SessionUsageComponentTest {
                 null, "USD", new BigDecimal("3"), new BigDecimal("15"), new BigDecimal("0.30")));
         var sessionService = new SessionServiceStub()
                 .session(PARENT, usage(CLAUDE).plus(usage(GPT)))
-                .session(IDLE, SessionUsage.NONE)
-                .service();
+                .session(IDLE, SessionUsage.NONE);
         service = new SessionCostService(sessionService, prices, configs);
     }
 

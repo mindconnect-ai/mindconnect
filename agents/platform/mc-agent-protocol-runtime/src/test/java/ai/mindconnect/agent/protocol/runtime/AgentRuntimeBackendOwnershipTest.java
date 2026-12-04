@@ -121,6 +121,14 @@ class AgentRuntimeBackendOwnershipTest {
     }
 
     @Test
+    void aSessionThatIsNotThereAndAnIdThatIsNoneAreNotFoundAsAnotherUsersIs() {
+        for (String id : java.util.Arrays.asList("no-such-session", "No Session Id", null)) {
+            assertThat(backend.sessions().get(id)).isEmpty();
+            assertThat(backend.conversations().get(id)).isEmpty();
+        }
+    }
+
+    @Test
     void aFileWithoutCreatorStaysReadableById() throws Exception {
         var old = files.save("old.txt", "text/plain",
                 new ByteArrayInputStream("old".getBytes(StandardCharsets.UTF_8)));

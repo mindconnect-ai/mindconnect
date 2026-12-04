@@ -144,10 +144,10 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public ManagedSession getSession(SessionId sessionId) {
+    public Optional<ManagedSession> findSession(SessionId sessionId) {
         // One session is read as it is now, and what is kept of it put right: after a crash it may say otherwise.
-        Session session = pin.kept(existing(sessionId));
-        return managed(session, lifecycle.refresh(session), agentRepository::find);
+        return sessionRepository.find(sessionId).map(pin::kept)
+                .map(session -> managed(session, lifecycle.refresh(session), agentRepository::find));
     }
 
     @Override

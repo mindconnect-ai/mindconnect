@@ -1,6 +1,7 @@
 package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.adminui.service.CallerSessionAccess;
+import ai.mindconnect.adminui.service.NoSessionManagement;
 import ai.mindconnect.adminui.service.SessionCostService;
 import ai.mindconnect.adminui.service.SessionServiceStub;
 import ai.mindconnect.agent.AgentId;
@@ -27,10 +28,10 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -57,10 +58,10 @@ class SignedOutCallerTest {
                 UserSkillDirectory.of("off"));
 
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(AgentManagement.class, () -> proxy(AgentManagement.class, "find", Optional.of(agent())));
-        registry.provide(SessionManagement.class, () -> proxy(SessionManagement.class, "list", List.of()));
+        registry.provide(AgentManagement.class, OneAgent::new);
+        registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.start();
-        var costs = new SessionCostService(new SessionServiceStub().service(),
+        var costs = new SessionCostService(new SessionServiceStub(),
                 new InMemoryLlmPriceRepository(LlmScopeSupplier.local()),
                 new InMemoryLlmConfigRepository(LlmScopeSupplier.local()));
         var usageController = new SessionUsageUiController(registry, costs,
@@ -91,11 +92,21 @@ class SignedOutCallerTest {
                 Optional.empty(), Optional.empty(), 0);
     }
 
-    @SuppressWarnings("unchecked")
-    private static <T> T proxy(Class<T> type, String method, Object answer) {
-        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (self, called, args) -> {
-            if (called.getName().equals(method)) return answer;
-            throw new UnsupportedOperationException(called.getName());
-        });
+    /** Only finds the agent; everything else fails. */
+    private static final class OneAgent implements AgentManagement {
+
+        @Override
+        public Optional<ManagedAgent> find(AgentId id) {
+            return Optional.of(agent());
+        }
+
+        @Override public List<ManagedAgent> list() { throw new UnsupportedOperationException(); }
+        @Override public Optional<ManagedAgent> findByName(String name) { throw new UnsupportedOperationException(); }
+        @Override public ManagedAgent create(ManagedAgent agent) { throw new UnsupportedOperationException(); }
+        @Override public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
+            throw new UnsupportedOperationException();
+        }
+        @Override public ManagedAgent copy(AgentId id) { throw new UnsupportedOperationException(); }
+        @Override public void delete(AgentId id) { throw new UnsupportedOperationException(); }
     }
 }

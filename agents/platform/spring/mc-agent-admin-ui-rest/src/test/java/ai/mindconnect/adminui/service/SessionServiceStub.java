@@ -2,13 +2,18 @@ package ai.mindconnect.adminui.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionUsage;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.Subscription;
 
-import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -17,7 +22,7 @@ import java.util.Optional;
  * sessions: the usage is counted by the runtime, the screens only ask. Everything else the port
  * offers fails, so a test notices when more is asked than it set up.
  */
-public final class SessionServiceStub {
+public final class SessionServiceStub implements SessionService {
 
     private final Map<SessionId, SessionUsage> withChildren = new HashMap<>();
 
@@ -27,15 +32,26 @@ public final class SessionServiceStub {
         return this;
     }
 
-    public SessionService service() {
-        return (SessionService) Proxy.newProxyInstance(getClass().getClassLoader(),
-                new Class<?>[]{SessionService.class}, (proxy, method, args) -> switch (method.getName()) {
-                    case "findSession" -> withChildren.containsKey((SessionId) args[0])
-                            ? Optional.of(new Session((SessionId) args[0], UserId.of("u"), Optional.empty(), null,
-                                    Map.of(), Instant.EPOCH))
-                            : Optional.empty();
-                    case "getUsageIncludingChildSessions" -> withChildren.get((SessionId) args[0]);
-                    default -> throw new UnsupportedOperationException(method.getName());
-                });
+    @Override
+    public Optional<Session> findSession(SessionId sessionId) {
+        return withChildren.containsKey(sessionId)
+                ? Optional.of(new Session(sessionId, UserId.of("u"), Optional.empty(), null, Map.of(), Instant.EPOCH))
+                : Optional.empty();
     }
+
+    @Override
+    public SessionUsage getUsageIncludingChildSessions(SessionId sessionId) {
+        return withChildren.get(sessionId);
+    }
+
+    @Override public Session open(SessionSpec spec) { throw new UnsupportedOperationException(); }
+    @Override public List<TurnMessage> getMessages(SessionId sessionId) { throw new UnsupportedOperationException(); }
+    @Override public List<Session> getSessions(UserId user) { throw new UnsupportedOperationException(); }
+    @Override public Session changeAgent(SessionId sessionId, AgentDefinition agent) {
+        throw new UnsupportedOperationException();
+    }
+    @Override public Subscription listen(SessionId sessionId, SessionListener listener) {
+        throw new UnsupportedOperationException();
+    }
+    @Override public SessionUsage getUsage(SessionId sessionId) { throw new UnsupportedOperationException(); }
 }

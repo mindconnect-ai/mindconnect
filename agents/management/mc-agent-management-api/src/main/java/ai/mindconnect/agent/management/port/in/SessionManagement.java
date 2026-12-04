@@ -117,12 +117,20 @@ public interface SessionManagement {
     }
 
     /**
-     * The session as it is now. What is kept of its status is put right on the way: after a crash
-     * it may say otherwise.
+     * The session as it is now; empty if there is no such session. What is kept of its status is put
+     * right on the way: after a crash it may say otherwise.
+     */
+    Optional<ManagedSession> findSession(SessionId sessionId);
+
+    /**
+     * As {@link #findSession}, for a session that has to be there.
      *
      * @throws IllegalArgumentException here and below, if there is no such session
      */
-    ManagedSession getSession(SessionId sessionId);
+    default ManagedSession getSession(SessionId sessionId) {
+        return findSession(sessionId).orElseThrow(() ->
+                new IllegalArgumentException("There is no session " + sessionId.value()));
+    }
 
     ManagedSession rename(SessionId sessionId, String title);
 
