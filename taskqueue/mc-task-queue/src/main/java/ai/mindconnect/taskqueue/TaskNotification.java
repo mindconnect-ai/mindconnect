@@ -14,6 +14,9 @@ import java.util.Map;
  * closes the lost-wakeup race a fast child would otherwise win against its
  * parent.
  *
+ * <p>One message the queue sends itself: {@link #childEnded}, to the parent of
+ * every task that turns terminal.
+ *
  * <p>Data-only and small, like {@link TaskRecord#payload()}: a pointer or a
  * short summary, not the child's actual output.
  *
@@ -27,6 +30,9 @@ public record TaskNotification(
         Instant at
 ) {
 
+    /** The payload key that marks {@link #childEnded}. */
+    public static final String CHILD_ENDED = "childEnded";
+
     public TaskNotification {
         payload = payload == null ? Map.of() : Map.copyOf(payload);
         at = at == null ? Instant.now() : at;
@@ -39,5 +45,20 @@ public record TaskNotification(
     /** A bare wakeup with no body — "look at me, something changed". */
     public static TaskNotification from(String fromTaskId) {
         return new TaskNotification(fromTaskId, Map.of(), Instant.now());
+    }
+
+    /**
+     * The message the queue itself leaves with a parent when one of its
+     * sub-tasks turns terminal — sent by {@link TaskStore#finish}, never by a
+     * worker. It says who ended and nothing else, so one that arrives twice
+     * is harmless: what became of the child is read from its record.
+     */
+    public static TaskNotification childEnded(String childTaskId) {
+        return from(childTaskId, Map.of(CHILD_ENDED, true));
+    }
+
+    /** Whether this is the queue's {@link #childEnded} message rather than mail a task or a caller sent. */
+    public boolean tellsChildEnded() {
+        return Boolean.TRUE.equals(payload.get(CHILD_ENDED));
     }
 }

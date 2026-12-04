@@ -99,6 +99,9 @@ queue.register("parent", ctx -> {
         ctx.updateState(Map.of("phase", "await"));
         return TaskOutcome.suspendUntilChildren();           // no ids to collect
     }
+    if (ctx.children().stream().anyMatch(child -> !child.status().terminal())) {
+        return TaskOutcome.suspendUntilChildren();           // woken per child: park on the rest
+    }
     return TaskOutcome.done(join(ctx.children()));          // results from the tree
 });
 ```
@@ -117,8 +120,12 @@ child with no registered worker ends up CANCELLED like the rest.
 `suspendUntil(ids)` is a **join**: the store owns the waiting set, strikes out
 every awaited task that turns terminal, and wakes the parent when the last one
 is gone. **A notification always wakes too** — there is no flag to ask for it:
-a message is a wakeup, full stop. The two facts stay separate and both stay
-honest across every wake:
+a message is a wakeup, full stop. **The queue sends one itself** to the parent
+of every task that ends (`TaskNotification.childEnded`, told apart by
+`tellsChildEnded()`), in the same step that makes the child terminal — so a
+parent is woken by each child without the child doing anything, and
+`notifyParent` is for what a child has to say while it still runs. The two
+facts stay separate and both stay honest across every wake:
 
 ```java
 queue.register("child", ctx -> {

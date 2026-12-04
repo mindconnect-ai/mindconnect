@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -63,9 +64,14 @@ public class ScrapePageWorker implements TaskWorker {
         boolean isRoot = payload.get("crawlId") == null;
         String crawlId = isRoot ? ctx.task().id() : (String) payload.get("crawlId");
 
-        if (ctx.isResumed()) {                       // the pages below me are done
+        if (ctx.isResumed()) {
+            // Woken by every page below me that ended; done when none is left.
+            List<TaskRecord> children = ctx.children();
+            if (children.stream().anyMatch(child -> !child.status().terminal())) {
+                return TaskOutcome.suspendUntilChildren();
+            }
             int below = 0;
-            for (TaskRecord child : ctx.children()) {
+            for (TaskRecord child : children) {
                 below += intVal(child.state(), "subtreePages", 0);
             }
             return finish(ctx, isRoot, crawlId, outputDir, 1 + below);

@@ -185,7 +185,14 @@ public final class InMemoryTaskStore implements TaskStore {
     public synchronized List<TaskRecord> finish(TaskRecord terminal) {
         TaskRecord existing = tasks.get(terminal.id());
         tasks.put(terminal.id(), mergedSave(existing, terminal));
-        return wake(terminal.id());
+        List<TaskRecord> woken = wake(terminal.id());
+        TaskRecord parent = terminal.parentTaskId() == null ? null : tasks.get(terminal.parentTaskId());
+        if (parent != null) {
+            TaskRecord told = parent.childEnded(terminal.id());
+            tasks.put(told.id(), told);
+            if (parent.status() == TaskStatus.SUSPENDED) woken.add(told);
+        }
+        return woken;
     }
 
     /** Waking is part of turning terminal. */

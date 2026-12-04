@@ -153,6 +153,16 @@ public record TaskRecord(
         return status == TaskStatus.SUSPENDED ? updated.requeued() : updated;
     }
 
+    /**
+     * A sub-task of this task turned terminal: {@link TaskNotification#childEnded}
+     * arrives like any other message, so a suspended parent is woken by every
+     * child that ends, not only by the last. A parent that is terminal itself
+     * hears nothing.
+     */
+    public TaskRecord childEnded(String childTaskId) {
+        return status.terminal() ? this : notified(TaskNotification.childEnded(childTaskId));
+    }
+
     /** Mailbox emptied because its messages were handed to a running worker. */
     public TaskRecord withDrainedMailbox() {
         return new TaskRecord(id, type, status, payload, priority, parentTaskId,

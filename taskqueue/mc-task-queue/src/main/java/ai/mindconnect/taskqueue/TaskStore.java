@@ -76,18 +76,19 @@ public interface TaskStore {
 
     /**
      * THE terminal transition — the one door every task leaves through:
-     * persists {@code terminal} AND strikes it out of every waiting set,
-     * requeueing (waking) SUSPENDED tasks with nothing left to wait for, in
-     * ONE atomic step. Because persisting and waking cannot come apart, a
-     * crash can no longer fall between "the child is done" and "the parent
-     * knows" — the lost wake is impossible by construction, not swept up
-     * after the fact.
+     * persists {@code terminal}, strikes it out of every waiting set,
+     * requeueing (waking) SUSPENDED tasks with nothing left to wait for, AND
+     * tells its parent ({@link TaskRecord#childEnded}), which wakes a
+     * SUSPENDED parent whatever else it still waits for — in ONE atomic step.
+     * Because persisting and waking cannot come apart, a crash can no longer
+     * fall between "the child is done" and "the parent knows" — the lost wake
+     * is impossible by construction, not swept up after the fact.
      *
      * <p>The record still owns the transition: callers pass
      * {@code record.completed(...)}, {@code .failed(...)} or
      * {@code .cancelled()} — the store only makes it durable and audible.
      *
-     * @return the tasks this termination woke, ready to claim
+     * @return the tasks this termination woke, ready to claim, each once
      * @throws LeaseLostException when this attempt no longer owns the task
      */
     List<TaskRecord> finish(TaskRecord terminal);

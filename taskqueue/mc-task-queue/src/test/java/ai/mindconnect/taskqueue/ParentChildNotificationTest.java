@@ -73,6 +73,7 @@ class ParentChildNotificationTest {
             List<String> collected = new ArrayList<>((List<String>) ctx.state().get("collected"));
             List<String> thisRound = new ArrayList<>();
             for (TaskNotification n : ctx.notifications()) {
+                if (n.tellsChildEnded()) continue;       // the queue's own word that a child ended
                 thisRound.add((String) n.payload().get("child"));
             }
             wakeups.add(thisRound);
@@ -120,7 +121,7 @@ class ParentChildNotificationTest {
                 assertThat(childDone.await(5, TimeUnit.SECONDS)).isTrue();
                 return TaskOutcome.suspendUntilNotified();
             }
-            return TaskOutcome.done("saw " + ctx.notifications().size() + " message(s)");
+            return TaskOutcome.done("saw " + reports(ctx) + " message(s)");
         });
 
         String parentId = queue.submit(TaskSubmission.of("slow-parent", Map.of()));
@@ -208,8 +209,8 @@ class ParentChildNotificationTest {
                 ctx.updateState(Map.of("phase", "await"));
                 return TaskOutcome.suspendUntilChildren();
             }
-            delivered.add(ctx.notifications().size());
-            return TaskOutcome.done("saw " + ctx.notifications().size());
+            delivered.add(reports(ctx));
+            return TaskOutcome.done("saw " + reports(ctx));
         });
 
         List<String> parked = new CopyOnWriteArrayList<>();
@@ -232,6 +233,11 @@ class ParentChildNotificationTest {
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /** What the children themselves sent, without the queue's own word that one of them ended. */
+    private static int reports(TaskContext ctx) {
+        return (int) ctx.notifications().stream().filter(n -> !n.tellsChildEnded()).count();
+    }
 
     private static List<String> sorted(List<String> values) {
         List<String> copy = new ArrayList<>(values);

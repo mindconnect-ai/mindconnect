@@ -77,7 +77,9 @@ public interface TaskContext {
     /**
      * The messages handed to this execution — everything that arrived since the
      * previous round, in arrival order. Delivered once: a notification sent
-     * while this task is running shows up on the NEXT round, not here.
+     * while this task is running shows up on the NEXT round, not here. Among
+     * them is the queue's own word for every sub-task that ended
+     * ({@link TaskNotification#tellsChildEnded()}).
      */
     List<TaskNotification> notifications();
 
@@ -88,6 +90,10 @@ public interface TaskContext {
      */
     boolean notifyTask(String taskId, Map<String, Object> payload);
 
-    /** {@link #notifyTask} aimed at this task's parent; false when it has none. */
+    /**
+     * {@link #notifyTask} aimed at this task's parent; false when it has none.
+     * For what the parent should hear while this task still runs — that it
+     * ended, the queue tells the parent itself ({@link TaskNotification#childEnded}).
+     */
     boolean notifyParent(Map<String, Object> payload);
 }
