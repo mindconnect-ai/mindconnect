@@ -86,26 +86,26 @@ class TurnOnFilesAfterRestartTest {
         Session session;
         Turn waiting;
         try (SessionRuntime before = runtime(directory)) {
-            session = before.open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
             model.answer(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
-            waiting = before.run(TurnRequest.text(session.id(), "Deploy it."));
+            waiting = before.turnService().run(TurnRequest.text(session.id(), "Deploy it."));
             assertThat(waiting.waitsForAnswer()).isTrue();
         }
 
         try (SessionRuntime after = runtime(directory)) {
-            Session resumed = after.getSession(session.id());
-            Optional<Turn> open = turnService().unfinishedTurn(resumed.id());
+            Session resumed = after.sessionService().findSession(session.id()).orElseThrow();
+            Optional<Turn> open = turnService().findUnfinishedTurn(resumed.id());
 
             assertThat(open).hasValueSatisfying(turn -> {
                 assertThat(turn.id()).isEqualTo(waiting.id());
                 assertThat(turn.waitsForAnswer()).isTrue();
             });
             model.answer(TurnMessage.assistant("Deployed."));
-            Turn ended = after.resume(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
+            Turn ended = after.turnService().resume(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");
-            assertThat(turnService().unfinishedTurn(resumed.id())).isEmpty();
+            assertThat(turnService().findUnfinishedTurn(resumed.id())).isEmpty();
         }
     }
 
@@ -118,23 +118,23 @@ class TurnOnFilesAfterRestartTest {
         Session session;
         TurnId running;
         try (SessionRuntime before = runtime(directory)) {
-            session = before.open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
             running = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();                    // the model call is under way when the runtime closes
         }
 
         try (SessionRuntime after = runtime(directory)) {
-            Session resumed = after.getSession(session.id());
+            Session resumed = after.sessionService().findSession(session.id()).orElseThrow();
 
             // The queue runs a turn once the runtime's turn service is first used — here by this question.
-            assertThat(turnService().unfinishedTurn(resumed.id())).hasValueSatisfying(turn ->
+            assertThat(turnService().findUnfinishedTurn(resumed.id())).hasValueSatisfying(turn ->
                     assertThat(turn.id()).isEqualTo(running));
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");
             model.answer(TurnMessage.assistant("Deployed."));
             Turn ended = turnService().awaitStandstill(running);
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(turnService().unfinishedTurn(resumed.id())).isEmpty();
+            assertThat(turnService().findUnfinishedTurn(resumed.id())).isEmpty();
         }
     }
 
@@ -148,7 +148,7 @@ class TurnOnFilesAfterRestartTest {
         Session session;
         TurnId handedBack;
         try (SessionRuntime before = runtime(directory)) {
-            session = before.open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
             handedBack = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();                    // closed mid model call: handed back as queued
         }
@@ -156,9 +156,9 @@ class TurnOnFilesAfterRestartTest {
         TurnId queued;
         try (SessionRuntime reading = runtimeBuilder(directory).setting(TaskQueuePlugin.RUN_WORKERS, false)
                 .build()) {
-            Session found = reading.getSession(session.id());
+            Session found = reading.sessionService().findSession(session.id()).orElseThrow();
             // Handed back, it reads as begun (RUNNING) until a worker takes it up again.
-            assertThat(turnService().unfinishedTurn(found.id())).hasValueSatisfying(turn ->
+            assertThat(turnService().findUnfinishedTurn(found.id())).hasValueSatisfying(turn ->
                     assertThat(turn.id()).isEqualTo(handedBack));
             queued = turnService().submit(TurnRequest.text(session.id(), "And test it."), TurnListener.NOBODY);
             assertThat(model.isAskedWithin(Duration.ofMillis(500))).as("nothing runs without workers").isFalse();
@@ -167,8 +167,8 @@ class TurnOnFilesAfterRestartTest {
         }
 
         try (SessionRuntime after = runtime(directory)) {
-            Session resumed = after.getSession(session.id());
-            assertThat(turnService().unfinishedTurn(resumed.id())).hasValueSatisfying(turn ->
+            Session resumed = after.sessionService().findSession(session.id()).orElseThrow();
+            assertThat(turnService().findUnfinishedTurn(resumed.id())).hasValueSatisfying(turn ->
                     assertThat(turn.id()).isEqualTo(handedBack));
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");
             model.answer(TurnMessage.assistant("Deployed."));
@@ -177,7 +177,7 @@ class TurnOnFilesAfterRestartTest {
             model.answer(TurnMessage.assistant("Tested."));
             assertThat(turnService().awaitStandstill(queued).status())
                     .isEqualTo(TurnStatus.COMPLETED);
-            assertThat(turnService().unfinishedTurn(resumed.id())).isEmpty();
+            assertThat(turnService().findUnfinishedTurn(resumed.id())).isEmpty();
         }
     }
 
@@ -192,7 +192,7 @@ class TurnOnFilesAfterRestartTest {
         TurnId running;
         Path live = directory.resolve("live");
         try (SessionRuntime before = runtime(live)) {
-            session = before.open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
             running = turnService().submit(TurnRequest.text(session.id(), "Deploy it."), TurnListener.NOBODY);
             model.nextRequest();
             // What a crash leaves: the files as they are while the model call is under way.
@@ -201,13 +201,13 @@ class TurnOnFilesAfterRestartTest {
         }
 
         try (SessionRuntime after = runtime(crashed)) {
-            Session resumed = after.getSession(session.id());
+            Session resumed = after.sessionService().findSession(session.id()).orElseThrow();
 
             assertThat(turnService().findTurn(running)).hasValueSatisfying(turn ->
                     assertThat(turn.status()).isEqualTo(TurnStatus.FAILED));
-            assertThat(turnService().unfinishedTurn(resumed.id())).isEmpty();
+            assertThat(turnService().findUnfinishedTurn(resumed.id())).isEmpty();
             model.answer(TurnMessage.assistant("Hello again."));
-            assertThat(after.ask(resumed.id(), "Are you there?")).isEqualTo("Hello again.");
+            assertThat(after.turnService().ask(resumed.id(), "Are you there?")).isEqualTo("Hello again.");
         }
     }
 

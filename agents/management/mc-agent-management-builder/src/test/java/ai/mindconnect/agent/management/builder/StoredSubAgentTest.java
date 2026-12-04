@@ -60,9 +60,9 @@ class StoredSubAgentTest {
             ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(
                     AgentDefinition.of("lead", "Leads.", "Lead instructions.").withSubAgents(List.of("researcher"))));
             ManagedSession opened = runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
-            Session session = runtime.sessionRuntime().getSession(opened.id());
+            Session session = runtime.sessionRuntime().sessionService().findSession(opened.id()).orElseThrow();
 
-            runtime.sessionRuntime().ask(session.id(), "Research it.");
+            runtime.turnService().ask(session.id(), "Research it.");
 
             assertThat(model.instructions).hasSizeGreaterThanOrEqualTo(3);
             assertThat(model.instructions.get(0)).contains("Lead instructions.");
@@ -91,7 +91,7 @@ class StoredSubAgentTest {
             ManagedSession lead = leadAsksResearcher(registry, runtime);
 
             SessionManagement sessions = registry.get(SessionManagement.class);
-            assertThat(sessions.children(lead.id())).singleElement().satisfies(child ->
+            assertThat(sessions.getChildren(lead.id())).singleElement().satisfies(child ->
                     assertThat(child.metadata()).as("everything inherited, the stored agent's id too")
                             .containsEntry(ManagedSession.AGENT_ID, lead.agentId().orElseThrow().value()));
         }
@@ -122,7 +122,7 @@ class StoredSubAgentTest {
         ManagedAgent lead = agents.create(ManagedAgent.of(
                 AgentDefinition.of("lead", "Leads.", "Lead instructions.").withSubAgents(List.of("researcher"))));
         ManagedSession opened = sessions.open(sessions.specOn(UserId.of("ada"), lead.id()));
-        runtime.ask(opened.id(), "Research it.");
+        runtime.turnService().ask(opened.id(), "Research it.");
         return opened;
     }
 

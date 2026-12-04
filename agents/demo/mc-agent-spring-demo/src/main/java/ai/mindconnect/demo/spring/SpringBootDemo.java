@@ -57,10 +57,10 @@ public class SpringBootDemo {
         return args -> {
             AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
                     .withTools("current_time");
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String question = "What time is it in Canberra?";
             System.out.println("> " + question);
-            System.out.println(runtime.ask(session.id(), question));
+            System.out.println(runtime.turnService().ask(session.id(), question));
         };
     }
 }

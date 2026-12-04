@@ -119,7 +119,7 @@ new SessionRuntimeBuilder()
 ```
 
 A runtime started anew over the same directory finds a waiting turn with
-`TurnService.unfinishedTurn(sessionId)` and goes on with it through `runtime.resume(turnId, …)`
+`TurnService.findUnfinishedTurn(sessionId)` and goes on with it through `runtime.resume(turnId, …)`
 (`RestartDemo`). What happens to a turn that was in the middle of a model call:
 
 - **The runtime was closed**: the queue hands the turn back as queued, and the next

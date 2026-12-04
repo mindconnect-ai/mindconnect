@@ -55,7 +55,7 @@ public final class SessionTableComponent implements UiComponent {
 
     @Override
     public UiTable render() {
-        List<ManagedSession> ofAgent = sessionManagement.list(UserId.of(userId), agent);
+        List<ManagedSession> ofAgent = sessionManagement.getSessions(UserId.of(userId), agent);
 
         var table = UiTable.of(id(), "Sessions").stackOnMobile(true)
                 .action(UiAction.primary("new-session", "New Session").icon("add")

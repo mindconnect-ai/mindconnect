@@ -93,7 +93,7 @@ class SessionAutoConfigurationTest {
                             .flatMap(resolver -> resolver.forSession(session).resolve("helper").stream())
                             .map(AgentDefinition::name)).contains("helper");
                     // The same session, as the management API lists it.
-                    assertThat(context.getBean(SessionManagement.class).list(UserId.of("ada")))
+                    assertThat(context.getBean(SessionManagement.class).getSessions(UserId.of("ada")))
                             .extracting(listed -> listed.id()).containsExactly(session.id());
                     assertThat(dataDirectory.resolve("test/sessions/" + session.id().value() + "/runtime-session.json"))
                             .exists();

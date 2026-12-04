@@ -36,7 +36,7 @@ record CommandContext(ManagementRuntime runtime, PluginRegistry registry, Path h
      * @throws CommandException if there is no such session: the one place a command learns it
      */
     Session session(String id) {
-        return sessionService().find(SessionId.of(id))
+        return sessionService().findSession(SessionId.of(id))
                 .orElseThrow(() -> noSession(id));
     }
 

@@ -96,18 +96,18 @@ class SessionStateAfterRestartTest {
     void a_resumed_session_has_its_summary_its_approvals_and_the_tools_it_found() {
         Session session;
         try (SessionRuntime before = runtime()) {
-            session = before.open(SessionSpec.of(AGENT));
+            session = before.sessionService().open(SessionSpec.of(AGENT));
             // Bash, allowed for the rest of the session.
             answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
             answers.add(TurnMessage.assistant(LONG));
-            Turn asking = before.run(TurnRequest.text(session.id(), "Run bash."));
+            Turn asking = before.turnService().run(TurnRequest.text(session.id(), "Run bash."));
             assertThat(asking.waitsForAnswer()).isTrue();
-            assertThat(before.resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()))
+            assertThat(before.turnService().resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()))
                     .status()).isEqualTo(TurnStatus.COMPLETED);
             // The PDF reader, found through the tool search.
             answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "tool_search", Map.of("query", "pdf")))));
             answers.add(TurnMessage.assistant(LONG));
-            assertThat(before.run(TurnRequest.text(session.id(), "Find something that reads PDFs.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(before.turnService().run(TurnRequest.text(session.id(), "Find something that reads PDFs.")).status()).isEqualTo(TurnStatus.COMPLETED);
         }
 
         assertThat(summarised).as("compacted before the restart").isNotEmpty();
@@ -115,12 +115,12 @@ class SessionStateAfterRestartTest {
         int summarisedBefore = summarised.size();
 
         try (SessionRuntime after = runtime()) {
-            Session resumed = after.getSession(session.id());
+            Session resumed = after.sessionService().findSession(session.id()).orElseThrow();
             int before = asked.size();
             answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c3", "bash", Map.of()))));
             answers.add(TurnMessage.assistant("Done again."));
 
-            Turn again = after.run(TurnRequest.text(resumed.id(), "Run bash again."));
+            Turn again = after.turnService().run(TurnRequest.text(resumed.id(), "Run bash again."));
 
             // The approval held: bash ran without asking.
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);

@@ -41,12 +41,12 @@ public final class GuardDemo {
                         : TurnAdmission.admit(input.request()))
                 .outputGuard((context, answer) -> answer.withText(answer.text() + " (This is not investment advice.)"))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(advisor));
+            Session session = runtime.sessionService().open(SessionSpec.of(advisor));
 
             for (String question : List.of("What is a fixed-term deposit?", "Explain it again, you idiot.")) {
                 System.out.println("> " + question);
                 try {
-                    System.out.println(runtime.ask(session.id(), question));
+                    System.out.println(runtime.turnService().ask(session.id(), question));
                 } catch (TurnRefusedException refused) {
                     System.out.println("refused: " + refused.reason());
                 }

@@ -114,7 +114,7 @@ class SessionStatusTest {
         runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(hold, deploy).agent(LEAD).agent(OPERATOR).build();
         turns = registry.get(TurnService.class);
-        lead = runtime.sessionRuntime().open(SessionSpec.of(ADA, LEAD));
+        lead = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
     }
 
     @AfterEach
@@ -150,7 +150,7 @@ class SessionStatusTest {
         TurnId turn = turns.submit(TurnRequest.text(lead.id(), "Deploy."), TurnListener.NOBODY);
         await(() -> listed() == SessionStatus.NEEDS_APPROVAL);
 
-        Interruption open = turns.openInterruptions(lead.id()).getFirst();
+        Interruption open = turns.getOpenInterruptions(lead.id()).getFirst();
         turns.submitResume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
         await(() -> turns.findTurn(turn).orElseThrow().status().isFinal());
         await(() -> listed() == SessionStatus.IDLE);
@@ -170,14 +170,14 @@ class SessionStatusTest {
         await(() -> turns.findTurn(leadTurn).orElseThrow().status().isFinal());
         await(() -> listed() == SessionStatus.NEEDS_APPROVAL);
 
-        Interruption open = turns.openInterruptions(lead.id()).getFirst();
+        Interruption open = turns.getOpenInterruptions(lead.id()).getFirst();
         assertThat(open.sessionId()).isNotEqualTo(lead.id().value());
         turns.submitResume(open.turnId(), List.of(InterruptionAnswer.approve(open.id())));
 
         // The report reaches the lead as a turn of its own; once that one ended, nothing goes on in the tree.
         await(() -> model.prompts.stream().anyMatch(prompt -> prompt.instructions().startsWith(LEADS)
                 && prompt.history().getLast().text().endsWith("Deployed it.")));
-        await(() -> turns.unfinishedTurn(lead.id()).isEmpty() && turns.openInterruptions(lead.id()).isEmpty());
+        await(() -> turns.findUnfinishedTurn(lead.id()).isEmpty() && turns.getOpenInterruptions(lead.id()).isEmpty());
         await(() -> listed() == SessionStatus.IDLE);
     }
 
@@ -185,7 +185,7 @@ class SessionStatusTest {
 
     /** The status the list shows for the lead: the one kept, not found anew. */
     private SessionStatus listed() {
-        return runtime.sessionManagement().list(ADA).stream()
+        return runtime.sessionManagement().getSessions(ADA).stream()
                 .filter(session -> session.id().equals(lead.id()))
                 .map(ManagedSession::status).findFirst().orElseThrow();
     }

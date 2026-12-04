@@ -113,7 +113,7 @@ public final class TurnWatch implements AutoCloseable {
                     // The watch draws turns; what changes about the sessions the user's stream tells.
                 }
             });
-            this.missed = turnService.unfinishedTurn(chat).map(Turn::id).orElse(null);
+            this.missed = turnService.findUnfinishedTurn(chat).map(Turn::id).orElse(null);
         }
     }
 
@@ -146,7 +146,7 @@ public final class TurnWatch implements AutoCloseable {
         if (question.interruptionAnswer().isPresent()) {
             drawer.settled(questionId);
         } else {
-            turnService.openInterruptions(chat).stream()
+            turnService.getOpenInterruptions(chat).stream()
                     .filter(open -> open.id().equals(questionId)).findFirst().ifPresent(drawer::asked);
         }
     }
@@ -204,14 +204,14 @@ public final class TurnWatch implements AutoCloseable {
      */
     public synchronized void pageAttached() {
         if (drawing == null) {
-            turnService.unfinishedTurn(chat).ifPresent(turn -> begin(turn.id()));
+            turnService.findUnfinishedTurn(chat).ifPresent(turn -> begin(turn.id()));
         }
         drawOpen();
     }
 
     /** Draws what waits in the tree as the turn service lists it now, the list a page rendered now draws from. */
     private void drawOpen() {
-        turnService.openInterruptions(chat).forEach(drawer::asked);
+        turnService.getOpenInterruptions(chat).forEach(drawer::asked);
     }
 
     private void begin(TurnId turn) {

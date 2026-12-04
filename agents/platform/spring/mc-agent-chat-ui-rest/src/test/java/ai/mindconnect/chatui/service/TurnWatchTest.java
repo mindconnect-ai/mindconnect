@@ -68,10 +68,10 @@ class TurnWatchTest {
 
     private final TurnService turnService = (TurnService) Proxy.newProxyInstance(
             TurnService.class.getClassLoader(), new Class<?>[]{TurnService.class}, (proxy, method, args) -> {
-                if (method.getName().equals("unfinishedTurn") && args[0].equals(CHAT)) {
+                if (method.getName().equals("findUnfinishedTurn") && args[0].equals(CHAT)) {
                     return Optional.ofNullable(unfinished);
                 }
-                if (method.getName().equals("openInterruptions") && args[0].equals(CHAT)) {
+                if (method.getName().equals("getOpenInterruptions") && args[0].equals(CHAT)) {
                     return open;
                 }
                 if (method.getName().equals("findTurn")) {

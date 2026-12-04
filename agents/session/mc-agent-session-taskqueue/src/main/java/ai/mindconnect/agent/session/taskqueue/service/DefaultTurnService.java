@@ -126,7 +126,7 @@ public final class DefaultTurnService implements TurnService {
     /**
      * Lines up a turn a tool call handed to a sub-agent session, which the
      * call submits as its child: in the session's line it is the turn
-     * {@link #unfinishedTurn} finds while it runs, so a message sent to that
+     * {@link #findUnfinishedTurn} finds while it runs, so a message sent to that
      * session meanwhile is steered into it instead of starting a second turn.
      *
      * @return the turn of the session it has to wait for, empty when none
@@ -142,17 +142,17 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public List<WaitingMessage> waitingMessages(SessionId sessionId) {
+    public List<WaitingMessage> getWaitingMessages(SessionId sessionId) {
         return inbox.waitingMessages(sessionId);
     }
 
     @Override
-    public boolean withdraw(SessionId sessionId, String messageId) {
+    public boolean withdrawMessage(SessionId sessionId, String messageId) {
         return inbox.withdraw(sessionId, messageId);
     }
 
     @Override
-    public int withdrawAll(SessionId sessionId) {
+    public int withdrawAllMessages(SessionId sessionId) {
         return inbox.withdrawAll(sessionId);
     }
 
@@ -162,7 +162,7 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public Optional<Turn> unfinishedTurn(SessionId sessionId) {
+    public Optional<Turn> findUnfinishedTurn(SessionId sessionId) {
         return turnTaskMapper.unfinishedTurns(sessionId).stream().findFirst();
     }
 
@@ -185,7 +185,7 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public List<Interruption> openInterruptions(SessionId sessionId) {
+    public List<Interruption> getOpenInterruptions(SessionId sessionId) {
         return openInterruptions(unfinishedTurnsOfTree(sessionId));
     }
 
@@ -197,7 +197,7 @@ public final class DefaultTurnService implements TurnService {
     /** The turn that has not ended of the session and of each session beneath it, the session's own first. */
     private List<Turn> unfinishedTurnsOfTree(SessionId sessionId) {
         List<Turn> unfinished = new ArrayList<>();
-        unfinishedTurn(sessionId).ifPresent(unfinished::add);
+        findUnfinishedTurn(sessionId).ifPresent(unfinished::add);
         for (SessionId child : childSessions.apply(sessionId)) {
             unfinished.addAll(unfinishedTurnsOfTree(child));
         }

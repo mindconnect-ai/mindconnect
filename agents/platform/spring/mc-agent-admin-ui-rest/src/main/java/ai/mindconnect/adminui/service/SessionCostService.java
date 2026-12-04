@@ -44,15 +44,15 @@ public class SessionCostService {
 
     /** What the session and every session under it cost; empty for no such session. */
     public Optional<SessionCost> costOf(SessionId sessionId) {
-        return sessionService.find(sessionId).map(Session::id).map(sessionService::usageIncludingChildSessions).map(this::costOf);
+        return sessionService.findSession(sessionId).map(Session::id).map(sessionService::getUsageIncludingChildSessions).map(this::costOf);
     }
 
     /** What {@code sessions} cost together, each with the sessions under it; a session gone meanwhile adds nothing. */
     public SessionCost costOf(List<ManagedSession> sessions) {
         SessionUsage total = SessionUsage.NONE;
         for (ManagedSession session : sessions) {
-            total = total.plus(sessionService.find(session.id())
-                    .map(Session::id).map(sessionService::usageIncludingChildSessions).orElse(SessionUsage.NONE));
+            total = total.plus(sessionService.findSession(session.id())
+                    .map(Session::id).map(sessionService::getUsageIncludingChildSessions).orElse(SessionUsage.NONE));
         }
         return costOf(total);
     }

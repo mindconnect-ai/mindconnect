@@ -195,7 +195,7 @@ class BackgroundSubAgentTest {
         assertThat(waiting.status()).isEqualTo(TurnStatus.INTERRUPTED);
         Turn background = awaitRest(backgroundTurn());
         turns.submitResume(background.id(), List.of(InterruptionAnswer.approve(background.interruptions().get(0).id())));
-        await(() -> turns.waitingMessages(lead.id()).stream().anyMatch(message -> message.text().equals(REPORT)));
+        await(() -> turns.getWaitingMessages(lead.id()).stream().anyMatch(message -> message.text().equals(REPORT)));
 
         turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
         Turn ended = awaitRest(leadTurn);
@@ -203,7 +203,7 @@ class BackgroundSubAgentTest {
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Both ran.");
         assertThat(turns.getMessages(ended.sessionId(), leadTurn)).extracting(TurnMessage::text).contains(REPORT);
-        assertThat(turns.unfinishedTurn(lead.id())).isEmpty();
+        assertThat(turns.findUnfinishedTurn(lead.id())).isEmpty();
     }
 
     @Test
@@ -274,8 +274,8 @@ class BackgroundSubAgentTest {
     /** The turn of the lead's sub-agent session operator-1 that has not ended. */
     private TurnId backgroundTurn() throws InterruptedException {
         Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
-        await(() -> turns.unfinishedTurn(child.id()).isPresent());
-        return turns.unfinishedTurn(child.id()).orElseThrow().id();
+        await(() -> turns.findUnfinishedTurn(child.id()).isPresent());
+        return turns.findUnfinishedTurn(child.id()).orElseThrow().id();
     }
 
     /** Waits until the turn stands still: ended, or interrupted and waiting for an answer. */

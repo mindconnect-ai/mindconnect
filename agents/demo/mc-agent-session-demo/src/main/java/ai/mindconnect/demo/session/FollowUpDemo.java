@@ -40,17 +40,17 @@ public final class FollowUpDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String compare = "Compare the three vendors by price, one line each.";
             String cheapest = "Which of them is the cheapest? One sentence.";
 
             // Each answer printed whole once its turn is over: the two turns' tokens would interleave.
-            TurnId comparison = runtime.submit(TurnRequest.text(session.id(), compare), event -> { });
+            TurnId comparison = runtime.turnService().submit(TurnRequest.text(session.id(), compare), event -> { });
             // Asked while the first turn runs: it waits in line behind it, so both are over when it returns.
-            Turn answer = runtime.run(TurnRequest.text(session.id(), cheapest));
+            Turn answer = runtime.turnService().run(TurnRequest.text(session.id(), cheapest));
 
             System.out.println("> " + compare);
-            System.out.println(runtime.getTurn(comparison).text());
+            System.out.println(runtime.turnService().findTurn(comparison).orElseThrow().text());
             System.out.println("> " + cheapest);
             System.out.println(answer.text());
         }

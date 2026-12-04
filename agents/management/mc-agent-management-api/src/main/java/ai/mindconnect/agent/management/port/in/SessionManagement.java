@@ -33,11 +33,11 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 public interface SessionManagement {
 
     /** A user's sessions that stand under no other, newest first. */
-    List<ManagedSession> list(UserId user);
+    List<ManagedSession> getSessions(UserId user);
 
-    /** Of {@link #list(UserId)}, the sessions that run on the stored agent {@code agent}, newest first. */
-    default List<ManagedSession> list(UserId user, AgentId agent) {
-        return list(user).stream().filter(session -> session.agentId().filter(agent::equals).isPresent()).toList();
+    /** Of {@link #getSessions(UserId)}, the sessions that run on the stored agent {@code agent}, newest first. */
+    default List<ManagedSession> getSessions(UserId user, AgentId agent) {
+        return getSessions(user).stream().filter(session -> session.agentId().filter(agent::equals).isPresent()).toList();
     }
 
     /**
@@ -90,23 +90,23 @@ public interface SessionManagement {
     /**
      * Like {@link #fork}, but opened under this session: it starts with everything said so far and
      * knows the session it came from as its parent — the whole context, and somewhere to report back to.
-     * It is among the source's {@link #children}.
+     * It is among the source's {@link #getChildren}.
      */
     ManagedSession forkAsChild(SessionId sessionId);
 
     /** The sessions under this one — its sub-agents' and its forks taken as children — oldest first. */
-    List<ManagedSession> children(SessionId sessionId);
+    List<ManagedSession> getChildren(SessionId sessionId);
 
     /**
-     * Every session under this one, at any depth: its {@link #children} first, then theirs, breadth
+     * Every session under this one, at any depth: its {@link #getChildren} first, then theirs, breadth
      * first. Each session once, even where a parent link were to point back up.
      */
-    default List<ManagedSession> descendants(SessionId sessionId) {
+    default List<ManagedSession> getDescendants(SessionId sessionId) {
         List<ManagedSession> found = new java.util.ArrayList<>();
         java.util.Set<SessionId> seen = new java.util.HashSet<>(List.of(sessionId));
         java.util.ArrayDeque<SessionId> frontier = new java.util.ArrayDeque<>(List.of(sessionId));
         while (!frontier.isEmpty()) {
-            for (ManagedSession child : children(frontier.poll())) {
+            for (ManagedSession child : getChildren(frontier.poll())) {
                 if (seen.add(child.id())) {
                     found.add(child);
                     frontier.add(child.id());
@@ -170,7 +170,7 @@ public interface SessionManagement {
      * The definition the session's next turn runs on: the session's copy. Empty for a session without
      * an agent.
      */
-    Optional<AgentDefinition> agentOf(SessionId sessionId);
+    Optional<AgentDefinition> findAgent(SessionId sessionId);
 
     /**
      * Deletes the session with what was said in it and every session under
@@ -230,7 +230,7 @@ public interface SessionManagement {
      * its status changed — what goes on in the sessions beneath it shows in that status. Never what
      * a turn says. What a list of sessions follows, each listener on a thread of its own.
      *
-     * <p>From now on: how the sessions stand is read with {@link #list}.
+     * <p>From now on: how the sessions stand is read with {@link #getSessions}.
      */
     Subscription listen(UserId user, SessionLifecycleListener listener);
 }

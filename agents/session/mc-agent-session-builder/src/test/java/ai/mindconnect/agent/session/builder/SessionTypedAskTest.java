@@ -57,14 +57,14 @@ class SessionTypedAskTest {
                 .answer("Three desks, all in Bremen.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.open(SessionSpec.of(CLERK));
+            Session session = runtime.sessionService().open(SessionSpec.of(CLERK));
 
-            Stock stock = runtime.run(TurnRequest.text(session.id(), "How many desks?").answerAs(Stock.class)).answer(Stock.class);
-            String further = runtime.ask(session.id(), "Say it in words.");
+            Stock stock = runtime.turnService().run(TurnRequest.text(session.id(), "How many desks?").answerAs(Stock.class)).answer(Stock.class);
+            String further = runtime.turnService().ask(session.id(), "Say it in words.");
 
             assertThat(stock).isEqualTo(new Stock("desk", 3, List.of("Bremen")));
             assertThat(further).isEqualTo("Three desks, all in Bremen.");
-            List<TurnMessage> messages = runtime.getMessages(session.id());
+            List<TurnMessage> messages = runtime.sessionService().getMessages(session.id());
             TurnMessage answer = messages.get(messages.size() - 3);
             assertThat(answer.type()).isEqualTo(TurnMessage.Type.ASSISTANT);
             assertThat(answer.text()).isEqualTo("{\"item\":\"desk\",\"count\":3,\"warehouses\":[\"Bremen\"]}");
@@ -78,7 +78,7 @@ class SessionTypedAskTest {
         model.callTool(TurnHistory.ANSWER_TOOL, Map.of("item", "desk", "count", 3, "warehouses", List.of("Bremen")));
 
         try (SessionRuntime runtime = runtime()) {
-            Stock stock = runtime.run(new TurnRequest(runtime.open(SessionSpec.of(CLERK)).id(),
+            Stock stock = runtime.turnService().run(new TurnRequest(runtime.sessionService().open(SessionSpec.of(CLERK)).id(),
                     List.of(new ContentPart.Text("How many desks?"), new ContentPart.Text("Only Bremen counts.")),
                     Map.of()).answerAs(Stock.class)).answer(Stock.class);
 
@@ -95,7 +95,7 @@ class SessionTypedAskTest {
                 .callTool(TurnHistory.ANSWER_TOOL, Map.of("item", "desk", "count", 3, "warehouses", List.of()));
 
         try (SessionRuntime runtime = runtime()) {
-            Stock stock = runtime.run(TurnRequest.text(runtime.open(SessionSpec.of(CLERK)).id(), "How many desks?")
+            Stock stock = runtime.turnService().run(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(CLERK)).id(), "How many desks?")
                     .answerAs(Stock.class)).answer(Stock.class);
 
             assertThat(stock.count()).isEqualTo(3);
@@ -108,13 +108,13 @@ class SessionTypedAskTest {
         model.answer("Three.").answer("Three, really.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.open(SessionSpec.of(CLERK));
+            Session session = runtime.sessionService().open(SessionSpec.of(CLERK));
 
             TurnFailedException failed = catchThrowableOfType(TurnFailedException.class,
-                    () -> runtime.run(TurnRequest.text(session.id(), "How many desks?").answerAs(Stock.class)).answer(Stock.class));
+                    () -> runtime.turnService().run(TurnRequest.text(session.id(), "How many desks?").answerAs(Stock.class)).answer(Stock.class));
 
             assertThat(failed.failure().kind()).isEqualTo(TurnFailure.Kind.ANSWER_NOT_GIVEN);
-            assertThat(failed.getMessage()).contains(runtime.getMessages(session.id()).getFirst().turnId().value())
+            assertThat(failed.getMessage()).contains(runtime.sessionService().getMessages(session.id()).getFirst().turnId().value())
                     .contains("Three, really.");
         }
         assertThat(model.requests().get(1).userTexts().getLast()).contains(TurnHistory.ANSWER_TOOL);
@@ -127,7 +127,7 @@ class SessionTypedAskTest {
 
         try (SessionRuntime runtime = runtime()) {
             TurnNotCompletedException waiting = catchThrowableOfType(TurnNotCompletedException.class,
-                    () -> runtime.run(TurnRequest.text(runtime.open(SessionSpec.of(careful)).id(), "How many desks?")
+                    () -> runtime.turnService().run(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(careful)).id(), "How many desks?")
                             .answerAs(Stock.class)).answer(Stock.class));
 
             assertThat(waiting.outcome().status()).isEqualTo(TurnOutcome.Status.INTERRUPTED);
@@ -141,7 +141,7 @@ class SessionTypedAskTest {
 
         try (SessionRuntime runtime = runtime()) {
             TurnNotCompletedException capped = catchThrowableOfType(TurnNotCompletedException.class,
-                    () -> runtime.run(TurnRequest.text(runtime.open(SessionSpec.of(CLERK.withMaxRounds(1))).id(), "How many?")
+                    () -> runtime.turnService().run(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(CLERK.withMaxRounds(1))).id(), "How many?")
                             .answerAs(Stock.class)).answer(Stock.class));
 
             assertThat(capped.outcome().incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_ROUNDS);

@@ -95,11 +95,11 @@ final class ResponseTurnListener implements TurnListener {
      * The question a tool call waits on, as the item a client answers: its kind, the call, and what
      * whoever answers needs to know — the arguments a tool runs with, the question to the user.
      */
-    private static ConversationItem.ApprovalRequest toApprovalRequest(Interruption open) {
+    private static ConversationItem.InterruptionRequest toApprovalRequest(Interruption open) {
         Map<String, Object> payload = new LinkedHashMap<>(open.details());
         payload.put("callId", open.id());
         payload.put("name", open.call().toolName());
         payload.put("arguments", open.runsWith());
-        return new ConversationItem.ApprovalRequest(open.id(), open.kind(), payload, null);
+        return new ConversationItem.InterruptionRequest(open.id(), open.kind(), payload, null);
     }
 }

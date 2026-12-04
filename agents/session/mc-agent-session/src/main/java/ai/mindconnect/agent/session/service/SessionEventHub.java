@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.service;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -42,9 +43,9 @@ import ai.mindconnect.channel.ChannelRegistry;
  * session, on the thread of whoever publishes.
  *
  * <p>What is told lives in this object: a listener in another process hears
- * nothing.
+ * nothing, and closing the hub lets go of every listener that still has its place.
  */
-public final class SessionEventHub implements SessionEventPublisher {
+public final class SessionEventHub implements SessionEventPublisher, AutoCloseable {
 
     private static final Duration IDLE = Duration.ofMinutes(10);
 
@@ -91,6 +92,25 @@ public final class SessionEventHub implements SessionEventPublisher {
     private final ChannelRegistry channelRegistry = new ChannelRegistry().withIdleEviction(IDLE);
     /** What each contributed session listener was told of the turns that wait, see {@link TurnListenerFeed}. */
     private final Map<SessionListener, TurnListenerFeed> contributedFeeds = new ConcurrentHashMap<>();
+    /** The places listeners hold, each until it is closed: what {@link #close} lets go. */
+    private final Set<Subscription> listening = ConcurrentHashMap.newKeySet();
+
+    /** A listener's place the hub knows of until it is closed. */
+    private final class Place implements Subscription {
+
+        private final Subscription onStream;
+
+        Place(Subscription onStream) {
+            this.onStream = onStream;
+            listening.add(this);
+        }
+
+        @Override
+        public void close() {
+            listening.remove(this);
+            onStream.close();
+        }
+    }
 
     /**
      * @param sessionStore where a session's parent is looked up
@@ -112,14 +132,14 @@ public final class SessionEventHub implements SessionEventPublisher {
     Subscription listen(SessionId sessionId, SessionListener listener) {
         Channel<Carried> channel = streamChannel(ancestry.rootOf(sessionId));
         TurnListenerFeed feed = new TurnListenerFeed(listener, turn -> true);
-        return channel.subscribe(channel.lastSeq(), carried -> isUnder(carried, sessionId),
+        return new Place(channel.subscribe(channel.lastSeq(), carried -> isUnder(carried, sessionId),
                 asSubscriber(carried -> {
                     switch (carried.value()) {
                         case Told told -> feed.event(told.event());
                         case Written written -> feed.delta(written.delta());
                         case Changed changed -> listener.session(changed.event());
                     }
-                }))::close;
+                }))::close);
     }
 
     /**
@@ -139,7 +159,7 @@ public final class SessionEventHub implements SessionEventPublisher {
      */
     public Subscription replay(SessionId sessionId, long afterSeq, Consumer<Numbered<TurnEvent>> events,
                                Consumer<Numbered<TurnDelta>> deltas) {
-        return streamChannel(ancestry.rootOf(sessionId)).subscribe(afterSeq,
+        return new Place(streamChannel(ancestry.rootOf(sessionId)).subscribe(afterSeq,
                 carried -> !(carried instanceof Changed) && isUnder(carried, sessionId),
                 asSubscriber(carried -> {
                     List<TurnId> turns = carried.value().turns();
@@ -149,7 +169,7 @@ public final class SessionEventHub implements SessionEventPublisher {
                     } else if (carried.value() instanceof Written written) {
                         deltas.accept(new Numbered<>(carried.seq(), submitted, written.delta()));
                     }
-                }))::close;
+                }))::close);
     }
 
     /**
@@ -165,10 +185,10 @@ public final class SessionEventHub implements SessionEventPublisher {
         Channel<Carried> channel = streamChannel(ancestry.rootOf(sessionId));
         TurnListenerFeed feed = new TurnListenerFeed(listener, turnId::equals);
         AtomicReference<Subscription> onStream = new AtomicReference<>(() -> { });
-        Subscription place = () -> {
+        Subscription place = new Place(() -> {
             feed.close();
             onStream.get().close();
-        };
+        });
         TurnListenerFeed.tell(() -> listener.listening(turnId, place));
         onStream.set(channel.subscribe(channel.lastSeq(), carried -> carried.turns().contains(turnId),
                 asSubscriber(carried -> {
@@ -241,6 +261,12 @@ public final class SessionEventHub implements SessionEventPublisher {
     private Consumer<Channel.Event<Carried>> asSubscriber(Consumer<Channel.Event<Carried>> told) {
         Scope subscriber = scope.get();
         return carried -> scope.runIn(subscriber, () -> TurnListenerFeed.tell(() -> told.accept(carried)));
+    }
+
+    /** Lets go of every listener that still has its place: none of them hears anything more. */
+    @Override
+    public void close() {
+        List.copyOf(listening).forEach(Subscription::close);
     }
 
     /** Lets go of what is kept for a session that is gone, in the namespace current now. */

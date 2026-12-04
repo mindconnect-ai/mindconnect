@@ -49,10 +49,10 @@ public final class SessionDemo {
                         .build())
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 
-            System.out.println(runtime.ask(session.id(), "How many chairs and desks are in stock?"));
-            System.out.println(runtime.ask(session.id(), "And how many of both together?"));
+            System.out.println(runtime.turnService().ask(session.id(), "How many chairs and desks are in stock?"));
+            System.out.println(runtime.turnService().ask(session.id(), "And how many of both together?"));
         }
     }
 }

@@ -462,7 +462,7 @@ no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from els
 On its own files the installation goes on in the next runtime over the same data directory — the
 next process of a command-line tool that runs one command per process: the sessions and their
 messages are there, and so is a turn waiting for an approval or an answer, which
-`TurnService.openInterruptions(sessionId)` finds and `TurnService.submitResume(sessionId, answers)` answers; the turns of a
+`TurnService.getOpenInterruptions(sessionId)` finds and `TurnService.submitResume(sessionId, answers)` answers; the turns of a
 session keep their order. A turn that was running when the process died is not: the next runtime
 fails it when its queue starts, and the session goes on with the next turn. One that was running
 when the runtime was closed is handed back and runs again from its start in the next runtime. A
@@ -932,7 +932,7 @@ as asking lists all it asks. `needsAnswer()` is true for `NEEDS_APPROVAL` and `N
 from the one told last; `turnService.sessionStatus(sessionId)` reads it at any time.
 
 A list of sessions follows no turn. The management keeps each session's status with the session
-(`ManagedSession.status()`, read with `SessionManagement.list` and `getSession`) and tells what changes
+(`ManagedSession.status()`, read with `SessionManagement.getSessions` and `getSession`) and tells what changes
 about a user's sessions:
 
 ```java

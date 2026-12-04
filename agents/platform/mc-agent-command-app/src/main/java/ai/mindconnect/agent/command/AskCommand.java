@@ -31,7 +31,7 @@ record AskCommand(String sessionId, String text) implements Command {
     @Override
     public CommandResult execute(CommandContext context) {
         Session session = context.session(sessionId);
-        context.turnService().unfinishedTurn(session.id()).filter(Turn::waitsForAnswer).ifPresent(waiting -> {
+        context.turnService().findUnfinishedTurn(session.id()).filter(Turn::waitsForAnswer).ifPresent(waiting -> {
             throw CommandException.of(ExitCode.WRONG_CALL, "A turn of session " + sessionId
                     + " waits for an answer: answer it with mc resume, or end it with mc cancel (mc pending lists it)");
         });
@@ -39,6 +39,6 @@ record AskCommand(String sessionId, String text) implements Command {
         context.agents().current(session).filter(current -> !current.equals(session.agent()))
                 .ifPresent(current -> sessionManagement.changeAgent(session.id(), current));
         return new TurnFollower(context, session).follow(() -> Optional.of(context.runtime().sessionRuntime()
-                .submit(TurnRequest.text(session.id(), text), TurnListener.NOBODY)));
+                .turnService().submit(TurnRequest.text(session.id(), text), TurnListener.NOBODY)));
     }
 }

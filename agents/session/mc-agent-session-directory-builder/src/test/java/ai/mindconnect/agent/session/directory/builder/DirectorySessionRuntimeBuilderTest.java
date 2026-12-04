@@ -85,8 +85,8 @@ class DirectorySessionRuntimeBuilderTest {
         ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
-            runtime.ask(session.id(), "Hello?");
+            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            runtime.turnService().ask(session.id(), "Hello?");
         }
 
         ScriptedModel.Request asked = model.requests().get(0);
@@ -107,8 +107,8 @@ class DirectorySessionRuntimeBuilderTest {
         ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.open(SessionSpec.of(searcher).inDirectory(project));
-            runtime.ask(session.id(), "Hello?");
+            Session session = runtime.sessionService().open(SessionSpec.of(searcher).inDirectory(project));
+            runtime.turnService().ask(session.id(), "Hello?");
         }
 
         ScriptedModel.Request asked = model.requests().get(0);
@@ -145,8 +145,8 @@ class DirectorySessionRuntimeBuilderTest {
         };
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
-            runtime.ask(session.id(), "Hello?");
+            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+            runtime.turnService().ask(session.id(), "Hello?");
         }
 
         assertThat(asked.get(0).tools()).filteredOn(tool -> tool.name().equals("run_agent")).singleElement()
@@ -183,14 +183,14 @@ class DirectorySessionRuntimeBuilderTest {
 
         // file_write changes things: it asks, and an approval for the session counts.
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.open(SessionSpec.of(writer).inDirectory(project));
-            Turn asking = runtime.run(TurnRequest.text(session.id(), "Take a note."));
+            Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
+            Turn asking = runtime.turnService().run(TurnRequest.text(session.id(), "Take a note."));
             assertThat(asking.waitsForAnswer()).isTrue();
-            runtime.resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()));
-            assertThat(runtime.ask(session.id(), "Another note.")).isEqualTo("Written.");
+            runtime.turnService().resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()));
+            assertThat(runtime.turnService().ask(session.id(), "Another note.")).isEqualTo("Written.");
 
-            Session other = runtime.open(SessionSpec.of(writer).inDirectory(project));
-            assertThat(runtime.run(TurnRequest.text(other.id(), "A note elsewhere.")).waitsForAnswer()).as("another session asks").isTrue();
+            Session other = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
+            assertThat(runtime.turnService().run(TurnRequest.text(other.id(), "A note elsewhere.")).waitsForAnswer()).as("another session asks").isTrue();
         }
 
         assertThat(home.resolve("settings.json")).doesNotExist();
@@ -227,7 +227,7 @@ class DirectorySessionRuntimeBuilderTest {
         String answer;
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .tool(ticket, bash).build()) {
-            answer = runtime.ask(runtime.open(SessionSpec.of(coder).inDirectory(project)).id(), "List.");
+            answer = runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project)).id(), "List.");
         }
 
         assertThat(answer).isEqualTo("Our own bash ran.");
@@ -259,7 +259,7 @@ class DirectorySessionRuntimeBuilderTest {
                 .skill(SkillDefinition.of("commit-message", "The company's way of writing commit messages",
                         "Start with the ticket number."))
                 .build()) {
-            runtime.ask(runtime.open(SessionSpec.of(CODER).inDirectory(project)).id(), "Hello?");
+            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project)).id(), "Hello?");
         }
 
         assertThat(model.requests().get(0).instructions())
@@ -286,7 +286,7 @@ class DirectorySessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(answering()).home(home)
                 .plugin(inMemory).build()) {
-            assertThat(runtime.ask(runtime.open(SessionSpec.of(CODER)).id(), "Hello?"))
+            assertThat(runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER)).id(), "Hello?"))
                     .isEqualTo(ANSWER);
         }
 
@@ -327,7 +327,7 @@ class DirectorySessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .plugin(company).setting(houseRule, "Name the ticket.").build()) {
-            runtime.ask(runtime.open(SessionSpec.of(CODER.withTools(List.of("file_read"))).inDirectory(project)).id(),
+            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("file_read"))).inDirectory(project)).id(),
                     "Read the notes.");
         }
 
@@ -353,10 +353,10 @@ class DirectorySessionRuntimeBuilderTest {
                         : new TurnAdmission.Admitted(input.request()))
                 .outputGuard((context, answer) -> answer.withText(answer.text() + " (Internal.)"))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(CODER));
-            assertThatThrownBy(() -> runtime.ask(session.id(), "My password is 123."))
+            Session session = runtime.sessionService().open(SessionSpec.of(CODER));
+            assertThatThrownBy(() -> runtime.turnService().ask(session.id(), "My password is 123."))
                     .isInstanceOf(TurnRefusedException.class).hasMessageContaining("no passwords");
-            assertThat(runtime.ask(session.id(), "Hello?")).isEqualTo(ANSWER + " (Internal.)");
+            assertThat(runtime.turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER + " (Internal.)");
         }
 
         assertThat(model.requests()).hasSize(1);
@@ -370,7 +370,7 @@ class DirectorySessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .permissionMode(PermissionMode.DENY).build()) {
-            runtime.ask(runtime.open(SessionSpec.of(CODER.withTools(List.of("grep", "bash")))
+            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("grep", "bash")))
                     .inDirectory(project)).id(), "Hello?");
         }
 

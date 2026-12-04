@@ -115,8 +115,8 @@ class AgentRuntimeBackendBackgroundTest {
 
             assertThat(response.status()).isEqualTo(ResponseStatus.INCOMPLETE);
             assertThat(response.output()).extracting(ConversationItemRecord::item)
-                    .filteredOn(ConversationItem.ApprovalRequest.class::isInstance)
-                    .extracting(item -> ((ConversationItem.ApprovalRequest) item).requestId())
+                    .filteredOn(ConversationItem.InterruptionRequest.class::isInstance)
+                    .extracting(item -> ((ConversationItem.InterruptionRequest) item).requestId())
                     .containsExactly("c2");
         }
     }

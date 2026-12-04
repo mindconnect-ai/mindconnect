@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -12,12 +13,12 @@ import ai.mindconnect.agent.session.domain.SessionUsage;
 
 /**
  * Sessions, as far as running an agent needs them: open one, look one up, list a user's,
- * branch one off, hear what happens in them, count what they used. Without a handle — every call names its session, so any
+ * branch one off, read what was said in one, hear what happens in them, count what they used.
+ * Without a handle — every call names its session, so any
  * instance of the runtime can answer it and nothing has to be kept open
  * between two calls.
  *
- * <p>Renaming and deleting sessions and reading their conversation is managing them, and not
- * this API's business.
+ * <p>Renaming and deleting sessions is managing them, and not this API's business.
  */
 public interface SessionService {
 
@@ -37,7 +38,20 @@ public interface SessionService {
      */
     Session open(SessionSpec spec);
 
-    Optional<Session> find(SessionId sessionId);
+    /**
+     * The session with this id as it is stored, to continue it — after a restart, where the store
+     * keeps sessions durably; the in-memory default only knows what this process opened. Empty for
+     * an id no session was opened under.
+     */
+    Optional<Session> findSession(SessionId sessionId);
+
+    /**
+     * The messages stored in the session, oldest first: what every turn of it wrote — the user's
+     * messages, the tool calls and results, the answers — as the session keeps them. A hook on the
+     * model call changes what the model reads, not this. Those of one turn are read with
+     * {@link TurnService#getMessages}.
+     */
+    List<TurnMessage> getMessages(SessionId sessionId);
 
     /**
      * A user's sessions that stand under no other, newest first — those the user opened and their
@@ -45,7 +59,7 @@ public interface SessionService {
      * children, which are found under their parent. A program without users has its sessions
      * under {@link SessionSpec#LOCAL_USER}.
      */
-    List<Session> list(UserId user);
+    List<Session> getSessions(UserId user);
 
     /**
      * Gives the session another agent: the turns accepted from now on run
@@ -57,30 +71,34 @@ public interface SessionService {
 
     /**
      * Hears the session and every session under it, however deep — the sessions of its sub-agents
-     * and its forks as children — until the subscription is closed: every turn in them from its
+     * and its forks as children — until the subscription is closed, or the runtime is: every turn in them from its
      * beginning to its end, with each standstill and end told as such, and what changes about the
      * sessions themselves. Each event says which session and turn it is from; a caller that wants
      * the session alone passes by the others.
      *
      * <p>From now on: what happened before is in the session, not replayed. Whether a turn runs
-     * in it at the moment of listening, {@link TurnService#unfinishedTurn} says. Whoever wants to
+     * in it at the moment of listening, {@link TurnService#findUnfinishedTurn} says. Whoever wants to
      * hear one turn it submits, from its first event, gives its listener with
-     * {@link TurnService#submit}.
+     * {@link TurnService#submit}. Nothing happens in a session before its first turn: whoever
+     * listens right after {@link #open} hears all of it.
+     *
+     * <p>The listener is told on a thread of its own, so {@link TurnService#run} may return before
+     * it has heard the turn's last events.
      */
     Subscription listen(SessionId sessionId, SessionListener listener);
 
     /**
      * What the model calls of the session's own turns used, in all and per model and day: each
      * round of each turn, as the message it produced records it. Not the calls of its sub-agents,
-     * which are in their own sessions ({@link #usageIncludingChildSessions}); not the history a
+     * which are in their own sessions ({@link #getUsageIncludingChildSessions}); not the history a
      * fork started with, which its source's turns wrote; not what the runtime asks on its own,
      * such as a session's title, which writes no message.
      */
-    SessionUsage usage(SessionId sessionId);
+    SessionUsage getUsage(SessionId sessionId);
 
     /**
-     * As {@link #usage}, together with that of every session under this one, however deep: the
+     * As {@link #getUsage}, together with that of every session under this one, however deep: the
      * sessions of its sub-agents and its forks taken as children.
      */
-    SessionUsage usageIncludingChildSessions(SessionId sessionId);
+    SessionUsage getUsageIncludingChildSessions(SessionId sessionId);
 }

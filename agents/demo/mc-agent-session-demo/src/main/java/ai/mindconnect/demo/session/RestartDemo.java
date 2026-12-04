@@ -45,20 +45,20 @@ public final class RestartDemo {
         SessionId sessionId;
         TurnId waitingTurn;
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
-            sessionId = runtime.open(SessionSpec.of(assistant)).id();
+            sessionId = runtime.sessionService().open(SessionSpec.of(assistant)).id();
             String introduction = "My name is Ada and my favourite colour is teal.";
-            System.out.println("> " + introduction + "\n" + runtime.ask(sessionId, introduction));
+            System.out.println("> " + introduction + "\n" + runtime.turnService().ask(sessionId, introduction));
         }
 
         System.out.println("--- the runtime is closed; a new one reads " + dataDirectory + " ---");
 
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
             String question = "What is my name and my favourite colour?";
-            System.out.println("> " + question + "\n" + runtime.ask(sessionId, question));
+            System.out.println("> " + question + "\n" + runtime.turnService().ask(sessionId, question));
 
             // Part two: a turn that waits for an approval when the runtime closes.
             String request = "Deploy version 1.2 to staging.";
-            Turn waiting = runtime.run(TurnRequest.text(sessionId, request));
+            Turn waiting = runtime.turnService().run(TurnRequest.text(sessionId, request));
             System.out.println("> " + request);
             if (!waiting.waitsForAnswer()) {
                 System.out.println("The model did not ask to deploy: " + waiting.text());
@@ -72,9 +72,9 @@ public final class RestartDemo {
         System.out.println("--- the runtime is closed while the turn waits; a new one finds it by its id ---");
 
         try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
-            Turn open = runtime.getTurn(waitingTurn);
+            Turn open = runtime.turnService().findTurn(waitingTurn).orElseThrow();
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
-            Turn ended = runtime.resume(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
+            Turn ended = runtime.turnService().resume(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
             System.out.println(ended.text() + "\n[" + ended.status() + "]");
         }
     }

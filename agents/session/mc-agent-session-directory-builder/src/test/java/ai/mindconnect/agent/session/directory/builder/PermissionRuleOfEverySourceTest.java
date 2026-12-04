@@ -112,9 +112,9 @@ class PermissionRuleOfEverySourceTest {
             ScriptedModel model = new ScriptedModel();
             model.answers.add(TurnMessage.assistant("Done."));
             try (SessionRuntime runtime = runtime(model, source(order, PermissionRule.deny("bash")))) {
-                Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
+                Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
-                runtime.ask(session.id(), "Hello?");
+                runtime.turnService().ask(session.id(), "Hello?");
 
                 assertThat(model.offered()).as("source at %d", order).contains("file_write").doesNotContain("bash");
             }
@@ -131,13 +131,13 @@ class PermissionRuleOfEverySourceTest {
         AgentDefinition careful = CODER.withToolBindings(ToolBinding.of("file_write").withNeedsApproval(true),
                 ToolBinding.of("bash"));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT))) {
-            Session session = runtime.open(SessionSpec.of(careful).inDirectory(project));
+            Session session = runtime.sessionService().open(SessionSpec.of(careful).inDirectory(project));
 
-            Turn turn = runtime.run(TurnRequest.text(session.id(), "Write notes.txt."));
+            Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Write notes.txt."));
             assertThat(turn.waitsForAnswer()).as("the home's allow does not lift the binding's approval").isTrue();
-            runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            runtime.turnService().resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
 
-            assertThat(runtime.run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isFalse();
+            assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isFalse();
             assertThat(home.resolve("settings.json")).as("kept with the session, not in the file")
                     .hasContent(HOME_ALLOWS_BOTH);
         }
@@ -150,17 +150,17 @@ class PermissionRuleOfEverySourceTest {
         model.answers.add(TurnMessage.assistant("Done."));
         model.answers.add(writeNotes("c2"));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT, PermissionRule.ask("file_write")))) {
-            Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
-            Turn turn = runtime.run(TurnRequest.text(session.id(), "Write notes.txt."));
+            Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Write notes.txt."));
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(turn.interruptions().getFirst().call().toolName()).isEqualTo("file_write");
 
-            turn = runtime.resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = runtime.turnService().resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
-            assertThat(runtime.run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isTrue();
+            assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isTrue();
             assertThat(home.resolve("settings.json")).hasContent(HOME_ALLOWS_BOTH);
         }
     }
@@ -171,9 +171,9 @@ class PermissionRuleOfEverySourceTest {
         model.answers.add(TurnMessage.assistant("Done."));
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT,
                 PermissionRule.ask("bash"), PermissionRule.deny("bash")))) {
-            Session session = runtime.open(SessionSpec.of(CODER).inDirectory(project));
+            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
 
-            runtime.ask(session.id(), "Hello?");
+            runtime.turnService().ask(session.id(), "Hello?");
 
             assertThat(model.offered()).doesNotContain("bash");
         }

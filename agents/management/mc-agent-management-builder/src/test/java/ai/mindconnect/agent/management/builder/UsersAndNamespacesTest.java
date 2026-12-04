@@ -62,8 +62,8 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = runtime.sessionRuntime()
-                        .open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
-                runtime.sessionRuntime().ask(session.id(), "What is the status of order A-1002?");
+                        .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
+                runtime.turnService().ask(session.id(), "What is the status of order A-1002?");
             });
 
             assertThat(model.requests().getLast().tools()).extracting(ToolDefinition::name).contains(ORDER_STATUS_NAME);
@@ -131,7 +131,7 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             sameId = runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = open(runtime, ANNA);
-                runtime.sessionRuntime().ask(session.id(), "Question in acme");
+                runtime.turnService().ask(session.id(), "Question in acme");
                 return session.id();
             });
         }
@@ -140,7 +140,7 @@ class UsersAndNamespacesTest {
 
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(GLOBEX, ANNA), () -> {
-                runtime.sessionRuntime().ask(sameId, "Question in globex");
+                runtime.turnService().ask(sameId, "Question in globex");
             });
 
             assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> said(runtime, sameId)))
@@ -223,12 +223,12 @@ class UsersAndNamespacesTest {
 
     private static Session asked(ManagementRuntime runtime, UserId user) {
         Session session = open(runtime, user);
-        runtime.sessionRuntime().ask(session.id(), "What is the status of order A-1002?");
+        runtime.turnService().ask(session.id(), "What is the status of order A-1002?");
         return session;
     }
 
     private static Session open(ManagementRuntime runtime, UserId user) {
-        return runtime.sessionRuntime().open(SessionSpec.of(user, ASSISTANT));
+        return runtime.sessionRuntime().sessionService().open(SessionSpec.of(user, ASSISTANT));
     }
 
     private static List<String> said(ManagementRuntime runtime, SessionId session) {

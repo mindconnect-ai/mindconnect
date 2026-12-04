@@ -97,9 +97,9 @@ class PropertyLlmConfigTest {
     void an_agent_that_names_no_model_answers_on_the_config_of_the_properties_and_nothing_is_stored() {
         application().run(context -> {
             SessionRuntime runtime = context.getBean(SessionRuntime.class);
-            Session session = runtime.open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
 
-            assertThat(runtime.ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
+            assertThat(runtime.turnService().ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
             // The first turn starts the title in the background; until it is stored, the model may still be
             // asked and the session's file may still be written.
             assertThat(titleOf(runtime, session.id())).isEqualTo("Canberra.");
@@ -141,7 +141,7 @@ class PropertyLlmConfigTest {
     private static String titleOf(SessionRuntime runtime, SessionId sessionId) throws InterruptedException {
         Instant deadline = Instant.now().plus(Duration.ofSeconds(10));
         while (Instant.now().isBefore(deadline)) {
-            Object title = runtime.getSession(sessionId).metadata().get(SessionTitleGeneratorPlugin.TITLE);
+            Object title = runtime.sessionService().findSession(sessionId).orElseThrow().metadata().get(SessionTitleGeneratorPlugin.TITLE);
             if (title != null) {
                 return title.toString();
             }

@@ -91,14 +91,14 @@ class UserLifecycleListenerTest {
         SessionManagement management = assemble(true);
         model.alwaysAnswer("Answered.");
         Session first = stored(management.open(SessionSpec.of(ADA, LEAD)));
-        Session second = runtime.sessionRuntime().open(SessionSpec.of(ADA, LEAD));
+        Session second = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
         List<SessionLifecycleEvent> bobHeard = new CopyOnWriteArrayList<>();
         try (Subscription adas = management.listen(ADA, heard::add);
              Subscription bobs = management.listen(BOB, bobHeard::add)) {
-            Session later = runtime.sessionRuntime().open(SessionSpec.of(ADA, LEAD));
-            Session ofBob = runtime.sessionRuntime().open(SessionSpec.of(BOB, LEAD));
+            Session later = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
+            Session ofBob = runtime.sessionRuntime().sessionService().open(SessionSpec.of(BOB, LEAD));
             for (Session session : List.of(first, second, later, ofBob)) {
-                runtime.sessionRuntime().ask(session.id(), "Hello?");
+                runtime.turnService().ask(session.id(), "Hello?");
             }
 
             for (Session session : List.of(first, second, later)) {
@@ -124,7 +124,7 @@ class UserLifecycleListenerTest {
             management.listen(ADA, closed::add).close();
 
             Session session = stored(management.open(SessionSpec.of(ADA, LEAD)));
-            runtime.sessionRuntime().ask(session.id(), "Hello?");
+            runtime.turnService().ask(session.id(), "Hello?");
 
             await(() -> heard.contains(new SessionLifecycleEvent.StatusChanged(session.id(), SessionStatus.IDLE)));
             assertThat(closed).isEmpty();
@@ -139,7 +139,7 @@ class UserLifecycleListenerTest {
         management.listen(ADA, heard::add);
 
         Session session = stored(management.open(SessionSpec.of(ADA, LEAD)));
-        runtime.sessionRuntime().run(TurnRequest.text(session.id(), "Hi."));
+        runtime.turnService().run(TurnRequest.text(session.id(), "Hi."));
         await(() -> heard.contains(new SessionLifecycleEvent.StatusChanged(session.id(), SessionStatus.IDLE)));
         management.rename(session.id(), "Owls");
         Session fork = stored(management.fork(session.id()));
@@ -167,16 +167,16 @@ class UserLifecycleListenerTest {
                 .answer("Started it.");
         operator.hold(operatorMayAsk).callTool("d1", "deploy", Map.of());
 
-        Turn leadTurn = runtime.sessionRuntime().run(TurnRequest.text(lead.id(), "Have it run."));
+        Turn leadTurn = runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run."));
         assertThat(leadTurn.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turnService().unfinishedTurn(lead.id())).as("no turn of the lead is under way").isEmpty();
+        assertThat(turnService().findUnfinishedTurn(lead.id())).as("no turn of the lead is under way").isEmpty();
         operatorMayAsk.complete(null);
 
         SessionLifecycleEvent needsApproval =
                 new SessionLifecycleEvent.StatusChanged(lead.id(), SessionStatus.NEEDS_APPROVAL);
         await(() -> heard.contains(needsApproval));
         assertThat(stored(lead.id()).metadata()).containsEntry(ManagedSession.STATUS, "NEEDS_APPROVAL");
-        assertThat(management.list(ADA)).singleElement()
+        assertThat(management.getSessions(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         // The sub-agent's own session stands under the lead's: it keeps no status and its user hears nothing of it.
         Session below = registry.get(SessionRepository.class).findByParent(lead.id()).getFirst();
@@ -184,8 +184,8 @@ class UserLifecycleListenerTest {
 
         operator.answer("Ran it.");
         model.answer("Noted.");
-        Turn waiting = turnService().unfinishedTurn(below.id()).orElseThrow();
-        runtime.sessionRuntime().resume(waiting.id(), InterruptionAnswer.approve("d1"));
+        Turn waiting = turnService().findUnfinishedTurn(below.id()).orElseThrow();
+        runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve("d1"));
 
         await(() -> turnService().sessionStatus(lead.id()) == SessionStatus.IDLE
                 && heard.getLast().equals(new SessionLifecycleEvent.StatusChanged(lead.id(), SessionStatus.IDLE)));

@@ -18,7 +18,7 @@ record PendingCommand(String sessionId) implements Command {
     @Override
     public CommandResult execute(CommandContext context) {
         List<OpenInterruption> open = context.turnService()
-                .openInterruptions(context.session(sessionId).id()).stream().map(OpenInterruption::of).toList();
+                .getOpenInterruptions(context.session(sessionId).id()).stream().map(OpenInterruption::of).toList();
         return new CommandResult(open.isEmpty() ? ExitCode.DONE : ExitCode.WAITING,
                 String.join(System.lineSeparator(), open.stream().map(OpenInterruption::line).toList()),
                 Map.of("sessionId", sessionId, "interruptions", open));

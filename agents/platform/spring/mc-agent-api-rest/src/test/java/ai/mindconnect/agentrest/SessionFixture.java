@@ -71,7 +71,7 @@ public final class SessionFixture {
         registry.provide(SessionManagement.class, () -> management);
         // Enough of the runtime's own session service to find a session by its id.
         SessionService found = org.mockito.Mockito.mock(SessionService.class);
-        org.mockito.Mockito.when(found.find(org.mockito.ArgumentMatchers.any()))
+        org.mockito.Mockito.when(found.findSession(org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> store.find(call.getArgument(0)));
         registry.provide(SessionService.class, () -> found);
         registry.start();

@@ -107,9 +107,9 @@ class TurnStandstillTest {
         answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()), ToolCall.of("c2", "build", Map.of()))));
         try (SessionRuntime runtime = builder().build()) {
             TurnService turnService = registry.get(TurnService.class);
-            Session session = runtime.open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
             Heard heard = new Heard();
-            TurnId turnId = runtime.submit(TurnRequest.text(session.id(), "Build and deploy."), heard);
+            TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Build and deploy."), heard);
             assertThat(heard.asked.await(10, TimeUnit.SECONDS)).as("the question is told the moment it is asked").isTrue();
             assertThat(building.await(10, TimeUnit.SECONDS)).isTrue();
 
@@ -140,9 +140,9 @@ class TurnStandstillTest {
                     ToolCall.of("c2", "deploy", Map.of("to", "b")), ToolCall.of("c3", "deploy", Map.of("to", "c")))));
             try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).tool(deploy, build).agent(AGENT)
                     .without(SessionTitleGeneratorPlugin.class).build()) {
-                Session session = runtime.open(SessionSpec.of(AGENT));
+                Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
 
-                Turn asking = runtime.run(TurnRequest.text(session.id(), "Deploy everywhere."));
+                Turn asking = runtime.turnService().run(TurnRequest.text(session.id(), "Deploy everywhere."));
 
                 assertThat(asking.status()).isEqualTo(TurnStatus.INTERRUPTED);
                 assertThat(asking.interruptions()).extracting(Interruption::id).containsExactly("c1", "c2", "c3");
@@ -157,14 +157,14 @@ class TurnStandstillTest {
         answers.add(TurnMessage.assistant("Deployed."));
         try (SessionRuntime runtime = builder().build()) {
             TurnService turnService = registry.get(TurnService.class);
-            Session session = runtime.open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
             Heard heard = new Heard();
-            TurnId turnId = runtime.submit(TurnRequest.text(session.id(), "Deploy to a and b."), heard);
+            TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Deploy to a and b."), heard);
             turnService.awaitStandstill(turnId, Duration.ofSeconds(10));
 
-            Turn afterFirst = runtime.resume(turnId, InterruptionAnswer.approve("c1"));
+            Turn afterFirst = runtime.turnService().resume(turnId, InterruptionAnswer.approve("c1"));
             assertThat(afterFirst.interruptions()).extracting(Interruption::id).containsExactly("c2");
-            Turn done = runtime.resume(turnId, InterruptionAnswer.approve("c2"));
+            Turn done = runtime.turnService().resume(turnId, InterruptionAnswer.approve("c2"));
 
             assertThat(done.status()).isEqualTo(TurnStatus.COMPLETED);
             // Never with the first question alone: the turn did not stand still while the second call was on its way.

@@ -41,12 +41,12 @@ class DataDirectoryTest {
     void a_session_kept_under_the_data_directory_is_continued_by_the_next_runtime() {
         Session session;
         try (SessionRuntime before = builder().dataDirectory(directory).build()) {
-            session = before.open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
             model.answer(TurnMessage.assistant("Hello, Ada."));
-            before.ask(session.id(), "I am Ada.");
+            before.turnService().ask(session.id(), "I am Ada.");
         }
         try (SessionRuntime after = builder().dataDirectory(directory).build()) {
-            assertThat(after.getMessages(session.id())).extracting(TurnMessage::text).contains("I am Ada.", "Hello, Ada.");
+            assertThat(after.sessionService().getMessages(session.id())).extracting(TurnMessage::text).contains("I am Ada.", "Hello, Ada.");
         }
     }
 
@@ -54,10 +54,10 @@ class DataDirectoryTest {
     void a_store_without_a_plugin_keeps_the_sessions_in_memory_whatever_the_directory() {
         Session session;
         try (SessionRuntime before = builder().dataDirectory(directory).store().build()) {
-            session = before.open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
         }
         try (SessionRuntime after = builder().dataDirectory(directory).build()) {
-            assertThat(registry.get(SessionService.class).find(session.id())).isEmpty();
+            assertThat(registry.get(SessionService.class).findSession(session.id())).isEmpty();
         }
     }
 

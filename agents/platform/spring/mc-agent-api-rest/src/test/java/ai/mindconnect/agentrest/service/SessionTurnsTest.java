@@ -71,7 +71,7 @@ class SessionTurnsTest {
         InterruptionAnswer words = InterruptionAnswer.text("b1", "go ahead");
         when(turns.submitResume(SESSION, List.of(words)))
                 .thenReturn(new AnswerDelivery(List.of(), List.of(words)));
-        when(turns.openInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
+        when(turns.getOpenInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
 
         assertThat(sessionTurns.submitResume(SESSION, words))
                 .isEqualTo(new AnswerDeliveryJson(false, List.of(), AnswerDeliveryJson.Reason.WRONG_KIND));
@@ -93,14 +93,14 @@ class SessionTurnsTest {
     @Test
     void the_open_interruptions_include_those_of_a_sub_session() {
         Interruption background = asked(SUB_TURN, SUB_SESSION, "b1");
-        when(turns.openInterruptions(SESSION)).thenReturn(List.of(background));
+        when(turns.getOpenInterruptions(SESSION)).thenReturn(List.of(background));
 
         assertThat(sessionTurns.open(SESSION)).containsExactly(background);
     }
 
     @Test
     void a_session_without_a_running_turn_has_nothing_to_cancel() {
-        when(turns.unfinishedTurn(SESSION)).thenReturn(Optional.empty());
+        when(turns.findUnfinishedTurn(SESSION)).thenReturn(Optional.empty());
 
         assertThat(sessionTurns.cancel(SESSION)).isFalse();
         assertThat(sessionTurns.open(SESSION)).isEmpty();

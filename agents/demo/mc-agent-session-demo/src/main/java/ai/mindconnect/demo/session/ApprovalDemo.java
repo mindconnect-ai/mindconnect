@@ -58,11 +58,11 @@ public final class ApprovalDemo {
                 .build()) {
 
             Scanner console = new Scanner(System.in);
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String task = "Write hello.txt containing 'hello', then use bash to count the characters in it.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
+            runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     print(event);
@@ -85,7 +85,7 @@ public final class ApprovalDemo {
                                 ? InterruptionAnswer.approve(waiting.id())
                                 : InterruptionAnswer.reject(waiting.id(), "the user said no"));
                     }
-                    runtime.submitResume(turn.id(), answers.toArray(InterruptionAnswer[]::new));
+                    runtime.turnService().submitResume(turn.id(), answers);
                 }
 
                 @Override

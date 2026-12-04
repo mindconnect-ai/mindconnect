@@ -5,7 +5,6 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
-import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agentrest.auth.SessionAccess;
@@ -75,7 +74,7 @@ class AgentApiControllerOwnershipTest {
     }
 
     private List<ai.mindconnect.agent.management.domain.ManagedSession> sessionsOf(String user) {
-        return management.list(UserId.of(user));
+        return management.getSessions(UserId.of(user));
     }
 
     @Test

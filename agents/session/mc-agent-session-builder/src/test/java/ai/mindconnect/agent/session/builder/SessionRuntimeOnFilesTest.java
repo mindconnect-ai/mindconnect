@@ -49,14 +49,14 @@ class SessionRuntimeOnFilesTest {
     void a_session_written_by_one_runtime_is_resumed_by_the_next_over_the_same_directory() {
         Session session;
         try (SessionRuntime before = runtime()) {
-            session = before.open(SessionSpec.of(ASSISTANT));
-            assertThat(before.ask(session.id(), "Hi?")).isEqualTo("Hello.");
+            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
+            assertThat(before.turnService().ask(session.id(), "Hi?")).isEqualTo("Hello.");
         }
 
         try (SessionRuntime after = runtime()) {
-            Session resumed = after.getSession(session.id());
+            Session resumed = after.sessionService().findSession(session.id()).orElseThrow();
             assertThat(resumed.id()).isEqualTo(session.id());
-            assertThat(after.ask(resumed.id(), "And now?")).isEqualTo("Hello.");
+            assertThat(after.turnService().ask(resumed.id(), "And now?")).isEqualTo("Hello.");
         }
 
         // The second call carries the first exchange: the conversation came back from the files.

@@ -52,13 +52,13 @@ public final class NamespaceDemo {
             for (Scope scope : List.of(acme, globex)) {
                 runtime.runIn(scope, () -> {
                     AgentDefinition assistant = runtime.agentManagement().findByName("assistant").orElseThrow().definition();
-                    Session session = runtime.sessionRuntime().open(SessionSpec.of(anna, assistant));
+                    Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna, assistant));
                     System.out.println(scope.namespace().value() + ": "
-                            + runtime.sessionRuntime().ask(session.id(), "Who do you work for, and what do you make?"));
+                            + runtime.turnService().ask(session.id(), "Who do you work for, and what do you make?"));
                 });
             }
             for (Scope scope : List.of(acme, globex, Scope.local())) {
-                int numberOfSessions = runtime.runIn(scope, () -> runtime.sessionManagement().list(anna).size());
+                int numberOfSessions = runtime.runIn(scope, () -> runtime.sessionManagement().getSessions(anna).size());
                 System.out.println("anna's sessions in " + scope.namespace().value() + ": " + numberOfSessions);
             }
         }

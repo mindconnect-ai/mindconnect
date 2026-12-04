@@ -82,11 +82,11 @@ class DefaultMemoryTest {
             builder.plugin(new FileSessionRepositoryPlugin()).setting(InstallationSetting.DATA_DIRECTORY, directory);
         }
         try (SessionRuntime runtime = builder.build()) {
-            Session session = runtime.open(SessionSpec.of(AGENT));
+            Session session = runtime.sessionService().open(SessionSpec.of(AGENT));
             int turns = 0;
             while (summaryRequests.isEmpty() && turns < 10) {
                 turns++;
-                assertThat(runtime.run(TurnRequest.text(session.id(), "Tell me about planet " + turns + ".")).status())
+                assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Tell me about planet " + turns + ".")).status())
                         .isEqualTo(TurnStatus.COMPLETED);
             }
             assertThat(turns).as("the first turns fit and cost no summary").isGreaterThan(1);
@@ -95,7 +95,7 @@ class DefaultMemoryTest {
 
             assertThat(asked.getLast().instructions()).as("the summary is in the request that made it")
                     .contains("Earlier conversation (summarized)", SUMMARY);
-            assertThat(runtime.run(TurnRequest.text(session.id(), "And planet " + (turns + 1) + "?")).status())
+            assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "And planet " + (turns + 1) + "?")).status())
                     .isEqualTo(TurnStatus.COMPLETED);
             LlmPrompt next = asked.getLast();
             assertThat(next.instructions()).as("and in the next one").contains(SUMMARY);

@@ -124,7 +124,7 @@ class SteeringHandOverTest {
         assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
         assertThat(turnService.steer(turnId, SKIP_C)).isEqualTo(Steering.TURN_NOT_RUNNING);
         assertThat(model.isAskedWithin(Duration.ofMillis(300))).isFalse();
-        assertThat(turnService.waitingMessages(session.id())).isEmpty();
+        assertThat(turnService.getWaitingMessages(session.id())).isEmpty();
     }
 
     /** The model is asked by a new turn whose input is the message, and nothing is left waiting. */
@@ -138,6 +138,6 @@ class SteeringHandOverTest {
         assertThat(turnService.findTurn(next.turnId()).orElseThrow().text()).isEqualTo("A and B.");
         assertThat(turnService.getMessages(session.id(), next.turnId())).first()
                 .extracting(TurnMessage::text).isEqualTo("Skip vendor C.");
-        assertThat(turnService.waitingMessages(session.id())).isEmpty();
+        assertThat(turnService.getWaitingMessages(session.id())).isEmpty();
     }
 }

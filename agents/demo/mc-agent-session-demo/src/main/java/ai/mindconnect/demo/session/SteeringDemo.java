@@ -73,14 +73,14 @@ public final class SteeringDemo {
                         .build())
                 .tool(MethodTool.of(new PriceList()::priceOf))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(buyer));
+            Session session = runtime.sessionService().open(SessionSpec.of(buyer));
             String task = "Look up vendors A, B and C and tell me which is the cheapest.";
             String correction = "Leave vendor C out, they went out of business.";
 
             System.out.println("> " + task);
             CountDownLatch firstLookup = new CountDownLatch(1);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            TurnId turn = runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
+            TurnId turn = runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     switch (event.event()) {
@@ -109,7 +109,7 @@ public final class SteeringDemo {
             });
             // submit named the turn: the message goes into it while the first lookup is underway.
             firstLookup.await();
-            runtime.steer(turn, List.of(ContentPart.text(correction)));
+            runtime.turnService().steer(turn, List.of(ContentPart.text(correction)));
             over.join();
             System.out.println();
         }

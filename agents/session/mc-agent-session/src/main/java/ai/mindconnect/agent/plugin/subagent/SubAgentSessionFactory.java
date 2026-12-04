@@ -167,7 +167,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
         // Never further than the limit: a chain cannot be deeper, and a broken one must not loop.
         while (above != null && above.parentId().isPresent() && depth <= maxDepth) {
             depth++;
-            above = sessions.get().find(above.parentId().get()).orElse(null);
+            above = sessions.get().findSession(above.parentId().get()).orElse(null);
         }
         return depth;
     }

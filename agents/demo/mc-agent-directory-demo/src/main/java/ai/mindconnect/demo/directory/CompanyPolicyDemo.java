@@ -90,7 +90,7 @@ public final class CompanyPolicyDemo {
                     return BeforeOutcome.proceed(call);
                 }))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(coder)
+            Session session = runtime.sessionService().open(SessionSpec.of(coder)
                     .inDirectory(Files.createTempDirectory("project")));
             turn(runtime, session, "Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.");
             turn(runtime, session, "Append ' again' to notes.txt.");
@@ -101,7 +101,7 @@ public final class CompanyPolicyDemo {
     private static void turn(SessionRuntime runtime, Session session, String task) {
         System.out.println("> " + task);
         CompletableFuture<Turn> over = new CompletableFuture<>();
-        runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
+        runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
             @Override
             public void event(TurnEvent event) {
                 print(event);
@@ -123,7 +123,7 @@ public final class CompanyPolicyDemo {
                             + " -> allow always (answered by the demo)");
                     answers.add(InterruptionAnswer.approveForSession(waiting.id()));
                 }
-                runtime.submitResume(turn.id(), answers.toArray(InterruptionAnswer[]::new));
+                runtime.turnService().submitResume(turn.id(), answers);
             }
 
             @Override

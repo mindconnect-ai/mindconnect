@@ -257,7 +257,7 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("It ran."));
         slowMayFinish.countDown();
         new SessionTurns(registry).submit(chat, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Run it.")), TurnListener.NOBODY);
-        eventually(() -> registry.get(TurnService.class).unfinishedTurn(chat)
+        eventually(() -> registry.get(TurnService.class).findUnfinishedTurn(chat)
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 
         Page page = attach();
@@ -528,14 +528,14 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.assistant("Staging it is."));
         attach();
         controller.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
-        eventually(() -> !registry.get(TurnService.class).openInterruptions(chat).isEmpty());
+        eventually(() -> !registry.get(TurnService.class).getOpenInterruptions(chat).isEmpty());
 
         String decided = new ObjectMapper().writeValueAsString(
                 controller.interruptionAnswered(chat.value(), "q1", true, false, null, ALICE).getBody());
         String wordless = new ObjectMapper().writeValueAsString(
                 controller.interruptionAnswered(chat.value(), "q1", null, null, Map.of("text", "  "), ALICE).getBody());
 
-        assertThat(registry.get(TurnService.class).openInterruptions(chat)).as("neither answers a question in words")
+        assertThat(registry.get(TurnService.class).getOpenInterruptions(chat)).as("neither answers a question in words")
                 .extracting(ai.mindconnect.agent.loop.domain.Interruption::id).containsExactly("q1");
         assertThat(decided).doesNotContain("REMOVE");
         assertThat(wordless).doesNotContain("REMOVE");

@@ -79,6 +79,8 @@ public final class TaskQueuePlugin implements Plugin {
     private TurnTaskMapper turnTaskMapper;
     /** The waits of the turn service, once it is built: closing the plugin fails those still under way. */
     private volatile StopWaiters stopWaiters;
+    /** The hub, once it is built: closing the plugin lets go of the listeners that still have their place. */
+    private volatile SessionEventHub sessionEventHub;
 
 
     /**
@@ -120,12 +122,15 @@ public final class TaskQueuePlugin implements Plugin {
                 sessionId -> registry.get(TurnService.class).sessionStatus(sessionId),
                 registry.supplier(SessionStore.class), registry.supplier(SessionEventPublisher.class),
                 registry.supplier(ScopeSupplier.class));
-        registry.provide(SessionEventHub.class, () -> new SessionEventHub(
-                registry.get(SessionStore.class), registry.get(ScopeSupplier.class),
-                new SessionEventHub.Contributed(
-                        () -> Stream.concat(Stream.of(statusPublisher), registry.all(SessionListener.class).stream()).toList(),
-                        () -> registry.all(SessionLifecycleListener.class)),
-                turnId -> turnsAbove(registry, turnId)));
+        registry.provide(SessionEventHub.class, () -> {
+            sessionEventHub = new SessionEventHub(
+                    registry.get(SessionStore.class), registry.get(ScopeSupplier.class),
+                    new SessionEventHub.Contributed(
+                            () -> Stream.concat(Stream.of(statusPublisher), registry.all(SessionListener.class).stream()).toList(),
+                            () -> registry.all(SessionLifecycleListener.class)),
+                    turnId -> turnsAbove(registry, turnId));
+            return sessionEventHub;
+        });
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
         // A session that is deleted takes its unfinished turns, its line of turns and what the hub kept for it along.
         registry.contribute(SessionCleanup.class, session -> {
@@ -137,7 +142,7 @@ public final class TaskQueuePlugin implements Plugin {
         registry.provide(SessionService.class, () -> new DefaultSessionService(
                 registry.get(SessionStore.class), registry.get(SessionRepository.class),
                 new SessionFork(registry.get(SessionStore.class),
-                        sessionId -> registry.get(TurnService.class).unfinishedTurn(sessionId)),
+                        sessionId -> registry.get(TurnService.class).findUnfinishedTurn(sessionId)),
                 new SessionUsageReader(registry.get(SessionStore.class), registry.get(SessionRepository.class),
                         turnId -> registry.get(TurnService.class).findTurn(turnId)),
                 registry.get(SessionEventHub.class)));
@@ -205,6 +210,10 @@ public final class TaskQueuePlugin implements Plugin {
 
     @Override
     public void close() {
+        SessionEventHub hub = sessionEventHub;
+        if (hub != null) {
+            hub.close();
+        }
         StopWaiters built = stopWaiters;
         if (built != null) {
             built.close();

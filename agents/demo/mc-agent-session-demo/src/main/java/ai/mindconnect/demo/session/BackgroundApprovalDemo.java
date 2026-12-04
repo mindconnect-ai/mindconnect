@@ -33,7 +33,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * restart to an operator with {@code "background": true} and its turn ends; the operator's
  * {@code restart_service} needs approval. No turn of the lead is under way then, and the listener
  * hears the operator's turn wait all the same, and answers it by its id with
- * {@code runtime.submitResume(turn.id(), …)}. The session's status says the rest: the demo is over
+ * {@code runtime.turnService().submitResume(turn.id(), …)}. The session's status says the rest: the demo is over
  * when the tree is {@code IDLE} — the operator's result has arrived at the lead and the lead has
  * reported it. An approval nobody answers is rejected after the time limit set here.
  *
@@ -74,9 +74,9 @@ public final class BackgroundApprovalDemo {
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, Duration.ofMinutes(10))
                 .build()) {
 
-            Session session = runtime.open(SessionSpec.of(lead));
+            Session session = runtime.sessionService().open(SessionSpec.of(lead));
             CompletableFuture<Void> idle = new CompletableFuture<>();
-            try (Subscription subscription = runtime.listen(session.id(), new SessionListener() {
+            try (Subscription subscription = runtime.sessionService().listen(session.id(), new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     if (event.event() instanceof TurnStreamEvent.ToolCallResult result
@@ -103,8 +103,8 @@ public final class BackgroundApprovalDemo {
                         System.out.printf("%n[approval asked in session %s] %s %s%n", asked.sessionId(),
                                 asked.call().toolName(), asked.call().arguments());
                     }
-                    runtime.submitResume(turn.id(), turn.interruptions().stream()
-                            .map(asked -> InterruptionAnswer.approve(asked.id())).toArray(InterruptionAnswer[]::new));
+                    runtime.turnService().submitResume(turn.id(), turn.interruptions().stream()
+                            .map(asked -> InterruptionAnswer.approve(asked.id())).toList());
                     System.out.println("[approved]");
                 }
 
@@ -125,7 +125,7 @@ public final class BackgroundApprovalDemo {
             })) {
                 String task = "Please restart the billing service.";
                 System.out.println("> " + task);
-                runtime.run(TurnRequest.text(session.id(), task));
+                runtime.turnService().run(TurnRequest.text(session.id(), task));
                 // The operator works on in the background; its result arrives as a second lead turn.
                 idle.join();
             }

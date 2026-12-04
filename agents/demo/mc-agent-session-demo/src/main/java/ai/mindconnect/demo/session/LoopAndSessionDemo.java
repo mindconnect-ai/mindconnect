@@ -2,6 +2,7 @@ package ai.mindconnect.demo.session;
 
 import java.util.Map;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
@@ -55,7 +56,8 @@ public final class LoopAndSessionDemo {
         }
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().model(model).tool(inStock).build()) {
-            System.out.println("session: " + runtime.ask(runtime.open(SessionSpec.of(assistant)).id(), question));
+            SessionId session = runtime.sessionService().open(SessionSpec.of(assistant)).id();
+            System.out.println("session: " + runtime.turnService().ask(session, question));
         }
     }
 }

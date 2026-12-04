@@ -39,7 +39,7 @@ class AgentDetailActionUrlsTest {
     private static final SessionManagement NO_SESSIONS = (SessionManagement) java.lang.reflect.Proxy.newProxyInstance(
             SessionManagement.class.getClassLoader(), new Class<?>[] {SessionManagement.class},
             (proxy, method, arguments) -> {
-                if (method.getName().equals("list")) {
+                if (method.getName().equals("getSessions")) {
                     return List.of();
                 }
                 throw new UnsupportedOperationException(method.getName());

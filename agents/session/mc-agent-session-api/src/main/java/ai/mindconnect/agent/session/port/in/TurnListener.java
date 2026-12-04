@@ -6,8 +6,8 @@ import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 
 /**
- * Hears turns. A listener given with what sets a turn going ({@link SessionRuntime#submit},
- * {@link TurnService#submit}), or put on a turn that exists ({@link TurnService#listen}), hears that
+ * Hears turns. A listener given with what sets a turn going
+ * ({@link TurnService#submit}), or put on a turn that exists ({@link TurnService#listen}), hears that
  * turn and the turns that run under it — the sub-agents it called and waits for, which
  * {@link TurnEvent#ofSubAgent()} marks — from then to its end, through every wait for an answer,
  * and {@link #waiting} and {@link #ended} for that turn alone. Nothing of another turn of the same

@@ -33,7 +33,7 @@ public enum SessionStatus {
 
     /**
      * Whether something in the tree waits for an answer, of either kind: what waits goes on once
-     * the interruptions of {@link ai.mindconnect.agent.session.port.in.TurnService#openInterruptions}
+     * the interruptions of {@link ai.mindconnect.agent.session.port.in.TurnService#getOpenInterruptions}
      * are answered.
      */
     public boolean needsAnswer() {

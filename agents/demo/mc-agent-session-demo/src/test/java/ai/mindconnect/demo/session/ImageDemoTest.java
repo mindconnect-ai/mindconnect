@@ -56,14 +56,14 @@ class ImageDemoTest {
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(AgentDefinition.of("assistant", "Looks.", "You answer.")));
+            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("assistant", "Looks.", "You answer.")));
 
             byte[] png;
             try (InputStream resource = ImageDemo.class.getResourceAsStream("/triangle.png")) {
                 png = resource.readAllBytes();
             }
 
-            Turn turn = runtime.run(new TurnRequest(session.id(),
+            Turn turn = runtime.turnService().run(new TurnRequest(session.id(),
                     List.of(ContentPart.text(ImageDemo.QUESTION), ContentPart.Image.of(png, "image/png")), Map.of()));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);

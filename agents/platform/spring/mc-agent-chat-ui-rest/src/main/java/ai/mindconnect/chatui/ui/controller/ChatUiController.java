@@ -172,7 +172,7 @@ public class ChatUiController {
 
             @Override
             public void redraw() {
-                if (sessionService.find(chat).isPresent()) {
+                if (sessionService.findSession(chat).isPresent()) {
                     publish(storedPage(chat).headerOnly());
                 }
             }
@@ -592,7 +592,7 @@ public class ChatUiController {
 
     /** Newest first. */
     private List<ManagedSession> chats(String userId) {
-        return sessionManagement.list(UserId.of(userId)).stream()
+        return sessionManagement.getSessions(UserId.of(userId)).stream()
                 .filter(session -> ManagedSession.CHAT.equals(session.type()))
                 .toList();
     }
@@ -790,7 +790,7 @@ public class ChatUiController {
             return chats(userId.value());
         }
         String agentId = session.agentId().map(id -> id.value()).orElse(null);
-        return sessionManagement.list(userId).stream()
+        return sessionManagement.getSessions(userId).stream()
                 .filter(listed -> session.type().equals(listed.type())
                         && java.util.Objects.equals(listed.agentId().map(id -> id.value()).orElse(null), agentId))
                 .toList();
@@ -1051,7 +1051,7 @@ public class ChatUiController {
 
     /** Deepest first; best effort. */
     private void deleteWithSubSessions(SessionId sessionId) {
-        for (ManagedSession child : sessionManagement.children(sessionId)) {
+        for (ManagedSession child : sessionManagement.getChildren(sessionId)) {
             deleteWithSubSessions(SessionOwnership.idOf(child));
         }
         try {
@@ -1203,7 +1203,7 @@ public class ChatUiController {
         if (askingSessionId == null || askingSessionId.equals(chat)) {
             return null;
         }
-        return sessionService.find(askingSessionId)
+        return sessionService.findSession(askingSessionId)
                 .flatMap(Session::subAgentSessionName)
                 .orElse(askingSessionId.value());
     }
@@ -1247,7 +1247,7 @@ public class ChatUiController {
         if (toolCallId == null || toolCallId.isBlank()) return List.of();
         List<ManagedSession> children;
         try {
-            children = sessionManagement.children(parentSessionId).stream()
+            children = sessionManagement.getChildren(parentSessionId).stream()
                     .filter(s -> toolCallId.equals(s.metadata().get(Session.PARENT_TOOL_CALL_ID)))
                     .sorted(java.util.Comparator.comparing(
                             ManagedSession::createdAt))
@@ -1261,7 +1261,7 @@ public class ChatUiController {
         List<TaskCardComponent> cards = new java.util.ArrayList<>();
         for (var child : children) {
             try {
-                var childAgent = sessionManagement.agentOf(child.id()).map(ManagedAgent::of).orElse(null);
+                var childAgent = sessionManagement.findAgent(child.id()).map(ManagedAgent::of).orElse(null);
                 String agentName = childAgent != null ? childAgent.definition().name() : "sub-agent";
                 var childHistory = sessionManagement.getMessages(child.id());
                 Optional<Turn> turn = lastTurn(child.id(), childHistory);
@@ -1311,7 +1311,7 @@ public class ChatUiController {
     /** The turn of a sub-agent's session that is under way, else the one that wrote last; empty once the runtime has forgotten it. */
     private Optional<Turn> lastTurn(SessionId session, List<ai.mindconnect.agent.management.domain.ManagedMessage> history) {
         TurnService turnService = registry.get(TurnService.class);
-        return turnService.unfinishedTurn(session).or(() -> history.stream()
+        return turnService.findUnfinishedTurn(session).or(() -> history.stream()
                 .max(java.util.Comparator.comparingLong(ai.mindconnect.agent.management.domain.ManagedMessage::sequence))
                 .map(last -> last.message().turnId())
                 .flatMap(turnService::findTurn));
@@ -1477,7 +1477,7 @@ public class ChatUiController {
 
     /** The drawing of one turn of the chat on the session's stream; nothing for a chat that is gone. */
     private TurnListener drawTurn(SessionId chat, TurnId turn, boolean late) {
-        if (sessionService.find(chat).isEmpty()) {
+        if (sessionService.findSession(chat).isEmpty()) {
             return event -> { };
         }
         var session = sessionManagement.getSession(chat);
@@ -1539,7 +1539,7 @@ public class ChatUiController {
 
     /** The task of the sub-agent that called this one; {@code null} for one the chat's own turn called. */
     private java.util.UUID callerOf(SessionId subSession) {
-        return sessionService.find(subSession).flatMap(Session::parentId).map(ChatUiController::taskOf).orElse(null);
+        return sessionService.findSession(subSession).flatMap(Session::parentId).map(ChatUiController::taskOf).orElse(null);
     }
 
     /** Started from the clock, so a restarted server does not reuse ids a page still shows. */

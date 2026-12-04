@@ -44,8 +44,8 @@ import ai.mindconnect.common.Facade;
  *                 .build())
  *         .tool(currentTime)
  *         .build()) {
- *     Session session = runtime.open(SessionSpec.of(assistant));
- *     System.out.println(runtime.ask(session.id(), "What time is it in Tokyo?"));
+ *     Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+ *     System.out.println(runtime.turnService().ask(session.id(), "What time is it in Tokyo?"));
  * }
  * }</pre>
  *

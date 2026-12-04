@@ -223,7 +223,7 @@ class RegistryToolPermissionTest {
                 OPERATOR.maxRounds(), OPERATOR.metadata());
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.ALLOW).build()) {
-            Session session = runtime.sessionRuntime().open(SessionSpec.of(ADA, asking));
+            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(runtime.sessionRuntime(), session);
 
             assertThat(turn.waitsForAnswer()).isTrue();
@@ -249,7 +249,7 @@ class RegistryToolPermissionTest {
         AgentDefinition asking = OPERATOR.withToolBindings(ToolBinding.of("deploy").withNeedsApproval(true));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.DENY).build()) {
-            Session session = runtime.sessionRuntime().open(SessionSpec.of(ADA, asking));
+            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
             Turn turn = deployOnce(runtime.sessionRuntime(), session);
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
@@ -276,10 +276,10 @@ class RegistryToolPermissionTest {
 
     /** One turn in which the model calls deploy; the turn as it stands once it ended or waits. */
     private static Turn deployOnce(SessionRuntime runtime) {
-        return deployOnce(runtime, runtime.open(SessionSpec.of(ADA, OPERATOR)));
+        return deployOnce(runtime, runtime.sessionService().open(SessionSpec.of(ADA, OPERATOR)));
     }
 
     private static Turn deployOnce(SessionRuntime runtime, Session session) {
-        return runtime.run(TurnRequest.text(session.id(), "Deploy."));
+        return runtime.turnService().run(TurnRequest.text(session.id(), "Deploy."));
     }
 }

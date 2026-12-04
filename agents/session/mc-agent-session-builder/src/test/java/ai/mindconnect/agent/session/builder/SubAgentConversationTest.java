@@ -56,19 +56,19 @@ class SubAgentConversationTest {
     void a_message_steered_into_the_running_turn_comes_after_the_brief_and_the_tool_results(String memory)
             throws InterruptedException {
         try (SessionRuntime runtime = runtime(memory, 5)) {
-            Session lead = runtime.open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
             List<TurnEvent> heard = new CopyOnWriteArrayList<>();
-            runtime.listen(lead.id(), SessionRecording.ofEvents(heard::add));
+            runtime.sessionService().listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                     .callTool("send_to_agent", Map.of("session", "operator-1", "message", "Use -v."))
                     .answer("Started it.");
             operator.callTool("bash", Map.of());
-            assertThat(runtime.run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             Turn waiting = waitingBackgroundTurn(heard);
             operator.answer("Ran it with -v.");
             model.answer("Noted.");
-            runtime.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
             ScriptedModel.Request steered = operator.requests().get(1);
             assertThat(steered.messages()).extracting(TurnMessage::text)
@@ -81,18 +81,18 @@ class SubAgentConversationTest {
     @ValueSource(strings = {"none", "window"})
     void a_turn_resumed_after_an_approval_still_has_its_brief(String memory) throws InterruptedException {
         try (SessionRuntime runtime = runtime(memory, 5)) {
-            Session lead = runtime.open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
             List<TurnEvent> heard = new CopyOnWriteArrayList<>();
-            runtime.listen(lead.id(), SessionRecording.ofEvents(heard::add));
+            runtime.sessionService().listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                     .answer("Started it.");
             operator.callTool("bash", Map.of());
-            runtime.run(TurnRequest.text(lead.id(), "Have it run."));
+            runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run."));
 
             Turn waiting = waitingBackgroundTurn(heard);
             operator.answer("Ran it.");
             model.answer("Noted.");
-            runtime.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
             assertThat(operator.requests().get(1).messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Run it.", "ran bash");
@@ -103,15 +103,15 @@ class SubAgentConversationTest {
     @ValueSource(strings = {"none", "window"})
     void a_follow_up_after_the_turn_ended_sees_the_earlier_turn(String memory) {
         try (SessionRuntime runtime = runtime(memory, 5)) {
-            Session lead = runtime.open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.")).answer("Done.");
             operator.callTool("date", Map.of()).answer("Ran it.");
-            assertThat(runtime.run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             model.callTool("send_to_agent", Map.of("session", "operator-1", "message", "Now with -v."))
                     .answer("Done again.");
             operator.answer("Ran it with -v.");
-            assertThat(runtime.run(TurnRequest.text(lead.id(), "Again, verbose.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Again, verbose.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             assertThat(operator.requests().getLast().messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Run it.", "ran date", "Ran it.", "Now with -v.");
@@ -122,15 +122,15 @@ class SubAgentConversationTest {
     @ValueSource(strings = {"none", "window"})
     void a_sub_agent_continued_after_its_round_cap_sees_the_turn_the_cap_ended(String memory) {
         try (SessionRuntime runtime = runtime(memory, 1)) {
-            Session lead = runtime.open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.")).answer("It stopped.");
             operator.callTool("date", Map.of()).callTool("date", Map.of());
-            assertThat(runtime.run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             model.callTool("send_to_agent", Map.of("session", "operator-1", "message", "Finish the brief."))
                     .answer("Finished.");
             operator.answer("Here is the rest.");
-            assertThat(runtime.run(TurnRequest.text(lead.id(), "Have it finish.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Have it finish.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             assertThat(operator.requests().getLast().messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Run it.", "ran date", "Finish the brief.");
@@ -141,10 +141,10 @@ class SubAgentConversationTest {
     @ValueSource(strings = {"none"})
     void a_sub_agent_at_its_round_cap_answers_and_its_caller_reads_the_answer_with_a_note(String memory) {
         try (SessionRuntime runtime = runtime(memory, 1)) {
-            Session lead = runtime.open(SessionSpec.of(LEAD));
+            Session lead = runtime.sessionService().open(SessionSpec.of(LEAD));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.")).answer("It ran.");
             operator.callTool("date", Map.of()).answer("Ran date; the rest is open.");
-            assertThat(runtime.run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(runtime.turnService().run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             assertThat(operator.requests()).extracting(ScriptedModel.Request::toolChoice)
                     .containsExactly(ToolChoice.AUTO, ToolChoice.NONE);

@@ -100,7 +100,7 @@ public final class ManagedSubAgentDemo {
             SessionRuntime sessionRuntime = runtime.sessionRuntime();
             SessionId sessionId = runtime.sessionManagement().openOn(UserId.of("ada"), lead.id()).id();
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
-            try (Subscription subscription = sessionRuntime.listen(sessionId, new SessionListener() {
+            try (Subscription subscription = sessionRuntime.sessionService().listen(sessionId, new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     switch (event.event()) {
@@ -126,17 +126,17 @@ public final class ManagedSubAgentDemo {
 
                 // A sub-agent's session, in the foreground or the background, names its agent and its session.
                 private String who(SessionId session) {
-                    return labels.computeIfAbsent(session, id -> labelOf(sessionRuntime.getSession(id)));
+                    return labels.computeIfAbsent(session, id -> labelOf(sessionRuntime.sessionService().findSession(id).orElseThrow()));
                 }
             })) {
                 String alone = "When was Nordlicht founded, and by whom?";
                 System.out.println("> " + alone);
-                sessionRuntime.ask(sessionId, alone);
+                sessionRuntime.turnService().ask(sessionId, alone);
 
                 String withOther = "What was Nordlicht's first product, and how many sold in its first year? "
                         + "And what is 17 times 23?";
                 System.out.println("> " + withOther);
-                sessionRuntime.run(TurnRequest.text(sessionId, withOther));
+                sessionRuntime.turnService().run(TurnRequest.text(sessionId, withOther));
                 System.out.println("[session " + registry.get(TurnService.class).awaitIdle(sessionId, Duration.ofMinutes(2)) + "]");
             }
         }

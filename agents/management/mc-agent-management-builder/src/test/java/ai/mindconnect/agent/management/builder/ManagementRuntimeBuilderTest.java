@@ -49,9 +49,9 @@ class ManagementRuntimeBuilderTest {
     @Test
     void a_built_runtime_answers_in_a_session() {
         try (ManagementRuntime runtime = runtime()) {
-            Session session = runtime.sessionRuntime().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ASSISTANT));
 
-            assertThat(runtime.sessionRuntime().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
+            assertThat(runtime.turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             assertThat(runtime.sessionManagement().getSession(session.id())).isNotNull();
         }
     }
@@ -91,8 +91,8 @@ class ManagementRuntimeBuilderTest {
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = runtime.sessionRuntime()
-                    .open(SessionSpec.of(ASSISTANT).inDirectory(project));
-            runtime.sessionRuntime().ask(session.id(), "Hello?");
+                    .sessionService().open(SessionSpec.of(ASSISTANT).inDirectory(project));
+            runtime.turnService().ask(session.id(), "Hello?");
         }
 
         LlmPrompt asked = model.requests().stream().filter(request -> request.instructions().startsWith("You help."))
@@ -130,8 +130,8 @@ class ManagementRuntimeBuilderTest {
         };
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.sessionRuntime().open(SessionSpec.of(ASSISTANT));
-            assertThat(runtime.sessionRuntime().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
+            Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ASSISTANT));
+            assertThat(runtime.turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             Thread.sleep(300);
 
             assertThat(titleCalls).hasValue(0);

@@ -77,7 +77,7 @@ final class SessionStatusReader {
      * turn underway they are about to start one.
      */
     private SessionStatus ownStatus(SessionId sessionId) {
-        Optional<Turn> running = turnService.unfinishedTurn(sessionId);
+        Optional<Turn> running = turnService.findUnfinishedTurn(sessionId);
         if (running.isPresent()) {
             if (!running.get().waitsForAnswer()) {
                 return SessionStatus.BUSY;
@@ -85,7 +85,7 @@ final class SessionStatusReader {
             return running.get().interruptions().stream().anyMatch(asked -> asked.toolApproval().isPresent())
                     ? SessionStatus.NEEDS_APPROVAL : SessionStatus.NEEDS_INPUT;
         }
-        return !turnService.waitingMessages(sessionId).isEmpty() || reportUnderway(sessionId)
+        return !turnService.getWaitingMessages(sessionId).isEmpty() || reportUnderway(sessionId)
                 ? SessionStatus.BUSY : SessionStatus.IDLE;
     }
 

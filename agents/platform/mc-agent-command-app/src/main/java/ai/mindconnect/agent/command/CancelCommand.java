@@ -15,9 +15,9 @@ record CancelCommand(String sessionId) implements Command {
 
     @Override
     public CommandResult execute(CommandContext context) {
-        Turn unfinished = context.turnService().unfinishedTurn(context.session(sessionId).id())
+        Turn unfinished = context.turnService().findUnfinishedTurn(context.session(sessionId).id())
                 .orElseThrow(() -> CommandException.of(ExitCode.NOT_FOUND, "Session " + sessionId + " has no unfinished turn"));
-        context.runtime().sessionRuntime().cancel(unfinished.id());
+        context.runtime().turnService().cancel(unfinished.id());
         return CommandResult.done("cancelled " + unfinished.id().value(),
                 Map.of("sessionId", sessionId, "turnId", unfinished.id().value(), "cancelled", true));
     }

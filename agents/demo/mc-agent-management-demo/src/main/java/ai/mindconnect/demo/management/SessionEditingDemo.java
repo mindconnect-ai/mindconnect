@@ -87,14 +87,14 @@ public final class SessionEditingDemo {
 
     /** Asks in the session and prints the answer under the name of the agent the session runs on now. */
     private static void ask(ManagementRuntime runtime, SessionId session, String question) {
-        String agent = runtime.sessionManagement().agentOf(session).orElseThrow().name();
-        String answer = runtime.sessionRuntime().ask(session, question);
+        String agent = runtime.sessionManagement().findAgent(session).orElseThrow().name();
+        String answer = runtime.turnService().ask(session, question);
         System.out.println(agent + " answers \"" + question + "\": " + answer);
     }
 
     private static void print(SessionManagement sessionManagement) {
         System.out.println("ada's sessions:");
-        sessionManagement.list(ADA).forEach(managed -> System.out.printf("  %-20s %s%n", managed.title().orElse(""), managed.status()));
+        sessionManagement.getSessions(ADA).forEach(managed -> System.out.printf("  %-20s %s%n", managed.title().orElse(""), managed.status()));
     }
 
     private static void printMessages(SessionManagement sessionManagement, SessionId session) {

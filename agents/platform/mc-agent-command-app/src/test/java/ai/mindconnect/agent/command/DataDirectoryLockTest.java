@@ -39,7 +39,7 @@ class DataDirectoryLockTest {
 
             assertThat(opened.exitCode()).isEqualTo(3);
             assertThat(opened.err()).contains("in use", "--wait");
-            assertThat(holder.sessionManagement().list(SessionSpec.LOCAL_USER))
+            assertThat(holder.sessionManagement().getSessions(SessionSpec.LOCAL_USER))
                     .isEmpty();
         }
         assertThat(mc.run("session", "list").exitCode()).isZero();

@@ -30,9 +30,9 @@ class SessionRuntimeWithoutDateTimeTest {
                 .promptRenderer((template, variables) -> template.replace("{{ agent_name }}",
                         String.valueOf(variables.get("agent_name"))))
                 .without(DateTimePlugin.class).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.open(SessionSpec.of(agent));
+            Session session = runtime.sessionService().open(SessionSpec.of(agent));
             model.answer(TurnMessage.assistant("Done."));
-            runtime.run(TurnRequest.text(session.id(), "Plan."));
+            runtime.turnService().run(TurnRequest.text(session.id(), "Plan."));
 
             String instructions = model.nextRequest().instructions();
             assertThat(instructions).startsWith("You are planner.").doesNotContain("## Date and time");

@@ -93,15 +93,15 @@ class CancelledTurnOnFilesTest {
                 })))
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             TurnService turnService = services.get(TurnService.class);
-            Session session = runtime.open(SessionSpec.of(STORYTELLER));
+            Session session = runtime.sessionService().open(SessionSpec.of(STORYTELLER));
             TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Tell me a long story."), TurnListener.NOBODY);
             assertThat(streaming.await(10, TimeUnit.SECONDS)).isTrue();
 
-            runtime.cancel(turnId);
+            runtime.turnService().cancel(turnId);
 
             assertThat(turnService.awaitIdle(session.id(), Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
             assertThat(turnService.findTurn(turnId).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
-            assertThat(runtime.getMessages(session.id()))
+            assertThat(runtime.sessionService().getMessages(session.id()))
                     .filteredOn(message -> message.type() == TurnMessage.Type.ASSISTANT)
                     .extracting(TurnMessage::text)
                     .containsExactly("Once upon a time");

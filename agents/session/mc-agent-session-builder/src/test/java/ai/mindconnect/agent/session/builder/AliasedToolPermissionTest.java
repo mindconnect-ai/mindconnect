@@ -111,7 +111,7 @@ class AliasedToolPermissionTest {
             throws InterruptedException {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = builder.registry(registry).agent(agent).modelGateway(model).build()) {
-            Session session = runtime.open(SessionSpec.of(agent));
+            Session session = runtime.sessionService().open(SessionSpec.of(agent));
             TurnService turns = registry.get(TurnService.class);
             TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."), TurnListener.NOBODY);
             long deadline = System.currentTimeMillis() + 10_000;

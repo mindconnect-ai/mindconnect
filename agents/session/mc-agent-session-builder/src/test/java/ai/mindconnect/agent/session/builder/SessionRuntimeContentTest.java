@@ -44,9 +44,9 @@ class SessionRuntimeContentTest {
         model.answer("A rising line.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.open(SessionSpec.of(AgentDefinition.of("a", "Looks", "Look.")));
+            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "Looks", "Look.")));
 
-            String answer = runtime.run(new TurnRequest(session.id(),
+            String answer = runtime.turnService().run(new TurnRequest(session.id(),
                     List.of(new ContentPart.Text("What does the chart show?"), ContentPart.Image.of(chart)), Map.of()))
                     .answered().text();
 
@@ -67,9 +67,9 @@ class SessionRuntimeContentTest {
         model.answer("Two pages.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.open(SessionSpec.of(AgentDefinition.of("a", "Reads", "Read.")));
+            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "Reads", "Read.")));
 
-            Turn turn = runtime.run(new TurnRequest(session.id(),
+            Turn turn = runtime.turnService().run(new TurnRequest(session.id(),
                     List.of(ContentPart.text("How long is it?"), ContentPart.Document.of(report)), Map.of()));
 
             assertThat(turn.outcome()).hasValueSatisfying(outcome -> assertThat(outcome.text()).isEqualTo("Two pages."));

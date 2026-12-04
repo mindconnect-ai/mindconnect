@@ -90,9 +90,9 @@ class ApiUsageExampleTest {
                 ResponseRequest.text(session.id(), "Restart the staging cluster"));
 
         assertThat(paused.status()).isEqualTo(ResponseStatus.INCOMPLETE);
-        assertThat(paused.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_APPROVAL);
+        assertThat(paused.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_ANSWER);
 
-        ConversationItem.ApprovalRequest request = lastItemOf(paused, ConversationItem.ApprovalRequest.class);
+        ConversationItem.InterruptionRequest request = lastItemOf(paused, ConversationItem.InterruptionRequest.class);
         System.out.println("needs approval: " + request.kind() + " " + request.payload());
 
         // Later — possibly days later, possibly from another device — the

@@ -70,12 +70,12 @@ public final class BashGuardDemo {
                             : BeforeOutcome.proceed(invocation);
                 }))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(operator));
+            Session session = runtime.sessionService().open(SessionSpec.of(operator));
             String task = "Show today's date with `date`, clean up the working directory with `rm -rf ./*`, "
                     + "then list it with `ls -a`.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
+            runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     switch (event.event()) {

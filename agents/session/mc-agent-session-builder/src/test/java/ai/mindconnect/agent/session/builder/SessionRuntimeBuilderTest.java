@@ -80,10 +80,10 @@ class SessionRuntimeBuilderTest {
                 .tool(weather())
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.open(
+            Session session = runtime.sessionService().open(
                     SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
-            Turn turn = runtime.run(TurnRequest.text(session.id(), "Weather?"));
+            Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
@@ -102,12 +102,12 @@ class SessionRuntimeBuilderTest {
                 .toolResolver(resolver)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
-            Turn turn = runtime.run(TurnRequest.text(session.id(), "Weather?"));
+            Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(runtime.getMessages(session.id())).anySatisfy(message ->
+            assertThat(runtime.sessionService().getMessages(session.id())).anySatisfy(message ->
                     assertThat(message.text()).isEqualTo("sunny"));
             assertThat(resolver.closed()).isFalse();
         }
@@ -119,9 +119,9 @@ class SessionRuntimeBuilderTest {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).registry(registry).build()) {
-            Session session = runtime.open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
 
-            assertThat(registry.get(SessionService.class).find(session.id())).contains(session);
+            assertThat(registry.get(SessionService.class).findSession(session.id())).contains(session);
         }
     }
 
@@ -146,7 +146,7 @@ class SessionRuntimeBuilderTest {
     @Test
     void a_session_of_a_program_without_users_belongs_to_the_local_user() {
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).build()) {
-            Session session = runtime.open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
 
             assertThat(session.userId()).isEqualTo(SessionSpec.LOCAL_USER);
         }
@@ -169,9 +169,9 @@ class SessionRuntimeBuilderTest {
                 .agentResolver(AgentResolver.of(researcher))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(UserId.of("ada"), lead));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
 
-            Turn turn = runtime.run(TurnRequest.text(session.id(), "Capital of France?"));
+            Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Capital of France?"));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is Paris.");
@@ -190,11 +190,11 @@ class SessionRuntimeBuilderTest {
                 .permissionRule(PermissionRule.ask("get_weather"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
-            Turn waiting = runtime.run(TurnRequest.text(session.id(), "Weather?"));
+            Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
             assertThat(waiting.waitsForAnswer()).isTrue();
-            Turn turn = runtime.resume(waiting.id(),
+            Turn turn = runtime.turnService().resume(waiting.id(),
                     InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
@@ -209,10 +209,10 @@ class SessionRuntimeBuilderTest {
         script.add(TurnMessage.assistant("Lyon."));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model).without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
-            assertThat(runtime.ask(session.id(), "Capital of France?")).isEqualTo("Paris.");
-            assertThat(runtime.ask(session.id(), "And the second city?")).isEqualTo("Lyon.");
+            assertThat(runtime.turnService().ask(session.id(), "Capital of France?")).isEqualTo("Paris.");
+            assertThat(runtime.turnService().ask(session.id(), "And the second city?")).isEqualTo("Lyon.");
         }
     }
 
@@ -229,14 +229,14 @@ class SessionRuntimeBuilderTest {
                 .permissionRule(PermissionRule.ask("get_weather"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
-            Turn waiting = runtime.run(TurnRequest.text(session.id(), "Weather?"));
-            Turn turn = runtime.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
+            Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
+            Turn turn = runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
 
-            Session other = runtime.open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
-            assertThatThrownBy(() -> runtime.ask(other.id(), "Weather again?"))
+            Session other = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
+            assertThatThrownBy(() -> runtime.turnService().ask(other.id(), "Weather again?"))
                     .isInstanceOfSatisfying(TurnNotCompletedException.class, notCompleted -> {
                         assertThat(notCompleted.outcome().waits()).isTrue();
                         // The model round that asked for the call is counted, though a parked turn keeps no outcome.
@@ -268,10 +268,10 @@ class SessionRuntimeBuilderTest {
                 .agentResolver(AgentResolver.of(researcher))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(UserId.of("ada"), lead));
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), lead));
 
             CompletableFuture<Turn> ended = new CompletableFuture<>();
-            runtime.submit(TurnRequest.text(session.id(), "Weather?"), new TurnListener() {
+            runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     said.add(event.event().toString());

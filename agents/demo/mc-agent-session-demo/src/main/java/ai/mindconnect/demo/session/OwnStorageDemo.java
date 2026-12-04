@@ -152,10 +152,10 @@ public final class OwnStorageDemo {
                     registry.provide(SessionMessageRepository.class, () -> store);
                 }))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String question = "What is the capital of Australia?";
             System.out.println("> " + question);
-            System.out.println(runtime.ask(session.id(), question));
+            System.out.println(runtime.turnService().ask(session.id(), question));
 
             System.out.println("In my store: " + store.sessions.size() + " session, its messages:");
             store.messages.get(session.id()).forEach(stored ->

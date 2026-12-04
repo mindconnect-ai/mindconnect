@@ -20,7 +20,7 @@ record SessionSummary(String id, String title, String status, String agent, Stri
     static SessionSummary of(ManagedSession session, SessionManagement sessionManagement) {
         return new SessionSummary(session.id().value(), session.title().orElse(null),
                 session.status().name().toLowerCase(Locale.ROOT),
-                sessionManagement.agentOf(session.id()).map(AgentDefinition::name).orElse(null),
+                sessionManagement.findAgent(session.id()).map(AgentDefinition::name).orElse(null),
                 session.directories().workingDirectory().map(String::valueOf).orElse(null),
                 session.parentId().map(SessionId::value).orElse(null),
                 String.valueOf(session.createdAt()));

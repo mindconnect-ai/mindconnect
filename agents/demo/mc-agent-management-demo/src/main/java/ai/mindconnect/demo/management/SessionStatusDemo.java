@@ -74,13 +74,13 @@ public final class SessionStatusDemo {
                 ManagedSession managed = runtime.sessionManagement().open(SessionSpec.of(ada, assistant));
                 runtime.sessionManagement().rename(managed.id(), work.title());
                 // Returns when the turn has ended or waits for an answer.
-                runtime.sessionRuntime().run(TurnRequest.text(managed.id(), work.task()));
+                runtime.turnService().run(TurnRequest.text(managed.id(), work.task()));
             }
             print(runtime, ada);
 
             TurnService turnService = registry.get(TurnService.class);
-            for (ManagedSession managedSession : runtime.sessionManagement().list(ada)) {
-                for (Interruption open : turnService.openInterruptions(managedSession.id())) {
+            for (ManagedSession managedSession : runtime.sessionManagement().getSessions(ada)) {
+                for (Interruption open : turnService.getOpenInterruptions(managedSession.id())) {
                     Optional<ToolCall> approval = open.toolApproval();
                     if (approval.isPresent()) {
                         System.out.println(managedSession.title().orElse("") + ": allow " + approval.get().toolName() + "? yes");
@@ -98,7 +98,7 @@ public final class SessionStatusDemo {
 
     private static void print(ManagementRuntime runtime, UserId user) {
         System.out.println("ada's sessions:");
-        runtime.sessionManagement().list(user).forEach(managed ->
+        runtime.sessionManagement().getSessions(user).forEach(managed ->
                 System.out.printf("  %-16s %s%n", managed.title().orElse(""), managed.status()));
     }
 }

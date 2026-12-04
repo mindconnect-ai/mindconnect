@@ -49,9 +49,9 @@ public final class ImageDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             System.out.println("> " + QUESTION + " [image attached]");
-            Turn turn = runtime.run(new TurnRequest(session.id(), List.of(ContentPart.text(QUESTION), triangle), Map.of()));
+            Turn turn = runtime.turnService().run(new TurnRequest(session.id(), List.of(ContentPart.text(QUESTION), triangle), Map.of()));
             Usage usage = turn.outcome().map(TurnOutcome::usage).orElse(Usage.ZERO);
             System.out.printf("%s%n[%s, %d tokens in, %d out]%n", turn.text(), turn.status(), usage.inputTokens(),
                     usage.outputTokens());

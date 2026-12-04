@@ -48,12 +48,12 @@ public class SessionTurns {
 
     /** The session's turn that runs or waits to run; empty when the session is idle. */
     public Optional<TurnId> unfinished(SessionId sessionId) {
-        return registry.get(TurnService.class).unfinishedTurn(sessionId).map(Turn::id);
+        return registry.get(TurnService.class).findUnfinishedTurn(sessionId).map(Turn::id);
     }
 
     /** Whether there was a turn to cancel. */
     public boolean cancel(SessionId sessionId) {
-        Optional<Turn> running = registry.get(TurnService.class).unfinishedTurn(sessionId);
+        Optional<Turn> running = registry.get(TurnService.class).findUnfinishedTurn(sessionId);
         running.ifPresent(turn -> registry.get(TurnService.class).cancel(turn.id()));
         return running.isPresent();
     }
@@ -63,7 +63,7 @@ public class SessionTurns {
      * that runs in the background, after the turn that started it has ended.
      */
     public List<Interruption> open(SessionId sessionId) {
-        return registry.get(TurnService.class).openInterruptions(sessionId);
+        return registry.get(TurnService.class).getOpenInterruptions(sessionId);
     }
 
     /**

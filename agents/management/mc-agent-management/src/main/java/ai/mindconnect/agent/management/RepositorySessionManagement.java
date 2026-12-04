@@ -134,12 +134,12 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public List<ManagedSession> list(UserId user) {
+    public List<ManagedSession> getSessions(UserId user) {
         return managed(sessionRepository.findByUser(user));
     }
 
     @Override
-    public List<ManagedSession> children(SessionId sessionId) {
+    public List<ManagedSession> getChildren(SessionId sessionId) {
         return managed(sessionRepository.findByParent(sessionId));
     }
 
@@ -244,7 +244,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
-    public Optional<AgentDefinition> agentOf(SessionId sessionId) {
+    public Optional<AgentDefinition> findAgent(SessionId sessionId) {
         return Optional.ofNullable(pin.kept(existing(sessionId)).agent());
     }
 

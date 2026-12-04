@@ -155,7 +155,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void one_session_stream_carries_a_wait_the_answer_the_continuation_and_the_next_turn() throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
         String id = session.id().value();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         script.add(TurnMessage.assistant("Ran it."));
@@ -211,7 +211,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void a_session_stream_without_deltas_carries_no_token_frame_and_the_answer_with_the_done_frame() throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
         String id = session.id().value();
         script.add(TurnMessage.assistant("Hello there."));
         MvcResult whole = mvc.perform(get("/api/sessions/{id}/stream", id))
@@ -234,7 +234,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void a_failed_turn_ends_its_stream_after_the_error_frame_and_hands_the_container_no_error() throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
         broken = "The model broke off";
 
         MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", session.id().value())
@@ -251,7 +251,7 @@ class AgentApiControllerSessionStreamTest {
     @Test
     void a_question_to_the_user_is_listed_with_its_text_answered_in_words_and_the_reply_is_the_calls_result()
             throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
         String id = session.id().value();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
         script.add(TurnMessage.assistant("Berlin it is."));
@@ -297,7 +297,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void an_answer_of_the_other_kind_is_a_conflict_and_the_question_stays_open() throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
         String id = session.id().value();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
                 ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
@@ -328,7 +328,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void a_second_answer_and_one_to_a_call_that_never_asked_find_nothing_open() throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
         String id = session.id().value();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
         MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
@@ -351,7 +351,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void a_body_that_is_neither_a_decision_nor_a_reply_or_both_is_a_bad_request() throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
 
         for (String body : List.of("{}", "{\"approved\":true,\"text\":\"Berlin\"}", "{\"note\":\"no\"}")) {
             mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", session.id().value(), "c1")
@@ -363,7 +363,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void a_rejection_carries_its_note_to_the_model() throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
         String id = session.id().value();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
@@ -382,7 +382,7 @@ class AgentApiControllerSessionStreamTest {
 
     @Test
     void the_approvals_endpoints_are_gone() throws Exception {
-        Session session = runtime.open(SessionSpec.of(OPERATOR));
+        Session session = runtime.sessionService().open(SessionSpec.of(OPERATOR));
 
         assertThat(mvc.perform(get("/api/sessions/{id}/approvals", session.id().value()))
                 .andExpect(status().isNotFound()).andReturn().getHandler()).isNull();

@@ -72,7 +72,7 @@ public class SessionUiController {
 
     /** A session without an agent is still shown. */
     private String agentNameOf(ManagedSession session) {
-        return sessionManagement.agentOf(session.id()).map(AgentDefinition::name).orElse("(no agent)");
+        return sessionManagement.findAgent(session.id()).map(AgentDefinition::name).orElse("(no agent)");
     }
 
     /**
@@ -261,7 +261,7 @@ public class SessionUiController {
     private List<SessionId> collectSessionTree(SessionId rootSessionId) {
         List<SessionId> ordered = new java.util.ArrayList<>(List.of(rootSessionId));
         try {
-            sessionManagement.descendants(rootSessionId).forEach(sub -> ordered.add(sub.id()));
+            sessionManagement.getDescendants(rootSessionId).forEach(sub -> ordered.add(sub.id()));
         } catch (Exception e) {
             log.warn("Failed to list sub-sessions of {}: {}", rootSessionId, e.getMessage());
         }

@@ -235,7 +235,7 @@ class InterruptionMessageTest {
         await(() -> openAt(turnId).equals(List.of("c1", "c2")));
 
         AnswerDelivery first = turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
-        List<String> openRightAfter = turns.openInterruptions(lead.id()).stream().map(Interruption::id).toList();
+        List<String> openRightAfter = turns.getOpenInterruptions(lead.id()).stream().map(Interruption::id).toList();
         AnswerDelivery second = turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c2")));
 
         assertThat(first.notDelivered()).isEmpty();
@@ -372,7 +372,7 @@ class InterruptionMessageTest {
 
         // It asks and works: the question is there to answer, but the turn does not stand still.
         assertThat(turns.findTurn(turnId).orElseThrow().standsStill()).isFalse();
-        assertThat(turns.openInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1");
+        assertThat(turns.getOpenInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1");
         assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
 
@@ -584,7 +584,7 @@ class InterruptionMessageTest {
         AnswerDelivery delivery = turns.submitResume(lead.id(), List.of(late));
 
         assertThat(delivery.notDelivered()).containsExactly(late);
-        assertThat(turns.openInterruptions(lead.id())).isEmpty();
+        assertThat(turns.getOpenInterruptions(lead.id())).isEmpty();
         assertThat(turns.findTurn(turnId).orElseThrow().interruptions()).isEmpty();
         await(() -> turns.sessionStatus(lead.id()) == SessionStatus.IDLE);
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement()
@@ -628,7 +628,7 @@ class InterruptionMessageTest {
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
         TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY);
         await(() -> openAt(turnId).equals(List.of("b1")));
-        Interruption asked = turns.openInterruptions(lead.id()).getFirst();
+        Interruption asked = turns.getOpenInterruptions(lead.id()).getFirst();
         Session child = registry.get(ChildSessionFactory.class).subAgentSession("operator-1", lead);
 
         assertThat(asked.sessionId()).isEqualTo(child.id());
@@ -655,8 +655,8 @@ class InterruptionMessageTest {
         model.add(OPERATES, TurnMessage.assistant("Ran it."));
         TurnId leadTurn = turns.submit(TurnRequest.text(lead.id(), "Have it run."), TurnListener.NOBODY);
         awaitEnd(leadTurn);
-        await(() -> turns.openInterruptions(lead.id()).size() == 1);
-        Interruption asked = turns.openInterruptions(lead.id()).getFirst();
+        await(() -> turns.getOpenInterruptions(lead.id()).size() == 1);
+        Interruption asked = turns.getOpenInterruptions(lead.id()).getFirst();
 
         AnswerDelivery delivery = turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("b1")));
 
@@ -683,7 +683,7 @@ class InterruptionMessageTest {
         Thread.sleep(100);
         assertThat(queue.get(callTask).orElseThrow().status()).isEqualTo(TaskStatus.SUSPENDED);
 
-        assertThat(turns.openInterruptions(lead.id())).as("there is no card to answer on a second time").isEmpty();
+        assertThat(turns.getOpenInterruptions(lead.id())).as("there is no card to answer on a second time").isEmpty();
 
         restart(PermissionPlugin.NO_APPROVAL_TIME_LIMIT, "bash");
 

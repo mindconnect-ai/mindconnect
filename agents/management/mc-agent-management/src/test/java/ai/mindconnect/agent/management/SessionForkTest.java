@@ -155,7 +155,7 @@ class SessionForkTest {
         ManagedSession child = management.forkAsChild(source.id());
 
         assertThat(child.parentId()).contains(source.id());
-        assertThat(management.children(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
+        assertThat(management.getChildren(source.id())).extracting(ManagedSession::id).containsExactly(child.id());
         assertThat(texts(child.id())).containsExactly("List the vendors.", "A, B, C.");
         // Under another session, as for open: no list of the user's grows by it. The user hears in order,
         // so once a later rename of the source is heard, whatever the fork told would have been heard too.

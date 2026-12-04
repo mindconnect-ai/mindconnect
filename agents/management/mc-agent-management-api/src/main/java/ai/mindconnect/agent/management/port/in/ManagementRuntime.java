@@ -4,6 +4,8 @@ import java.util.function.Supplier;
 
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.port.in.UserToolService;
@@ -23,9 +25,19 @@ import ai.mindconnect.common.Facade;
  * behalf. Users, their own tools and the namespaces themselves are kept for the whole installation.
  */
 @Facade
-public interface ManagementRuntime extends AutoCloseable {
+public interface ManagementRuntime extends SessionRuntime, AutoCloseable {
 
     SessionRuntime sessionRuntime();
+
+    @Override
+    default TurnService turnService() {
+        return sessionRuntime().turnService();
+    }
+
+    @Override
+    default SessionService sessionService() {
+        return sessionRuntime().sessionService();
+    }
 
     AgentManagement agentManagement();
 

@@ -95,7 +95,7 @@ final class RuntimeOpener {
     private ManagementRuntime claimed(ManagementRuntime runtime) {
         try {
             registry.get(TurnService.class);
-            runtime.sessionManagement().list(SessionSpec.LOCAL_USER);
+            runtime.sessionManagement().getSessions(SessionSpec.LOCAL_USER);
             runtime.namespaceService().all();
             return runtime;
         } catch (RuntimeException e) {

@@ -62,7 +62,7 @@ steered into the running turn. An approval the background sub-agent needs is
 asked on its own turn, which waits for it; the lead's turn does not show it,
 but the lead's session does: its `SessionListener` is told `waiting(turn)` with the turn to answer
 ([Listening](./embedding.md#listening)),
-`TurnService.openInterruptions(leadSession)` lists it, and
+`TurnService.getOpenInterruptions(leadSession)` lists it, and
 `TurnService.submitResume(leadSession, answers)` answers it, with any other answers given at once. `TurnService.awaitIdle(leadSession, timeout)`
 waits until the background sub-agent has ended and its answer has reached the lead and been dealt
 with, or returns `NEEDS_APPROVAL` once it asks and nothing in the tree works any more. Unanswered, it is

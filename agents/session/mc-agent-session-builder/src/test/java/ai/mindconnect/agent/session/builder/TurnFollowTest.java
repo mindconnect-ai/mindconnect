@@ -116,7 +116,7 @@ class TurnFollowTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         turnService = registry.get(TurnService.class);
-        return runtime.open(SessionSpec.of(LEAD));
+        return runtime.sessionService().open(SessionSpec.of(LEAD));
     }
 
     /** Says the message as a new turn and listens to it to its standstill, where the listener is let go. */
@@ -190,7 +190,7 @@ class TurnFollowTest {
                 operatorAsked.complete(null);
             }
         };
-        runtime.listen(session.id(), tree);
+        runtime.sessionService().listen(session.id(), tree);
         List<TurnEvent> heard = new CopyOnWriteArrayList<>();
 
         CompletableFuture<Turn> stopped = submit(session.id(), "Have it run.", heard::add);
@@ -366,7 +366,7 @@ class TurnFollowTest {
         Session session = open();
         say(LEADS, call("c1", "bash", Map.of()));
         say(LEADS, TurnMessage.assistant("Ran it."));
-        Turn waiting = runtime.run(TurnRequest.text(session.id(), "Run it."));
+        Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it."));
         List<String> heard = new CopyOnWriteArrayList<>();
 
         Turn ended = answered(waiting.id(), InterruptionAnswer.approve("c1"), event -> heard.add(event.kind()));
@@ -386,7 +386,7 @@ class TurnFollowTest {
                 .isInstanceOf(TurnRefusedException.class).hasMessageContaining("no passwords");
 
         say(LEADS, TurnMessage.assistant("Hello."));
-        runtime.run(TurnRequest.text(session.id(), "Hi"));
+        runtime.turnService().run(TurnRequest.text(session.id(), "Hi"));
         assertThat(heard).isEmpty();
     }
 
@@ -401,7 +401,7 @@ class TurnFollowTest {
 
         CompletableFuture<Turn> stopped = submit(session.id(), "Hi", event -> { });
         Turn running = awaitUnfinished(session);
-        runtime.cancel(running.id());
+        runtime.turnService().cancel(running.id());
         modelMayAnswer.complete(null);
 
         assertThat(stopped.get(10, TimeUnit.SECONDS).status()).isEqualTo(TurnStatus.CANCELLED);
@@ -482,7 +482,7 @@ class TurnFollowTest {
         assertThat(heard.waits).hasSize(1);
         int before = heard.told.size();
         say(LEADS, TurnMessage.assistant("Again."));
-        runtime.run(TurnRequest.text(session.id(), "Once more."));
+        runtime.turnService().run(TurnRequest.text(session.id(), "Once more."));
         assertThat(heard.told).as("let go at the end").hasSize(before);
         assertThat(heard.ends).hasSize(1);
     }
@@ -529,7 +529,7 @@ class TurnFollowTest {
         });
         List<String> heard = new CopyOnWriteArrayList<>();
         BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
-        runtime.submit(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
+        runtime.turnService().submit(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
             @Override
             public void event(TurnEvent event) {
                 heard.add(event.kind());
@@ -552,6 +552,29 @@ class TurnFollowTest {
     }
 
     @Test
+    void closing_the_runtime_lets_go_of_the_listener_of_a_session() throws Exception {
+        Session session = open();
+        CompletableFuture<Void> modelMayAnswer = hold();
+        say(LEADS, () -> {
+            modelMayAnswer.join();
+            return TurnMessage.assistant("Too late.");
+        });
+        List<String> heard = new CopyOnWriteArrayList<>();
+        // The place is not closed by whoever listens: closing the runtime is what lets go of it.
+        runtime.sessionService().listen(session.id(), SessionRecording.ofEvents(event -> heard.add(event.kind())));
+        runtime.turnService().submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
+        awaitHeard(heard, "asking_llm");
+
+        runtime.close();
+        runtime = null;
+        int before = heard.size();
+        modelMayAnswer.complete(null);
+
+        Thread.sleep(300);
+        assertThat(heard).as("nothing is told after the runtime closed").hasSize(before);
+    }
+
+    @Test
     void closing_the_runtime_fails_the_wait_of_run_for_a_turn_that_has_not_stood_still() throws Exception {
         Session session = open();
         CompletableFuture<Void> modelMayAnswer = hold();
@@ -563,7 +586,7 @@ class TurnFollowTest {
         CompletableFuture<Turn> ran = new CompletableFuture<>();
         Thread running = Thread.ofPlatform().start(() -> {
             try {
-                ran.complete(closing.run(TurnRequest.text(session.id(), "Hi")));
+                ran.complete(closing.turnService().run(TurnRequest.text(session.id(), "Hi")));
             } catch (RuntimeException e) {
                 ran.completeExceptionally(e);
             }
@@ -581,11 +604,11 @@ class TurnFollowTest {
 
     /** Waits until exactly these wait for an answer in the session tree. */
     private void awaitOpen(Session session, String... interruptionIds) throws InterruptedException {
-        for (int i = 0; i < 400 && !turnService.openInterruptions(session.id()).stream().map(Interruption::id).toList()
+        for (int i = 0; i < 400 && !turnService.getOpenInterruptions(session.id()).stream().map(Interruption::id).toList()
                 .equals(List.of(interruptionIds)); i++) {
             Thread.sleep(25);
         }
-        assertThat(turnService.openInterruptions(session.id())).extracting(Interruption::id).containsExactly(interruptionIds);
+        assertThat(turnService.getOpenInterruptions(session.id())).extracting(Interruption::id).containsExactly(interruptionIds);
     }
 
     private void awaitIdle(Session session) {
@@ -594,8 +617,8 @@ class TurnFollowTest {
 
     private Turn awaitUnfinished(Session session) throws InterruptedException {
         for (int i = 0; i < 200; i++) {
-            if (turnService.unfinishedTurn(session.id()).isPresent()) {
-                return turnService.unfinishedTurn(session.id()).get();
+            if (turnService.findUnfinishedTurn(session.id()).isPresent()) {
+                return turnService.findUnfinishedTurn(session.id()).get();
             }
             Thread.sleep(25);
         }

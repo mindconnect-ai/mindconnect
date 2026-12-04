@@ -81,7 +81,7 @@ class AgentChangedNoticeTest {
                     "/chat/api/sessions/" + chat.id().value() + "/start-on-current-agent", null, String.class);
 
             assertThat(started.getStatusCode().is2xxSuccessful()).isTrue();
-            ManagedSession fork = sessions.list(DEV_USER, agent.id()).stream()
+            ManagedSession fork = sessions.getSessions(DEV_USER, agent.id()).stream()
                     .filter(session -> !session.id().equals(chat.id())).findFirst().orElseThrow();
             assertThat(started.getBody()).contains("/chat/sessions/" + fork.id().value())
                     .doesNotContain("chat-agent-notice");
@@ -89,7 +89,7 @@ class AgentChangedNoticeTest {
                     .containsExactly("Hello.", "Hi.");
             assertThat(fork.agent().map(SessionAgent::definition).map(AgentDefinition::instructions))
                     .contains("Second instructions.");
-            assertThat(sessions.agentOf(chat.id()).map(AgentDefinition::instructions))
+            assertThat(sessions.findAgent(chat.id()).map(AgentDefinition::instructions))
                     .as("the chat itself stays as it began").contains("First instructions.");
             return null;
         });

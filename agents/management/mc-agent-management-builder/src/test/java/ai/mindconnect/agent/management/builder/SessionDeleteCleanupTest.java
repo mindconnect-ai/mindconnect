@@ -86,19 +86,19 @@ class SessionDeleteCleanupTest {
         // The cancelled turn is read before any retention may forget it: the default one keeps it an hour.
         try (ManagementRuntime runtime = runtime(InstallationSetting.TASK_QUEUE_RETENTION.defaultValue(),
                 new DefaultPluginRegistry())) {
-            deleted = runtime.sessionRuntime().open(SessionSpec.of(ADA, OPERATOR));
-            Session kept = runtime.sessionRuntime().open(SessionSpec.of(ADA, OPERATOR));
+            deleted = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR));
+            Session kept = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR));
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
-            Turn turn = runtime.sessionRuntime().run(TurnRequest.text(deleted.id(), "Deploy it."));
+            Turn turn = runtime.turnService().run(TurnRequest.text(deleted.id(), "Deploy it."));
             waiting = turn.id();
             assertThat(turn.waitsForAnswer()).isTrue();
             model.add(TurnMessage.assistant("Hello."));
-            assertThat(runtime.sessionRuntime().ask(kept.id(), "Hi.")).isEqualTo("Hello.");
+            assertThat(runtime.turnService().ask(kept.id(), "Hi.")).isEqualTo("Hello.");
             assertThat(line(deleted.id())).exists();
 
             runtime.sessionManagement().delete(deleted.id());
 
-            assertThat(runtime.sessionRuntime().getTurn(waiting).status()).isEqualTo(TurnStatus.CANCELLED);
+            assertThat(runtime.turnService().findTurn(waiting).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
             assertThat(line(deleted.id())).doesNotExist();
             assertThat(line(kept.id())).exists();
         }

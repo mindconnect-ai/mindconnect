@@ -22,7 +22,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -123,7 +122,7 @@ class RuntimeAgentInvokerTest {
         assertThat(invoker.call("writer", "Write it.", null)).isEqualTo("Done.");
 
         List<ManagedSession> opened = pluginRegistry.get(SessionManagement.class)
-                .list(UserId.of(WorkflowAgentCalls.WORKFLOW_USER));
+                .getSessions(UserId.of(WorkflowAgentCalls.WORKFLOW_USER));
         assertThat(opened).as("kept out of a user's chats by its type").extracting(ManagedSession::type)
                 .containsExactly(WorkflowAgentCalls.SESSION_TYPE);
     }
@@ -193,14 +192,14 @@ class RuntimeAgentInvokerTest {
     /** Whether something waits for an answer in the session tree, within a few seconds; then waits a little longer. */
     private boolean awaitOpenInterruption(SessionId session) {
         try {
-            for (int i = 0; i < 200 && pluginRegistry.get(TurnService.class).openInterruptions(session).isEmpty(); i++) {
+            for (int i = 0; i < 200 && pluginRegistry.get(TurnService.class).getOpenInterruptions(session).isEmpty(); i++) {
                 Thread.sleep(25);
             }
             Thread.sleep(300);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        return !pluginRegistry.get(TurnService.class).openInterruptions(session).isEmpty();
+        return !pluginRegistry.get(TurnService.class).getOpenInterruptions(session).isEmpty();
     }
 
     private static AgentDefinition agent(String name, List<ToolBinding> tools) {

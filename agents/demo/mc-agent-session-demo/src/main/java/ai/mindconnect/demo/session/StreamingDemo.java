@@ -42,12 +42,12 @@ public final class StreamingDemo {
                         .apiKey(System.getenv("OPENAI_API_KEY"))
                         .build())
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 
             String question = "Name the eight planets of the solar system in order from the sun, one per line.";
             System.out.println("> " + question);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.submit(TurnRequest.text(session.id(), question), new TurnListener() {
+            runtime.turnService().submit(TurnRequest.text(session.id(), question), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     // The whole steps come here: a tool call, its result, the complete message.

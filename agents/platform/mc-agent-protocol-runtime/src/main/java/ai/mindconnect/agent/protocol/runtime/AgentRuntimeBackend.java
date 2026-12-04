@@ -9,7 +9,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -203,7 +202,7 @@ public final class AgentRuntimeBackend {
                     new RuntimeBackendException("Unknown session " + request.sessionId()));
 
             String responseId = "resp_" + UUID.randomUUID();
-            AgentDefinition agent = sessionManagement().agentOf(session.id()).orElseThrow(() ->
+            AgentDefinition agent = sessionManagement().findAgent(session.id()).orElseThrow(() ->
                     new RuntimeBackendException("Session " + request.sessionId() + " has no agent"));
             ResponseAssembler assembler = new ResponseAssembler(responseId,
                     conversationOf(session), request.sessionId(), agent);
@@ -211,7 +210,7 @@ public final class AgentRuntimeBackend {
             // before, and those are in the response that was answered then.
             ResponseTurnListener listener = new ResponseTurnListener(assembler);
             TurnId turnId = request.input().size() == 1
-                    && request.input().get(0) instanceof ConversationItem.ApprovalResponse answer
+                    && request.input().get(0) instanceof ConversationItem.InterruptionResponse answer
                     ? answered(session, answer, listener)
                     : submitted(session, prepareInput(request), listener);
             forgetEndedBefore(clock.instant().minus(KEPT_FOR));
@@ -234,10 +233,10 @@ public final class AgentRuntimeBackend {
          * The turn that waits for this answer, going on with it: a decision for a request that asks
          * for a tool approval, the note as the reply in words for every other kind.
          */
-        private TurnId answered(ManagedSession session, ConversationItem.ApprovalResponse answer,
+        private TurnId answered(ManagedSession session, ConversationItem.InterruptionResponse answer,
                                 ResponseTurnListener listener) {
             TurnService turnService = registry.get(TurnService.class);
-            Interruption open = turnService.openInterruptions(session.id()).stream()
+            Interruption open = turnService.getOpenInterruptions(session.id()).stream()
                     .filter(asked -> asked.id().equals(answer.requestId())).findFirst()
                     .orElseThrow(() -> notOpen(session, answer));
             boolean approval = open.toolApproval().isPresent();
@@ -274,7 +273,7 @@ public final class AgentRuntimeBackend {
             return turnService.findTurn(turnId).flatMap(Turn::parentId);
         }
 
-        private RuntimeBackendException notOpen(ManagedSession session, ConversationItem.ApprovalResponse answer) {
+        private RuntimeBackendException notOpen(ManagedSession session, ConversationItem.InterruptionResponse answer) {
             return new RuntimeBackendException("No open request " + answer.requestId() + " in session "
                     + session.id().value() + " that this answers");
         }

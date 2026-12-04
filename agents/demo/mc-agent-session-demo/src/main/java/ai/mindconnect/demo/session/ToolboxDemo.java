@@ -69,14 +69,14 @@ public final class ToolboxDemo {
                 .agentDirectory(resource("agents"))
                 .permissionRule(PermissionRule.ask("bash"))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 
             for (String question : List.of(
                     "In which year was Java 1.0 released? Write a note about it to notes.md and show the file with bash.",
                     "Add to the note who created Java, then show the note with bash.")) {
                 System.out.println("> " + question);
                 CompletableFuture<Turn> over = new CompletableFuture<>();
-                runtime.submit(TurnRequest.text(session.id(), question), new TurnListener() {
+                runtime.turnService().submit(TurnRequest.text(session.id(), question), new TurnListener() {
                     @Override
                     public void event(TurnEvent event) {
                         print(event);
@@ -92,8 +92,8 @@ public final class ToolboxDemo {
                     // Told after everything the turn said up to its stop; the answers set it going again.
                     @Override
                     public void waiting(Turn turn) {
-                        runtime.submitResume(turn.id(), turn.interruptions().stream().map(ToolboxDemo::answer)
-                                .toArray(InterruptionAnswer[]::new));
+                        runtime.turnService().submitResume(turn.id(), turn.interruptions().stream().map(ToolboxDemo::answer)
+                                .toList());
                     }
 
                     @Override

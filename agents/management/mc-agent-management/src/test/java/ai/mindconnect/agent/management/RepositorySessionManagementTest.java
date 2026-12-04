@@ -82,8 +82,8 @@ class RepositorySessionManagementTest {
         open("child", "ada", "new", "2026-11-04T00:00:00Z", Map.of());
         open("eves", "eve", null, "2026-11-05T00:00:00Z", Map.of());
 
-        assertThat(management.list(ADA)).extracting(session -> session.id().value()).containsExactly("new", "old");
-        assertThat(management.children(SessionId.of("new"))).extracting(session -> session.id().value())
+        assertThat(management.getSessions(ADA)).extracting(session -> session.id().value()).containsExactly("new", "old");
+        assertThat(management.getChildren(SessionId.of("new"))).extracting(session -> session.id().value())
                 .containsExactly("child");
     }
 
@@ -99,7 +99,7 @@ class RepositorySessionManagementTest {
         management.useAgent(open("new-owl", "ada", null, "2026-11-04T00:00:00Z", Map.of()).id(), owl.id());
         management.useAgent(open("eves-owl", "eve", null, "2026-11-05T00:00:00Z", Map.of()).id(), owl.id());
 
-        assertThat(management.list(ADA, owl.id())).extracting(session -> session.id().value())
+        assertThat(management.getSessions(ADA, owl.id())).extracting(session -> session.id().value())
                 .containsExactly("new-owl", "old-owl");
     }
 
@@ -165,7 +165,7 @@ class RepositorySessionManagementTest {
         ManagedAgent edited = agentManagement.update(owl.id(), owl.version() + 1, agent -> agent.withDefinition(
                 agent.definition().withInstructions("You know barn owls.")));
 
-        assertThat(management.agentOf(id)).as("the definition the session began with").contains(owl.definition());
+        assertThat(management.findAgent(id)).as("the definition the session began with").contains(owl.definition());
         assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.of(SessionAgent.Outdated.AGENT_CHANGED)));
         // Taken up again, the session runs on the agent as it is now and is not outdated any more.
@@ -186,7 +186,7 @@ class RepositorySessionManagementTest {
 
         assertThat(after.agent()).contains(new SessionAgent(changed, true, Optional.empty()));
         assertThat(after.agentId()).as("where the copy came from").contains(owl.id());
-        assertThat(management.agentOf(id)).contains(changed);
+        assertThat(management.findAgent(id)).contains(changed);
         // Changed back, the copy is what the session began with.
         assertThat(management.changeAgent(id, owl.definition()).agent().orElseThrow().changedInSession()).isFalse();
         // A session on a definition of its own is marked with that one.
@@ -206,9 +206,9 @@ class RepositorySessionManagementTest {
 
         assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.of(SessionAgent.Outdated.AGENT_DELETED)));
-        assertThat(management.list(ADA)).singleElement().extracting(session -> session.agent().orElseThrow().outdated())
+        assertThat(management.getSessions(ADA)).singleElement().extracting(session -> session.agent().orElseThrow().outdated())
                 .isEqualTo(Optional.of(SessionAgent.Outdated.AGENT_DELETED));
-        assertThat(management.agentOf(id)).contains(owl.definition());
+        assertThat(management.findAgent(id)).contains(owl.definition());
     }
 
     @Test
@@ -221,7 +221,7 @@ class RepositorySessionManagementTest {
         open("old", "ada", null, "2026-11-01T00:00:00Z", Map.of(ManagedSession.AGENT_ID, owl.id().value(),
                 ManagedSession.AGENT, ManagedSession.REF));
 
-        assertThat(management.list(ADA)).singleElement().extracting(ManagedSession::agent)
+        assertThat(management.getSessions(ADA)).singleElement().extracting(ManagedSession::agent)
                 .isEqualTo(Optional.of(new SessionAgent(edited, false, Optional.empty())));
         assertThat(management.getSession(SessionId.of("old")).agent())
                 .contains(new SessionAgent(edited, false, Optional.empty()));
@@ -230,7 +230,7 @@ class RepositorySessionManagementTest {
         assertThat(kept.metadata()).doesNotContainKey(ManagedSession.AGENT).containsKey(ManagedSession.AGENT_DIGEST);
 
         agents.update(owl.id(), agent -> agent.withDefinition(edited.withInstructions("You know eagle owls.")));
-        assertThat(management.agentOf(SessionId.of("old"))).as("pinned from then on").contains(edited);
+        assertThat(management.findAgent(SessionId.of("old"))).as("pinned from then on").contains(edited);
         assertThat(management.getSession(SessionId.of("old")).agent().orElseThrow().outdated())
                 .contains(SessionAgent.Outdated.AGENT_CHANGED);
     }
@@ -242,7 +242,7 @@ class RepositorySessionManagementTest {
 
         assertThat(management.getSession(SessionId.of("old")).agent())
                 .contains(new SessionAgent(HELPER, false, Optional.of(SessionAgent.Outdated.AGENT_DELETED)));
-        assertThat(management.agentOf(SessionId.of("old"))).contains(HELPER);
+        assertThat(management.findAgent(SessionId.of("old"))).contains(HELPER);
     }
 
     @Test
@@ -294,7 +294,7 @@ class RepositorySessionManagementTest {
         // Kept with the stored agent it came from and the mark of that agent as it was.
         assertThat(runtime.find(referring.id()).orElseThrow().metadata())
                 .containsEntry("agentId", owl.id().value()).containsKey("agentDigest").doesNotContainKey("agent");
-        assertThat(placing.list(ADA)).extracting(ManagedSession::id).containsExactly(referring.id());
+        assertThat(placing.getSessions(ADA)).extracting(ManagedSession::id).containsExactly(referring.id());
 
         ManagedSession ofItsOwn = placing.open(SessionSpec.of(ADA, HELPER)
                 .withMetadata(ManagedSession.TYPE, "research").withDirectories(new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of(Path.of("/srv/mice")))));
@@ -306,7 +306,7 @@ class RepositorySessionManagementTest {
         ManagedSession under = placing.open(SessionSpec.of(ADA, HELPER).childOf(referring.id())
                 .inDirectory(referring.directories().workingDirectory().orElseThrow()));
         assertThat(under.parentId()).contains(referring.id());
-        assertThat(placing.children(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
+        assertThat(placing.getChildren(referring.id())).extracting(ManagedSession::id).containsExactly(under.id());
 
         assertThatThrownBy(() -> placing.specOn(ADA, AgentId.of("unknown"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> placing.open(SessionSpec.of(ADA, HELPER).inDirectory(Path.of("/etc")))).isInstanceOf(IllegalArgumentException.class);
@@ -458,7 +458,7 @@ class RepositorySessionManagementTest {
         management.delete(top);
         management.delete(SessionId.of("never-there"));
 
-        assertThat(management.list(ADA)).extracting(session -> session.id().value()).containsExactly("other");
+        assertThat(management.getSessions(ADA)).extracting(session -> session.id().value()).containsExactly("other");
         assertThatThrownBy(() -> management.getSession(child)).isInstanceOf(IllegalArgumentException.class);
         // Whoever keeps something per session hears of each one that went, the one under it first.
         assertThat(cleanedUp).extracting(session -> session.id().value()).containsExactly("child", "top");
@@ -488,7 +488,7 @@ class RepositorySessionManagementTest {
         }
         // A session beneath another is read anew wherever it is shown, and keeps nothing.
         read.put(below, SessionStatus.NEEDS_INPUT);
-        assertThat(watched.children(id)).singleElement()
+        assertThat(watched.getChildren(id)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(SessionStatus.NEEDS_INPUT);
         assertThat(watched.getSession(below).status()).isEqualTo(SessionStatus.NEEDS_INPUT);
         assertThat(kept(sessions, below)).isNull();
@@ -506,7 +506,7 @@ class RepositorySessionManagementTest {
             lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, status));
 
             assertThat(kept(sessions, top)).isEqualTo(status.name());
-            assertThat(watched.list(ADA)).singleElement().extracting(ManagedSession::status).isEqualTo(status);
+            assertThat(watched.getSessions(ADA)).singleElement().extracting(ManagedSession::status).isEqualTo(status);
         }
         // Told again what is kept already: nothing changes, and the user is not told twice.
         lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.NEEDS_INPUT));
@@ -530,11 +530,11 @@ class RepositorySessionManagementTest {
                 Map.of(ManagedSession.STATUS, "NEEDS_APPROVAL")).id();
 
         // Kept before a crash: nothing waits any more, but a list does not ask.
-        assertThat(watched.list(ADA)).singleElement()
+        assertThat(watched.getSessions(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(watched.getSession(top).status()).isEqualTo(SessionStatus.IDLE);
         assertThat(kept(sessions, top)).isNull();
-        assertThat(watched.list(ADA)).singleElement()
+        assertThat(watched.getSessions(ADA)).singleElement()
                 .extracting(ManagedSession::status).isEqualTo(SessionStatus.IDLE);
     }
 

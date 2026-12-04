@@ -34,7 +34,7 @@ public final class StoredAgentDemo {
         UserId ada = UserId.of("ada");
         String question = "What is a thermos bottle for?";
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (ManagementRuntime mgmtRuntime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
                         .model("gpt-6-luna")
@@ -42,21 +42,21 @@ public final class StoredAgentDemo {
                         .build())
                 .dataDirectory(Files.createTempDirectory("stored-agent-demo"))
                 .build()) {
-            ManagedAgent agent = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
+            ManagedAgent agent = mgmtRuntime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
                     "explainer", "Explains household things.", "Answer in one short sentence, in English.")));
-            SessionId sessionId = runtime.sessionManagement().openOn(ada, agent.id()).id();
+            SessionId sessionId = mgmtRuntime.sessionManagement().openOn(ada, agent.id()).id();
 
-            System.out.println("1. " + runtime.sessionRuntime().ask(sessionId, question));
+            System.out.println("1. " + mgmtRuntime.turnService().ask(sessionId, question));
 
-            runtime.agentManagement().update(agent.id(), agent.version(), stored ->
+            mgmtRuntime.agentManagement().update(agent.id(), agent.version(), stored ->
                     stored.withDefinition(stored.definition().withInstructions("Answer in one short sentence, in German.")));
 
-            System.out.println("2. same session: " + runtime.sessionRuntime().ask(sessionId, question));
-            System.out.println("   its agent: " + runtime.sessionManagement().getSession(sessionId).agent()
+            System.out.println("2. same session: " + mgmtRuntime.turnService().ask(sessionId, question));
+            System.out.println("   its agent: " + mgmtRuntime.sessionManagement().getSession(sessionId).agent()
                     .orElseThrow().outdated().map(Enum::name).orElse("current"));
-            SessionId fork = runtime.sessionManagement().useAgent(
-                    runtime.sessionManagement().fork(sessionId).id(), agent.id()).id();
-            System.out.println("3. new session with the history: " + runtime.sessionRuntime().ask(fork, question));
+            SessionId fork = mgmtRuntime.sessionManagement().useAgent(
+                    mgmtRuntime.sessionManagement().fork(sessionId).id(), agent.id()).id();
+            System.out.println("3. new session with the history: " + mgmtRuntime.turnService().ask(fork, question));
         }
     }
 }

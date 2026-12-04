@@ -40,7 +40,7 @@ class SessionEditingDemoTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
             SessionId kitchen = SessionEditingDemo.run(runtime);
 
-            assertThat(runtime.sessionManagement().list(SessionEditingDemo.ADA)).extracting(ManagedSession::title)
+            assertThat(runtime.sessionManagement().getSessions(SessionEditingDemo.ADA)).extracting(ManagedSession::title)
                     .containsExactlyInAnyOrder(Optional.of("Shopping list"), Optional.of("Household questions"));
             assertThat(english.requests()).hasSize(1);
             assertThat(german.requests()).hasSize(2);

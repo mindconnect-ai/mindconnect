@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -137,7 +136,7 @@ class SessionIdleTest {
         stores.apply(directory).forEach(builder::plugin);
         runtime = builder.build();
         turnService = registry.get(TurnService.class);
-        return runtime.open(SessionSpec.of(LEAD));
+        return runtime.sessionService().open(SessionSpec.of(LEAD));
     }
 
     @AfterEach
@@ -180,7 +179,7 @@ class SessionIdleTest {
         Turn ended = stopped(leadTurn);
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(turns().unfinishedTurn(session.id())).isEmpty();
+        assertThat(turns().findUnfinishedTurn(session.id())).isEmpty();
         // The lead's turn has ended, its sub-agent works on: not idle, and a short wait times out.
         assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
         assertThat(turnService.awaitIdle(session.id(), Duration.ofMillis(300))).isEqualTo(SessionStatus.BUSY);
@@ -190,7 +189,7 @@ class SessionIdleTest {
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(model.prompts).anyMatch(prompt -> prompt.instructions().startsWith(LEADS)
                 && prompt.history().getLast().text().equals(REPORT_START + "\n\nRan it."));
-        assertThat(runtime.getMessages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
+        assertThat(runtime.sessionService().getMessages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
     }
 
     @ParameterizedTest(name = "{0}")
@@ -206,7 +205,7 @@ class SessionIdleTest {
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         Turn waiting = stopped(turnId);
         assertThat(waiting.waitsForAnswer()).isTrue();
-        Interruption open = turns().openInterruptions(session.id()).getFirst();
+        Interruption open = turns().getOpenInterruptions(session.id()).getFirst();
         assertThat(open.toolApproval()).hasValueSatisfying(asked -> assertThat(asked.toolName()).isEqualTo("bash"));
 
         assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve(open.id()))).turns().stream().findFirst()).contains(turnId);
@@ -231,7 +230,7 @@ class SessionIdleTest {
         // lead's turn has ended by then, so the lead's turn is waited for by itself.
         assertThat(stopped(leadTurn).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
-        Interruption open = turns().openInterruptions(session.id()).getFirst();
+        Interruption open = turns().getOpenInterruptions(session.id()).getFirst();
         assertThat(open.id()).isEqualTo("b1");
         assertThat(open.sessionId()).isNotEqualTo(session.id().value());
 
@@ -242,7 +241,7 @@ class SessionIdleTest {
                 .contains(open.turnId());
 
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
-        assertThat(runtime.getMessages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
+        assertThat(runtime.sessionService().getMessages(session.id())).last().extracting(TurnMessage::text).isEqualTo("The operator ran it.");
         // Answered once: a second answer finds nothing waiting.
         assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve(open.id()))).turns().stream().findFirst()).isEmpty();
     }
@@ -259,10 +258,10 @@ class SessionIdleTest {
         TurnId leadTurn = turns().submit(TurnRequest.text(session.id(), "Have it run."), TurnListener.NOBODY);
         assertThat(stopped(leadTurn).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
-        Interruption open = turns().openInterruptions(session.id()).getFirst();
+        Interruption open = turns().getOpenInterruptions(session.id()).getFirst();
         CompletableFuture<Void> leadMayAnswer = model.hold(LEADS);
         TurnId next = turns().submit(TurnRequest.text(session.id(), "And meanwhile?"), TurnListener.NOBODY);
-        assertThat(turns().unfinishedTurn(session.id())).map(Turn::id).contains(next);
+        assertThat(turns().findUnfinishedTurn(session.id())).map(Turn::id).contains(next);
 
         AnswerDelivery delivery = turns().submitResume(session.id(), List.of(InterruptionAnswer.approve(open.id())));
 
@@ -283,7 +282,7 @@ class SessionIdleTest {
         List<TurnEvent> heard = new CopyOnWriteArrayList<>();
 
         CompletableFuture<Turn> over = new CompletableFuture<>();
-        runtime.submit(TurnRequest.text(session.id(), "Have it run."), new TurnListener() {
+        runtime.turnService().submit(TurnRequest.text(session.id(), "Have it run."), new TurnListener() {
             @Override
             public void event(TurnEvent event) {
                 heard.add(event);
@@ -317,7 +316,7 @@ class SessionIdleTest {
         model.add(LEADS, TurnMessage.assistant("Ran both."));
         TurnId turnId = turns().submit(TurnRequest.text(session.id(), "Run them."), TurnListener.NOBODY);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_APPROVAL);
-        assertThat(turns().openInterruptions(session.id())).extracting(Interruption::id).containsExactlyInAnyOrder("c1", "c2");
+        assertThat(turns().getOpenInterruptions(session.id())).extracting(Interruption::id).containsExactlyInAnyOrder("c1", "c2");
 
         InterruptionAnswer unknown = InterruptionAnswer.approve("nothing-waits-under-this-id");
         InterruptionAnswer again = InterruptionAnswer.reject("c1", "twice");

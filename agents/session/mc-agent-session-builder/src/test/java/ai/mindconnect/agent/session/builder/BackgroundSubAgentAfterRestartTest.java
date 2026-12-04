@@ -81,12 +81,12 @@ class BackgroundSubAgentAfterRestartTest {
         TurnId background;
         try (SessionRuntime before = runtime()) {
             List<TurnEvent> heard = new CopyOnWriteArrayList<>();
-            lead = before.open(SessionSpec.of(LEAD));
-            before.listen(lead.id(), SessionRecording.ofEvents(heard::add));
+            lead = before.sessionService().open(SessionSpec.of(LEAD));
+            before.sessionService().listen(lead.id(), SessionRecording.ofEvents(heard::add));
             model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.", "background", true))
                     .answer("Started it.");
             operator.callTool("bash", Map.of());
-            assertThat(before.run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(before.turnService().run(TurnRequest.text(lead.id(), "Have it run.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             await(() -> subAgentEvents(heard).size() == 1);
             TurnEvent started = subAgentEvents(heard).getFirst();
@@ -98,12 +98,12 @@ class BackgroundSubAgentAfterRestartTest {
 
         try (SessionRuntime after = runtime()) {
             List<TurnEvent> heard = new CopyOnWriteArrayList<>();
-            after.listen(lead.id(), SessionRecording.ofEvents(heard::add));
+            after.sessionService().listen(lead.id(), SessionRecording.ofEvents(heard::add));
             Turn waiting = turnService().findTurn(background).orElseThrow();
             operator.answer("Ran it.");
             model.answer("Noted.");
 
-            Turn ended = after.resume(background, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            Turn ended = after.turnService().resume(background, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             await(() -> !subAgentEvents(heard).isEmpty());
@@ -113,7 +113,7 @@ class BackgroundSubAgentAfterRestartTest {
                 assertThat(done.turnId()).contains(background);
             });
             // The report of the end runs as a turn of the lead's; it is let finish before the files go.
-            await(() -> model.requests().size() == 3 && turnService().unfinishedTurn(lead.id()).isEmpty());
+            await(() -> model.requests().size() == 3 && turnService().findUnfinishedTurn(lead.id()).isEmpty());
         }
     }
 

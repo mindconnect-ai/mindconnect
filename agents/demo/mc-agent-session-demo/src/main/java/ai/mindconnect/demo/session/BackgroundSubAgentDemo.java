@@ -81,11 +81,11 @@ public final class BackgroundSubAgentDemo {
                 .tool(MethodTool.of(BackgroundSubAgentDemo::archiveSearch))
                 .build()) {
 
-            Session session = runtime.open(SessionSpec.of(lead));
+            Session session = runtime.sessionService().open(SessionSpec.of(lead));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             long start = System.currentTimeMillis();
             CompletableFuture<SessionStatus> idle = new CompletableFuture<>();
-            try (Subscription subscription = runtime.listen(session.id(), new SessionListener() {
+            try (Subscription subscription = runtime.sessionService().listen(session.id(), new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     boolean fromLead = event.sessionId().equals(session.id());
@@ -122,7 +122,7 @@ public final class BackgroundSubAgentDemo {
                         System.out.printf("%n%s [lead's turn %d %s]%n", at(), leadTurns.get(turn.id()), turn.status());
                     } else {
                         System.out.printf("%n%s [researcher's turn %s, session %s]%n", at(), turn.status(),
-                                runtime.getSession(turn.sessionId()).subAgentSessionName().orElseThrow());
+                                runtime.sessionService().findSession(turn.sessionId()).orElseThrow().subAgentSessionName().orElseThrow());
                     }
                 }
 
@@ -141,7 +141,7 @@ public final class BackgroundSubAgentDemo {
             })) {
                 String task = "Find out in our archive how the company started. Meanwhile: what is 17 times 23?";
                 System.out.println("> " + task);
-                runtime.run(TurnRequest.text(session.id(), task));
+                runtime.turnService().run(TurnRequest.text(session.id(), task));
                 // The research arrives as a second lead turn: idle is once that one has ended too.
                 System.out.printf("%n[session %s]%n", idle.join());
             }

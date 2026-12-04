@@ -64,12 +64,12 @@ public final class SkillDemo {
                         "Group the changes under Added, Changed and Fixed, one line each, in plain words."))
                 .build()) {
 
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String task = "Write a commit message for this change: the config loader used to throw a "
                     + "NullPointerException when the file had no API key line; now it falls back to the environment.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.submit(TurnRequest.text(session.id(), task), new TurnListener() {
+            runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     print(event);

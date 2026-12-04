@@ -41,10 +41,10 @@ public final class ModelCallHookDemo {
                 .build()) {
 
             AgentDefinition assistant = AgentDefinition.of("assistant", "Answers questions.", "Answer in one sentence.");
-            Session session = runtime.open(SessionSpec.of(assistant));
-            runtime.run(TurnRequest.text(session.id(), "What is the capital of France?"));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+            runtime.turnService().run(TurnRequest.text(session.id(), "What is the capital of France?"));
             System.out.println("Stored in the session:");
-            for (TurnMessage message : runtime.getMessages(session.id())) {
+            for (TurnMessage message : runtime.sessionService().getMessages(session.id())) {
                 System.out.println("  " + message.type() + ": " + message.text());
             }
         }

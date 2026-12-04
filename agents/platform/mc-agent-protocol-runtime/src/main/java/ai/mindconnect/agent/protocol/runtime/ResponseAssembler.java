@@ -220,12 +220,12 @@ public final class ResponseAssembler {
      * {@code ApprovalRequest} item per open question. The turn itself goes on
      * once answered — as a new response.
      */
-    public synchronized void waitingForApproval(List<ConversationItem.ApprovalRequest> requests) {
+    public synchronized void waitingForApproval(List<ConversationItem.InterruptionRequest> requests) {
         if (status.terminal()) return;
         flushText();
         requests.forEach(this::addItem);
         status = ResponseStatus.INCOMPLETE;
-        incompleteReason = IncompleteReason.WAITING_FOR_APPROVAL;
+        incompleteReason = IncompleteReason.WAITING_FOR_ANSWER;
         completedAt = Instant.now();
         emit(new ResponseEvent.Incomplete(responseId, ++seq, incompleteReason));
     }

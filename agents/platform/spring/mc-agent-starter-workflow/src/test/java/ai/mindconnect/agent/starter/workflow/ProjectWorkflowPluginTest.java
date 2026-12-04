@@ -118,8 +118,8 @@ class ProjectWorkflowPluginTest {
     private String runWorkflowAs(String toolName, AgentDefinition agent, String workflow) {
         model.callTool(toolName, Map.of("workflow", workflow, "input", Map.of()));
         model.answer("Done.");
-        Session session = runtime.open(SessionSpec.of(agent).inDirectory(project));
-        runtime.ask(session.id(), "Run " + workflow + ".");
+        Session session = runtime.sessionService().open(SessionSpec.of(agent).inDirectory(project));
+        runtime.turnService().ask(session.id(), "Run " + workflow + ".");
         return model.requests().getLast().messages().stream()
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_RESULT)
                 .map(TurnMessage::text).reduce((first, second) -> second).orElseThrow();
@@ -136,9 +136,9 @@ class ProjectWorkflowPluginTest {
                 result: greeting
                 """);
         model.answer("Hi.");
-        Session session = runtime.open(SessionSpec.of(lead()).inDirectory(project));
+        Session session = runtime.sessionService().open(SessionSpec.of(lead()).inDirectory(project));
 
-        runtime.ask(session.id(), "Hello.");
+        runtime.turnService().ask(session.id(), "Hello.");
 
         ToolDefinition offered = model.requests().get(0).tools().stream()
                 .filter(tool -> tool.name().equals(ProjectWorkflowFiles.TOOL)).findFirst().orElseThrow();
@@ -162,9 +162,9 @@ class ProjectWorkflowPluginTest {
     @Test
     void a_project_without_workflows_offers_no_such_tool() {
         model.answer("Hi.");
-        Session session = runtime.open(SessionSpec.of(lead()).inDirectory(project));
+        Session session = runtime.sessionService().open(SessionSpec.of(lead()).inDirectory(project));
 
-        runtime.ask(session.id(), "Hello.");
+        runtime.turnService().ask(session.id(), "Hello.");
 
         assertThat(model.requests().get(0).toolNames()).doesNotContain(ProjectWorkflowFiles.TOOL);
     }

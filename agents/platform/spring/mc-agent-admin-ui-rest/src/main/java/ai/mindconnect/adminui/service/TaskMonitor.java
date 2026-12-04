@@ -366,7 +366,7 @@ public class TaskMonitor implements TaskListener {
 
     private Optional<String> agentNameOf(ManagedSession session) {
         try {
-            return registry.get(SessionManagement.class).agentOf(session.id()).map(agent -> agent.name());
+            return registry.get(SessionManagement.class).findAgent(session.id()).map(agent -> agent.name());
         } catch (RuntimeException e) {
             return Optional.empty();
         }

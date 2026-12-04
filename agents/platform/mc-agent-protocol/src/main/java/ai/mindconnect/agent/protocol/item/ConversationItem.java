@@ -11,8 +11,8 @@ import java.util.Map;
  *
  * <p>Items are immutable values: what happened, said once. Where one item
  * answers another it refers back by id — a {@link FunctionCallOutput}
- * "closes" its {@link FunctionCall}, an {@link ApprovalResponse} answers an
- * {@link ApprovalRequest}.
+ * "closes" its {@link FunctionCall}, an {@link InterruptionResponse} answers an
+ * {@link InterruptionRequest}.
  *
  * <p>What MEMORY did to an item — compacted, taken out of the window — is
  * deliberately not an item: it is a property of the entry that holds it
@@ -82,8 +82,8 @@ public sealed interface ConversationItem {
      * @param payload kind-specific data (tool name and arguments, an
      *                authorization URL, a question to the user, …)
      */
-    record ApprovalRequest(String requestId, String kind, Map<String, Object> payload,
-                           String originResponseId) implements ConversationItem {
+    record InterruptionRequest(String requestId, String kind, Map<String, Object> payload,
+                               String originResponseId) implements ConversationItem {
 
         public static final String TOOL_APPROVAL = "tool_approval";
 
@@ -91,11 +91,11 @@ public sealed interface ConversationItem {
          * The approval a single {@link FunctionCall} needs. {@code requestId}
          * is the turn's id — it says WHICH request is waiting, not which call,
          * so the call is named in the payload and an
-         * {@link ApprovalResponse} is paired to the oldest request of that id
+         * {@link InterruptionResponse} is paired to the oldest request of that id
          * that has no answer yet.
          */
-        public static ApprovalRequest toolApproval(String requestId, FunctionCall call) {
-            return new ApprovalRequest(requestId, TOOL_APPROVAL,
+        public static InterruptionRequest toolApproval(String requestId, FunctionCall call) {
+            return new InterruptionRequest(requestId, TOOL_APPROVAL,
                     Map.of("callId", call.callId(),
                            "name", call.name(),
                            "arguments", call.arguments() == null ? Map.of() : call.arguments()),
@@ -117,5 +117,5 @@ public sealed interface ConversationItem {
      * @param note     what was said: beside a rejection what the model reads with the refusal, for
      *                 a request of any other kind the reply in words, which is the call's result
      */
-    record ApprovalResponse(String requestId, boolean approved, String note) implements ConversationItem {}
+    record InterruptionResponse(String requestId, boolean approved, String note) implements ConversationItem {}
 }

@@ -60,7 +60,7 @@ import ai.mindconnect.common.Facade;
  *
  * <pre>{@code
  * try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(reviewer).build()) {
- *     Session session = runtime.open(SessionSpec.of(coder).inDirectory(project));
+ *     Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
  * }
  * }</pre>
  */

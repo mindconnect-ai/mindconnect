@@ -120,7 +120,7 @@ class AgentClientTest {
     }
 
     private SessionId lead() {
-        return runtime.sessionRuntime().open(SessionSpec.of(ADA, LEAD)).id();
+        return runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD)).id();
     }
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {

@@ -6,9 +6,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.session.domain.AgentMetadata;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -318,7 +316,7 @@ public class AgentApiController {
     /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
     private SessionResponse answered(ManagedSession session) {
         return SessionResponse.of(session, registry.find(TurnService.class)
-                .flatMap(turnService -> turnService.unfinishedTurn(session.id())));
+                .flatMap(turnService -> turnService.findUnfinishedTurn(session.id())));
     }
 
     @Operation(tags = "Sessions", summary = "Read one of the caller's sessions",
@@ -337,7 +335,7 @@ public class AgentApiController {
     public List<SessionResponse> listSessions(@RequestParam String agentId, @CurrentUser UserId caller) {
         log.info("GET /api/sessions agentId={} user={}", agentId, caller);
         List<SessionResponse> sessions = management
-                .list(caller, AgentId.of(agentId)).stream()
+                .getSessions(caller, AgentId.of(agentId)).stream()
                 .map(this::answered).toList();
         log.info("Found {} session(s)", sessions.size());
         return sessions;

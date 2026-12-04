@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -59,12 +60,17 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public Optional<Session> find(SessionId sessionId) {
+    public Optional<Session> findSession(SessionId sessionId) {
         return sessionStore.find(sessionId);
     }
 
     @Override
-    public List<Session> list(UserId user) {
+    public List<TurnMessage> getMessages(SessionId sessionId) {
+        return sessionStore.messages(sessionId);
+    }
+
+    @Override
+    public List<Session> getSessions(UserId user) {
         return repository.findByUser(user);
     }
 
@@ -80,12 +86,12 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public SessionUsage usage(SessionId sessionId) {
+    public SessionUsage getUsage(SessionId sessionId) {
         return usageReader.usage(sessionId);
     }
 
     @Override
-    public SessionUsage usageIncludingChildSessions(SessionId sessionId) {
+    public SessionUsage getUsageIncludingChildSessions(SessionId sessionId) {
         return usageReader.usageIncludingChildSessions(sessionId);
     }
 

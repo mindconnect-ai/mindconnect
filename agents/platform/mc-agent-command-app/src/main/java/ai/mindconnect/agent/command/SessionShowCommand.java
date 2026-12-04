@@ -87,7 +87,7 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
         SessionManagement sessionManagement = context.runtime().sessionManagement();
         ManagedSession session = context.managedSession(sessionId);
         SessionSummary summary = SessionSummary.of(session, sessionManagement);
-        List<SessionSummary> children = sessionManagement.children(session.id()).stream()
+        List<SessionSummary> children = sessionManagement.getChildren(session.id()).stream()
                 .map(child -> SessionSummary.of(child, sessionManagement)).toList();
         List<Message> said = messages ? said(sessionManagement.getMessages(session.id())) : null;
         SessionUsageSummary usage = usage(context);
@@ -106,8 +106,8 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
     private SessionUsageSummary usage(CommandContext context) {
         SessionService sessionService = context.sessionService();
         Session session = context.session(sessionId);
-        SessionUsage usageWithChildren = sessionService.usageIncludingChildSessions(session.id());
-        return SessionUsageSummary.of(sessionService.usage(session.id()), usageWithChildren,
+        SessionUsage usageWithChildren = sessionService.getUsageIncludingChildSessions(session.id());
+        return SessionUsageSummary.of(sessionService.getUsage(session.id()), usageWithChildren,
                 ConfiguredPrice.cost(context.home(), usageWithChildren));
     }
 

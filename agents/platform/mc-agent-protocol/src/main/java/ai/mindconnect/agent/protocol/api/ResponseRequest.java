@@ -34,7 +34,7 @@ public record ResponseRequest(
     /** Decide an {@code ApprovalRequest} of kind {@code tool_approval} from an INCOMPLETE response. */
     public static ResponseRequest approval(String sessionId, String requestId, boolean approved) {
         return new ResponseRequest(sessionId,
-                List.of(new ConversationItem.ApprovalResponse(requestId, approved, null)), false, List.of());
+                List.of(new ConversationItem.InterruptionResponse(requestId, approved, null)), false, List.of());
     }
 
     /**
@@ -43,7 +43,7 @@ public record ResponseRequest(
      */
     public static ResponseRequest reply(String sessionId, String requestId, String text) {
         return new ResponseRequest(sessionId,
-                List.of(new ConversationItem.ApprovalResponse(requestId, true, text)), false, List.of());
+                List.of(new ConversationItem.InterruptionResponse(requestId, true, text)), false, List.of());
     }
 
     /** Deliver a client tool's result for an open {@code FunctionCall}. */

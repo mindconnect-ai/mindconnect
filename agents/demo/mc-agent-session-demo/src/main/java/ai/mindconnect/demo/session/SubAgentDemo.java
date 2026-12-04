@@ -94,13 +94,13 @@ public final class SubAgentDemo {
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
 
-            Session session = runtime.open(SessionSpec.of(assistant));
+            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String question = "How many desks do we have in stock, and who invented the standing desk? "
                     + "Look the second up on the web.";
             System.out.println("> " + question);
             CompletableFuture<Turn> over = new CompletableFuture<>();
             // The turn's listener hears the sub-agents the turn waits for too, each in its own session.
-            runtime.submit(TurnRequest.text(session.id(), question), new TurnListener() {
+            runtime.turnService().submit(TurnRequest.text(session.id(), question), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     boolean fromAssistant = event.sessionId().equals(session.id());
@@ -108,7 +108,7 @@ public final class SubAgentDemo {
                         case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
                                 System.out.println("  calls " + call.toolName() + " " + call.arguments());
                         case TurnStreamEvent.ToolCallStarted call -> System.out.println("    [session "
-                                + runtime.getSession(event.sessionId()).subAgentSessionName().orElseThrow()
+                                + runtime.sessionService().findSession(event.sessionId()).orElseThrow().subAgentSessionName().orElseThrow()
                                 + "] calls " + call.toolName() + " " + call.arguments());
                         case SessionStreamEvent.SubAgentDone done ->
                                 System.out.println("    [" + done.agentName() + "] answers: " + done.text());

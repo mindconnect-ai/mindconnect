@@ -64,7 +64,7 @@ class StoredSubAgentConversationTest {
             SessionRuntime sessions = runtime.sessionRuntime();
             ManagedSession lead = leadSession(runtime);
             List<Turn> waits = new CopyOnWriteArrayList<>();
-            sessions.listen(lead.id(), new SessionListener() {
+            sessions.sessionService().listen(lead.id(), new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                 }
@@ -83,19 +83,19 @@ class StoredSubAgentConversationTest {
                     .callTool("send_to_agent", Map.of("session", "researcher-1", "message", "Hurry up."))
                     .answer("Started it.");
             researcher.callTool("web_search", Map.of());
-            assertThat(sessions.run(TurnRequest.text(lead.id(), "Find out the weather.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(sessions.turnService().run(TurnRequest.text(lead.id(), "Find out the weather.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             // The background sub-agent's turn, once it waits for the approval of its search.
             await(() -> !waits.isEmpty());
             Turn waiting = waits.getFirst();
             researcher.answer("Sunny.");
             model.answer("Noted.");
-            sessions.resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            sessions.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
 
             assertThat(researcher.requests().get(1).messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Research the weather.", "search result", "Hurry up.");
             // The report of the end runs as a turn of the lead's; it is let finish before the files go.
-            await(() -> model.requests().size() == 4 && turns().unfinishedTurn(lead.id()).isEmpty());
+            await(() -> model.requests().size() == 4 && turns().findUnfinishedTurn(lead.id()).isEmpty());
         }
     }
 
@@ -107,12 +107,12 @@ class StoredSubAgentConversationTest {
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
                     .answer("Done.");
             researcher.callTool("web_page", Map.of()).answer("Sunny.");
-            sessions.run(TurnRequest.text(lead.id(), "Find out the weather."));
+            sessions.turnService().run(TurnRequest.text(lead.id(), "Find out the weather."));
 
             model.callTool("send_to_agent", Map.of("session", "researcher-1", "message", "And tomorrow?"))
                     .answer("Done again.");
             researcher.answer("Rain.");
-            assertThat(sessions.run(TurnRequest.text(lead.id(), "And tomorrow?")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(sessions.turnService().run(TurnRequest.text(lead.id(), "And tomorrow?")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             assertThat(researcher.requests().getLast().messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Research the weather.", "page text", "Sunny.", "And tomorrow?");
@@ -127,13 +127,13 @@ class StoredSubAgentConversationTest {
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
                     .answer("It stopped.");
             researcher.callTool("web_page", Map.of()).callTool("web_page", Map.of());
-            sessions.run(TurnRequest.text(lead.id(), "Find out the weather."));
+            sessions.turnService().run(TurnRequest.text(lead.id(), "Find out the weather."));
 
             model.callTool("send_to_agent", Map.of("session", "researcher-1",
                             "message", "Please finish the original research brief."))
                     .answer("Finished.");
             researcher.answer("Sunny, from the page.");
-            assertThat(sessions.run(TurnRequest.text(lead.id(), "Have it finish.")).status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(sessions.turnService().run(TurnRequest.text(lead.id(), "Have it finish.")).status()).isEqualTo(TurnStatus.COMPLETED);
 
             assertThat(researcher.requests().getLast().messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Research the weather.", "page text",

@@ -44,7 +44,7 @@ final class TurnFollower {
         SessionRuntime runtime = context.runtime().sessionRuntime();
         TurnService turnService = context.turnService();
         TextStream stream = new TextStream(session.id(), context.out(), !context.json());
-        int said = runtime.getMessages(session.id()).size();
+        int said = runtime.sessionService().getMessages(session.id()).size();
         try (Subscription following = context.sessionService().listen(session.id(), stream)) {
             Optional<TurnId> first = starting.get();
             first.ifPresent(turnService::awaitStandstill);
@@ -55,7 +55,7 @@ final class TurnFollower {
             List<TurnSummary> summaries = ran.stream()
                     .map(turn -> TurnSummary.of(turn, turnService.getMessages(session.id(), turn.id()))).toList();
             return TurnResult.of(session.id().value(), first.map(TurnId::value).orElse(null), summaries, rest,
-                    turnService.openInterruptions(session.id())).result(stream);
+                    turnService.getOpenInterruptions(session.id())).result(stream);
         }
     }
 
@@ -66,7 +66,7 @@ final class TurnFollower {
      * little late; a turn of a background report may have run before the one the call started.
      */
     private List<Turn> turnsSince(int said, Optional<TurnId> first) {
-        List<TurnMessage> messages = context.runtime().sessionRuntime().getMessages(session.id());
+        List<TurnMessage> messages = context.runtime().sessionRuntime().sessionService().getMessages(session.id());
         Set<TurnId> ran = new LinkedHashSet<>();
         messages.subList(Math.min(said, messages.size()), messages.size()).stream()
                 .map(TurnMessage::turnId).filter(Objects::nonNull).forEach(ran::add);

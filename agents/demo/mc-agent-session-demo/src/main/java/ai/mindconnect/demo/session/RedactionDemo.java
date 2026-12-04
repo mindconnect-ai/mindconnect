@@ -59,7 +59,7 @@ public final class RedactionDemo {
                 .plugin(redaction)
                 .build()) {
             // The session's owner is kept from the model too: her login is a name the plugin was not given.
-            Session session = runtime.open(SessionSpec.of(UserId.of("alovelace"),
+            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("alovelace"),
                     AgentDefinition.of("assistant", "Confirms contact details.",
                             "Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
                                     + "Keep placeholders in square brackets exactly as written.")
@@ -68,7 +68,7 @@ public final class RedactionDemo {
             String message = "I am Ada Lovelace, login alovelace, e-mail ada@example.com, phone +44 20 7946 0018. "
                     + "Please confirm.";
             System.out.println("user wrote:     " + message);
-            String answer = runtime.ask(session.id(), message);
+            String answer = runtime.turnService().ask(session.id(), message);
             System.out.println("model was sent: " + redaction.lastUserMessage());
             System.out.println("user sees:\n" + answer);
 
@@ -78,7 +78,7 @@ public final class RedactionDemo {
             System.out.println("\nuser wrote:     " + again);
             System.out.println("user sees, as it streams:");
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.submit(TurnRequest.text(session.id(), again), new TurnListener() {
+            runtime.turnService().submit(TurnRequest.text(session.id(), again), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                 }
@@ -99,7 +99,7 @@ public final class RedactionDemo {
             System.out.println("\nmodel was sent: " + redaction.lastUserMessage());
 
             System.out.println("\nstored in the session:");
-            for (TurnMessage stored : runtime.getMessages(session.id())) {
+            for (TurnMessage stored : runtime.sessionService().getMessages(session.id())) {
                 // A tool call stores its calls rather than text; the dispatch marker stores nothing to show.
                 String shown = stored.toolCalls().isEmpty() ? stored.text() : stored.toolCalls().stream()
                         .map(call -> call.toolName() + " " + call.arguments()).toList().toString();

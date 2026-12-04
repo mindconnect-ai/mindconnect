@@ -53,9 +53,9 @@ class OwnStorageDemoTest extends SessionStoreContract {
                     registry.provide(SessionMessageRepository.class, () -> store);
                 }))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(AgentDefinition.of("assistant", "Answers.", "You answer.")));
+            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("assistant", "Answers.", "You answer.")));
 
-            assertThat(runtime.ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
+            assertThat(runtime.turnService().ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
 
             assertThat(store.sessions).containsKey(session.id());
             assertThat(store.messages.get(session.id())).extracting(StoredMessage::message)

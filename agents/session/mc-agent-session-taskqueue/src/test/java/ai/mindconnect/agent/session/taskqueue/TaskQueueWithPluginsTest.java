@@ -48,7 +48,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
@@ -262,20 +261,20 @@ class TaskQueueWithPluginsTest {
     void the_sessions_running_turn_is_the_one_that_has_not_ended() throws InterruptedException {
         model.script.add(call("c1", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Done."));
-        assertThat(turns.unfinishedTurn(session.id())).isEmpty();
+        assertThat(turns.findUnfinishedTurn(session.id())).isEmpty();
 
         TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         Turn interrupted = awaitRest(turnId);
         // A turn that waits for an answer has not ended, and one lined up behind it is not the running one.
         TurnId behind = turns.submit(TurnRequest.text(session.id(), "And then?"), TurnListener.NOBODY);
-        assertThat(turns.unfinishedTurn(session.id())).map(Turn::id).contains(turnId);
+        assertThat(turns.findUnfinishedTurn(session.id())).map(Turn::id).contains(turnId);
 
         model.script.add(TurnMessage.assistant("Nothing."));
         turns.submitResume(turnId, List.of(InterruptionAnswer.approve(interrupted.interruptions().get(0).id())));
         awaitRest(turnId);
         awaitRest(behind);
 
-        assertThat(turns.unfinishedTurn(session.id())).isEmpty();
+        assertThat(turns.findUnfinishedTurn(session.id())).isEmpty();
     }
 
     @Test
@@ -285,7 +284,7 @@ class TaskQueueWithPluginsTest {
         TurnId ran = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
         Interruption interruption = awaitRest(ran).interruptions().get(0);
         TurnId withdrawn = turns.submit(TurnRequest.text(session.id(), "And then?"), TurnListener.NOBODY);
-        assertThat(turns.withdraw(session.id(), withdrawn.value())).isTrue();
+        assertThat(turns.withdrawMessage(session.id(), withdrawn.value())).isTrue();
         // The report of the turn that ran, as it stands while it hands the end on: a task no worker claims here.
         queue.submit(TaskSubmission.of("report-standing-in", Map.of()).withId("background-turn-report:" + ran.value()));
 
@@ -550,7 +549,7 @@ class TaskQueueWithPluginsTest {
         assertThat(subAgentCall.history()).extracting(TurnMessage::text)
                 .containsExactly("Find the capital of France.");
         // Its session stands under the caller's and names the call that opened it.
-        Session called = sessions.find(turns.findTurn(model.requestIds.get(1)).orElseThrow().sessionId()).orElseThrow();
+        Session called = sessions.findSession(turns.findTurn(model.requestIds.get(1)).orElseThrow().sessionId()).orElseThrow();
         assertThat(called.parentId()).contains(session.id());
         assertThat(called.metadata()).containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
     }
@@ -584,7 +583,7 @@ class TaskQueueWithPluginsTest {
         assertThat(turns.findTurn(second).orElseThrow().sessionId()).isEqualTo(turns.findTurn(first).orElseThrow().sessionId());
         assertThat(model.requests.get(3).history()).extracting(TurnMessage::text)
                 .containsExactly("Capital of France?", "Paris.", "And of Germany?");
-        Session called = sessions.find(turns.findTurn(second).orElseThrow().sessionId()).orElseThrow();
+        Session called = sessions.findSession(turns.findTurn(second).orElseThrow().sessionId()).orElseThrow();
         assertThat(called.metadata()).containsEntry(Session.SUB_AGENT_SESSION_NAME, "geo")
                 .containsEntry(Session.PARENT_TOOL_CALL_ID, "c1");
     }
@@ -630,7 +629,7 @@ class TaskQueueWithPluginsTest {
         assertThat(toolResults(ended.id())).containsExactly("[sub-agent session operator-1]\n\n"
                 + "The message was delivered into the running turn of "
                 + "sub-agent operator; its result comes with the call that started that turn.");
-        assertThat(turns.waitingMessages(child.id())).extracting(WaitingMessage::text).containsExactly("Use -v.");
+        assertThat(turns.getWaitingMessages(child.id())).extracting(WaitingMessage::text).containsExactly("Use -v.");
         assertThat(turns.findTurn(running).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
         turns.cancel(running);
     }
@@ -716,7 +715,7 @@ class TaskQueueWithPluginsTest {
         assertThat(recording.lifecycle).filteredOn(SessionLifecycleEvent.Renamed.class::isInstance).singleElement()
                 .isEqualTo(new SessionLifecycleEvent.Renamed(session.id(), "A greeting"));
         assertThat(heard).as("a title is no event of a turn").noneMatch(event -> event.turnId().isEmpty());
-        assertThat(sessions.find(session.id()).orElseThrow().metadata()).containsEntry("title", "A greeting");
+        assertThat(sessions.findSession(session.id()).orElseThrow().metadata()).containsEntry("title", "A greeting");
         // Asked of the session agent's own model: the assembly names none for such tasks.
         assertThat(model.requests.get(model.requests.size() - 1).modelSettings()).isEqualTo(LEAD.modelSettings());
         assertThat(heard).anyMatch(event -> event.is(EventType.ASKING_LLM));
@@ -732,12 +731,12 @@ class TaskQueueWithPluginsTest {
 
         awaitRest(turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY));
         long deadline = System.currentTimeMillis() + 5_000;
-        while (!sessions.find(session.id()).orElseThrow().metadata().containsKey("title")
+        while (!sessions.findSession(session.id()).orElseThrow().metadata().containsKey("title")
                 && System.currentTimeMillis() < deadline) {
             Thread.sleep(10);
         }
 
-        assertThat(sessions.find(session.id()).orElseThrow().metadata()).containsEntry("title", "A greeting");
+        assertThat(sessions.findSession(session.id()).orElseThrow().metadata()).containsEntry("title", "A greeting");
         assertThat(model.requests.get(model.requests.size() - 1).modelSettings().model()).isEqualTo("small");
     }
 

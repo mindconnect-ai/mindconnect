@@ -55,7 +55,7 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
         Session session = context.session(sessionId);
         // TurnService.submitResume delivers what it can match and reports the rest: checked first, an
         // unknown id delivers nothing.
-        Set<String> open = turnService.openInterruptions(session.id()).stream().map(Interruption::id)
+        Set<String> open = turnService.getOpenInterruptions(session.id()).stream().map(Interruption::id)
                 .collect(Collectors.toSet());
         answers.stream().map(InterruptionAnswer::interruptionId).filter(id -> !open.contains(id)).findFirst()
                 .ifPresent(unknown -> {
@@ -64,7 +64,7 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
                 });
         return new TurnFollower(context, session).follow(() -> {
             turnService.submitResume(session.id(), answers);
-            return turnService.unfinishedTurn(session.id()).map(Turn::id);
+            return turnService.findUnfinishedTurn(session.id()).map(Turn::id);
         });
     }
 }

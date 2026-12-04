@@ -35,15 +35,15 @@ class StartupMigrationsTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             SessionRuntime sessions = runtime.sessionRuntime();
-            SessionId first = sessions.open(SessionSpec.of(assistant)).id();
-            SessionId second = sessions.open(SessionSpec.of(assistant)).id();
+            SessionId first = sessions.sessionService().open(SessionSpec.of(assistant)).id();
+            SessionId second = sessions.sessionService().open(SessionSpec.of(assistant)).id();
 
-            sessions.ask(first, "Hello?");
-            sessions.ask(second, "Hello?");
+            sessions.turnService().ask(first, "Hello?");
+            sessions.turnService().ask(second, "Hello?");
 
             assertThat(List.of(first, second)).allSatisfy(id -> {
-                assertThat(sessions.getSession(id).metadata()).doesNotContainKey(EarlierRuntimeMigration.MIGRATED_AT);
-                assertThat(sessions.getMessages(id)).hasSize(2);
+                assertThat(sessions.sessionService().findSession(id).orElseThrow().metadata()).doesNotContainKey(EarlierRuntimeMigration.MIGRATED_AT);
+                assertThat(sessions.sessionService().getMessages(id)).hasSize(2);
             });
         }
     }

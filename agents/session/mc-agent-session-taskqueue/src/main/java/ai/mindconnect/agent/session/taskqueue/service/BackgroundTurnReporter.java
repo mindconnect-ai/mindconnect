@@ -82,7 +82,7 @@ final class BackgroundTurnReporter implements TaskWorker {
                 .orElse("Error: the agent's turn is gone, its answer with it");
         String report = DelegatedCallDispatcher.SESSION_HEADER.formatted(payload.get(SESSION_NAME)) + "\n\n" + answer;
         SessionId callerSession = callerSessionOf(taskContext.task()).orElseThrow();
-        Optional<Turn> running = turnService.unfinishedTurn(callerSession);
+        Optional<Turn> running = turnService.findUnfinishedTurn(callerSession);
         if (running.isEmpty()
                 || turnService.steer(running.get().id(), List.of(ContentPart.text(report))) == Steering.TURN_NOT_RUNNING) {
             turnService.submit(TurnRequest.text(callerSession, report), TurnListener.NOBODY);

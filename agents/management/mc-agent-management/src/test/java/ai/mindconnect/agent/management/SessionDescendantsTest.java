@@ -17,7 +17,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** {@link SessionManagement#descendants} walks the children, breadth first, each session once. */
+/** {@link SessionManagement#getDescendants} walks the children, breadth first, each session once. */
 class SessionDescendantsTest {
 
     private static ManagedSession session(String id) {
@@ -30,7 +30,7 @@ class SessionDescendantsTest {
     private static SessionManagement withChildren(Map<String, List<String>> tree) {
         InvocationHandler handler = (proxy, method, args) -> {
             if (method.isDefault()) return InvocationHandler.invokeDefault(proxy, method, args);
-            if (method.getName().equals("children")) {
+            if (method.getName().equals("getChildren")) {
                 return tree.getOrDefault(((SessionId) args[0]).value(), List.of()).stream()
                         .map(SessionDescendantsTest::session).toList();
             }
@@ -47,7 +47,7 @@ class SessionDescendantsTest {
                 "a", List.of("a1"),
                 "b", List.of("b1", "b2")));
 
-        assertThat(management.descendants(SessionId.of("root"))).extracting(s -> s.id().value())
+        assertThat(management.getDescendants(SessionId.of("root"))).extracting(s -> s.id().value())
                 .containsExactly("a", "b", "a1", "b1", "b2");
     }
 
@@ -55,12 +55,12 @@ class SessionDescendantsTest {
     void a_link_back_up_ends_the_walk_instead_of_looping() {
         SessionManagement management = withChildren(Map.of("root", List.of("a"), "a", List.of("root", "a")));
 
-        assertThat(management.descendants(SessionId.of("root"))).extracting(s -> s.id().value())
+        assertThat(management.getDescendants(SessionId.of("root"))).extracting(s -> s.id().value())
                 .containsExactly("a");
     }
 
     @Test
     void a_session_without_children_has_no_descendants() {
-        assertThat(withChildren(Map.of()).descendants(SessionId.of("root"))).isEmpty();
+        assertThat(withChildren(Map.of()).getDescendants(SessionId.of("root"))).isEmpty();
     }
 }

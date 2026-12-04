@@ -106,7 +106,7 @@ public class AgentClient {
     }
 
     public List<ManagedSession> listSessions(AgentId agentId, UserId userId) {
-        return sessions().list(userId, agentId);
+        return sessions().getSessions(userId, agentId);
     }
 
     public List<ManagedMessage> loadHistory(SessionId sessionId) {
@@ -205,7 +205,7 @@ public class AgentClient {
      * one in the background after the turn that started it has ended — oldest first.
      */
     public List<Interruption> openInterruptions(SessionId sessionId) {
-        return turns().openInterruptions(sessionId);
+        return turns().getOpenInterruptions(sessionId);
     }
 
     /**
@@ -235,7 +235,7 @@ public class AgentClient {
      * the turn that asked, or the one above it that waits for it — the turn without a parent.
      */
     private Optional<TurnId> answeredThrough(SessionId sessionId, List<InterruptionAnswer> answers) {
-        List<Interruption> open = turns().openInterruptions(sessionId);
+        List<Interruption> open = turns().getOpenInterruptions(sessionId);
         Optional<TurnId> turnId = answers.stream()
                 .flatMap(answer -> open.stream().filter(asked -> asked.id().equals(answer.interruptionId())))
                 .map(Interruption::turnId).findFirst();

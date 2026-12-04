@@ -30,11 +30,11 @@ public final class SessionServiceStub {
     public SessionService service() {
         return (SessionService) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{SessionService.class}, (proxy, method, args) -> switch (method.getName()) {
-                    case "find" -> withChildren.containsKey((SessionId) args[0])
+                    case "findSession" -> withChildren.containsKey((SessionId) args[0])
                             ? Optional.of(new Session((SessionId) args[0], UserId.of("u"), Optional.empty(), null,
                                     Map.of(), Instant.EPOCH))
                             : Optional.empty();
-                    case "usageIncludingChildSessions" -> withChildren.get((SessionId) args[0]);
+                    case "getUsageIncludingChildSessions" -> withChildren.get((SessionId) args[0]);
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }

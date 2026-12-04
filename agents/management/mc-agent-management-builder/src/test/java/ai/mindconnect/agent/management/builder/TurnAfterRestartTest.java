@@ -136,7 +136,7 @@ class TurnAfterRestartTest {
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Deployed.");
             assertThat(deployed).hasValue(1);
-            assertThat(turns().openInterruptions(session)).isEmpty();
+            assertThat(turns().getOpenInterruptions(session)).isEmpty();
         }
     }
 
@@ -185,7 +185,7 @@ class TurnAfterRestartTest {
         try (ManagementRuntime before = installation()) {
             session = open(before);
             model.answer(TurnMessage.assistant("Hello."));
-            first = before.sessionRuntime().run(TurnRequest.text(session.id(), "Hi."));
+            first = before.turnService().run(TurnRequest.text(session.id(), "Hi."));
             assertThat(first.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turns().findTurn(first.id())).isPresent();
         }
@@ -194,7 +194,7 @@ class TurnAfterRestartTest {
         try (ManagementRuntime after = installation()) {
             SessionRuntime sessions = after.sessionRuntime();
             model.answer(TurnMessage.assistant("Hello again."));
-            Turn second = sessions.run(TurnRequest.text(session.id(), "Still there?"));
+            Turn second = sessions.turnService().run(TurnRequest.text(session.id(), "Still there?"));
 
             assertThat(second.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turns().findTurn(first.id())).isEmpty();
@@ -237,18 +237,18 @@ class TurnAfterRestartTest {
         TurnId running;
         try (ManagementRuntime before = installation()) {
             session = open(before);
-            running = before.sessionRuntime().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
+            running = before.turnService().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
             model.nextPrompt();
         }
 
         try (ManagementRuntime after = installation()) {
             SessionRuntime sessions = after.sessionRuntime();
-            Session resumed = sessions.getSession(session.id());
+            Session resumed = sessions.sessionService().findSession(session.id()).orElseThrow();
             model.answer(TurnMessage.assistant("Done."), TurnMessage.assistant("Still here."));
             Turn ended = turns().awaitStandstill(running);
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
-            assertThat(sessions.ask(resumed.id(), "Are you there?")).isEqualTo("Still here.");
+            assertThat(sessions.turnService().ask(resumed.id(), "Are you there?")).isEqualTo("Still here.");
         }
     }
 
@@ -266,7 +266,7 @@ class TurnAfterRestartTest {
         TurnId running;
         try (ManagementRuntime before = installation(live, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
             session = open(before);
-            running = before.sessionRuntime().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
+            running = before.turnService().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
             model.nextPrompt();
             copy(live, crashed);
             model.answer(TurnMessage.assistant("Too late."));
@@ -274,17 +274,17 @@ class TurnAfterRestartTest {
 
         try (ManagementRuntime after = installation(crashed, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
             SessionRuntime sessions = after.sessionRuntime();
-            Session resumed = sessions.getSession(session.id());
+            Session resumed = sessions.sessionService().findSession(session.id()).orElseThrow();
 
-            assertThat(sessions.getTurn(running).status()).isEqualTo(TurnStatus.FAILED);
+            assertThat(sessions.turnService().findTurn(running).orElseThrow().status()).isEqualTo(TurnStatus.FAILED);
             model.answer(TurnMessage.assistant("Hello again."));
-            assertThat(sessions.ask(resumed.id(), "Are you there?")).isEqualTo("Hello again.");
+            assertThat(sessions.turnService().ask(resumed.id(), "Are you there?")).isEqualTo("Hello again.");
         }
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
-    /** The turn service of the runtime built last, for what a host asks beyond the facade. */
+    /** The turn service of the runtime built last. */
     private TurnService turns() {
         return registry.get(TurnService.class);
     }
@@ -305,7 +305,7 @@ class TurnAfterRestartTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return runtime.sessionRuntime().open(SessionSpec.of(ADA, OPERATOR));
+        return runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR));
     }
 
     private SessionId turnWaitingFor(TurnMessage call) throws InterruptedException {
@@ -317,7 +317,7 @@ class TurnAfterRestartTest {
         try (ManagementRuntime before = installation(approvalTimeLimit)) {
             Session session = open(before);
             model.answer(call);
-            Turn waiting = before.sessionRuntime().run(TurnRequest.text(session.id(), "Deploy it."));
+            Turn waiting = before.turnService().run(TurnRequest.text(session.id(), "Deploy it."));
             assertThat(waiting.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
             return session.id();
@@ -325,13 +325,13 @@ class TurnAfterRestartTest {
     }
 
     private Interruption onlyOpenInterruption(SessionId session) {
-        List<Interruption> open = turns().openInterruptions(session);
+        List<Interruption> open = turns().getOpenInterruptions(session);
         assertThat(open).hasSize(1);
         return open.getFirst();
     }
 
     private static Turn answer(ManagementRuntime runtime, Interruption open, InterruptionAnswer answer) {
-        return runtime.sessionRuntime().resume(open.turnId(), answer);
+        return runtime.turnService().resume(open.turnId(), answer);
     }
 
     private static TurnMessage call(String toolName, Map<String, Object> arguments) {

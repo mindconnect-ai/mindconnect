@@ -111,10 +111,10 @@ public final class ProjectDirectoryDemo {
                 .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
                         PermissionRule.allow("file_edit"))
                 .build()) {
-            Session session = runtime.open(SessionSpec.of(coder).inDirectory(project));
+            Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
 
             Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.id(), coder.name()));
-            try (Subscription subscription = runtime.listen(session.id(), new SessionListener() {
+            try (Subscription subscription = runtime.sessionService().listen(session.id(), new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
@@ -139,7 +139,7 @@ public final class ProjectDirectoryDemo {
                 String task = "A 25 % discount on 80 should give 60, but PriceCalculator gives 80. Fix it, add a "
                         + "test and propose a commit message.";
                 System.out.println("> " + task);
-                Turn turn = runtime.run(TurnRequest.text(session.id(), task));
+                Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), task));
                 System.out.printf("%n%s%n[%s]%n", turn.text(), turn.status());
             }
         }

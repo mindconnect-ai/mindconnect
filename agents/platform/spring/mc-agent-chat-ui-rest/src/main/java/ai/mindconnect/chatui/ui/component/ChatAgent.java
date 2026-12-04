@@ -32,7 +32,7 @@ public final class ChatAgent {
      * and the looks of the stored agent it was taken from.
      */
     public static ManagedAgent effective(SessionManagement sessionManagement, AgentManagement agentManagement, ManagedSession chat) {
-        AgentDefinition agentDefinition = sessionManagement.agentOf(chat.id()).orElseThrow(() -> DomainException.notFound(
+        AgentDefinition agentDefinition = sessionManagement.findAgent(chat.id()).orElseThrow(() -> DomainException.notFound(
                 "AgentDefinition", chat.agentId().map(id -> id.value()).orElse(chat.id().value())));
         String id = agentDefinition.metadata().get(AgentDefinition.AGENT_ID) instanceof String stored ? stored
                 : chat.agentId().map(named -> named.value()).orElse(null);

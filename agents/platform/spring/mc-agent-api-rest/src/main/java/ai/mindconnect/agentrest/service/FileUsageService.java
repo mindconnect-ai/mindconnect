@@ -60,7 +60,7 @@ public class FileUsageService {
     public FileUsage of(UserId caller) {
         Map<String, Map<String, ManagedSession>> chats = new HashMap<>();
         Map<String, ManagedSession> ownChats = new HashMap<>();
-        for (ManagedSession session : pluginRegistry.get(SessionManagement.class).list(caller)) {
+        for (ManagedSession session : pluginRegistry.get(SessionManagement.class).getSessions(caller)) {
             ownChats.put(session.id().value(), session);
             session.attachments().forEach(attached -> attached.id().ifPresent(fileId -> chats
                     .computeIfAbsent(fileId, id -> new LinkedHashMap<>()).put(session.id().value(), session)));

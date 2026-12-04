@@ -76,7 +76,7 @@ public class SessionUsageUiController {
         AgentId agentId = AgentId.of(agentIdValue);
         return agentManagement.find(agentId)
                 .<ResponseEntity<?>>map(agent -> {
-                    List<ManagedSession> listed = sessionManagement.list(user, agentId);
+                    List<ManagedSession> listed = sessionManagement.getSessions(user, agentId);
                     SessionCost cost = sessionCostService.costOf(listed);
                     UiPage page = page("/admin/agents/" + agentId.value() + "/usage",
                             new SessionUsageComponent("agent-usage-" + agentId.value(),

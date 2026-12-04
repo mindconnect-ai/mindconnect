@@ -94,23 +94,23 @@ class SessionRuntimeRestartTest {
         Session session;
         Turn waiting;
         try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime before = runtime(queue)) {
-            session = before.open(SessionSpec.of(ASSISTANT));
+            session = before.sessionService().open(SessionSpec.of(ASSISTANT));
             model.answer(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
-            waiting = before.run(TurnRequest.text(session.id(), "Deploy it."));
+            waiting = before.turnService().run(TurnRequest.text(session.id(), "Deploy it."));
             assertThat(waiting.waitsForAnswer()).isTrue();
-            assertThat(before.steer(waiting.id(), List.of(ContentPart.text("Use the staging server."))))
+            assertThat(before.turnService().steer(waiting.id(), List.of(ContentPart.text("Use the staging server."))))
                     .isEqualTo(Steering.ACCEPTED);
         }
 
         try (LocalTaskQueue queue = new LocalTaskQueue(tasks); SessionRuntime after = runtime(queue)) {
-            Session resumed = after.getSession(session.id());
-            Optional<Turn> open = turnService().unfinishedTurn(resumed.id());
+            Session resumed = after.sessionService().findSession(session.id()).orElseThrow();
+            Optional<Turn> open = turnService().findUnfinishedTurn(resumed.id());
 
             assertThat(resumed.id()).isEqualTo(session.id());
             assertThat(open).hasValueSatisfying(turn -> assertThat(turn.id()).isEqualTo(waiting.id()));
             model.nextRequest();
             model.answer(TurnMessage.assistant("Deployed to staging."));
-            Turn ended = after.resume(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
+            Turn ended = after.turnService().resume(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.", "Use the staging server.");

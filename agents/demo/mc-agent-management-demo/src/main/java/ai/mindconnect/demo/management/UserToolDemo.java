@@ -49,25 +49,25 @@ public final class UserToolDemo {
         String question = "What is the status of order A-1002?";
 
         UserToolId orderStatus;
-        try (ManagementRuntime runtime = runtime(data)) {
-            orderStatus = runtime.userToolService()
+        try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
+            orderStatus = mgmtRt.userToolService()
                     .add(anna.user(), NewUserTool.builder("order_status").build()).id();
             System.out.println("1. order_status switched on for anna, not for bob");
-            System.out.println("   anna: " + ask(runtime, anna, assistant, question));
-            System.out.println("   bob:  " + ask(runtime, bob, assistant, question));
+            System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
+            System.out.println("   bob:  " + ask(mgmtRt, bob, assistant, question));
         }
 
         System.out.println("--- the runtime is closed; a new one reads " + data + " ---");
 
-        try (ManagementRuntime runtime = runtime(data)) {
-            System.out.println("2. anna: " + ask(runtime, anna, assistant, question));
-            runtime.userToolService().setEnabled(anna.user(), orderStatus, false);
+        try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
+            System.out.println("2. anna: " + ask(mgmtRt, anna, assistant, question));
+            mgmtRt.userToolService().setEnabled(anna.user(), orderStatus, false);
             System.out.println("3. order_status switched off for anna");
-            System.out.println("   anna: " + ask(runtime, anna, assistant, question));
+            System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
         }
     }
 
-    private static ManagementRuntime runtime(Path data) {
+    private static ManagementRuntime mgmtRuntime(Path data) {
         return new ManagementRuntimeBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)
@@ -80,10 +80,10 @@ public final class UserToolDemo {
     }
 
     /** The answer in a new session of the scope's user, opened and asked in the scope's namespace. */
-    private static String ask(ManagementRuntime runtime, Scope scope, AgentDefinition agent, String question) {
-        return runtime.runIn(scope, () -> {
-            Session session = runtime.sessionRuntime().open(SessionSpec.of(scope.user(), agent));
-            return runtime.sessionRuntime().ask(session.id(), question);
+    private static String ask(ManagementRuntime mgmtRuntime, Scope scope, AgentDefinition agent, String question) {
+        return mgmtRuntime.runIn(scope, () -> {
+            Session session = mgmtRuntime.sessionService().open(SessionSpec.of(scope.user(), agent));
+            return mgmtRuntime.turnService().ask(session.id(), question);
         });
     }
 }

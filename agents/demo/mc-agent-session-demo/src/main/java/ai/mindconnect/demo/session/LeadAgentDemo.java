@@ -109,11 +109,11 @@ public final class LeadAgentDemo {
                 .tool(MethodTool.of(LeadAgentDemo::houseRuleViolations))
                 .build()) {
 
-            Session session = runtime.open(SessionSpec.of(lead));
+            Session session = runtime.sessionService().open(SessionSpec.of(lead));
             Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.id(), "lead"));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             CompletableFuture<SessionStatus> idle = new CompletableFuture<>();
-            try (Subscription subscription = runtime.listen(session.id(), new SessionListener() {
+            try (Subscription subscription = runtime.sessionService().listen(session.id(), new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     boolean fromLead = event.sessionId().equals(session.id());
@@ -126,7 +126,8 @@ public final class LeadAgentDemo {
                     }
                     switch (event.event()) {
                         case SessionStreamEvent.SubAgentStarted started -> roleBySession.put(event.sessionId(),
-                                "sub-agent " + started.agentName() + " (session " + runtime.getSession(event.sessionId())
+                                "sub-agent " + started.agentName() + " (session " + runtime.sessionService()
+                                        .findSession(event.sessionId()).orElseThrow()
                                         .subAgentSessionName().orElseThrow() + ")");
                         case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
                                 System.out.printf("%n[hand-out] lead -> sub-agent %s (new session %s): %s%n",
@@ -175,7 +176,7 @@ public final class LeadAgentDemo {
                 String task = "Write a product text for our steel thermos bottle 'Polar' (keeps drinks hot for "
                         + "12 hours, 0.5 litres, dishwasher-safe) and a German version of it.";
                 System.out.println("> " + task);
-                runtime.run(TurnRequest.text(session.id(), task));
+                runtime.turnService().run(TurnRequest.text(session.id(), task));
                 // A sub-agent's message is a turn of its own for the lead: it follows the one above.
                 System.out.printf("%n[session %s]%n", idle.join());
             }

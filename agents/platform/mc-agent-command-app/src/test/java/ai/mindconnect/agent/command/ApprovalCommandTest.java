@@ -198,7 +198,7 @@ class ApprovalCommandTest {
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
                 .dataDirectory(home.resolve("data")).setting(TaskQueuePlugin.RUN_WORKERS, false).build()) {
-            assertThat(runtime.sessionRuntime().getTurn(TurnId.of(turnId)).status()).isEqualTo(TurnStatus.CANCELLED);
+            assertThat(runtime.turnService().findTurn(TurnId.of(turnId)).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
         }
         assertThat(project.resolve("notes.txt")).doesNotExist();
     }

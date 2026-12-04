@@ -78,9 +78,9 @@ class AgentRuntimeBackendApprovalTest {
         Response waiting = backend.responses().create(ResponseRequest.text(session.id(), "go"));
 
         assertThat(waiting.status()).isEqualTo(ResponseStatus.INCOMPLETE);
-        assertThat(waiting.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_APPROVAL);
-        ConversationItem.ApprovalRequest request = approvalIn(waiting);
-        assertThat(request.kind()).isEqualTo(ConversationItem.ApprovalRequest.TOOL_APPROVAL);
+        assertThat(waiting.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_ANSWER);
+        ConversationItem.InterruptionRequest request = approvalIn(waiting);
+        assertThat(request.kind()).isEqualTo(ConversationItem.InterruptionRequest.TOOL_APPROVAL);
         assertThat(request.payload()).containsEntry("name", ECHO)
                 .containsEntry("arguments", Map.of("text", "hi"));
         assertThat(runs).isEmpty();
@@ -140,8 +140,8 @@ class AgentRuntimeBackendApprovalTest {
         Response waiting = backend.responses().create(ResponseRequest.text(session.id(), "Weather?"));
 
         assertThat(waiting.status()).isEqualTo(ResponseStatus.INCOMPLETE);
-        assertThat(waiting.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_APPROVAL);
-        ConversationItem.ApprovalRequest request = approvalIn(waiting);
+        assertThat(waiting.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_ANSWER);
+        ConversationItem.InterruptionRequest request = approvalIn(waiting);
         assertThat(request.kind()).isEqualTo("user_input");
         assertThat(request.requestId()).isEqualTo("q1");
         assertThat(request.payload()).containsEntry("callId", "q1").containsEntry("name", "ask_user")
@@ -166,7 +166,7 @@ class AgentRuntimeBackendApprovalTest {
         Session session = backend.sessions().open("guarded");
         Response waiting = backend.responses().create(ResponseRequest.text(session.id(), "go"));
 
-        backend.responses().create(new ResponseRequest(session.id(), List.of(new ConversationItem.ApprovalResponse(
+        backend.responses().create(new ResponseRequest(session.id(), List.of(new ConversationItem.InterruptionResponse(
                 approvalIn(waiting).requestId(), false, "Not on Fridays")), false, List.of()));
 
         assertThat(backend.conversations().items(session.conversationId(), 0, 50))
@@ -177,11 +177,11 @@ class AgentRuntimeBackendApprovalTest {
         assertThat(runs).isEmpty();
     }
 
-    private static ConversationItem.ApprovalRequest approvalIn(Response response) {
+    private static ConversationItem.InterruptionRequest approvalIn(Response response) {
         return response.output().stream()
                 .map(ConversationItemRecord::item)
-                .filter(ConversationItem.ApprovalRequest.class::isInstance)
-                .map(ConversationItem.ApprovalRequest.class::cast)
+                .filter(ConversationItem.InterruptionRequest.class::isInstance)
+                .map(ConversationItem.InterruptionRequest.class::cast)
                 .findFirst().orElseThrow();
     }
 }

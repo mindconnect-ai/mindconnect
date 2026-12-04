@@ -65,11 +65,11 @@ class SessionRuntimeBuilderLlmConfigTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).model(FAST, BIG)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session helped = runtime.open(SessionSpec.of(assistant));
-            Session advised = runtime.open(SessionSpec.of(expert));
+            Session helped = runtime.sessionService().open(SessionSpec.of(assistant));
+            Session advised = runtime.sessionService().open(SessionSpec.of(expert));
 
-            assertThat(runtime.ask(helped.id(), "Hi?")).isEqualTo("answered by gpt-5.4-mini");
-            assertThat(runtime.ask(advised.id(), "Hi?")).isEqualTo("answered by claude-opus-4-8");
+            assertThat(runtime.turnService().ask(helped.id(), "Hi?")).isEqualTo("answered by gpt-5.4-mini");
+            assertThat(runtime.turnService().ask(advised.id(), "Hi?")).isEqualTo("answered by claude-opus-4-8");
         }
 
         assertThat(closed).hasValue(1);
