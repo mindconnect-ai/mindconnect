@@ -21,15 +21,22 @@ public sealed interface ToolCallState {
     /**
      * The call runs.
      *
-     * @param approval what was answered to the tool approval the call asked for last — an approval
-     *                 or a rejection, which whoever asked reads; empty for a call that asked nothing
+     * @param approval the answer that approved the call, where it asked for a tool approval; empty for
+     *                 a call that asked nothing. Never a rejection: a rejected call {@link Ends}
      */
-    record Runs(Optional<InterruptionAnswer> approval) implements GoesOn { }
+    record Runs(Optional<InterruptionAnswer> approval) implements GoesOn {
+
+        public Runs {
+            if (approval.isPresent() && !approval.get().approved()) {
+                throw new IllegalArgumentException("A call that was not approved does not run: " + approval.get());
+            }
+        }
+    }
 
     /**
-     * The call ends without running: {@code output} is its result — the reply to what it asked
-     * last, where that was no tool approval, or the refusal somebody gave the same call before in
-     * the turn.
+     * The call ends without running: {@code output} is its result — the refusal where its approval
+     * was rejected, by somebody or by the time limit, or where somebody refused the same call before
+     * in the turn; the reply where it asked anything but a tool approval.
      */
     record Ends(ToolOutput.Completed output) implements GoesOn { }
 }

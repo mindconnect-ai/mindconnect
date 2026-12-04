@@ -31,6 +31,7 @@ import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
+import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -80,6 +81,7 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.jackson.JacksonPlugin;
+import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -569,6 +571,35 @@ class InterruptionMessageTest {
         });
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
         assertThat(bashRuns).hasValue(0);
+    }
+
+    @Test
+    void a_rejected_call_never_runs_though_its_tool_was_approved_for_the_session_beside_it() throws InterruptedException {
+        registry.set(PermissionPlugin.PERMISSION_MODE, PermissionMode.ASK);
+        // Should the rejected call reach the hooks, it is held until the approval beside it is remembered.
+        registry.before(SessionHook.TOOL_CALL, invocation -> {
+            while (invocation.call().callId().equals("c2") && invocation.answer().isPresent() && bashRuns.get() == 0) {
+                Thread.onSpinWait();
+            }
+            return BeforeOutcome.proceed(invocation);
+        });
+        assemble(PermissionPlugin.NO_APPROVAL_TIME_LIMIT);
+        model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of("command", "ls")),
+                ToolCall.of("c2", "bash", Map.of("command", "rm -rf build")))));
+        model.add(LEADS, TurnMessage.assistant("One done."));
+        TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
+        await(() -> openAt(turnId).equals(List.of("c1", "c2")));
+        InterruptionAnswer rejection = InterruptionAnswer.reject("c2", "too risky");
+
+        turns.submitResume(turnId, List.of(InterruptionAnswer.approveForSession("c1"), rejection));
+
+        assertThat(awaitEnd(turnId).text()).isEqualTo("One done.");
+        assertThat(TurnHistory.resultOf(turns.getMessages(lead.id(), turnId), "c2")).hasValueSatisfying(result -> {
+            assertThat(result.text()).isEqualTo(rejection.refusal());
+            assertThat(result.failed()).isTrue();
+            assertThat(result.duration()).isEmpty();
+        });
+        assertThat(bashRuns).hasValue(1);
     }
 
     @Test

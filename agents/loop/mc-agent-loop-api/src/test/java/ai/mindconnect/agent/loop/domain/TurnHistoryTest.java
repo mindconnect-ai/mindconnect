@@ -280,14 +280,18 @@ class TurnHistoryTest {
     }
 
     @Test
-    void an_answered_approval_runs_the_call_with_the_answer_whether_it_approves_or_rejects() {
+    void an_approved_call_runs_with_the_answer_and_a_rejected_one_ends_with_the_refusal_whoever_rejected_it() {
         TurnMessage approved = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.approve("c1"));
-        TurnMessage rejected = answered(askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL), InterruptionAnswer.reject("c1", "no"));
+        InterruptionAnswer rejection = InterruptionAnswer.reject("c1", "no");
+        TurnMessage question = askedIn(T1, "q1", "c1", Interruption.TOOL_APPROVAL);
+        TurnMessage rejected = answered(question, rejection);
+        TurnMessage timedOut = question.withInterruptionAnswer("a1", rejection, Instant.now(), true);
 
         assertThat(TurnHistory.stateOf(List.of(user("A", T1), callsIn(T1, "c1"), approved), C1))
                 .isEqualTo(new ToolCallState.Runs(Optional.of(InterruptionAnswer.approve("c1"))));
-        assertThat(TurnHistory.stateOf(List.of(user("A", T1), callsIn(T1, "c1"), rejected), C1))
-                .isEqualTo(new ToolCallState.Runs(Optional.of(InterruptionAnswer.reject("c1", "no"))));
+        assertThat(List.of(rejected, timedOut)).allSatisfy(refused ->
+                assertThat(TurnHistory.stateOf(List.of(user("A", T1), callsIn(T1, "c1"), refused), C1))
+                        .isEqualTo(new ToolCallState.Ends(new ToolOutput.Completed(rejection.refusal(), true))));
     }
 
     @Test

@@ -31,7 +31,7 @@ final class SessionToolRunner {
      * Runs the hooks and the tool.
      *
      * @param caller the turn that made the call, and its session
-     * @param answer what was answered to the call's tool approval, when it asked for one
+     * @param answer the answer that approved the call, when it asked for a tool approval
      */
     ToolOutput run(AgentContext caller, ToolCall call, Optional<InterruptionAnswer> answer) {
         return hookRunner.run(SessionHook.TOOL_CALL, new ToolInvocation(caller, call, answer),

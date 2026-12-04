@@ -231,10 +231,11 @@ public final class TurnHistory {
 
     /**
      * How the call stands, the one reading for whoever runs it. A call that has its result is
-     * over. One whose last question has no answer waits. One whose last question was answered runs
-     * with the answer where it asked for a tool approval, and ends with the answer as its result
-     * where it asked anything else. A call that asked nothing runs — unless somebody refused the
-     * same call before in the turn ({@link #refusalOf}): then the refusal is its result at once.
+     * over. One whose last question has no answer waits. One whose approval was given runs; one
+     * whose approval was rejected, by somebody or by the time limit, ends with the refusal as its
+     * result, whatever else has been approved since. The answer to any other question is the call's
+     * result. A call that asked nothing runs — unless somebody refused the same call before in the
+     * turn ({@link #refusalOf}): then the refusal is its result at once.
      *
      * @param turn the messages of the call's turn, its questions among them
      */
@@ -245,16 +246,21 @@ public final class TurnHistory {
         }
         Optional<TurnMessage> asked = lastInterruption(turn, call.callId());
         if (asked.isEmpty()) {
-            return refusalOf(turn, call)
-                    .<ToolCallState>map(refusal -> new ToolCallState.Ends(new ToolOutput.Completed(refusal.refusal(), true)))
+            return refusalOf(turn, call).<ToolCallState>map(TurnHistory::refused)
                     .orElseGet(() -> new ToolCallState.Runs(Optional.empty()));
         }
         Optional<InterruptionAnswer> answer = asked.get().interruptionAnswer();
         if (answer.isEmpty()) {
             return new ToolCallState.Waits(asked.get());
         }
-        return answer.get().decidesApproval() ? new ToolCallState.Runs(answer)
-                : new ToolCallState.Ends(new ToolOutput.Completed(answer.get().text().orElse(""), false));
+        if (!answer.get().decidesApproval()) {
+            return new ToolCallState.Ends(new ToolOutput.Completed(answer.get().text().orElse(""), false));
+        }
+        return answer.get().approved() ? new ToolCallState.Runs(answer) : refused(answer.get());
+    }
+
+    private static ToolCallState.Ends refused(InterruptionAnswer rejection) {
+        return new ToolCallState.Ends(new ToolOutput.Completed(rejection.refusal(), true));
     }
 
     /**

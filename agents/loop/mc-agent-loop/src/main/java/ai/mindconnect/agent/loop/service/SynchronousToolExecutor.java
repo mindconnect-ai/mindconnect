@@ -69,7 +69,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         switch (state) {
             case ToolCallState.Ends ends -> execution.ended(ends.output(), Optional.empty());
             case ToolCallState.Runs runs -> runs.approval().ifPresentOrElse(
-                    answer -> decided(execution, answer), () -> made(execution));
+                    approval -> approved(execution, approval), () -> made(execution));
         }
     }
 
@@ -115,13 +115,9 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         run(execution);
     }
 
-    /** A call whose approval was answered: it runs, or the refusal is its result. */
-    private void decided(Execution execution, InterruptionAnswer answer) {
-        if (!answer.approved()) {
-            execution.ended(new ToolOutput.Completed(answer.refusal(), true), Optional.empty());
-            return;
-        }
-        if (answer.remember()) {
+    /** A call somebody approved: it runs, and its tool is remembered where the approval says so. */
+    private void approved(Execution execution, InterruptionAnswer approval) {
+        if (approval.remember()) {
             alwaysApproved.add(execution.call().tool());
         }
         run(execution);

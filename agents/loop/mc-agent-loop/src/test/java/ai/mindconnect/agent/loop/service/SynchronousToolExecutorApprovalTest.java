@@ -145,6 +145,24 @@ class SynchronousToolExecutorApprovalTest {
     }
 
     @Test
+    void a_rejected_call_does_not_run_though_its_tool_was_approved_for_good_beside_it() {
+        SynchronousToolExecutor confirming = executor(List.of(), PermissionMode.ASK);
+        ToolCall approved = call("c1", "delete_file");
+        ToolCall rejected = call("c2", "delete_file");
+        made(confirming, R1, approved);
+        made(confirming, R1, rejected);
+        answer(InterruptionAnswer.approveForSession("c1"));
+        answer(InterruptionAnswer.reject("c2", "keep it"));
+
+        handOn(confirming, R1, approved);
+        handOn(confirming, R1, rejected);
+
+        assertThat(result("c2")).map(TurnMessage::text).contains(InterruptionAnswer.reject("c2", "keep it").refusal());
+        assertThat(result("c2").flatMap(TurnMessage::duration)).isEmpty();
+        assertThat(deletions).hasValue(1);
+    }
+
+    @Test
     void a_tool_that_asks_every_time_is_asked_about_again_after_approved_for_good() {
         ToolCall call = call("c1", "delete_file");
         made(executor, R1, call);

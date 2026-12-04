@@ -8,9 +8,8 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 /**
  * One run of a tool.
  *
- * @param answer what was answered to this call's tool approval, when the call asked for one and
- *               its task goes on with the answer — somebody's, or the approval time limit's
- *               rejection. The hook that asked reads its own answer here; the turn service does
- *               not interpret it
+ * @param answer the answer that approved this call, when it asked for a tool approval; the hook that
+ *               asked reads here that it was given, and whether to remember it. Never a rejection: a
+ *               rejected call is not run and reaches no hook
  */
 public record ToolInvocation(AgentContext context, ToolCall call, Optional<InterruptionAnswer> answer) { }

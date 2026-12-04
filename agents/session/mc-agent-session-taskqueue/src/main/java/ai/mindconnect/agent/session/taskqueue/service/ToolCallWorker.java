@@ -36,7 +36,7 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * Its state holds only where to look — that the call may ask ({@link #ASKS}), and for a call
  * handed to sub-agents who they are and since when it runs. A call that has its result is over.
  * A call that has to ask somebody tells its question and parks until it is woken; woken, it
- * finds the answer on the question — an approval runs the call or refuses it, any other answer
+ * finds the answer on the question — an approval runs the call, a rejection or any other answer
  * is the call's result — or parks again while there is none. Every other call runs, and its
  * output is the result the task tells before it ends: a failed output is no failed task, the
  * model reads the error and the turn goes on. A call the tool hands to other agents keeps its
@@ -112,9 +112,9 @@ final class ToolCallWorker implements TaskWorker {
             case ToolCallState.Over over -> ended(over.result().failed());
             // Woken for nothing: the question is still open.
             case ToolCallState.Waits waits -> awaitsAnswer(taskContext, waits.question());
-            case ToolCallState.Ends ends -> finished(goingOn(taskContext, session, turnId, call), ends.output());
-            // Handed to sub-agents, their answers are its result. Else it runs, and what an approval's
-            // answer means is for the hook that asked.
+            case ToolCallState.Ends ends ->
+                    finished(goingOn(taskContext, session, turnId, call), ends.output(), Optional.empty());
+            // Handed to sub-agents, their answers are its result. Else it runs, with the approval it was given.
             case ToolCallState.Runs runs -> {
                 Execution execution = goingOn(taskContext, session, turnId, call);
                 yield delegatedCallDispatcher.delegatedResult(taskContext)
@@ -136,7 +136,7 @@ final class ToolCallWorker implements TaskWorker {
     /**
      * Runs the call, its hooks around the tool, and goes on as its output says.
      *
-     * @param answer what was answered to the call's tool approval, when it asked for one
+     * @param answer the answer that approved the call, when it asked for a tool approval
      */
     private TaskOutcome run(Execution execution, Optional<InterruptionAnswer> answer) {
         return switch (toolRunner.run(execution.caller(), execution.call(), answer)) {
@@ -178,14 +178,19 @@ final class ToolCallWorker implements TaskWorker {
         return TaskOutcome.suspendUntilNotified();
     }
 
-    /** The call is over: its result is told before the task ends, with how long the call ran ({@link #ran}). */
+    /** The call ran and is over: its result says how long it ran ({@link #ran}). */
     private TaskOutcome finished(Execution execution, ToolOutput.Completed output) {
         TaskContext taskContext = execution.taskContext();
-        if (taskContext.cancelRequested()) {
+        return finished(execution, output, ran(taskContext.task().startedAt(), taskContext.state(), Instant.now()));
+    }
+
+    /** The call is over: its result is told before the task ends, with how long the call ran if it did. */
+    private TaskOutcome finished(Execution execution, ToolOutput.Completed output, Optional<Duration> ran) {
+        if (execution.taskContext().cancelRequested()) {
             return STOPPED;
         }
         toolCallListener.ended(execution.caller().turnId(), execution.caller().session().id(), execution.call(), output,
-                ran(taskContext.task().startedAt(), taskContext.state(), Instant.now()));
+                ran);
         return ended(output.failed());
     }
 
