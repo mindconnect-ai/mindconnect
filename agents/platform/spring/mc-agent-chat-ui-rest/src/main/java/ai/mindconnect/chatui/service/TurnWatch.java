@@ -2,7 +2,9 @@ package ai.mindconnect.chatui.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
@@ -16,20 +18,18 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
-import java.util.HashMap;
-import java.util.Map;
-
 /**
  * The one listener of a chat's page stream: it hears the session and every session beneath it for
  * as long as the stream lives (kept by {@link SessionStreams}, one per chat session, however many
  * pages listen), and tells a {@link Drawer} what to draw. Every turn of the chat gets a drawing,
  * from the event the turn begins with through every wait for an answer to its end — whoever
- * started the turn, and wherever its questions are answered. What any turn of the tree asks is
- * drawn when the turn stands still with it and taken away once it is answered or the turn has
- * ended, with or without a turn of the chat under way: a sub-agent in the background asks while
- * the chat's own turn is over. The calls a turn was stopped with are closed in the store once it
- * has ended, and those results are told as any other: the cards show what is stored, as a page
- * rendered later does.
+ * started the turn, and wherever its questions are answered. What a call of any turn of the tree
+ * asks is drawn when it is told, as the turn service lists it then, and taken away once it is
+ * answered or its turn has ended, with or without a turn of the chat under way: a sub-agent in the
+ * background asks while the chat's own turn is over. The watch keeps nothing of the questions: a
+ * page rendered at any moment reads the same list. The calls a turn was stopped with are closed in
+ * the store once it has ended, and those results are told as any other: the cards show what is
+ * stored, as a page rendered later does.
  *
  * <p>A turn that was under way when the watch began to hear the session — nobody listened when it
  * began — is drawn {@code late}: its drawing starts from what the session has stored, not from the
@@ -48,7 +48,7 @@ public final class TurnWatch implements AutoCloseable {
          */
         TurnListener draw(TurnId turn, boolean late);
 
-        /** A turn of the tree stands still with this question: the question is drawn. */
+        /** A call of a turn of the tree asks this, and nobody has answered it yet: the question is drawn. */
         void asked(Interruption question);
 
         /**
@@ -75,8 +75,6 @@ public final class TurnWatch implements AutoCloseable {
     /** The turn drawn now, and its drawing; both null while none is. */
     private TurnId drawn;
     private TurnListener drawing;
-    /** The questions that are drawn, each with the turn that asked it. */
-    private final Map<String, TurnId> asked = new HashMap<>();
 
     public TurnWatch(SessionService sessionService, TurnService turnService, SessionId chat, Drawer drawer) {
         this.chat = chat;
@@ -111,17 +109,15 @@ public final class TurnWatch implements AutoCloseable {
                 }
             });
             this.missed = turnService.unfinishedTurn(chat).map(Turn::id).orElse(null);
-            // What was asked before the watch heard the chat stands on every page rendered since.
-            turnService.openInterruptions(chat).forEach(question -> asked.put(question.id(), question.turnId()));
         }
     }
 
     private synchronized void heard(TurnEvent event) {
-        event.as(EventType.APPROVAL_RESOLVED).ifPresent(resolved -> {
-            asked.remove(resolved.interruptionId());
-            drawer.settled(resolved.interruptionId(),
-                    resolved.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT);
-        });
+        event.as(EventType.APPROVAL_REQUESTED).map(TurnInterruptionEvent::interruptionId)
+                .or(() -> event.as(EventType.INPUT_REQUESTED).map(TurnInterruptionEvent::interruptionId))
+                .ifPresent(this::asked);
+        event.as(EventType.APPROVAL_RESOLVED).ifPresent(resolved -> drawer.settled(resolved.interruptionId(),
+                resolved.resolution() == SessionStreamEvent.ApprovalResolved.Resolution.TIMED_OUT));
         if (drawing == null && event.sessionId().equals(chat) && !event.ofSubAgent() && !event.endsTurn()) {
             if (closesStoppedTurn(event)) {
                 drawer.redraw();
@@ -132,6 +128,15 @@ public final class TurnWatch implements AutoCloseable {
         if (drawing != null) {
             drawing.event(event);
         }
+    }
+
+    /**
+     * A question was told: it is drawn as the turn service lists it, the list a page rendered now
+     * draws from. One answered before the watch heard of it is listed no more and is not drawn.
+     */
+    private void asked(String questionId) {
+        turnService.openInterruptions(chat).stream()
+                .filter(open -> open.id().equals(questionId)).findFirst().ifPresent(drawer::asked);
     }
 
     /**
@@ -155,27 +160,20 @@ public final class TurnWatch implements AutoCloseable {
         }
     }
 
-    /** Any turn of the tree: what it asks and is not drawn yet is drawn, wherever the chat's own turn stands. */
     private synchronized void stoodStill(Turn turn) {
-        for (Interruption question : turn.interruptions()) {
-            if (asked.putIfAbsent(question.id(), question.turnId()) == null) {
-                drawer.asked(question);
-            }
-        }
         if (turn.id().equals(drawn)) {
             drawing.waiting(turn);
         }
     }
 
-    /** Any turn of the tree: what it asked goes with it, and the drawing of the chat's own turn ends. */
+    /**
+     * Any turn of the tree: what it asked and nobody answered goes with it — read from its messages,
+     * since the turn service lists the questions of an ended turn no more —, and the drawing of the
+     * chat's own turn ends.
+     */
     private synchronized void over(Turn turn) {
-        asked.entrySet().removeIf(question -> {
-            boolean ofTurn = question.getValue().equals(turn.id());
-            if (ofTurn) {
-                drawer.settled(question.getKey(), false);
-            }
-            return ofTurn;
-        });
+        TurnHistory.openInterruptions(turn.sessionId(), turnService.messages(turn.sessionId(), turn.id()))
+                .forEach(question -> drawer.settled(question.id(), false));
         if (turn.id().equals(drawn)) {
             drawing.ended(turn);
             drawn = null;

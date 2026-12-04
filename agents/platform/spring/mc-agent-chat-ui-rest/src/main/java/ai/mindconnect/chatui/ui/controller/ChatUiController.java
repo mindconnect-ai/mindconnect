@@ -1170,8 +1170,8 @@ public class ChatUiController {
     }
 
     /**
-     * The cards of the session's open approval questions, its own and its sub-agents', read
-     * from the turns that wait for them: answered or cancelled means gone.
+     * The cards of the session's open approval questions, its own and its sub-agents', as the turn
+     * service lists them now: answered or cancelled means gone.
      */
     private List<UiList.Item> openApprovalCards(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
@@ -1180,9 +1180,9 @@ public class ChatUiController {
     }
 
     /**
-     * The card of a question a turn in the chat's session tree waits with — the one card, for a page
-     * that is rendered and for one that is open when the turn stands still; none for a question that
-     * asks for no approval.
+     * The card of a question a call in the chat's session tree asks — the one card, for a page that
+     * is rendered and for one that is open when the question is told; none for a question that asks
+     * for no approval.
      */
     private Optional<UiList.Item> approvalCard(SessionId chat, Interruption question) {
         if (question.toolApproval().isEmpty()) {
@@ -1398,8 +1398,10 @@ public class ChatUiController {
 
     /**
      * The answer to any approval card; the call id is the whole identity. The turn goes on, and the
-     * session's watch draws it on, as it does for an answer given anywhere else. A stale card delivers
-     * nothing and is just removed.
+     * session's watch draws it on, as it does for an answer given anywhere else. The answer is stored
+     * before it is handed back, so the card stands afterwards as the turn service lists the question:
+     * gone once it is answered — here, or before by somebody else or the time limit —, still there
+     * where the answer was not taken and the question is open.
      *
      * <p>Only the card goes, never the whole list: a list rebuilt from history
      * would land on top of the woken tool's live card and wipe it.
@@ -1416,7 +1418,9 @@ public class ChatUiController {
                 "session".equalsIgnoreCase(scope)).isPresent();
         log.info("POST /chat/api/sessions/{}/approval call={} approved={} scope={} delivered={}",
                 sessionId.value(), callId, approved, scope, delivered);
-        return ResponseEntity.ok(ai.mindconnect.chatui.ui.component.MessageListComponent.removeApprovalCard(callId));
+        boolean open = sessionTurns.open(sessionId).stream().anyMatch(question -> question.id().equals(callId));
+        return ResponseEntity.ok(open ? UiPatch.of()
+                : ai.mindconnect.chatui.ui.component.MessageListComponent.removeApprovalCard(callId));
     }
 
     /**

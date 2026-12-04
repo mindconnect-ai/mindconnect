@@ -1,2 +1,3 @@
 - An approval a turn asks for is shown at once, also while a sub-agent call beside it is still running.
 - A cancelled tool call shows the same duration and the "turn was cancelled" note live and after a reload.
+- An approval card no longer goes missing: it is drawn the moment the tool asks, whatever the page showed before, and it stays when an answer was not taken.

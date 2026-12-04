@@ -77,7 +77,7 @@ public final class MessageListComponent implements UiComponent {
     private String sessionTitle;
     /** Whether this chat changed its copy of the agent since it began. */
     private boolean changedInSession;
-    /** Open sub-agent approval cards, rendered after the history. */
+    /** Open approval cards, rendered after the history. */
     private List<UiList.Item> bubbledApprovalCards = List.of();
     /** {@code null} when the host contributes nothing. */
     private ai.mindconnect.ui.model.UiMenuButton overflow;
@@ -112,8 +112,9 @@ public final class MessageListComponent implements UiComponent {
     }
 
     /**
-     * The open sub-agent approval questions, built from the turn's open
-     * interruptions: nothing about them lives in this conversation's history.
+     * The open approval questions of the session tree, built from what the turn service lists.
+     * The history draws no question, open or answered: an answered one leaves its call's card
+     * and result, as it did while the page was open.
      */
     public MessageListComponent withBubbledApprovals(List<UiList.Item> cards) {
         this.bubbledApprovalCards = cards != null ? cards : List.of();

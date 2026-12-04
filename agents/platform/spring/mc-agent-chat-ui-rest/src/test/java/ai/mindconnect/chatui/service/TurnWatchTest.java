@@ -2,9 +2,12 @@ package ai.mindconnect.chatui.service;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
@@ -30,9 +33,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * A chat's watch draws every turn of the chat, whoever started it: one drawing per turn, from the
  * event the turn begins with through its waits to its end, and a turn that was under way before the
- * watch heard the chat is drawn late, from what is stored. What any turn of the chat's session tree
- * asks is drawn when that turn stands still with it and goes once it is answered or the turn has
- * ended, whether a turn of the chat is under way or not.
+ * watch heard the chat is drawn late, from what is stored. What a call of any turn of the chat's
+ * session tree asks is drawn when it is told, as the turn service lists it then, and goes once it
+ * is answered or the turn has ended, whether a turn of the chat is under way or not; the watch
+ * keeps nothing of it.
  */
 class TurnWatchTest {
 
@@ -45,8 +49,10 @@ class TurnWatchTest {
     private final List<SessionListener> listeners = new CopyOnWriteArrayList<>();
     /** The chat's turn that has not ended, as the turn service tells it; null while the chat is idle. */
     private Turn unfinished;
-    /** What waits in the chat's session tree when a watch begins to hear it. */
+    /** What waits in the chat's session tree, as the turn service lists it now. */
     private List<Interruption> open = List.of();
+    /** What each turn has written into its session. */
+    private final Map<TurnId, List<TurnMessage>> written = new java.util.HashMap<>();
     /** The turns whose end was told, as the turn service finds them afterwards. */
     private final Map<TurnId, Turn> told = new java.util.HashMap<>();
 
@@ -70,6 +76,9 @@ class TurnWatchTest {
                 }
                 if (method.getName().equals("find")) {
                     return Optional.ofNullable(told.get(args[0]));
+                }
+                if (method.getName().equals("messages")) {
+                    return written.getOrDefault(args[1], List.of());
                 }
                 throw new UnsupportedOperationException(method.getName());
             });
@@ -188,38 +197,95 @@ class TurnWatchTest {
         tell(text(CHAT, FIRST, "Started it in the background."));
         tellEnded(turn(CHAT, FIRST, TurnStatus.COMPLETED));
 
-        tellWaiting(turn(SUB, SUB_TURN, TurnStatus.INTERRUPTED, question("c1", SUB, SUB_TURN)));
+        tellAsked(question("c1", SUB, SUB_TURN));
 
         assertThat(drawn).containsExactly("asked c1");
         assertThat(drawings).as("it begins no drawing of a turn").hasSize(1);
     }
 
     @Test
-    void a_question_is_drawn_once_however_often_a_turn_stands_still_with_it() {
+    void a_question_is_drawn_when_it_is_told_before_any_turn_stands_still_with_it() {
+        watch();
+        tell(text(CHAT, FIRST, "asking a sub-agent"));
+        Interruption question = question("c1", SUB, SUB_TURN);
+
+        // The call beside the one that asks still runs: no turn stands still yet.
+        tellAsked(question);
+        assertThat(drawn).containsExactly("asked c1");
+
+        // The sub-agent's turn and the chat's turn that waits for it stand still with it afterwards.
+        tellWaiting(turn(SUB, SUB_TURN, TurnStatus.INTERRUPTED, question));
+        tellWaiting(turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question));
+
+        assertThat(drawn).as("a standstill draws no question").containsExactly("asked c1");
+        assertThat(drawings.getFirst().heard()).as("the chat's turn is told its own wait, not the sub-agent's")
+                .filteredOn(Turn.class::isInstance).hasSize(1);
+    }
+
+    @Test
+    void a_question_that_is_no_approval_is_drawn_as_it_is_told_too() {
+        watch();
+        Interruption asked = new Interruption(FIRST, CHAT, Interruption.USER_INPUT,
+                ToolCall.of("q1", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which stage?"));
+        open = List.of(asked);
+
+        tell(event(CHAT, FIRST, new TurnInterruptionEvent.InputRequested("q1", Interruption.USER_INPUT, "ask_user",
+                asked.details())));
+
+        assertThat(drawn).containsExactly("asked q1");
+    }
+
+    @Test
+    void a_question_open_before_the_watch_heard_the_chat_is_drawn_when_it_is_told() {
+        unfinished = turn(FIRST);
+        open = List.of(question("c1", CHAT, FIRST));
+        watch();
+
+        tellAsked(question("c1", CHAT, FIRST));
+
+        assertThat(drawn).as("the watch remembers no question that could swallow this one").containsExactly("asked c1");
+    }
+
+    @Test
+    void a_question_answered_before_the_watch_heard_of_it_is_not_drawn() {
+        watch();
+
+        // Told, but answered by the time the watch hears it: the turn service lists it no more.
+        tell(asked(question("c1", CHAT, FIRST)));
+        tell(event(CHAT, FIRST, new SessionStreamEvent.ApprovalResolved("c1", CHAT, FIRST,
+                SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
+
+        assertThat(drawn).containsExactly("settled c1");
+    }
+
+    @Test
+    void of_two_questions_the_one_answered_goes_and_the_other_stays() {
         watch();
         tell(text(CHAT, FIRST, "asking a sub-agent"));
         Interruption first = question("c1", SUB, SUB_TURN);
         Interruption second = question("c2", SUB, SUB_TURN);
 
-        // The sub-agent's turn and the chat's turn that waits for it stand still with the same two questions.
-        tellWaiting(turn(SUB, SUB_TURN, TurnStatus.INTERRUPTED, first, second));
-        tellWaiting(turn(CHAT, FIRST, TurnStatus.INTERRUPTED, first, second));
+        tellAsked(first);
+        open = List.of(first, second);
+        tell(asked(second));
+        open = List.of(second);
         tell(event(SUB, SUB_TURN, new SessionStreamEvent.ApprovalResolved("c1", SUB, SUB_TURN,
                 SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
-        // With the first answered it stands still again, with what is left.
+        // With the first answered the turn stands still again, with what is left.
         tellWaiting(turn(SUB, SUB_TURN, TurnStatus.INTERRUPTED, second));
 
         assertThat(drawn).containsExactly("asked c1", "asked c2", "settled c1");
-        assertThat(drawings.getFirst().heard()).as("the chat's turn is told its own wait, not the sub-agent's")
-                .filteredOn(Turn.class::isInstance).hasSize(1);
     }
 
     @Test
     void what_a_turn_asked_goes_when_the_turn_ends() {
         watch();
         tell(text(CHAT, FIRST, "Let me run it."));
-        tellWaiting(turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question("c1", CHAT, FIRST)));
-        tellWaiting(turn(SUB, SUB_TURN, TurnStatus.INTERRUPTED, question("c2", SUB, SUB_TURN)));
+        Interruption own = question("c1", CHAT, FIRST);
+        Interruption subAgents = question("c2", SUB, SUB_TURN);
+        tellAsked(own);
+        open = List.of(own, subAgents);
+        tell(asked(subAgents));
 
         tellEnded(turn(CHAT, FIRST, TurnStatus.CANCELLED));
 
@@ -228,15 +294,21 @@ class TurnWatchTest {
     }
 
     @Test
-    void what_was_asked_before_the_watch_heard_the_chat_goes_when_its_turn_ends_and_is_not_drawn_again() {
-        unfinished = turn(FIRST);
-        open = List.of(question("c1", CHAT, FIRST));
+    void what_a_turn_asked_and_had_answered_is_not_taken_away_again_when_the_turn_ends() {
         watch();
+        tell(text(CHAT, FIRST, "Let me run it."));
+        tellAsked(question("c1", CHAT, FIRST));
+        TurnMessage question = written.get(FIRST).getLast();
+        written.put(FIRST, List.of(written.get(FIRST).getFirst(), new TurnMessage(question.id(), FIRST,
+                TurnMessage.Type.INTERRUPTION, List.of(), List.of(), TurnMessage.answered(question.metadata(),
+                        InterruptionAnswer.approve("c1"), java.time.Instant.now(), false).orElseThrow())));
+        open = List.of();
+        tell(event(CHAT, FIRST, new SessionStreamEvent.ApprovalResolved("c1", CHAT, FIRST,
+                SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)));
 
-        tellWaiting(turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question("c1", CHAT, FIRST)));
-        tellEnded(turn(CHAT, FIRST, TurnStatus.CANCELLED));
+        tellEnded(turn(CHAT, FIRST, TurnStatus.COMPLETED));
 
-        assertThat(drawn).as("a page rendered since shows it already").startsWith("settled c1");
+        assertThat(drawn).containsExactly("asked c1", "settled c1");
     }
 
     @Test
@@ -357,6 +429,27 @@ class TurnWatchTest {
 
     private void tell(TurnDelta delta) {
         listeners.forEach(listener -> listener.delta(delta));
+    }
+
+    /**
+     * A question as the call that asks tells it: stored as a message of its turn and listed as open,
+     * then the event that says so.
+     */
+    private void tellAsked(Interruption question) {
+        open = List.of(question);
+        tell(asked(question));
+    }
+
+    /** The question as a message of its turn, behind the call that asks it, and the event that tells it. */
+    private TurnEvent asked(Interruption question) {
+        List<TurnMessage> messages = new ArrayList<>(written.getOrDefault(question.turnId(), List.of()));
+        messages.add(TurnMessage.toolCalls(List.of(question.call())).inTurn(question.turnId()));
+        messages.add(TurnMessage.interruption(question.id(), question.call().toolName(), question.kind(),
+                question.details()).inTurn(question.turnId()).stored("m-" + question.id()));
+        written.put(question.turnId(), messages);
+        return event(question.sessionId(), question.turnId(), new TurnInterruptionEvent.ApprovalRequested(
+                question.id(), question.call().toolName(), question.runsWith(), question.sessionId(),
+                question.turnId(), question.approvableForSession()));
     }
 
     /** A wait as the hub tells it: the event that says so, then the turn as it stands still. */
