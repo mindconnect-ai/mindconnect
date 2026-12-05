@@ -108,7 +108,7 @@ class SessionTurnsTest {
 
     private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {
         return new Interruption(turnId, sessionId, Interruption.TOOL_APPROVAL,
-                ToolCall.of(callId, "bash", Map.of()), Map.of());
+                ToolCall.of(callId, "bash", Map.of()), Map.of(), null);
     }
 
     private static ManagedMessage kept(long sequence, Instant at, TurnMessage message) {

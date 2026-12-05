@@ -446,7 +446,7 @@
    and quiet enough to ignore until you look for it. */
 /* Sticky, and otherwise a list header like any other: same padding, same
    hairline. */
-.chat-conversation .sui-scrollpane > .sui-list > .sui-list-header {
+.chat-conversation .sui-scrollpane .chat-container > .sui-list-header {
     /* Opaque, because it is sticky and the messages scroll under it. */
     background: var(--sui-color-bg);
     border-bottom: 1px solid var(--sui-color-border);
@@ -477,6 +477,16 @@
 
 .chat-container .sui-list-item:hover {
     background: transparent;
+}
+
+/* The conversation, then the open questions: a list of their own without a
+   header, read as the conversation's last turns. */
+.chat-conversation .chat-feed {
+    display: block;
+}
+
+.chat-conversation .sui-scrollpane .chat-questions > .sui-list-header {
+    display: none;
 }
 
 /* ── Tool and thinking cards ──────────────────────────────────────────────
@@ -970,8 +980,10 @@
 }
 
 /* The header has to allow it out: it is the positioning parent. */
-.chat-conversation .sui-scrollpane > .sui-list > .sui-list-header {
+.chat-conversation .sui-scrollpane .chat-container > .sui-list-header {
     position: sticky;
+    top: 0;
+    z-index: 2;
     overflow: visible;
 }
 

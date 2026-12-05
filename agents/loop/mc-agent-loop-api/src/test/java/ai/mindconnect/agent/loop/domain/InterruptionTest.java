@@ -21,20 +21,20 @@ class InterruptionTest {
     @Test
     void an_interruption_without_a_call_is_refused_where_it_is_made() {
         assertThatThrownBy(() -> new Interruption(TurnId.of("t1"), SessionId.of("s1"), Interruption.USER_INPUT, null,
-                Map.of(Interruption.QUESTION, "Which one?")))
+                Map.of(Interruption.QUESTION, "Which one?"), null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("call must not be null");
     }
 
     @Test
     void an_interruption_is_named_by_the_call_that_waits() {
-        assertThat(new Interruption(TurnId.of("t1"), SessionId.of("s1"), Interruption.TOOL_APPROVAL, CALL, Map.of()).id()).isEqualTo("c1");
+        assertThat(new Interruption(TurnId.of("t1"), SessionId.of("s1"), Interruption.TOOL_APPROVAL, CALL, Map.of(), null).id()).isEqualTo("c1");
     }
 
     @Test
     void a_tool_approval_reads_as_its_call_and_asks_no_question() {
         Interruption approval = new Interruption(TurnId.of("t1"), SessionId.of("s1"), Interruption.TOOL_APPROVAL, CALL,
-                Map.of("tool", "bash"));
+                Map.of("tool", "bash"), null);
 
         assertThat(approval.toolApproval()).contains(CALL);
         assertThat(approval.question()).isEmpty();
@@ -43,7 +43,7 @@ class InterruptionTest {
     @Test
     void a_question_to_the_user_reads_as_the_question_and_is_no_tool_approval() {
         Interruption question = new Interruption(TurnId.of("t1"), SessionId.of("s1"), Interruption.USER_INPUT,
-                ToolCall.of("c2", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which city?"));
+                ToolCall.of("c2", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which city?"), null);
 
         assertThat(question.question()).contains("Which city?");
         assertThat(question.toolApproval()).isEmpty();
@@ -51,7 +51,7 @@ class InterruptionTest {
 
     @Test
     void a_kind_a_tool_brings_reads_as_neither() {
-        Interruption handOff = new Interruption(TurnId.of("t1"), SessionId.of("s1"), "hand_off", CALL, Map.of(Interruption.QUESTION, "x"));
+        Interruption handOff = new Interruption(TurnId.of("t1"), SessionId.of("s1"), "hand_off", CALL, Map.of(Interruption.QUESTION, "x"), null);
 
         assertThat(handOff.toolApproval()).isEmpty();
         assertThat(handOff.question()).isEmpty();

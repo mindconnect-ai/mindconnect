@@ -77,16 +77,16 @@ class ChatDialogActionUrlsTest {
     void aQuestionShowsItsTextAndTakesTheReplyInWords() throws Exception {
         Interruption question = new Interruption(TurnId.of("t-1"), SESSION, Interruption.USER_INPUT,
                 ToolCall.of("q-1", "ask_user", Map.of("question", "Which stage?")),
-                Map.of(Interruption.QUESTION, "Which stage?"));
+                Map.of(Interruption.QUESTION, "Which stage?"), "m-1");
 
         String own = json(InterruptionCardComponent.card(SESSION, question, "{}", "12:00", null));
         String sub = json(InterruptionCardComponent.card(SESSION, question, "{}", "12:00", "operator-1"));
 
-        assertThat(own).contains("\"id\":\"interruption-q-1\"").contains("Question  [12:00]")
+        assertThat(own).contains("\"id\":\"interruption-q-1-m-1\"").contains("Question  [12:00]")
                 .contains("The agent asks:").contains("Which stage?")
                 .contains("\"id\":\"text\",\"label\":\"Your answer\",\"fieldType\":\"TEXTAREA\"").contains("Answer")
                 .contains("\"url\":\"/chat/api/sessions/" + SESSION_VALUE + "/interruptions/answer?interruptionId=q-1\"")
-                .contains("interruption-reply-q-1")
+                .contains("interruption-reply-q-1-m-1")
                 .doesNotContain("Reject").doesNotContain("Allow once");
         assertThat(sub).contains("The sub-agent session **`operator-1`** asks:");
     }
@@ -95,7 +95,7 @@ class ChatDialogActionUrlsTest {
     @Test
     void aQuestionOfAToolsOwnKindShowsItsDetailsAndTakesAReplyInWords() throws Exception {
         Interruption handOff = new Interruption(TurnId.of("t-1"), SESSION, "hand_off",
-                ToolCall.of("h-1", "ask_colleague", Map.of()), Map.of("topic", "refund"));
+                ToolCall.of("h-1", "ask_colleague", Map.of()), Map.of("topic", "refund"), null);
 
         String out = json(InterruptionCardComponent.card(SESSION, handOff, "{\"topic\":\"refund\"}", "12:00", null));
 
@@ -105,7 +105,7 @@ class ChatDialogActionUrlsTest {
 
     private static Interruption approval(String callId, String tool, boolean forSession) {
         return new Interruption(TurnId.of("t-1"), SESSION, Interruption.TOOL_APPROVAL,
-                ToolCall.of(callId, tool, Map.of()), Map.of(Interruption.FOR_SESSION, forSession));
+                ToolCall.of(callId, tool, Map.of()), Map.of(Interruption.FOR_SESSION, forSession), null);
     }
 
     @Test

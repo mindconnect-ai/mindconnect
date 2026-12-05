@@ -261,12 +261,13 @@ class ChatTurnDrawingTest {
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 
         Page page = attach();
-        sessionStreams.pageAttached(SessionOwnership.channelOf(chat));
+        sessionStreams.pageAttached(SessionOwnership.channelOf(chat), page.emitter);
 
         page.waitFor(frame -> frame.contains("chat-form--streaming"));
-        assertThat(page.since(0)).as("the list as stored, with the call running and its question open")
+        page.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
+        assertThat(page.since(0)).as("the conversation as stored, with the call running; its question is no part of it")
                 .anyMatch(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains(runningCard())
-                        && frame.contains("interruption-c1"));
+                        && !frame.contains("interruption-c1"));
         int answeredAt = page.frames.size();
         controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
 
@@ -408,9 +409,8 @@ class ChatTurnDrawingTest {
         assertThat(controller.cancelChat(chat.value(), ALICE).getStatusCode().value()).isEqualTo(204);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
-        assertThat(page.since(stoppedAt)).as("the card goes, in both shapes it can have")
-                .anyMatch(frame -> frame.contains("{\"op\":\"REMOVE\",\"targetId\":\"interruption-wrapper-interruption-c1\"")
-                        && frame.contains("{\"op\":\"REMOVE\",\"targetId\":\"interruption-c1\""))
+        assertThat(page.since(stoppedAt)).as("the card goes")
+                .anyMatch(frame -> takesAway(frame, "interruption-c1"))
                 .anyMatch(frame -> frame.contains("The turn was cancelled."));
         // Whichever is told first, the turn's end or the result that closes its call: the last list is the stored one.
         String notice = "turn-cancelled-" + runtime.sessionManagement().getMessages(chat).get(0).message().turnId().value();
@@ -486,10 +486,9 @@ class ChatTurnDrawingTest {
         assertThat(rendered()).contains("interruption-c1").contains("interruption-c2");
 
         int answeredAt = page.frames.size();
-        String answered = new ObjectMapper().writeValueAsString(
-                controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE).getBody());
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
 
-        assertThat(answered).as("the answer takes its own card away").contains("\"interruption-c1\"").doesNotContain("interruption-c2");
+        page.waitFor(frame -> takesAway(frame, "interruption-c1"), answeredAt);
         page.waitFor(frame -> frame.contains(runningCard("c1")) && frame.contains("slow done"), answeredAt);
         assertThat(page.since(answeredAt)).as("the other question stands on the open page")
                 .noneMatch(frame -> takesAway(frame, "interruption-c2"))
@@ -502,7 +501,7 @@ class ChatTurnDrawingTest {
     }
 
     @Test
-    void a_card_whose_question_was_answered_elsewhere_goes_when_it_is_answered() throws Exception {
+    void a_question_answered_twice_keeps_the_first_answer_and_its_card_goes_once() throws Exception {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         script.add(TurnMessage.assistant("It ran."));
         Page page = attach();
@@ -510,11 +509,10 @@ class ChatTurnDrawingTest {
         page.waitFor(frame -> frame.contains("interruption-c1"));
         registry.get(TurnService.class).submitResume(chat, List.of(InterruptionAnswer.approve("c1")));
 
-        String answered = new ObjectMapper().writeValueAsString(
-                controller.interruptionAnswered(chat.value(), "c1", false, false, null, ALICE).getBody());
+        controller.interruptionAnswered(chat.value(), "c1", false, false, null, ALICE);
 
-        assertThat(answered).as("nothing waits for the answer: the stale card goes").contains("\"op\":\"REMOVE\"")
-                .contains("\"interruption-c1\"");
+        page.waitFor(frame -> takesAway(frame, "interruption-c1"));
+        assertThat(page.since(0)).filteredOn(frame -> takesAway(frame, "interruption-c1")).hasSize(1);
         assertThat(slowRuns.await(10, TimeUnit.SECONDS)).as("the first answer counted").isTrue();
     }
 
@@ -557,16 +555,78 @@ class ChatTurnDrawingTest {
                 .contains(runningCard("q1"));
 
         int answeredAt = page.frames.size();
-        String answered = new ObjectMapper().writeValueAsString(controller.interruptionAnswered(
-                chat.value(), "q1", null, null, Map.of("text", "On staging"), ALICE).getBody());
+        controller.interruptionAnswered(chat.value(), "q1", null, null, Map.of("text", "On staging"), ALICE);
 
-        assertThat(answered).as("the answer takes its card away").contains("\"op\":\"REMOVE\"").contains("\"interruption-q1\"");
         page.waitFor(frame -> takesAway(frame, "interruption-q1"), answeredAt);
         page.waitFor(frame -> frame.contains(runningCard("q1")) && frame.contains("On staging"), answeredAt);
         page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
         assertThat(rendered()).as("a page rendered now shows the answer as the call's result, and no card")
                 .contains("On staging").contains("Staging it is.").doesNotContain(runningCard("q1"))
                 .doesNotContain("interruption-q1");
+    }
+
+    @Test
+    void a_question_told_at_every_standstill_is_one_card_and_its_answer_leaves_none() throws Exception {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()), ToolCall.of("h1", "hold", Map.of()))));
+        Page page = attach();
+        controller.chatStream(chat.value(), Map.of("message", "Run both."), ALICE);
+        page.waitFor(frame -> frame.contains("\"op\":\"APPEND\"") && frame.contains("interruption-c1"));
+        holdMayFinish.countDown();
+        eventually(() -> registry.get(TurnService.class).findUnfinishedTurn(chat)
+                .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
+
+        int answeredAt = page.frames.size();
+        slowMayFinish.countDown();
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        page.waitFor(ChatTurnDrawingTest::isDone, answeredAt);
+
+        assertThat(page.since(0)).as("one card comes").filteredOn(frame -> frame.contains("\"op\":\"APPEND\"")
+                && frame.contains("interruption-c1")).hasSize(1);
+        assertThat(page.since(0)).as("and goes once").filteredOn(frame -> frame.contains("\"op\":\"REMOVE\"")
+                && frame.contains("interruption-c1")).hasSize(1);
+    }
+
+    @Test
+    void a_second_page_is_sent_the_open_cards_and_a_redrawn_conversation_leaves_them_alone() throws Exception {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
+        Page page = attach();
+        controller.chatStream(chat.value(), Map.of("message", "Run it."), ALICE);
+        page.waitFor(frame -> frame.contains("interruption-c1"));
+        int secondAt = page.frames.size();
+
+        Page second = attach();
+        sessionStreams.pageAttached(SessionOwnership.channelOf(chat), second.emitter);
+        second.waitFor(frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains("interruption-c1"));
+
+        controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
+        page.waitFor(frame -> takesAway(frame, "interruption-c1"), secondAt);
+        assertThat(page.since(secondAt)).as("the first page's card is touched by its answer only")
+                .filteredOn(frame -> frame.contains("interruption-c1")).hasSize(1);
+        slowMayFinish.countDown();
+        page.waitFor(ChatTurnDrawingTest::isDone, secondAt);
+    }
+
+    @Test
+    void the_second_question_of_a_call_keeps_its_card_after_the_answer_to_the_first() throws Exception {
+        runtime.close();
+        start(new ManagementRuntimeBuilder().modelGateway(model).permissionRule(PermissionRule.ask("ask_user")));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which stage?")))));
+        Page page = attach();
+        controller.chatStream(chat.value(), Map.of("message", "Deploy."), ALICE);
+        page.waitFor(frame -> frame.contains("Approval required"));
+        String approval = cardOf(page, "Approval required");
+
+        String answered = new ObjectMapper().writeValueAsString(
+                controller.interruptionAnswered(chat.value(), "q1", true, false, null, ALICE).getBody());
+        page.waitFor(frame -> frame.contains("The agent asks:"));
+        String question = cardOf(page, "The agent asks:");
+
+        assertThat(answered).as("the stream draws; the answer's own response, which may arrive late, does not")
+                .contains("\"patches\":[]");
+        assertThat(question).as("a card belongs to one question").isNotEqualTo(approval);
+        assertThat(page.since(0)).anyMatch(frame -> takesAway(frame, "\"" + approval + "\""))
+                .noneMatch(frame -> frame.contains("\"op\":\"REMOVE\"") && frame.contains("\"" + question + "\""));
+        assertThat(rendered()).contains("\"" + question + "\"").doesNotContain("\"" + approval + "\"");
     }
 
     @Test
@@ -710,9 +770,17 @@ class ChatTurnDrawingTest {
         return -1;
     }
 
-    /** Whether the frame takes the card away for good: a card drawn again goes and comes back in one frame. */
+    /** Whether the frame takes the card away. */
     private static boolean takesAway(String frame, String card) {
-        return frame.contains("\"op\":\"REMOVE\"") && frame.contains(card) && !frame.contains("\"op\":\"APPEND\"");
+        return frame.contains("\"op\":\"REMOVE\"") && frame.contains(card);
+    }
+
+    /** The id of the card that came with this text. */
+    private static String cardOf(Page page, String text) {
+        String frame = page.since(0).stream().filter(sent -> sent.contains(text)).findFirst().orElseThrow();
+        var id = java.util.regex.Pattern.compile("\"id\":\"(interruption-q1[^\"]*)\"").matcher(frame);
+        assertThat(id.find()).isTrue();
+        return id.group(1);
     }
 
     private static boolean isDone(String frame) {

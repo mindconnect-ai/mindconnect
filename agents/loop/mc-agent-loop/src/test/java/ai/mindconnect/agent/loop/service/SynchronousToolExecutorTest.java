@@ -133,7 +133,8 @@ class SynchronousToolExecutorTest {
         assertThat(journal.load()).extracting(TurnMessage::type)
                 .containsExactly(TurnMessage.Type.TOOL_CALL, TurnMessage.Type.INTERRUPTION);
         assertThat(TurnHistory.openInterruptions(S1, journal.load())).containsExactly(
-                new Interruption(R1, S1, "user_input", call, Map.of("question", "Which year?")));
+                new Interruption(R1, S1, "user_input", call, Map.of("question", "Which year?"),
+                        journal.load().getLast().id()));
 
         assertThat(TurnHistory.stateOf(journal.load(), call)).isInstanceOf(ToolCallState.Waits.class);
 

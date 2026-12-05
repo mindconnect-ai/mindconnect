@@ -25,7 +25,8 @@ import ai.mindconnect.agent.loop.domain.Interruption;
  *
  * <p>One card for every open question — a root tool call or a sub-agent's —
  * because the answer is a plain dispatch identified by the call id alone and
- * the turn's open interruptions know the rest.
+ * the turn's open interruptions know the rest. The card itself is the question's:
+ * its ids differ between two questions of one call.
  *
  * <p>Static by nature: a card is built from a question, not from a session's
  * state, and both the historic render and the live stream need the same one.
@@ -64,7 +65,7 @@ public final class InterruptionCardComponent {
 
     private static UiList.Item approval(SessionId sessionId, Interruption question, String argsJson, String time,
                                         String asker) {
-        String id = question.id();
+        String id = InterruptionListComponent.key(question);
         // Buttons live IN the card body (a plain stack renders them as real,
         // always-visible buttons — item.action() would make them hover icons);
         // the arguments fold away behind their own collapsible row.
@@ -73,38 +74,38 @@ public final class InterruptionCardComponent {
         // "Reject" answers this one call; a rule that denies a tool is something else.
         List<UiAction> choices = new ArrayList<>(List.of(
                 UiAction.danger("interruption-deny-" + id, "Reject")
-                        .onClick(decision(sessionId, id, false, false)),
+                        .onClick(decision(sessionId, question.id(), false, false)),
                 UiAction.secondary("interruption-once-" + id, "Allow once")
-                        .onClick(decision(sessionId, id, true, false))));
+                        .onClick(decision(sessionId, question.id(), true, false))));
         if (question.approvableForSession()) {
             choices.add(UiAction.primary("interruption-session-" + id, "Allow for this session")
-                    .onClick(decision(sessionId, id, true, true)));
+                    .onClick(decision(sessionId, question.id(), true, true)));
         }
         var buttons = UiStack.of(choices.toArray(UiNode[]::new))
                 .direction(UiStack.Direction.HORIZONTAL)
                 .gap(8);
-        return UiList.Item.of(MessageListComponent.interruptionCardId(id), "Approval required  [" + time + "]")
+        return UiList.Item.of(InterruptionListComponent.cardId(question), "Approval required  [" + time + "]")
                 .content(body(id, intro, folded(id, "Parameters", argsJson), buttons));
     }
 
     /** The question in words where the call asks one, else what it asks as data, and the field the reply is written in. */
     private static UiList.Item reply(SessionId sessionId, Interruption question, String detailsJson, String time,
                                      String asker) {
-        String id = question.id();
+        String id = InterruptionListComponent.key(question);
         String formId = "interruption-reply-" + id;
         var form = UiForm.of(formId, null)
                 .field(UiField.textarea("text", "Your answer", "").asEditable().asRequired())
                 .action(UiAction.primary("interruption-answer-" + id, "Answer").icon("send")
                         .onClick(trigger(on(ChatUiController.class)
-                                .interruptionAnswered(sessionId.value(), id, null, null, null, null), formId)));
+                                .interruptionAnswered(sessionId.value(), question.id(), null, null, null, null), formId)));
         if (question.question().isPresent()) {
             var asked = UiMarkdown.of("interruption-intro-" + id,
                     asker + " asks:\n\n" + MarkdownText.safe(question.question().get()));
-            return UiList.Item.of(MessageListComponent.interruptionCardId(id), "Question  [" + time + "]").content(body(id, asked, form));
+            return UiList.Item.of(InterruptionListComponent.cardId(question), "Question  [" + time + "]").content(body(id, asked, form));
         }
         var intro = UiMarkdown.of("interruption-intro-" + id,
                 asker + " waits for an answer to **`" + question.call().toolName() + "`** (`" + question.kind() + "`).");
-        return UiList.Item.of(MessageListComponent.interruptionCardId(id), "Answer required  [" + time + "]")
+        return UiList.Item.of(InterruptionListComponent.cardId(question), "Answer required  [" + time + "]")
                 .content(body(id, intro, folded(id, "Details", detailsJson), form));
     }
 

@@ -71,7 +71,7 @@ public sealed interface TurnEventView
 
         /** What is told of, to read its details; of the call that waits a view knows no more than its id and its tool. */
         private Interruption interruption() {
-            return new Interruption(turnId, sessionId, kind, ToolCall.of(interruptionId, toolName, Map.of()), details);
+            return new Interruption(turnId, sessionId, kind, ToolCall.of(interruptionId, toolName, Map.of()), details, null);
         }
     }
 

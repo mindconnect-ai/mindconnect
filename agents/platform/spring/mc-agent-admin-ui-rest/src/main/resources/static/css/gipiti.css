@@ -371,7 +371,7 @@
     --sui-header-bg: var(--sui-color-surface);
 }
 
-:root.sui-theme-gipiti .chat-conversation .sui-scrollpane > .sui-list > .sui-list-header {
+:root.sui-theme-gipiti .chat-conversation .sui-scrollpane .chat-container > .sui-list-header {
     background: var(--sui-color-surface);
 }
 

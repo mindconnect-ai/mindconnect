@@ -297,6 +297,7 @@ package "loop" {
     -kind: String
     -call: ToolCall
     -details: Map<String, Object>
+    -messageId: String
     {static} +TOOL_APPROVAL: String
     {static} +USER_INPUT: String
     {static} +QUESTION: String

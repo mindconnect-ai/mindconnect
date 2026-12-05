@@ -4,6 +4,7 @@ import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -81,10 +82,14 @@ public class SessionStreams {
         return bus;
     }
 
-    /** A page attached to the channel: a turn that began before anybody listened is drawn from now on. */
-    public void pageAttached(String channelId) {
-        TurnWatch watch = watches.get(channelId);
-        if (watch != null) watch.pageAttached();
+    /** A page attached to the channel: its watch brings it to what is under way ({@link TurnWatch#pageAttached}). */
+    public void pageAttached(String channelId, SseEmitter page) {
+        watch(channelId).ifPresent(watch -> watch.pageAttached(page));
+    }
+
+    /** What watches the channel; empty while no page listens to it. */
+    public Optional<TurnWatch> watch(String channelId) {
+        return Optional.ofNullable(watches.get(channelId));
     }
 
     public Optional<StreamBus> find(String channelId) {

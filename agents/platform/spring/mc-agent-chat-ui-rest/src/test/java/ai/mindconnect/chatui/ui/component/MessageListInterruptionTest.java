@@ -57,25 +57,6 @@ class MessageListInterruptionTest {
                 .isEqualTo(rendered(List.of(said, call))).doesNotContain("interruption-c1");
     }
 
-    @Test
-    void aQuestionDrawnASecondTimeTakesTheCardThePageHasOfItAway() throws Exception {
-        var card = ai.mindconnect.ui.model.UiList.Item.of("interruption-c1", "deploy");
-
-        String patch = JSON.writeValueAsString(MessageListComponent.appendInterruptionCard(new SessionId("s-1"), card));
-
-        // Both shapes the card may have on a page — rendered with the list, or appended before — go first.
-        assertThat(JSON.readTree(patch).findValues("op")).extracting(com.fasterxml.jackson.databind.JsonNode::asText)
-                .containsExactly("REMOVE", "REMOVE", "APPEND");
-        assertThat(patch.indexOf("interruption-wrapper-interruption-c1")).isLessThan(patch.indexOf("\"APPEND\""));
-    }
-
-    @Test
-    void aQuestionThatWaitsNoLongerTakesItsCardAwayInBothShapes() throws Exception {
-        String removed = JSON.writeValueAsString(MessageListComponent.removeInterruptionCard("b1"));
-
-        assertThat(removed).contains("interruption-wrapper-interruption-b1").contains("\"interruption-b1\"");
-    }
-
     private static String rendered(List<ManagedMessage> history) throws Exception {
         return JSON.writeValueAsString(new MessageListComponent(new SessionId("s-1"), AGENT, history, null,
                 MessageListComponent.StoredCallReader.NONE, new JsonMapperFactory(List.of()).create()).render());

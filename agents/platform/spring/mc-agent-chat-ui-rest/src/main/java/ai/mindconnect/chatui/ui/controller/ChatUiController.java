@@ -41,6 +41,7 @@ import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.component.ChatAgent;
 import ai.mindconnect.chatui.ui.component.TaskCardComponent;
+import ai.mindconnect.chatui.ui.component.InterruptionListComponent;
 import ai.mindconnect.chatui.ui.page.ChatPage;
 import ai.mindconnect.ui.model.UiAction;
 
@@ -162,12 +163,20 @@ public class ChatUiController {
 
             @Override
             public void asked(Interruption question) {
-                publish(ChatPage.appendInterruptionCard(chat, interruptionCard(chat, question)));
+                publish(InterruptionListComponent.append(chat, interruptionCard(chat, question)));
             }
 
             @Override
-            public void settled(String questionId) {
-                publish(ChatPage.interruptionSettled(questionId));
+            public void settled(Interruption question) {
+                publish(InterruptionListComponent.remove(question));
+            }
+
+            @Override
+            public void attached(org.springframework.web.servlet.mvc.method.annotation.SseEmitter page,
+                                 List<Interruption> open) {
+                UiPatch replacement = InterruptionListComponent.replace(chat, interruptionCards(chat, open));
+                sessionStreams.find(SessionOwnership.channelOf(chat)).ifPresent(bus ->
+                        publishPatch(json -> bus.publishTo(page, "patch", json), replacement));
             }
 
             @Override
@@ -607,9 +616,14 @@ public class ChatUiController {
                          ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         var seen = rememberShown(SessionOwnership.idOf(session));
         var agent = effective(session);
+        SessionId chatId = SessionOwnership.idOf(session);
+        // Where pages listen, the watch brings them to the list this page is rendered with.
+        List<Interruption> open = sessionStreams.watch(SessionOwnership.channelOf(chatId))
+                .map(TurnWatch::drawOpen).orElseGet(() -> sessionTurns.open(chatId));
         var chat = buildChatPage(session, agent);
         var appShell = new ai.mindconnect.chatui.ui.component.ChatShellComponent(
-                sessions, session, agent.definition().name(), chat.renderContent(), agentIcons())
+                sessions, session, agent.definition().name(),
+                chat.renderContent(InterruptionListComponent.render(chatId, interruptionCards(chatId, open))), agentIcons())
                 .withActivity(runningSessions(sessions))
                 .withUnseen(seen.unseen(sessions))
                 .withHistory(history)
@@ -822,7 +836,7 @@ public class ChatUiController {
         body.gap(12);
         body.child(ai.mindconnect.chatui.ui.component.ChatAttachmentsComponent
                 .node(sessionId, listed, sessionFileService.attachments(sessionId), sessionFileService.listAttachments(sessionId)));
-        body.child(ai.mindconnect.chatui.ui.page.ChatPage.attachZone(sessionId, imagesOnly));
+        body.child(ai.mindconnect.chatui.ui.component.ChatAttachmentsComponent.attachZone(sessionId, imagesOnly));
         return ResponseEntity.ok(openDialog(imagesOnly ? "Add images" : "Attached files", body));
     }
 
@@ -1134,7 +1148,6 @@ public class ChatUiController {
                 objectMapper)
                 .withModelLabel(ai.mindconnect.chatui.ui.component.ModelLabel.of(
                         llmConfigRepository, environment, ChatAgent.model(agent)))
-                .withInterruptionCards(openInterruptionCards(SessionOwnership.idOf(session)))
                 .withHostLinks(hostLinks)
                 .withOfferedTools(offeredToolNames());
         page.withAttachments(sessionFileService.attachments(SessionOwnership.idOf(session)));
@@ -1169,14 +1182,8 @@ public class ChatUiController {
         return running;
     }
 
-    /**
-     * The cards of the session's open questions, of every kind, its own and its sub-agents', as the
-     * turn service lists them now: answered or cancelled means gone.
-     */
-    private List<UiList.Item> openInterruptionCards(SessionId sessionId) {
-        return sessionTurns.open(sessionId).stream()
-                .map(open -> interruptionCard(sessionId, open))
-                .toList();
+    private List<UiList.Item> interruptionCards(SessionId chat, List<Interruption> open) {
+        return open.stream().map(question -> interruptionCard(chat, question)).toList();
     }
 
     /**
@@ -1399,13 +1406,9 @@ public class ChatUiController {
      * The answer to any card of a question; the call id is the whole identity. A decision on an
      * approval comes as {@code approved} and {@code remember}, a reply in words as the {@code text}
      * of the card's form; a reply without words answers nothing. The turn goes on, and the
-     * session's watch draws it on, as it does for an answer given anywhere else. The answer is stored
-     * before it is handed back, so the card stands afterwards as the turn service lists the question:
-     * gone once it is answered — here, or before by somebody else or the time limit —, still there
-     * where the answer was not taken and the question is open.
-     *
-     * <p>Only the card goes, never the whole list: a list rebuilt from history
-     * would land on top of the woken tool's live card and wipe it.
+     * session's watch draws it on, as it does for an answer given anywhere else, and takes the card
+     * away once the question is open no more. The response draws nothing: it may reach the page after
+     * the stream has drawn what came next.
      */
     @PostMapping("/sessions/{sessionId}/interruptions/answer")
     public ResponseEntity<UiPatch> interruptionAnswered(@PathVariable("sessionId") String sessionIdValue,
@@ -1424,11 +1427,7 @@ public class ChatUiController {
                 approved, remember, null, approved == null ? text : null).answerTo(interruptionId)).delivered();
         log.info("POST /chat/api/sessions/{}/interruptions/answer interruption={} approved={} remember={} delivered={}",
                 sessionId.value(), interruptionId, approved, remember, delivered);
-        // A delivered answer is on its question; only one that was not taken leaves the question to be looked up.
-        boolean open = !delivered
-                && sessionTurns.open(sessionId).stream().anyMatch(question -> question.id().equals(interruptionId));
-        return ResponseEntity.ok(open ? UiPatch.of()
-                : ai.mindconnect.chatui.ui.component.MessageListComponent.removeInterruptionCard(interruptionId));
+        return ResponseEntity.ok(UiPatch.of());
     }
 
     /**
@@ -2065,9 +2064,13 @@ public class ChatUiController {
 
     /** Returns the JSON for the catch-up. */
     private String publishPatch(ai.mindconnect.chatui.service.StreamBus bus, UiPatch patch) {
+        return publishPatch(json -> bus.publish("patch", json), patch);
+    }
+
+    private String publishPatch(java.util.function.Consumer<String> stream, UiPatch patch) {
         try {
             String json = objectMapper.writeValueAsString(patch);
-            bus.publish("patch", json);
+            stream.accept(json);
             return json;
         } catch (Exception e) {
             log.warn("Failed to publish SSE patch", e);

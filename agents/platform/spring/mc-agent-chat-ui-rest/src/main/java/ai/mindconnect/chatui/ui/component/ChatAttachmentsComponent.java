@@ -93,4 +93,24 @@ public final class ChatAttachmentsComponent {
         String search = chunks + (chunks == 1 ? " searchable chunk" : " searchable chunks");
         return f.isPdf() ? "document with the next message · " + search : search;
     }
+
+    /**
+     * The attach drop-zone of the "+" dialog ({@code ChatUiController#attachDialog}).
+     *
+     * @param imagesOnly narrows the file chooser to pictures; a courtesy to the
+     *                   file dialog, not a rule, since the pipeline tells an image
+     *                   from a document by its media type
+     */
+    public static ai.mindconnect.ui.model.UiUpload attachZone(
+            SessionId sessionId, boolean imagesOnly) {
+        var zone = ai.mindconnect.ui.model.UiUpload
+                .of("chat-attach", null)
+                .multiple()
+                .dropText(imagesOnly
+                        ? "Drop images here — they travel with your next message"
+                        : "Attach files (searchable by the agent)")
+                .buttonLabel(imagesOnly ? "Choose images…" : "Attach…")
+                .uploadTo("/chat/api/sessions/" + sessionId.value() + "/chat-files");
+        return imagesOnly ? zone.accept("image/*") : zone;
+    }
 }

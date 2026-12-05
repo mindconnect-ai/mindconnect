@@ -77,8 +77,6 @@ public final class MessageListComponent implements UiComponent {
     private String sessionTitle;
     /** Whether this chat changed its copy of the agent since it began. */
     private boolean changedInSession;
-    /** The cards of the open questions, rendered after the history. */
-    private List<UiList.Item> interruptionCards = List.of();
     /** {@code null} when the host contributes nothing. */
     private ai.mindconnect.ui.model.UiMenuButton overflow;
 
@@ -112,16 +110,6 @@ public final class MessageListComponent implements UiComponent {
     }
 
     /**
-     * The cards of the open questions of the session tree, of every kind, built from what the turn
-     * service lists. The history draws no question, open or answered: an answered one leaves its
-     * call's card and result, as it did while the page was open.
-     */
-    public MessageListComponent withInterruptionCards(List<UiList.Item> cards) {
-        this.interruptionCards = cards != null ? cards : List.of();
-        return this;
-    }
-
-    /**
      * Lives on this component because the header is re-rendered by every
      * {@code replaceAll()} during a turn; a menu attached anywhere else would
      * vanish the first time the agent answered.
@@ -136,6 +124,7 @@ public final class MessageListComponent implements UiComponent {
         return ai.mindconnect.chatui.service.SessionOwnership.channelOf(sessionId);
     }
 
+    /** The conversation alone: the history draws no question, open or answered ({@link InterruptionListComponent}). */
     @Override
     public UiList render() {
         // The title leads and the agent follows as a badge: with the history a
@@ -213,7 +202,6 @@ public final class MessageListComponent implements UiComponent {
         if (callReader.cancelled(previous)) {
             list.item(ToolCallHistory.cancelledNotice(previous.turnId()));
         }
-        interruptionCards.forEach(list::item);
         return list;
     }
 
@@ -239,42 +227,6 @@ public final class MessageListComponent implements UiComponent {
         var wrapper = UiList.of(notice.getId() + "-wrapper", null);
         wrapper.item(notice);
         return UiPatch.Operation.append(id(), wrapper);
-    }
-
-    /**
-     * Static, as the card is: it is drawn in a chat with or without a turn of the chat under way.
-     * A question has one card, named by the call that asks: the card a page has of it already —
-     * rendered with the list, or appended before — goes as this one comes, so a question drawn
-     * once when it is told and again from the list of open ones stands on the page once.
-     */
-    public static UiPatch appendInterruptionCard(SessionId chat, UiList.Item card) {
-        String wrapperId = wrapperId(card.getId());
-        var wrapper = UiList.of(wrapperId, null);
-        wrapper.item(card);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(wrapperId))
-                .patch(UiPatch.Operation.remove(card.getId()))
-                .patch(UiPatch.Operation.append(SessionOwnership.channelOf(chat), wrapper));
-    }
-
-    /**
-     * In both shapes the card can have: the wrapper the live stream appended,
-     * or the bare item of a rendered list.
-     */
-    public static UiPatch removeInterruptionCard(String interruptionId) {
-        String cardId = interruptionCardId(interruptionId);
-        return UiPatch.of()
-                .patch(UiPatch.Operation.remove(wrapperId(cardId)))
-                .patch(UiPatch.Operation.remove(cardId));
-    }
-
-    /** The id of the card of the question a call asks: a call has one card, whatever it asks. */
-    public static String interruptionCardId(String interruptionId) {
-        return "interruption-" + interruptionId;
-    }
-
-    private static String wrapperId(String cardId) {
-        return "interruption-wrapper-" + cardId;
     }
 
     /** Rebuilds the list from persisted history once a turn ends, swapping the live cards for the stored ones. */

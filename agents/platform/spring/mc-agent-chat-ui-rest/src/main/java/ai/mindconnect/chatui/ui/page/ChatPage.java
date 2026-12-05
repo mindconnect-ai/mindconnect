@@ -12,8 +12,10 @@ import ai.mindconnect.chatui.ui.component.ChatAgent;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiSection;
+import ai.mindconnect.ui.model.UiStack;
 
 import java.util.List;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -137,45 +139,24 @@ public final class ChatPage {
         return this;
     }
 
-    public ChatPage withInterruptionCards(List<ai.mindconnect.ui.model.UiList.Item> cards) {
-        this.messageListComponent.withInterruptionCards(cards);
-        return this;
-    }
-
-    /** The attach drop-zone of the "+" dialog ({@code ChatUiController#attachDialog}). */
-    public static ai.mindconnect.ui.model.UiUpload attachZone(SessionId sessionId) {
-        return attachZone(sessionId, false);
-    }
-
-    /**
-     * @param imagesOnly narrows the file chooser to pictures; a courtesy to the
-     *                   file dialog, not a rule, since the pipeline tells an image
-     *                   from a document by its media type
-     */
-    public static ai.mindconnect.ui.model.UiUpload attachZone(
-            SessionId sessionId, boolean imagesOnly) {
-        var zone = ai.mindconnect.ui.model.UiUpload
-                .of("chat-attach", null)
-                .multiple()
-                .dropText(imagesOnly
-                        ? "Drop images here — they travel with your next message"
-                        : "Attach files (searchable by the agent)")
-                .buttonLabel(imagesOnly ? "Choose images…" : "Attach…")
-                .uploadTo("/chat/api/sessions/" + sessionId.value() + "/chat-files");
-        return imagesOnly ? zone.accept("image/*") : zone;
-    }
-
     public SessionId sessionId() {
         return sessionId;
     }
 
-    /** Just the conversation, so a host can put it in its own shell. */
-    public UiSection renderContent() {
+    /**
+     * Just the conversation, so a host can put it in its own shell.
+     *
+     * @param questions the open questions of the session tree, below the messages
+     */
+    public UiSection renderContent(UiList questions) {
         var chatPanel = UiSection.of("chat-panel-" + session.id().value(), null);
         AgentChangedNotice.of(session).ifPresent(notice -> chatPanel.section("notice", null, notice));
         chatPanel.section("messages", null,
                         ai.mindconnect.ui.model.UiScrollPane
-                                .of(scrollPaneId(), messageListComponent.render())
+                                .of(scrollPaneId(), UiStack.of("chat-feed-" + session.id().value())
+                                        .child(messageListComponent.render())
+                                        .child(questions)
+                                        .withCssClass("chat-feed"))
                                 .stickToLatest(true))
                 .section("input",    null, chatForm.render());
 
@@ -193,26 +174,9 @@ public final class ChatPage {
         return activeStreams == null ? java.util.List.of() : activeStreams;
     }
 
-    public UiPage render() {
-        var page = UiPage.of("/chat/sessions/" + session.id().value(), renderContent());
-        if (activeStreams != null && !activeStreams.isEmpty()) {
-            page.setActiveStreams(activeStreams);
-        }
-        return page;
-    }
-
     /** The list as stored now: after a message deletion, or for a turn whose beginning nobody drew. */
     public UiPatch headerOnly() {
         return patch(messageListComponent.replaceAll());
-    }
-
-    public static UiPatch appendInterruptionCard(SessionId chat, ai.mindconnect.ui.model.UiList.Item card) {
-        return MessageListComponent.appendInterruptionCard(chat, card);
-    }
-
-    /** Answered anywhere, timed out, or its turn ended: the card goes; the call's own card says what became of it. */
-    public static UiPatch interruptionSettled(String interruptionId) {
-        return MessageListComponent.removeInterruptionCard(interruptionId);
     }
 
     /**

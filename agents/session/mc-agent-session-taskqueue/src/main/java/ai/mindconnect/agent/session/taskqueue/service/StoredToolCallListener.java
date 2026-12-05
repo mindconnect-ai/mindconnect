@@ -3,7 +3,7 @@ package ai.mindconnect.agent.session.taskqueue.service;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,8 +46,8 @@ final class StoredToolCallListener implements ToolCallListener {
     @Override
     public void asked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question) {
         write(turnId, sessionId, TurnMessage.interruption(call.callId(), call.toolName(), question.kind(), question.details()),
-                translator -> translator.interrupted(new Interruption(turnId, sessionId, question.kind(),
-                        call, question.details())));
+                (translator, stored) -> translator.interrupted(new Interruption(turnId, sessionId, question.kind(),
+                        call, question.details(), stored.id())));
     }
 
     /** The result is a message of the session, with how long the call ran. */
@@ -55,14 +55,15 @@ final class StoredToolCallListener implements ToolCallListener {
     public void ended(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Completed output,
                       Optional<Duration> ran) {
         TurnMessage result = TurnMessage.toolResult(call.callId(), call.toolName(), output.text(), output.failed());
-        write(turnId, sessionId, ran.map(result::withDuration).orElse(result), translator -> { });
+        write(turnId, sessionId, ran.map(result::withDuration).orElse(result), (translator, stored) -> { });
     }
 
     /**
      * Appends the message as the turn's and tells it, a tool's result as its event first. A store
      * that fails is the caller's failure; a listener that fails loses its event and nothing else.
      */
-    private void write(TurnId turnId, SessionId sessionId, TurnMessage message, Consumer<SessionEventTranslator> then) {
+    private void write(TurnId turnId, SessionId sessionId, TurnMessage message,
+                       BiConsumer<SessionEventTranslator, TurnMessage> then) {
         Session session = sessionStore.find(sessionId).orElseThrow();
         Turn turn = turnTaskMapper.turn(turnId).orElseThrow();
         TurnMessage stored = sessionStore.append(session.id(), List.of(message.inTurn(turn.id()))).getFirst();
@@ -70,7 +71,7 @@ final class StoredToolCallListener implements ToolCallListener {
             SessionEventTranslator translator = turnStream.of(session, turn);
             TurnStreamEvent.toolEventsOf(stored).forEach(translator::report);
             translator.report(new TurnStreamEvent.MessageWritten(stored));
-            then.accept(translator);
+            then.accept(translator, stored);
         } catch (RuntimeException e) {
             log.warn("Telling of a {} of turn {} failed: {}", stored.type(), turn.id().value(), e.toString());
         }

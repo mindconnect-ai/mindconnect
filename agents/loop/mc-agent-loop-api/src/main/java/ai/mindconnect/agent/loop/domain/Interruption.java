@@ -31,9 +31,11 @@ import ai.mindconnect.agent.SessionId;
  * @param call      the call that waits; never {@code null}, its id is the interruption's
  * @param details   what whoever answers needs to know — the reason a tool
  *                  needs approval, the question to the user
+ * @param messageId the message the question is ({@link TurnMessage#id()}), which tells two
+ *                  questions of one call apart; {@code null} where only what is asked is known
  */
 public record Interruption(TurnId turnId, SessionId sessionId, String kind, ToolCall call,
-                           Map<String, Object> details) {
+                           Map<String, Object> details, String messageId) {
 
     /** A tool may not run unasked: the answer says whether it runs. */
     public static final String TOOL_APPROVAL = "tool_approval";

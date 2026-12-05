@@ -25,7 +25,7 @@ record OpenInterruption(String id, String kind, String toolName, Map<String, Obj
 
     String line() {
         Interruption asked = new Interruption(TurnId.of(turnId), SessionId.of(sessionId), kind,
-                ToolCall.of(id, toolName, Map.of()), details);
+                ToolCall.of(id, toolName, Map.of()), details, null);
         return "interruption " + id + ": " + kind + " " + toolName + " " + asked.runsWith() + " (session " + sessionId + ")"
                 + asked.question().map(question -> System.lineSeparator() + "  question: " + question).orElse("");
     }

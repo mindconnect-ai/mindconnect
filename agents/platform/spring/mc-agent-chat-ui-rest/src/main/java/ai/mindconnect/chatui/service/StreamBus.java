@@ -39,8 +39,12 @@ public final class StreamBus {
      */
     public record Event(long seq, String name, String data) { }
 
-    /** What travels on the channel: a frame that does not know its position. */
-    record Frame(String name, String data) { }
+    /**
+     * What travels on the channel: a frame that does not know its position.
+     *
+     * @param only the one page it is for; {@code null} for every page
+     */
+    record Frame(String name, String data, SseEmitter only) { }
 
     /**
      * Channels are normally handed out by a registry keyed by id. Here the bus
@@ -63,7 +67,12 @@ public final class StreamBus {
 
     /** Never blocks on a slow reader. */
     public void publish(String name, String data) {
-        channel.publish(new Frame(name, data));
+        channel.publish(new Frame(name, data, null));
+    }
+
+    /** For one attached page alone, in order with what is published for every page. */
+    public void publishTo(SseEmitter page, String name, String data) {
+        channel.publish(new Frame(name, data, page));
     }
 
     /**
@@ -103,8 +112,12 @@ public final class StreamBus {
         }
 
         Subscription subscription = channel.subscribe(cursor,
-                event -> sendTo(emitter, new Event(event.seq(),
-                        event.value().name(), event.value().data())));
+                event -> {
+                    Frame frame = event.value();
+                    if (frame.only() == null || frame.only() == emitter) {
+                        sendTo(emitter, new Event(event.seq(), frame.name(), frame.data()));
+                    }
+                });
         Subscription previous = subscriptions.put(emitter, subscription);
         if (previous != null) {
             previous.close();                  // a re-attach of the same emitter
