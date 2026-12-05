@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -14,10 +15,13 @@ import ai.mindconnect.taskqueue.TaskStatus;
 
 /**
  * Reads where a session tree stands from what the queue and the turn service say right now,
- * keeping nothing — the one place that knows the rule: something in the tree works, else
- * something in it waits for an approval, else for another answer, else it is idle. Work outweighs
- * a question, as in a turn, which stands still only once nothing of it works: a tree that asks
- * lists everything it has to ask.
+ * keeping nothing — the one place that knows the rule: something in the tree waits for an
+ * approval, else for another answer, else something in it works, else it is idle. A question
+ * outweighs work: it shows the moment it is asked, also while calls or sub-agents beside it still
+ * work, and once it is answered and something still works the tree is busy again. Whether the
+ * tree still works is read apart from that, for whoever waits until it no longer does: a turn
+ * stands still only once nothing of it works, and a tree that asks then lists everything it has
+ * to ask.
  */
 final class SessionStatusReader {
 
@@ -25,6 +29,27 @@ final class SessionStatusReader {
     private final TaskQueue queue;
     private final Function<SessionId, Optional<TurnId>> lastTurn;
     private final Function<SessionId, List<SessionId>> childSessions;
+
+    /**
+     * What is read of a tree: whether anything in it works, and the weightiest question it asks —
+     * {@link SessionStatus#IDLE} for none.
+     */
+    private record Reading(boolean works, SessionStatus question) {
+
+        Reading and(Reading other) {
+            return new Reading(works || other.works,
+                    weight(question) >= weight(other.question) ? question : other.question);
+        }
+
+        /** Nothing read later can change it: something works, and an approval is asked. */
+        boolean settled() {
+            return works && question == SessionStatus.NEEDS_APPROVAL;
+        }
+
+        SessionStatus status() {
+            return question != SessionStatus.IDLE ? question : works ? SessionStatus.BUSY : SessionStatus.IDLE;
+        }
+    }
 
     /**
      * @param lastTurn      the turn of a session that began to run last, ended or not
@@ -38,6 +63,20 @@ final class SessionStatusReader {
         this.childSessions = childSessions;
     }
 
+    /** Where the tree stands right now: a question it asks, else whether it works. */
+    SessionStatus status(SessionId sessionId) {
+        return read(sessionId).status();
+    }
+
+    /**
+     * Where the tree stands once nothing in it works any more — idle, or asking all it has to ask;
+     * empty while something still works.
+     */
+    Optional<SessionStatus> findStandstill(SessionId sessionId) {
+        Reading reading = read(sessionId);
+        return reading.works() ? Optional.empty() : Optional.of(reading.status());
+    }
+
     /**
      * The session is read before and again after the sessions beneath it, since work moves between
      * them while they are read one after the other: a turn hands a sub-agent its task before it
@@ -45,48 +84,43 @@ final class SessionStatusReader {
      * sub-agent's answer is handed to its caller before its report ends — read last, the caller's
      * new turn is there to see.
      */
-    SessionStatus status(SessionId sessionId) {
-        SessionStatus status = ownStatus(sessionId);
+    private Reading read(SessionId sessionId) {
+        Reading reading = ownReading(sessionId);
         for (SessionId child : childSessions.apply(sessionId)) {
-            if (status == SessionStatus.BUSY) {
-                return status;
+            if (reading.settled()) {
+                return reading;
             }
-            status = weightier(status, status(child));
+            reading = reading.and(read(child));
         }
-        return status == SessionStatus.BUSY ? status : weightier(status, ownStatus(sessionId));
+        return reading.settled() ? reading : reading.and(ownReading(sessionId));
     }
 
-    /** Work outweighs a question, an approval outweighs another question, a question outweighs idle. */
-    private static SessionStatus weightier(SessionStatus one, SessionStatus other) {
-        return weight(one) >= weight(other) ? one : other;
-    }
-
-    private static int weight(SessionStatus status) {
-        return switch (status) {
-            case IDLE -> 0;
+    /** An approval outweighs another question, a question outweighs none. */
+    private static int weight(SessionStatus question) {
+        return switch (question) {
+            case IDLE, BUSY -> 0;
             case NEEDS_INPUT -> 1;
             case NEEDS_APPROVAL -> 2;
-            case BUSY -> 3;
         };
     }
 
     /**
-     * The session alone. Its turn that stands still for an answer lists what it asks, a sub-agent's
-     * question it waits for included; while anything of the turn works the session is busy.
-     * Messages that wait behind a turn that waits for an answer wait for that answer too; with no
-     * turn underway they are about to start one.
+     * The session alone. Its unfinished turn asks what it lists, a sub-agent's question included,
+     * from the moment a call asks; it works until it stands still for an answer. Messages that wait
+     * behind a turn that waits for an answer wait for that answer too; with no turn underway they
+     * are about to start one.
      */
-    private SessionStatus ownStatus(SessionId sessionId) {
+    private Reading ownReading(SessionId sessionId) {
         Optional<Turn> running = turnService.findUnfinishedTurn(sessionId);
         if (running.isPresent()) {
-            if (!running.get().waitsForAnswer()) {
-                return SessionStatus.BUSY;
-            }
-            return running.get().interruptions().stream().anyMatch(asked -> asked.toolApproval().isPresent())
+            List<Interruption> asked = running.get().interruptions();
+            SessionStatus question = asked.isEmpty() ? SessionStatus.IDLE
+                    : asked.stream().anyMatch(open -> open.toolApproval().isPresent())
                     ? SessionStatus.NEEDS_APPROVAL : SessionStatus.NEEDS_INPUT;
+            return new Reading(!running.get().waitsForAnswer(), question);
         }
-        return !turnService.getWaitingMessages(sessionId).isEmpty() || reportUnderway(sessionId)
-                ? SessionStatus.BUSY : SessionStatus.IDLE;
+        return new Reading(!turnService.getWaitingMessages(sessionId).isEmpty() || reportUnderway(sessionId),
+                SessionStatus.IDLE);
     }
 
     /**

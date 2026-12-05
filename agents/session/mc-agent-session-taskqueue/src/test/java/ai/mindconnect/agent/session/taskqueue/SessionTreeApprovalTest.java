@@ -374,14 +374,16 @@ class SessionTreeApprovalTest {
         assertThat(awaitRequest().interruptionId()).isEqualTo("c1");
         askOnceParked.set(false);
         await(() -> openAt(leadTurn).equals(List.of("c1")));
-        // The call beside it still runs: the session works, though it asks already.
-        assertThat(turns.getSessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
+        // The call beside it still runs, and the question shows at once.
+        assertThat(turns.getSessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         await(() -> timeLimit(leadTurn, "c1").isPresent());
 
         turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
         await(() -> bashRuns.get() == 1);
         assertThat(turns.findTurn(leadTurn).orElseThrow().status().isFinal()).as("the other call still runs").isFalse();
         assertThat(turns.getOpenInterruptions(lead.id())).isEmpty();
+        // Answered while the call beside it still runs: the session is busy again.
+        assertThat(turns.getSessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
 
         held.countDown();
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");

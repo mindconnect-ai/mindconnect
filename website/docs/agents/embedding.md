@@ -932,13 +932,14 @@ listener hears it for the sessions opened beneath it), `Renamed` (a title was fo
 
 | Status | When |
 |---|---|
-| `BUSY` | something works: a turn runs, waits for its tools or stands in line, a call runs beside one that asks, a message waits to be taken up, a sub-agent in the background works or its answer is on its way |
-| `NEEDS_APPROVAL` | else a tool call somewhere in the tree waits for an approval |
+| `NEEDS_APPROVAL` | a tool call somewhere in the tree waits for an approval |
 | `NEEDS_INPUT` | else something in the tree waits for another answer |
+| `BUSY` | else something works: a turn runs, waits for its tools or stands in line, a message waits to be taken up, a sub-agent in the background works or its answer is on its way |
 | `IDLE` | else |
 
-Work outweighs a question, as a turn stands still only once nothing of it works: a tree that reads
-as asking lists all it asks. `needsAnswer()` is true for `NEEDS_APPROVAL` and `NEEDS_INPUT`.
+A question outweighs work: it shows the moment it is asked, also while other calls or sub-agents
+still work, and once it is answered and something still works the status is `BUSY` again. A turn
+still goes on only once nothing of it works; `awaitIdle` waits for that. `needsAnswer()` is true for `NEEDS_APPROVAL` and `NEEDS_INPUT`.
 `StatusChanged` names the session at the top of the tree and is told only when the status differs
 from the one told last; `turnService.getSessionStatus(sessionId)` reads it at any time.
 

@@ -3,10 +3,11 @@ package ai.mindconnect.agent.session.domain;
 /**
  * What goes on in a session and every session beneath it right now — its sub-agents' sessions,
  * also one whose turn runs in the background. One rule, in this order: something in the tree
- * works, else something in it waits for an approval, else for another answer, else nothing goes
- * on. Work outweighs a question, as a turn stands still only once nothing of it works any more:
- * a tree that reads as asking lists all it has to ask. Each question is still told the moment
- * it is asked, to whoever listens.
+ * waits for an approval, else for another answer, else something in it works, else nothing goes
+ * on. A question outweighs work: it shows the moment it is asked, also while other calls or
+ * sub-agents still work, and once it is answered and something still works the tree is busy
+ * again. A turn still goes on only once nothing of it works: what a tree asks while it works may
+ * not yet be all it will ask.
  *
  * <p>Derived from the turns in the tree. The names are kept in session metadata by whoever lists
  * sessions, so they stay as they are.
@@ -20,15 +21,18 @@ public enum SessionStatus {
     IDLE,
 
     /**
-     * A turn runs, waits for its tools or its turn, a message waits to be taken up, or a sub-agent's
-     * answer is on its way — also while a call in the tree asks already.
+     * Nothing in the tree asks, and a turn runs, waits for its tools or its turn, a message waits
+     * to be taken up, or a sub-agent's answer is on its way.
      */
     BUSY,
 
-    /** Nothing works, and a tool call in the session or a session beneath it waits for an approval. */
+    /** A tool call in the session or a session beneath it waits for an approval, whether something else works or not. */
     NEEDS_APPROVAL,
 
-    /** Nothing works, and the session or a session beneath it asked something else and waits for the answer. */
+    /**
+     * No approval is asked, and the session or a session beneath it asked something else and waits
+     * for the answer, whether something else works or not.
+     */
     NEEDS_INPUT;
 
     /**

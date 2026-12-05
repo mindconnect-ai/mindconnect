@@ -291,12 +291,12 @@ public interface TurnService {
 
     /**
      * Where the session and every session beneath it stand right now:
-     * {@link SessionStatus#BUSY} while anything in the tree works — a turn that runs or stands in
-     * line, a call beside one that asks, a message waiting to be taken up, a sub-agent's turn in the
-     * background or its answer on its way to the session — else
      * {@link SessionStatus#NEEDS_APPROVAL} when something in the tree waits for an approval, else
-     * {@link SessionStatus#NEEDS_INPUT} when something waits for another answer, else
-     * {@link SessionStatus#IDLE}.
+     * {@link SessionStatus#NEEDS_INPUT} when something waits for another answer — from the moment
+     * it is asked, also while something else works — else {@link SessionStatus#BUSY} while anything
+     * in the tree works — a turn that runs or stands in line, a message waiting to be taken up, a
+     * sub-agent's turn in the background or its answer on its way to the session — else
+     * {@link SessionStatus#IDLE}. {@link #awaitIdle(SessionId)} waits until nothing works.
      */
     SessionStatus getSessionStatus(SessionId sessionId);
 

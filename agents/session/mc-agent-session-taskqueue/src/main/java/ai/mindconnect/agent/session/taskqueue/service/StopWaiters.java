@@ -91,14 +91,14 @@ final class StopWaiters implements TaskListener {
     }
 
     /**
-     * Waits until the session tree is no longer busy.
+     * Waits until nothing in the session tree works any more.
      *
      * @param timeout how long at most; empty for as long as it takes
      * @return how the tree stands then; {@link SessionStatus#BUSY} when the time limit passed first
      */
     SessionStatus awaitIdle(SessionId sessionId, Optional<Duration> timeout) {
         return await(new Waiter<>(scope.get(),
-                ended -> Optional.of(statusReader.status(sessionId)).filter(status -> status != SessionStatus.BUSY),
+                ended -> statusReader.findStandstill(sessionId),
                 new CompletableFuture<>()), timeout, "session").orElse(SessionStatus.BUSY);
     }
 

@@ -119,7 +119,9 @@ class TurnStandstillTest {
             assertThat(working.waitsForAnswer()).isFalse();
             assertThat(working.status()).isIn(TurnStatus.RUNNING, TurnStatus.WAITING);
             assertThat(working.interruptions()).extracting(Interruption::id).containsExactly("c1");
-            assertThat(turnService.getSessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
+            // The status shows the question at once; a wait for the session still waits until nothing works.
+            assertThat(turnService.getSessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+            assertThat(turnService.awaitIdle(session.id(), Duration.ofMillis(300))).isEqualTo(SessionStatus.BUSY);
             assertThat(heard.waiting).isEmpty();
 
             built.countDown();
