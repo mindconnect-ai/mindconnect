@@ -99,12 +99,12 @@ public class DefaultNamespaceService implements NamespaceService {
     }
 
     @Override
-    public Optional<NamespaceDefinition> find(Namespace id) {
+    public Optional<NamespaceDefinition> findNamespace(Namespace id) {
         return records.find(id);
     }
 
     @Override
-    public List<NamespaceDefinition> all() {
+    public List<NamespaceDefinition> getNamespaces() {
         records.defaultDefinition();
         return records.repository().findAll();
     }
@@ -149,7 +149,7 @@ public class DefaultNamespaceService implements NamespaceService {
     public Optional<NamespaceRole> role(UserId user, Namespace id) {
         if (records.defaultNamespace().equals(id) && defaultIsOpen()) return Optional.of(NamespaceRole.ADMIN);
         Actor who = actor(user);
-        return find(id).flatMap(ns -> ns.role(who));
+        return findNamespace(id).flatMap(ns -> ns.role(who));
     }
 
     @Override
@@ -213,14 +213,14 @@ public class DefaultNamespaceService implements NamespaceService {
     @Override
     public Created ensure(String id, String displayName, List<Email> admins, Namespace brand) {
         Namespace namespace = new Namespace(id == null ? "" : id.strip());
-        Optional<NamespaceDefinition> existing = find(namespace);
+        Optional<NamespaceDefinition> existing = findNamespace(namespace);
         if (existing.isPresent()) return new Created(existing.get(), false);
         try {
             return new Created(create(id, displayName, admins, brand), true);
         } catch (IllegalArgumentException e) {
             // Somebody else inserted it between the two calls — two requests of
             // the same brand arriving together. Theirs is as good as ours.
-            return new Created(find(namespace).orElseThrow(() -> e), false);
+            return new Created(findNamespace(namespace).orElseThrow(() -> e), false);
         }
     }
 

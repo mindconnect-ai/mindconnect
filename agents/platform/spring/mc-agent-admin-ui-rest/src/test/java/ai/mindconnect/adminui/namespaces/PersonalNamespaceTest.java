@@ -35,7 +35,7 @@ class PersonalNamespaceTest {
     private final UserService users = new DefaultUserService(new InMemoryUserRepository(), Clock.fixed(NOW, ZoneOffset.UTC));
     private final NamespaceService namespaces = new DefaultNamespaceService(store, Namespace.DEFAULT,
             Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
-            id -> users.find(id).map(User::email).flatMap(Email::parse),
+            id -> users.findUser(id).map(User::email).flatMap(Email::parse),
             "erni.example", List.of(Email.of("chief@erni.example")));
     private final PersonalNamespace personal = new PersonalNamespace(namespaces, users);
 

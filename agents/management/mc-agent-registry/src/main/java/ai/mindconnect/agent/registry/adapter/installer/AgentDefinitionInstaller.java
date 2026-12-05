@@ -69,7 +69,7 @@ public class AgentDefinitionInstaller implements RegistryInstaller {
         if (name == null) {
             return List.of();
         }
-        return agentManagement.list().stream()
+        return agentManagement.getAgents().stream()
                 .map(ManagedAgent::definition)
                 .filter(agent -> switch (type) {
                     case LLM_CONFIG -> name.equals(agent.modelSettings().model());

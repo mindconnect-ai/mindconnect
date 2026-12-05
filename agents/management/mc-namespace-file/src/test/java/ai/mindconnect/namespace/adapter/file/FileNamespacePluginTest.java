@@ -50,6 +50,6 @@ class FileNamespacePluginTest {
 
         assertThat(folderThereForOtherPurge).containsExactly(true);
         assertThat(data.resolve("acme")).doesNotExist();
-        assertThat(namespaces.find(new Namespace("acme"))).isEmpty();
+        assertThat(namespaces.findNamespace(new Namespace("acme"))).isEmpty();
     }
 }

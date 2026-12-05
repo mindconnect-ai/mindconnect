@@ -186,7 +186,7 @@ class UsersAndNamespacesTest {
         }
 
         try (ManagementRuntime after = runtime()) {
-            assertThat(after.userService().all()).extracting(User::id).contains(ANNA);
+            assertThat(after.userService().getUsers()).extracting(User::id).contains(ANNA);
         }
     }
 
@@ -197,7 +197,7 @@ class UsersAndNamespacesTest {
         }
 
         try (ManagementRuntime after = runtime()) {
-            assertThat(after.namespaceService().find(ACME)).isPresent();
+            assertThat(after.namespaceService().findNamespace(ACME)).isPresent();
         }
     }
 
@@ -211,7 +211,7 @@ class UsersAndNamespacesTest {
             runtime.namespaceService().delete(ACME, ANNA);
 
             assertThat(data.resolve(ACME.value())).doesNotExist();
-            assertThat(runtime.namespaceService().find(ACME)).isEmpty();
+            assertThat(runtime.namespaceService().findNamespace(ACME)).isEmpty();
         }
     }
 

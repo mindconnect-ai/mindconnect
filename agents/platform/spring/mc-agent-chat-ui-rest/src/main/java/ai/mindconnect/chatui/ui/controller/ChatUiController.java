@@ -273,7 +273,7 @@ public class ChatUiController {
         var body = new FormBody(raw == null ? Map.of() : raw);
         String agentId = body.str("agentId");
         ManagedAgent picked = agentId == null || agentId.isBlank() ? null
-                : agentManagement.find(AgentId.of(agentId)).orElse(null);
+                : agentManagement.findAgent(AgentId.of(agentId)).orElse(null);
         var effective = effective(session);
         AgentId bound = boundAgentId(session);
         var values = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.valuesFor(picked, bound,
@@ -306,7 +306,7 @@ public class ChatUiController {
         String agentId = body.str("agentId");
 
         var def = agentId == null || agentId.isBlank() ? null
-                : agentManagement.find(AgentId.of(agentId))
+                : agentManagement.findAgent(AgentId.of(agentId))
                         .orElseThrow(() -> new IllegalArgumentException("No such agent: " + agentId));
         var applied = ai.mindconnect.chatui.ui.component.ChatSettingsComponent.applied(def, boundAgentId(session),
                 effective(session), new ai.mindconnect.chatui.ui.component.ChatSettingsComponent.Values(
@@ -729,7 +729,7 @@ public class ChatUiController {
     /** Read in one go rather than one lookup per conversation. */
     private java.util.Map<AgentId, String> agentIcons() {
         var icons = new java.util.HashMap<AgentId, String>();
-        for (ManagedAgent a : agentManagement.list()) {
+        for (ManagedAgent a : agentManagement.getAgents()) {
             icons.put(ChatAgent.id(a), ChatAgent.icon(a));
         }
         return icons;
@@ -741,7 +741,7 @@ public class ChatUiController {
      * current agent stays, so Apply does not silently reassign the chat.
      */
     private List<ManagedAgent> selectableAgents(AgentId currentAgentId) {
-        return agentManagement.list().stream()
+        return agentManagement.getAgents().stream()
                 .filter(a -> a.status() != ManagedAgent.Status.DEPRECATED)
                 .filter(a -> CHAT_GROUP.equals(ChatAgent.group(a)) || ChatAgent.id(a).equals(currentAgentId))
                 .toList();
@@ -790,7 +790,7 @@ public class ChatUiController {
                                                ai.mindconnect.chatui.ui.component.ChatShellComponent.History history) {
         AgentId agentId = AgentId.of(agentIdValue);
         String userId = user.value();
-        return agentManagement.find(agentId)
+        return agentManagement.findAgent(agentId)
                 .map(agent -> {
                     var session = chatOpener.open(agentId, UserId.of(userId), type, null, List.of());
                     return ResponseEntity.ok(shell(session, historyOf(UserId.of(userId), session), history));
@@ -969,7 +969,7 @@ public class ChatUiController {
 
     /** Every callable agent except the chat's own and the deprecated ones. */
     private List<ManagedAgent> delegatableAgents(ManagedAgent effective) {
-        return agentManagement.list().stream()
+        return agentManagement.getAgents().stream()
                 .filter(a -> a.status() != ManagedAgent.Status.DEPRECATED)
                 .filter(a -> AgentMetadata.callable(a.definition()))
                 .filter(a -> !a.id().equals(effective.id()))
@@ -1426,8 +1426,10 @@ public class ChatUiController {
         if (approved == null && (text == null || text.isBlank())) {
             return ResponseEntity.ok(UiPatch.of());
         }
-        boolean delivered = sessionTurns.submitResume(sessionId, new ai.mindconnect.agentrest.dto.InterruptionAnswerJson(
-                approved, remember, null, approved == null ? text : null).answerTo(interruptionId)).delivered();
+        var answer = new ai.mindconnect.agentrest.dto.InterruptionAnswerJson(
+                approved, remember, null, approved == null ? text : null).answerTo(interruptionId);
+        boolean delivered = registry.get(TurnService.class).submitResume(sessionId, List.of(answer))
+                .notDelivered().isEmpty();
         log.info("POST /chat/api/sessions/{}/interruptions/answer interruption={} approved={} remember={} delivered={}",
                 sessionId.value(), interruptionId, approved, remember, delivered);
         return ResponseEntity.ok(UiPatch.of());

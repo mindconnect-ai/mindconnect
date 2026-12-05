@@ -47,10 +47,10 @@ public interface NamespaceService {
     /** The namespace every user may work in without being invited. */
     Namespace defaultNamespace();
 
-    Optional<NamespaceDefinition> find(Namespace id);
+    Optional<NamespaceDefinition> findNamespace(Namespace id);
 
     /** Every namespace of the installation — for an operator's overview, not for choosing where to work. */
-    List<NamespaceDefinition> all();
+    List<NamespaceDefinition> getNamespaces();
 
     /**
      * Who {@code user} is to a namespace: their id, and the address they are listed

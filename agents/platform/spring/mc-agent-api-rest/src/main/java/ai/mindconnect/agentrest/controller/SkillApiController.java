@@ -4,12 +4,12 @@ import ai.mindconnect.agent.skill.domain.Skill;
 import ai.mindconnect.agent.skill.domain.SkillId;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.agentrest.service.SkillNameRule;
-import ai.mindconnect.common.StaleVersionException;
+import ai.mindconnect.agentrest.dto.ConflictJson;
+import ai.mindconnect.agentrest.service.ConflictException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -102,8 +102,8 @@ public class SkillApiController {
             case UNUSABLE -> ResponseEntity.badRequest().body("Skill name '" + skill.name() + "' is not usable: "
                     + "use lower-case letters, digits and dashes, starting with a letter or digit, at most "
                     + "64 characters");
-            case TAKEN -> ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body("A skill named '" + skill.name() + "' already exists");
+            case TAKEN -> throw new ConflictException(ConflictJson.Code.NAME_TAKEN,
+                    "A skill named '" + skill.name() + "' already exists");
         }).orElse(null);
     }
 
@@ -124,11 +124,7 @@ public class SkillApiController {
                 .withVersion(req.version());
         ResponseEntity<String> refused = refusal(updated);
         if (refused != null) return refused;
-        try {
-            return ResponseEntity.ok(repository.save(updated));
-        } catch (StaleVersionException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
-        }
+        return ResponseEntity.ok(repository.save(updated));
     }
 
     @Operation(summary = "Delete a skill")

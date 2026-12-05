@@ -101,7 +101,7 @@ class UserMcpToolsTest {
         try (SessionRuntime runtime = runtimeOver(second)) {
             assertThat(second.get(McpRegistryAdmin.class).all()).extracting(server -> server.id().value())
                     .containsExactly("orders");
-            assertThat(second.get(UserToolService.class).list(ADA)).extracting(UserTool::toolName)
+            assertThat(second.get(UserToolService.class).getUserTools(ADA)).extracting(UserTool::toolName)
                     .containsExactly("group:mcp/orders");
             assertThat(offered(second, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");

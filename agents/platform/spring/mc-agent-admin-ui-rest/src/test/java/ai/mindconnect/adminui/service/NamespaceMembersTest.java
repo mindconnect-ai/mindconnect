@@ -59,7 +59,7 @@ class NamespaceMembersTest {
     void aUserOfTheNamespaceIsRefusedInTheSameWords() {
         assertThat(message(() -> members.invite(ACME, BOB, "alice", NamespaceRole.USER)))
                 .isEqualTo("Only an admin of 'acme' may invite into it");
-        assertThat(namespaces.find(ACME)).get()
+        assertThat(namespaces.findNamespace(ACME)).get()
                 .satisfies(ns -> assertThat(ns.users()).containsExactly(Email.of("bob@local")));
     }
 

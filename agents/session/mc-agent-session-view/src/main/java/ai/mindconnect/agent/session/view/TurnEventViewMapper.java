@@ -37,14 +37,12 @@ public final class TurnEventViewMapper {
         String task = event.turnId().map(TurnEventViewMapper::taskId).orElse(null);
         return switch (event.event()) {
             case TurnStreamEvent.AskingLlm asking -> shown(own, task, new TurnEventView.AskingLlm());
-            // One card per request; a request for several calls announces the first, the rest show
-            // with their results.
-            case TurnStreamEvent.ToolCallStarted call -> call.index() > 0 ? Optional.empty()
-                    : shown(own, task, new TurnEventView.ToolCallStarted(call.toolName(), call.arguments()));
-            case TurnStreamEvent.ToolCallResult result ->
-                    shown(own, task, new TurnEventView.ToolCallResult(result.toolName(), result.result()));
-            case TurnStreamEvent.ToolCallFailed failed ->
-                    shown(own, task, new TurnEventView.ToolCallFailed(failed.toolName(), failed.error()));
+            case TurnStreamEvent.ToolCallStarted call -> shown(own, task,
+                    new TurnEventView.ToolCallStarted(call.callId(), call.toolName(), call.arguments()));
+            case TurnStreamEvent.ToolCallResult result -> shown(own, task, new TurnEventView.ToolCallResult(
+                    result.callId(), result.toolName(), result.result(), result.duration()));
+            case TurnStreamEvent.ToolCallFailed failed -> shown(own, task, new TurnEventView.ToolCallFailed(
+                    failed.callId(), failed.toolName(), failed.error(), failed.duration()));
             // Whoever asks, the question is the turn's: it stands with the turn.
             case TurnStreamEvent.MessageWritten written -> interruption(written.message(), event.sessionId());
             case TurnStreamEvent.TurnUsage usage -> own

@@ -27,8 +27,8 @@ import ai.mindconnect.agent.session.domain.WaitingMessage;
  *
  * <p>Each verb does one thing, and the two that set a turn going come in a waiting and a
  * non-waiting form. {@link #run} and {@link #submit} always start a new turn, whose id the service
- * makes; {@link #resume} and {@link #submitResume(TurnId, List)} answer what a waiting turn asks.
- * {@link #run} and {@link #resume} wait until the turn stands still and return it as it stands
+ * makes; {@link #resume(TurnId, List)} and {@link #submitResume(TurnId, List)} answer what a waiting turn asks.
+ * {@link #run} and {@link #resume(TurnId, List)} wait until the turn stands still and return it as it stands
  * then; {@link #submit} and {@link #submitResume(TurnId, List)} return at once, and what happens
  * is heard by the listener of {@link #submit}. {@link #ask} is {@link #run} for a message in words
  * that gives the answer in words; {@link #steer} says something into a turn underway;
@@ -56,7 +56,7 @@ public interface TurnService {
      * Starts a new turn with {@code request} and waits until it stands still, as
      * {@link #awaitStandstill(TurnId)} says it: completed, failed, cancelled, or waiting for an
      * answer with nothing of it working any more ({@link Turn#waitsForAnswer()}), which lists all it
-     * asks in its interruptions, for {@link #resume}. Nobody listens to it ({@link #submit} with
+     * asks in its interruptions, for {@link #resume(TurnId, List)}. Nobody listens to it ({@link #submit} with
      * {@link TurnListener#NOBODY}). While another turn of the session runs or waits, the new one
      * stands in line behind it and this call waits that long. A request asked for a typed answer
      * ({@link TurnRequest#answerAs}) gives it with {@link Turn#answer(Class)}.
@@ -196,13 +196,18 @@ public interface TurnService {
      *         turn never had; nothing is delivered then
      * @throws IllegalStateException if the waiting thread is interrupted
      */
-    default Turn resume(TurnId turnId, InterruptionAnswer... answers) {
-        submitResume(turnId, List.of(answers));
+    default Turn resume(TurnId turnId, List<InterruptionAnswer> answers) {
+        submitResume(turnId, answers);
         return awaitStandstill(turnId);
     }
 
+    /** As {@link #resume(TurnId, List)}, for answers that are at hand one by one. */
+    default Turn resume(TurnId turnId, InterruptionAnswer... answers) {
+        return resume(turnId, List.of(answers));
+    }
+
     /**
-     * As {@link #resume}, without waiting: answers what waits under one turn — a call of its own,
+     * As {@link #resume(TurnId, List)}, without waiting: answers what waits under one turn — a call of its own,
      * or of a sub-agent it waits for, or, for a sub-agent's turn in the background, that turn's own,
      * whose id its {@code Interruption} names — and
      * the turn goes on in the background as after {@link #submit}. Each answer is kept in the session
@@ -293,7 +298,7 @@ public interface TurnService {
      * {@link SessionStatus#NEEDS_INPUT} when something waits for another answer, else
      * {@link SessionStatus#IDLE}.
      */
-    SessionStatus sessionStatus(SessionId sessionId);
+    SessionStatus getSessionStatus(SessionId sessionId);
 
     /**
      * Waits until the session and every session beneath it no longer work — no turn runs or stands

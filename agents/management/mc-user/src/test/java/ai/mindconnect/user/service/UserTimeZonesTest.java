@@ -62,7 +62,7 @@ class UserTimeZonesTest {
         assertThat(service.timeZone(ALICE)).as("a refused value changes nothing").contains("Europe/Zurich");
 
         assertThat(service.setTimeZone(ALICE, "").timeZone()).isNull();
-        assertThat(service.find(ALICE)).get().extracting(User::timeZone).isNull();
+        assertThat(service.findUser(ALICE)).get().extracting(User::timeZone).isNull();
     }
 
     @Test
@@ -70,7 +70,7 @@ class UserTimeZonesTest {
         User carol = service.setTimeZone(UserId.of("carol"), "Asia/Kolkata");
 
         assertThat(carol.timeZone()).isEqualTo("Asia/Kolkata");
-        assertThat(service.find(UserId.of("carol"))).contains(carol);
+        assertThat(service.findUser(UserId.of("carol"))).contains(carol);
     }
 
     @Test
@@ -94,7 +94,7 @@ class UserTimeZonesTest {
 
         assertThat(service.adoptTimeZone(ALICE, "not/a zone")).isEmpty();
         assertThat(service.adoptTimeZone(UserId.of("ghost"), "Europe/Zurich")).isEmpty();
-        assertThat(service.find(UserId.of("ghost"))).isEmpty();
+        assertThat(service.findUser(UserId.of("ghost"))).isEmpty();
         assertThat(service.timeZone(ALICE)).isEmpty();
     }
 

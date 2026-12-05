@@ -41,7 +41,7 @@ public final class ManagementPlugin implements Plugin {
         registry.provide(SessionLifecycle.class, () -> new SessionLifecycle(
                 registry.get(SessionRepository.class),
                 session -> registry.get(TurnService.class).findUnfinishedTurn(session),
-                session -> registry.get(TurnService.class).sessionStatus(session),
+                session -> registry.get(TurnService.class).getSessionStatus(session),
                 registry.get(SessionEventPublisher.class), registry.all(SessionCleanup.class)));
         registry.provide(SessionManagement.class, () -> new RepositorySessionManagement(
                 registry.get(SessionRepository.class), registry.get(SessionStore.class),

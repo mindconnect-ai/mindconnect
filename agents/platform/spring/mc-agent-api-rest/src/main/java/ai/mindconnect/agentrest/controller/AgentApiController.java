@@ -29,6 +29,8 @@ import ai.mindconnect.agentrest.dto.SessionMessageResponse;
 import ai.mindconnect.agentrest.dto.SessionResponse;
 import ai.mindconnect.agentrest.dto.StartSessionRequest;
 import ai.mindconnect.agentrest.dto.AnswerDeliveryJson;
+import ai.mindconnect.agentrest.dto.ConflictJson;
+import ai.mindconnect.agentrest.service.ConflictException;
 import ai.mindconnect.agentrest.dto.InterruptionAnswerJson;
 import ai.mindconnect.agentrest.dto.InterruptionJson;
 import ai.mindconnect.agentrest.dto.UpdateToolsRequest;
@@ -197,7 +199,7 @@ public class AgentApiController {
     public ResponseEntity<Void> deleteAgent(@PathVariable String agentId) {
         log.info("DELETE /api/agents/{}", agentId);
         AgentId id = AgentId.of(agentId);
-        if (agents().find(id).isEmpty()) return ResponseEntity.notFound().build();
+        if (agents().findAgent(id).isEmpty()) return ResponseEntity.notFound().build();
         agents().delete(id);
         return ResponseEntity.noContent().build();
     }
@@ -208,7 +210,7 @@ public class AgentApiController {
     public ResponseEntity<ManagedAgent> copyAgent(@PathVariable String agentId) {
         log.info("POST /api/agents/{}/copy", agentId);
         AgentId id = AgentId.of(agentId);
-        if (agents().find(id).isEmpty()) return ResponseEntity.notFound().build();
+        if (agents().findAgent(id).isEmpty()) return ResponseEntity.notFound().build();
         return ResponseEntity.ok(agents().copy(id));
     }
 
@@ -227,14 +229,14 @@ public class AgentApiController {
     @GetMapping("/agents")
     public List<ManagedAgent> listAgents() {
         log.info("GET /api/agents");
-        return agents().list();
+        return agents().getAgents();
     }
 
     @Operation(tags = "Agents", summary = "Get an agent")
     @GetMapping("/agents/{agentId}")
     public ResponseEntity<ManagedAgent> findAgent(@PathVariable String agentId) {
         log.info("GET /api/agents/{}", agentId);
-        return agents().find(AgentId.of(agentId))
+        return agents().findAgent(AgentId.of(agentId))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -247,17 +249,10 @@ public class AgentApiController {
     private ManagedAgent changeAgent(String agentId, Long version,
                                      java.util.function.UnaryOperator<ManagedAgent> change) {
         AgentId id = AgentId.of(agentId);
-        long expected = version != null ? version : agents().find(id)
+        long expected = version != null ? version : agents().findAgent(id)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND, "No such agent")).version();
         return agents().update(id, expected, change);
-    }
-
-    /** An agent saved since the caller read it: 409, so the caller reads again instead of overwriting. */
-    @ExceptionHandler(java.util.ConcurrentModificationException.class)
-    public ResponseEntity<Map<String, String>> conflict(java.util.ConcurrentModificationException e) {
-        return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT)
-                .body(Map.of("error", e.getMessage() == null ? "conflict" : e.getMessage()));
     }
 
     @Operation(tags = "Sessions", summary = "Start a chat session",
@@ -622,8 +617,7 @@ public class AgentApiController {
         try {
             deleted = management.deleteRange(id, fromSeq, toSeq);
         } catch (IllegalStateException turnUnderWay) {
-            return ResponseEntity.status(org.springframework.http.HttpStatus.CONFLICT)
-                    .body(Map.of("error", turnUnderWay.getMessage()));
+            throw new ConflictException(ConflictJson.Code.UNFINISHED_TURN, turnUnderWay.getMessage());
         }
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
@@ -674,10 +668,10 @@ public class AgentApiController {
                     + "for the model — or a reply in words to every other kind — {text}, which becomes "
                     + "the call's result. No stream: the turn goes on the moment the answer arrives, "
                     + "seen on the session's event stream. The response says what became of the answer "
-                    + "({delivered, turns, reason}): 200 when it was delivered; 404 with reason NOT_OPEN "
+                    + "({delivered, turns}): 200 when it was delivered; 404 "
                     + "when nothing waits under that id — somebody answered first, the approval time "
                     + "limit rejected the call, its turn has ended, or no such call asked; 409 with "
-                    + "reason WRONG_KIND when the question is of the other kind and stays open; 400 "
+                    + "the code WRONG_KIND when the question is of the other kind and stays open; 400 "
                     + "for a body that is neither a decision nor a reply, or both.")
     @PostMapping("/sessions/{sessionId}/interruptions/{interruptionId}/answer")
     public ResponseEntity<AnswerDeliveryJson> answerInterruption(@PathVariable String sessionId,
@@ -685,11 +679,9 @@ public class AgentApiController {
                                                                  @RequestBody InterruptionAnswerJson answer,
                                                                  @CurrentUser UserId caller) {
         AnswerDeliveryJson delivery = sessionTurns.submitResume(owned(sessionId, caller), answer.answerTo(interruptionId));
-        log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={} reason={}",
-                sessionId, interruptionId, delivery.delivered(), delivery.reason());
-        HttpStatus status = delivery.delivered() ? HttpStatus.OK
-                : delivery.reason() == AnswerDeliveryJson.Reason.WRONG_KIND ? HttpStatus.CONFLICT : HttpStatus.NOT_FOUND;
-        return ResponseEntity.status(status).body(delivery);
+        log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}",
+                sessionId, interruptionId, delivery.delivered());
+        return ResponseEntity.status(delivery.delivered() ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(delivery);
     }
 
     /** What the session tree waits for, as a client draws it. */

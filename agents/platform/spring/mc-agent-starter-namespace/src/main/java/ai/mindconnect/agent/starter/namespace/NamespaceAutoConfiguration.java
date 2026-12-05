@@ -121,7 +121,7 @@ public class NamespaceAutoConfiguration {
     @ConditionalOnMissingBean
     UserEmails userEmails(ObjectProvider<UserService> users) {
         return id -> Optional.ofNullable(users.getIfAvailable())
-                .flatMap(userService -> userService.find(id))
+                .flatMap(userService -> userService.findUser(id))
                 .map(User::email)
                 .flatMap(Email::parse);
     }

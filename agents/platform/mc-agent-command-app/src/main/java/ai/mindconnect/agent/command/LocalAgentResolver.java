@@ -76,7 +76,7 @@ final class LocalAgentResolver {
         new DirectoryAgentResolver(workingDirectory.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
                 .forEach(agent -> add(found, agent, PROJECT, null));
         new DirectoryAgentResolver(home.resolve("agents")).all().forEach(agent -> add(found, agent, HOME, null));
-        agentManagement.list().forEach(stored -> add(found, stored.definition(), STORED, stored));
+        agentManagement.getAgents().forEach(stored -> add(found, stored.definition(), STORED, stored));
         add(found, BUILT_IN, BUILT_IN_SOURCE, null);
         return found;
     }

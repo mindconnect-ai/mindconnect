@@ -44,7 +44,7 @@ public class PersonalNamespace {
         boolean listed = namespaceService.forUser(user).stream().anyMatch(ns -> !isOpenDefault(ns));
         if (!listed) return Optional.empty();
         String id = personalId(user, brand);
-        if (id == null || namespaceService.find(new Namespace(id)).isPresent()) return Optional.empty();
+        if (id == null || namespaceService.findNamespace(new Namespace(id)).isPresent()) return Optional.empty();
         return Optional.of(id);
     }
 
@@ -58,7 +58,7 @@ public class PersonalNamespace {
         if (offered.isEmpty()) return Optional.empty();
         String id = offered.get();
         Email mine = namespaceService.actor(user).email();
-        String label = userService.find(user).map(stored -> stored.label()).orElse(user.value());
+        String label = userService.findUser(user).map(stored -> stored.label()).orElse(user.value());
         NamespaceService.Created personal = namespaceService.ensure(id, label, List.of(mine), brand);
         if (!personal.fresh()) return Optional.empty();
         log.info("Namespace '{}' created for {} under brand {}", id, user.value(),

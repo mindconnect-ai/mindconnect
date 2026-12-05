@@ -140,7 +140,7 @@ class ShippedAgentsRunATurnTest {
             TurnService turns, ThreadBoundScopeSupplier scope, AnsweringModel model) throws Exception {
         return scope.callIn(Scope.local(), () -> {
             // What a fresh installation holds: the seeds of every jar, without those of extensions it leaves off.
-            List<ManagedAgent> shipped = agents.list();
+            List<ManagedAgent> shipped = agents.getAgents();
             assertThat(shipped).extracting(agent -> agent.definition().name())
                     .contains("default-chat", "coding-assistant", "research-lead", "url-reader", "Summarizer");
             Map<String, String> failed = new ConcurrentHashMap<>();

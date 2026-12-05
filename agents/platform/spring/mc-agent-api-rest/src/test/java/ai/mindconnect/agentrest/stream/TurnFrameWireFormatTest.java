@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,19 +82,19 @@ class TurnFrameWireFormatTest {
                 own(new TurnStreamEvent.AskingLlm()),
                 own(TurnDelta.Kind.THINKING, "Which files first?"),
                 own(TurnDelta.Kind.TEXT, "Let me look."),
-                own(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"), 0)),
-                own(new TurnStreamEvent.ToolCallStarted("c2", "read_file", Map.of("path", "a.txt"), 1)),
-                own(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt")),
-                own(new TurnStreamEvent.ToolCallFailed("c2", "read_file", "no such file")),
+                own(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"))),
+                own(new TurnStreamEvent.ToolCallStarted("c2", "read_file", Map.of("path", "a.txt"))),
+                own(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt", Optional.of(Duration.ofMillis(12)))),
+                own(new TurnStreamEvent.ToolCallFailed("c2", "read_file", "no such file", Optional.empty())),
                 own(new SessionStreamEvent.SubAgentStarted("explorer", Optional.empty())),
                 sub(new SessionStreamEvent.SubAgentStarted("explorer", Optional.of("this project"))),
                 sub(new TurnStreamEvent.AskingLlm()),
                 sub(TurnDelta.Kind.THINKING, "Search the tree."),
                 sub(TurnDelta.Kind.TEXT, "Found it."),
-                sub(new TurnStreamEvent.ToolCallStarted("c3", "grep", Map.of("pattern", "main"), 0)),
-                sub(new TurnStreamEvent.ToolCallStarted("c4", "glob", Map.of("pattern", "*.java"), 1)),
-                sub(new TurnStreamEvent.ToolCallResult("c3", "grep", "Main.java")),
-                sub(new TurnStreamEvent.ToolCallFailed("c4", "glob", "timed out")),
+                sub(new TurnStreamEvent.ToolCallStarted("c3", "grep", Map.of("pattern", "main"))),
+                sub(new TurnStreamEvent.ToolCallStarted("c4", "glob", Map.of("pattern", "*.java"))),
+                sub(new TurnStreamEvent.ToolCallResult("c3", "grep", "Main.java", Optional.of(Duration.ofMillis(340)))),
+                sub(new TurnStreamEvent.ToolCallFailed("c4", "glob", "timed out", Optional.of(Duration.ofSeconds(5)))),
                 sub(new TurnStreamEvent.MessageWritten(APPROVAL)),
                 sub(new TurnInterruptionEvent.ApprovalRequested("c5", "bash", Map.of("command", "rm x"), SessionId.of("child"),
                         TurnId.of("t2"), true)),

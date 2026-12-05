@@ -49,7 +49,7 @@ public interface HostNamespaces {
         Namespace brand = namespaceOf(host).orElse(null);
         if (namespace.equals(brand)) return true;
         if (bound().contains(namespace)) return false;
-        return namespaceService.find(namespace)
+        return namespaceService.findNamespace(namespace)
                 .map(definition -> definition.belongsTo(brand))
                 .orElseGet(() -> brand == null);
     }

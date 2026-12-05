@@ -114,7 +114,7 @@ public final class TaskQueuePlugin implements Plugin {
         registry.provideDefault(SharedStateStore.class, InMemorySharedStateStore::new);
         // Hears every turn before the listeners plugins contributed, and the queue once its work begins.
         SessionStatusPublisher statusPublisher = new SessionStatusPublisher(
-                sessionId -> registry.get(TurnService.class).sessionStatus(sessionId),
+                sessionId -> registry.get(TurnService.class).getSessionStatus(sessionId),
                 registry.supplier(SessionStore.class), registry.supplier(SessionEventPublisher.class),
                 registry.supplier(ScopeSupplier.class));
         registry.provide(SessionEventHub.class, () -> {

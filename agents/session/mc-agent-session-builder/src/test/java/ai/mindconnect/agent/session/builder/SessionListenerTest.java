@@ -147,7 +147,7 @@ class SessionListenerTest {
 
         await(() -> statuses().contains(SessionStatus.IDLE));
         assertThat(statuses()).containsExactly(SessionStatus.BUSY, SessionStatus.IDLE);
-        assertThat(turnService().sessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
+        assertThat(turnService().getSessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
     }
 
     @Test
@@ -163,7 +163,7 @@ class SessionListenerTest {
 
         // The lead's turn is held in its model call: the tree works, though the sub-agent asks already.
         await(() -> turnService().getOpenInterruptions(lead.id()).stream().map(asked -> asked.id()).toList().equals(List.of("q1")));
-        assertThat(turnService().sessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
+        assertThat(turnService().getSessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
         assertThat(turnService().findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.RUNNING);
 
         leadMayGoOn.complete(null);

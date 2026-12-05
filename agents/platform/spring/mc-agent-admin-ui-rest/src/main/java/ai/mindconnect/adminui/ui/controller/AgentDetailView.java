@@ -52,7 +52,7 @@ class AgentDetailView {
 
     /** The screen of the agent with this id, opened on a section and a row of it; not found for no such agent. */
     ResponseEntity<UiPage> page(String agentId, String section, String row, UserId user) {
-        return agentManagement.find(AgentId.of(agentId))
+        return agentManagement.findAgent(AgentId.of(agentId))
                 .map(agent -> ResponseEntity.ok(new AgentDetailPage(agent, user.value(), sessionManagement,
                         section, row, json).memoryTab(memoryTab(agent)).asksByDefault(this::asksByDefault)
                         .availability(BoundToolAvailability.of(toolRegistry, PluginTool.names(registry))).render()))

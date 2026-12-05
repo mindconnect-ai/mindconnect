@@ -119,7 +119,7 @@ class TurnStandstillTest {
             assertThat(working.waitsForAnswer()).isFalse();
             assertThat(working.status()).isIn(TurnStatus.RUNNING, TurnStatus.WAITING);
             assertThat(working.interruptions()).extracting(Interruption::id).containsExactly("c1");
-            assertThat(turnService.sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
+            assertThat(turnService.getSessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
             assertThat(heard.waiting).isEmpty();
 
             built.countDown();

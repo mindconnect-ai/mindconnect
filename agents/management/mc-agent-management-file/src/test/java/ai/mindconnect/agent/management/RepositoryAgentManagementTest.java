@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
-import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
@@ -17,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 
+import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
@@ -64,7 +64,7 @@ class RepositoryAgentManagementTest {
         assertThat(created.id()).isNotNull();
         assertThat(created.version()).isEqualTo(1);
         assertThat(created.createdAt()).isPresent();
-        assertThat(agents.find(created.id())).contains(created);
+        assertThat(agents.findAgent(created.id())).contains(created);
         assertThat(agents.findByName("researcher")).contains(created);
         assertThat(created.definition()).as("as given, and saying whose it is")
                 .isEqualTo(identified(definition("researcher"), created.id()));
@@ -87,10 +87,10 @@ class RepositoryAgentManagementTest {
         assertThat(renamed.createdAt()).isEqualTo(created.createdAt());
         assertThat(agents.findByName("researcher")).isEmpty();
         assertThatThrownBy(() -> agents.update(created.id(), 1, agent -> agent))
-                .isInstanceOf(ConcurrentModificationException.class);
+                .isInstanceOf(StaleVersionException.class);
         assertThatThrownBy(() -> agents.update(created.id(), 2, agent -> agent.withDefinition(definition("writer"))))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThat(agents.find(created.id()).orElseThrow().version()).isEqualTo(2);
+        assertThat(agents.findAgent(created.id()).orElseThrow().version()).isEqualTo(2);
         assertThatThrownBy(() -> agents.update(AgentId.of("unknown"), 1, agent -> agent))
                 .isInstanceOf(IllegalArgumentException.class);
     }
@@ -108,14 +108,14 @@ class RepositoryAgentManagementTest {
         assertThat(first.definition().name()).isEqualTo("writer-copy");
         assertThat(second.definition().name()).isEqualTo("writer-copy-2");
         assertThat(first.id()).isNotEqualTo(writer.id());
-        assertThat(agents.list()).extracting(agent -> agent.definition().name())
+        assertThat(agents.getAgents()).extracting(agent -> agent.definition().name())
                 .containsExactly("researcher", "writer", "writer-copy", "writer-copy-2");
 
         agents.delete(writer.id());
         agents.delete(AgentId.of("never-there"));
 
-        assertThat(agents.find(writer.id())).isEmpty();
-        assertThat(agents.list()).hasSize(3);
+        assertThat(agents.findAgent(writer.id())).isEmpty();
+        assertThat(agents.getAgents()).hasSize(3);
     }
 
     @ParameterizedTest

@@ -17,6 +17,7 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agentrest.dto.AnswerDeliveryJson;
+import ai.mindconnect.agentrest.dto.ConflictJson;
 import org.springframework.stereotype.Service;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -82,10 +83,10 @@ public class SessionTurns {
      * Answers what a tool call of the session tree asks, and its turn goes on. The answer goes to
      * the turn whose call waits, which is a sub-agent's when one of them asks.
      *
-     * @return whether the answer was delivered and the turns that took it, or why it was not: the
-     *         question is of another kind than the answer and still open, or nothing waits under
-     *         that id — somebody answered first, the approval time limit rejected the call, its turn
-     *         has ended, or no such call asked
+     * @return the turns that took the answer, or that it was not delivered because nothing waits
+     *         under that id — somebody answered first, the approval time limit rejected the call,
+     *         its turn has ended, or no such call asked
+     * @throws ConflictException if the question is of another kind than the answer; it stays open
      */
     public AnswerDeliveryJson submitResume(SessionId sessionId, InterruptionAnswer answer) {
         AnswerDelivery delivery = registry.get(TurnService.class).submitResume(sessionId, List.of(answer));
@@ -95,7 +96,11 @@ public class SessionTurns {
         // Read after the answer was passed over: a question still listed then was not answered meanwhile.
         boolean ofAnotherKind = open(sessionId).stream().anyMatch(open -> open.id().equals(answer.interruptionId())
                 && open.toolApproval().isPresent() != answer.decidesApproval());
-        return AnswerDeliveryJson.notDelivered(ofAnotherKind ? AnswerDeliveryJson.Reason.WRONG_KIND
-                : AnswerDeliveryJson.Reason.NOT_OPEN);
+        if (ofAnotherKind) {
+            throw new ConflictException(ConflictJson.Code.WRONG_KIND, answer.decidesApproval()
+                    ? "Call " + answer.interruptionId() + " asks for a reply in words, not for a decision"
+                    : "Call " + answer.interruptionId() + " asks for a decision, not for a reply in words");
+        }
+        return AnswerDeliveryJson.notDelivered();
     }
 }

@@ -134,7 +134,7 @@ class StopWaitersTest {
         }
         @Override public Turn awaitStandstill(TurnId turnId) { throw new UnsupportedOperationException(); }
         @Override public Turn awaitStandstill(TurnId turnId, Duration timeout) { throw new UnsupportedOperationException(); }
-        @Override public SessionStatus sessionStatus(SessionId sessionId) { throw new UnsupportedOperationException(); }
+        @Override public SessionStatus getSessionStatus(SessionId sessionId) { throw new UnsupportedOperationException(); }
         @Override public SessionStatus awaitIdle(SessionId sessionId) { throw new UnsupportedOperationException(); }
         @Override public SessionStatus awaitIdle(SessionId sessionId, Duration timeout) {
             throw new UnsupportedOperationException();

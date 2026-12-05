@@ -61,11 +61,11 @@ public class AgentClient {
     }
 
     public Optional<ManagedAgent> findAgent(AgentId agentId) {
-        return agents().find(agentId);
+        return agents().findAgent(agentId);
     }
 
     public List<ManagedAgent> listAgents() {
-        return agents().list();
+        return agents().getAgents();
     }
 
     public ManagedSession startSession(AgentId agentId, UserId userId) {

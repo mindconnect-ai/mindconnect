@@ -230,8 +230,8 @@ public final class AgentRuntimeBackend {
         }
 
         /**
-         * The turn that waits for this answer, going on with it: a decision for a request that asks
-         * for a tool approval, the note as the reply in words for every other kind.
+         * The turn that waits for this answer, going on with it. An answer of another kind than the
+         * request — a decision, a reply in words — is refused and the request stays open.
          */
         private TurnId answered(ManagedSession session, ConversationItem.InterruptionResponse answer,
                                 ResponseTurnListener listener) {
@@ -239,14 +239,13 @@ public final class AgentRuntimeBackend {
             Interruption open = turnService.getOpenInterruptions(session.id()).stream()
                     .filter(asked -> asked.id().equals(answer.requestId())).findFirst()
                     .orElseThrow(() -> notOpen(session, answer));
-            boolean approval = open.toolApproval().isPresent();
-            if (!approval && answer.note() == null) {
+            InterruptionAnswer given = given(answer);
+            if (open.toolApproval().isPresent() != given.decidesApproval()) {
                 throw new RuntimeBackendException("Request " + answer.requestId() + " in session "
-                        + session.id().value() + " asks for a reply in words, not for a decision");
+                        + session.id().value() + (given.decidesApproval()
+                        ? " asks for a reply in words, not for a decision"
+                        : " asks for a decision, not for a reply in words"));
             }
-            InterruptionAnswer given = !approval ? InterruptionAnswer.text(answer.requestId(), answer.note())
-                    : answer.approved() ? InterruptionAnswer.approve(answer.requestId())
-                    : InterruptionAnswer.reject(answer.requestId(), answer.note());
             // Listening first: the turn exists, and nothing of how it goes on is missed.
             TurnId goesOn = answeredThrough(turnService, open.turnId());
             turnService.listen(goesOn, listener);
@@ -255,6 +254,17 @@ public final class AgentRuntimeBackend {
                 throw notOpen(session, answer);
             }
             return goesOn;
+        }
+
+        private static InterruptionAnswer given(ConversationItem.InterruptionResponse answer) {
+            String id = answer.requestId();
+            if (answer.approved() == null) {
+                return InterruptionAnswer.text(id, answer.text());
+            }
+            if (!answer.approved()) {
+                return InterruptionAnswer.reject(id, answer.note());
+            }
+            return answer.remember() ? InterruptionAnswer.approveForSession(id) : InterruptionAnswer.approve(id);
         }
 
         /**
@@ -315,7 +325,7 @@ public final class AgentRuntimeBackend {
             if (request.input().size() != 1
                     || !(request.input().get(0) instanceof ConversationItem.Message message)) {
                 throw new RuntimeBackendException("The runtime backend currently accepts exactly "
-                        + "one user message or one approval response as input");
+                        + "one user message or one answer to a question as input");
             }
             SessionId sessionId = SessionId.of(request.sessionId());
             StringBuilder text = new StringBuilder();

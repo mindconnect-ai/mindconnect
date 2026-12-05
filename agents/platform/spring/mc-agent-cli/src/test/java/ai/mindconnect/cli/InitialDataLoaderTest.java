@@ -54,7 +54,7 @@ class InitialDataLoaderTest {
     void the_common_seeds_are_found_on_the_class_path_and_imported() {
         load();
 
-        assertThat(agents.list().stream().map(agent -> agent.definition().name()))
+        assertThat(agents.getAgents().stream().map(agent -> agent.definition().name()))
                 .hasSize(17).contains("default-chat", "Poet");
         assertThat(llmConfigs.findAll()).extracting(LlmConfig::name)
                 .hasSize(8).contains("claude-default", "agent-default");
@@ -89,7 +89,7 @@ class InitialDataLoaderTest {
         load();
         load();
 
-        assertThat(agents.list()).hasSize(17);
+        assertThat(agents.getAgents()).hasSize(17);
         assertThat(llmConfigs.findAll()).hasSize(8);
         assertThat(asked).isEmpty();
     }

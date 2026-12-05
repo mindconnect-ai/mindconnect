@@ -258,8 +258,8 @@ public final class DefaultTurnService implements TurnService {
     }
 
     @Override
-    public SessionStatus sessionStatus(SessionId sessionId) {
-        return stopWaiters.sessionStatus(sessionId);
+    public SessionStatus getSessionStatus(SessionId sessionId) {
+        return stopWaiters.getSessionStatus(sessionId);
     }
 
     @Override

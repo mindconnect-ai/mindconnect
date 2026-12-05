@@ -376,7 +376,7 @@ class InterruptionMessageTest {
         // It asks and works: the question is there to answer, but the turn does not stand still.
         assertThat(turns.findTurn(turnId).orElseThrow().standsStill()).isFalse();
         assertThat(turns.getOpenInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1");
-        assertThat(turns.sessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
+        assertThat(turns.getSessionStatus(lead.id())).isEqualTo(SessionStatus.BUSY);
         assertThat(heard).filteredOn(ApprovalRequested.class::isInstance).hasSize(1);
 
         turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1")));
@@ -618,7 +618,7 @@ class InterruptionMessageTest {
         assertThat(delivery.notDelivered()).containsExactly(late);
         assertThat(turns.getOpenInterruptions(lead.id())).isEmpty();
         assertThat(turns.findTurn(turnId).orElseThrow().interruptions()).isEmpty();
-        await(() -> turns.sessionStatus(lead.id()) == SessionStatus.IDLE);
+        await(() -> turns.getSessionStatus(lead.id()) == SessionStatus.IDLE);
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement()
                 .satisfies(question -> assertThat(question.interruptionAnswer()).isEmpty());
         assertThat(bashRuns).hasValue(0);
@@ -858,7 +858,7 @@ class InterruptionMessageTest {
         assemble(PermissionPlugin.NO_APPROVAL_TIME_LIMIT, "bash");
         sessions.listen(lead.id(), SessionRecording.ofEvents(event -> {
             if (event.event() instanceof ApprovalRequested requested) {
-                statusWhenAsked.add(turns.sessionStatus(lead.id()));
+                statusWhenAsked.add(turns.getSessionStatus(lead.id()));
                 deliveries.add(turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve(requested.interruptionId()))));
             }
         }));

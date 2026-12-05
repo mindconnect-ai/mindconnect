@@ -6,6 +6,7 @@ import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,9 +37,9 @@ class StreamEventTest {
         return Stream.of(
                 new Told<>(EventType.ASKING_LLM, new TurnStreamEvent.AskingLlm()),
                 new Told<>(EventType.TOOL_CALL_STARTED,
-                        new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"), 1)),
-                new Told<>(EventType.TOOL_CALL_RESULT, new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt")),
-                new Told<>(EventType.TOOL_CALL_FAILED, new TurnStreamEvent.ToolCallFailed("c1", "bash", "no such file")),
+                        new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"))),
+                new Told<>(EventType.TOOL_CALL_RESULT, new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt", Optional.of(Duration.ofMillis(12)))),
+                new Told<>(EventType.TOOL_CALL_FAILED, new TurnStreamEvent.ToolCallFailed("c1", "bash", "no such file", Optional.empty())),
                 new Told<>(EventType.APPROVAL_REQUESTED, new TurnInterruptionEvent.ApprovalRequested("c1", "bash",
                         Map.of("command", "rm"), SessionId.of("s2"), TurnId.of("t2"), true)),
                 new Told<>(EventType.APPROVAL_RESOLVED, new SessionStreamEvent.ApprovalResolved("c1", SessionId.of("s2"), TurnId.of("t2"),

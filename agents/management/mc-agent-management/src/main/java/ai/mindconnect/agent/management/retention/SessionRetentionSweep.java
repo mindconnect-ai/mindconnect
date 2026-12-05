@@ -56,7 +56,7 @@ public final class SessionRetentionSweep {
         int deleted = 0;
         for (Session root : sessions) {
             if (root.parentId().isEmpty() && lastActivity(root, children).isBefore(idleSince)
-                    && turnService.sessionStatus(root.id()) == SessionStatus.IDLE) {
+                    && turnService.getSessionStatus(root.id()) == SessionStatus.IDLE) {
                 sessionManagement.delete(root.id());
                 deleted++;
             }

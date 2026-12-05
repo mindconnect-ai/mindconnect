@@ -72,7 +72,7 @@ class NoAccessControllerTest {
 
         assertThat(page).contains("Create a namespace of your own").contains("<code>david</code>")
                 .contains("action=\"" + NoAccessController.PERSONAL + "\"");
-        assertThat(namespaces.find(new Namespace("david"))).as("the page creates nothing").isEmpty();
+        assertThat(namespaces.findNamespace(new Namespace("david"))).as("the page creates nothing").isEmpty();
         assertThat(controller(new BrandingProperties()).noAccess(STRANGER, from("app.example.com"),
                 new MockHttpServletResponse()).getBody()).as("somebody in no namespace is offered nothing")
                 .doesNotContain("Create a namespace of your own");
@@ -83,7 +83,7 @@ class NoAccessControllerTest {
 
         assertThat(answer.getStatusCode().value()).isEqualTo(303);
         assertThat(answer.getHeaders().getLocation()).hasToString("/");
-        assertThat(namespaces.find(new Namespace("david"))).get()
+        assertThat(namespaces.findNamespace(new Namespace("david"))).get()
                 .satisfies(ns -> assertThat(ns.brand()).as("this address wears no brand").isNull());
         assertThat(users.activeNamespace(david)).contains(new Namespace("david"));
     }

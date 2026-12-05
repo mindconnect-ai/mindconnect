@@ -173,7 +173,7 @@ class NamespaceSeedingTest {
     }
 
     private List<String> agentNames(Namespace namespace) {
-        return agentStores.getOrDefault(namespace, agentStore()).list().stream()
+        return agentStores.getOrDefault(namespace, agentStore()).getAgents().stream()
                 .map(agent -> agent.definition().name()).sorted().toList();
     }
 

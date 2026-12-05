@@ -29,12 +29,12 @@ import java.util.Optional;
 public interface UserToolService {
 
     /** Everything {@code userId} keeps, by the name it appears under. */
-    List<UserTool> list(UserId userId);
+    List<UserTool> getUserTools(UserId userId);
 
     /** What applies when {@code userId} chats with {@code agentId}. */
     List<UserTool> forAgent(UserId userId, AgentId agentId);
 
-    Optional<UserTool> find(UserId userId, UserToolId id);
+    Optional<UserTool> findUserTool(UserId userId, UserToolId id);
 
     /**
      * Adds a tool to {@code userId}'s account, switched on.

@@ -141,7 +141,7 @@ public class NamespaceSeeding implements SmartInitializingSingleton {
 
     private void seed(Namespace namespace) {
         NamespaceService service = namespaces.getIfAvailable();
-        if (service != null && service.find(namespace).isEmpty()) {
+        if (service != null && service.findNamespace(namespace).isEmpty()) {
             log.debug("Namespace '{}' does not exist (any more) — nothing to seed", namespace.value());
             missing.add(namespace);
             return;

@@ -1,5 +1,7 @@
 package ai.mindconnect.agentrest.controller;
 
+import ai.mindconnect.agentrest.dto.ConflictJson;
+import ai.mindconnect.agentrest.service.ConflictException;
 import ai.mindconnect.agentrest.service.LlmConfigTestService;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -10,10 +12,8 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * External REST API for LLM configs. Persistence goes through the host's
@@ -92,21 +92,15 @@ public class LlmConfigApiController {
     @PostMapping
     public ResponseEntity<Void> save(@RequestBody LlmConfig config) {
         log.info("POST /api/llm-configs name={} provider={}", config.name(), config.provider());
-        llmConfigService.save(config);
+        changing(() -> llmConfigService.save(config));
         return ResponseEntity.ok().build();
-    }
-
-    /** A config of the application's configuration is changed where it is written, not here. */
-    @ExceptionHandler(UnsupportedOperationException.class)
-    public ResponseEntity<Map<String, String>> readOnly(UnsupportedOperationException e) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
     }
 
     @Operation(summary = "Delete an LLM config", description = "Its prices go with it.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         log.info("DELETE /api/llm-configs/{}", id);
-        return llmConfigService.delete(LlmConfigId.of(id))
+        return changing(() -> llmConfigService.delete(LlmConfigId.of(id)))
                 ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
@@ -124,5 +118,14 @@ public class LlmConfigApiController {
         return repository.findById(LlmConfigId.of(id))
                 .map(config -> ResponseEntity.ok(testService.test(config, request.message())))
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /** A config of the application's configuration is changed where it is written, not here. */
+    private static <T> T changing(Supplier<T> change) {
+        try {
+            return change.get();
+        } catch (UnsupportedOperationException readOnly) {
+            throw new ConflictException(ConflictJson.Code.READ_ONLY, readOnly.getMessage());
+        }
     }
 }

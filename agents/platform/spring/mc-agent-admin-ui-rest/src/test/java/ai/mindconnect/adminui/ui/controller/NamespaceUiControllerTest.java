@@ -77,7 +77,7 @@ class NamespaceUiControllerTest {
         ResponseEntity<Object> created = controller.create(user("alice"), Map.of("id", "acme", "displayName", "ACME"), request);
 
         assertThat(created.getStatusCode().value()).isEqualTo(303);
-        assertThat(namespaces.find(ACME)).get().satisfies(ns -> {
+        assertThat(namespaces.findNamespace(ACME)).get().satisfies(ns -> {
             assertThat(ns.createdBy()).isEqualTo(ai.mindconnect.namespace.domain.Email.of("alice@local"));
             assertThat(ns.label()).isEqualTo("ACME");
         });
@@ -135,13 +135,13 @@ class NamespaceUiControllerTest {
         String added = json(controller.addVariable(user("alice"), "acme", Map.of("name", "OPENAI_API_KEY", "value", "sk-acme")));
 
         assertThat(added).contains("OPENAI_API_KEY").contains("Variable saved").doesNotContain("sk-acme");
-        assertThat(namespaces.find(ACME)).get().extracting(NamespaceDefinition::environment)
+        assertThat(namespaces.findNamespace(ACME)).get().extracting(NamespaceDefinition::environment)
                 .isEqualTo(Map.of("OPENAI_API_KEY", "sk-acme"));
         assertThat(json(controller.addVariable(user("bob"), "acme", Map.of("name", "X", "value", "y")))).contains("Only an admin");
         assertThat(json(controller.page(user("alice")))).contains("OPENAI_API_KEY").doesNotContain("sk-acme");
 
         assertThat(json(controller.removeVariable(user("alice"), "acme", "OPENAI_API_KEY"))).contains("Variable removed");
-        assertThat(namespaces.find(ACME)).get().extracting(NamespaceDefinition::environment).isEqualTo(Map.of());
+        assertThat(namespaces.findNamespace(ACME)).get().extracting(NamespaceDefinition::environment).isEqualTo(Map.of());
         assertThat(json(controller.removeVariable(user("alice"), "acme", "OPENAI_API_KEY"))).contains("Nothing removed");
     }
 
@@ -268,7 +268,7 @@ class NamespaceUiControllerTest {
         namespaces.invite(ACME, UserId.of("alice"), namespaces.address("bob"), NamespaceRole.USER);
 
         assertThat(json(controller.page(user("bob")))).contains("Create a namespace of your own").contains("'bob'");
-        assertThat(namespaces.find(new Namespace("bob"))).isEmpty();
+        assertThat(namespaces.findNamespace(new Namespace("bob"))).isEmpty();
         assertThat(json(controller.page(user("stranger")))).as("somebody in no namespace is offered nothing")
                 .doesNotContain("Create a namespace of your own");
 
@@ -276,7 +276,7 @@ class NamespaceUiControllerTest {
         ResponseEntity<Object> created = controller.createPersonal(user("bob"), request);
 
         assertThat(created.getStatusCode().value()).isEqualTo(303);
-        assertThat(namespaces.find(new Namespace("bob"))).get().satisfies(ns -> {
+        assertThat(namespaces.findNamespace(new Namespace("bob"))).get().satisfies(ns -> {
             assertThat(ns.admins()).containsExactly(namespaces.address("bob"));
             assertThat(ns.brand()).isNull();
         });
@@ -302,9 +302,9 @@ class NamespaceUiControllerTest {
 
         underBrand().createPersonal(user("alice"), atBrandHost("POST", NamespacesPage.API + "/personal"));
 
-        assertThat(namespaces.find(new Namespace("brand_alice"))).get()
+        assertThat(namespaces.findNamespace(new Namespace("brand_alice"))).get()
                 .satisfies(ns -> assertThat(ns.brand()).isEqualTo(BRAND));
-        assertThat(namespaces.find(new Namespace("alice"))).isEmpty();
+        assertThat(namespaces.findNamespace(new Namespace("alice"))).isEmpty();
     }
 
     private static void signIn(String user) {

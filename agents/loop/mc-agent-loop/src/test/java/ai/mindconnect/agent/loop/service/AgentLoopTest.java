@@ -685,7 +685,7 @@ class AgentLoopTest {
         f.start();
 
         // A turn that waits has not left: the call it asked for is told, its cost is not yet.
-        assertThat(f.events).contains(new TurnStreamEvent.ToolCallStarted("c1", "slow", Map.of(), 0));
+        assertThat(f.events).contains(new TurnStreamEvent.ToolCallStarted("c1", "slow", Map.of()));
         assertThat(f.events).noneMatch(TurnStreamEvent.TurnUsage.class::isInstance);
 
         // A resume that finds the call still running asks nobody, and says nothing.

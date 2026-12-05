@@ -144,7 +144,8 @@ class AgentApiControllerSessionStreamTest {
                 new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                         new JsonMapperFactory(List.of(new IdJsonModule()))),
                 mock(SessionAccess.class), new ObjectMapper().findAndRegisterModules(), null);
-        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
+        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
+                .setControllerAdvice(new ConflictAdvice()).build();
         callers.actAs("alice");
     }
 
@@ -283,8 +284,7 @@ class AgentApiControllerSessionStreamTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Berlin\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.delivered").value(true))
-                .andExpect(jsonPath("$.turns.length()").value(1))
-                .andExpect(jsonPath("$.reason").doesNotExist());
+                .andExpect(jsonPath("$.turns.length()").value(1));
 
         await(stream, content -> content.contains("\"type\":\"done\""));
         assertThat(contentOf(stream)).containsSubsequence("\"type\":\"interruption_requested\"",
@@ -309,13 +309,12 @@ class AgentApiControllerSessionStreamTest {
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.delivered").value(false))
-                .andExpect(jsonPath("$.turns.length()").value(0))
-                .andExpect(jsonPath("$.reason").value("WRONG_KIND"));
+                .andExpect(jsonPath("$.error").isNotEmpty())
+                .andExpect(jsonPath("$.code").value("WRONG_KIND"));
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Berlin\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.reason").value("WRONG_KIND"));
+                .andExpect(jsonPath("$.code").value("WRONG_KIND"));
 
         assertThat(openIds(id)).as("both still wait").containsExactly("c1", "q1");
         // A client that attaches while the turn waits learns of both kinds.
@@ -341,12 +340,10 @@ class AgentApiControllerSessionStreamTest {
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Paris\"}"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.delivered").value(false))
-                .andExpect(jsonPath("$.reason").value("NOT_OPEN"));
+                .andExpect(jsonPath("$.delivered").value(false));
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "never")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"note\":\"no\"}"))
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.reason").value("NOT_OPEN"));
+                .andExpect(status().isNotFound());
     }
 
     @Test

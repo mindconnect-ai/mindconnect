@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.view;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 
@@ -32,12 +33,19 @@ public sealed interface TurnEventView
     /** A fragment of the model's readable reasoning. */
     record Thinking(String text) implements TurnEventView {}
 
-    /** The first tool call of a model's request; the others show with their results. */
-    record ToolCallStarted(String toolName, Map<String, Object> arguments) implements TurnEventView {}
+    /**
+     * A tool call began. Several may run at once: each is told, and its end names the same
+     * {@code callId} — a {@link ToolCallResult} or a {@link ToolCallFailed}.
+     */
+    record ToolCallStarted(String callId, String toolName, Map<String, Object> arguments) implements TurnEventView {}
 
-    record ToolCallResult(String toolName, String result) implements TurnEventView {}
+    /** @param duration how long the call ran; empty where nobody measured it */
+    record ToolCallResult(String callId, String toolName, String result, Optional<Duration> duration)
+            implements TurnEventView {}
 
-    record ToolCallFailed(String toolName, String error) implements TurnEventView {}
+    /** @param duration how long the call ran; empty where nobody measured it, or it never ran */
+    record ToolCallFailed(String callId, String toolName, String error, Optional<Duration> duration)
+            implements TurnEventView {}
 
     /**
      * A tool call asks a person and waits for the answer — whether it may run, a question to the

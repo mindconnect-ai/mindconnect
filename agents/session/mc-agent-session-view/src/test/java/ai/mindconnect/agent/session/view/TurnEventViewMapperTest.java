@@ -3,7 +3,9 @@ package ai.mindconnect.agent.session.view;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,6 +16,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
@@ -34,6 +37,8 @@ class TurnEventViewMapperTest {
     private static final String SUB_TASK =
             UUID.nameUUIDFromBytes("t2".getBytes(StandardCharsets.UTF_8)).toString();
 
+    private static final Optional<Duration> RAN = Optional.of(Duration.ofMillis(12));
+
     private final TurnEventViewMapper mapper = new TurnEventViewMapper(TURN);
 
     @Test
@@ -43,12 +48,12 @@ class TurnEventViewMapperTest {
                 .isEqualTo(new TurnEventView.TextDelta("Hi"));
         assertThat(mapper.view(new TurnDelta(TurnDelta.Kind.THINKING, SESSION, TURN, Optional.empty(), "hm")))
                 .isEqualTo(new TurnEventView.Thinking("hm"));
-        assertThat(view(own(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls"), 0))))
-                .contains(new TurnEventView.ToolCallStarted("bash", Map.of("command", "ls")));
-        assertThat(view(own(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt"))))
-                .contains(new TurnEventView.ToolCallResult("bash", "a.txt"));
-        assertThat(view(own(new TurnStreamEvent.ToolCallFailed("c1", "bash", "boom"))))
-                .contains(new TurnEventView.ToolCallFailed("bash", "boom"));
+        assertThat(view(own(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of("command", "ls")))))
+                .contains(new TurnEventView.ToolCallStarted("c1", "bash", Map.of("command", "ls")));
+        assertThat(view(own(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt", RAN))))
+                .contains(new TurnEventView.ToolCallResult("c1", "bash", "a.txt", RAN));
+        assertThat(view(own(new TurnStreamEvent.ToolCallFailed("c1", "bash", "boom", Optional.empty()))))
+                .contains(new TurnEventView.ToolCallFailed("c1", "bash", "boom", Optional.empty()));
     }
 
     @Test
@@ -61,9 +66,21 @@ class TurnEventViewMapperTest {
     }
 
     @Test
-    void a_request_for_several_tool_calls_announces_only_the_first() {
-        assertThat(view(own(new TurnStreamEvent.ToolCallStarted("c2", "read", Map.of(), 1)))).isEmpty();
-        assertThat(view(sub(new TurnStreamEvent.ToolCallStarted("c2", "read", Map.of(), 1)))).isEmpty();
+    void every_call_of_a_request_for_several_is_told_as_started_under_its_own_id() {
+        List<TurnStreamEvent> told = TurnStreamEvent.toolEventsOf(TurnMessage.toolCalls(
+                List.of(ToolCall.of("c1", "bash", Map.of()), ToolCall.of("c2", "bash", Map.of()))));
+
+        assertThat(told).extracting(event -> view(own(event)).orElseThrow()).containsExactly(
+                new TurnEventView.ToolCallStarted("c1", "bash", Map.of()),
+                new TurnEventView.ToolCallStarted("c2", "bash", Map.of()));
+    }
+
+    @Test
+    void a_result_is_told_with_the_time_its_stored_message_says_the_call_ran() {
+        TurnMessage stored = TurnMessage.toolResult("c1", "bash", "a.txt", false).withDuration(RAN.orElseThrow());
+
+        assertThat(TurnStreamEvent.toolEventsOf(stored)).extracting(event -> view(own(event)).orElseThrow())
+                .containsExactly(new TurnEventView.ToolCallResult("c1", "bash", "a.txt", RAN));
     }
 
     @Test
@@ -72,9 +89,9 @@ class TurnEventViewMapperTest {
                 .contains(new TurnEventView.SubAgentEvent(SUB_TASK, new TurnEventView.AskingLlm()));
         assertThat(mapper.view(new TurnDelta(TurnDelta.Kind.THINKING, CHILD, SUB_TURN, Optional.of(TURN), "hm")))
                 .isEqualTo(new TurnEventView.SubAgentEvent(SUB_TASK, new TurnEventView.Thinking("hm")));
-        assertThat(view(sub(new TurnStreamEvent.ToolCallResult("c1", "grep", "Main.java"))))
+        assertThat(view(sub(new TurnStreamEvent.ToolCallResult("c1", "grep", "Main.java", Optional.empty()))))
                 .contains(new TurnEventView.SubAgentEvent(SUB_TASK,
-                        new TurnEventView.ToolCallResult("grep", "Main.java")));
+                        new TurnEventView.ToolCallResult("c1", "grep", "Main.java", Optional.empty())));
     }
 
     @Test

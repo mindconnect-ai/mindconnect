@@ -1,7 +1,9 @@
 package ai.mindconnect.agent.responses.wire;
 
+import ai.mindconnect.agentrest.dto.InterruptionJson;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
 import java.util.List;
 import java.util.Map;
@@ -32,7 +34,10 @@ public record ResponseDto(
         @JsonProperty("metadata") Map<String, Object> metadata
 ) {
 
-    /** One entry of {@code output} — a message, a function call, a reasoning block. */
+    /**
+     * One entry of {@code output} — a message, a function call, a reasoning block, or, a type of
+     * Mindconnect's own, a question a person has to answer.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record OutputItemDto(
             @JsonProperty("id") String id,
@@ -47,7 +52,9 @@ public record ResponseDto(
             // function_call_output
             @JsonProperty("output") String output,
             // reasoning
-            @JsonProperty("summary") List<ContentPartDto> summary
+            @JsonProperty("summary") List<ContentPartDto> summary,
+            // interruption_request: the question's own fields stand in the item, its id as the item's
+            @JsonUnwrapped InterruptionJson interruption
     ) { }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

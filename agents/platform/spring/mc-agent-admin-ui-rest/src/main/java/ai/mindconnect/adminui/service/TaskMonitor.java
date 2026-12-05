@@ -350,7 +350,7 @@ public class TaskMonitor implements TaskListener {
     private boolean exists(ai.mindconnect.agent.scope.Namespace namespace) {
         if (namespaceService == null) return true;
         try {
-            return namespaceService.find(namespace).isPresent();
+            return namespaceService.findNamespace(namespace).isPresent();
         } catch (RuntimeException e) {
             return false;                            // unknown is not a reason to open its stores
         }

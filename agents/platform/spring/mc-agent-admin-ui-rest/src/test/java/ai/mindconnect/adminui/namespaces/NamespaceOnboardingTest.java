@@ -45,7 +45,7 @@ class NamespaceOnboardingTest {
     /** An installation that named the admins of its default namespace: nobody is in it by default. */
     private final NamespaceService namespaces = new DefaultNamespaceService(store, Namespace.DEFAULT,
             Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
-            id -> users.find(id).map(User::email).flatMap(Email::parse),
+            id -> users.findUser(id).map(User::email).flatMap(Email::parse),
             "erni.example", List.of(Email.of("chief@erni.example")));
 
     /** What the Admin UI answers on this installation: the brand erni owns the namespace erni. */

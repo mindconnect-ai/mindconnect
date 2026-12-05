@@ -66,7 +66,7 @@ class NamespaceWriteGuardTest {
             deleted.add(id);
         }
 
-        @Override public Optional<ManagedAgent> find(AgentId id) {
+        @Override public Optional<ManagedAgent> findAgent(AgentId id) {
             return Optional.empty();
         }
 
@@ -74,7 +74,7 @@ class NamespaceWriteGuardTest {
             return Optional.empty();
         }
 
-        @Override public List<ManagedAgent> list() {
+        @Override public List<ManagedAgent> getAgents() {
             return List.of();
         }
     }
@@ -122,11 +122,11 @@ class NamespaceWriteGuardTest {
     void theAgentsTheRuntimeGivesOutAreGuardedTheSame_aUserReadsAndDoesNotWrite() {
         List<String> reached = new ArrayList<>();
         var managed = new ai.mindconnect.agent.management.port.in.AgentManagement() {
-            @Override public List<ai.mindconnect.agent.management.domain.ManagedAgent> list() {
-                reached.add("list");
+            @Override public List<ai.mindconnect.agent.management.domain.ManagedAgent> getAgents() {
+                reached.add("getAgents");
                 return List.of();
             }
-            @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> find(
+            @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> findAgent(
                     AgentId id) { return Optional.empty(); }
             @Override public Optional<ai.mindconnect.agent.management.domain.ManagedAgent> findByName(String name) {
                 return Optional.empty();
@@ -155,22 +155,22 @@ class NamespaceWriteGuardTest {
                 NamespaceWriteGuard.deferred(() -> namespaces, () -> ScopeSupplier.fixed(Scope.of(ACME, ALICE))));
         var id = AgentId.of("a1");
 
-        assertThat(guarded.list()).isEmpty();
+        assertThat(guarded.getAgents()).isEmpty();
         assertThatThrownBy(() -> guarded.create(null)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> guarded.update(id, 1, agent -> agent)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> guarded.copy(id)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> guarded.delete(id)).isInstanceOf(AccessDeniedException.class);
 
-        assertThat(reached).containsExactly("list");
+        assertThat(reached).containsExactly("getAgents");
     }
 
     @Test
     void readingIsUntouched_aUserChatsWithTheAgentsOfTheirNamespace() {
         AgentManagement guarded = guardedFor(Scope.of(ACME, ALICE));
 
-        assertThat(guarded.list()).isEmpty();
+        assertThat(guarded.getAgents()).isEmpty();
         assertThat(guarded.findByName("helper")).isEmpty();
-        assertThat(guarded.find(AgentId.of("a1"))).isEmpty();
+        assertThat(guarded.findAgent(AgentId.of("a1"))).isEmpty();
     }
 
     @Test

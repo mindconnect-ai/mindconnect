@@ -155,4 +155,17 @@ class StreamEventsTest {
         assertThat(frames.get(1).data()).containsEntry("output_index", 1);   // the message
         assertThat(frames.get(3).data()).containsEntry("output_index", 1);   // its delta
     }
+
+    @Test
+    void aQuestionIsAnItemOfTheStream() {
+        ConversationItemRecord asked = new ConversationItemRecord("item_1", 1, new ConversationItem.InterruptionRequest(
+                "call_1", "tool_approval", "bash", Map.of("arguments", Map.of("command", "ls"))));
+
+        List<StreamEvents.Frame> frames = stream(new ResponseEvent.OutputItemAdded("resp_1", 1, asked),
+                new ResponseEvent.OutputItemDone("resp_1", 2, asked));
+
+        assertThat(frames).extracting(StreamEvents.Frame::event)
+                .containsExactly("response.output_item.added", "response.output_item.done");
+        assertThat(frames).extracting(frame -> item(frame).interruption().id()).containsOnly("call_1");
+    }
 }

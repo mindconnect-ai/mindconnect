@@ -91,7 +91,7 @@ class BrowserTimeZoneTest {
         request("Nowhere/Special");
         request("%ZZ");
 
-        assertThat(users.find(DEV)).get().extracting(User::timeZone).isNull();
+        assertThat(users.findUser(DEV)).get().extracting(User::timeZone).isNull();
         assertThat(new UserTimeZones(users, ZoneId.of("UTC")).zoneOf(DEV)).isEqualTo(ZoneId.of("UTC"));
         assertThat(UserTimeZone.parse("Nowhere/Special")).isEmpty();
     }

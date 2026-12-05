@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.domain;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -32,16 +33,17 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
 
     public static final EventType<TurnStreamEvent.ToolCallStarted> TOOL_CALL_STARTED =
             new EventType<>("tool_call_started", details -> new TurnStreamEvent.ToolCallStarted(
-                    text(details, "callId"), text(details, "toolName"), map(details, "arguments"),
-                    details.get("index") instanceof Number index ? index.intValue() : 0));
+                    text(details, "callId"), text(details, "toolName"), map(details, "arguments")));
 
     public static final EventType<TurnStreamEvent.ToolCallResult> TOOL_CALL_RESULT =
             new EventType<>("tool_call_result", details -> new TurnStreamEvent.ToolCallResult(
-                    text(details, "callId"), text(details, "toolName"), text(details, "result")));
+                    text(details, "callId"), text(details, "toolName"), text(details, "result"),
+                    duration(details)));
 
     public static final EventType<TurnStreamEvent.ToolCallFailed> TOOL_CALL_FAILED =
             new EventType<>("tool_call_failed", details -> new TurnStreamEvent.ToolCallFailed(
-                    text(details, "callId"), text(details, "toolName"), text(details, "error")));
+                    text(details, "callId"), text(details, "toolName"), text(details, "error"),
+                    duration(details)));
 
     public static final EventType<TurnStreamEvent.MessageWritten> MESSAGE_WRITTEN = new EventType<>("message",
             details -> new TurnStreamEvent.MessageWritten(
@@ -134,6 +136,11 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
     private static String interruptionId(Map<String, Object> details) {
         String callId = text(details, "callId");
         return callId != null ? callId : text(details, "requestId");
+    }
+
+    private static Optional<Duration> duration(Map<String, Object> details) {
+        return details.get("durationMs") instanceof Number millis
+                ? Optional.of(Duration.ofMillis(millis.longValue())) : Optional.empty();
     }
 
     private static long number(Map<String, Object> details, String key) {

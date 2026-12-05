@@ -293,7 +293,7 @@ class TaskQueueWithPluginsTest {
         turns.submitResume(ran, List.of(InterruptionAnswer.approve(interruption.id())));
         assertThat(awaitRest(ran).status()).isEqualTo(TurnStatus.COMPLETED);
 
-        assertThat(turns.sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
+        assertThat(turns.getSessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
     }
 
     @Test
@@ -488,7 +488,7 @@ class TaskQueueWithPluginsTest {
         assertThat(heard).filteredOn(event -> event.is(EventType.ASKING_LLM)).hasSize(1);
         assertThat(heard).filteredOn(event -> event.is(EventType.TOOL_CALL_STARTED)).singleElement()
                 .satisfies(event -> assertThat(event.as(EventType.TOOL_CALL_STARTED).orElseThrow())
-                        .isEqualTo(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of(), 0)));
+                        .isEqualTo(new TurnStreamEvent.ToolCallStarted("c1", "bash", Map.of())));
         // A turn that waits has not finished.
         assertThat(heard).noneMatch(event -> event.is(EventType.DONE) || event.is(EventType.FAILED) || event.is(EventType.CANCELLED));
         turns.cancel(turnId);

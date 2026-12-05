@@ -196,7 +196,7 @@ with an `IllegalArgumentException` that names the part.
 | Images and documents | `TurnMessage.user(List<ContentPart>)` | `turnService().run(new TurnRequest(sessionId, List<ContentPart>, Map.of()))` | same | same, and `attachFile(id, attachment)` for the whole session | same |
 | Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `sessionService().getUsage(id)`, `getUsageIncludingChildSessions(id)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |
 | Title | — | found after the first turn (`SessionTitleGeneratorPlugin`) | same | same, and `rename(id, title)` | same |
-| Status | `TurnOutcome.status()`: `COMPLETED`, `INCOMPLETE`, `CANCELLED`, `WAITING`, `INTERRUPTED` | `turnService().sessionStatus(id)`: `IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`, told to a `SessionListener` as `StatusChanged`; `turnService().awaitIdle(id, timeout)` | same | the same status kept with the session: `ManagedSession.status()` | same |
+| Status | `TurnOutcome.status()`: `COMPLETED`, `INCOMPLETE`, `CANCELLED`, `WAITING`, `INTERRUPTED` | `turnService().getSessionStatus(id)`: `IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`, told to a `SessionListener` as `StatusChanged`; `turnService().awaitIdle(id, timeout)` | same | the same status kept with the session: `ManagedSession.status()` | same |
 
 ## Extending
 

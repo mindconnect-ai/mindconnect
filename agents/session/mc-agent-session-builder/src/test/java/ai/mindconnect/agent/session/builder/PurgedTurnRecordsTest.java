@@ -113,7 +113,7 @@ class PurgedTurnRecordsTest {
         assertThat(turns().findUnfinishedTurn(session.id())).isEmpty();
         assertThat(turns().getOpenInterruptions(session.id())).isEmpty();
         assertThat(turns().getWaitingMessages(session.id())).isEmpty();
-        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
+        assertThat(turns().getSessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
 
         model.add(TurnMessage.assistant("Again."));
@@ -138,7 +138,7 @@ class PurgedTurnRecordsTest {
         forgotten(withdrawn.id());
 
         assertThat(turns().findUnfinishedTurn(session.id())).map(Turn::id).contains(waiting);
-        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        assertThat(turns().getSessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         assertThat(turns().getOpenInterruptions(session.id())).extracting(Interruption::id).containsExactly("c1");
         // The next turn stands behind the one that waits, not beside it.
         Turn next = queued(session.id(), "Now this.");

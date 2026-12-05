@@ -81,8 +81,8 @@ class AgentRuntimeBackendApprovalTest {
         assertThat(waiting.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_ANSWER);
         ConversationItem.InterruptionRequest request = approvalIn(waiting);
         assertThat(request.kind()).isEqualTo(ConversationItem.InterruptionRequest.TOOL_APPROVAL);
-        assertThat(request.payload()).containsEntry("name", ECHO)
-                .containsEntry("arguments", Map.of("text", "hi"));
+        assertThat(request.toolName()).isEqualTo(ECHO);
+        assertThat(request.details()).containsEntry("arguments", Map.of("text", "hi"));
         assertThat(runs).isEmpty();
 
         Response done = backend.responses().create(
@@ -105,6 +105,20 @@ class AgentRuntimeBackendApprovalTest {
 
         assertThat(done.status()).isEqualTo(ResponseStatus.COMPLETED);
         assertThat(runs).isEmpty();
+    }
+
+    @Test
+    void aReplyInWordsToAnApprovalIsRefusedAndTheCallStillWaits() {
+        Session session = backend.sessions().open("guarded");
+        Response waiting = backend.responses().create(ResponseRequest.text(session.id(), "go"));
+        String request = approvalIn(waiting).requestId();
+
+        assertThatThrownBy(() -> backend.responses().create(ResponseRequest.reply(session.id(), request, "go ahead")))
+                .isInstanceOf(RuntimeBackendException.class).hasMessageContaining("asks for a decision");
+        assertThat(runs).isEmpty();
+
+        backend.responses().create(ResponseRequest.approval(session.id(), request, true));
+        assertThat(runs).containsExactly("hi");
     }
 
     @Test
@@ -144,8 +158,8 @@ class AgentRuntimeBackendApprovalTest {
         ConversationItem.InterruptionRequest request = approvalIn(waiting);
         assertThat(request.kind()).isEqualTo("user_input");
         assertThat(request.requestId()).isEqualTo("q1");
-        assertThat(request.payload()).containsEntry("callId", "q1").containsEntry("name", "ask_user")
-                .containsEntry("question", "Which city?");
+        assertThat(request.toolName()).isEqualTo("ask_user");
+        assertThat(request.details()).containsEntry("question", "Which city?");
 
         assertThatThrownBy(() -> backend.responses().create(ResponseRequest.approval(session.id(), "q1", true)))
                 .as("a decision is no answer to a question, which stays open")
@@ -167,7 +181,7 @@ class AgentRuntimeBackendApprovalTest {
         Response waiting = backend.responses().create(ResponseRequest.text(session.id(), "go"));
 
         backend.responses().create(new ResponseRequest(session.id(), List.of(new ConversationItem.InterruptionResponse(
-                approvalIn(waiting).requestId(), false, "Not on Fridays")), false, List.of()));
+                approvalIn(waiting).requestId(), false, false, "Not on Fridays", null)), false, List.of()));
 
         assertThat(backend.conversations().items(session.conversationId(), 0, 50))
                 .extracting(ConversationItemRecord::item)

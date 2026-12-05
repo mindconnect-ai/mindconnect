@@ -118,7 +118,7 @@ class ChatFileUploadSmokeTest {
         // session has to be the caller's: the chat endpoints refuse anyone
         // else's, and with authentication off every request runs as the dev
         // user (mindconnect.auth.dev-user, mc_user by default).
-        ManagedAgent agent = agents.list().stream().findFirst().orElseThrow();
+        ManagedAgent agent = agents.getAgents().stream().findFirst().orElseThrow();
         ManagedSession session = chats.open(agent.id(),
                 UserId.of("mc_user"), null, null, java.util.List.of());
 

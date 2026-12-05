@@ -36,7 +36,7 @@ package "port.in" {
     +submitResume(sessionId: SessionId, answers: List<InterruptionAnswer>): AnswerDelivery
     +awaitStandstill(turnId: TurnId): Turn
     +awaitStandstill(turnId: TurnId, timeout: Duration): Turn
-    +sessionStatus(sessionId: SessionId): SessionStatus
+    +getSessionStatus(sessionId: SessionId): SessionStatus
     +awaitIdle(sessionId: SessionId): SessionStatus
     +awaitIdle(sessionId: SessionId, timeout: Duration): SessionStatus
     +cancel(turnId: TurnId): void

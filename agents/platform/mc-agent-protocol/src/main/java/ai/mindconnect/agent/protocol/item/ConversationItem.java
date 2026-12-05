@@ -77,30 +77,44 @@ public sealed interface ConversationItem {
      * one such item per open question as its last output, a sub-agent's questions among them.
      *
      * @param requestId what the {@link InterruptionResponse} names: the id of the call that waits
-     * @param kind    discriminator for clients, e.g. "tool_approval",
-     *                "oauth_login", "user_input"
-     * @param payload kind-specific data (tool name and arguments, an
-     *                authorization URL, a question to the user, …)
+     * @param kind      discriminator for clients, e.g. "tool_approval", "oauth_login", "user_input"
+     * @param toolName  the tool of the call that waits
+     * @param details   what whoever answers needs to know: the {@code arguments} of the tool for an
+     *                  approval, the {@code question} to the user, an authorization URL, …
      */
-    record InterruptionRequest(String requestId, String kind, Map<String, Object> payload,
-                               String originResponseId) implements ConversationItem {
+    record InterruptionRequest(String requestId, String kind, String toolName, Map<String, Object> details)
+            implements ConversationItem {
 
         public static final String TOOL_APPROVAL = "tool_approval";
-
-        /** The call this request is about, or {@code null} for other kinds. */
-        public String callId() {
-            Object callId = payload == null ? null : payload.get("callId");
-            return callId == null ? null : String.valueOf(callId);
-        }
     }
 
     /**
-     * The human's answer, sent as input of the next response on the conversation.
+     * The human's answer, sent as input of the next response on the conversation: a decision for a
+     * request of kind {@code tool_approval}, a reply in words for every other kind — never both.
      *
-     * @param approved whether the call may run, for a request of kind {@code tool_approval}; not
-     *                 read for any other kind
-     * @param note     what was said: beside a rejection what the model reads with the refusal, for
-     *                 a request of any other kind the reply in words, which is the call's result
+     * @param approved whether the call may run; {@code null} for a reply in words
+     * @param remember with an approval: the tool is not asked about again in the session
+     * @param note     with a rejection: what the model reads beside the refusal; may be {@code null}
+     * @param text     the reply in words, which is the call's result; {@code null} for a decision
      */
-    record InterruptionResponse(String requestId, boolean approved, String note) implements ConversationItem {}
+    record InterruptionResponse(String requestId, Boolean approved, boolean remember, String note, String text)
+            implements ConversationItem {
+
+        public InterruptionResponse {
+            if (requestId == null) {
+                throw new IllegalArgumentException("An answer names the question it answers");
+            }
+            if ((approved == null) == (text == null)) {
+                throw new IllegalArgumentException("An answer is either a decision (approved) or a reply in words (text)");
+            }
+        }
+
+        public static InterruptionResponse decision(String requestId, boolean approved) {
+            return new InterruptionResponse(requestId, approved, false, null, null);
+        }
+
+        public static InterruptionResponse reply(String requestId, String text) {
+            return new InterruptionResponse(requestId, null, false, null, text);
+        }
+    }
 }

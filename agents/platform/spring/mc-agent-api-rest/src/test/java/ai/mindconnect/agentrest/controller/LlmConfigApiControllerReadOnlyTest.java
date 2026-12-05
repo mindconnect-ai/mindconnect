@@ -29,13 +29,15 @@ class LlmConfigApiControllerReadOnlyTest {
     private final CompositeLlmConfigRepository configs = new CompositeLlmConfigRepository(
             InMemoryLlmConfigRepository.of(), new ReadOnlyLlmConfigRepository(List.of(configured)));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(configs,
-            mock(LlmConfigTestService.class), new LlmConfigService(configs, null))).build();
+            mock(LlmConfigTestService.class), new LlmConfigService(configs, null)))
+            .setControllerAdvice(new ConflictAdvice()).build();
 
     @Test
     void the_config_is_listed_and_cannot_be_deleted() throws Exception {
         mvc.perform(get("/api/llm-configs")).andExpect(status().isOk());
         mvc.perform(delete("/api/llm-configs/" + configured.id().value()))
                 .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("READ_ONLY"))
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("'luna' is read-only")));
         assertThat(configs.findByName("luna")).contains(configured);
     }

@@ -98,7 +98,7 @@ public final class UserMcpDemo {
         try (SessionRuntime runtime = runtimeOver(dataDirectory, encryptionKey, registry)) {
             System.out.println("5. Registered: " + registry.get(McpRegistryAdmin.class).all().stream()
                     .map(server -> server.id().value()).toList());
-            registry.get(UserToolService.class).list(ada).forEach(row ->
+            registry.get(UserToolService.class).getUserTools(ada).forEach(row ->
                     System.out.println("   ada's row " + row.toolName() + ", switched on: " + row.offered()));
         }
     }

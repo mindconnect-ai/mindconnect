@@ -77,12 +77,12 @@ public class DefaultUserService implements UserService {
     }
 
     @Override
-    public Optional<User> find(UserId id) {
+    public Optional<User> findUser(UserId id) {
         return userRepository.findById(id);
     }
 
     @Override
-    public List<User> all() {
+    public List<User> getUsers() {
         return userRepository.findAll();
     }
 

@@ -93,7 +93,7 @@ class ApiUsageExampleTest {
         assertThat(paused.incompleteReason()).isEqualTo(IncompleteReason.WAITING_FOR_ANSWER);
 
         ConversationItem.InterruptionRequest request = lastItemOf(paused, ConversationItem.InterruptionRequest.class);
-        System.out.println("needs approval: " + request.kind() + " " + request.payload());
+        System.out.println("needs approval: " + request.kind() + " " + request.details());
 
         // Later — possibly days later, possibly from another device — the
         // human answers. The loop re-runs, the advisor sees the approval in

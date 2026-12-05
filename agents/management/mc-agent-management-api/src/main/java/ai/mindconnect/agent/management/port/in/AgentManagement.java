@@ -17,9 +17,9 @@ import java.util.function.UnaryOperator;
 public interface AgentManagement {
 
     /** Every agent, by name. */
-    List<ManagedAgent> list();
+    List<ManagedAgent> getAgents();
 
-    Optional<ManagedAgent> find(AgentId id);
+    Optional<ManagedAgent> findAgent(AgentId id);
 
     Optional<ManagedAgent> findByName(String name);
 
@@ -40,7 +40,7 @@ public interface AgentManagement {
      * @param expectedVersion the version the caller read
      * @throws IllegalArgumentException if there is no such agent, or the
      *         change gives it a name another agent has
-     * @throws java.util.ConcurrentModificationException if the agent was
+     * @throws ai.mindconnect.common.StaleVersionException if the agent was
      *         changed since: the caller reads it again and decides
      */
     ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change);

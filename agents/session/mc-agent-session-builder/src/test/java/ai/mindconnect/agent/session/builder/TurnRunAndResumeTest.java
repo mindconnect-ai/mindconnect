@@ -180,7 +180,7 @@ class TurnRunAndResumeTest {
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it"));
 
             // Words answer no approval: the answer is not delivered, and nothing says so but the turn.
-            Turn again = runtime.turnService().resume(waiting.id(), InterruptionAnswer.text("c1", "Go ahead."));
+            Turn again = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.text("c1", "Go ahead.")));
 
             assertThat(again.waitsForAnswer()).isTrue();
             assertThat(again.interruptions()).isEqualTo(waiting.interruptions());

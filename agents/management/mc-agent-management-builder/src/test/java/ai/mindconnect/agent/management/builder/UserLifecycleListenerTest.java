@@ -187,7 +187,7 @@ class UserLifecycleListenerTest {
         Turn waiting = turnService().findUnfinishedTurn(below.id()).orElseThrow();
         runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve("d1"));
 
-        await(() -> turnService().sessionStatus(lead.id()) == SessionStatus.IDLE
+        await(() -> turnService().getSessionStatus(lead.id()) == SessionStatus.IDLE
                 && heard.getLast().equals(new SessionLifecycleEvent.StatusChanged(lead.id(), SessionStatus.IDLE)));
         assertThat(heard).filteredOn(needsApproval::equals).hasSize(1);
         assertThat(heard).extracting(SessionLifecycleEvent::sessionId).containsOnly(lead.id());

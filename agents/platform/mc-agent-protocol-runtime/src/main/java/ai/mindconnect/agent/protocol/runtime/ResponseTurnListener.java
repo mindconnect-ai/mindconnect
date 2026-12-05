@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.protocol.runtime;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -92,14 +90,10 @@ final class ResponseTurnListener implements TurnListener {
     }
 
     /**
-     * The question a tool call waits on, as the item a client answers: its kind, the call, and what
+     * The question a tool call waits on, as the item a client answers: its kind, the tool, and what
      * whoever answers needs to know — the arguments a tool runs with, the question to the user.
      */
     private static ConversationItem.InterruptionRequest toInterruptionRequest(Interruption open) {
-        Map<String, Object> payload = new LinkedHashMap<>(open.details());
-        payload.put("callId", open.id());
-        payload.put("name", open.call().toolName());
-        payload.put("arguments", open.runsWith());
-        return new ConversationItem.InterruptionRequest(open.id(), open.kind(), payload, null);
+        return new ConversationItem.InterruptionRequest(open.id(), open.kind(), open.call().toolName(), open.details());
     }
 }

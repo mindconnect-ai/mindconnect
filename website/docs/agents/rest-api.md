@@ -153,12 +153,29 @@ someone else saved in between:
 - `POST /api/llm-configs`, `POST /api/vector-stores/templates` — the object as
   you read it, `version` included
 
-A stale version answers `409 Conflict`: for an LLM config or a template with
-`error`, `expectedVersion` and `storedVersion`, for an agent with `error` alone,
-for a skill with the reason as plain text. Read the object again and decide what
-to keep. Without a `version` a save overwrites whatever is stored — what an
+A stale version answers `409 Conflict` with the code `STALE_VERSION` and both
+versions. Read the object again and decide what to keep. Without a `version` a save overwrites whatever is stored — what an
 import or a seed wants. A template saved with `"version": 0` is
 refused when one of that name exists already.
+
+### Conflicts
+
+Every `409 Conflict` has the same body, whatever it is about:
+
+```json
+{"error": "Agent planner was changed meanwhile (edited version 3, stored version 5)",
+ "code": "STALE_VERSION", "expectedVersion": 3, "storedVersion": 5}
+```
+
+`expectedVersion` and `storedVersion` are `null` for every code but `STALE_VERSION`.
+
+| `code` | |
+|---|---|
+| `STALE_VERSION` | the object was saved since you read it; nothing was written |
+| `NAME_TAKEN` | another skill has the name |
+| `READ_ONLY` | the LLM config comes from the application's configuration and is changed there |
+| `UNFINISHED_TURN` | the messages to delete belong to a turn that has not ended; cancel the turn first |
+| `WRONG_KIND` | the answer is of another kind than the question, which stays open |
 
 ## OpenAI Responses API
 
@@ -206,10 +223,30 @@ Not supported: client-side function tools — this runtime executes tools
 inside the turn instead of handing them back to the caller —, `instructions`
 (the agent's own hold), skills, and messages with a role other than `user` in
 `input` (the session keeps the earlier turns; continue with
-`previous_response_id`). A turn that waits for an answer ends its response
-`incomplete` with the reason `waiting_for_answer`; what it asks is read and
-answered under [Interruptions](#interruptions), in the session the response
-names as its `conversation`.
+`previous_response_id`).
+
+A turn that waits for an answer ends its response `incomplete` with the reason
+`waiting_for_answer`. What it asks is the last of its `output`, one item per
+question, also in the stream. OpenAI has no such item; the type is Mindconnect's
+own, with the fields of an [interruption](#interruptions):
+
+```json
+{"type": "interruption_request", "id": "call_2", "kind": "tool_approval", "toolName": "bash",
+ "details": {"arguments": {"command": "make deploy"}, "forSession": true}}
+```
+
+The answer is the one item in the `input` of the next response: the question's
+`id` and either a decision (`approved`, with `remember` or `note`) or a reply in
+words (`text`), as on the interruptions resource. The same turn goes on, as a
+new response; when several questions are open, answer them one after the other:
+
+```json
+{"model": "deployer", "previous_response_id": "resp_…",
+ "input": [{"type": "interruption_response", "id": "call_2", "approved": true}]}
+```
+
+An answer nothing waits for, or of another kind than its question, is a 400
+with an `invalid_request_error`; the question of the wrong kind stays open.
 
 A browser app on another origin may call this API, like every REST endpoint
 here: `mindconnect.cors.allowed-origins` (default `*`) says which origins.
@@ -248,9 +285,9 @@ Each event is one JSON frame with a `type`:
 | `token` | `text` — a piece of the answer as it is generated |
 | `thinking` | `text` — a piece of the model's reasoning, before the first `token` of what it led to |
 | `asking_llm` | the loop is waiting on the model |
-| `tool_call_started` | `toolName`, `arguments` — of the first call the model asks for at once; the calls beside it show with their results |
-| `tool_call_result` | `toolName`, `result` — told when the call ends, so calls that run beside each other answer in the order they end; `durationMs` is always 0, the history has the `durationMillis` |
-| `tool_call_failed` | `toolName`, `error`, told like a result; `durationMs` as there |
+| `tool_call_started` | `callId`, `toolName`, `arguments` — one frame for every call, also when the model asks for several at once |
+| `tool_call_result` | `callId`, `toolName`, `result` — the end of the started call with this `callId`, told when it ends: calls that run beside each other answer in the order they end; `durationMs` is how long it ran, without the time an answer took, `null` where nobody measured it |
+| `tool_call_failed` | `callId`, `toolName`, `error`, told like a result; `durationMs` as there, `null` also for a call that never ran |
 | `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_done` carries the sub-agent's answer in `text` |
 | `sub_agent_event` | `taskId`; `inner` is the sub-agent's own frame |
 | `turn_usage` | `inputTokens`, `outputTokens` — what the turn's own model calls cost, without its sub-agents' |
@@ -435,7 +472,7 @@ the question as the frame carries it:
 | `toolName` | the tool of the call that waits |
 | `details` | what whoever answers needs to know: for a `tool_approval` the `arguments` the tool runs with and `forSession` — whether allowing it for the session counts, so a client offers that choice only where it does; for a `user_input` the `question` |
 | `sessionId`, `turnId` | the session and the turn whose call waits — a sub-agent's when one asks |
-| `requestedAt` | when the question was asked; `null` on `interruption_requested`, which is told in that moment |
+| `requestedAt` | when the question was asked; absent on `interruption_requested`, which is told in that moment |
 
 The answer is a plain request; it has no stream of its own. Its body is a
 decision on a `tool_approval`, or a reply in words to every other kind:
@@ -459,16 +496,16 @@ sibling calls of the same tool that are already parked — for a question whose
 became of the answer:
 
 ```json
-{"delivered": true, "turns": ["6f1c…"], "reason": null}
+{"delivered": true, "turns": ["6f1c…"]}
 ```
 
-| status | `delivered` | `reason` | |
-|---|---|---|---|
-| 200 | `true` | — | the call has the answer; `turns` are the turns that go on with it |
-| 404 | `false` | `NOT_OPEN` | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
-| 409 | `false` | `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
-| 400 | | | the body is neither a decision nor a reply, or both (`{"error": …}`) |
-| 404 | | | the session is not the caller's; the body is the server's plain error, without `delivered` |
+| status | body | |
+|---|---|---|
+| 200 | `delivered` is `true` | the call has the answer; `turns` are the turns that go on with it |
+| 404 | `delivered` is `false` | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
+| 409 | a [conflict](#conflicts), `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
+| 400 | `{"error": …}` | the body is neither a decision nor a reply, or both |
+| 404 | the server's plain error, without `delivered` | the session is not the caller's |
 
 The id is enough: the server answers the turn whose call waits, a sub-agent's
 when one asks. The turn goes on at once, and the session stream carries it:
@@ -484,7 +521,7 @@ misses nothing of the continuation.
 A turn that asks the user with `ask_user`, from the first frame to its end:
 
 ```json
-{"type":"tool_call_started","toolName":"ask_user","arguments":{"question":"Which stage?"}}
+{"type":"tool_call_started","callId":"call_2","toolName":"ask_user","arguments":{"question":"Which stage?"}}
 {"type":"interruption_requested",
  "interruption":{"id":"call_2","kind":"user_input","toolName":"ask_user",
                  "details":{"question":"Which stage?"},"sessionId":"…","turnId":"6f1c…"}}
@@ -500,7 +537,7 @@ and on the session stream:
 
 ```json
 {"seq":7,"turnId":"6f1c…","run":1,"event":{"type":"interruption_resolved","interruptionId":"call_2","verdict":"ANSWERED"}}
-{"seq":9,"turnId":"6f1c…","run":1,"event":{"type":"tool_call_result","toolName":"ask_user","result":"On staging","durationMs":0}}
+{"seq":9,"turnId":"6f1c…","run":1,"event":{"type":"tool_call_result","callId":"call_2","toolName":"ask_user","result":"On staging","durationMs":3}}
 {"seq":14,"turnId":"6f1c…","run":1,"event":{"type":"done","verdict":"COMPLETED","text":"Deploying to staging."}}
 ```
 

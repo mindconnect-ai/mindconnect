@@ -224,7 +224,7 @@ class NamespaceServiceTest {
                 .hasMessageContaining("is not an e-mail address");
 
         repository.save(repository.findById(ACME).orElseThrow().withUser(Email.of("a@b@c")));
-        assertThat(service.find(ACME).orElseThrow().users()).containsExactly(Email.of("a@b@c"));
+        assertThat(service.findNamespace(ACME).orElseThrow().users()).containsExactly(Email.of("a@b@c"));
     }
 
     @Test

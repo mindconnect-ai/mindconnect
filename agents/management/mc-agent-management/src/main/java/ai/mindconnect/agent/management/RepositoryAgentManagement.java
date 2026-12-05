@@ -2,13 +2,13 @@ package ai.mindconnect.agent.management;
 
 import java.time.Instant;
 import java.util.Comparator;
-import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
@@ -28,14 +28,14 @@ public final class RepositoryAgentManagement implements AgentManagement {
     }
 
     @Override
-    public List<ManagedAgent> list() {
+    public List<ManagedAgent> getAgents() {
         return agentRepository.findAll().stream()
                 .sorted(Comparator.comparing(agent -> agent.definition().name()))
                 .toList();
     }
 
     @Override
-    public Optional<ManagedAgent> find(AgentId id) {
+    public Optional<ManagedAgent> findAgent(AgentId id) {
         return agentRepository.find(id);
     }
 
@@ -58,8 +58,8 @@ public final class RepositoryAgentManagement implements AgentManagement {
     public ManagedAgent update(AgentId id, long expectedVersion, UnaryOperator<ManagedAgent> change) {
         return agentRepository.update(id, stored -> {
             if (stored.version() != expectedVersion) {
-                throw new ConcurrentModificationException("Agent " + stored.definition().name()
-                        + " was changed since version " + expectedVersion);
+                throw new StaleVersionException("Agent", stored.definition().name(), expectedVersion,
+                        stored.version());
             }
             ManagedAgent changed = change.apply(stored);
             requireFreeName(changed.definition().name(), id);

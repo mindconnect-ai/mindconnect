@@ -7,9 +7,13 @@ import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.responses.wire.ResponseDto;
+import ai.mindconnect.agentrest.dto.InterruptionAnswerJson;
+import ai.mindconnect.agentrest.dto.InterruptionJson;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -78,10 +82,30 @@ public final class ResponsesMapper {
             return new ConversationItem.FunctionCallOutput(
                     text(node, "call_id"), text(node, "output"), false);
         }
+        if ("interruption_response".equals(type)) {
+            return interruptionResponse(node);
+        }
         // Anything else is a shape this server does not accept as input.
         // Silently dropping it would produce an answer to a question the
         // client did not ask.
         throw new IllegalArgumentException("Input items of type '" + type + "' are not supported");
+    }
+
+    /**
+     * The answer to an {@code interruption_request} of an earlier response: its id, and the answer as
+     * the interruptions resource takes it.
+     */
+    private ConversationItem interruptionResponse(JsonNode node) {
+        InterruptionAnswerJson answer;
+        try {
+            answer = json.readerFor(InterruptionAnswerJson.class)
+                    .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(node);
+        } catch (IOException e) {
+            throw new IllegalArgumentException("An 'interruption_response' carries 'id' and either 'approved' "
+                    + "(with 'remember' or 'note') or 'text'", e);
+        }
+        return new ConversationItem.InterruptionResponse(text(node, "id"), answer.approved(),
+                Boolean.TRUE.equals(answer.remember()), answer.note(), answer.text());
     }
 
     // ── Response ────────────────────────────────────────────────────────────
@@ -123,19 +147,19 @@ public final class ResponsesMapper {
             case ConversationItem.Message message -> new ResponseDto.OutputItemDto(
                     id, "message", "completed", role(message),
                     List.of(ResponseDto.ContentPartDto.outputText(messageText(message))),
-                    null, null, null, null, null);
+                    null, null, null, null, null, null);
 
             case ConversationItem.FunctionCall call -> new ResponseDto.OutputItemDto(
                     id, "function_call", "completed", null, null,
-                    call.callId(), call.name(), writeArguments(call.arguments()), null, null);
+                    call.callId(), call.name(), writeArguments(call.arguments()), null, null, null);
 
             case ConversationItem.FunctionCallOutput out -> new ResponseDto.OutputItemDto(
                     id, "function_call_output", out.failed() ? "incomplete" : "completed", null, null,
-                    out.callId(), null, null, out.output(), null);
+                    out.callId(), null, null, out.output(), null, null);
 
             case ConversationItem.Reasoning reasoning -> new ResponseDto.OutputItemDto(
                     id, "reasoning", "completed", null, null, null, null, null, null,
-                    List.of(ResponseDto.ContentPartDto.outputText(reasoning.text())));
+                    List.of(ResponseDto.ContentPartDto.outputText(reasoning.text())), null);
 
             // A sub-agent call is Mindconnect's own; the nearest honest
             // rendering is a function call, so a client at least sees that
@@ -146,7 +170,14 @@ public final class ResponsesMapper {
                     // The task text is not known for every call; the call is shown all the same.
                     writeArguments(Map.of("agent", agentCall.agentName(),
                             "input", agentCall.input() == null ? "" : agentCall.input())),
-                    null, null);
+                    null, null, null);
+
+            // A question of a call that waits for a person. OpenAI has no such item; a type of our
+            // own says it, in the words of the interruptions resource.
+            case ConversationItem.InterruptionRequest asked -> new ResponseDto.OutputItemDto(
+                    null, "interruption_request", null, null, null, null, null, null, null, null,
+                    new InterruptionJson(asked.requestId(), asked.kind(), asked.toolName(), asked.details(),
+                            null, null, null));
 
             default -> null;
         };

@@ -1,6 +1,7 @@
 package ai.mindconnect.agentrest.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +23,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agentrest.dto.AnswerDeliveryJson;
+import ai.mindconnect.agentrest.dto.ConflictJson;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -49,11 +51,11 @@ class SessionTurnsTest {
                 .thenReturn(new AnswerDelivery(List.of(TURN), List.of()));
 
         assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.approve("c1")))
-                .isEqualTo(new AnswerDeliveryJson(true, List.of("t2"), null));
+                .isEqualTo(new AnswerDeliveryJson(true, List.of("t2")));
         assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.approveForSession("c2")))
-                .isEqualTo(new AnswerDeliveryJson(true, List.of("t1", "t2"), null));
+                .isEqualTo(new AnswerDeliveryJson(true, List.of("t1", "t2")));
         assertThat(sessionTurns.submitResume(SESSION, InterruptionAnswer.text("q1", "Berlin")))
-                .isEqualTo(new AnswerDeliveryJson(true, List.of("t1"), null));
+                .isEqualTo(new AnswerDeliveryJson(true, List.of("t1")));
     }
 
     @Test
@@ -63,7 +65,7 @@ class SessionTurnsTest {
                 .thenReturn(new AnswerDelivery(List.of(), List.of(late)));
 
         assertThat(sessionTurns.submitResume(SESSION, late))
-                .isEqualTo(new AnswerDeliveryJson(false, List.of(), AnswerDeliveryJson.Reason.NOT_OPEN));
+                .isEqualTo(AnswerDeliveryJson.notDelivered());
     }
 
     @Test
@@ -73,8 +75,9 @@ class SessionTurnsTest {
                 .thenReturn(new AnswerDelivery(List.of(), List.of(words)));
         when(turns.getOpenInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
 
-        assertThat(sessionTurns.submitResume(SESSION, words))
-                .isEqualTo(new AnswerDeliveryJson(false, List.of(), AnswerDeliveryJson.Reason.WRONG_KIND));
+        assertThatThrownBy(() -> sessionTurns.submitResume(SESSION, words))
+                .isInstanceOfSatisfying(ConflictException.class,
+                        conflict -> assertThat(conflict.code()).isEqualTo(ConflictJson.Code.WRONG_KIND));
     }
 
     @Test

@@ -52,11 +52,11 @@ public class UserTools {
 
     /** What {@code user} keeps, by the name it appears under. */
     public List<UserTool> of(UserId user) {
-        return service().map(service -> service.list(user)).orElse(List.of());
+        return service().map(service -> service.getUserTools(user)).orElse(List.of());
     }
 
     public Optional<UserTool> find(UserId user, UserToolId id) {
-        return service().flatMap(service -> service.find(user, id));
+        return service().flatMap(service -> service.findUserTool(user, id));
     }
 
     /**

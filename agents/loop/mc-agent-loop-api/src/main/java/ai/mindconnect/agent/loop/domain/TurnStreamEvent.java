@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * What the loop reports of a turn: what passes between the model and the
@@ -35,17 +37,14 @@ public sealed interface TurnStreamEvent extends StreamEvent
     static List<TurnStreamEvent> toolEventsOf(TurnMessage message) {
         List<TurnStreamEvent> events = new ArrayList<>();
         if (message.type() == TurnMessage.Type.TOOL_CALL) {
-            List<ToolCall> calls = message.toolCalls();
-            for (int i = 0; i < calls.size(); i++) {
-                ToolCall call = calls.get(i);
-                events.add(new ToolCallStarted(call.callId(), call.toolName(), call.arguments(), i));
-            }
+            message.toolCalls().forEach(call ->
+                    events.add(new ToolCallStarted(call.callId(), call.toolName(), call.arguments())));
         } else if (message.type() == TurnMessage.Type.TOOL_RESULT) {
             String callId = message.callId().orElse("");
             String toolName = message.toolName().orElse("tool");
             events.add(message.failed()
-                    ? new ToolCallFailed(callId, toolName, message.text())
-                    : new ToolCallResult(callId, toolName, message.text()));
+                    ? new ToolCallFailed(callId, toolName, message.text(), message.duration())
+                    : new ToolCallResult(callId, toolName, message.text(), message.duration()));
         }
         return events;
     }
@@ -84,41 +83,52 @@ public sealed interface TurnStreamEvent extends StreamEvent
     }
 
     /**
-     * A tool call the model asked for.
-     *
-     * @param index where the call stands in the model's request, from 0: a
-     *              request may ask for several calls at once
+     * A tool call the model asked for. A request may ask for several calls at once: each is told, in
+     * the order of the request, and ends with a {@link ToolCallResult} or a {@link ToolCallFailed}
+     * of the same {@code callId}.
      */
-    record ToolCallStarted(String callId, String toolName, Map<String, Object> arguments, int index)
+    record ToolCallStarted(String callId, String toolName, Map<String, Object> arguments)
             implements TurnStreamEvent {
         @Override public String kind() {
             return "tool_call_started";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("callId", callId, "toolName", toolName, "arguments", arguments,
-                    "index", index);
+            return StreamEvent.detailsOf("callId", callId, "toolName", toolName, "arguments", arguments);
         }
     }
 
-    record ToolCallResult(String callId, String toolName, String result) implements TurnStreamEvent {
+    /**
+     * A tool call ended with a result.
+     *
+     * @param duration how long the call ran ({@link TurnMessage#duration()}); empty where nobody measured it
+     */
+    record ToolCallResult(String callId, String toolName, String result, Optional<Duration> duration)
+            implements TurnStreamEvent {
         @Override public String kind() {
             return "tool_call_result";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("callId", callId, "toolName", toolName, "result", result);
+            return StreamEvent.detailsOf("callId", callId, "toolName", toolName, "result", result,
+                    "durationMs", duration.map(Duration::toMillis).orElse(null));
         }
     }
 
-    /** A tool call went wrong; the model was told {@code error} and decides. */
-    record ToolCallFailed(String callId, String toolName, String error) implements TurnStreamEvent {
+    /**
+     * A tool call went wrong; the model was told {@code error} and decides.
+     *
+     * @param duration as with a {@link ToolCallResult}; empty also for a call that never ran
+     */
+    record ToolCallFailed(String callId, String toolName, String error, Optional<Duration> duration)
+            implements TurnStreamEvent {
         @Override public String kind() {
             return "tool_call_failed";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("callId", callId, "toolName", toolName, "error", error);
+            return StreamEvent.detailsOf("callId", callId, "toolName", toolName, "error", error,
+                    "durationMs", duration.map(Duration::toMillis).orElse(null));
         }
     }
 

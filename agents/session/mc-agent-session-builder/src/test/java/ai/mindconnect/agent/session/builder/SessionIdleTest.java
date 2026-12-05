@@ -159,7 +159,7 @@ class SessionIdleTest {
 
         assertThat(stopped(turnId).status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
-        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
+        assertThat(turns().getSessionStatus(session.id())).isEqualTo(SessionStatus.IDLE);
         // A turn that has ended already is returned at once.
         assertThat(turnService.awaitStandstill(turnId, Duration.ZERO).status()).isEqualTo(TurnStatus.COMPLETED);
     }
@@ -181,7 +181,7 @@ class SessionIdleTest {
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turns().findUnfinishedTurn(session.id())).isEmpty();
         // The lead's turn has ended, its sub-agent works on: not idle, and a short wait times out.
-        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
+        assertThat(turns().getSessionStatus(session.id())).isEqualTo(SessionStatus.BUSY);
         assertThat(turnService.awaitIdle(session.id(), Duration.ofMillis(300))).isEqualTo(SessionStatus.BUSY);
 
         operatorMayAnswer.complete(null);
@@ -235,7 +235,7 @@ class SessionIdleTest {
         assertThat(open.sessionId()).isNotEqualTo(session.id().value());
 
         assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve("nothing-waits-under-this-id"))).turns().stream().findFirst()).isEmpty();
-        assertThat(turns().sessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
+        assertThat(turns().getSessionStatus(session.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
         // No turn of the lead runs: the caller follows the sub-agent's turn that was answered.
         assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve(open.id()))).turns().stream().findFirst())
                 .contains(open.turnId());

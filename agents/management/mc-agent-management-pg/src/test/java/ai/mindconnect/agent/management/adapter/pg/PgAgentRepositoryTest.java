@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.sql.Connection;
-import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
@@ -14,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
 
+import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.agent.management.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -66,16 +66,16 @@ class PgAgentRepositoryTest {
                         Optional.of("What shall I look up?")));
 
         // The management stamps the agent's id into its definition, for the tools that keep something per agent.
-        assertThat(agents.find(created.id()).orElseThrow().definition())
+        assertThat(agents.findAgent(created.id()).orElseThrow().definition())
                 .isEqualTo(definition("researcher").withMetadata(AgentDefinition.AGENT_ID, created.id().value()));
-        assertThat(agents.find(created.id()).orElseThrow().group()).contains("assistants");
+        assertThat(agents.findAgent(created.id()).orElseThrow().group()).contains("assistants");
 
         ManagedAgent renamed = agents.update(created.id(), 1, agent -> agent.withDefinition(definition("scout")));
 
         assertThat(renamed.version()).isEqualTo(2);
         assertThat(agents.findByName("scout")).isPresent();
         assertThatThrownBy(() -> agents.update(created.id(), 1, agent -> agent))
-                .isInstanceOf(ConcurrentModificationException.class);
+                .isInstanceOf(StaleVersionException.class);
     }
 
     @Test
@@ -85,12 +85,12 @@ class PgAgentRepositoryTest {
         a.create(ManagedAgent.of(definition("researcher")));
         in("b").create(ManagedAgent.of(definition("elsewhere")));
 
-        assertThat(a.list()).extracting(agent -> agent.definition().name()).containsExactly("researcher", "writer");
+        assertThat(a.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("researcher", "writer");
 
         a.delete(writer.id());
 
-        assertThat(a.list()).extracting(agent -> agent.definition().name()).containsExactly("researcher");
-        assertThat(in("b").list()).hasSize(1);
+        assertThat(a.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("researcher");
+        assertThat(in("b").getAgents()).hasSize(1);
     }
 
     @Test

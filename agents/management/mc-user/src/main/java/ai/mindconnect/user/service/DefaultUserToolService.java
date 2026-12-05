@@ -35,7 +35,7 @@ public class DefaultUserToolService implements UserToolService {
     }
 
     @Override
-    public List<UserTool> list(UserId userId) {
+    public List<UserTool> getUserTools(UserId userId) {
         Objects.requireNonNull(userId, "userId");
         return userToolRepository.findByUser(userId).stream()
                 .sorted(Comparator.comparing(UserTool::effectiveName, String.CASE_INSENSITIVE_ORDER))
@@ -44,11 +44,11 @@ public class DefaultUserToolService implements UserToolService {
 
     @Override
     public List<UserTool> forAgent(UserId userId, AgentId agentId) {
-        return list(userId).stream().filter(tool -> tool.appliesTo(agentId)).toList();
+        return getUserTools(userId).stream().filter(tool -> tool.appliesTo(agentId)).toList();
     }
 
     @Override
-    public Optional<UserTool> find(UserId userId, UserToolId id) {
+    public Optional<UserTool> findUserTool(UserId userId, UserToolId id) {
         return userToolRepository.findById(id).filter(tool -> tool.userId().equals(userId));
     }
 
@@ -74,7 +74,7 @@ public class DefaultUserToolService implements UserToolService {
         Objects.requireNonNull(userId, "userId");
         Objects.requireNonNull(change, "change");
         synchronized (lockFor(userId)) {
-            return find(userId, id).map(stored -> {
+            return findUserTool(userId, id).map(stored -> {
                 String alias = stripped(change.alias().orElse(null));
                 requireNameFree(userId, stored.agentId(), alias == null ? stored.toolName() : alias, id);
                 UserTool updated = stored.with(new UserToolChange(Optional.ofNullable(alias), change.description(),
@@ -90,7 +90,7 @@ public class DefaultUserToolService implements UserToolService {
     public Optional<UserTool> updateMembers(UserId userId, UserToolId id, Map<String, UserTool.Member> members) {
         Objects.requireNonNull(userId, "userId");
         synchronized (lockFor(userId)) {
-            return find(userId, id).map(stored -> {
+            return findUserTool(userId, id).map(stored -> {
                 UserTool updated = stored.withMembers(members, clock.instant());
                 userToolRepository.save(updated);
                 return updated;
@@ -101,7 +101,7 @@ public class DefaultUserToolService implements UserToolService {
     @Override
     public boolean remove(UserId userId, UserToolId id) {
         synchronized (lockFor(userId)) {
-            if (find(userId, id).isEmpty()) return false;
+            if (findUserTool(userId, id).isEmpty()) return false;
             userToolRepository.deleteById(id);
             return true;
         }
@@ -110,7 +110,7 @@ public class DefaultUserToolService implements UserToolService {
     @Override
     public Optional<UserTool> setEnabled(UserId userId, UserToolId id, boolean enabled) {
         synchronized (lockFor(userId)) {
-            return find(userId, id).map(stored -> {
+            return findUserTool(userId, id).map(stored -> {
                 UserTool updated = stored.with(UserToolChange.builder(stored).enabled(enabled).build(), clock.instant());
                 userToolRepository.save(updated);
                 return updated;

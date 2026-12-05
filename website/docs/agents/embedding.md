@@ -711,11 +711,11 @@ while (turn.waitsForAnswer()) {
                 ? InterruptionAnswer.approve(open.id())          // approveForSession: for the rest of the session
                 : InterruptionAnswer.reject(open.id(), "not now"));
     }
-    turn = turnService.resume(turn.id(), answers.toArray(InterruptionAnswer[]::new));
+    turn = turnService.resume(turn.id(), answers);
 }
 ```
 
-`resume(turnId, answers…)` answers the turn's own questions and those of a sub-agent it waits
+`resume(turnId, answers)`, with a list or with the answers one by one, answers the turn's own questions and those of a sub-agent it waits
 for; interruptions left unanswered stay open, and the turn comes back with them. An answer is made
 with `approve`, `approveForSession`, `reject` and `text` and read with `approved()`, `remember()` and
 `text()`. It names its call and answers what that call asked last — a call that asks for approval and
@@ -813,7 +813,7 @@ it: it returns `IDLE` once no turn runs or stands in line, no message waits, and
 background still works or has its answer on the way to the session; `NEEDS_APPROVAL` or
 `NEEDS_INPUT` once nothing in the tree works any more and something in it asks, so that
 `getOpenInterruptions` lists all it asks then; `BUSY`
-when the time limit passed first. `sessionStatus(sessionId)` says the same without waiting,
+when the time limit passed first. `getSessionStatus(sessionId)` says the same without waiting,
 `awaitIdle(sessionId)` waits without a time limit; a `SessionListener` is told each change
 instead ([the status and its rule](#what-changes-about-a-session)).
 
@@ -938,7 +938,7 @@ listener hears it for the sessions opened beneath it), `Renamed` (a title was fo
 Work outweighs a question, as a turn stands still only once nothing of it works: a tree that reads
 as asking lists all it asks. `needsAnswer()` is true for `NEEDS_APPROVAL` and `NEEDS_INPUT`.
 `StatusChanged` names the session at the top of the tree and is told only when the status differs
-from the one told last; `turnService.sessionStatus(sessionId)` reads it at any time.
+from the one told last; `turnService.getSessionStatus(sessionId)` reads it at any time.
 
 A list of sessions follows no turn. The management keeps each session's status with the session
 (`ManagedSession.status()`, read with `SessionManagement.getSessions`, `getSession`, and `findSession`

@@ -58,7 +58,7 @@ final class SessionRetentionSchedule implements TaskWorker {
         Set<Namespace> known = new LinkedHashSet<>();
         known.add(startup);
         StartupScope.run(scope, startup, () -> registry.find(NamespaceService.class).ifPresent(namespaces ->
-                namespaces.all().stream().map(NamespaceDefinition::id).forEach(known::add)));
+                namespaces.getNamespaces().stream().map(NamespaceDefinition::id).forEach(known::add)));
         TaskQueue queue = registry.get(TaskQueue.class);
         SessionRetentionSchedule schedule = new SessionRetentionSchedule(queue, scope, registry);
         if (registry.setting(TaskQueuePlugin.RUN_WORKERS)) {

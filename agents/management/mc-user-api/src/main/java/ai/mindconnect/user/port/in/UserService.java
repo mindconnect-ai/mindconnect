@@ -30,10 +30,10 @@ public interface UserService {
      */
     User recordLogin(UserId id, String subject, String issuer, String displayName, String email);
 
-    Optional<User> find(UserId id);
+    Optional<User> findUser(UserId id);
 
     /** Every user this installation has seen — for a screen that lists them, and for finding one by address. */
-    List<User> all();
+    List<User> getUsers();
 
     /**
      * Remembers the namespace {@code id} chose to work in. A user the

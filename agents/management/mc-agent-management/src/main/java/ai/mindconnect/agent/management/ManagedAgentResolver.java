@@ -23,7 +23,7 @@ public final class ManagedAgentResolver implements AgentResolver {
 
     @Override
     public List<AgentDefinition> all() {
-        return agentManagement.list().stream()
+        return agentManagement.getAgents().stream()
                 .filter(agent -> agent.status() == ManagedAgent.Status.ACTIVE)
                 .map(ManagedAgent::definition)
                 .toList();

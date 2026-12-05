@@ -95,7 +95,7 @@ class StoredAgentKeptTest {
             Session session = runtime.sessionRuntime().sessionService().findSession(opened.id()).orElseThrow();
 
             runtime.turnService().run(TurnRequest.text(session.id(), "One."));
-            ManagedAgent current = runtime.agentManagement().find(stored.id()).orElseThrow();
+            ManagedAgent current = runtime.agentManagement().findAgent(stored.id()).orElseThrow();
             runtime.agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
                     agent.definition().withInstructions("Second instructions.").withModel("model-two")));
             runtime.turnService().run(TurnRequest.text(session.id(), "Two."));
@@ -183,7 +183,7 @@ class StoredAgentKeptTest {
     }
 
     private static void edit(ManagementRuntime runtime, ManagedAgent stored, String instructions) {
-        ManagedAgent current = runtime.agentManagement().find(stored.id()).orElseThrow();
+        ManagedAgent current = runtime.agentManagement().findAgent(stored.id()).orElseThrow();
         runtime.agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
                 agent.definition().withInstructions(instructions)));
     }

@@ -1,5 +1,6 @@
 package ai.mindconnect.adminui.ui.controller;
 
+import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.agentrest.auth.CurrentUser;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.adminui.ui.component.AgentFormComponent;
@@ -24,7 +25,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ConcurrentModificationException;
 import java.util.List;
 import java.util.Map;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -61,7 +61,7 @@ public class AgentUiController {
 
     @GetMapping
     public UiPage list(@RequestParam(required = false) String q) {
-        return new AgentListPage(filterAgents(agentManagement.list(), q), q).render();
+        return new AgentListPage(filterAgents(agentManagement.getAgents(), q), q).render();
     }
 
     @PostMapping("/search")
@@ -85,7 +85,7 @@ public class AgentUiController {
 
     /** The form of an agent, or of a new one for {@code null}, with every agent there is to pick from. */
     private AgentFormPage formPage(ManagedAgent agent) {
-        return new AgentFormPage(agent, llmConfigRepository, agentManagement.list(), objectMapper, skills());
+        return new AgentFormPage(agent, llmConfigRepository, agentManagement.getAgents(), objectMapper, skills());
     }
 
     @GetMapping("/{id}")
@@ -107,14 +107,14 @@ public class AgentUiController {
         }
         // Through the management: what else is kept of the session goes with it.
         sessionManagement.delete(sessionId);
-        return agentManagement.find(AgentId.of(idValue))
+        return agentManagement.findAgent(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(detail.of(a, user).refreshSessions()))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/edit")
     public ResponseEntity<UiPage> editForm(@PathVariable("id") String idValue) {
-        return agentManagement.find(AgentId.of(idValue))
+        return agentManagement.findAgent(AgentId.of(idValue))
                 .map(a -> ResponseEntity.ok(formPage(a).render()))
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -151,7 +151,7 @@ public class AgentUiController {
                                     @CurrentUser UserId user) {
         AgentId id = AgentId.of(idValue);
         var body = new FormBody(raw);
-        ManagedAgent existing = agentManagement.find(id).orElse(null);
+        ManagedAgent existing = agentManagement.findAgent(id).orElse(null);
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }
@@ -170,7 +170,7 @@ public class AgentUiController {
         try {
             agentManagement.update(id, opened == null ? existing.version() : opened, stored -> changed);
             return detail(idValue, null, null, user);
-        } catch (ConcurrentModificationException e) {
+        } catch (StaleVersionException e) {
             return ResponseEntity.ok(VersionedForms.changedMeanwhile("Agent '" + existing.definition().name() + "'"));
         }
     }
@@ -181,7 +181,7 @@ public class AgentUiController {
                                @RequestBody Map<String, Object> raw) {
         var body = new FormBody(raw);
         ManagedAgent agent = idValue == null || idValue.isBlank() ? null
-                : agentManagement.find(AgentId.of(idValue)).orElse(null);
+                : agentManagement.findAgent(AgentId.of(idValue)).orElse(null);
         var picker = formComponent(agent);
         return UiPatch.of().patch(UiPatch.Operation.replace("skills",
                 picker.skillsField(AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE)),
@@ -190,7 +190,7 @@ public class AgentUiController {
 
     /** The form of {@code agent} as the edit page shows it; {@code null} for a new one. */
     private AgentFormComponent formComponent(ManagedAgent agent) {
-        return new AgentFormComponent(agent, llmConfigRepository, agentManagement.list(), objectMapper, skills());
+        return new AgentFormComponent(agent, llmConfigRepository, agentManagement.getAgents(), objectMapper, skills());
     }
 
     private SkillRepository skills() {
@@ -200,7 +200,7 @@ public class AgentUiController {
     @PostMapping("/{id}/copy")
     public ResponseEntity<UiPage> copy(@PathVariable("id") String idValue) {
         AgentId id = AgentId.of(idValue);
-        if (agentManagement.find(id).isEmpty()) {
+        if (agentManagement.findAgent(id).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         ManagedAgent copy = agentManagement.copy(id);
@@ -212,10 +212,10 @@ public class AgentUiController {
     @DeleteMapping("/{id}")
     public ResponseEntity<UiPage> delete(@PathVariable("id") String idValue) {
         AgentId id = AgentId.of(idValue);
-        return agentManagement.find(id)
+        return agentManagement.findAgent(id)
                 .map(existing -> {
                     agentManagement.delete(id);
-                    return ResponseEntity.ok(new AgentListPage(agentManagement.list()).render());
+                    return ResponseEntity.ok(new AgentListPage(agentManagement.getAgents()).render());
                 })
                 .orElse(ResponseEntity.notFound().build());
     }

@@ -58,7 +58,7 @@ class SessionEventHubTest {
                 told.add(event.kind());
             }
         });
-        publish(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt"));
+        publish(new TurnStreamEvent.ToolCallResult("c1", "bash", "a.txt", Optional.empty()));
 
         assertThat(told.poll(10, TimeUnit.SECONDS)).isEqualTo("listening " + TURN);
         assertThat(told.poll(10, TimeUnit.SECONDS)).isEqualTo("tool_call_result");

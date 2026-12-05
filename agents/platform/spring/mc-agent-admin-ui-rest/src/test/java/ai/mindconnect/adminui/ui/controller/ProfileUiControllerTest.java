@@ -56,7 +56,7 @@ class ProfileUiControllerTest {
             new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC),
                     java.util.List.of(),
                     // As the server wires it: a namespace lists addresses, the user store has them.
-                    id -> users.find(id).map(ai.mindconnect.user.domain.User::email)
+                    id -> users.findUser(id).map(ai.mindconnect.user.domain.User::email)
                             .flatMap(ai.mindconnect.namespace.domain.Email::parse),
                     "local");
     private final ProfileUiController controller = controller(true);
@@ -262,7 +262,7 @@ class ProfileUiControllerTest {
         assertThat(users.activeNamespace(UserId.of("bob"))).contains(Namespace.DEFAULT);
 
         assertThat(json(controller.delete(user("alice"), "acme", new MockHttpServletRequest()))).contains("Deleted");
-        assertThat(namespaces.find(new Namespace("acme"))).isEmpty();
+        assertThat(namespaces.findNamespace(new Namespace("acme"))).isEmpty();
         assertThat(json(controller.delete(user("alice"), Namespace.DEFAULT.value(), new MockHttpServletRequest()))).contains("Not deleted");
     }
 

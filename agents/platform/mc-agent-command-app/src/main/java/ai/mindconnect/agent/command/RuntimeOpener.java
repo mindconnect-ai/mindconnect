@@ -94,7 +94,7 @@ final class RuntimeOpener {
     private ManagementRuntime claimed(ManagementRuntime runtime) {
         try {
             runtime.sessionManagement().getSessions(SessionSpec.LOCAL_USER);
-            runtime.namespaceService().all();
+            runtime.namespaceService().getNamespaces();
             return runtime;
         } catch (RuntimeException e) {
             runtime.close();

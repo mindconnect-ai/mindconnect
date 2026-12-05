@@ -164,7 +164,7 @@ public class NamespaceUiController {
     @GetMapping("/{id}/environment/new")
     public UiPatch newVariable(@CurrentUser UserId me, @PathVariable("id") String id) {
         Namespace namespace = new Namespace(id);
-        return namespaceService.find(namespace)
+        return namespaceService.findNamespace(namespace)
                 .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
                 .map(ns -> dialog(ENVIRONMENT_DIALOG_ID, "Add variable to " + ns.label(), environmentForm(id, null)))
                 .orElseGet(() -> UiPatch.of().toast(UiToast.error("Only an admin of '" + id + "' sets its variables.")

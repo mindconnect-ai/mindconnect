@@ -30,7 +30,7 @@ class UserServiceTest {
 
         assertThat(user.createdAt()).isEqualTo(clock.instant());
         assertThat(user.lastLoginAt()).isEqualTo(clock.instant());
-        assertThat(service.find(ALICE)).contains(user);
+        assertThat(service.findUser(ALICE)).contains(user);
     }
 
     @Test
@@ -53,7 +53,7 @@ class UserServiceTest {
     void setEnvironmentCreatesTheRecordOfAnUnseenUser_andRefusesABadName() {
         service.setEnvironment(UserId.of("carol"), Map.of("KEY", "v"));
 
-        assertThat(service.find(UserId.of("carol"))).get().extracting(User::environment).isEqualTo(Map.of("KEY", "v"));
+        assertThat(service.findUser(UserId.of("carol"))).get().extracting(User::environment).isEqualTo(Map.of("KEY", "v"));
         assertThatThrownBy(() -> service.setEnvironment(ALICE, Map.of("bad name", "v")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("bad name");
 
@@ -111,7 +111,7 @@ class UserServiceTest {
         clock.advance(DefaultUserService.LOGIN_RESOLUTION.plusSeconds(1));
         service.recordLogin(ALICE, "sub-1", "iss", "Alice Smith", "alice@example.com");
         assertThat(service.activeNamespace(ALICE)).contains(new ai.mindconnect.agent.scope.Namespace("acme"));
-        assertThat(service.find(ALICE)).map(User::displayName).contains("Alice Smith");
+        assertThat(service.findUser(ALICE)).map(User::displayName).contains("Alice Smith");
     }
 
     @Test

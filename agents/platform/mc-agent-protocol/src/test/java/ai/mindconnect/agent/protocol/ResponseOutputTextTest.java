@@ -42,7 +42,7 @@ class ResponseOutputTextTest {
     void emptyWhenNoAssistantTextYet() {
         Response r = completed(
                 ConversationItem.Message.user("restart the cluster"),
-                new ConversationItem.InterruptionRequest("req1", "tool_approval", Map.of(), "resp_origin"));
+                new ConversationItem.InterruptionRequest("req1", "tool_approval", "bash", Map.of()));
 
         assertThat(r.outputText()).isEmpty();
     }

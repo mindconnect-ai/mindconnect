@@ -698,7 +698,7 @@ class ChatTurnDrawingTest {
         controller.interruptionAnswered(chat.value(), "h1", true, false, null, ALICE);
 
         // The sub-agent's turn ends, and its report starts a turn of the chat, which ends too.
-        eventually(() -> registry.get(TurnService.class).sessionStatus(chat)
+        eventually(() -> registry.get(TurnService.class).getSessionStatus(chat)
                 == ai.mindconnect.agent.session.domain.SessionStatus.IDLE);
         assertThat(rendered()).contains(TaskCardComponent.historicSubAgentHeader("helper"))
                 .doesNotContain(TaskCardComponent.runningSubAgentHeader("helper")).doesNotContain("interruption-h1");

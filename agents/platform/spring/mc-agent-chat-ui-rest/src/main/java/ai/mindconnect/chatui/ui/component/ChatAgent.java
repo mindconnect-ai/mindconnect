@@ -37,7 +37,7 @@ public final class ChatAgent {
         String id = agentDefinition.metadata().get(AgentDefinition.AGENT_ID) instanceof String stored ? stored
                 : chat.agentId().map(named -> named.value()).orElse(null);
         Optional<ManagedAgent> origin = id == null ? Optional.empty()
-                : agentManagement.find(AgentId.of(id));
+                : agentManagement.findAgent(AgentId.of(id));
         Optional<Instant> now = Optional.of(Instant.now());
         return new ManagedAgent(id == null ? null : AgentId.of(id), agentDefinition,
                 origin.flatMap(ManagedAgent::group), origin.flatMap(ManagedAgent::icon),

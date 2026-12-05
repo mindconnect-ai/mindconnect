@@ -94,7 +94,7 @@ public final class ExtensionPlugin implements Plugin {
     private static Optional<String> currentBrand(PluginRegistry registry) {
         Optional<NamespaceService> namespaces = registry.find(NamespaceService.class);
         if (namespaces.isEmpty()) return Optional.empty();
-        return namespaces.get().find(registry.get(ScopeSupplier.class).namespace())
+        return namespaces.get().findNamespace(registry.get(ScopeSupplier.class).namespace())
                 .map(NamespaceDefinition::brand).map(Namespace::value);
     }
 

@@ -1,5 +1,8 @@
 package ai.mindconnect.agentrest.controller;
 
+import ai.mindconnect.agentrest.dto.ConflictJson;
+import ai.mindconnect.agentrest.service.ConflictException;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.skill.domain.Skill;
@@ -8,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A skill is looked up by name, so the API refuses a name no model could type
@@ -34,12 +38,16 @@ class SkillApiControllerTest {
     @Test
     void aNameAnotherSkillHasIsAConflict_onCreateAndOnRename() {
         assertThat(controller.create(request("release")).getStatusCode().value()).isEqualTo(200);
-        assertThat(controller.create(request("Release")).getStatusCode().value()).isEqualTo(409);
+        assertNameTaken(() -> controller.create(request("Release")));
 
         Skill other = (Skill) controller.create(request("hotfix")).getBody();
-        assertThat(controller.update(other.id().value(), request("release")).getStatusCode().value())
-                .isEqualTo(409);
+        assertNameTaken(() -> controller.update(other.id().value(), request("release")));
         assertThat(repository.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
+    }
+
+    private static void assertNameTaken(ThrowingCallable save) {
+        assertThatThrownBy(save).isInstanceOfSatisfying(ConflictException.class,
+                conflict -> assertThat(conflict.code()).isEqualTo(ConflictJson.Code.NAME_TAKEN));
     }
 
     @Test

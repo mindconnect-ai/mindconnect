@@ -409,7 +409,7 @@ class TurnWatchTest {
         tell(text(CHAT, FIRST, "Let me run it."));
         tellEnded(turn(CHAT, FIRST, TurnStatus.CANCELLED));
         // Told as a call's own result is: its event, then the stored message.
-        tell(event(CHAT, FIRST, new ai.mindconnect.agent.loop.domain.TurnStreamEvent.ToolCallFailed("c1", "bash", "Cancelled")));
+        tell(event(CHAT, FIRST, new ai.mindconnect.agent.loop.domain.TurnStreamEvent.ToolCallFailed("c1", "bash", "Cancelled", Optional.empty())));
         tell(event(CHAT, FIRST, closing));
 
         assertThat(drawings).as("the turn that ended is not drawn anew").hasSize(1);
@@ -424,7 +424,7 @@ class TurnWatchTest {
 
         // A call that passed its cancel check before the stop tells what it asks, and a piece comes late.
         tell(asked(question("c1", CHAT, FIRST)));
-        tell(event(CHAT, FIRST, new TurnStreamEvent.ToolCallFailed("c1", "deploy", "Cancelled")));
+        tell(event(CHAT, FIRST, new TurnStreamEvent.ToolCallFailed("c1", "deploy", "Cancelled", Optional.empty())));
         tell(text(CHAT, FIRST, "late"));
 
         assertThat(drawings).as("nobody would end it").hasSize(1);

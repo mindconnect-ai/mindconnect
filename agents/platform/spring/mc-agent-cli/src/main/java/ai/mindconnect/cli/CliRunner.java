@@ -585,6 +585,7 @@ public class CliRunner implements CommandLineRunner {
         boolean[] inStatus = {false};       // true while a status line is being shown
         boolean[] textActive = {false};     // true while we are currently printing tokens on a line
         int[] toolCallCount = {0};
+        ToolCallLine toolCallLine = new ToolCallLine();
         int[] streamedLines = {0};
         StringBuilder[] streamed = {new StringBuilder()};
         AtomicBoolean streamDone = new AtomicBoolean(false);
@@ -626,16 +627,14 @@ public class CliRunner implements CommandLineRunner {
                     }
                     case TurnEventView.ToolCallStarted s -> {
                         endTextLine(textActive, streamedLines);
-                        String label = truncate(formatArgs(s.arguments()), 60);
-                        String status = "  ⚙ " + s.toolName() + (label.isEmpty() ? "" : "(" + label + ")") + "…";
-                        System.out.print("\r\033[K" + status);
+                        System.out.print("\r\033[K  " + toolCallLine.started(s));
                         System.out.flush();
                         inStatus[0] = true;
                     }
                     case TurnEventView.ToolCallResult r -> {
                         endTextLine(textActive, streamedLines);
                         toolCallCount[0]++;
-                        System.out.print("\r\033[K  ✓ " + r.toolName());
+                        System.out.print("\r\033[K  " + toolCallLine.ended(r.callId(), "✓ " + r.toolName()));
                         System.out.flush();
                         inStatus[0] = true;
                     }
@@ -647,7 +646,8 @@ public class CliRunner implements CommandLineRunner {
                     case TurnEventView.ToolCallFailed f -> {
                         endTextLine(textActive, streamedLines);
                         toolCallCount[0]++;
-                        System.out.print("\r\033[K  ✗ " + f.toolName() + ": " + f.error());
+                        System.out.print("\r\033[K  "
+                                + toolCallLine.ended(f.callId(), "✗ " + f.toolName() + ": " + f.error()));
                         System.out.flush();
                         inStatus[0] = true;
                     }
@@ -810,9 +810,7 @@ public class CliRunner implements CommandLineRunner {
                 return 1;
             }
             case TurnEventView.ToolCallStarted s -> {
-                String label = truncate(formatArgs(s.arguments()), 60);
-                System.out.println("\033[90m" + indent + "⚙ " + s.toolName()
-                        + (label.isEmpty() ? "" : "(" + label + ")") + "…\033[0m");
+                System.out.println("\033[90m" + indent + "⚙ " + ToolCallLine.label(s) + "…\033[0m");
                 return 1;
             }
             case TurnEventView.ToolCallResult r -> {
@@ -925,14 +923,6 @@ public class CliRunner implements CommandLineRunner {
         if (s == null) return false;
         String t = s.trim().toLowerCase(java.util.Locale.ROOT);
         return t.equals("last") || t.equals("now") || t.equals("end");
-    }
-
-    private String formatArgs(java.util.Map<String, Object> args) {
-        if (args == null || args.isEmpty()) return "";
-        return args.entrySet().stream()
-                .map(e -> e.getValue() != null ? e.getValue().toString() : "")
-                .filter(v -> !v.isEmpty())
-                .findFirst().orElse("");
     }
 
     private void printBanner() {

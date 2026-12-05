@@ -127,7 +127,7 @@ public class ProfileUiController {
     @GetMapping
     public UiPage profile(@CurrentUser UserId id, @AuthenticationPrincipal OidcUser principal) {
         return new ProfilePage(
-                new ProfilePage.Account(id, namespaceService.actor(id), userService.find(id).orElse(null),
+                new ProfilePage.Account(id, namespaceService.actor(id), userService.findUser(id).orElse(null),
                         principal == null ? null : principal.getFullName(), principal == null ? null : principal.getEmail(),
                         tokens.list(id), authEnabled),
                 new ProfilePage.NamespaceChoice(offer.servedFor(id), namespaceService.defaultNamespace(),
@@ -175,7 +175,7 @@ public class ProfileUiController {
             return UiPatch.of().toast(UiToast.info("The default namespace is open to every signed-in user.")
                     .title("Nobody to invite"));
         }
-        return namespaceService.find(namespace)
+        return namespaceService.findNamespace(namespace)
                 .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
                 .map(ns -> dialog(INVITE_DIALOG_ID, "Invite into " + ns.label(), ProfilePage.inviteForm(ns, null)))
                 .orElseGet(() -> UiPatch.of().toast(UiToast.error("Only an admin of '" + id + "' invites.")
@@ -194,7 +194,7 @@ public class ProfileUiController {
             role = NamespaceRole.of(body.str("role"));
             invitee = members.invite(namespace, me, body.str("email"), role);
         } catch (IllegalArgumentException e) {
-            return namespaceService.find(namespace)
+            return namespaceService.findNamespace(namespace)
                     .filter(ns -> ns.isAdmin(namespaceService.actor(me)))
                     .map(ns -> dialog(INVITE_DIALOG_ID, "Invite into " + ns.label(), ProfilePage.inviteForm(ns, e.getMessage())))
                     .orElseGet(() -> UiPatch.of().patch(UiPatch.Operation.remove(INVITE_DIALOG_ID))

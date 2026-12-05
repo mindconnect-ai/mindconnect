@@ -261,7 +261,7 @@ public class SessionAutoConfiguration {
             NamespaceService service = namespaces.getIfAvailable();
             new StoredSecretRewrite(key, llmConfigs.getObject(), vectorStores.getObject(), scope).rewriteIn(service == null
                     ? List.of(startup)
-                    : service.all().stream().map(NamespaceDefinition::id).toList());
+                    : service.getNamespaces().stream().map(NamespaceDefinition::id).toList());
         });
     }
 

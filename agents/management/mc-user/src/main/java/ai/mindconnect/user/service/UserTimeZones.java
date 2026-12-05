@@ -49,7 +49,7 @@ public class UserTimeZones implements UserTimeZone {
         if (user == null) return fallback.get();
         String stored;
         try {
-            stored = userService.find(user).map(User::timeZone).orElse(null);
+            stored = userService.findUser(user).map(User::timeZone).orElse(null);
         } catch (RuntimeException e) {
             log.warn("Could not read the time zone of {}; using the installation's: {}", user.value(), e.toString());
             return fallback.get();

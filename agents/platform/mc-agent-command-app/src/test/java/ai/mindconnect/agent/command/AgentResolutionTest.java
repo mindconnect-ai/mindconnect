@@ -141,7 +141,7 @@ class AgentResolutionTest {
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
                 .dataDirectory(home.resolve("data")).build()) {
-            ManagedAgent keeper = runtime.agentManagement().list().getFirst();
+            ManagedAgent keeper = runtime.agentManagement().getAgents().getFirst();
             runtime.agentManagement().update(keeper.id(), keeper.version(), stored -> stored.withDefinition(
                     new AgentDefinition("keeper", "Keeps.", "You keep as edited.", ModelSettings.NONE,
                             ToolBinding.allOf("file_read", "grep"), 10, Map.of())));

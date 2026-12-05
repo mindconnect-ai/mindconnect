@@ -86,7 +86,7 @@ final class StopWaiters implements TaskListener {
         this.scope = scope;
     }
 
-    SessionStatus sessionStatus(SessionId sessionId) {
+    SessionStatus getSessionStatus(SessionId sessionId) {
         return statusReader.status(sessionId);
     }
 

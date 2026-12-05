@@ -58,7 +58,7 @@ public class NamespaceMembers {
      */
     public Email invite(Namespace namespace, UserId inviter, String email, NamespaceRole role) {
         NamespaceDefinition ns = namespaceService.isAdmin(inviter, namespace)
-                ? namespaceService.find(namespace).orElse(null)
+                ? namespaceService.findNamespace(namespace).orElse(null)
                 : null;
         if (ns == null) {
             throw new IllegalArgumentException("Only an admin of '" + namespace.value() + "' may invite into it");
@@ -96,7 +96,7 @@ public class NamespaceMembers {
 
     /** Deletes the namespace with everything in it; every member's remembered choice moves on. */
     public void delete(Namespace namespace, UserId actor) {
-        Set<Email> listed = namespaceService.find(namespace).map(NamespaceMembers::everyone).orElse(Set.of());
+        Set<Email> listed = namespaceService.findNamespace(namespace).map(NamespaceMembers::everyone).orElse(Set.of());
         namespaceService.delete(namespace, actor);
         seeding.ifAvailable(seeded -> seeded.deleted(namespace));
         forget(namespace, listed);
@@ -131,7 +131,7 @@ public class NamespaceMembers {
      */
     private void forget(Namespace gone, Set<Email> entries) {
         if (entries.isEmpty()) return;
-        for (User user : userService.all()) {
+        for (User user : userService.getUsers()) {
             if (!entries.contains(namespaceService.actor(user.id()).email())) continue;
             if (userService.activeNamespace(user.id()).filter(gone::equals).isPresent()) {
                 userService.selectNamespace(user.id(), namespaceService.defaultNamespace());

@@ -65,7 +65,7 @@ class ManagementRuntimeBuilderTest {
         }
 
         try (ManagementRuntime after = runtime()) {
-            assertThat(after.agentManagement().find(created.id())).map(agent -> agent.definition().name()).contains("assistant");
+            assertThat(after.agentManagement().findAgent(created.id())).map(agent -> agent.definition().name()).contains("assistant");
         }
     }
 
@@ -144,7 +144,7 @@ class ManagementRuntimeBuilderTest {
     void a_plugin_of_a_kind_left_out_that_the_program_hands_over_is_installed() {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer(ANSWER))
                 .dataDirectory(data).without(NamespacePlugin.class).plugin(new NamespacePlugin()).build()) {
-            assertThat(runtime.namespaceService().all()).isNotNull();
+            assertThat(runtime.namespaceService().getNamespaces()).isNotNull();
         }
     }
 }

@@ -2,11 +2,11 @@ package ai.mindconnect.agent.session.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.function.UnaryOperator;
+import java.util.Optional;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -68,19 +69,40 @@ class TurnWorkAtStartTest {
     private SessionId answeredIn;
     private TurnId answered;
 
+    /** The stored messages, and who wants to know when a session's are read. */
+    private record WatchedMessageRepository(SessionMessageRepository messages, Consumer<SessionId> onRead)
+            implements SessionMessageRepository {
+
+        @Override
+        public List<StoredMessage> findBySession(SessionId session) {
+            onRead.accept(session);
+            return messages.findBySession(session);
+        }
+
+        @Override
+        public List<StoredMessage> append(SessionId session, List<TurnMessage> appended) {
+            return messages.append(session, appended);
+        }
+
+        @Override
+        public void restore(SessionId session, List<StoredMessage> stored) {
+            messages.restore(session, stored);
+        }
+
+        @Override
+        public Optional<StoredMessage> update(SessionId session, String messageId, UnaryOperator<TurnMessage> change) {
+            return messages.update(session, messageId, change);
+        }
+
+        @Override
+        public int deleteRange(SessionId session, long from, long to) {
+            return messages.deleteRange(session, from, to);
+        }
+    }
+
     /** @param onRead told the session each time its messages are read */
     private SessionRuntime runtime(LocalTaskQueue queue, PluginRegistry registry, Consumer<SessionId> onRead) {
-        SessionMessageRepository read = (SessionMessageRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
-                new Class<?>[] {SessionMessageRepository.class}, (proxy, method, arguments) -> {
-                    if (method.getName().equals("findBySession")) {
-                        onRead.accept((SessionId) arguments[0]);
-                    }
-                    try {
-                        return method.invoke(messages, arguments);
-                    } catch (InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                });
+        SessionMessageRepository read = new WatchedMessageRepository(messages, onRead);
         return new SessionRuntimeBuilder().registry(registry).modelGateway(model).agent(AGENT)
                 .tool(Tool.needingApproval(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed")))
                 .plugin(Plugin.of("shared-stores", into -> {

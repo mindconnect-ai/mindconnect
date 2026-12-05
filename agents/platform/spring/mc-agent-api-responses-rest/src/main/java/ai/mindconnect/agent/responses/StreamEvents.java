@@ -212,7 +212,8 @@ public final class StreamEvents {
             return item;
         }
         return new ResponseDto.OutputItemDto(item.id(), item.type(), "in_progress", item.role(),
-                List.of(), item.callId(), item.name(), item.arguments(), item.output(), item.summary());
+                List.of(), item.callId(), item.name(), item.arguments(), item.output(), item.summary(),
+                item.interruption());
     }
 
     private static boolean carriesText(ResponseDto.OutputItemDto item) {
