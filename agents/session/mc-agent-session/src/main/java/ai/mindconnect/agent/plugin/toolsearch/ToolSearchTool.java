@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.plugin.toolsearch;
 
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import ai.mindconnect.agent.session.port.out.ToolActivation;
 import java.util.Locale;
@@ -62,10 +64,14 @@ final class ToolSearchTool implements Tool {
                 .filter(ToolBinding::deferred)
                 .map(ToolBinding::name)
                 .toList();
-        List<String> words = List.of(query.toLowerCase(Locale.ROOT).split("\\s+"));
+        List<String> words = Arrays.stream(query.toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}_]+"))
+                .filter(word -> !word.isEmpty())
+                .toList();
         List<ToolDefinition> found = everyTool.get().toolDefinitions().stream()
                 .filter(tool -> deferred.contains(tool.name()))
-                .filter(tool -> matches(tool, words))
+                .filter(tool -> score(tool, words) > 0)
+                .sorted(Comparator.comparingInt((ToolDefinition tool) -> score(tool, words)).reversed()
+                        .thenComparing(ToolDefinition::name))
                 .limit(MAX_RESULTS)
                 .toList();
         if (found.isEmpty()) {
@@ -78,8 +84,12 @@ final class ToolSearchTool implements Tool {
         return ToolOutput.ok(text.toString());
     }
 
-    private static boolean matches(ToolDefinition tool, List<String> words) {
-        String text = (tool.name() + " " + tool.description()).toLowerCase(Locale.ROOT);
-        return words.stream().anyMatch(text::contains);
+    /** Each word found in the name counts 3, in the description 1: the name says best what a tool is for. */
+    private static int score(ToolDefinition tool, List<String> words) {
+        String name = tool.name().toLowerCase(Locale.ROOT);
+        String description = tool.description().toLowerCase(Locale.ROOT);
+        return words.stream()
+                .mapToInt(word -> (name.contains(word) ? 3 : 0) + (description.contains(word) ? 1 : 0))
+                .sum();
     }
 }
