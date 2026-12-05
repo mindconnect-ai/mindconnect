@@ -301,6 +301,22 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
+    public Set<String> connectionProvidersOf(String toolName) {
+        if (toolName == null) return Set.of();
+        ToolFactory factory = factoriesByName.get(toolName);
+        if (factory != null) {
+            return factory.connectionSpec().map(spec -> Set.of(spec.provider())).orElse(Set.of());
+        }
+        for (MultiToolProvider provider : ready()) {
+            if (provider.toolNames().contains(toolName)) {
+                return provider.connectionSpec().map(spec -> Set.of(spec.provider()))
+                        .orElseGet(() -> Set.copyOf(provider.connectionProviders(toolName)));
+            }
+        }
+        return Set.of();
+    }
+
+    @Override
     public Optional<ConnectionTester> connectionTesterOf(String provider) {
         if (provider == null) return Optional.empty();
         for (ToolFactory factory : factoriesByName.values()) {

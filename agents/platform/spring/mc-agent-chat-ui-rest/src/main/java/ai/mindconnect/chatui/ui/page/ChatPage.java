@@ -146,9 +146,11 @@ public final class ChatPage {
     /**
      * Just the conversation, so a host can put it in its own shell.
      *
-     * @param questions the open questions of the session tree, below the messages
+     * @param questions       the open questions of the session tree, below the messages
+     * @param connectionBadge over the composer: what stands between the agent's tools and
+     *                        their accounts ({@code ConnectionChips#badge}); null for nothing
      */
-    public UiSection renderContent(UiList questions) {
+    public UiSection renderContent(UiList questions, ai.mindconnect.ui.model.UiNode connectionBadge) {
         var chatPanel = UiSection.of("chat-panel-" + session.id().value(), null);
         AgentChangedNotice.of(session).ifPresent(notice -> chatPanel.section("notice", null, notice));
         chatPanel.section("messages", null,
@@ -157,8 +159,9 @@ public final class ChatPage {
                                         .child(messageListComponent.render())
                                         .child(questions)
                                         .withCssClass("chat-feed"))
-                                .stickToLatest(true))
-                .section("input",    null, chatForm.render());
+                                .stickToLatest(true));
+        if (connectionBadge != null) chatPanel.section("connections", null, connectionBadge);
+        chatPanel.section("input", null, chatForm.render());
 
         return UiSection.of("session-" + session.id().value(), null)
                 .section("chat", null, chatPanel)

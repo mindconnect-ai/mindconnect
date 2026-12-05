@@ -57,6 +57,16 @@ public interface ToolRegistry {
     /** The account one tool runs on, so a screen can ask which one before the tool is ever called. */
     default Optional<ConnectionSpec> connectionSpecOf(String toolName) { return Optional.empty(); }
 
+    /**
+     * The providers whose accounts one tool can run on: the provider of its
+     * {@link #connectionSpecOf spec}, or, for a tool that works on every kind
+     * of account (the mail tools), the providers of those accounts. Empty for
+     * a tool that needs no account.
+     */
+    default Set<String> connectionProvidersOf(String toolName) {
+        return connectionSpecOf(toolName).map(spec -> Set.of(spec.provider())).orElse(Set.of());
+    }
+
     /** The first tester a source declaring {@code provider} offers. */
     default Optional<ConnectionTester> connectionTesterOf(String provider) { return Optional.empty(); }
 

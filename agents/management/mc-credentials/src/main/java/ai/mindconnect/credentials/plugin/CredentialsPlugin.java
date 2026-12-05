@@ -13,7 +13,6 @@ import ai.mindconnect.credentials.adapter.env.EncryptingConnectionRepository;
 import ai.mindconnect.credentials.adapter.env.EncryptingOAuthProviderRepository;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.adapter.memory.InMemoryOAuthProviderRepository;
-import ai.mindconnect.credentials.adapter.tool.RefreshingConnections;
 import ai.mindconnect.credentials.adapter.tool.ServiceConnections;
 import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.credentials.oauth.OAuthFlow;
@@ -77,8 +76,8 @@ public final class CredentialsPlugin implements Plugin {
         registry.provide(OAuthFlow.class, () -> new OAuthFlow(registry.get(ObjectMapper.class)));
         registry.provide(OAuthConnections.class, () -> new OAuthConnections(registry.get(ConnectionService.class),
                 registry.get(OAuthProviderRepository.class), registry.get(OAuthFlow.class)));
-        registry.provide(Connections.class, () -> new RefreshingConnections(
-                new ServiceConnections(registry.get(ConnectionService.class)), registry.get(OAuthConnections.class)));
+        registry.provide(Connections.class, () -> new ServiceConnections(
+                registry.get(ConnectionService.class), registry.get(OAuthConnections.class)::ensureFresh));
     }
 
     /** What an earlier encryption scheme wrote is rewritten, and the class path's OAuth apps are stored. */

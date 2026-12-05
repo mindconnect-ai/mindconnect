@@ -65,7 +65,21 @@ public final class ToolPickerComponent {
                               Map<String, ToolState> states, Map<String, String> subgroups,
                               BiFunction<String, ToolState, UiTrigger> toolClick,
                               BiFunction<String, ToolState, UiTrigger> groupClick) {
+        return node(byGroup, states, subgroups, toolClick, groupClick, ConnectionChips.ForPicker.NONE);
+    }
+
+    /**
+     * With the accounts the groups run on: a group's chips sit in its heading,
+     * and the check — fired once the picker is on screen — brings them back
+     * with each account tried out.
+     */
+    public static UiNode node(Map<String, ? extends Collection<String>> byGroup,
+                              Map<String, ToolState> states, Map<String, String> subgroups,
+                              BiFunction<String, ToolState, UiTrigger> toolClick,
+                              BiFunction<String, ToolState, UiTrigger> groupClick,
+                              ConnectionChips.ForPicker forPicker) {
         var body = UiStack.of(BODY_ID).gap(12);
+        Map<String, UiNode> chips = forPicker.chips();
 
         // Counted over the rows the picker shows, as onCount does.
         var shown = offered(byGroup);
@@ -86,10 +100,17 @@ public final class ToolPickerComponent {
                 rows.item(row(group, name, subgroups.get(name),
                         states.getOrDefault(name, ToolState.OFF), toolClick));
             }
-            var groupItem = UiList.Item.of(gid, "")
-                    .content(rows)
-                    .collapsible(displayGroup(group) + "  ·  " + reachable + " of " + sorted.size(),
-                            reachable > 0, gid + "-sum");
+            String heading = displayGroup(group) + "  ·  " + reachable + " of " + sorted.size();
+            var groupItem = UiList.Item.of(gid, "").content(rows);
+            UiNode chipRow = chips.get(group);
+            if (chipRow == null) {
+                groupItem.collapsible(heading, reachable > 0, gid + "-sum");
+            } else {
+                groupItem.collapsible(UiStack.of(gid + "-heading").direction(UiStack.Direction.HORIZONTAL).gap(8)
+                        .child(UiText.of(gid + "-sum", heading))
+                        .child(chipRow)
+                        .withCssClass("chat-conn-heading"), reachable > 0);
+            }
             // The group's switch shows a state only when all its tools share it.
             var common = sorted.stream().map(n -> states.getOrDefault(n, ToolState.OFF))
                     .distinct().toList();
@@ -99,6 +120,13 @@ public final class ToolPickerComponent {
             groups.item(groupItem);
         });
         body.child(groups);
+
+        if (forPicker.check() != null) {
+            // chat-ui.js clicks it once it is on screen: the picker opens at once, the checks follow.
+            UiText checkNow = UiText.of("chat-tools-conn-check", "").withCssClass("chat-autoload");
+            checkNow.setOnClick(forPicker.check());
+            body.child(checkNow.hidden());
+        }
 
         if (searchable > 0) {
             body.child(UiText.of("chat-tools-search-hint",

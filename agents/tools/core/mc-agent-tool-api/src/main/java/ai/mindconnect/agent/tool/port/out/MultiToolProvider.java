@@ -51,6 +51,14 @@ public interface MultiToolProvider {
      */
     default Optional<ConnectionSpec> connectionSpec() { return Optional.empty(); }
 
+    /**
+     * For a provider without a {@link #connectionSpec()} whose tools run on
+     * accounts other sources declare — the mail tools on every mailbox — the
+     * providers of those accounts, so a screen can say whether the user has
+     * one. Empty for a tool that needs no account.
+     */
+    default Set<String> connectionProviders(String toolName) { return Set.of(); }
+
     /** A way to try a connection out without a tool call; empty offers no test button. */
     default Optional<ConnectionTester> connectionTester() { return Optional.empty(); }
 

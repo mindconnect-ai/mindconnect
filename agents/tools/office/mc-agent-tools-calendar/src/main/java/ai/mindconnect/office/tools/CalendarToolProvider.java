@@ -29,6 +29,8 @@ import java.util.Set;
 public class CalendarToolProvider implements MultiToolProvider {
 
     private CalendarTools calendar;
+    /** The kinds of account the tools reach; empty until bound. */
+    private Set<String> providers = Set.of();
 
     @Override
     public Set<String> toolNames() {
@@ -66,7 +68,14 @@ public class CalendarToolProvider implements MultiToolProvider {
     public CalendarToolProvider bind(CalendarAccounts accounts, UserTimeZone userTimeZone) {
         this.calendar = accounts == null ? null
                 : new CalendarTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone);
+        this.providers = accounts == null ? Set.of() : Set.copyOf(accounts.providers());
         return this;
+    }
+
+    /** Every tool runs on any calendar account the user connected. */
+    @Override
+    public Set<String> connectionProviders(String toolName) {
+        return providers;
     }
 
     @Override

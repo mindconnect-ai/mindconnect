@@ -8,6 +8,8 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agentrest.auth.CurrentUser;
+import ai.mindconnect.chatui.ui.ChatConnections;
+import ai.mindconnect.chatui.ui.component.ConnectionChips;
 import ai.mindconnect.chatui.ui.component.ToolPickerComponent;
 import ai.mindconnect.chatui.ui.component.ToolPickerComponent.ToolState;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -16,6 +18,7 @@ import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -49,22 +52,27 @@ public class AgentToolPickerUiController {
     private final AgentForm form;
     private final AgentDetailView detail;
     private final AgentToolUpdate agentToolUpdate;
+    /** Whether the accounts behind each group still work, for whoever opens the picker. */
+    private final ConnectionChips connectionChips;
 
     public AgentToolPickerUiController(PluginRegistry registry, ToolRegistry toolRegistry,
-                                       ObjectMapper objectMapper, AgentDetailView detail) {
+                                       ObjectMapper objectMapper, AgentDetailView detail,
+                                       ObjectProvider<ChatConnections> connections) {
         this.agentManagement = registry.get(AgentManagement.class);
         this.toolRegistry = toolRegistry;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
         this.agentToolUpdate = new AgentToolUpdate(agentManagement, detail);
+        this.connectionChips = new ConnectionChips(toolRegistry, connections.getIfAvailable(() -> ChatConnections.NONE));
     }
 
     /** A patch over the page, so the tool table behind it stays. */
     @GetMapping("/{id}/tools/picker")
-    public ResponseEntity<UiPatch> toolPickerDialog(@PathVariable("id") String idValue) {
+    public ResponseEntity<UiPatch> toolPickerDialog(@PathVariable("id") String idValue,
+                                                    @CurrentUser UserId user) {
         return agentManagement.findAgent(AgentId.of(idValue))
                 .map(agent -> {
-                    UiDialog dialog = UiDialog.of("Tools", null, picker(agent));
+                    UiDialog dialog = UiDialog.of("Tools", null, picker(agent, user));
                     dialog.setId(DIALOG_ID);
                     return ResponseEntity.ok(UiPatch.of()
                             .patch(UiPatch.Operation.remove(DIALOG_ID))
@@ -99,7 +107,7 @@ public class AgentToolPickerUiController {
             return next;
         });
         return ResponseEntity.ok(detail.of(updated, user).refreshTools()
-                .patch(UiPatch.Operation.replace(ToolPickerComponent.BODY_ID, picker(updated))));
+                .patch(UiPatch.Operation.replace(ToolPickerComponent.BODY_ID, picker(updated, user))));
     }
 
     /**
@@ -121,14 +129,15 @@ public class AgentToolPickerUiController {
         tools.replaceAll(t -> t.name().equals(name) ? new ToolBinding(name, deferred, t.metadata()) : t);
     }
 
-    private UiNode picker(ManagedAgent agent) {
+    private UiNode picker(ManagedAgent agent, UserId user) {
         var byGroup = offeredByGroup();
         String agentId = agent.id().value();
         return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(agent),
                 ToolPickerComponent.subgroups(toolRegistry, byGroup),
                 (tool, state) -> trigger(on(AgentToolPickerUiController.class).setTool(agentId, tool, state, null)),
                 (group, state) -> trigger(on(AgentToolPickerUiController.class)
-                        .setToolGroup(agentId, group, state, null)));
+                        .setToolGroup(agentId, group, state, null)),
+                connectionChips.forPicker(user, byGroup));
     }
 
     private Map<String, Set<String>> offeredByGroup() {

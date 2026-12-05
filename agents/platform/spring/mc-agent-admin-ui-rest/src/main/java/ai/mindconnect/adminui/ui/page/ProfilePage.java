@@ -87,6 +87,7 @@ public class ProfilePage extends AdminPage {
     private ZoneId timeZone;
     /** Null leaves the tab out. */
     private UiNode memoryTab;
+    private String section;
 
     /**
      * Who is signed in, as the Account tab shows it.
@@ -138,6 +139,12 @@ public class ProfilePage extends AdminPage {
         this.userTools = List.copyOf(toolSetup.userTools());
         this.toolCatalogue = Map.copyOf(toolSetup.catalogue());
         this.userToolStore = toolSetup.userToolStore();
+    }
+
+    /** The tab to open — {@code connections} for "profile-tab-connections"; null for the first. */
+    public ProfilePage section(String tab) {
+        this.section = tab == null || tab.isBlank() ? null : tab.strip();
+        return this;
     }
 
     /** What agents remember about the user; {@code null} leaves the tab out. */
@@ -193,6 +200,7 @@ public class ProfilePage extends AdminPage {
                         .child(tokenTable(tokens))
                         .child(help));
         if (memoryTab != null) page.section("profile-tab-memory", "Memory", memoryTab);
+        if (section != null) page.initialSection("profile-tab-" + section);
         return UiPage.of(AdminLayout.PROFILE_URL, page);
     }
 

@@ -47,6 +47,8 @@ public class MailToolProvider implements MultiToolProvider {
     private MailTools mail;
     /** The list tools — only with a host that keeps views; a bare runtime has the mail tools alone. */
     private MailListTools lists;
+    /** The kinds of mailbox the tools reach; empty until bound. */
+    private Set<String> providers = Set.of();
 
     @Override
     public Set<String> toolNames() {
@@ -102,7 +104,14 @@ public class MailToolProvider implements MultiToolProvider {
                 : new MailTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone, index);
         this.lists = accounts == null || views == null ? null
                 : new MailListTools(accounts, views, current == null ? new CurrentView.Memory() : current, index);
+        this.providers = accounts == null ? Set.of() : Set.copyOf(accounts.providers());
         return this;
+    }
+
+    /** Every tool runs on any mailbox the user connected. */
+    @Override
+    public Set<String> connectionProviders(String toolName) {
+        return providers;
     }
 
     @Override

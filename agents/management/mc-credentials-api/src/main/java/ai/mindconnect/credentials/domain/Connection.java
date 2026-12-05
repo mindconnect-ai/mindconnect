@@ -132,14 +132,21 @@ public record Connection(
     /**
      * The value of one field, wherever the schema put it: the readable
      * settings first, then the secrets. A tool asks for {@code "password"} and
-     * gets it without knowing that it lives on the encrypted side.
+     * gets it without knowing that it lives on the encrypted side. An OAuth
+     * connection answers {@value #ACCESS_TOKEN} with its token.
      */
     @Override
     public String value(String field) {
         String plain = settings.get(field);
         if (plain != null) return plain;
+        if (credentials instanceof OAuth2UserCreds oauth) {
+            return ACCESS_TOKEN.equals(field) ? oauth.accessToken() : null;
+        }
         return credentials instanceof FormCreds form ? form.get(field) : null;
     }
+
+    /** The field an OAuth connection's access token is read under. */
+    public static final String ACCESS_TOKEN = "accessToken";
 
     /** True while the connection is usable as far as anybody knows. */
     @Override

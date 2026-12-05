@@ -1329,6 +1329,69 @@
     padding-inline: 0;
 }
 
+/* ── Connection chips ─────────────────────────────────────────────────────
+   Whether the account behind a group still works, beside the group's name
+   (ConnectionChips). Small and quiet like the agent badge; only a problem
+   takes the warning colours. */
+.chat-conn-heading {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    vertical-align: middle;
+}
+
+.chat-conn-chips {
+    flex-wrap: wrap;
+}
+
+.chat-conn-chip {
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--sui-color-border);
+    background: var(--sui-color-surface-alt);
+    color: var(--sui-color-text-muted);
+    font-size: var(--sui-text-xs, 12px);
+    font-weight: 500;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.chat-conn-chip--warn {
+    border-color: var(--sui-color-warn-border, #fcd34d);
+    background: var(--sui-color-warn-bg, #fef3c7);
+    color: var(--sui-color-warn, #92400e);
+}
+
+.chat-conn-chip .sui-link {
+    color: inherit;
+    font-weight: 600;
+}
+
+/* The badge over the composer: the stream-lost badge's look (app.js),
+   rendered by the server. */
+.chat-conversation #connections {
+    flex: 0 0 auto;
+}
+
+.chat-connection-badge {
+    align-items: center;
+    width: fit-content;
+    margin: 0 auto 6px;
+    padding: 4px 10px;
+    border: 1px solid #fcd34d;
+    border-radius: 999px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.chat-connection-badge .sui-link {
+    color: inherit;
+    font-weight: 600;
+}
+
 /* ── The settings dialog ──────────────────────────────────────────────────
    Three fields (agent, model, prompt) and no tabs.
 

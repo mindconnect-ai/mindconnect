@@ -124,8 +124,10 @@ public class ProfileUiController {
         return this;
     }
 
+    /** @param section the tab to open, {@code connections} for one; null for the first */
     @GetMapping
-    public UiPage profile(@CurrentUser UserId id, @AuthenticationPrincipal OidcUser principal) {
+    public UiPage profile(@CurrentUser UserId id, @AuthenticationPrincipal OidcUser principal,
+                          @org.springframework.web.bind.annotation.RequestParam(required = false) String section) {
         return new ProfilePage(
                 new ProfilePage.Account(id, namespaceService.actor(id), userService.findUser(id).orElse(null),
                         principal == null ? null : principal.getFullName(), principal == null ? null : principal.getEmail(),
@@ -139,6 +141,7 @@ public class ProfileUiController {
                         userToolsUi != null && userToolsUi.available()))
                 .timeZone(userTimeZone.zoneOf(id))
                 .memoryTab(memoryUi == null ? null : memoryUi.tab(id).orElse(null))
+                .section(section)
                 .render();
     }
 

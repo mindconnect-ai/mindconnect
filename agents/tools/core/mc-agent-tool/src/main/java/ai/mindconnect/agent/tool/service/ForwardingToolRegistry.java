@@ -84,6 +84,11 @@ public abstract class ForwardingToolRegistry implements ToolRegistry {
     }
 
     @Override
+    public Set<String> connectionProvidersOf(String toolName) {
+        return delegate.connectionProvidersOf(toolName);
+    }
+
+    @Override
     public Optional<ConnectionTester> connectionTesterOf(String provider) {
         return delegate.connectionTesterOf(provider);
     }

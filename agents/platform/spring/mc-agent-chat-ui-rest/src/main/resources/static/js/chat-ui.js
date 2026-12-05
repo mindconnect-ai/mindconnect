@@ -218,6 +218,18 @@
     }
 
     /*
+     * A node that asks for something once it is on screen (the tool picker's
+     * connection check): the server renders it hidden, with its request as
+     * the click, and it is clicked here once. A redraw brings a new one.
+     */
+    function fireAutoloads() {
+        document.querySelectorAll(".chat-autoload:not([data-fired])").forEach(function (el) {
+            el.dataset.fired = "1";
+            el.click();
+        });
+    }
+
+    /*
      * The rows are decorated after every render, a burst of mutations
      * coalesced into one pass by the flag: a streaming turn patches the
      * message list many times a second.
@@ -232,6 +244,7 @@
             applyPlaceholder();
             addDrawerClose();
             decorateRows();
+            fireAutoloads();
         }, 0);
     }
 

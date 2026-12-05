@@ -65,7 +65,7 @@ public final class ToolTableComponent implements UiComponent {
     public UiTable render() {
         var table = UiTable.of(id(), "Tools").stackOnMobile(true)
                 .action(UiAction.primary("choose-tools", "Choose tools").icon("wrench")
-                        .onClick(trigger(on(AgentToolPickerUiController.class).toolPickerDialog(agent.id().value()))))
+                        .onClick(trigger(on(AgentToolPickerUiController.class).toolPickerDialog(agent.id().value(), null))))
                 .action(UiAction.secondary("add-tool", "Add custom tool…").icon("add")
                         .onClick(trigger(on(AgentToolUiController.class).newToolForm(agent.id().value()))))
                 .action(UiAction.secondary("add-tools", "Add a group…").icon("add")

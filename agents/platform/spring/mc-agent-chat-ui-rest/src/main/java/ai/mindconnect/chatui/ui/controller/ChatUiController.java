@@ -96,6 +96,7 @@ public class ChatUiController {
     private final ai.mindconnect.agent.management.directory.WorkingDirBrowser dirBrowser;
 
     private ai.mindconnect.common.env.EnvVarResolver environment = ai.mindconnect.common.env.EnvVarResolver.system();
+    private ai.mindconnect.chatui.ui.component.ConnectionChips connectionChips;
 
     public ChatUiController(ai.mindconnect.agent.management.directory.WorkingDirPolicy workingDirPolicy,
                              ai.mindconnect.agentrest.service.SessionTurns sessionTurns,
@@ -130,6 +131,8 @@ public class ChatUiController {
         this.hostLinks = hostLinks.getIfAvailable(() -> ai.mindconnect.chatui.ui.ChatHostLinks.NONE);
         this.llmConfigRepository = llmConfigRepository;
         this.toolRegistry = toolRegistry;
+        this.connectionChips = new ai.mindconnect.chatui.ui.component.ConnectionChips(toolRegistry,
+                ai.mindconnect.chatui.ui.ChatConnections.NONE);
     }
 
     /**
@@ -139,6 +142,16 @@ public class ChatUiController {
     @org.springframework.beans.factory.annotation.Autowired
     void environment(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment) {
         this.environment = environment.getIfAvailable(ai.mindconnect.common.env.EnvVarResolver::system);
+    }
+
+    /**
+     * The accounts the tools run on, as the host keeps them: chips in the Tools picker, the badge over
+     * the composer. Set by method for the same reason; none on a host that keeps no accounts.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
+    void connections(org.springframework.beans.factory.ObjectProvider<ai.mindconnect.chatui.ui.ChatConnections> connections) {
+        this.connectionChips = new ai.mindconnect.chatui.ui.component.ConnectionChips(toolRegistry,
+                connections.getIfAvailable(() -> ai.mindconnect.chatui.ui.ChatConnections.NONE));
     }
 
     /**
@@ -622,9 +635,12 @@ public class ChatUiController {
         List<Interruption> open = sessionStreams.watch(SessionOwnership.channelOf(chatId))
                 .map(TurnWatch::drawOpen).orElseGet(() -> sessionTurns.open(chatId));
         var chat = buildChatPage(session, agent);
+        var connectionBadge = connectionChips.badge(session.userId(), agent.definition().tools().stream()
+                .map(ai.mindconnect.agent.loop.domain.ToolBinding::toolName).toList()).orElse(null);
         var appShell = new ai.mindconnect.chatui.ui.component.ChatShellComponent(
                 sessions, session, agent.definition().name(),
-                chat.renderContent(InterruptionListComponent.render(chatId, interruptionCards(chatId, open))), agentIcons())
+                chat.renderContent(InterruptionListComponent.render(chatId, interruptionCards(chatId, open)),
+                        connectionBadge), agentIcons())
                 .withActivity(runningSessions(sessions))
                 .withUnseen(seen.unseen(sessions))
                 .withHistory(history)
@@ -862,7 +878,8 @@ public class ChatUiController {
         return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(effective),
                 ToolPickerComponent.subgroups(toolRegistry, byGroup),
                 (tool, state) -> trigger(on(ChatUiController.class).setTool(sessionId, tool, state, null)),
-                (group, state) -> trigger(on(ChatUiController.class).setToolGroup(sessionId, group, state, null)));
+                (group, state) -> trigger(on(ChatUiController.class).setToolGroup(sessionId, group, state, null)),
+                connectionChips.forPicker(session.userId(), byGroup));
     }
 
     private java.util.Set<String> offeredToolNames() {

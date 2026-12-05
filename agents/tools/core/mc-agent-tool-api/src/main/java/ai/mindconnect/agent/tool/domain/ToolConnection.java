@@ -28,4 +28,19 @@ public interface ToolConnection {
 
     /** True when nothing is known to be wrong with it. */
     boolean usable();
+
+    /**
+     * Records that the service behind it refused these credentials in the
+     * middle of a call: a revoked sign-in, a changed password. The profile, the
+     * tool picker and the chat then say so, and the next call is answered with
+     * "connect it again" instead of failing the same way.
+     *
+     * <p>Called by the code that saw the refusal, right before it reports the
+     * failure as it always does. Only for a refusal of the credentials
+     * themselves, never for a missing permission on one thing. Does nothing
+     * for a connection that does not come from the user's store.
+     *
+     * @param reason a short sentence for the connection's status; never a secret
+     */
+    default void reject(String reason) { }
 }

@@ -74,7 +74,8 @@ class AgentToolPickerUiControllerTest {
         var mappers = new JsonMapperFactory(List.of());
         var detail = new AgentDetailView(registry,
                 new StaticListableBeanFactory().getBeanProvider(MemoryAdminUiController.class), mappers, tools);
-        controller = new AgentToolPickerUiController(registry, tools, json, detail);
+        controller = new AgentToolPickerUiController(registry, tools, json, detail,
+                new StaticListableBeanFactory().getBeanProvider(ai.mindconnect.chatui.ui.ChatConnections.class));
     }
 
     private String base() {
@@ -94,7 +95,7 @@ class AgentToolPickerUiControllerTest {
     void theDialogOffersEveryRegistryToolWithSwitchesOnTheAgent() throws Exception {
         bind(ToolBinding.of("read_file"));
 
-        String out = json.writeValueAsString(controller.toolPickerDialog(scout.id().value()).getBody());
+        String out = json.writeValueAsString(controller.toolPickerDialog(scout.id().value(), ALICE).getBody());
 
         assertThat(out)
                 .contains("\"id\":\"tool-picker-dialog\"", "\"id\":\"" + ToolPickerComponent.BODY_ID + "\"")
