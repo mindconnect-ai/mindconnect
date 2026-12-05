@@ -203,7 +203,7 @@ with an `IllegalArgumentException` that names the part.
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
 | Guards | — | `inputGuard(...)`, `outputGuard(...)` | same | same | a `Plugin` bean that contributes a `GuardResolver` |
-| Hooks (`SessionHook`: `TURN_INPUT`, `TURN_AGENT`, `INSTRUCTIONS`, `TOOL_OFFER`, `MODEL_CALL`, `TOOL_CALL`, `ANSWER`, `TURN_END`) | — | in a plugin: `plugin(...)` | same | same | `Plugin` beans |
+| Hooks (`SessionHook`: `TURN_INPUT`, `TURN_AGENT`, `INSTRUCTIONS`, `TOOL_OFFER`, `MODEL_CALL`, `TOOL_CALL`, `ANSWER`, `TURN_END`, `INTERRUPTION_ANSWER`) | — | in a plugin: `plugin(...)` | same | same | `Plugin` beans |
 | Plugins | — | `plugin(...)`, `without(...)`, `registry(...)` | `plugin(...)`, `without(...)` | `plugin(...)`, `without(...)`, `registry(...)` | `Plugin` beans |
 | Settings | `setting(...)`, read by the built-in tools only | `setting(...)` for any plugin's or tool's setting | same, but the home's locations follow `home(...)` | same as session | `mindconnect.<key>` properties |
 

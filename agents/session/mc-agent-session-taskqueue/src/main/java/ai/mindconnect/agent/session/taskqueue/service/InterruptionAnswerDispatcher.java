@@ -45,14 +45,16 @@ final class InterruptionAnswerDispatcher {
     private final TaskQueue queue;
     private final TurnTaskMapper turnTaskMapper;
     private final TurnStream turnStream;
+    private final InterruptionAnswerHook answerHook;
     private final ScopeSupplier scope;
 
     InterruptionAnswerDispatcher(SessionStore sessionStore, TaskQueue queue, TurnTaskMapper turnTaskMapper,
-                                 TurnStream turnStream, ScopeSupplier scope) {
+                                 TurnStream turnStream, InterruptionAnswerHook answerHook, ScopeSupplier scope) {
         this.sessionStore = sessionStore;
         this.queue = queue;
         this.turnTaskMapper = turnTaskMapper;
         this.turnStream = turnStream;
+        this.answerHook = answerHook;
         this.scope = scope;
     }
 
@@ -132,9 +134,10 @@ final class InterruptionAnswerDispatcher {
 
     /**
      * Writes the answer onto what the call asked last and, where this answer is the one kept, tells
-     * it and wakes the call. The telling comes first, so that whoever follows the turn hears of
-     * the answer before anything the call does with it, and it cannot keep the call from being
-     * woken: what fails in it is logged and lost, as with every message a call writes. The
+     * it, lets the plugins know ({@link InterruptionAnswerHook}) and wakes the call. The
+     * telling comes first, so that whoever follows the turn hears of the answer before anything the
+     * call does with it, and it cannot keep the call from being woken: what fails in it is logged
+     * and lost, as with every message a call writes. The
      * approval's time limit is withdrawn last. Should the process die between the write and the
      * wake, the call is woken when a runtime starts ({@link #wakeAnswered}).
      */
@@ -173,6 +176,7 @@ final class InterruptionAnswerDispatcher {
             // What was answered runs now, and no worker of the turn is awake to say that it goes on.
             sessionStore.find(under.sessionId()).ifPresent(waits -> turnStream.of(waits, under).resumed());
         });
+        told(answer, () -> answerHook.answered(session.get(), turn.get(), call, answered, answer, limitOf.isPresent()));
         // The message is the answer; the wake carries nothing.
         queue.notify(call.id(), TaskNotification.from("answered"));
         if (limitOf.isEmpty()) {

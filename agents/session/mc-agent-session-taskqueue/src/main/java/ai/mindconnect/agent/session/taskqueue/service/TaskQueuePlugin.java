@@ -170,7 +170,8 @@ public final class TaskQueuePlugin implements Plugin {
         TurnStream turnStream = new TurnStream(hub, turnTaskMapper, queue);
         ToolCallListener toolCallListener = new StoredToolCallListener(sessionStore, turnStream);
         InterruptionAnswerDispatcher answerDispatcher =
-                new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, turnStream, scope);
+                new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, turnStream,
+                        new InterruptionAnswerHook(hookRunner, scope), scope);
         ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
                 registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
         TurnQueueing queueing = new TurnQueueing(turnTaskMapper, order, answerDispatcher, scope);

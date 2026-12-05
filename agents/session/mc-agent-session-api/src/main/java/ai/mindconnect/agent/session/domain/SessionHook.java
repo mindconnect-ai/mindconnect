@@ -49,6 +49,16 @@ public final class SessionHook {
     /** A tool is run. A {@code before} hook that stops it answers in the tool's place. */
     public static final HookPoint<ToolInvocation, ToolOutput> TOOL_CALL = HookPoint.of("tool.call");
 
+    /**
+     * A question of a tool call has its answer: told once for the answer that counts, after it is
+     * written onto the question — somebody's or the approval time limit's; an answer that is not
+     * delivered is not told. The output is the question as stored with its answer. For listeners:
+     * nothing here changes or withdraws the answer, and a hook that fails is logged and the answer
+     * stands. A rejected call reaches no {@link #TOOL_CALL}; this is where a rejection is seen.
+     */
+    public static final HookPoint<AnsweredInterruption, TurnMessage> INTERRUPTION_ANSWER =
+            HookPoint.of("interruption.answer");
+
     /** The turn's final answer stands. An {@code after} hook may replace it. */
     public static final HookPoint<AgentContext, TurnMessage> ANSWER = HookPoint.of("answer");
 

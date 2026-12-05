@@ -988,7 +988,9 @@ public final class AuditPlugin implements Plugin {
   to decorate one, ask for it first and provide your wrapper around it.
 - The hook points are in `SessionHook`: `INSTRUCTIONS`, `TOOL_OFFER`,
   `TOOL_CALL`, `MODEL_CALL`, `ANSWER`, `TURN_INPUT`, `TURN_AGENT`, `TURN_END` — each with
-  `before`, `after`, `around` and `listen`. One hook needs no class of its
+  `before`, `after`, `around` and `listen` — and `INTERRUPTION_ANSWER`, told once for the answer
+  that counts to a call's question (approval, rejection, reply or the time limit's rejection), with
+  who gave it and when; it observes and cannot change the answer. One hook needs no class of its
   own: `builder.plugin(Plugin.before(SessionHook.MODEL_CALL, call -> …))`, and
   likewise `Plugin.around(…)` and `Plugin.after(…)`.
 - **Order.** Contributions and hooks are kept in their order: a number, the
