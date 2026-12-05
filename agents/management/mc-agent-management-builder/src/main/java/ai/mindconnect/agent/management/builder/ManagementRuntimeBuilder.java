@@ -267,6 +267,12 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
+    /** As {@link SessionRuntimeBuilder#workLater}. */
+    public ManagementRuntimeBuilder workLater() {
+        sessionRuntimeBuilder.workLater();
+        return this;
+    }
+
     /**
      * Where a call works, in place of the calling thread's scope with the namespace {@code local} where
      * none is bound: a strict {@code ThreadBoundScopeSupplier} that refuses an unbound thread, or a

@@ -18,3 +18,5 @@
 - **agents:** A turn stopped while the model writes keeps what the model had said, and stopping it logs no warning.
 - **admin UI:** Saving the agent or the tool form changes only the fields you changed; a new agent runs on the installation's model unless you pick one.
 - **chat-ui:** A chat draws every turn of its session through its approvals to its end, wherever an approval is answered (another tab, the REST API) and whoever started the turn; a tool running after **Allow once** shows as running, and a reload shows the same.
+- **agents:** Deleting a session stops what runs or waits in it and beneath it first, so whoever follows its turn hears the end instead of waiting for ever.
+- **agents:** Turns an earlier process left go on when the runtime starts, not when it is first used, and their ends are told once; a session that cannot be read no longer keeps the runtime from starting.

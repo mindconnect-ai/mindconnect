@@ -12,7 +12,6 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.filerepo.FileRepoException;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -91,10 +90,9 @@ final class RuntimeOpener {
         return builder.build();
     }
 
-    /** Uses every store the commands use once, which takes its lock; closes the runtime when one is held elsewhere. */
+    /** Uses every store the commands use and the start did not once, which takes its lock; closes the runtime when one is held elsewhere. */
     private ManagementRuntime claimed(ManagementRuntime runtime) {
         try {
-            registry.get(TurnService.class);
             runtime.sessionManagement().getSessions(SessionSpec.LOCAL_USER);
             runtime.namespaceService().all();
             return runtime;

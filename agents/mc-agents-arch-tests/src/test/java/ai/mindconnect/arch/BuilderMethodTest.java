@@ -39,7 +39,7 @@ class BuilderMethodTest {
     void the_directory_builder_offers_every_method_of_the_session_builder_but_the_ones_it_leaves_out() {
         assertEquals(Set.of(), missing(LOCAL, Set.of(
                 "mcpServer(McpServer[])", "builtInTools(BuiltInTools)", "approvalMemory(ApprovalMemory)",
-                "skillResolver(SkillResolver)", "agentResolver(AgentResolver)", "registry(PluginRegistry)",
+                "skillResolver(SkillResolver)", "agentResolver(AgentResolver)", "registry(PluginRegistry)", "workLater()",
                 // The home holds the data directory, and the sessions are kept on files there.
                 "dataDirectory(Path)", "store(Plugin[])")));
     }
@@ -56,7 +56,7 @@ class BuilderMethodTest {
     void the_loop_builder_offers_every_method_of_the_session_builder_but_the_ones_of_sessions() {
         assertEquals(Set.of(), missing(LOOP, Set.of(
                 "toolResolver(SessionToolResolver[])", "inputGuard(InputGuard)", "outputGuard(OutputGuard)",
-                "approvalMemory(ApprovalMemory)", "plugin(Plugin[])", "without(Class)", "registry(PluginRegistry)",
+                "approvalMemory(ApprovalMemory)", "plugin(Plugin[])", "without(Class)", "registry(PluginRegistry)", "workLater()",
                 "dataDirectory(Path)", "store(Plugin[])")));
     }
 

@@ -184,6 +184,8 @@ public class SessionAutoConfiguration {
                 // every setting: DEFAULT, a tool that changes things asks and every other runs.
                 // The tools bind once the context is up — see toolWarmUp — not while the runtime is built inside it.
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
+                // Nor do turns an earlier process left run before: see runtimeWork.
+                .workLater()
                 .userHomes()
                 // The users and the namespaces are the beans of their starters, installed with the others below.
                 .without(UserPlugin.class).without(FileUserPlugin.class)
@@ -235,6 +237,13 @@ public class SessionAutoConfiguration {
     ApplicationListener<ContextRefreshedEvent> toolWarmUp(PluginRegistry registry, ScopeSupplier scope, Environment environment) {
         Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));
         return event -> StartupScope.run(scope, startup, () -> registry.get(ToolRegistryPlugin.class).warmUp());
+    }
+
+    /** Turns run once the context is up: their tools are made with the application's own beans. */
+    @Bean
+    ApplicationListener<ContextRefreshedEvent> runtimeWork(PluginRegistry registry, ScopeSupplier scope, Environment environment) {
+        Namespace startup = new Namespace(environment.getProperty("mindconnect.namespace", "local"));
+        return event -> StartupScope.run(scope, startup, registry::startWork);
     }
 
     /**

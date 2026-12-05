@@ -100,8 +100,15 @@ public interface Plugin {
 
     void install(PluginRegistry registry);
 
-    /** Called once every plugin is installed, in installation order. */
+    /** Called once every plugin is installed, in installation order. Work that runs by itself begins in {@link #startWork}. */
     default void start() {
+    }
+
+    /**
+     * Called once, after every plugin has started and when the host is ready for it, in installation
+     * order: here a plugin takes up work that runs by itself, on a queue say.
+     */
+    default void startWork() {
     }
 
     /** Called when the host closes, in reverse installation order. */

@@ -66,6 +66,7 @@ class PostgresEffectiveConfigurationTest {
                         "mindconnect.migrations.enabled=false")
                 // The exports are made when asked: each store in Postgres opens its table when made.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
+                .withInitializer(UnreachableDataSource::withoutRuntimeWork)
                 .withBean(DataSource.class, () -> new UnreachableDataSource())
                 .withBean(Plugin.class, () -> new Plugin() {
                     @Override

@@ -136,6 +136,7 @@ class BackgroundSubAgentTest {
         registry.install(new PermissionPlugin());
         registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
+        registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         lead = sessions.open(SessionSpec.of(UserId.of("ada"), BOSS));

@@ -84,7 +84,6 @@ final class SessionRuntimeFactory {
                     + "chatGateway(LlmChatGateway) or modelGateway(ModelGateway), or add a plugin that provides "
                     + "one before build()");
         }
-        registry.start();
         // A queue the host brought is the host's to close; what was handed over or made here is the runtime's.
         // Closed last first: the queue's workers stop before the resolvers they call are closed.
         List<AutoCloseable> owned = new ArrayList<>(part.owned);
@@ -92,7 +91,17 @@ final class SessionRuntimeFactory {
             if (local.get() != null) local.get().close();
         });
         CloseableGroup closing = new CloseableGroup("the session runtime", owned);
-        return new PluginSessionRuntime(registry, closing::close);
+        SessionRuntime runtime = new PluginSessionRuntime(registry, closing::close);
+        try {
+            registry.start();
+            if (!part.workLater) {
+                registry.startWork();
+            }
+        } catch (RuntimeException e) {
+            runtime.close();        // what was opened before the start failed, with the locks it holds
+            throw e;
+        }
+        return runtime;
     }
 
     @SuppressWarnings("unchecked")

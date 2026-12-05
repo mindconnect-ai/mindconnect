@@ -1,15 +1,17 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
-import java.util.stream.Stream;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import ai.mindconnect.taskqueue.memory.InMemorySharedStateStore;
-import java.util.function.Supplier;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
@@ -41,12 +43,12 @@ import ai.mindconnect.agent.session.service.SessionFork;
 import ai.mindconnect.agent.session.service.SessionUsageReader;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.taskqueue.LoggingTaskListener;
 import ai.mindconnect.taskqueue.SharedStateStore;
+import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskStore;
 import ai.mindconnect.taskqueue.TaskWorker;
@@ -67,21 +69,14 @@ public final class TaskQueuePlugin implements Plugin {
             "whether this runtime runs turns and tool calls from its queue; false only reads and queues")
             .formerly("agent.task-queue.run-workers").defaultsTo(true);
 
-    /**
-     * Where turns and tool calls run, asked for when the first service needs it — a queue whose
-     * store is built from the runtime's own services exists only then; the plugin registers its
-     * workers on it and does not close it.
-     */
-    private Supplier<TaskQueue> queue;
+    /** How much longer than the queue's cancel grace a deletion waits for what it stopped. */
+    private static final Duration STOP_MARGIN = Duration.ofSeconds(5);
 
-    /** One line of turns for the turn service, its workers and the cleanup; made on first use. */
-    private SessionTurnOrder order;
-    private TurnTaskMapper turnTaskMapper;
+    private PluginRegistry installedIn;
     /** The waits of the turn service, once it is built: closing the plugin fails those still under way. */
     private volatile StopWaiters stopWaiters;
     /** The hub, once it is built: closing the plugin lets go of the listeners that still have their place. */
     private volatile SessionEventHub sessionEventHub;
-
 
     /**
      * The queue of one process on {@code store}, as every runtime builds it: failures logged, finished
@@ -114,10 +109,10 @@ public final class TaskQueuePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        queue = registry.supplier(TaskQueue.class);
+        installedIn = registry;
         // The order of a session's turns has to hold for every process on the queue: in memory for one process.
         registry.provideDefault(SharedStateStore.class, InMemorySharedStateStore::new);
-        // Hears every turn before the listeners plugins contributed, and the queue once the turn service is built.
+        // Hears every turn before the listeners plugins contributed, and the queue once its work begins.
         SessionStatusPublisher statusPublisher = new SessionStatusPublisher(
                 sessionId -> registry.get(TurnService.class).sessionStatus(sessionId),
                 registry.supplier(SessionStore.class), registry.supplier(SessionEventPublisher.class),
@@ -128,16 +123,22 @@ public final class TaskQueuePlugin implements Plugin {
                     new SessionEventHub.Contributed(
                             () -> Stream.concat(Stream.of(statusPublisher), registry.all(SessionListener.class).stream()).toList(),
                             () -> registry.all(SessionLifecycleListener.class)),
-                    turnId -> turnsAbove(registry, turnId));
+                    turnId -> registry.get(TurnWork.class).turnTaskMapper().withTurnsAbove(turnId));
             return sessionEventHub;
         });
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
-        // A session that is deleted takes its unfinished turns, its line of turns and what the hub kept for it along.
-        registry.contribute(SessionCleanup.class, session -> {
-            TurnTaskMapper mapper = turnTaskMapper(registry);
-            new SessionTurnCleanup(queue.get(), mapper, order).deleted(session);
+        registry.contribute(SessionCleanup.class, new SessionCleanup() {
+            @Override
+            public void deleting(Session session) {
+                registry.get(TurnWork.class).cleanup().deleting(session);
+            }
+
+            @Override
+            public void deleted(Session session) {
+                registry.get(TurnWork.class).cleanup().deleted(session);
+                registry.get(SessionEventHub.class).forget(session);
+            }
         });
-        registry.contribute(SessionCleanup.class, session -> registry.get(SessionEventHub.class).forget(session));
         // The turn service is asked at the time of a fork or a count, when it is built: it is not needed to open a session.
         registry.provide(SessionService.class, () -> new DefaultSessionService(
                 registry.get(SessionStore.class), registry.get(SessionRepository.class),
@@ -147,65 +148,69 @@ public final class TaskQueuePlugin implements Plugin {
                         turnId -> registry.get(TurnService.class).findTurn(turnId)),
                 registry.get(SessionEventHub.class)));
         registry.provide(QueuedBackgroundWork.class,
-                () -> new QueuedBackgroundWork(queue.get(),
+                () -> new QueuedBackgroundWork(registry.get(TaskQueue.class),
                         () -> registry.all(BackgroundWorker.class), registry.get(ScopeSupplier.class)));
         registry.provide(BackgroundWork.class, () -> registry.get(QueuedBackgroundWork.class));
-        // Built once and on first use: by then every plugin is installed, and
-        // building it is what puts the workers on the queue.
-        registry.provide(TurnService.class, () -> {
-            TaskQueue queue = this.queue.get();
-            // Without workers the queue claims nothing: it only keeps what is submitted.
-            BiConsumer<String, TaskWorker> work = registry.setting(RUN_WORKERS)
-                    ? queue::register : (type, worker) -> { };
-            SessionStore sessionStore = registry.get(SessionStore.class);
-            HookRunner hookRunner = registry::run;
-            SessionToolResolver sessionToolResolver = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
-            SessionEventHub sessionEventHub = registry.get(SessionEventHub.class);
-            TurnAcceptor acceptor = new TurnAcceptor(sessionStore,
-                    () -> registry.all(ModelSettingsResolver.class), hookRunner);
-            ScopeSupplier scope = registry.get(ScopeSupplier.class);
-            TurnTaskMapper turnTaskMapper = turnTaskMapper(registry);
-            TurnStream turnStream = new TurnStream(sessionEventHub, turnTaskMapper, queue);
-            ToolCallListener toolCallListener = new StoredToolCallListener(sessionStore, turnStream, turnTaskMapper);
-            InterruptionAnswerDispatcher answerDispatcher =
-                    new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, turnStream, scope);
-            ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
-                    registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
-            work.accept(ApprovalTimeLimit.TYPE, new CallerBoundWorker(approvalTimeLimit, scope));
-            DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue,
-                    new TurnQueueing(turnTaskMapper, order, answerDispatcher, scope), sessionEventHub,
-                    sessionId -> registry.get(SessionRepository.class).findByParent(sessionId).stream()
-                            .map(Session::id).toList());
-            // A turn's stops are told once the queue has recorded them; at its end, what it accepted
-            // and never read becomes a new turn, which the turn service submits.
-            queue.addListener(new TurnStopReporter(sessionStore, sessionEventHub, turnTaskMapper, scope, queue,
-                    new SteeringHandOver(sessionStore, turnService)));
-            // After the stop reporter: a tree's status is read once a turn's end is told and handed on.
-            queue.addListener(statusPublisher);
-            // After the stop reporter: whoever waited for a stop finds it told.
-            stopWaiters = turnService.stopWaiters();
-            queue.addListener(stopWaiters);
-            work.accept(TurnTaskMapper.TYPE, new CallerBoundWorker(
-                    new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner), hookRunner, turnStream, turnTaskMapper,
-                            new InstructionRenderer(registry.get(PromptRenderer.class),
-                                    () -> registry.all(PromptVariableProvider.class))),
-                    scope));
-            work.accept(TurnCloseWorker.TYPE, new CallerBoundWorker(
-                    new TurnCloseWorker(sessionStore, queue, turnTaskMapper, toolCallListener), scope));
-            BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
-            work.accept(BackgroundTurnReporter.TYPE, new CallerBoundWorker(backgroundTurnReporter, scope));
-            work.accept(ToolCallWorker.TYPE, new CallerBoundWorker(
-                    new ToolCallWorker(sessionStore, sessionToolResolver, hookRunner, turnTaskMapper, new DelegatedCallDispatcher(
-                            () -> registry.find(ChildSessionFactory.class), acceptor, turnService, turnTaskMapper,
-                            backgroundTurnReporter), toolCallListener, approvalTimeLimit), scope));
-            work.accept(QueuedBackgroundWork.TYPE, new CallerBoundWorker(
-                    registry.get(QueuedBackgroundWork.class), scope));
-            if (registry.setting(RUN_WORKERS)) {
-                // What a process that died while it answered left parked goes on with the answer it kept.
-                answerDispatcher.wakeAnswered();
-            }
-            return turnService;
-        });
+        registry.provide(TurnWork.class, () -> turnWork(registry, statusPublisher));
+        registry.provide(TurnService.class, () -> registry.get(TurnWork.class).turnService());
+    }
+
+    /** Builds the turn service with its workers and listeners, and puts none of them on the queue. */
+    private TurnWork turnWork(PluginRegistry registry, SessionStatusPublisher statusPublisher) {
+        TaskQueue queue = registry.get(TaskQueue.class);
+        SessionStore sessionStore = registry.get(SessionStore.class);
+        ScopeSupplier scope = registry.get(ScopeSupplier.class);
+        HookRunner hookRunner = registry::run;
+        SessionToolResolver sessionToolResolver = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
+        SessionEventHub hub = registry.get(SessionEventHub.class);
+        TurnAcceptor acceptor = new TurnAcceptor(sessionStore, () -> registry.all(ModelSettingsResolver.class), hookRunner);
+        // One line of turns for the turn service, its workers and the cleanup.
+        SessionTurnOrder order = new SessionTurnOrder(registry.get(SharedStateStore.class), scope);
+        TurnTaskMapper turnTaskMapper = new TurnTaskMapper(queue, scope, order, registry.get(ObjectMapper.class), sessionStore);
+        TurnStream turnStream = new TurnStream(hub, turnTaskMapper, queue);
+        ToolCallListener toolCallListener = new StoredToolCallListener(sessionStore, turnStream, turnTaskMapper);
+        InterruptionAnswerDispatcher answerDispatcher =
+                new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, turnStream, scope);
+        ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
+                registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
+        TurnQueueing queueing = new TurnQueueing(turnTaskMapper, order, answerDispatcher, scope);
+        Function<SessionId, List<SessionId>> childSessions = sessionId ->
+                registry.get(SessionRepository.class).findByParent(sessionId).stream().map(Session::id).toList();
+        DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue, queueing, hub, childSessions);
+        stopWaiters = turnService.stopWaiters();
+        SessionTurnCleanup cleanup = new SessionTurnCleanup(queue, queueing, sessionStore, childSessions,
+                registry.setting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE).plus(STOP_MARGIN));
+        BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
+        Map<String, TaskWorker> workers = Map.of(
+                ApprovalTimeLimit.TYPE, approvalTimeLimit,
+                TurnTaskMapper.TYPE, new TurnWorker(sessionStore, sessionToolResolver, turnModel(registry, hookRunner),
+                        hookRunner, turnStream, turnTaskMapper, new InstructionRenderer(registry.get(PromptRenderer.class),
+                                () -> registry.all(PromptVariableProvider.class))),
+                TurnCloseWorker.TYPE, new TurnCloseWorker(sessionStore, queue, turnTaskMapper, toolCallListener),
+                BackgroundTurnReporter.TYPE, backgroundTurnReporter,
+                ToolCallWorker.TYPE, new ToolCallWorker(sessionStore, sessionToolResolver, hookRunner, turnTaskMapper,
+                        new DelegatedCallDispatcher(() -> registry.find(ChildSessionFactory.class), acceptor, turnService,
+                                turnTaskMapper, backgroundTurnReporter), toolCallListener, approvalTimeLimit),
+                QueuedBackgroundWork.TYPE, registry.get(QueuedBackgroundWork.class));
+        List<TaskListener> listeners = List.of(
+                // A turn's stops are told once the queue has recorded them; at its end, what it accepted
+                // and never read becomes a new turn, which the turn service submits.
+                new TurnStopReporter(sessionStore, hub, turnTaskMapper, scope, queue,
+                        new SteeringHandOver(sessionStore, turnService)),
+                // After the stop reporter: a tree's status is read once a turn's end is told and handed on.
+                statusPublisher,
+                // After the stop reporter: whoever waited for a stop finds it told.
+                stopWaiters,
+                // Last: a session is deleted once everything its turns' ends bring about is done.
+                cleanup);
+        return new TurnWork(queue, turnService, queueing, cleanup, listeners, workers.entrySet().stream().collect(
+                Collectors.toMap(Map.Entry::getKey, worker -> new CallerBoundWorker(worker.getValue(), scope))));
+    }
+
+    /** Lets the turns run: those an earlier process left go on, and submitted ones begin. */
+    @Override
+    public void startWork() {
+        installedIn.get(TurnWork.class).begin(installedIn.setting(RUN_WORKERS));
     }
 
     @Override
@@ -225,20 +230,5 @@ public final class TaskQueuePlugin implements Plugin {
         ModelGateway gateway = registry.get(ModelGateway.class);
         ToolOfferPolicy policy = registry.find(ToolOfferPolicy.class).orElse((context, offered) -> offered);
         return context -> new HookedModelGateway(gateway, hookRunner, context, policy);
-    }
-
-    /** The turn and the turns it runs under, nearest first; the turn alone where no task of it is left. */
-    private List<TurnId> turnsAbove(PluginRegistry registry, TurnId turnId) {
-        return turnTaskMapper(registry).withTurnsAbove(turnId);
-    }
-
-    private synchronized TurnTaskMapper turnTaskMapper(PluginRegistry registry) {
-        if (turnTaskMapper == null) {
-            ScopeSupplier scope = registry.get(ScopeSupplier.class);
-            order = new SessionTurnOrder(registry.get(SharedStateStore.class), scope);
-            turnTaskMapper = new TurnTaskMapper(queue.get(), scope, order, registry.get(ObjectMapper.class),
-                    registry.get(SessionStore.class));
-        }
-        return turnTaskMapper;
     }
 }

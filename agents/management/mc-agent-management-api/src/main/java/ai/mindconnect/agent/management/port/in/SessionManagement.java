@@ -182,7 +182,8 @@ public interface SessionManagement {
 
     /**
      * Deletes the session with what was said in it and every session under
-     * it, and what the installation's {@link SessionCleanup}s keep of them.
+     * it, and what the installation's {@link SessionCleanup}s keep of them. What runs or waits in
+     * them is stopped first, and its end told to whoever listens; the call waits for that.
      * Nothing happens if there is no such session.
      */
     void delete(SessionId sessionId);

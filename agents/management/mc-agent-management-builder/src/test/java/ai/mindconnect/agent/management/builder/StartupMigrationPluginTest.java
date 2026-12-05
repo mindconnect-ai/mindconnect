@@ -23,7 +23,7 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
  * has just opened for one of an earlier version.
  */
 @Timeout(30)
-class StartupMigrationsTest {
+class StartupMigrationPluginTest {
 
     @TempDir
     Path data;

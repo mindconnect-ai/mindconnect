@@ -62,12 +62,16 @@ final class InterruptionAnswerDispatcher {
      * Run when a runtime begins to run the queue's work: a start is what certainly follows a
      * process that died, whether the question has a time limit or not, and no delivery of this
      * runtime is under way then whose telling the wake would overtake. Each call is read in the
-     * scope it was made in.
+     * scope it was made in; one that cannot be read stays parked and keeps no other from being woken.
      */
     void wakeAnswered() {
         for (TaskRecord call : queue.byStatus(TaskStatus.SUSPENDED, Integer.MAX_VALUE)) {
             if (ToolCallWorker.TYPE.equals(call.type()) && call.state().containsKey(ToolCallWorker.ASKS)) {
-                scope.runIn(CallerBoundWorker.scopeOf(call), () -> wakeIfAnswered(call));
+                try {
+                    scope.runIn(CallerBoundWorker.scopeOf(call), () -> wakeIfAnswered(call));
+                } catch (RuntimeException e) {
+                    log.warn("Whether the parked call {} has its answer cannot be read: {}", call.id(), e.toString());
+                }
             }
         }
     }

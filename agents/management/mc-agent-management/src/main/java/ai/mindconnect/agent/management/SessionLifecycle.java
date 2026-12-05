@@ -52,7 +52,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
      *                       runtime's turn service reads it
      * @param publisher      the runtime's, which reaches whoever listens to a session's tree and
      *                       every contributed listener, this one included
-     * @param cleanups       told once a session is gone
+     * @param cleanups       told before a session is deleted and once it is gone
      */
     public SessionLifecycle(SessionRepository sessionRepository, Function<SessionId, Optional<Turn>> unfinishedTurn,
                             Function<SessionId, SessionStatus> status,
@@ -71,6 +71,11 @@ public final class SessionLifecycle implements SessionLifecycleListener {
 
     void renamed(SessionId sessionId, String title) {
         publisher.publish(new SessionLifecycleEvent.Renamed(sessionId, title));
+    }
+
+    /** Has what works in the session and in those under it stopped, while they are still there. */
+    void stop(Session session) {
+        cleanups.forEach(cleanup -> cleanup.deleting(session));
     }
 
     /** Said while the session is still there: once it is gone, nobody finds whose it was. */

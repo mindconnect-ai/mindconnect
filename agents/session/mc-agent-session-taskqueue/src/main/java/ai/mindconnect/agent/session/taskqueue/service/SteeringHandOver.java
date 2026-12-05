@@ -37,7 +37,7 @@ final class SteeringHandOver {
     /** Closes the ended turn for further messages; what still waits for it, oldest first. */
     List<WaitingMessage> close(Turn ended) {
         if (sessionStore.find(ended.sessionId()).isEmpty()) {
-            return List.of();       // deleted, and its turns cancelled with it: nothing waits anywhere
+            return List.of();       // deleted before the turn would stop: nothing waits anywhere
         }
         SessionSteering kept = sessionStore.findSteering(ended.sessionId());
         if (!kept.accepts(ended.id()) && kept.waitingFor(ended.id()).isEmpty()) {

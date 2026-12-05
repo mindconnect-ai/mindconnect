@@ -204,6 +204,7 @@ class TaskQueueWithPluginsTest {
         registry.contribute(PermissionRuleSource.class, any -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
+        registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         session = sessions.open(SessionSpec.of(UserId.of("ada"), LEAD));

@@ -126,7 +126,6 @@ class TurnOnFilesAfterRestartTest {
         try (SessionRuntime after = runtime(directory)) {
             Session resumed = after.sessionService().findSession(session.id()).orElseThrow();
 
-            // The queue runs a turn once the runtime's turn service is first used — here by this question.
             assertThat(turnService().findUnfinishedTurn(resumed.id())).hasValueSatisfying(turn ->
                     assertThat(turn.id()).isEqualTo(running));
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");

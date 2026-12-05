@@ -304,6 +304,16 @@ public final class SessionRuntimeBuilder {
         return this;
     }
 
+    /**
+     * Builds the runtime with its work not begun: no turn runs until the host calls
+     * {@link PluginRegistry#startWork()} on the {@link #registry} it gave. For a host whose own services,
+     * which the tools use, are not ready yet while the runtime is built.
+     */
+    public SessionRuntimeBuilder workLater() {
+        part.workLater = true;
+        return this;
+    }
+
     /** @throws IllegalStateException when nothing provides a model, or it was given more than one way */
     public SessionRuntime build() {
         return SessionRuntimeFactory.create(part);

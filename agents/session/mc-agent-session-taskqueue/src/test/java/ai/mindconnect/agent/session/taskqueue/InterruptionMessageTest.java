@@ -202,6 +202,7 @@ class InterruptionMessageTest {
                 .map(name -> new PermissionRule(name, PermissionEffect.ASK)).toList());
         registry.set(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit);
         registry.start();
+        registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         if (lead == null) {

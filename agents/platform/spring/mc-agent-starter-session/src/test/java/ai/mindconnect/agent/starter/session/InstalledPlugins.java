@@ -28,7 +28,7 @@ final class InstalledPlugins {
                 .append(plugin.getClass().isAnonymousClass() ? "(anonymous)" : plugin.getClass().getName()).append('\n'));
         section(out, "provided by", ((Map<Class<?>, String>) field(registry, "providedBy")).entrySet().stream()
                 .map(entry -> entry.getKey().getName() + " <- " + entry.getValue()).toList());
-        section(out, "defaults", ((Map<Class<?>, ?>) field(registry, "defaults")).keySet().stream()
+        section(out, "defaults", ((Map<Class<?>, ?>) field(field(registry, "serviceMaker"), "defaults")).keySet().stream()
                 .map(Class::getName).toList());
         List<String> contributions = new ArrayList<>();
         for (Map.Entry<Class<?>, List<?>> entry : ((Map<Class<?>, List<?>>) field(registry, "contributions")).entrySet()) {

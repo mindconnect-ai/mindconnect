@@ -29,6 +29,10 @@ public interface PluginRegistry extends AutoCloseable {
     /**
      * Offers a service as a lazy singleton; providing a type again replaces it. A service has no
      * {@linkplain Ordered order}: the later provide wins, whatever the factory or service states.
+     *
+     * @param factory makes the service, once, on the thread that first asks for it; any other thread
+     *                that asks for a service not made yet waits meanwhile. It may ask for other
+     *                services, and only builds: what works by itself begins in {@link Plugin#startWork}
      */
     <T> void provide(Class<T> type, Supplier<? extends T> factory);
 
@@ -39,7 +43,7 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <T> void provideDefault(Class<T> type, Supplier<? extends T> factory);
 
-    /** The service of the given type; missing is an error. */
+    /** The service of the given type; missing is an error, and so is one whose factory needs it itself. */
     <T> T get(Class<T> type);
 
     <T> Optional<T> find(Class<T> type);
@@ -149,8 +153,15 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <C, R> R run(HookPoint<C, R> point, C context, Function<C, R> work);
 
-    /** Checks that every required plugin, service and setting is there, then starts the plugins. */
+    /** Checks that every required plugin, service and setting is there, then starts the plugins; their work waits for {@link #startWork}. */
     void start();
+
+    /**
+     * Lets every plugin take up its work, once the host is ready for it; again does nothing.
+     *
+     * @throws IllegalStateException before {@link #start}
+     */
+    void startWork();
 
     @Override
     void close();

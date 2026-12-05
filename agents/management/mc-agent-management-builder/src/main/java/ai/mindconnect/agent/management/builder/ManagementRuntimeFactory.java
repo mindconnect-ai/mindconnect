@@ -49,8 +49,9 @@ final class ManagementRuntimeFactory {
         // Start-up work — the first look at the stores — runs in the installation's own namespace;
         // a strict scope would otherwise refuse the unbound thread.
         Namespace startup = new Namespace(registry.setting(SharedSetting.NAMESPACE));
+        // The last to start: after every plugin's own look at the stores.
+        sessionRuntimeBuilder.plugin(new StartupMigrationPlugin(scope, startup));
         SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::build);
-        StartupMigrations.prepare(registry, scope, startup);
         // Asked of the builder, not the registry: finding the sweep there would open the session store now.
         if (!part.left.contains(SessionRetentionPlugin.class)
                 || part.plugins.stream().anyMatch(SessionRetentionPlugin.class::isInstance)) {

@@ -12,6 +12,10 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
@@ -21,6 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -38,14 +43,19 @@ import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
 
 /**
  * Deleting a session takes what the task queue keeps of it along: a turn that waits for an approval
  * nobody will give any more is cancelled — and forgotten after the retention like any finished turn —
- * and the session's line of turns is gone, on files its file. Another session's line stays.
+ * and the session's line of turns is gone, on files its file. Another session's line stays. A turn that works or
+ * waits is stopped, and its end told, before the session is gone.
  */
 @Timeout(60)
 class SessionDeleteCleanupTest {
@@ -71,12 +81,14 @@ class SessionDeleteCleanupTest {
 
     private static final UserId ADA = UserId.of("ada");
     private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "Deploys.", "You operate.")
-            .withTools(List.of("deploy"));
+            .withTools(List.of("deploy", "wait"));
 
     @TempDir
     Path data;
 
     private final ScriptedGateway model = new ScriptedGateway();
+    private final Semaphore working = new Semaphore(0);
+    private final AtomicInteger ended = new AtomicInteger();
 
     @Test
     void deleting_a_session_cancels_its_waiting_turn_and_forgets_its_line_and_another_sessions_line_stays()
@@ -115,6 +127,89 @@ class SessionDeleteCleanupTest {
         }
     }
 
+    @Test
+    void deleting_a_session_whose_turn_waits_tells_its_listener_the_end_once() throws Exception {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
+            SessionId deleted = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR)).id();
+            model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
+            TurnId waiting = runtime.turnService().run(TurnRequest.text(deleted, "Deploy it.")).id();
+            EndRecording listener = new EndRecording();
+            runtime.turnService().listen(waiting, listener);
+
+            runtime.sessionManagement().delete(deleted);
+
+            assertToldOnceAndNothingLeft(listener, registry, deleted);
+        }
+    }
+
+    /** The turn calls a tool that works on after the stop, and a message waits for it and would start a turn at its end. */
+    @Test
+    void deleting_a_session_whose_turn_runs_stops_it_first_tells_its_end_once_and_nothing_is_stored_afterwards()
+            throws Exception {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
+            SessionId deleted = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR)).id();
+            SessionId below = runtime.sessionRuntime().sessionService()
+                    .open(SessionSpec.of(ADA, OPERATOR).childOf(deleted)).id();
+            List<EndRecording> listeners = List.of(new EndRecording(), new EndRecording());
+            for (SessionId session : List.of(deleted, below)) {
+                model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c-" + session.value(), "wait", Map.of()))));
+                TurnId running = runtime.turnService().submit(TurnRequest.text(session, "Wait."),
+                        listeners.get(session.equals(deleted) ? 0 : 1));
+                assertThat(working.tryAcquire(10, TimeUnit.SECONDS)).isTrue();
+                runtime.turnService().steer(running, List.of(ContentPart.text("Still there?")));
+            }
+
+            runtime.sessionManagement().delete(deleted);
+
+            assertThat(ended).as("the calls had ended when the sessions were gone").hasValue(2);
+            assertToldOnceAndNothingLeft(listeners.get(0), registry, deleted);
+            assertToldOnceAndNothingLeft(listeners.get(1), registry, below);
+        }
+    }
+
+    private static void assertToldOnceAndNothingLeft(EndRecording listener, PluginRegistry registry, SessionId session)
+            throws InterruptedException {
+        assertThat(listener.told.tryAcquire(10, TimeUnit.SECONDS)).as("the end is told").isTrue();
+        Thread.sleep(300);      // what still worked would tell or write by then
+        assertThat(listener.ends).containsExactly(TurnStatus.CANCELLED);
+        assertThat(registry.get(SessionRepository.class).find(session)).isEmpty();
+        assertThat(registry.get(SessionMessageRepository.class).findBySession(session)).isEmpty();
+        assertThat(registry.get(TurnService.class).findUnfinishedTurn(session)).isEmpty();
+    }
+
+    /** The ends a listener was told. */
+    private static final class EndRecording implements TurnListener {
+        private final List<TurnStatus> ends = new CopyOnWriteArrayList<>();
+        private final Semaphore told = new Semaphore(0);
+
+        @Override
+        public void event(TurnEvent event) {
+        }
+
+        @Override
+        public void ended(Turn turn) {
+            ends.add(turn.status());
+            told.release();
+        }
+    }
+
+    /** A tool that needs a moment to end after it was stopped. */
+    private String waitForTheStop() {
+        working.release();
+        try {
+            Thread.sleep(60_000);
+        } catch (InterruptedException stopped) {
+            long until = System.nanoTime() + Duration.ofMillis(200).toNanos();
+            while (System.nanoTime() < until) {
+                Thread.onSpinWait();
+            }
+        }
+        ended.incrementAndGet();
+        return "waited";
+    }
+
     /**
      * A runtime on the test's data directory, installed in {@code registry}, whose task queue forgets
      * finished turns after {@code retention}.
@@ -122,6 +217,7 @@ class SessionDeleteCleanupTest {
     private ManagementRuntime runtime(Duration retention, PluginRegistry registry) {
         return new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed"))
+                .tool(Tool.of("wait", "Waits.", Schema.object(), arguments -> waitForTheStop()))
                 .agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
                 .setting(InstallationSetting.TASK_QUEUE_RETENTION, retention)

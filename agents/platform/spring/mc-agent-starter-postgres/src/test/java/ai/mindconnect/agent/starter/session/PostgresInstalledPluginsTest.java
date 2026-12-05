@@ -45,6 +45,7 @@ class PostgresInstalledPluginsTest {
                         "mindconnect.sessions.delete-directory=true")
                 // Each store in Postgres opens its table when made: nothing here may open a connection.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
+                .withInitializer(UnreachableDataSource::withoutRuntimeWork)
                 .withBean(DataSource.class, () -> new UnreachableDataSource())
                 .withBean(Plugin.class, () -> new Plugin() {
                     @Override

@@ -250,13 +250,19 @@ public final class RepositorySessionManagement implements SessionManagement {
 
     @Override
     public void delete(SessionId sessionId) {
-        sessionRepository.findByParent(sessionId).forEach(child -> delete(child.id()));
         sessionRepository.find(sessionId).ifPresent(session -> {
-            lifecycle.deleting(sessionId);
-            store.deleteMessages(sessionId);
-            sessionRepository.delete(sessionId);
-            lifecycle.deleted(session);
+            lifecycle.stop(session);
+            remove(session);
         });
+    }
+
+    /** Deletes the session, in which nothing works any more, after those under it. */
+    private void remove(Session session) {
+        sessionRepository.findByParent(session.id()).forEach(this::remove);
+        lifecycle.deleting(session.id());
+        store.deleteMessages(session.id());
+        sessionRepository.delete(session.id());
+        lifecycle.deleted(session);
     }
 
     @Override

@@ -5,6 +5,9 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -69,6 +72,76 @@ class DefaultPluginRegistryTest {
         assertThat(first).isSameAs(second);
         assertThat(built).hasValue(1);
         assertThat(first.greet("Ada")).isEqualTo("Hi Ada");
+    }
+
+    @Test
+    void two_threads_that_ask_at_the_same_time_get_the_one_service_its_slow_factory_makes() throws Exception {
+        AtomicInteger built = new AtomicInteger();
+        CountDownLatch making = new CountDownLatch(1);
+        registry.provide(Clock.class, () -> {
+            built.incrementAndGet();
+            making.countDown();
+            try {
+                Thread.sleep(200);      // the second thread asks meanwhile
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+            long now = built.get();
+            return () -> now;
+        });
+
+        CompletableFuture<Clock> first = CompletableFuture.supplyAsync(() -> registry.get(Clock.class));
+        making.await();
+        CompletableFuture<Clock> second = CompletableFuture.supplyAsync(() -> registry.get(Clock.class));
+
+        assertThat(second.get(10, TimeUnit.SECONDS)).isSameAs(first.get(10, TimeUnit.SECONDS));
+        assertThat(built).hasValue(1);
+    }
+
+    @Test
+    void a_service_that_needs_itself_is_an_error_that_names_the_way_round() {
+        registry.provide(Clock.class, () -> {
+            registry.get(Greeter.class);
+            return () -> 1L;
+        });
+        registry.provide(Greeter.class, () -> {
+            registry.get(Clock.class);
+            return name -> name;
+        });
+
+        assertThatThrownBy(() -> registry.get(Clock.class)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Clock -> Greeter -> Clock");
+    }
+
+    @Test
+    void work_starts_once_and_only_when_the_host_says_so_after_every_plugin_has_started() {
+        List<String> said = new ArrayList<>();
+        for (String name : List.of("a", "b")) {
+            registry.install(new Plugin() {
+                @Override public String name() {
+                    return name;
+                }
+
+                @Override public void install(PluginRegistry into) {
+                }
+
+                @Override public void start() {
+                    said.add("start " + name);
+                }
+
+                @Override public void startWork() {
+                    said.add("work " + name);
+                }
+            });
+        }
+
+        assertThatThrownBy(registry::startWork).isInstanceOf(IllegalStateException.class);
+        registry.start();
+        assertThat(said).containsExactly("start a", "start b");
+        registry.startWork();
+        registry.startWork();
+
+        assertThat(said).containsExactly("start a", "start b", "work a", "work b");
     }
 
     @Test

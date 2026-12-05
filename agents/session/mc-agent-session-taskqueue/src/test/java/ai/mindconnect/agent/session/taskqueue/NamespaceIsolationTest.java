@@ -108,6 +108,7 @@ class NamespaceIsolationTest {
         registry.install(new SubAgentPlugin());
         registry.install(new PermissionPlugin());
         registry.start();
+        registry.startWork();
         turns = registry.get(TurnService.class);
         for (String namespace : List.of("a", "b")) {
             in(namespace, () -> {
