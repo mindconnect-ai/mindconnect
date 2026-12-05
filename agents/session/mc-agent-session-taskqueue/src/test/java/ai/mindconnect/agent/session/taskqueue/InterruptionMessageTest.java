@@ -1100,6 +1100,11 @@ class InterruptionMessageTest {
             }
 
             @Override
+            public List<StoredMessage> findByTurn(SessionId session, TurnId turn) {
+                return kept.findByTurn(session, turn);
+            }
+
+            @Override
             public List<StoredMessage> append(SessionId session, List<TurnMessage> messages) {
                 if (messages.stream().anyMatch(message -> message.type() == TurnMessage.Type.TOOL_DISPATCHED)
                         && storeFailsOnDispatch.compareAndSet(true, false)) {

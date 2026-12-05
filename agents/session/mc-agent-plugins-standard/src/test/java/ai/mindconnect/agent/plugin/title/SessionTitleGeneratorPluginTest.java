@@ -166,6 +166,11 @@ class SessionTitleGeneratorPluginTest {
             }
 
             @Override
+            public List<StoredMessage> history(SessionId sessionId, TurnId turnId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public int deleteRange(SessionId sessionId, long from, long to) {
                 throw new UnsupportedOperationException();
             }
@@ -188,6 +193,11 @@ class SessionTitleGeneratorPluginTest {
             @Override
             public List<TurnMessage> messages(SessionId sessionId) {
                 return List.of(TurnMessage.user("Hello, I am Ada Lovelace."), TurnMessage.assistant("Hello Ada."));
+            }
+
+            @Override
+            public List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
+                return messages(sessionId).stream().filter(message -> turnId.equals(message.turnId())).toList();
             }
 
             @Override

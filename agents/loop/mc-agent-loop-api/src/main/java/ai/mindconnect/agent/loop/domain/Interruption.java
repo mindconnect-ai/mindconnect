@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.loop.domain;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -33,9 +34,12 @@ import ai.mindconnect.agent.SessionId;
  *                  needs approval, the question to the user
  * @param messageId the message the question is ({@link TurnMessage#id()}), which tells two
  *                  questions of one call apart; {@code null} where only what is asked is known
+ * @param requestedAt when the question was asked: when its message was kept; {@code null} where
+ *                    that is not known — a bare loop's journal keeps no time, nor does the
+ *                    question as it is told the moment it is asked
  */
 public record Interruption(TurnId turnId, SessionId sessionId, String kind, ToolCall call,
-                           Map<String, Object> details, String messageId) {
+                           Map<String, Object> details, String messageId, Instant requestedAt) {
 
     /** A tool may not run unasked: the answer says whether it runs. */
     public static final String TOOL_APPROVAL = "tool_approval";
@@ -64,6 +68,11 @@ public record Interruption(TurnId turnId, SessionId sessionId, String kind, Tool
      */
     public String id() {
         return call.callId();
+    }
+
+    /** This question, asked at {@code at}: the time its message was kept. */
+    public Interruption withRequestedAt(Instant at) {
+        return new Interruption(turnId, sessionId, kind, call, details, messageId, at);
     }
 
     /** The call that waits for approval, for a {@link #TOOL_APPROVAL}; empty for every other kind. */

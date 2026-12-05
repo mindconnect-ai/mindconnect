@@ -18,18 +18,23 @@ import java.util.stream.Stream;
 
 /**
  * What a {@link RecordLog} knows about one directory without opening a record:
- * the record files in key order, which file holds which id, and the highest key
- * ever handed out. Immutable — a writer publishes a new state, a reader keeps
- * the one it took.
+ * the record files in key order, which file holds which id and which group, and
+ * the highest key ever handed out. Immutable — a writer publishes a new state, a
+ * reader keeps the one it took.
  */
 class LogState {
 
     /** The file that keeps the highest key once the records holding it are deleted. */
     static final String SEQUENCE_FILE = ".sequence";
 
-    private static final Pattern RECORD_FILE = Pattern.compile("(\\d+)_(.+)\\.json");
+    /** Between a record's id and its group in the file name of a log with groups. */
+    static final char GROUP_SEPARATOR = '@';
 
-    record Entry(long key, String id, String fileName) { }
+    private static final Pattern RECORD_FILE = Pattern.compile("(\\d+)_(.+)\\.json");
+    private static final Pattern GROUPED_RECORD_FILE = Pattern.compile("(\\d+)_(.+?)(?:@([^@]+))?\\.json");
+
+    /** @param group the group the file name names; null for a record without one */
+    record Entry(long key, String id, String group, String fileName) { }
 
     private final List<Entry> entries;
     private final Map<String, Entry> byId;
@@ -42,8 +47,12 @@ class LogState {
         this.highWater = highWater;
     }
 
-    /** Lists the directory; a directory that does not exist yet is an empty log. */
-    static LogState load(Path dir) throws IOException {
+    /**
+     * Lists the directory; a directory that does not exist yet is an empty log.
+     *
+     * @param grouped whether the file names may name a group: {@code <key>_<id>@<group>.json}
+     */
+    static LogState load(Path dir, boolean grouped) throws IOException {
         List<Entry> entries = new ArrayList<>();
         long highWater = 0;
         List<Path> files;
@@ -53,7 +62,7 @@ class LogState {
             files = List.of();
         }
         for (Path file : files) {
-            Entry entry = parse(file.getFileName().toString());
+            Entry entry = parse(file.getFileName().toString(), grouped);
             if (entry != null) {
                 entries.add(entry);
                 highWater = Math.max(highWater, entry.key());
@@ -72,12 +81,12 @@ class LogState {
     }
 
     /** The entry a record file name stands for, or null for any other file — temporary files included. */
-    static Entry parse(String fileName) {
+    static Entry parse(String fileName, boolean grouped) {
         if (fileName.startsWith(".")) return null;
-        Matcher m = RECORD_FILE.matcher(fileName);
+        Matcher m = (grouped ? GROUPED_RECORD_FILE : RECORD_FILE).matcher(fileName);
         if (!m.matches()) return null;
         try {
-            return new Entry(Long.parseLong(m.group(1)), m.group(2), fileName);
+            return new Entry(Long.parseLong(m.group(1)), m.group(2), grouped ? m.group(3) : null, fileName);
         } catch (NumberFormatException e) {
             return null;
         }
@@ -85,6 +94,11 @@ class LogState {
 
     List<Entry> entries() {
         return entries;
+    }
+
+    /** The entries of one group, in key order. */
+    List<Entry> entriesOf(String group) {
+        return entries.stream().filter(e -> group.equals(e.group())).toList();
     }
 
     Entry byId(String id) {

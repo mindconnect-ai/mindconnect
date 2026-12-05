@@ -80,6 +80,12 @@ class TurnWorkAtStartTest {
         }
 
         @Override
+        public List<StoredMessage> findByTurn(SessionId session, TurnId turn) {
+            onRead.accept(session);
+            return messages.findByTurn(session, turn);
+        }
+
+        @Override
         public List<StoredMessage> append(SessionId session, List<TurnMessage> appended) {
             return messages.append(session, appended);
         }

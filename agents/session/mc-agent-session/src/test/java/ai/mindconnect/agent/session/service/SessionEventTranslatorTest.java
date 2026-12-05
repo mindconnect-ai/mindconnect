@@ -29,10 +29,8 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
-import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 
 /**
@@ -69,9 +67,8 @@ class SessionEventTranslatorTest {
 
     private SessionStreamEvent started(AgentDefinition agent) {
         told.clear();
-        Turn turn = new Turn(TurnId.of("t2"), Optional.of(TurnId.of("t1")), CHILD.id(), agent, TurnStatus.RUNNING,
-                List.of(), Optional.empty(), Optional.empty());
-        new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id(), turn.parentId().orElseThrow()), turn.parentId())
+        new SessionEventTranslator(hub, CHILD, TurnId.of("t2"), Optional.of(TurnId.of("t1")), agent,
+                List.of(TurnId.of("t2"), TurnId.of("t1")), Optional.of(TurnId.of("t1")))
                 .began();
         return (SessionStreamEvent) told.get(0).event();
     }
@@ -90,13 +87,13 @@ class SessionEventTranslatorTest {
     @Test
     void what_a_turn_asks_is_told_under_the_id_of_the_call_that_waits() {
         store.create(CHILD);
-        Turn turn = new Turn(TurnId.of("t2"), Optional.empty(), CHILD.id(), null, TurnStatus.INTERRUPTED, List.of(), Optional.empty(), Optional.empty());
-        SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn, List.of(turn.id()), Optional.empty());
+        SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, TurnId.of("t2"), Optional.empty(),
+                null, List.of(TurnId.of("t2")), Optional.empty());
 
         translator.interrupted(new Interruption(TurnId.of("t2"), SessionId.of("child"), Interruption.TOOL_APPROVAL,
-                ToolCall.of("c1", "bash", Map.of()), Map.of(), null));
+                ToolCall.of("c1", "bash", Map.of()), Map.of(), null, null));
         translator.interrupted(new Interruption(TurnId.of("t2"), SessionId.of("child"), Interruption.USER_INPUT,
-                ToolCall.of("c2", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which one?"), null));
+                ToolCall.of("c2", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which one?"), null, null));
 
         assertThat(told).extracting(TurnEvent::event).containsExactly(
                 new TurnInterruptionEvent.ApprovalRequested("c1", "bash", Map.of(), SessionId.of("child"), TurnId.of("t2"), true),
@@ -108,10 +105,8 @@ class SessionEventTranslatorTest {
     @Test
     void text_and_thinking_are_told_as_pieces_and_never_as_events_and_the_whole_message_as_an_event() {
         store.create(CHILD);
-        Turn turn = new Turn(TurnId.of("t2"), Optional.of(TurnId.of("t1")), CHILD.id(), null, TurnStatus.RUNNING,
-                List.of(), Optional.empty(), Optional.empty());
-        SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, turn,
-                List.of(turn.id(), TurnId.of("t1")), turn.parentId());
+        SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, TurnId.of("t2"),
+                Optional.of(TurnId.of("t1")), null, List.of(TurnId.of("t2"), TurnId.of("t1")), Optional.of(TurnId.of("t1")));
 
         translator.report(new TurnStreamEvent.AskingLlm());
         translator.report(new TurnStreamEvent.Thinking("hm"));
@@ -120,9 +115,9 @@ class SessionEventTranslatorTest {
         translator.report(new TurnStreamEvent.MessageWritten(TurnMessage.assistant("Hello.")));
 
         assertThat(pieces).containsExactly(
-                new TurnDelta(TurnDelta.Kind.THINKING, CHILD.id(), turn.id(), turn.parentId(), "hm"),
-                new TurnDelta(TurnDelta.Kind.TEXT, CHILD.id(), turn.id(), turn.parentId(), "Hel"),
-                new TurnDelta(TurnDelta.Kind.TEXT, CHILD.id(), turn.id(), turn.parentId(), "lo."));
+                new TurnDelta(TurnDelta.Kind.THINKING, CHILD.id(), TurnId.of("t2"), Optional.of(TurnId.of("t1")), "hm"),
+                new TurnDelta(TurnDelta.Kind.TEXT, CHILD.id(), TurnId.of("t2"), Optional.of(TurnId.of("t1")), "Hel"),
+                new TurnDelta(TurnDelta.Kind.TEXT, CHILD.id(), TurnId.of("t2"), Optional.of(TurnId.of("t1")), "lo."));
         assertThat(pieces).allMatch(TurnDelta::ofSubAgent);
         assertThat(told).extracting(TurnEvent::kind).containsExactly("asking_llm", "message");
     }

@@ -10,6 +10,7 @@ import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -48,6 +49,11 @@ public final class InMemorySessionMessageRepository implements SessionMessageRep
         synchronized (messageLog) {
             return List.copyOf(messageLog.stored);
         }
+    }
+
+    @Override
+    public List<StoredMessage> findByTurn(SessionId session, TurnId turn) {
+        return findBySession(session).stream().filter(stored -> turn.equals(stored.message().turnId())).toList();
     }
 
     @Override

@@ -10,6 +10,7 @@ import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
@@ -26,7 +27,7 @@ import ai.mindconnect.plugin.Plugin;
 /**
  * Sessions and their messages in a store of the program's own instead of the shipped ones. The reader
  * learns the two ports to implement — {@code SessionRepository} for the sessions, {@code
- * SessionMessageRepository} for their messages, twelve methods in all — and the one builder call that
+ * SessionMessageRepository} for their messages, thirteen methods in all — and the one builder call that
  * hands them over: a plugin made with {@code Plugin.of} that provides both. The store here is a few maps; a real one
  * makes the same calls on its database, and makes each of them one transaction where the comment of
  * the port asks for "one step". The runtime gives each message its id and sorts what it reads; the
@@ -95,6 +96,12 @@ public final class OwnStorageDemo {
         @Override
         public synchronized List<StoredMessage> findBySession(SessionId session) {
             return List.copyOf(messages.getOrDefault(session, List.of()));
+        }
+
+        @Override
+        public synchronized List<StoredMessage> findByTurn(SessionId session, TurnId turn) {
+            return messages.getOrDefault(session, List.of()).stream()
+                    .filter(stored -> turn.equals(stored.message().turnId())).toList();
         }
 
         @Override

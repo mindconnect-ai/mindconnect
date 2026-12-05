@@ -131,6 +131,43 @@ public abstract class SessionStoreContract {
     }
 
     @Test
+    void a_turn_read_finds_its_messages_among_those_of_a_turn_beside_it_also_after_a_change_and_a_removal() {
+        SessionStore store = store();
+        Session session = aSession("s1");
+        store.create(session);
+        TurnId lead = TurnId.of("t1");
+        TurnId background = TurnId.of("t2");
+        List<TurnMessage> stored = new ArrayList<>();
+        for (String said : List.of("one", "two", "three")) {
+            stored.addAll(store.append(session.id(), List.of(TurnMessage.assistant("lead " + said).inTurn(lead))));
+            stored.addAll(store.append(session.id(), List.of(TurnMessage.assistant("background " + said).inTurn(background))));
+        }
+        stored.addAll(store.append(session.id(), List.of(TurnMessage.assistant("of no turn"))));
+
+        assertThat(store.messages(session.id(), lead)).extracting(TurnMessage::text)
+                .containsExactly("lead one", "lead two", "lead three");
+        assertThat(store.history(session.id(), background)).extracting(entry -> entry.message().text())
+                .containsExactly("background one", "background two", "background three");
+        assertThat(store.history(session.id(), background)).extracting(StoredMessage::sequence).isSorted();
+        assertThat(store.messages(session.id(), TurnId.of("t3"))).isEmpty();
+
+        store.updateMessageMetadata(session.id(), stored.get(2).id(), metadata -> {
+            Map<String, Object> changed = new HashMap<>(metadata);
+            changed.put("seen", true);
+            return changed;
+        });
+        assertThat(store.messages(session.id(), lead)).extracting(TurnMessage::text)
+                .containsExactly("lead one", "lead two", "lead three");
+        assertThat(store.messages(session.id(), lead).get(1).metadata()).containsEntry("seen", true);
+
+        long fromSecond = store.history(session.id(), lead).get(1).sequence();
+        store.deleteRange(session.id(), fromSecond, Long.MAX_VALUE);
+        assertThat(store.messages(session.id(), lead)).extracting(TurnMessage::text).containsExactly("lead one");
+        assertThat(store.messages(session.id(), background)).extracting(TurnMessage::text)
+                .containsExactly("background one");
+    }
+
+    @Test
     void a_session_holds_only_its_own_messages() {
         SessionStore store = store();
         Session one = aSession("s1");

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
@@ -29,21 +30,29 @@ public final class SessionEventTranslator {
 
     private final SessionEventHub hub;
     private final Session session;
-    private final Turn turn;
+    private final TurnId turnId;
+    /** The turn this one runs under as a sub-agent; empty for a turn of its own. */
+    private final Optional<TurnId> parentId;
+    /** The agent the turn runs. */
+    private final AgentDefinition agent;
     /** The turn and the tasks it runs under, nearest first. */
     private final List<TurnId> turns;
     /** The turn that started this one as a sub-agent; empty for a turn nobody else started. */
     private final Optional<TurnId> caller;
 
     /**
-     * @param caller the turn that started this one as a sub-agent: its parent, or for a sub-agent
-     *               working in the background the turn whose call started it, which is no parent
+     * @param parentId the turn this one runs under as a sub-agent ({@link Turn#parentId()})
+     * @param turns    the turn and the tasks it runs under, nearest first
+     * @param caller   the turn that started this one as a sub-agent: its parent, or for a sub-agent
+     *                 working in the background the turn whose call started it, which is no parent
      */
-    public SessionEventTranslator(SessionEventHub hub, Session session, Turn turn, List<TurnId> turns,
-                                  Optional<TurnId> caller) {
+    public SessionEventTranslator(SessionEventHub hub, Session session, TurnId turnId, Optional<TurnId> parentId,
+                                  AgentDefinition agent, List<TurnId> turns, Optional<TurnId> caller) {
         this.hub = hub;
         this.session = session;
-        this.turn = turn;
+        this.turnId = turnId;
+        this.parentId = parentId;
+        this.agent = agent;
         this.turns = List.copyOf(turns);
         this.caller = caller;
     }
@@ -51,8 +60,8 @@ public final class SessionEventTranslator {
     /** The turn begins: a turn another turn started is told of as the agent that was called. */
     public void began() {
         if (caller.isPresent()) {
-            publishForCaller(new SessionStreamEvent.SubAgentStarted(turn.agent().name(),
-                    Optional.ofNullable(turn.agent().metadata().get(SubAgentToolResolver.ORIGIN) instanceof String origin
+            publishForCaller(new SessionStreamEvent.SubAgentStarted(agent.name(),
+                    Optional.ofNullable(agent.metadata().get(SubAgentToolResolver.ORIGIN) instanceof String origin
                             ? origin : null)));
         }
     }
@@ -81,7 +90,7 @@ public final class SessionEventTranslator {
      */
     public void ended(TurnOutcome outcome) {
         if (caller.isPresent()) {
-            publishForCaller(new SessionStreamEvent.SubAgentDone(turn.agent().name(), outcome.text()));
+            publishForCaller(new SessionStreamEvent.SubAgentDone(agent.name(), outcome.text()));
         }
     }
 
@@ -106,15 +115,15 @@ public final class SessionEventTranslator {
 
     /** An approval a call of the turn asked for has its answer, which the call acts on now: told once for each. */
     public void resolved(String callId, SessionStreamEvent.ApprovalResolved.Resolution resolution) {
-        publish(new SessionStreamEvent.ApprovalResolved(callId, session.id(), turn.id(), resolution));
+        publish(new SessionStreamEvent.ApprovalResolved(callId, session.id(), turnId, resolution));
     }
 
     private void publish(StreamEvent event) {
-        hub.publish(session, turns, TurnEvent.of(session.id(), Optional.of(turn.id()), turn.parentId(), event));
+        hub.publish(session, turns, TurnEvent.of(session.id(), Optional.of(turnId), parentId, event));
     }
 
     private void publish(TurnDelta.Kind kind, String text) {
-        hub.publish(session, turns, new TurnDelta(kind, session.id(), turn.id(), turn.parentId(), text));
+        hub.publish(session, turns, new TurnDelta(kind, session.id(), turnId, parentId, text));
     }
 
     /**
@@ -125,6 +134,6 @@ public final class SessionEventTranslator {
     private void publishForCaller(StreamEvent event) {
         List<TurnId> heardBy = turns.contains(caller.orElseThrow()) ? turns
                 : Stream.concat(turns.stream(), caller.stream()).toList();
-        hub.publish(session, heardBy, TurnEvent.of(session.id(), Optional.of(turn.id()), caller, event));
+        hub.publish(session, heardBy, TurnEvent.of(session.id(), Optional.of(turnId), caller, event));
     }
 }

@@ -10,6 +10,7 @@ import java.util.function.UnaryOperator;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
@@ -51,6 +52,17 @@ public final class DefaultSessionStore implements SessionStore {
     @Override
     public List<TurnMessage> messages(SessionId sessionId) {
         return history(sessionId).stream().map(StoredMessage::message).toList();
+    }
+
+    @Override
+    public List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
+        return history(sessionId, turnId).stream().map(StoredMessage::message).toList();
+    }
+
+    @Override
+    public List<StoredMessage> history(SessionId sessionId, TurnId turnId) {
+        return sessionMessageRepository.findByTurn(sessionId, turnId).stream()
+                .sorted(Comparator.comparingLong(StoredMessage::sequence)).toList();
     }
 
     @Override

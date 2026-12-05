@@ -29,9 +29,9 @@ public record InterruptionJson(String id, String kind, String toolName, Map<Stri
                                String sessionId, String turnId, Instant requestedAt) {
 
     /** The question as the turn service lists it. */
-    public static InterruptionJson of(Interruption open, Instant requestedAt) {
+    public static InterruptionJson of(Interruption open) {
         return new InterruptionJson(open.id(), open.kind(), open.call().toolName(), open.details(),
-                open.sessionId().value(), open.turnId().value(), requestedAt);
+                open.sessionId().value(), open.turnId().value(), open.requestedAt());
     }
 
     /** The question as it is told when its call asks. */

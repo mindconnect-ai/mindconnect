@@ -1,6 +1,5 @@
 package ai.mindconnect.agentrest.service;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -10,9 +9,6 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.domain.ManagedMessage;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -65,18 +61,6 @@ public class SessionTurns {
      */
     public List<Interruption> open(SessionId sessionId) {
         return registry.get(TurnService.class).getOpenInterruptions(sessionId);
-    }
-
-    /**
-     * When the question was asked: when its message was kept in the session of the call that asks;
-     * empty where that session no longer holds it.
-     */
-    public Optional<Instant> requestedAt(Interruption open) {
-        return registry.get(SessionManagement.class).getMessages(open.sessionId()).stream()
-                .filter(kept -> kept.message().type() == TurnMessage.Type.INTERRUPTION
-                        && kept.message().callId().filter(open.id()::equals).isPresent())
-                .reduce((earlier, later) -> later)
-                .map(ManagedMessage::sentAt);
     }
 
     /**

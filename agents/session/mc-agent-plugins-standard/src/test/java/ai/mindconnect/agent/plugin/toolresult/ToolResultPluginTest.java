@@ -212,6 +212,11 @@ class ToolResultPluginTest {
             }
 
             @Override
+            public List<StoredMessage> history(SessionId sessionId, TurnId turnId) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
             public int deleteRange(SessionId sessionId, long from, long to) {
                 throw new UnsupportedOperationException();
             }
@@ -234,6 +239,11 @@ class ToolResultPluginTest {
             @Override
             public List<TurnMessage> messages(SessionId sessionId) {
                 return sessionId.equals(SESSION.id()) ? HISTORY : List.of();
+            }
+
+            @Override
+            public List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
+                return messages(sessionId).stream().filter(message -> turnId.equals(message.turnId())).toList();
             }
 
             @Override

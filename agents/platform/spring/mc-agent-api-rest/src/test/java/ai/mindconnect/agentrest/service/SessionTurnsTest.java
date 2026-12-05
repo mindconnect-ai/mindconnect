@@ -7,20 +7,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
-import java.util.OptionalLong;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
@@ -85,19 +80,6 @@ class SessionTurnsTest {
     }
 
     @Test
-    void a_question_was_asked_when_its_message_was_kept_in_the_session_of_its_call() {
-        Instant first = Instant.parse("2026-01-01T10:00:00Z");
-        Instant second = Instant.parse("2026-01-01T10:05:00Z");
-        when(management.getMessages(SUB_SESSION)).thenReturn(List.of(
-                kept(1, first, TurnMessage.interruption("b1", "bash", Interruption.TOOL_APPROVAL, Map.of())),
-                kept(2, second, TurnMessage.interruption("b1", "bash", Interruption.USER_INPUT, Map.of())),
-                kept(3, second.plusSeconds(1), TurnMessage.interruption("b2", "bash", Interruption.TOOL_APPROVAL, Map.of()))));
-
-        assertThat(sessionTurns.requestedAt(asked(SUB_TURN, SUB_SESSION, "b1"))).as("what the call asked last").contains(second);
-        assertThat(sessionTurns.requestedAt(asked(SUB_TURN, SUB_SESSION, "b9"))).isEmpty();
-    }
-
-    @Test
     void the_open_interruptions_include_those_of_a_sub_session() {
         Interruption background = asked(SUB_TURN, SUB_SESSION, "b1");
         when(turns.getOpenInterruptions(SESSION)).thenReturn(List.of(background));
@@ -115,11 +97,7 @@ class SessionTurnsTest {
 
     private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {
         return new Interruption(turnId, sessionId, Interruption.TOOL_APPROVAL,
-                ToolCall.of(callId, "bash", Map.of()), Map.of(), null);
-    }
-
-    private static ManagedMessage kept(long sequence, Instant at, TurnMessage message) {
-        return new ManagedMessage("m" + sequence, sequence, at, message, OptionalLong.empty(), OptionalInt.empty());
+                ToolCall.of(callId, "bash", Map.of()), Map.of(), null, null);
     }
 
     private static PluginRegistry runtimeWith(TurnService turns, SessionManagement management) {

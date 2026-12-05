@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,6 +24,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -272,12 +275,23 @@ final class TurnTaskMapper {
                 .map(this::turn);
     }
 
+    /**
+     * The agent the turn runs, as its task keeps it; empty when no turn task has this id. Reads
+     * nothing else of the turn — not what it asks, which {@link #turn(TurnId)} reads.
+     */
+    Optional<AgentDefinition> agent(TurnId turnId) {
+        return queue.get(turnId.value())
+                .filter(task -> TYPE.equals(task.type()))
+                .filter(task -> scope.namespace().value().equals(task.payload().get(CallerBoundWorker.NAMESPACE)))
+                .map(task -> json.convertValue(task.payload().get(AGENT), AgentDefinition.class));
+    }
+
     @SuppressWarnings("unchecked")
     Turn turn(TaskRecord task) {
         TurnId turnId = TurnId.of(task.id());
         SessionId sessionId = SessionId.of((String) task.payload().get(SESSION_ID));
         Asking asking = asking(task);
-        return new Turn(turnId, Optional.ofNullable(callerOf(task)), sessionId,
+        return new Turn(turnId, callerOf(task), sessionId,
                 json.convertValue(task.payload().get(AGENT), AgentDefinition.class),
                 status(task, asking.standsStill()),
                 asking.interruptions(),
@@ -308,14 +322,14 @@ final class TurnTaskMapper {
         return new TurnFailure(kind, task.failure().message());
     }
 
-    /** The turn that called this one as a sub-agent, or {@code null}: the nearest turn task above it. */
-    private TurnId callerOf(TaskRecord task) {
+    /** The turn that called this one as a sub-agent: the nearest turn task above it; empty for a turn of its own. */
+    Optional<TurnId> callerOf(TaskRecord task) {
         // A turn a tool handed its call to hangs under that call's task.
         Optional<TaskRecord> above = Optional.ofNullable(task.parentTaskId()).flatMap(queue::get);
         while (above.isPresent() && !TYPE.equals(above.get().type())) {
             above = Optional.ofNullable(above.get().parentTaskId()).flatMap(queue::get);
         }
-        return above.map(caller -> TurnId.of(caller.id())).orElse(null);
+        return above.map(caller -> TurnId.of(caller.id()));
     }
 
     /** The turn of the same session this one was lined up behind; empty for the session's first. */
@@ -383,8 +397,12 @@ final class TurnTaskMapper {
         List<Interruption> interruptions = new ArrayList<>();
         if (!mayAsk.isEmpty()) {
             SessionId sessionId = SessionId.of((String) task.payload().get(SESSION_ID));
-            TurnHistory.openInterruptions(sessionId, sessionStore.messages(sessionId, TurnId.of(task.id()))).stream()
+            List<StoredMessage> kept = sessionStore.history(sessionId, TurnId.of(task.id()));
+            Map<String, Instant> keptAt = kept.stream()
+                    .collect(Collectors.toMap(stored -> stored.message().id(), StoredMessage::storedAt));
+            TurnHistory.openInterruptions(sessionId, kept.stream().map(StoredMessage::message).toList()).stream()
                     .filter(open -> mayAsk.contains(open.id()))
+                    .map(open -> open.withRequestedAt(keptAt.get(open.messageId())))
                     .forEach(interruptions::add);
             interruptions.forEach(open -> parkedAsking.remove(open.id()));
         }

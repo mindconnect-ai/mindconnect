@@ -173,9 +173,10 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
 }
 ```
 
-That is twelve methods: seven of `SessionRepository` (`create`, `find`, `update`, `findAll`,
-`delete`, `findSteering`, `updateSteering`) and five of `SessionMessageRepository`
-(`findBySession`, `append`, `restore`, `update`, `deleteRange`). `findByUser` and `findByParent`
+That is thirteen methods: seven of `SessionRepository` (`create`, `find`, `update`, `findAll`,
+`delete`, `findSteering`, `updateSteering`) and six of `SessionMessageRepository`
+(`findBySession`, `findByTurn`, `append`, `restore`, `update`, `deleteRange`). `findByTurn` is read
+at every step of a turn, so it answers without reading the rest of the session. `findByUser` and `findByParent`
 are read from `findAll`, and `deleteBySession` is `deleteRange` over every place; a store that can
 ask its database for them overrides them, as the Postgres adapters do. The runtime gives each
 message its id before it is appended and puts what it reads in the order of the places, so a

@@ -687,7 +687,7 @@ public class AgentApiController {
     /** What the session tree waits for, as a client draws it. */
     private List<InterruptionJson> openInterruptions(SessionId sessionId) {
         return sessionTurns.open(sessionId).stream()
-                .map(open -> InterruptionJson.of(open, sessionTurns.requestedAt(open).orElse(null)))
+                .map(InterruptionJson::of)
                 .toList();
     }
 

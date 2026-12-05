@@ -14,6 +14,7 @@ import java.util.function.UnaryOperator;
 import com.fasterxml.jackson.core.type.TypeReference;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.session.domain.StoredMessage;
@@ -65,6 +66,11 @@ public final class PgSessionMessageRepository implements SessionMessageRepositor
             DO UPDATE SET last_seq = mc_session_message_seq.last_seq + EXCLUDED.last_seq
             RETURNING last_seq""";
 
+    /** A turn's messages are read on every step of the turn; the turn is kept in the document only. */
+    private static final String TURN_INDEX = """
+            CREATE INDEX IF NOT EXISTS mc_session_message_turn
+                ON mc_session_message (namespace, session_id, (doc->>'turnId'))""";
+
     private static final TypeReference<Map<String, Object>> DOCUMENT = new TypeReference<>() { };
 
     private final Sql sql;
@@ -78,9 +84,10 @@ public final class PgSessionMessageRepository implements SessionMessageRepositor
         this.clock = clock;
     }
 
-    /** Creates the tables where they are missing. */
+    /** Creates the tables and the index where they are missing. */
     public PgSessionMessageRepository initSchema() {
         sql.execute(MESSAGE_TABLE);
+        sql.execute(TURN_INDEX);
         sql.execute(PLACE_TABLE);
         return this;
     }
@@ -90,6 +97,13 @@ public final class PgSessionMessageRepository implements SessionMessageRepositor
         return sql.query("SELECT seq, stored_at, doc FROM mc_session_message "
                         + "WHERE namespace = ? AND session_id = ? ORDER BY seq",
                 this::stored, scope.namespace().value(), session.value());
+    }
+
+    @Override
+    public List<StoredMessage> findByTurn(SessionId session, TurnId turn) {
+        return sql.query("SELECT seq, stored_at, doc FROM mc_session_message "
+                        + "WHERE namespace = ? AND session_id = ? AND doc->>'turnId' = ? ORDER BY seq",
+                this::stored, scope.namespace().value(), session.value(), turn.value());
     }
 
     /** The places and the rows are written in one transaction: all messages are stored, or none. */

@@ -64,18 +64,16 @@ public interface SessionStore {
 
     /**
      * What one turn wrote into the session, oldest first: the user's
-     * message that opened it, its tool calls and results, its answer. A
-     * store that can look a turn up directly answers from there instead of
-     * reading the whole session.
+     * message that opened it, its tool calls and results, its answer —
+     * read without the rest of the session.
      */
-    default List<TurnMessage> messages(SessionId sessionId, TurnId turnId) {
-        return messages(sessionId).stream()
-                .filter(message -> turnId.equals(message.turnId()))
-                .toList();
-    }
+    List<TurnMessage> messages(SessionId sessionId, TurnId turnId);
 
     /** The session's messages with their sequence, oldest first. */
     List<StoredMessage> history(SessionId sessionId);
+
+    /** What one turn wrote into the session with the sequence and time, oldest first; read as {@link #messages(SessionId, TurnId)} is. */
+    List<StoredMessage> history(SessionId sessionId, TurnId turnId);
 
     /**
      * Removes the messages whose sequence lies between {@code from} and

@@ -15,7 +15,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 class OpenInterruptionTest {
 
     private static String line(String kind, ToolCall call, Map<String, Object> details) {
-        return OpenInterruption.of(new Interruption(TurnId.of("t1"), SessionId.of("s1"), kind, call, details, null)).line();
+        return OpenInterruption.of(new Interruption(TurnId.of("t1"), SessionId.of("s1"), kind, call, details, null, null)).line();
     }
 
     @Test

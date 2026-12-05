@@ -208,7 +208,7 @@ public final class TurnHistory {
                 .map(call -> {
                     TurnMessage question = asked.get(call.callId());
                     return new Interruption(question.turnId(), sessionId, question.interruptionKind().orElseThrow(),
-                            call, question.interruptionDetails(), question.id());
+                            call, question.interruptionDetails(), question.id(), null);
                 })
                 .toList();
     }

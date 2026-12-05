@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 
@@ -17,7 +18,7 @@ import ai.mindconnect.agent.session.domain.StoredMessage;
  * <p>Ids are kept: every message comes with one, and moving a session from
  * another store leaves every reference to its messages intact.
  *
- * <p>A store of one's own writes five methods; {@link #deleteBySession} is
+ * <p>A store of one's own writes six methods; {@link #deleteBySession} is
  * {@link #deleteRange} over every sequence, and a store that removes a
  * session's messages in one go overrides it. The sequence is the
  * repository's to give: each append takes the next numbers, as one step per
@@ -28,6 +29,13 @@ public interface SessionMessageRepository {
 
     /** The session's messages with their sequence, in any order; empty for a session that has none. */
     List<StoredMessage> findBySession(SessionId session);
+
+    /**
+     * What one turn wrote into the session, with the sequence, in any order: the messages that name
+     * the turn ({@link TurnMessage#turnId()}); empty for a turn that wrote nothing. Read on every
+     * step of a turn, so a store finds them without reading the rest of the session.
+     */
+    List<StoredMessage> findByTurn(SessionId session, TurnId turn);
 
     /**
      * Appends the messages, each with its id, as one write and returns them

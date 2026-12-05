@@ -200,7 +200,7 @@ class ChatPickerComponentsTest {
         assertThat(json(ChatSubAgentTestComponent.node(SESSION, researcher(), "hi",
                 ChatSubAgentTestComponent.Result.asked(List.of(new Interruption(TurnId.of("t1"), SESSION,
                         Interruption.TOOL_APPROVAL, ToolCall.of("c1", "deploy", Map.of()),
-                        Map.of(Interruption.ARGUMENTS, Map.of("target", "prod")), "m1")), 5))))
+                        Map.of(Interruption.ARGUMENTS, Map.of("target", "prod")), "m1", null)), 5))))
                 .contains("? Asked · 5 ms").contains("deploy {target=prod}").contains("it ended there");
     }
 

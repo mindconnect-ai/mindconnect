@@ -130,7 +130,7 @@ final class ToolCallWorker implements TaskWorker {
             taskContext.updateState(Map.of());
         }
         return new Execution(taskContext,
-                new AgentContext(session, turnTaskMapper.turn(turnId).orElseThrow().agent(), turnId), call);
+                new AgentContext(session, turnTaskMapper.agent(turnId).orElseThrow(), turnId), call);
     }
 
     /**

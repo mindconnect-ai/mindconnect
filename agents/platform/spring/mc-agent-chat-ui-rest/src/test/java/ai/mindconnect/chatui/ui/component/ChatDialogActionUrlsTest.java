@@ -77,7 +77,7 @@ class ChatDialogActionUrlsTest {
     void aQuestionShowsItsTextAndTakesTheReplyInWords() throws Exception {
         Interruption question = new Interruption(TurnId.of("t-1"), SESSION, Interruption.USER_INPUT,
                 ToolCall.of("q-1", "ask_user", Map.of("question", "Which stage?")),
-                Map.of(Interruption.QUESTION, "Which stage?"), "m-1");
+                Map.of(Interruption.QUESTION, "Which stage?"), "m-1", null);
 
         String own = json(InterruptionCardComponent.card(SESSION, question, "{}", "12:00", null));
         String sub = json(InterruptionCardComponent.card(SESSION, question, "{}", "12:00", "operator-1"));
@@ -95,7 +95,7 @@ class ChatDialogActionUrlsTest {
     @Test
     void aQuestionOfAToolsOwnKindShowsItsDetailsAndTakesAReplyInWords() throws Exception {
         Interruption handOff = new Interruption(TurnId.of("t-1"), SESSION, "hand_off",
-                ToolCall.of("h-1", "ask_colleague", Map.of()), Map.of("topic", "refund"), null);
+                ToolCall.of("h-1", "ask_colleague", Map.of()), Map.of("topic", "refund"), null, null);
 
         String out = json(InterruptionCardComponent.card(SESSION, handOff, "{\"topic\":\"refund\"}", "12:00", null));
 
@@ -105,7 +105,7 @@ class ChatDialogActionUrlsTest {
 
     private static Interruption approval(String callId, String tool, boolean forSession) {
         return new Interruption(TurnId.of("t-1"), SESSION, Interruption.TOOL_APPROVAL,
-                ToolCall.of(callId, tool, Map.of()), Map.of(Interruption.FOR_SESSION, forSession), null);
+                ToolCall.of(callId, tool, Map.of()), Map.of(Interruption.FOR_SESSION, forSession), null, null);
     }
 
     @Test

@@ -1204,7 +1204,7 @@ public class ChatUiController {
         }
         return ai.mindconnect.chatui.ui.component.InterruptionCardComponent.card(chat, question, json,
                 SessionViewTextFormatter.DT_FMT.format(
-                        sessionTurns.requestedAt(question).orElseGet(java.time.Instant::now)),
+                        Optional.ofNullable(question.requestedAt()).orElseGet(java.time.Instant::now)),
                 askingSessionName(chat, question.sessionId()));
     }
 

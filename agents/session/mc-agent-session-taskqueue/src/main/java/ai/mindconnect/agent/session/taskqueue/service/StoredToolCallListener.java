@@ -17,7 +17,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SessionEventTranslator;
 
@@ -34,12 +33,10 @@ final class StoredToolCallListener implements ToolCallListener {
 
     private final SessionStore sessionStore;
     private final TurnStream turnStream;
-    private final TurnTaskMapper turnTaskMapper;
 
-    StoredToolCallListener(SessionStore sessionStore, TurnStream turnStream, TurnTaskMapper turnTaskMapper) {
+    StoredToolCallListener(SessionStore sessionStore, TurnStream turnStream) {
         this.sessionStore = sessionStore;
         this.turnStream = turnStream;
-        this.turnTaskMapper = turnTaskMapper;
     }
 
     /** The question is a message of the session, then told as the request it is. */
@@ -47,7 +44,7 @@ final class StoredToolCallListener implements ToolCallListener {
     public void asked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question) {
         write(turnId, sessionId, TurnMessage.interruption(call.callId(), call.toolName(), question.kind(), question.details()),
                 (translator, stored) -> translator.interrupted(new Interruption(turnId, sessionId, question.kind(),
-                        call, question.details(), stored.id())));
+                        call, question.details(), stored.id(), null)));
     }
 
     /** The result is a message of the session, with how long the call ran. */
@@ -65,15 +62,14 @@ final class StoredToolCallListener implements ToolCallListener {
     private void write(TurnId turnId, SessionId sessionId, TurnMessage message,
                        BiConsumer<SessionEventTranslator, TurnMessage> then) {
         Session session = sessionStore.find(sessionId).orElseThrow();
-        Turn turn = turnTaskMapper.turn(turnId).orElseThrow();
-        TurnMessage stored = sessionStore.append(session.id(), List.of(message.inTurn(turn.id()))).getFirst();
+        TurnMessage stored = sessionStore.append(session.id(), List.of(message.inTurn(turnId))).getFirst();
         try {
-            SessionEventTranslator translator = turnStream.of(session, turn);
+            SessionEventTranslator translator = turnStream.of(session, turnId);
             TurnStreamEvent.toolEventsOf(stored).forEach(translator::report);
             translator.report(new TurnStreamEvent.MessageWritten(stored));
             then.accept(translator, stored);
         } catch (RuntimeException e) {
-            log.warn("Telling of a {} of turn {} failed: {}", stored.type(), turn.id().value(), e.toString());
+            log.warn("Telling of a {} of turn {} failed: {}", stored.type(), turnId.value(), e.toString());
         }
     }
 }

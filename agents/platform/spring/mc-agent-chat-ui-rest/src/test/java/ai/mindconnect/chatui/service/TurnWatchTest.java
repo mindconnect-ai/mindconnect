@@ -287,7 +287,7 @@ class TurnWatchTest {
     void a_question_that_is_no_approval_is_drawn_as_it_is_told_and_goes_when_it_is_answered_too() {
         watch();
         Interruption asked = new Interruption(FIRST, CHAT, Interruption.USER_INPUT,
-                ToolCall.of("q1", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which stage?"), "m-q1");
+                ToolCall.of("q1", "ask_user", Map.of()), Map.of(Interruption.QUESTION, "Which stage?"), "m-q1", null);
         open = List.of(asked);
 
         tell(asked(asked));
@@ -324,7 +324,7 @@ class TurnWatchTest {
     void the_second_question_of_a_call_is_a_card_of_its_own_that_the_answer_to_the_first_leaves() {
         watch();
         Interruption approval = question("c1", CHAT, FIRST);
-        Interruption next = new Interruption(FIRST, CHAT, Interruption.USER_INPUT, approval.call(), Map.of(), "m-next");
+        Interruption next = new Interruption(FIRST, CHAT, Interruption.USER_INPUT, approval.call(), Map.of(), "m-next", null);
         tellAsked(approval);
 
         // The call has gone on and asks again by the time the first answer is heard.
@@ -590,7 +590,7 @@ class TurnWatchTest {
     /** An approval the turn asks for under the call's id. */
     private static Interruption question(String callId, SessionId session, TurnId turnId) {
         return new Interruption(turnId, session, Interruption.TOOL_APPROVAL, ToolCall.of(callId, "deploy", Map.of()),
-                Map.of(), "m-" + callId);
+                Map.of(), "m-" + callId, null);
     }
 
     private static TurnEvent event(SessionId session, TurnId turn, StreamEvent event) {

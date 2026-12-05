@@ -168,7 +168,7 @@ public final class TaskQueuePlugin implements Plugin {
         SessionTurnOrder order = new SessionTurnOrder(registry.get(SharedStateStore.class), scope);
         TurnTaskMapper turnTaskMapper = new TurnTaskMapper(queue, scope, order, registry.get(ObjectMapper.class), sessionStore);
         TurnStream turnStream = new TurnStream(hub, turnTaskMapper, queue);
-        ToolCallListener toolCallListener = new StoredToolCallListener(sessionStore, turnStream, turnTaskMapper);
+        ToolCallListener toolCallListener = new StoredToolCallListener(sessionStore, turnStream);
         InterruptionAnswerDispatcher answerDispatcher =
                 new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, turnStream, scope);
         ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,

@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.util.Optional;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -31,8 +32,21 @@ final class TurnStream {
      * its start and end to the turn whose call started it.
      */
     SessionEventTranslator of(Session session, Turn turn) {
-        return new SessionEventTranslator(sessionEventHub, session, turn, turnTaskMapper.withTurnsAbove(turn.id()),
-                turn.parentId().or(() -> startedBy(turn.id())));
+        return of(session, turn.id(), turn.parentId(), turn.agent());
+    }
+
+    /**
+     * The stream of the turn of this id, for whoever writes into it knowing only its id: who runs
+     * it and under which turn is read from its task, and not what it asks.
+     */
+    SessionEventTranslator of(Session session, TurnId turnId) {
+        return of(session, turnId, queue.get(turnId.value()).flatMap(turnTaskMapper::callerOf),
+                turnTaskMapper.agent(turnId).orElseThrow());
+    }
+
+    private SessionEventTranslator of(Session session, TurnId turnId, Optional<TurnId> parentId, AgentDefinition agent) {
+        return new SessionEventTranslator(sessionEventHub, session, turnId, parentId, agent,
+                turnTaskMapper.withTurnsAbove(turnId), parentId.or(() -> startedBy(turnId)));
     }
 
     /** The turn whose call started this one in the background; empty for any other turn. */

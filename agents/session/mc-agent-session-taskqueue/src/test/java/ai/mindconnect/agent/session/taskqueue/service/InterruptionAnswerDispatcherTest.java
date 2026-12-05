@@ -34,6 +34,6 @@ class InterruptionAnswerDispatcherTest {
     }
 
     private static Interruption approval(String callId, String tool, TurnId turnId) {
-        return new Interruption(turnId, SessionId.of("s1"), Interruption.TOOL_APPROVAL, ToolCall.of(callId, tool, Map.of()), Map.of(), null);
+        return new Interruption(turnId, SessionId.of("s1"), Interruption.TOOL_APPROVAL, ToolCall.of(callId, tool, Map.of()), Map.of(), null, null);
     }
 }

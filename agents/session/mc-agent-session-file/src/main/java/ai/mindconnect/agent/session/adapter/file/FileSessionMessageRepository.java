@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.session.domain.StoredMessage;
@@ -22,8 +23,11 @@ import ai.mindconnect.filerepo.RecordLog;
 
 /**
  * Sessions' messages under {@code {base}/{namespace}/sessions/{sessionId}/messages/},
- * one file per message named by its place and id, beside the session's own
- * file. The record log keeps a removed place from being given again, also
+ * one file per message named by its place, id and turn —
+ * {@code 0000000012_<messageId>@<turnId>.json}, a message without a turn
+ * without the last part — beside the session's own file. A turn's messages are
+ * found by their names; files named before the turn was part of the name are
+ * renamed the first time the session's messages are opened. The record log keeps a removed place from being given again, also
  * after a restart, and writes one session's messages one at a time.
  *
  * <p>A message lies in its file in {@link TurnMessageConverter}'s JSON, the
@@ -47,6 +51,7 @@ public final class FileSessionMessageRepository implements SessionMessageReposit
                 .dir((SessionId id) -> SESSIONS + "/" + id.value() + "/" + MESSAGES)
                 .key(Entry::sequence)
                 .id(entry -> (String) entry.message().get("id"))
+                .group(entry -> Optional.ofNullable((String) entry.message().get("turnId")))
                 // The partition of the namespace the current call works in.
                 .build(() -> FileRepo.open(base, scope.namespace().value()), json);
     }
@@ -54,6 +59,11 @@ public final class FileSessionMessageRepository implements SessionMessageReposit
     @Override
     public List<StoredMessage> findBySession(SessionId session) {
         return log.all(session).stream().map(this::stored).toList();
+    }
+
+    @Override
+    public List<StoredMessage> findByTurn(SessionId session, TurnId turn) {
+        return log.all(session, turn.value()).stream().map(this::stored).toList();
     }
 
     /** Each message is its own write: a crash in between keeps those before it. */
