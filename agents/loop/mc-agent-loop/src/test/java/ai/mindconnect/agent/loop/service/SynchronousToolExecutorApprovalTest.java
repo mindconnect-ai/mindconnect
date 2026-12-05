@@ -99,6 +99,21 @@ class SynchronousToolExecutorApprovalTest {
     }
 
     @Test
+    void an_approved_call_whose_tool_a_rule_denies_by_then_is_refused_and_does_not_run() {
+        ToolCall call = call("c1", "delete_file");
+        made(executor, R1, call);
+        answer(InterruptionAnswer.approve("c1"));
+
+        // A loop made anew over the same journal, with a rule that now denies the tool.
+        handOn(executor(List.of(PermissionRule.deny("delete_file")), PermissionMode.DEFAULT), R1, call);
+
+        assertThat(result("c1")).map(TurnMessage::text).contains("Error: delete_file is not permitted here");
+        assertThat(result("c1")).map(TurnMessage::failed).contains(true);
+        assertThat(open(R1)).isEmpty();
+        assertThat(deletions).hasValue(0);
+    }
+
+    @Test
     void the_same_call_again_in_the_same_turn_is_refused_without_asking() {
         ToolCall refused = call("c1", "delete_file");
         made(executor, R1, refused);

@@ -35,8 +35,8 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
  * says to ask about, before it runs ({@link Interruption#TOOL_APPROVAL}); one
  * whose tool asked instead of answering, after. The turn ends waiting, the
  * caller answers and resumes it, and the round hands the call on again: an
- * approval runs the call, a rejection is its result, and every other answer
- * is the call's result as it is.
+ * approval runs the call unless a rule denies its tool by then, a rejection is
+ * its result, and every other answer is the call's result as it is.
  *
  * <p>A call whose tool hands its work to other agents runs each of them
  * through the {@link AgentRunner}, one after the other, and their answers are
@@ -68,8 +68,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         Execution execution = new Execution(turnId, sessionId, call, listener);
         switch (state) {
             case ToolCallState.Ends ends -> execution.ended(ends.output(), Optional.empty());
-            case ToolCallState.Runs runs -> runs.approval().ifPresentOrElse(
-                    approval -> approved(execution, approval), () -> made(execution));
+            case ToolCallState.Runs runs -> decided(execution, runs.approval());
         }
     }
 
@@ -96,29 +95,32 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         }
     }
 
-    /** A call the model just made: it runs, asks for approval first, or is refused as not on offer. */
-    private void made(Execution execution) {
+    /**
+     * A call the model just made, or one somebody approved: the rules decide first, as a session's do
+     * when a call is made and again when an approved call is woken — a rule that came to deny the tool
+     * after the question refuses it, approval or not. Else an approved call runs, and its tool is
+     * remembered where the approval says so and the decision lets it count; every other call runs or
+     * asks for approval first.
+     */
+    private void decided(Execution execution, Optional<InterruptionAnswer> approval) {
         ToolCall call = execution.call();
         ToolPermission.Decision decision = permission.apply(call.toolName());
         if (decision == ToolPermission.Decision.DENY) {
-            execution.ended(notOffered(call), Optional.empty());
+            execution.ended(new ToolOutput.Completed("Error: " + call.toolName() + " is not permitted here", true),
+                    Optional.empty());
             return;
         }
         // "Allow always" counts for a tool that confirms, never for one that asks every time.
-        if (decision == ToolPermission.Decision.ASK
+        if (approval.isPresent()) {
+            if (decision == ToolPermission.Decision.CONFIRM && approval.get().remember()) {
+                alwaysApproved.add(call.tool());
+            }
+        } else if (decision == ToolPermission.Decision.ASK
                 || decision == ToolPermission.Decision.CONFIRM && !alwaysApproved.contains(call.tool())) {
             execution.asked(new ToolOutput.Interrupted(Interruption.TOOL_APPROVAL,
                     Map.of("tool", call.toolName(), Interruption.ARGUMENTS, call.arguments(),
                             Interruption.FOR_SESSION, decision == ToolPermission.Decision.CONFIRM)));
             return;
-        }
-        run(execution);
-    }
-
-    /** A call somebody approved: it runs, and its tool is remembered where the approval says so. */
-    private void approved(Execution execution, InterruptionAnswer approval) {
-        if (approval.remember()) {
-            alwaysApproved.add(execution.call().tool());
         }
         run(execution);
     }
