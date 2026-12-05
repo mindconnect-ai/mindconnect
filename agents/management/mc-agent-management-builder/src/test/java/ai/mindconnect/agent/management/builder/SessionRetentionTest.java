@@ -196,6 +196,22 @@ class SessionRetentionTest {
     }
 
     @Test
+    void a_runtime_that_works_later_queues_no_sweep_before_its_work_begins() {
+        try (ManagementRuntime runtime = installation().setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1))
+                .workLater().build()) {
+            TaskQueue queue = registry.get(TaskQueue.class);
+            assertThat(queue.byStatus(TaskStatus.QUEUED, 10)).isEmpty();
+            assertThat(queue.hasRegisteredType("session-retention")).isFalse();
+
+            registry.startWork();
+
+            assertThat(queue.hasRegisteredType("session-retention")).isTrue();
+            assertThat(queue.await("session-retention/local/" + Instant.now().getEpochSecond() / 3600, Duration.ofSeconds(10))
+                    .status()).isEqualTo(TaskStatus.COMPLETED);
+        }
+    }
+
+    @Test
     void an_installation_without_the_retention_plugin_builds_and_queues_no_sweep() {
         try (ManagementRuntime runtime = installation().store().plugin(Plugin.of("skills-in-memory", into -> into.provide(
                 SkillRepository.class, () -> new InMemorySkillRepository(into.get(ScopeSupplier.class)))))

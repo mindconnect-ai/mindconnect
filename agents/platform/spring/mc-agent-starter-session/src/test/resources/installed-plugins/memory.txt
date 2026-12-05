@@ -41,6 +41,7 @@ tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 session-directory-cleanup (anonymous)
 test-model (anonymous)
 startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin
+session-retention-schedule ai.mindconnect.agent.management.builder.SessionRetentionSchedule
 == provided by
 ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener <- llm-call-trace
 ai.mindconnect.agent.loop.port.out.MediaReader <- files

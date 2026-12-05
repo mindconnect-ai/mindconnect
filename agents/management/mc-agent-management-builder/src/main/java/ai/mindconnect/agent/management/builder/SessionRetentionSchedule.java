@@ -18,6 +18,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
@@ -32,42 +33,51 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * task is queued whatever the sweep does: a task runs once, so a sweep that fails would otherwise
  * end the chain of its namespace until the next start.
  */
-final class SessionRetentionSchedule implements TaskWorker {
+final class SessionRetentionSchedule implements Plugin, TaskWorker {
 
     static final String TYPE = "session-retention";
     private static final String NAMESPACE = "namespace";
 
-    private final TaskQueue queue;
     private final ScopeSupplier scope;
-    private final PluginRegistry registry;
+    private final Namespace startup;
+    private PluginRegistry registry;
 
-    private SessionRetentionSchedule(TaskQueue queue, ScopeSupplier scope, PluginRegistry registry) {
-        this.queue = queue;
+    SessionRetentionSchedule(ScopeSupplier scope, Namespace startup) {
         this.scope = scope;
+        this.startup = startup;
+    }
+
+    @Override
+    public String name() {
+        return "session-retention-schedule";
+    }
+
+    @Override
+    public void install(PluginRegistry registry) {
         this.registry = registry;
     }
 
     /**
      * Puts the sweep of every namespace the installation knows on the queue, and that of a namespace
      * first used later when it is; a runtime that runs no workers queues them for one that does.
+     * Nothing where no sweep is installed or no retention is set.
      */
-    static void prepare(PluginRegistry registry, ScopeSupplier scope, Namespace startup) {
-        if (!SessionRetentionPlugin.retention(registry).isPositive()) {
+    @Override
+    public void startWork() {
+        if (!registry.provides(SessionRetentionSweep.class) || !SessionRetentionPlugin.retention(registry).isPositive()) {
             return;
         }
         Set<Namespace> known = new LinkedHashSet<>();
         known.add(startup);
         StartupScope.run(scope, startup, () -> registry.find(NamespaceService.class).ifPresent(namespaces ->
                 namespaces.getNamespaces().stream().map(NamespaceDefinition::id).forEach(known::add)));
-        TaskQueue queue = registry.get(TaskQueue.class);
-        SessionRetentionSchedule schedule = new SessionRetentionSchedule(queue, scope, registry);
         if (registry.setting(TaskQueuePlugin.RUN_WORKERS)) {
-            queue.register(TYPE, schedule);
+            registry.get(TaskQueue.class).register(TYPE, this);
         }
         if (scope instanceof ThreadBoundScopeSupplier bound) {
-            bound.onBind(new NamespaceFirstUse("Scheduling the session retention", schedule::sweepNow));
+            bound.onBind(new NamespaceFirstUse("Scheduling the session retention", this::sweepNow));
         }
-        known.forEach(schedule::sweepNow);
+        known.forEach(this::sweepNow);
     }
 
     @Override
@@ -78,13 +88,13 @@ final class SessionRetentionSchedule implements TaskWorker {
             scope.callIn(Scope.of(namespace), () -> registry.get(SessionRetentionSweep.class).sweep(now));
         } finally {
             Instant nextHour = now.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1));
-            queue.submit(submission(namespace, nextHour).after(Duration.between(now, nextHour)));
+            registry.get(TaskQueue.class).submit(submission(namespace, nextHour).after(Duration.between(now, nextHour)));
         }
         return TaskOutcome.done("");
     }
 
     private void sweepNow(Namespace namespace) {
-        queue.submit(submission(namespace, Instant.now()));
+        registry.get(TaskQueue.class).submit(submission(namespace, Instant.now()));
     }
 
     /** The sweep of {@code namespace} in the hour {@code at} lies in. */

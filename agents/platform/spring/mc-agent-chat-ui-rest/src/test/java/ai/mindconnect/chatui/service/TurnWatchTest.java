@@ -35,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
 /**
@@ -167,6 +168,28 @@ class TurnWatchTest {
                 .isInstanceOfSatisfying(Turn.class, stood -> assertThat(stood.waitsForAnswer()).isTrue());
         assertThat(drawings.getFirst().heard().getLast()).as("the end is told as the turn that ended")
                 .isInstanceOfSatisfying(Turn.class, ended -> assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED));
+    }
+
+    @Test
+    void a_turns_wait_and_end_reach_its_drawing_when_the_questions_cannot_be_read() {
+        watch();
+        tell(text(CHAT, FIRST, "one"));
+        Interruption question = question("c1", CHAT, FIRST);
+        open = List.of(question);
+        doThrow(new IllegalStateException("The store hiccups")).when(turnService).getOpenInterruptions(CHAT);
+
+        tell(asked(question));
+        tellWaiting(turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question));
+        tellEnded(turn(CHAT, FIRST, TurnStatus.CANCELLED));
+
+        assertThat(drawings.getFirst().heard()).filteredOn(Turn.class::isInstance).extracting(told -> ((Turn) told).status())
+                .containsExactly(TurnStatus.INTERRUPTED, TurnStatus.CANCELLED);
+        assertThat(drawings.getFirst().heard()).anyMatch(told -> told instanceof TurnEvent event
+                && event.event() instanceof TurnStreamEvent.MessageWritten);
+        doAnswer(call -> open).when(turnService).getOpenInterruptions(CHAT);
+        tell(text(CHAT, SECOND, "two"));
+        tellEnded(turn(CHAT, SECOND, TurnStatus.COMPLETED));
+        assertThat(drawn).as("the next look draws the card").containsExactly("asked c1");
     }
 
     @Test

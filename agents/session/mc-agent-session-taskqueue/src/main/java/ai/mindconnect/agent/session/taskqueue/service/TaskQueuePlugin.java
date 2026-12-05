@@ -200,9 +200,7 @@ public final class TaskQueuePlugin implements Plugin {
                 // After the stop reporter: a tree's status is read once a turn's end is told and handed on.
                 statusPublisher,
                 // After the stop reporter: whoever waited for a stop finds it told.
-                stopWaiters,
-                // Last: a session is deleted once everything its turns' ends bring about is done.
-                cleanup);
+                stopWaiters);
         return new TurnWork(queue, turnService, queueing, cleanup, listeners, workers.entrySet().stream().collect(
                 Collectors.toMap(Map.Entry::getKey, worker -> new CallerBoundWorker(worker.getValue(), scope))));
     }

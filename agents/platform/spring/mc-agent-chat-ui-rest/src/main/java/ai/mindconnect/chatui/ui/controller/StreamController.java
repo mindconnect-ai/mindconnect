@@ -120,12 +120,17 @@ public class StreamController {
                 prelude.add(new ai.mindconnect.chatui.service.StreamBus.Event(0, "patch", c.textPatch()));
             }
         });
-        bus.attach(emitter, cursor, prelude);
-        sessionStreams.pageAttached(channelId, emitter);
-
         emitter.onCompletion(() -> bus.detach(emitter));
         emitter.onError(t -> bus.detach(emitter));
         emitter.onTimeout(() -> bus.detach(emitter));
+        try {
+            bus.attach(emitter, cursor, prelude);
+            sessionStreams.pageAttached(channelId, emitter);
+        } catch (RuntimeException e) {
+            // The emitter is never handed to the response, so no callback and no failed heartbeat would let go of it.
+            bus.detach(emitter);
+            throw e;
+        }
 
         var headers = new HttpHeaders();
         headers.add("Sui-Stream-Channel", channelId);

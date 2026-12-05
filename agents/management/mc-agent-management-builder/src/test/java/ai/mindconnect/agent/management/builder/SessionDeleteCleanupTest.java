@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.management.builder;
 
 import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +18,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
@@ -50,6 +54,9 @@ import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.taskqueue.TaskListener;
+import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.TaskRecord;
 
 /**
  * Deleting a session takes what the task queue keeps of it along: a turn that waits for an approval
@@ -81,7 +88,7 @@ class SessionDeleteCleanupTest {
 
     private static final UserId ADA = UserId.of("ada");
     private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "Deploys.", "You operate.")
-            .withTools(List.of("deploy", "wait"));
+            .withTools(List.of("deploy", "wait", "clean"));
 
     @TempDir
     Path data;
@@ -89,6 +96,8 @@ class SessionDeleteCleanupTest {
     private final ScriptedGateway model = new ScriptedGateway();
     private final Semaphore working = new Semaphore(0);
     private final AtomicInteger ended = new AtomicInteger();
+    /** What the tool {@code clean} does. */
+    private volatile Runnable clean = () -> { };
 
     @Test
     void deleting_a_session_cancels_its_waiting_turn_and_forgets_its_line_and_another_sessions_line_stays()
@@ -169,6 +178,64 @@ class SessionDeleteCleanupTest {
         }
     }
 
+    @Test
+    void a_tool_cannot_delete_the_session_it_is_called_in_and_the_turn_goes_on() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        try (ManagementRuntime runtime = runtime(Duration.ofHours(1), registry)) {
+            SessionId session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR)).id();
+            AtomicReference<Throwable> refused = new AtomicReference<>();
+            clean = () -> refused.set(catchThrowable(() -> runtime.sessionManagement().delete(session)));
+            model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "clean", Map.of()))));
+
+            Turn turn = runtime.turnService().run(TurnRequest.text(session, "Clean up."));
+
+            assertThat(refused.get()).isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("cannot be deleted by a turn that runs in it");
+            assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(registry.get(SessionRepository.class).find(session)).isPresent();
+        }
+    }
+
+    /** The queue has stored the turn's end and is slow to tell it: a deletion at that moment waits for the telling. */
+    @Test
+    void deleting_a_session_whose_turn_ends_by_itself_just_then_still_tells_its_end() throws Exception {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        Semaphore stored = new Semaphore(0);
+        Plugin slowTelling = new Plugin() {
+            @Override
+            public String name() {
+                return "slow-telling";
+            }
+
+            @Override
+            public void install(PluginRegistry into) {
+            }
+
+            @Override
+            public void start() {       // before the turn service listens, so heard before it
+                registry.get(TaskQueue.class).addListener(new TaskListener() {
+                    @Override
+                    public void onTerminal(TaskRecord task) {
+                        stored.release();
+                        LockSupport.parkNanos(Duration.ofMillis(500).toNanos());
+                    }
+                });
+            }
+        };
+        try (ManagementRuntime runtime = builder(Duration.ofHours(1), registry).plugin(slowTelling).build()) {
+            SessionId deleted = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR)).id();
+            EndRecording listener = new EndRecording();
+            runtime.turnService().submit(TurnRequest.text(deleted, "Hi."), listener);
+            assertThat(stored.tryAcquire(10, TimeUnit.SECONDS)).isTrue();
+
+            runtime.sessionManagement().delete(deleted);
+
+            assertThat(listener.told.tryAcquire(5, TimeUnit.SECONDS)).as("the end is told").isTrue();
+            assertThat(listener.ends).containsExactly(TurnStatus.COMPLETED);
+            assertThat(registry.get(SessionRepository.class).find(deleted)).isEmpty();
+        }
+    }
+
     private static void assertToldOnceAndNothingLeft(EndRecording listener, PluginRegistry registry, SessionId session)
             throws InterruptedException {
         assertThat(listener.told.tryAcquire(10, TimeUnit.SECONDS)).as("the end is told").isTrue();
@@ -215,15 +282,22 @@ class SessionDeleteCleanupTest {
      * finished turns after {@code retention}.
      */
     private ManagementRuntime runtime(Duration retention, PluginRegistry registry) {
+        return builder(retention, registry).build();
+    }
+
+    private ManagementRuntimeBuilder builder(Duration retention, PluginRegistry registry) {
         return new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed"))
                 .tool(Tool.of("wait", "Waits.", Schema.object(), arguments -> waitForTheStop()))
+                .tool(Tool.of("clean", "Cleans up.", Schema.object(), arguments -> {
+                    clean.run();
+                    return "cleaned";
+                }))
                 .agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, PermissionPlugin.NO_APPROVAL_TIME_LIMIT)
                 .setting(InstallationSetting.TASK_QUEUE_RETENTION, retention)
                 .setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL, Duration.ofMillis(50))
-                .without(SessionTitleGeneratorPlugin.class)
-                .build();
+                .without(SessionTitleGeneratorPlugin.class);
     }
 
     /** The file of the session's line of turns in the namespace {@code local}. */

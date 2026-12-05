@@ -2,6 +2,7 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -17,7 +18,7 @@ import ai.mindconnect.taskqueue.TaskWorker;
  * who acted. A task runs on a worker's thread, maybe in another process,
  * where nobody is "current": both travel in the task's payload and are
  * bound here, around everything the worker does — stores, resolvers and
- * hooks included.
+ * hooks included. While it runs, the task is known on its thread ({@link #runningTask}).
  */
 final class CallerBoundWorker implements TaskWorker {
 
@@ -31,6 +32,8 @@ final class CallerBoundWorker implements TaskWorker {
      * there were none. Text by text, so a task store keeps them as they are.
      */
     static final String ATTRIBUTES = "attributes";
+
+    private static final ThreadLocal<String> RUNNING = new ThreadLocal<>();
 
     private final TaskWorker worker;
     private final ScopeSupplier scope;
@@ -67,7 +70,17 @@ final class CallerBoundWorker implements TaskWorker {
 
     @Override
     public TaskOutcome execute(TaskContext taskContext) throws Exception {
-        return scope.callIn(scopeOf(taskContext.task()), () -> worker.execute(taskContext));
+        RUNNING.set(taskContext.task().id());
+        try {
+            return scope.callIn(scopeOf(taskContext.task()), () -> worker.execute(taskContext));
+        } finally {
+            RUNNING.remove();
+        }
+    }
+
+    /** The id of the task the current thread runs; empty outside any. */
+    static Optional<String> runningTask() {
+        return Optional.ofNullable(RUNNING.get());
     }
 
     /** The scope the task was submitted in: its namespace, the user who acted, the caller's attributes. */

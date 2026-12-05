@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.management.builder;
 
-import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -51,12 +50,8 @@ final class ManagementRuntimeFactory {
         Namespace startup = new Namespace(registry.setting(SharedSetting.NAMESPACE));
         // The last to start: after every plugin's own look at the stores.
         sessionRuntimeBuilder.plugin(new StartupMigrationPlugin(scope, startup));
+        sessionRuntimeBuilder.plugin(new SessionRetentionSchedule(scope, startup));
         SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::build);
-        // Asked of the builder, not the registry: finding the sweep there would open the session store now.
-        if (!part.left.contains(SessionRetentionPlugin.class)
-                || part.plugins.stream().anyMatch(SessionRetentionPlugin.class::isInstance)) {
-            SessionRetentionSchedule.prepare(registry, scope, startup);
-        }
         return new PluginManagementRuntime(runtime, registry, scope);
     }
 }

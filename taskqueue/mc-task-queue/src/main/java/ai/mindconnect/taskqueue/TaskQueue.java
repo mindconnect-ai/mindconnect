@@ -50,7 +50,9 @@ public interface TaskQueue {
     boolean notify(String taskId, TaskNotification notification);
 
     /**
-     * Blocks (cheaply — park a virtual thread) until the task is terminal.
+     * Blocks (cheaply — park a virtual thread) until the task is terminal and, where it ended in
+     * this process, the listeners have heard it. A listener that awaits the very task it is being
+     * told of does not wait for itself.
      *
      * @throws TaskQueueException on timeout or unknown id
      */

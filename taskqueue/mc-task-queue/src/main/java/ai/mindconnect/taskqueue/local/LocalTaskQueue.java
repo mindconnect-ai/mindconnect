@@ -58,6 +58,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     private final Map<String, TaskWorker> workers = new ConcurrentHashMap<>();
     /** Each await's own future, so one that gives up takes only itself away. */
     private final Map<String, Set<CompletableFuture<TaskRecord>>> awaiters = new ConcurrentHashMap<>();
+    private final TaskEndings endings = new TaskEndings();
     private final List<TaskListener> listeners = new CopyOnWriteArrayList<>();
     private final List<TaskAdvisor> advisors = new CopyOnWriteArrayList<>();
     private final Map<String, Thread> runningThreads = new ConcurrentHashMap<>();
@@ -193,6 +194,12 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
      */
     @Override
     public boolean cancel(String taskId) {
+        try (TaskEndings.Ending ending = endings.begin(taskId)) {
+            return cancelTree(taskId);
+        }
+    }
+
+    private boolean cancelTree(String taskId) {
         Optional<TaskRecord> updated = store.requestCancel(taskId);
         for (TaskRecord child : store.byParent(taskId)) {
             if (!child.status().terminal()) cancel(child.id());
@@ -237,19 +244,19 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
 
     @Override
     public TaskRecord await(String taskId, Duration timeout) {
-        TaskRecord current = store.find(taskId)
+        store.find(taskId)
                 .orElseThrow(() -> TaskQueueException.of("Unknown task " + taskId
                         + " — never submitted here, or already forgotten under the retention setting"));
-        if (current.status().terminal()) return current;
+        long deadline = System.nanoTime() + timeout.toNanos();
         CompletableFuture<TaskRecord> future = new CompletableFuture<>();
         awaiters.computeIfAbsent(taskId, id -> ConcurrentHashMap.newKeySet()).add(future);
         try {
             // re-check after registering — the task may have finished in between
             TaskRecord recheck = store.find(taskId).orElseThrow();
-            if (recheck.status().terminal()) {
-                return recheck;
-            }
-            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+            TaskRecord ended = recheck.status().terminal() ? recheck
+                    : future.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+            endings.awaitTold(taskId, deadline);
+            return ended;
         } catch (TimeoutException e) {
             throw new TaskQueueException("Timed out awaiting task " + taskId + " after " + timeout, e);
         } catch (InterruptedException e) {
@@ -454,7 +461,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         // and a fenced-out attempt (lease taken over) ends SILENTLY, because
         // every terminal side effect now belongs to the attempt that owns
         // the task.
-        try {
+        try (TaskEndings.Ending ending = endings.begin(record.id())) {
             finishRound(record, outcome, thrown);
         } catch (LeaseLostException e) {
             log.warn("Attempt {} of task {} was fenced out — another node owns it now: {}",
@@ -559,14 +566,10 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
      */
     private void turnTerminal(TaskRecord terminal) {
         List<TaskRecord> woken = store.finish(terminal);
-        completeAwaiters(terminal);
-        notifyListeners(l -> l.onTerminal(terminal));
-        woken.forEach(w -> notifyListeners(l -> l.onWoken(w)));
-    }
-
-    private void completeAwaiters(TaskRecord terminal) {
         Set<CompletableFuture<TaskRecord>> futures = awaiters.remove(terminal.id());
         if (futures != null) futures.forEach(future -> future.complete(terminal));
+        notifyListeners(l -> l.onTerminal(terminal));
+        woken.forEach(w -> notifyListeners(l -> l.onWoken(w)));
     }
 
     private void signal() {

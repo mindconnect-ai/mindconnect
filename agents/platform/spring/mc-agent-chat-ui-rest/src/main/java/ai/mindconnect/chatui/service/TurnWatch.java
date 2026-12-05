@@ -15,6 +15,8 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.ArrayList;
@@ -73,6 +75,8 @@ public final class TurnWatch implements AutoCloseable {
         void redraw();
     }
 
+    private static final Logger log = LoggerFactory.getLogger(TurnWatch.class);
+
     private final SessionId chat;
     private final TurnService turnService;
     private final Drawer drawer;
@@ -123,7 +127,7 @@ public final class TurnWatch implements AutoCloseable {
 
     private synchronized void heard(TurnEvent event) {
         event.as(EventType.MESSAGE_WRITTEN).map(TurnStreamEvent.MessageWritten::message)
-                .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION).ifPresent(question -> drawOpen());
+                .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION).ifPresent(question -> questionsChanged());
         if (drawing == null && event.sessionId().equals(chat) && !event.ofSubAgent() && !event.endsTurn()) {
             if (event.turnId().filter(this::hasEnded).isPresent()) {
                 // A call the turn was stopped with tells its result, or what it still asked: the chat is drawn
@@ -150,7 +154,7 @@ public final class TurnWatch implements AutoCloseable {
     }
 
     private synchronized void stoodStill(Turn turn) {
-        drawOpen();
+        questionsChanged();
         if (turn.id().equals(drawn)) {
             drawing.waiting(turn);
         }
@@ -161,11 +165,12 @@ public final class TurnWatch implements AutoCloseable {
      * the chat's own turn ends.
      */
     private synchronized void over(Turn turn) {
-        drawOpen();
+        questionsChanged();
         if (turn.id().equals(drawn)) {
-            drawing.ended(turn);
+            TurnListener ending = drawing;
             drawn = null;
             drawing = null;
+            ending.ended(turn);
         } else if (drawing == null) {
             drawer.redraw();
         }
@@ -181,6 +186,15 @@ public final class TurnWatch implements AutoCloseable {
             turnService.findUnfinishedTurn(chat).ifPresent(turn -> begin(turn.id()));
         }
         drawer.attached(page, drawOpen());
+    }
+
+    /** Looks at the questions on the way to a turn's drawing, which is told whatever comes of it: the next look puts the cards right. */
+    private void questionsChanged() {
+        try {
+            drawOpen();
+        } catch (RuntimeException e) {
+            log.warn("The open questions of chat {} could not be drawn; they are with the next look", chat.value(), e);
+        }
     }
 
     /**

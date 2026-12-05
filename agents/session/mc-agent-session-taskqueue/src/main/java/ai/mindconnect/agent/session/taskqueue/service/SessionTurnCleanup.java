@@ -2,17 +2,9 @@ package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -24,8 +16,8 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionStore;
-import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskQueue;
+import ai.mindconnect.taskqueue.TaskQueueException;
 import ai.mindconnect.taskqueue.TaskRecord;
 
 /**
@@ -36,7 +28,7 @@ import ai.mindconnect.taskqueue.TaskRecord;
  * them and nothing is left that could write. Open calls are not closed as on a stop: their messages
  * go with the session. Once the session is gone, its line of turns is forgotten.
  */
-final class SessionTurnCleanup implements SessionCleanup, TaskListener {
+final class SessionTurnCleanup implements SessionCleanup {
 
     private static final Logger log = LoggerFactory.getLogger(SessionTurnCleanup.class);
 
@@ -45,13 +37,8 @@ final class SessionTurnCleanup implements SessionCleanup, TaskListener {
     private final SessionStore sessionStore;
     private final Function<SessionId, List<SessionId>> childSessions;
     private final Duration stopWithin;
-    /** The tasks a deletion waits for, each done once its end was heard here. */
-    private final Map<String, CompletableFuture<Void>> ending = new ConcurrentHashMap<>();
 
     /**
-     * Hears of the ends it waits for once it is added to {@code queue} as a listener, after whoever
-     * tells the turns' ends.
-     *
      * @param childSessions the sessions opened under a session
      * @param stopWithin    how long a deletion waits at most: longer than the queue leaves a task to stop by itself
      */
@@ -64,19 +51,31 @@ final class SessionTurnCleanup implements SessionCleanup, TaskListener {
         this.stopWithin = stopWithin;
     }
 
-    /** Stops what works or waits in the tree, again until nothing does: what is stopped may have started more just before. */
+    /**
+     * Stops what works or waits in the tree, again until a look finds nothing new: what is stopped, or
+     * ends by itself just now, may have started more.
+     *
+     * @throws IllegalStateException if a turn of the tree asks for it itself, by a tool or a hook: it
+     *                               would wait for its own end
+     */
     @Override
     public void deleting(Session session) {
         Instant deadline = Instant.now().plus(stopWithin);
         Work work = workOf(session.id());
-        while (!work.tasks().isEmpty()) {
+        if (CallerBoundWorker.runningTask().filter(work.tasks()::contains).isPresent()) {
+            throw new IllegalStateException("Session " + session.id().value() + " cannot be deleted by a turn that runs "
+                    + "in it or in a session beneath it: the deletion would stop that turn first");
+        }
+        Work before;
+        do {
             if (!stopped(work, deadline)) {
                 log.warn("Session {} is deleted though something in it did not stop within {}; what that still writes is lost",
                         session.id().value(), stopWithin);
                 return;
             }
+            before = work;
             work = workOf(session.id());
-        }
+        } while (!work.equals(before));
     }
 
     @Override
@@ -84,17 +83,12 @@ final class SessionTurnCleanup implements SessionCleanup, TaskListener {
         queueing.order().clear(session.id());
     }
 
-    @Override
-    public void onTerminal(TaskRecord task) {
-        Optional.ofNullable(ending.get(task.id())).ifPresent(end -> end.complete(null));
-    }
-
     /**
-     * What has not ended in a session tree.
+     * What works in a session tree, or did last.
      *
      * @param sessions the sessions of the tree, the one at its top first
-     * @param roots    the tasks to cancel, which takes the tasks under them along
-     * @param tasks    every task that has not ended, the roots and those under them
+     * @param roots    the tasks to cancel, none of which has ended; that takes the tasks under them along
+     * @param tasks    every task whose end has to be told, the roots and those under them; some may have ended
      */
     private record Work(Set<SessionId> sessions, Set<String> roots, Set<String> tasks) {
     }
@@ -141,56 +135,41 @@ final class SessionTurnCleanup implements SessionCleanup, TaskListener {
     }
 
     private void addTasks(TaskRecord task, Set<String> tasks) {
-        if (!task.status().terminal()) {
-            tasks.add(task.id());
-        }
+        tasks.add(task.id());
         queue.children(task.id()).forEach(child -> addTasks(child, tasks));
     }
 
-    /** Cancels the work and waits until all of it has ended; {@code false} when the deadline came first. */
+    /** Cancels the work and waits until all of it has ended and its end is told; {@code false} when the deadline came first. */
     private boolean stopped(Work work, Instant deadline) {
-        // Before the cancel, which ends what is parked at once; shared with another deletion that waits for the same.
-        Map<String, CompletableFuture<Void>> ends = new LinkedHashMap<>();
-        work.tasks().forEach(id -> ends.put(id, ending.computeIfAbsent(id, awaited -> new CompletableFuture<>())));
-        try {
-            for (SessionId session : work.sessions()) {
-                // What waits for a turn would otherwise be said as a new one at its end.
-                sessionStore.updateSteering(session, steering -> steering.without(waiting -> true));
-            }
-            for (String root : work.roots()) {
-                // A sub-agent's turn was cancelled with the turn above it.
-                if (queue.get(root).filter(task -> !task.cancelRequested()).isPresent()) {
-                    queue.cancel(root);
-                }
-            }
-            for (Map.Entry<String, CompletableFuture<Void>> end : ends.entrySet()) {
-                if (!ended(end.getKey(), end.getValue(), deadline)) {
-                    return false;
-                }
-            }
-            return true;
-        } finally {
-            ends.forEach(ending::remove);
+        for (SessionId session : work.sessions()) {
+            // What waits for a turn would otherwise be said as a new one at its end.
+            sessionStore.updateSteering(session, steering -> steering.without(waiting -> true));
         }
+        for (String root : work.roots()) {
+            // A sub-agent's turn was cancelled with the turn above it.
+            if (queue.get(root).filter(task -> !task.cancelRequested()).isPresent()) {
+                queue.cancel(root);
+            }
+        }
+        return work.tasks().stream().allMatch(task -> ended(task, deadline));
     }
 
-    /** Waits for the task's end: heard here, or read from the queue for one that ended in another process. */
-    private boolean ended(String taskId, CompletableFuture<Void> end, Instant deadline) {
-        while (Instant.now().isBefore(deadline)) {
+    /** Waits for the task's end, asking again every {@link StopWaiters#RECHECK} for one that ends in another process. */
+    private boolean ended(String taskId, Instant deadline) {
+        while (queue.get(taskId).isPresent()) {
+            Duration left = Duration.between(Instant.now(), deadline);
+            if (!left.isPositive()) {
+                return false;
+            }
             try {
-                end.get(StopWaiters.RECHECK.toMillis(), TimeUnit.MILLISECONDS);
+                queue.await(taskId, left.compareTo(StopWaiters.RECHECK) < 0 ? left : StopWaiters.RECHECK);
                 return true;
-            } catch (TimeoutException e) {
-                if (queue.get(taskId).filter(task -> !task.status().terminal()).isEmpty()) {
-                    return true;
+            } catch (TaskQueueException e) {
+                if (Thread.currentThread().isInterrupted()) {
+                    throw new IllegalStateException("Interrupted while the session's turns were being stopped", e);
                 }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("Interrupted while the session's turns were being stopped", e);
-            } catch (ExecutionException e) {
-                throw new IllegalStateException(e);     // nobody completes it that way
             }
         }
-        return false;
+        return true;        // forgotten by the queue, which forgets only what has ended
     }
 }
