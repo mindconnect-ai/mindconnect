@@ -12,9 +12,9 @@ import java.util.concurrent.TimeoutException;
  * have heard it; a step begins before its first write to the store and closes after the telling, so
  * nobody finds a task ended whose end is neither told nor noted here.
  */
-final class TaskEndings {
+final class TaskEndTracker {
 
-    private final Set<Ending> underWay = ConcurrentHashMap.newKeySet();
+    private final Set<Ending> endings = ConcurrentHashMap.newKeySet();
 
     /** One step, made by the thread that began it. */
     final class Ending implements AutoCloseable {
@@ -28,20 +28,20 @@ final class TaskEndings {
 
         @Override
         public void close() {
-            underWay.remove(this);
+            endings.remove(this);
             told.complete(null);
         }
     }
 
     Ending begin(String taskId) {
         Ending ending = new Ending(taskId);
-        underWay.add(ending);
+        endings.add(ending);
         return ending;
     }
 
     /** Waits until the end of an ended task is told; a listener that is being told it does not wait for itself. */
     void awaitTold(String taskId, long deadlineNanos) throws InterruptedException, ExecutionException, TimeoutException {
-        for (Ending ending : underWay) {
+        for (Ending ending : endings) {
             if (ending.taskId.equals(taskId) && ending.thread != Thread.currentThread()) {
                 ending.told.get(deadlineNanos - System.nanoTime(), TimeUnit.NANOSECONDS);
             }

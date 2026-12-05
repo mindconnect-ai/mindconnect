@@ -58,7 +58,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
     private final Map<String, TaskWorker> workers = new ConcurrentHashMap<>();
     /** Each await's own future, so one that gives up takes only itself away. */
     private final Map<String, Set<CompletableFuture<TaskRecord>>> awaiters = new ConcurrentHashMap<>();
-    private final TaskEndings endings = new TaskEndings();
+    private final TaskEndTracker taskEndTracker = new TaskEndTracker();
     private final List<TaskListener> listeners = new CopyOnWriteArrayList<>();
     private final List<TaskAdvisor> advisors = new CopyOnWriteArrayList<>();
     private final Map<String, Thread> runningThreads = new ConcurrentHashMap<>();
@@ -194,7 +194,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
      */
     @Override
     public boolean cancel(String taskId) {
-        try (TaskEndings.Ending ending = endings.begin(taskId)) {
+        try (TaskEndTracker.Ending ending = taskEndTracker.begin(taskId)) {
             return cancelTree(taskId);
         }
     }
@@ -255,7 +255,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             TaskRecord recheck = store.find(taskId).orElseThrow();
             TaskRecord ended = recheck.status().terminal() ? recheck
                     : future.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
-            endings.awaitTold(taskId, deadline);
+            taskEndTracker.awaitTold(taskId, deadline);
             return ended;
         } catch (TimeoutException e) {
             throw new TaskQueueException("Timed out awaiting task " + taskId + " after " + timeout, e);
@@ -461,7 +461,7 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
         // and a fenced-out attempt (lease taken over) ends SILENTLY, because
         // every terminal side effect now belongs to the attempt that owns
         // the task.
-        try (TaskEndings.Ending ending = endings.begin(record.id())) {
+        try (TaskEndTracker.Ending ending = taskEndTracker.begin(record.id())) {
             finishRound(record, outcome, thrown);
         } catch (LeaseLostException e) {
             log.warn("Attempt {} of task {} was fenced out — another node owns it now: {}",
