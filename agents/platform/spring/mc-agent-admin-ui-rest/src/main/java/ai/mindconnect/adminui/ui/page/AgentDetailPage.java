@@ -5,7 +5,6 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.adminui.ui.AdminPage;
 import ai.mindconnect.adminui.ui.component.AgentDetailComponent;
 import ai.mindconnect.adminui.ui.component.SessionTableComponent;
-import ai.mindconnect.adminui.ui.component.ToolTableComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -67,10 +66,12 @@ public final class AgentDetailPage extends AdminPage {
 
     @Override
     public UiPage render() {
-        var detail = new AgentDetailComponent(agent, userId, sessionManagement,
-                initialSection, selectedRowId, json).memoryTab(memoryTab).asksByDefault(asksByDefault)
-                .availability(availability);
-        return UiPage.of("/admin/agents/" + agent.id().value(), detail.render());
+        return UiPage.of("/admin/agents/" + agent.id().value(), detail(initialSection, selectedRowId).render());
+    }
+
+    private AgentDetailComponent detail(String section, String row) {
+        return new AgentDetailComponent(agent, userId, sessionManagement, section, row, json)
+                .memoryTab(memoryTab).asksByDefault(asksByDefault).availability(availability);
     }
 
     /** After a session delete, so the row disappears without re-fetching the whole page. */
@@ -80,8 +81,12 @@ public final class AgentDetailPage extends AdminPage {
         return patch(UiPatch.Operation.replace(table.id(), table.render()));
     }
 
+    /**
+     * After the tools changed in place: the tabs redrawn on the Tools tab, since its label counts
+     * them and a tab label is no node a patch can reach on its own.
+     */
     public UiPatch refreshTools() {
-        var table = new ToolTableComponent(agent, json).asksByDefault(asksByDefault).availability(availability);
-        return patch(UiPatch.Operation.replace(table.id(), table.render()));
+        var page = detail("tools", null).render();
+        return patch(UiPatch.Operation.replace(page.getId(), page));
     }
 }

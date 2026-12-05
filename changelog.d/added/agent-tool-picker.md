@@ -4,3 +4,4 @@
   Search binds it deferred, Off removes it; switching On ↔ Search keeps the
   binding's own name, overrides and approval. **Add Tool** is now **Add
   custom tool…**, for binding a tool under a name of its own.
+  The tab's count follows a change in place (picker, delete).

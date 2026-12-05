@@ -120,6 +120,7 @@ class AgentToolPickerUiControllerTest {
         assertThat(out)
                 .contains("\"id\":\"" + ToolPickerComponent.BODY_ID + "\"")
                 .contains("\"id\":\"tool-table-" + scout.id().value() + "\"")
+                .contains("\"title\":\"Tools (1)\"")
                 .contains("Tools · 1 on, 0 by search, 3 available");
     }
 

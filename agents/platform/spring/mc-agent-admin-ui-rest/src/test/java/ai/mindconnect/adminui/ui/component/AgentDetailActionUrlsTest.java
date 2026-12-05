@@ -61,6 +61,20 @@ class AgentDetailActionUrlsTest {
         assertThat(out).contains("Choose tools", "Add custom tool…");
     }
 
+    /** The Tools tab counts the tools, so a change in place redraws the tabs, staying on Tools. */
+    @Test
+    void refreshingTheToolsAlsoRecountsTheirTab() throws Exception {
+        ManagedAgent agent = agent().withDefinition(agent().definition().withToolBindings(List.of(
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("file_read"),
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("bash"))));
+
+        String out = json(new ai.mindconnect.adminui.ui.page.AgentDetailPage(agent, "u", NO_SESSIONS,
+                new JsonMapperFactory(List.of()).create()).refreshTools());
+
+        assertThat(out).contains("\"title\":\"Tools (2)\"", "\"initialSection\":\"tools\"",
+                "\"id\":\"tool-table-" + AGENT_ID.value() + "\"");
+    }
+
     @Test
     void a_tool_that_asks_by_default_is_shown_so_beside_the_agents_own_flag() throws Exception {
         ManagedAgent agent = agent().withDefinition(agent().definition().withToolBindings(List.of(
