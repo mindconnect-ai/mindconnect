@@ -5,6 +5,7 @@ import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.OAuth2UserCreds;
+import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -115,6 +116,13 @@ public final class ConnectionsComponent {
             table.rowAction(UiAction.secondary("test", "Test").icon("activity")
                     .dispatch("POST", API + "/{id}/test"));
         }
+        if (signsIn(spec)) {
+            // Primary while one of them has stopped working: that is the button the row needs.
+            UiAction reconnect = connections.stream().allMatch(Connection::usable)
+                    ? UiAction.secondary("reconnect", "Reconnect")
+                    : UiAction.primary("reconnect", "Reconnect");
+            table.rowAction(reconnect.icon("refresh").dispatch("GET", API + "/{id}/reconnect"));
+        }
         table.rowAction(UiAction.secondary("make-default", "Make default").icon("check")
                         .dispatch("POST", API + "/{id}/default"))
                 .rowAction(UiAction.danger("remove", "Remove").icon("delete")
@@ -139,6 +147,32 @@ public final class ConnectionsComponent {
             table.row(row);
         }
         return table;
+    }
+
+    /** Whether connections of this spec are made by signing in at the provider. */
+    private static boolean signsIn(ConnectionSpec spec) {
+        return spec.acquisitions().stream().anyMatch(Acquisition.OAuth.class::isInstance);
+    }
+
+    /**
+     * Where signing in again starts. A consent page cannot be fetched into the
+     * page, so the row action opens a dialog with this as a real link.
+     */
+    public static UiNode reconnect(ConnectionSpec spec, Connection connection) {
+        String account = connection.settings().get(OAuthConnections.ACCOUNT_SETTING);
+        String acquisitionLabel = spec.acquisitions().stream()
+                .filter(Acquisition.OAuth.class::isInstance).map(Acquisition::label)
+                .findFirst().orElse("Sign in");
+        return UiStack.of(FORM_ID).gap(12)
+                .child(hint(FORM_ID + "-about", "Sign in again"
+                        + (account == null ? "" : " as " + account)
+                        + ". The new sign-in replaces the old one in this connection: tools keep referring to it as \""
+                        + connection.key() + "\", and its name and default stay as they are."))
+                .child(UiLink.external(FORM_ID + "-sign-in",
+                        "/admin/oauth/authorize/" + spec.provider() + "?connection=" + connection.id().value(),
+                        acquisitionLabel).icon("link"))
+                .child(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
+                        .dispatch("POST", API + "/dialog/close"));
     }
 
     private static UiAction addAction(ConnectionSpec spec, Acquisition acquisition) {
@@ -173,7 +207,8 @@ public final class ConnectionsComponent {
                                 : "Renaming is safe: tools keep referring to it as \"" + editing.key() + "\"."));
         if (editing != null && signedIn(editing)) {
             form.field(UiField.text("signed-in", "Account",
-                    "Signed in at the provider. To use another account, remove this one and connect again."));
+                    "Signed in at the provider. Reconnect renews the sign-in; to use another account, "
+                            + "connect it as a second one."));
         } else if (schema != null) {
             ParamFormFields.addTo(form, schema, null, editing == null ? Map.of() : settingsOf(editing));
         }

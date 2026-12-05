@@ -124,11 +124,15 @@ public class ProfileUiController {
         return this;
     }
 
-    /** @param section the tab to open, {@code connections} for one; null for the first */
+    /**
+     * @param section   the tab to open, {@code connections} for one; null for the first
+     * @param connected what a sign-in at a provider came back with, shown as a toast; null for none
+     */
     @GetMapping
     public UiPage profile(@CurrentUser UserId id, @AuthenticationPrincipal OidcUser principal,
-                          @org.springframework.web.bind.annotation.RequestParam(required = false) String section) {
-        return new ProfilePage(
+                          @org.springframework.web.bind.annotation.RequestParam(required = false) String section,
+                          @org.springframework.web.bind.annotation.RequestParam(required = false) String connected) {
+        UiPage page = new ProfilePage(
                 new ProfilePage.Account(id, namespaceService.actor(id), userService.findUser(id).orElse(null),
                         principal == null ? null : principal.getFullName(), principal == null ? null : principal.getEmail(),
                         tokens.list(id), authEnabled),
@@ -143,6 +147,7 @@ public class ProfileUiController {
                 .memoryTab(memoryUi == null ? null : memoryUi.tab(id).orElse(null))
                 .section(section)
                 .render();
+        return connected == null || connected.isBlank() ? page : page.toast(UiToast.info(connected).title("Connections"));
     }
 
     /** Takes effect on the agents' next tool call and prompt. */

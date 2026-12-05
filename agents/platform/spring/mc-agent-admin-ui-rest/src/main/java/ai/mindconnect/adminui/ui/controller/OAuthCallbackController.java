@@ -7,7 +7,10 @@ import ai.mindconnect.adminui.setup.ToolConnections;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.credentials.domain.Connection;
+import ai.mindconnect.credentials.domain.ConnectionId;
+import ai.mindconnect.credentials.domain.OAuth2UserCreds;
 import ai.mindconnect.credentials.oauth.OAuthCallback;
 import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.credentials.oauth.OAuthException;
@@ -52,6 +55,8 @@ public class OAuthCallbackController {
     /** Where the provider sends the browser back. Registered with the app, so it must not move. */
     public static final String CALLBACK = "/admin/oauth/callback";
 
+    private static final String GONE = "That connection is not there any more.";
+
     private final ToolConnections connections;
     private final ObjectProvider<OAuthConnections> oauth;
     private final Clock clock = Clock.systemUTC();
@@ -61,19 +66,30 @@ public class OAuthCallbackController {
         this.oauth = Objects.requireNonNull(oauth, "oauth");
     }
 
+    /**
+     * Away to the provider.
+     *
+     * @param connection the id of one of the caller's signed-in connections to
+     *                   sign in to again; null attaches a new one
+     */
     @GetMapping("/admin/oauth/authorize/{provider}")
-    public ResponseEntity<Void> authorize(@PathVariable("provider") String provider, HttpServletRequest request) {
+    public ResponseEntity<Void> authorize(@CurrentUser UserId user, @PathVariable("provider") String provider,
+                                          @RequestParam(value = "connection", required = false) String connection,
+                                          HttpServletRequest request) {
         OAuthConnections service = oauth.getIfAvailable();
         ConnectionSpec spec = connections.spec(provider).orElse(null);
         Acquisition.OAuth acquisition = spec == null ? null : oauthAcquisition(spec).orElse(null);
         if (service == null || acquisition == null) {
             return back("This installation cannot sign you in to " + provider + ".");
         }
+        if (connection != null && reconnectable(user, provider, connection).isEmpty()) {
+            return back(GONE);
+        }
         try {
             String redirectUri = callbackUri();
             OAuthFlow.Start start = service.begin(acquisition.providerName(), redirectUri, acquisition.scopes());
             new PendingAuthorization(acquisition.providerName(), provider, start.state(),
-                    start.codeVerifier(), redirectUri, clock.instant()).rememberOn(request);
+                    start.codeVerifier(), redirectUri, clock.instant(), connection).rememberOn(request);
             return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(start.authorizeUrl())).build();
         } catch (OAuthException e) {
             return back(e.getMessage());
@@ -103,6 +119,9 @@ public class OAuthCallbackController {
         if (service == null) {
             return back("This installation cannot store that connection.");
         }
+        if (pending.connectionId() != null) {
+            return reconnect(user, pending, code, service);
+        }
         try {
             Connection created = service.complete(user,
                     OAuthCallback.of(pending.connectionProvider(), pending.providerName(), code)
@@ -118,6 +137,58 @@ public class OAuthCallbackController {
             log.info("Could not complete the {} sign-in: {}", pending.providerName(), e.getMessage());
             return back(e.getMessage());
         }
+    }
+
+    /**
+     * The new credentials into the connection the sign-in was started for —
+     * when it is still the caller's, and the same account signed in.
+     */
+    private ResponseEntity<Void> reconnect(UserId user, PendingAuthorization pending, String code,
+                                           OAuthConnections service) {
+        Connection stored = reconnectable(user, pending.connectionProvider(), pending.connectionId()).orElse(null);
+        if (stored == null) {
+            return back(GONE);
+        }
+        try {
+            OAuth2UserCreds credentials = service.exchange(
+                    OAuthCallback.of(pending.connectionProvider(), pending.providerName(), code)
+                            .codeVerifier(pending.codeVerifier())
+                            .redirectUri(pending.redirectUri())
+                            .build());
+            ToolConnections.Reconnection result = connections.reconnect(stored, credentials);
+            if (!result.renewed()) {
+                return back(refusal(stored, result));
+            }
+            return back("\"" + result.connection().label() + "\" is reconnected."
+                    + result.test().map(test -> " " + test.message()).orElse(""));
+        } catch (OAuthException e) {
+            log.info("Could not complete the {} sign-in again: {}", pending.providerName(), e.getMessage());
+            return back(e.getMessage());
+        }
+    }
+
+    private static String refusal(Connection stored, ToolConnections.Reconnection result) {
+        String recorded = stored.settings().get(OAuthConnections.ACCOUNT_SETTING);
+        String nothingChanged = " Nothing was changed — use Connect to add it as a second account.";
+        return result.test().flatMap(ConnectionTest::namedAccount)
+                .map(account -> "You signed in as " + account + ", but this connection is " + recorded + "."
+                        + nothingChanged)
+                .orElseGet(() -> "Could not tell which account you signed in with"
+                        + result.test().map(test -> " (" + test.message() + ")").orElse("")
+                        + ", and this connection is " + recorded + ". Nothing was changed.");
+    }
+
+    /** One of the caller's own connections of that provider, made by signing in — nobody else's. */
+    private Optional<Connection> reconnectable(UserId user, String provider, String id) {
+        ConnectionId connectionId;
+        try {
+            connectionId = ConnectionId.of(id);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+        return connections.service().flatMap(store -> store.find(user, connectionId))
+                .filter(connection -> connection.provider().equals(provider))
+                .filter(connection -> connection.credentials() instanceof OAuth2UserCreds);
     }
 
     /**
@@ -142,8 +213,9 @@ public class OAuthCallbackController {
         return ServletUriComponentsBuilder.fromCurrentContextPath().path(CALLBACK).toUriString();
     }
 
+    /** Back to the Connections tab, which shows {@code message} as a toast. */
     private static ResponseEntity<Void> back(String message) {
-        String query = "?connected=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
+        String query = "?section=connections&connected=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
         return ResponseEntity.status(HttpStatus.SEE_OTHER).location(URI.create(AdminLayout.PROFILE_URL + query)).build();
     }
 

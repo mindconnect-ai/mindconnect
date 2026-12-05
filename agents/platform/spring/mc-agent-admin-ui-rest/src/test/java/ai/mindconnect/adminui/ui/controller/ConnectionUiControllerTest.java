@@ -11,7 +11,10 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
+import ai.mindconnect.credentials.domain.ConnectionState;
 import ai.mindconnect.credentials.domain.OAuth2UserCreds;
+import ai.mindconnect.adminui.ui.component.ConnectionsComponent;
+import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -82,6 +85,52 @@ class ConnectionUiControllerTest {
         String json = json(controller.edit(ME, typed.id().value()));
 
         assertThat(json).contains("\"host\"").contains("\"password\"").doesNotContain("Signed in at the provider");
+    }
+
+    @Test
+    void reconnect_opens_a_dialog_whose_sign_in_names_this_connection() throws Exception {
+        Connection signedIn = signedIn();
+
+        String json = json(controller.reconnect(ME, signedIn.id().value()));
+
+        assertThat(json).contains("/admin/oauth/authorize/email?connection=" + signedIn.id().value())
+                .contains("tools keep referring to it as \\\"" + signedIn.key());
+    }
+
+    @Test
+    void reconnect_does_not_reach_another_users_connection() throws Exception {
+        Connection bobs = service.attach(UserId.of("bob"), "email", "Microsoft",
+                new OAuth2UserCreds("at-1", "rt-1", Instant.now().plusSeconds(3600), List.of(), Map.of()), Map.of());
+
+        String json = json(controller.reconnect(ME, bobs.id().value()));
+
+        assertThat(json).contains("That connection is not there any more").doesNotContain("authorize");
+    }
+
+    @Test
+    void a_hand_filled_connection_has_nothing_to_reconnect() throws Exception {
+        Connection typed = service.add(ME, "email", "Privat",
+                Map.of("host", "imap.example.com", "password", "s3cret"), Set.of("password"));
+
+        assertThat(json(controller.reconnect(ME, typed.id().value()))).contains("Nothing to reconnect");
+    }
+
+    @Test
+    void only_a_provider_that_signs_in_offers_reconnect_and_stresses_it_while_one_is_broken() {
+        Connection signedIn = signedIn();
+        ConnectionSpec typedOnly = ConnectionSpec.form("imap", "Mailbox", MAILBOX);
+
+        assertThat(rowAction(new ConnectionsComponent.Card(typedOnly, List.of(), false), "reconnect")).isEmpty();
+        assertThat(rowAction(new ConnectionsComponent.Card(EMAIL, List.of(signedIn), false), "reconnect"))
+                .get().extracting(UiAction::getStyle).isEqualTo(UiAction.Style.SECONDARY);
+        Connection broken = signedIn.withState(ConnectionState.EXPIRED, "revoked", Instant.now());
+        assertThat(rowAction(new ConnectionsComponent.Card(EMAIL, List.of(broken), false), "reconnect"))
+                .get().extracting(UiAction::getStyle).isEqualTo(UiAction.Style.PRIMARY);
+    }
+
+    private static Optional<UiAction> rowAction(ConnectionsComponent.Card card, String id) {
+        return ConnectionsComponent.table(card).getRowActions().stream()
+                .filter(action -> id.equals(action.getId())).findFirst();
     }
 
     // ── fixtures ────────────────────────────────────────────────────────────

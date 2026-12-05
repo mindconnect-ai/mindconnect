@@ -97,9 +97,11 @@ public class DefaultConnectionService implements ConnectionService {
         Connection owner = connectionRepository.findById(id).orElseThrow(() -> noSuch(id));
         synchronized (lockFor(owner.userId())) {
             Connection stored = connectionRepository.findById(id).orElseThrow(() -> noSuch(id));
-            Connection refreshed = stored.withCredentials(credentials, clock.instant());
-            connectionRepository.save(refreshed);
-            return refreshed;
+            // Fresh credentials put it back in service: whatever was refused was the old ones.
+            Connection renewed = stored.withCredentials(credentials, clock.instant())
+                    .withState(ConnectionState.CONNECTED, null, clock.instant());
+            connectionRepository.save(renewed);
+            return renewed;
         }
     }
 

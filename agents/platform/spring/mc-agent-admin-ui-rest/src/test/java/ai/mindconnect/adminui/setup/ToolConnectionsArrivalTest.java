@@ -12,11 +12,14 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionState;
+import ai.mindconnect.credentials.domain.OAuth2UserCreds;
+import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,7 +81,89 @@ class ToolConnectionsArrivalTest {
         assertThat(arrival.test()).isEmpty();
     }
 
+    @Test
+    void the_arrival_records_whose_account_it_is() {
+        ToolConnections connections = connections(c -> ConnectionTest.ok("Signed in.", "david@example.com"));
+        Connection created = signedIn(null, "old-token");
+
+        connections.arrived(created);
+
+        assertThat(service.find(david, created.id()).orElseThrow().settings())
+                .containsEntry(OAuthConnections.ACCOUNT_SETTING, "david@example.com");
+    }
+
+    @Test
+    void reconnecting_puts_the_new_token_into_the_same_connection_and_back_in_service() {
+        ToolConnections connections = connections(c -> ConnectionTest.ok("Signed in.", "David@Example.com"));
+        Connection stored = signedIn("david@example.com", "old-token");
+        service.setDefault(david, stored.id());
+        service.markUnusable(stored.id(), ConnectionState.EXPIRED, "The refresh token was revoked.");
+
+        ToolConnections.Reconnection result = connections.reconnect(
+                service.find(david, stored.id()).orElseThrow(), token("new-token"));
+
+        assertThat(result.renewed()).isTrue();
+        Connection now = service.find(david, stored.id()).orElseThrow();
+        assertThat(now.key()).isEqualTo(stored.key());
+        assertThat(now.label()).isEqualTo("My Microsoft");
+        assertThat(now.isDefault()).isTrue();
+        assertThat(now.state()).isEqualTo(ConnectionState.CONNECTED);
+        assertThat(now.stateDetail()).isNull();
+        assertThat(now.value(Connection.ACCESS_TOKEN)).isEqualTo("new-token");
+        assertThat(service.of(david, "microsoft")).hasSize(1);
+    }
+
+    @Test
+    void reconnecting_with_another_account_changes_nothing() {
+        ToolConnections connections = connections(c -> ConnectionTest.ok("Signed in.", "someone@example.com"));
+        Connection stored = signedIn("david@example.com", "old-token");
+        service.markUnusable(stored.id(), ConnectionState.EXPIRED, "The refresh token was revoked.");
+
+        ToolConnections.Reconnection result = connections.reconnect(
+                service.find(david, stored.id()).orElseThrow(), token("new-token"));
+
+        assertThat(result.renewed()).isFalse();
+        assertThat(result.test()).flatMap(ConnectionTest::namedAccount).contains("someone@example.com");
+        Connection now = service.find(david, stored.id()).orElseThrow();
+        assertThat(now.value(Connection.ACCESS_TOKEN)).isEqualTo("old-token");
+        assertThat(now.state()).isEqualTo(ConnectionState.EXPIRED);
+    }
+
+    @Test
+    void reconnecting_when_the_account_cannot_be_told_changes_nothing() {
+        ToolConnections connections = connections(c -> ConnectionTest.failed("Graph is down."));
+        Connection stored = signedIn("david@example.com", "old-token");
+
+        assertThat(connections.reconnect(stored, token("new-token")).renewed()).isFalse();
+        assertThat(service.find(david, stored.id()).orElseThrow().value(Connection.ACCESS_TOKEN)).isEqualTo("old-token");
+    }
+
+    @Test
+    void an_older_connection_without_a_recorded_account_is_reconnected_and_records_it() {
+        ToolConnections connections = connections(c -> ConnectionTest.ok("Signed in.", "david@example.com"));
+        Connection stored = signedIn(null, "old-token");
+
+        assertThat(connections.reconnect(stored, token("new-token")).renewed()).isTrue();
+
+        Connection now = service.find(david, stored.id()).orElseThrow();
+        assertThat(now.value(Connection.ACCESS_TOKEN)).isEqualTo("new-token");
+        assertThat(now.label()).isEqualTo("My Microsoft");
+        assertThat(now.settings()).containsEntry(OAuthConnections.ACCOUNT_SETTING, "david@example.com")
+                .containsEntry(OAuthConnections.PROVIDER_SETTING, "ms-graph");
+    }
+
     // ── fixtures ────────────────────────────────────────────────────────────
+
+    private Connection signedIn(String account, String accessToken) {
+        Map<String, String> settings = new java.util.LinkedHashMap<>();
+        settings.put(OAuthConnections.PROVIDER_SETTING, "ms-graph");
+        if (account != null) settings.put(OAuthConnections.ACCOUNT_SETTING, account);
+        return service.attach(david, "microsoft", "My Microsoft", token(accessToken), settings);
+    }
+
+    private static OAuth2UserCreds token(String accessToken) {
+        return new OAuth2UserCreds(accessToken, "refresh", Instant.now().plusSeconds(3600), List.of(), Map.of());
+    }
 
     private ToolConnections connections(ConnectionTester tester) {
         ToolRegistry registry = new ToolRegistry() {

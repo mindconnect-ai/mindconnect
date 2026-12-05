@@ -43,6 +43,13 @@ public class OAuthConnections {
      */
     public static final String PROVIDER_SETTING = "oauthProvider";
 
+    /**
+     * The setting that records whose account a connection signed in to, as
+     * its test reported it. A second sign-in for the same connection must be
+     * the same account, or the connection would silently change hands.
+     */
+    public static final String ACCOUNT_SETTING = "oauthAccount";
+
     private final ConnectionService connectionService;
     private final OAuthProviderRepository oauthProviderRepository;
     private final OAuthFlow flow;
@@ -83,16 +90,25 @@ public class OAuthConnections {
     /** The code from the callback, as a stored connection. */
     public Connection complete(UserId user, OAuthCallback callback) {
         String providerName = callback.providerName();
-        OAuthProvider provider = oauthProviderRepository.findByName(providerName).orElseThrow(() ->
-                new OAuthException("No app registration called \"" + providerName + "\" any more."));
-        OAuth2UserCreds credentials = flow.exchange(provider, callback.code(), callback.codeVerifier(),
-                callback.redirectUri());
+        OAuth2UserCreds credentials = exchange(callback);
         Map<String, String> settings = new LinkedHashMap<>();
         settings.put(PROVIDER_SETTING, providerName);
         Connection created = connectionService.attach(user, callback.connectionProvider(), callback.label(),
                 credentials, settings);
         log.info("Connected {} for {} through {}", callback.connectionProvider(), user.value(), providerName);
         return created;
+    }
+
+    /**
+     * The code from the callback, as credentials and nothing stored yet — for
+     * signing in again to a connection that exists, whose caller decides
+     * whether they may replace the old ones.
+     */
+    public OAuth2UserCreds exchange(OAuthCallback callback) {
+        String providerName = callback.providerName();
+        OAuthProvider provider = oauthProviderRepository.findByName(providerName).orElseThrow(() ->
+                new OAuthException("No app registration called \"" + providerName + "\" any more."));
+        return flow.exchange(provider, callback.code(), callback.codeVerifier(), callback.redirectUri());
     }
 
     /**

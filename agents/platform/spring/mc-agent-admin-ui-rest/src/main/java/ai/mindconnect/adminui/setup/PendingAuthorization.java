@@ -28,6 +28,8 @@ import java.util.Objects;
  * @param redirectUri       the exact URI the provider was told, which the
  *                          exchange has to repeat
  * @param startedAt         when it began, so a forgotten attempt expires
+ * @param connectionId      the connection to sign in to again, whose
+ *                          credentials the new ones replace; null for a new one
  */
 public record PendingAuthorization(
         String providerName,
@@ -35,7 +37,8 @@ public record PendingAuthorization(
         String state,
         String codeVerifier,
         String redirectUri,
-        Instant startedAt
+        Instant startedAt,
+        String connectionId
 ) implements Serializable {
 
     /** How long an attempt may lie around before the callback is too late to trust. */

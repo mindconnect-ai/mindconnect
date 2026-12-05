@@ -68,11 +68,13 @@ public interface ConnectionService {
                              UserCredentials credentials, Map<String, String> settings);
 
     /**
-     * Replaces just the credentials — a refreshed token, and nothing else.
-     * Not {@link #update}: that is the edit form, and a refresh must not touch
-     * a label or a setting somebody changed in between. The stored record is
-     * read again under the user's lock, so a rename that lands while the
-     * token endpoint was being asked is not written over.
+     * Replaces just the credentials — a refreshed token, or the one a second
+     * sign-in brought — and puts the connection back in service, since what
+     * was refused was the old ones. Not {@link #update}: that is the edit
+     * form, and a refresh must not touch a label, a key or a setting somebody
+     * changed in between. The stored record is read again under the user's
+     * lock, so a rename that lands while the token endpoint was being asked
+     * is not written over.
      */
     Connection replaceCredentials(ConnectionId id, UserCredentials credentials);
 

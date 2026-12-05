@@ -5,6 +5,7 @@ import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionState;
 import ai.mindconnect.credentials.domain.FormCreds;
+import ai.mindconnect.credentials.domain.OAuth2UserCreds;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -154,6 +155,29 @@ class ConnectionServiceTest {
         service.markUsable(added.id());
         assertThat(service.resolve(ALICE, EMAIL, "arbeit")).get()
                 .satisfies(c -> assertThat(c.usable()).isTrue());
+    }
+
+    @Test
+    void new_credentials_go_into_the_same_connection_and_put_it_back_in_service() {
+        Connection first = service.attach(ALICE, "google", "alice@example.com", token("old"),
+                Map.of("oauthProvider", "google"));
+        service.markUnusable(first.id(), ConnectionState.EXPIRED, "the token was revoked");
+
+        Connection renewed = service.replaceCredentials(first.id(), token("new"));
+
+        assertThat(renewed.id()).isEqualTo(first.id());
+        assertThat(renewed.key()).isEqualTo(first.key());
+        assertThat(renewed.label()).isEqualTo("alice@example.com");
+        assertThat(renewed.isDefault()).isTrue();
+        assertThat(renewed.settings()).isEqualTo(first.settings());
+        assertThat(renewed.state()).isEqualTo(ConnectionState.CONNECTED);
+        assertThat(renewed.stateDetail()).isNull();
+        assertThat(((OAuth2UserCreds) renewed.credentials()).accessToken()).isEqualTo("new");
+        assertThat(service.of(ALICE, "google")).containsExactly(renewed);
+    }
+
+    private static OAuth2UserCreds token(String accessToken) {
+        return new OAuth2UserCreds(accessToken, null, java.time.Instant.parse("2030-01-01T00:00:00Z"), null, null);
     }
 
     @Test

@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.domain.Connection;
+import ai.mindconnect.credentials.domain.UserCredentials;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.springframework.beans.factory.ObjectProvider;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -78,19 +80,25 @@ public class ToolConnections {
         if (tester == null) return Optional.empty();
         OAuthConnections renew = oauth == null ? null : oauth.getIfAvailable();
         Connection subject = renew == null ? connection : renew.ensureFresh(connection);
-        ConnectionTest result;
+        ConnectionTest verdict = run(tester, subject);
+        record(connection, verdict);
+        return Optional.of(verdict);
+    }
+
+    private static ConnectionTest run(ConnectionTester tester, Connection subject) {
         try {
-            result = tester.test(subject);
+            return tester.test(subject);
         } catch (RuntimeException e) {
-            log.warn("The connection test for provider '{}' threw", connection.provider(), e);
-            result = ConnectionTest.failed("The test itself failed: " + e.getMessage());
+            log.warn("The connection test for provider '{}' threw", subject.provider(), e);
+            return ConnectionTest.failed("The test itself failed: " + e.getMessage());
         }
-        ConnectionTest verdict = result;
+    }
+
+    private void record(Connection connection, ConnectionTest verdict) {
         service().ifPresent(service -> {
             if (verdict.ok()) service.markUsable(connection.id());
             else service.markUnusable(connection.id(), ConnectionState.ERROR, verdict.message());
         });
-        return Optional.of(verdict);
     }
 
     /**
@@ -104,15 +112,59 @@ public class ToolConnections {
      */
     public Arrival arrived(Connection created) {
         Optional<ConnectionTest> test = test(created);
+        // The account is recorded too, so that signing in again later can be checked against it.
         Connection named = test.flatMap(ConnectionTest::namedAccount)
-                .filter(account -> !account.equals(created.label()))
-                .flatMap(account -> service().flatMap(service -> service.rename(created.userId(), created.id(), account)))
+                .flatMap(account -> service().flatMap(service -> service.update(created.userId(), created.id(),
+                        account, Map.of(OAuthConnections.ACCOUNT_SETTING, account), Set.of())))
                 .orElse(created);
         return new Arrival(named, test);
     }
 
     /** What {@link #arrived} found: the connection, possibly renamed, and the test's verdict. */
     public record Arrival(Connection connection, Optional<ConnectionTest> test) { }
+
+    /**
+     * A connection signed in to again, for credentials that stopped working:
+     * the new ones go into the same connection, so its key, name, default and
+     * the tools bound to it stay as they are.
+     *
+     * <p>Only when it is the same account. The new credentials are tried out
+     * before anything is stored, and when the connection has recorded whose it
+     * is and the test names somebody else — or cannot name anybody — nothing
+     * is changed: the person meant to add a second account, or picked the
+     * wrong one at the provider. A connection made before accounts were
+     * recorded takes the new ones, and records the account from now on.
+     *
+     * @param stored      the connection as it is stored, already known to be the caller's
+     * @param credentials what the sign-in brought
+     */
+    public Reconnection reconnect(Connection stored, UserCredentials credentials) {
+        ConnectionService service = service().orElseThrow(() ->
+                new IllegalStateException("This host keeps no connections"));
+        Optional<ConnectionTest> test = tester(stored.provider())
+                .map(tester -> run(tester, stored.withCredentials(credentials, stored.updatedAt())));
+        String recorded = stored.settings().get(OAuthConnections.ACCOUNT_SETTING);
+        String signedIn = test.flatMap(ConnectionTest::namedAccount).orElse(null);
+        if (recorded != null && !recorded.equalsIgnoreCase(signedIn)) {
+            return new Reconnection(stored, test, false);
+        }
+        Connection renewed = service.replaceCredentials(stored.id(), credentials);
+        if (recorded == null && signedIn != null) {
+            renewed = service.update(stored.userId(), stored.id(), null,
+                    Map.of(OAuthConnections.ACCOUNT_SETTING, signedIn), Set.of()).orElse(renewed);
+        }
+        test.ifPresent(verdict -> record(stored, verdict));
+        return new Reconnection(service.find(stored.userId(), stored.id()).orElse(renewed), test, true);
+    }
+
+    /**
+     * What {@link #reconnect} did.
+     *
+     * @param connection the connection as it is now — untouched when it was refused
+     * @param test       what the new credentials' test said, when the source offers one
+     * @param renewed    false when the sign-in was another account, or could not be told
+     */
+    public record Reconnection(Connection connection, Optional<ConnectionTest> test, boolean renewed) { }
 
     /** True when this host can store a connection at all. */
     public boolean available() {

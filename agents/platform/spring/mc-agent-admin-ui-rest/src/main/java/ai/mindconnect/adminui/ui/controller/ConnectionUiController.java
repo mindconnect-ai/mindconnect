@@ -69,6 +69,26 @@ public class ConnectionUiController {
                 .orElseGet(() -> UiPatch.of().toast(gone()));
     }
 
+    /**
+     * The dialog that starts signing in again. Only for the caller's own
+     * connections that were made by signing in; the sign-in itself checks
+     * that again, since its link can be typed by hand.
+     */
+    @GetMapping("/{id}/reconnect")
+    public UiPatch reconnect(@CurrentUser UserId me, @PathVariable("id") String id) {
+        Connection stored = found(me, id).orElse(null);
+        if (stored == null) {
+            return UiPatch.of().toast(gone());
+        }
+        if (!ConnectionsComponent.signedIn(stored)) {
+            return UiPatch.of().toast(UiToast.info("\"" + stored.label() + "\" was not made by signing in at "
+                    + "the provider. Edit it to change its password.").title("Nothing to reconnect"));
+        }
+        return connections.spec(stored.provider())
+                .map(spec -> dialog("Reconnect " + stored.label(), ConnectionsComponent.reconnect(spec, stored)))
+                .orElseGet(() -> UiPatch.of().toast(unknownProvider(stored.provider())));
+    }
+
     // Under /add/…: a provider and a connection id are both one path segment.
     @PostMapping("/add/{provider}")
     public UiPatch add(@CurrentUser UserId me, @PathVariable("provider") String provider,
