@@ -12,6 +12,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.cli.agentclient.AgentClient;
@@ -540,11 +541,14 @@ public class CliRunner implements CommandLineRunner {
                 System.out.println("\033[90m[Left open — press enter at the prompt to be asked again.]\033[0m");
                 return;
             }
-            List<InterruptionAnswer> late = new ArrayList<>();
+            List<NotDelivered> refused = new ArrayList<>();
             followTurn(session, (started, shown) ->
-                    late.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()), client);
-            if (!late.isEmpty()) {
-                System.out.println("[" + late.size() + " answer(s) no longer awaited — answered elsewhere or timed out.]");
+                    refused.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()), client);
+            for (NotDelivered each : refused) {
+                System.out.println("[Answer to " + each.answer().interruptionId() + switch (each.reason()) {
+                    case NOT_WAITING -> " no longer awaited — answered elsewhere or timed out.]";
+                    case WRONG_KIND -> " not taken — the question asks for another kind of answer.]";
+                });
             }
             open = client.openInterruptions(session.id());
         }

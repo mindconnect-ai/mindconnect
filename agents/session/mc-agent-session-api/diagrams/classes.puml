@@ -214,7 +214,16 @@ package "domain" {
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/AnswerDelivery.java#AnswerDelivery
   class AnswerDelivery {
     -turns: List<TurnId>
-    -notDelivered: List<InterruptionAnswer>
+    -notDelivered: List<NotDelivered>
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/AnswerDelivery.java#NotDelivered
+  class "AnswerDelivery.NotDelivered" as NotDelivered {
+    -answer: InterruptionAnswer
+    -reason: Reason
+  }
+  enum "AnswerDelivery.NotDelivered.Reason" as NotDeliveredReason {
+    NOT_WAITING
+    WRONG_KIND
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/Steering.java#Steering
   enum Steering {
@@ -413,7 +422,9 @@ Turn --> "*" Interruption : interruptions
 Turn --> TurnOutcome : outcome
 Turn --> TurnFailure : failure
 TurnDelta --> TurnDeltaKind : kind
-AnswerDelivery --> "*" InterruptionAnswer : notDelivered
+AnswerDelivery --> "*" NotDelivered : notDelivered
+NotDelivered --> InterruptionAnswer : answer
+NotDelivered --> NotDeliveredReason : reason
 WaitingMessage --> WaitingMessageKind : kind
 SessionHook --> TurnInput : TURN_INPUT
 SessionHook --> TurnAdmission : TURN_INPUT

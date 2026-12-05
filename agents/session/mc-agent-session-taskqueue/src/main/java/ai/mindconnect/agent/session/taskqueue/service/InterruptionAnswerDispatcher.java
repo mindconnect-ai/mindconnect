@@ -13,6 +13,7 @@ import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent.ApprovalResolved.Resolution;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -111,13 +112,22 @@ final class InterruptionAnswerDispatcher {
      *                asking turn itself, or the turn that waits for it
      * @param limitOf the question whose time limit gives the answer, by the id of its message;
      *                empty for an answer somebody gave
-     * @return whether the answer was delivered; {@code false} when no such call waits, it asked
-     *         nothing, what it asked last has its answer or is not the time limit's question, or
-     *         the answer is none to what it asks — a reply in words to an approval, an approval to
-     *         a question
+     * @return why the answer was not delivered; empty when it was. {@link Reason#WRONG_KIND} when
+     *         what a waiting call asked last is open but asks for another kind of answer — a reply
+     *         in words to an approval, an approval to a question — and stays open;
+     *         {@link Reason#NOT_WAITING} for every other refusal: no such call waits, it asked
+     *         nothing, what it asked last has its answer or is not the time limit's question
      */
-    boolean deliver(List<TaskRecord> waiting, Turn under, InterruptionAnswer answer, Optional<String> limitOf) {
-        return waiting.stream().anyMatch(call -> deliver(call, under, answer, limitOf));
+    Optional<Reason> deliver(List<TaskRecord> waiting, Turn under, InterruptionAnswer answer, Optional<String> limitOf) {
+        Reason refused = Reason.NOT_WAITING;
+        for (TaskRecord call : waiting) {
+            Optional<Reason> refusal = deliver(call, under, answer, limitOf);
+            if (refusal.isEmpty()) {
+                return refusal;
+            }
+            refused = refusal.get() == Reason.WRONG_KIND ? Reason.WRONG_KIND : refused;
+        }
+        return Optional.of(refused);
     }
 
     /**
@@ -128,22 +138,29 @@ final class InterruptionAnswerDispatcher {
      * approval's time limit is withdrawn last. Should the process die between the write and the
      * wake, the call is woken when a runtime starts ({@link #wakeAnswered}).
      */
-    private boolean deliver(TaskRecord call, Turn under, InterruptionAnswer answer, Optional<String> limitOf) {
+    private Optional<Reason> deliver(TaskRecord call, Turn under, InterruptionAnswer answer, Optional<String> limitOf) {
         SessionId sessionId = SessionId.of((String) call.payload().get(ToolCallWorker.SESSION_ID));
         TurnId turnId = TurnId.of((String) call.payload().get(ToolCallWorker.TURN_ID));
         Optional<Session> session = sessionStore.find(sessionId);
         Optional<Turn> turn = (turnId.equals(under.id()) ? Optional.of(under) : turnTaskMapper.turn(turnId))
                 .filter(asking -> !asking.status().isFinal());
         if (session.isEmpty() || turn.isEmpty()) {
-            return false;
+            return Optional.of(Reason.NOT_WAITING);
+        }
+        List<TurnMessage> asked = sessionStore.messages(sessionId, turnId);
+        Optional<TurnMessage> question = TurnHistory.questionFor(asked, answer);
+        if (question.isEmpty()) {
+            // Open but of another kind than the answer, or nothing open asks for it.
+            return Optional.of(TurnHistory.lastInterruption(asked, answer.interruptionId())
+                    .filter(last -> last.interruptionAnswer().isEmpty()).isPresent()
+                    ? Reason.WRONG_KIND : Reason.NOT_WAITING);
         }
         // The one writing of an answer, as a bare loop writes it; a time limit answers its own question only.
-        Optional<TurnMessage> kept = TurnHistory.questionFor(sessionStore.messages(sessionId, turnId), answer)
-                .filter(open -> limitOf.map(open.id()::equals).orElse(true))
+        Optional<TurnMessage> kept = question.filter(open -> limitOf.map(open.id()::equals).orElse(true))
                 .flatMap(open -> answer.writeOnto(open, limitOf.isPresent(),
                         (messageId, change) -> sessionStore.updateMessageMetadata(sessionId, messageId, change)));
         if (kept.isEmpty()) {
-            return false;       // nothing open asks for it, or somebody's answer was written first
+            return Optional.of(Reason.NOT_WAITING);     // not the time limit's question, or somebody's answer was written first
         }
         TurnMessage answered = kept.get();
         told(answer, () -> {
@@ -161,7 +178,7 @@ final class InterruptionAnswerDispatcher {
         if (limitOf.isEmpty()) {
             told(answer, () -> ApprovalTimeLimit.withdraw(queue, answered.id()));
         }
-        return true;
+        return Optional.empty();
     }
 
     /** Runs what follows a kept answer and cannot undo it: a failure there is logged and costs nothing else. */

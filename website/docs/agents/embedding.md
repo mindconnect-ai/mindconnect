@@ -727,7 +727,9 @@ The first answer to a question counts, whoever gives it. An answer that comes la
 else's or the time limit's — is not delivered, and neither is one of the wrong kind; the question of
 a wrong answer stays open. `resume` passes over such an answer; `submitResume(turnId, answers)`, the
 same without waiting, says what arrived in an `AnswerDelivery`: `turns()`, the turns that took an
-answer and go on, and `notDelivered()`, those of your answers that were not delivered. An answer to a
+answer and go on, and `notDelivered()`, those of your answers that were not delivered, each with its
+reason: `NOT_WAITING` when nothing open asks under its id any more, `WRONG_KIND` when the question is
+open but of the other kind. An answer to a
 call the turn never had is an `IllegalArgumentException`, and nothing is delivered.
 
 Whoever holds the session rather than the turn — a controller, a later process — answers by session:

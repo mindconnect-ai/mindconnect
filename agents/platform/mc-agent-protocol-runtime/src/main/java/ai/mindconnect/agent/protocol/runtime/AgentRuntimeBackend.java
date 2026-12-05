@@ -42,6 +42,7 @@ import ai.mindconnect.agent.protocol.item.ContentPart;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -240,20 +241,21 @@ public final class AgentRuntimeBackend {
                     .filter(asked -> asked.id().equals(answer.requestId())).findFirst()
                     .orElseThrow(() -> notOpen(session, answer));
             InterruptionAnswer given = given(answer);
-            if (open.toolApproval().isPresent() != given.decidesApproval()) {
+            // Listening first: the turn exists, and nothing of how it goes on is missed.
+            TurnId goesOn = answeredThrough(turnService, open.turnId());
+            turnService.listen(goesOn, listener);
+            AnswerDelivery delivery = turnService.submitResume(goesOn, List.of(given));
+            if (delivery.notDelivered().isEmpty()) {
+                return goesOn;
+            }
+            listener.letGo();
+            if (delivery.notDelivered().getFirst().reason() == AnswerDelivery.NotDelivered.Reason.WRONG_KIND) {
                 throw new RuntimeBackendException("Request " + answer.requestId() + " in session "
                         + session.id().value() + (given.decidesApproval()
                         ? " asks for a reply in words, not for a decision"
                         : " asks for a decision, not for a reply in words"));
             }
-            // Listening first: the turn exists, and nothing of how it goes on is missed.
-            TurnId goesOn = answeredThrough(turnService, open.turnId());
-            turnService.listen(goesOn, listener);
-            if (turnService.submitResume(goesOn, List.of(given)).turns().isEmpty()) {
-                listener.letGo();
-                throw notOpen(session, answer);
-            }
-            return goesOn;
+            throw notOpen(session, answer);
         }
 
         private static InterruptionAnswer given(ConversationItem.InterruptionResponse answer) {

@@ -15,6 +15,8 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -219,13 +221,13 @@ public final class DefaultTurnService implements TurnService {
      */
     private AnswerDelivery submitResume(List<Turn> turns, List<InterruptionAnswer> answers) {
         Set<TurnId> resumed = new LinkedHashSet<>();
-        List<InterruptionAnswer> notDelivered = new ArrayList<>();
+        List<NotDelivered> notDelivered = new ArrayList<>();
         for (InterruptionAnswer answer : answers) {
-            hand(answer, turns).ifPresentOrElse(resumed::add, () -> notDelivered.add(answer));
+            hand(answer, turns, resumed).ifPresent(reason -> notDelivered.add(new NotDelivered(answer, reason)));
         }
         // What an approval for the session covers besides: the caller gave no such answer, so none of them is reported back.
         for (InterruptionAnswer covered : InterruptionAnswerDispatcher.sessionApprovals(answers, openInterruptions(turns))) {
-            hand(covered, turns).ifPresent(resumed::add);
+            hand(covered, turns, resumed);
         }
         return new AnswerDelivery(List.copyOf(resumed), notDelivered);
     }
@@ -233,18 +235,23 @@ public final class DefaultTurnService implements TurnService {
     /**
      * Hands the answer to the call it names under the first of the turns it waits under.
      *
-     * @param turns the turns the answer may be for, in the order they are looked through
-     * @return the turn that took the answer; empty when it was not delivered
+     * @param turns   the turns the answer may be for, in the order they are looked through
+     * @param resumed where the turn that took the answer is added
+     * @return why the answer was not delivered; empty when it was. {@link Reason#NOT_WAITING} where
+     *         none of the turns has a call of that id waiting
      */
-    private Optional<TurnId> hand(InterruptionAnswer answer, List<Turn> turns) {
+    private Optional<Reason> hand(InterruptionAnswer answer, List<Turn> turns, Set<TurnId> resumed) {
         for (Turn turn : turns) {
             List<TaskRecord> waiting = answerDispatcher.waiting(turn.id(), answer);
             if (!waiting.isEmpty()) {
-                return answerDispatcher.deliver(waiting, turn, answer, Optional.empty())
-                        ? Optional.of(turn.id()) : Optional.empty();
+                Optional<Reason> refused = answerDispatcher.deliver(waiting, turn, answer, Optional.empty());
+                if (refused.isEmpty()) {
+                    resumed.add(turn.id());
+                }
+                return refused;
             }
         }
-        return Optional.empty();
+        return Optional.of(Reason.NOT_WAITING);
     }
 
     @Override

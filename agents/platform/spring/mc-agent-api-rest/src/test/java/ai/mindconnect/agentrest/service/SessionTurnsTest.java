@@ -3,6 +3,8 @@ package ai.mindconnect.agentrest.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Instant;
@@ -21,6 +23,8 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agentrest.dto.AnswerDeliveryJson;
 import ai.mindconnect.agentrest.dto.ConflictJson;
@@ -62,22 +66,22 @@ class SessionTurnsTest {
     void an_answer_nothing_waits_for_finds_nothing_open() {
         InterruptionAnswer late = InterruptionAnswer.approve("unknown");
         when(turns.submitResume(SESSION, List.of(late)))
-                .thenReturn(new AnswerDelivery(List.of(), List.of(late)));
+                .thenReturn(new AnswerDelivery(List.of(), List.of(new NotDelivered(late, Reason.NOT_WAITING))));
 
         assertThat(sessionTurns.submitResume(SESSION, late))
                 .isEqualTo(AnswerDeliveryJson.notDelivered());
     }
 
     @Test
-    void an_answer_passed_over_while_its_question_is_listed_under_the_other_kind_is_of_the_wrong_kind() {
+    void an_answer_of_the_wrong_kind_is_a_conflict_said_by_the_delivery_alone() {
         InterruptionAnswer words = InterruptionAnswer.text("b1", "go ahead");
         when(turns.submitResume(SESSION, List.of(words)))
-                .thenReturn(new AnswerDelivery(List.of(), List.of(words)));
-        when(turns.getOpenInterruptions(SESSION)).thenReturn(List.of(asked(SUB_TURN, SUB_SESSION, "b1")));
+                .thenReturn(new AnswerDelivery(List.of(), List.of(new NotDelivered(words, Reason.WRONG_KIND))));
 
         assertThatThrownBy(() -> sessionTurns.submitResume(SESSION, words))
                 .isInstanceOfSatisfying(ConflictException.class,
                         conflict -> assertThat(conflict.code()).isEqualTo(ConflictJson.Code.WRONG_KIND));
+        verify(turns, never()).getOpenInterruptions(SESSION);
     }
 
     @Test

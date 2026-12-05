@@ -93,10 +93,7 @@ public class SessionTurns {
         if (delivery.notDelivered().isEmpty()) {
             return AnswerDeliveryJson.delivered(delivery.turns());
         }
-        // Read after the answer was passed over: a question still listed then was not answered meanwhile.
-        boolean ofAnotherKind = open(sessionId).stream().anyMatch(open -> open.id().equals(answer.interruptionId())
-                && open.toolApproval().isPresent() != answer.decidesApproval());
-        if (ofAnotherKind) {
+        if (delivery.notDelivered().getFirst().reason() == AnswerDelivery.NotDelivered.Reason.WRONG_KIND) {
             throw new ConflictException(ConflictJson.Code.WRONG_KIND, answer.decidesApproval()
                     ? "Call " + answer.interruptionId() + " asks for a reply in words, not for a decision"
                     : "Call " + answer.interruptionId() + " asks for a decision, not for a reply in words");

@@ -42,6 +42,8 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
@@ -324,11 +326,13 @@ class SessionIdleTest {
                 InterruptionAnswer.approve("c2"), again));
 
         assertThat(delivery.turns()).containsExactly(turnId);
-        assertThat(delivery.notDelivered()).containsExactly(unknown, again);
+        assertThat(delivery.notDelivered()).containsExactly(new NotDelivered(unknown, Reason.NOT_WAITING),
+                new NotDelivered(again, Reason.NOT_WAITING));
         assertThat(turnService.awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         assertThat(turns().findTurn(turnId).orElseThrow().outcome().orElseThrow().text()).isEqualTo("Ran both.");
         assertThat(turns().submitResume(session.id(), List.of(InterruptionAnswer.approve("c2"))))
-                .isEqualTo(new AnswerDelivery(List.of(), List.of(InterruptionAnswer.approve("c2"))));
+                .isEqualTo(new AnswerDelivery(List.of(),
+                        List.of(new NotDelivered(InterruptionAnswer.approve("c2"), Reason.NOT_WAITING))));
     }
 
     private TurnService turns() {

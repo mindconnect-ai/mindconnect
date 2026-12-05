@@ -55,6 +55,8 @@ import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -444,7 +446,7 @@ class InterruptionMessageTest {
 
         assertThat(first.notDelivered()).isEmpty();
         assertThat(second.turns()).isEmpty();
-        assertThat(second.notDelivered()).containsExactly(approval);
+        assertThat(second.notDelivered()).containsExactly(new NotDelivered(approval, Reason.NOT_WAITING));
         held.countDown();
         awaitEnd(turnId);
         assertThat(bashRuns).hasValue(0);
@@ -466,7 +468,7 @@ class InterruptionMessageTest {
 
         AnswerDelivery delivery = turns.submitResume(lead.id(), List.of(late));
 
-        assertThat(delivery.notDelivered()).containsExactly(late);
+        assertThat(delivery.notDelivered()).containsExactly(new NotDelivered(late, Reason.NOT_WAITING));
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).singleElement().satisfies(question -> {
             assertThat(question.interruptionTimedOut()).isTrue();
             assertThat(question.interruptionAnswer().orElseThrow().approved()).isFalse();
@@ -545,11 +547,18 @@ class InterruptionMessageTest {
 
         AnswerDelivery delivery = turns.submitResume(lead.id(), crossed);
 
-        assertThat(delivery.notDelivered()).isEqualTo(crossed);
+        assertThat(delivery.notDelivered()).extracting(NotDelivered::reason)
+                .containsExactly(Reason.WRONG_KIND, Reason.WRONG_KIND);
+        assertThat(delivery.notDelivered()).extracting(NotDelivered::answer).isEqualTo(crossed);
         assertThat(delivery.turns()).isEmpty();
         assertThat(openAt(turnId)).containsExactly("c1", "c2");
         assertThat(messages(turnId, TurnMessage.Type.INTERRUPTION)).hasSize(2)
                 .allSatisfy(question -> assertThat(question.interruptionAnswer()).isEmpty());
+
+        // Still open, it takes the answer of its kind; a second one finds nothing waiting.
+        assertThat(turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("c1"))).notDelivered()).isEmpty();
+        assertThat(turns.submitResume(lead.id(), List.of(InterruptionAnswer.reject("c1", "twice"))).notDelivered())
+                .containsExactly(new NotDelivered(InterruptionAnswer.reject("c1", "twice"), Reason.NOT_WAITING));
         turns.cancel(turnId);
     }
 
@@ -615,7 +624,7 @@ class InterruptionMessageTest {
         assertThat(awaitEnd(turnId).status()).isEqualTo(TurnStatus.CANCELLED);
         AnswerDelivery delivery = turns.submitResume(lead.id(), List.of(late));
 
-        assertThat(delivery.notDelivered()).containsExactly(late);
+        assertThat(delivery.notDelivered()).containsExactly(new NotDelivered(late, Reason.NOT_WAITING));
         assertThat(turns.getOpenInterruptions(lead.id())).isEmpty();
         assertThat(turns.findTurn(turnId).orElseThrow().interruptions()).isEmpty();
         await(() -> turns.getSessionStatus(lead.id()) == SessionStatus.IDLE);

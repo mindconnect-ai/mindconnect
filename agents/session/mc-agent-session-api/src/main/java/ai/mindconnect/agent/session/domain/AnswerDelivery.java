@@ -2,7 +2,6 @@ package ai.mindconnect.agent.session.domain;
 
 import java.util.List;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 
@@ -17,17 +16,33 @@ import ai.mindconnect.agent.loop.domain.TurnId;
  *                     of the session runs. A turn that took only what an
  *                     approval for the session covered beside the answers is among them. Empty when
  *                     nothing was delivered
- * @param notDelivered those of the caller's answers that were not delivered, in the order they
- *                     were given: nothing in the session tree waited for them — answered
- *                     meanwhile, by someone else or the approval time limit, never asked, a second
- *                     answer to the same question in one call — or they are of another kind than
- *                     the question, as a reply in words to an approval. Only answers the caller
- *                     gave: what an approval for the session covers beside them is never listed
+ * @param notDelivered those of the caller's answers that were not delivered and why, in the order
+ *                     they were given. Only answers the caller gave: what an approval for the
+ *                     session covers beside them is never listed
  */
-public record AnswerDelivery(List<TurnId> turns, List<InterruptionAnswer> notDelivered) {
+public record AnswerDelivery(List<TurnId> turns, List<NotDelivered> notDelivered) {
 
     public AnswerDelivery {
         turns = List.copyOf(turns);
         notDelivered = List.copyOf(notDelivered);
+    }
+
+    /** An answer the caller gave that was not delivered, and why. */
+    public record NotDelivered(InterruptionAnswer answer, Reason reason) {
+
+        /** Why an answer was not delivered. */
+        public enum Reason {
+            /**
+             * Nothing open asks under the answer's id: answered first — by someone else, the
+             * approval time limit, or an earlier answer of the same call — its turn has ended, or
+             * no such call asked.
+             */
+            NOT_WAITING,
+            /**
+             * The question is open and stays open, but asks for another kind of answer: a reply in
+             * words to an approval, a decision to a question.
+             */
+            WRONG_KIND
+        }
     }
 }

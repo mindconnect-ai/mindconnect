@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered.Reason;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -14,9 +15,10 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  * {@code mc resume <session> --approve ID [--always] | --reject ID WHY | --answer ID TEXT ...}:
  * answers what waits in the session tree and follows the work on as {@code mc ask} does. The
  * runtime takes the answers to one turn to it together and finds the turn that waits for each — a
- * sub-agent's, also one in the background ({@link TurnService#submitResume}). An id nothing waits
- * under and an answer of another kind than its question are refused before anything is delivered; an
- * answer somebody else's came before is said once the work rests, with {@link ExitCode#NOT_FOUND}.
+ * sub-agent's, also one in the background ({@link TurnService#submitResume}). Each answer that is
+ * not delivered is said once the work rests: one nothing waits for any more — answered before, or
+ * never asked — with {@link ExitCode#NOT_FOUND}, one of another kind than its question, which stays
+ * open, with {@link ExitCode#WRONG_CALL}.
  */
 record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) implements Command {
 
@@ -53,28 +55,26 @@ record ResumeCommand(String sessionId, List<InterruptionAnswer> answers) impleme
     public CommandResult execute(CommandContext context) {
         TurnService turnService = context.turnService();
         Session session = context.session(sessionId);
-        // TurnService.submitResume delivers what it can match and reports the rest: checked first, one
-        // answer that does not fit delivers nothing.
-        List<Interruption> open = turnService.getOpenInterruptions(session.id());
-        answers.forEach(answer -> requireFitting(answer, open));
-        List<InterruptionAnswer> late = new ArrayList<>();
+        List<NotDelivered> refused = new ArrayList<>();
         CommandResult result = new TurnFollower(context, session).follow(() -> {
-            late.addAll(turnService.submitResume(session.id(), answers).notDelivered());
+            refused.addAll(turnService.submitResume(session.id(), answers).notDelivered());
             return turnService.findUnfinishedTurn(session.id()).map(Turn::id);
         });
-        return late.isEmpty() ? result : result.withProblem(ExitCode.NOT_FOUND, "Not delivered, answered before: "
-                + late.stream().map(InterruptionAnswer::interruptionId).collect(Collectors.joining(", ")));
+        if (refused.isEmpty()) {
+            return result;
+        }
+        boolean wrongKind = refused.stream().anyMatch(each -> each.reason() == Reason.WRONG_KIND);
+        return result.withProblem(wrongKind ? ExitCode.WRONG_CALL : ExitCode.NOT_FOUND,
+                refused.stream().map(ResumeCommand::why).collect(Collectors.joining("; ")));
     }
 
-    /** @throws CommandException if nothing open has the answer's id, or what has it asks for another kind of answer */
-    private void requireFitting(InterruptionAnswer answer, List<Interruption> open) {
-        Interruption asked = open.stream().filter(each -> each.id().equals(answer.interruptionId())).findFirst()
-                .orElseThrow(() -> CommandException.of(ExitCode.NOT_FOUND, "Session " + sessionId
-                        + " has no open interruption " + answer.interruptionId()));
-        boolean approval = asked.toolApproval().isPresent();
-        if (approval != answer.decidesApproval()) {
-            throw CommandException.of(ExitCode.WRONG_CALL, "Interruption " + asked.id() + " asks for "
-                    + (approval ? "an approval: answer it with --approve or --reject" : "a reply: answer it with --answer"));
-        }
+    /** Why an answer was not delivered, and for one of the wrong kind how to answer instead. */
+    private static String why(NotDelivered refused) {
+        String id = refused.answer().interruptionId();
+        return switch (refused.reason()) {
+            case NOT_WAITING -> "Not delivered, nothing waits for an answer to " + id;
+            case WRONG_KIND -> "Interruption " + id + " asks for " + (refused.answer().decidesApproval()
+                    ? "a reply: answer it with --answer" : "an approval: answer it with --approve or --reject");
+        };
     }
 }

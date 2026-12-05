@@ -158,7 +158,7 @@ class ApprovalCommandTest {
         model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
         mc().run("ask", session, "Take a note.");
 
-        Outcome resumed = mc().run("resume", session, "--approve", "c1", "--approve", "no-such-call");
+        Outcome resumed = mc().run("resume", session, "--approve", "no-such-call");
 
         assertThat(resumed.exitCode()).isEqualTo(4);
         assertThat(resumed.err()).contains("no-such-call");
@@ -168,43 +168,40 @@ class ApprovalCommandTest {
     }
 
     @Test
-    void an_unknown_id_among_several_answers_delivers_none_of_them_and_ends_with_exit_4() {
+    void an_unknown_id_among_several_answers_is_said_with_exit_4_and_the_others_are_delivered() {
         String session = mc().open();
         model.answer(TurnMessage.toolCalls(List.of(
                 ToolCall.of("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
                 ToolCall.of("c2", "file_write", Map.of("path", "two.txt", "content", "two")))));
         mc().run("ask", session, "Take two notes.");
-        int asked = model.prompts.size();
+        model.answer(TurnMessage.assistant("Both written."));
 
         Outcome resumed = mc().run("resume", session, "--approve", "c1", "--approve", "no-such-call",
                 "--approve", "c2");
 
         assertThat(resumed.exitCode()).isEqualTo(4);
-        assertThat(resumed.err()).contains("no-such-call");
-        assertThat(mc().run("--json", "pending", session).json().get("interruptions"))
-                .extracting(each -> each.get("id").asText()).containsExactlyInAnyOrder("c1", "c2");
-        assertThat(project.resolve("one.txt")).doesNotExist();
-        assertThat(project.resolve("two.txt")).doesNotExist();
-        assertThat(model.prompts).hasSize(asked);
+        assertThat(resumed.err()).contains("Not delivered", "no-such-call");
+        assertThat(project.resolve("one.txt")).hasContent("one");
+        assertThat(project.resolve("two.txt")).hasContent("two");
     }
 
     @Test
-    void an_answer_of_the_wrong_kind_is_a_wrong_call_that_says_how_to_answer_and_delivers_nothing() {
+    void an_answer_of_the_wrong_kind_is_a_wrong_call_that_says_how_to_answer_and_leaves_its_question_open() {
         String session = mc().open();
         model.answer(TurnMessage.toolCalls(List.of(
                 ToolCall.of("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
                 ToolCall.of("q1", "ask_user", Map.of("question", "Which name?")))));
         mc().run("ask", session, "Take a note.");
 
-        Outcome words = mc().run("resume", session, "--answer", "c1", "Yes", "--answer", "q1", "Ada");
         Outcome decision = mc().run("resume", session, "--approve", "q1");
+        Outcome words = mc().run("resume", session, "--answer", "c1", "Yes", "--answer", "q1", "Ada");
 
-        assertThat(words.exitCode()).isEqualTo(2);
-        assertThat(words.err()).contains("c1", "--approve");
         assertThat(decision.exitCode()).isEqualTo(2);
         assertThat(decision.err()).contains("q1", "--answer");
+        assertThat(words.exitCode()).isEqualTo(2);
+        assertThat(words.err()).contains("c1", "--approve").doesNotContain("q1");
         assertThat(mc().run("--json", "pending", session).json().get("interruptions"))
-                .extracting(each -> each.get("id").asText()).containsExactlyInAnyOrder("c1", "q1");
+                .extracting(each -> each.get("id").asText()).containsExactly("c1");
     }
 
     @Test

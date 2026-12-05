@@ -35,6 +35,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -132,7 +133,7 @@ class AgentClientTest {
     }
 
     /** Answers as the prompt does and shows the turn that goes on; the answers nothing waited for any more. */
-    private List<InterruptionAnswer> answer(AgentClient client, SessionId session, InterruptionAnswer answer) {
+    private List<NotDelivered> answer(AgentClient client, SessionId session, InterruptionAnswer answer) {
         return client.submitResume(session, List.of(answer), turn -> { }, seen::add).notDelivered();
     }
 
@@ -213,7 +214,7 @@ class AgentClientTest {
         SessionId lead = lead();
 
         assertThat(answer(client, lead, InterruptionAnswer.text("gone", "Too late.")))
-                .extracting(InterruptionAnswer::interruptionId).containsExactly("gone");
+                .containsExactly(new NotDelivered(InterruptionAnswer.text("gone", "Too late."), NotDelivered.Reason.NOT_WAITING));
         assertThat(seen).isEmpty();
     }
 }
