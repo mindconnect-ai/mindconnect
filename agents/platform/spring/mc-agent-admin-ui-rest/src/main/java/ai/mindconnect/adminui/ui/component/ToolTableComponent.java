@@ -3,6 +3,7 @@ package ai.mindconnect.adminui.ui.component;
 import ai.mindconnect.adminui.ui.view.AgentSetting;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.adminui.ui.controller.AgentToolPickerUiController;
 import ai.mindconnect.adminui.ui.controller.AgentToolUiController;
 
 import static ai.mindconnect.ui.mvc.UiActions.ROW_ID;
@@ -63,7 +64,9 @@ public final class ToolTableComponent implements UiComponent {
     @Override
     public UiTable render() {
         var table = UiTable.of(id(), "Tools").stackOnMobile(true)
-                .action(UiAction.primary("add-tool", "Add Tool").icon("add")
+                .action(UiAction.primary("choose-tools", "Choose tools").icon("wrench")
+                        .onClick(trigger(on(AgentToolPickerUiController.class).toolPickerDialog(agent.id().value()))))
+                .action(UiAction.secondary("add-tool", "Add custom tool…").icon("add")
                         .onClick(trigger(on(AgentToolUiController.class).newToolForm(agent.id().value()))))
                 .action(UiAction.secondary("add-tools", "Add a group…").icon("add")
                         .onClick(trigger(on(AgentToolUiController.class).newToolBundleForm(agent.id().value()))))

@@ -27,7 +27,7 @@ import ai.mindconnect.agent.SessionId;
  * its agent; the stored agent stays as it is.
  *
  * <p>Tools and sub-agents are switched behind the composer's "+"
- * ({@link ChatToolsPickerComponent}, {@link ChatSubAgentsComponent}); the
+ * ({@link ToolPickerComponent}, {@link ChatSubAgentsComponent}); the
  * closing line says so.
  */
 public final class ChatSettingsComponent implements UiComponent {

@@ -2,7 +2,7 @@ package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.ToolState;
+import ai.mindconnect.chatui.ui.component.ToolPickerComponent.ToolState;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
@@ -49,12 +49,12 @@ public final class ChatSubAgentsComponent {
         var list = UiList.of("chat-subagents-list",
                 "Sub-agents · " + on + " of " + agents.size() + " on").icon("bot");
         for (ManagedAgent agent : agents) {
-            String slug = ChatToolsPickerComponent.slug(agent.definition().name());
+            String slug = ToolPickerComponent.slug(agent.definition().name());
             var item = UiList.Item.of("chat-subagent-" + slug, agent.definition().name())
                     .icon(ChatAgent.icon(agent))
                     .description(describe(agent))
                     .action(test(sessionId, agent));
-            ChatToolsPickerComponent.segments(item, "subagent-" + slug,
+            ToolPickerComponent.segments(item, "subagent-" + slug,
                     isOn(selected, agent) ? ToolState.ON : ToolState.OFF,
                     List.of(ToolState.OFF, ToolState.ON),
                     s -> s == ToolState.ON ? "On" : "Off",
@@ -81,12 +81,12 @@ public final class ChatSubAgentsComponent {
         if (description != null && !description.isBlank()) {
             return description;
         }
-        return ChatToolsPickerComponent.displayGroup(ChatAgent.group(agent));
+        return ToolPickerComponent.displayGroup(ChatAgent.group(agent));
     }
 
     /** Sends one message straight to the agent, not through this chat, so delegation need not be on. */
     private static UiAction test(SessionId sessionId, ManagedAgent agent) {
-        return UiAction.secondary("test-" + ChatToolsPickerComponent.slug(agent.definition().name()), "Test")
+        return UiAction.secondary("test-" + ToolPickerComponent.slug(agent.definition().name()), "Test")
                 .icon("flash")
                 .onClick(trigger(on(ChatUiController.class)
                         .subAgentTestDialog(sessionId.value(), agent.definition().name(), null)));

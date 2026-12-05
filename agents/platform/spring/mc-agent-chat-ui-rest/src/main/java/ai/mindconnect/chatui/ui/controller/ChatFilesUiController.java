@@ -176,7 +176,7 @@ public class ChatFilesUiController {
                         llmConfigs == null ? null : llmConfigs.getIfAvailable(), environment,
                         ai.mindconnect.chatui.ui.component.ChatAgent.model(agent)))
                 .withAttachments(sessionFileService.attachments(sessionId))
-                .withAgentCounts(agent, ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent
+                .withAgentCounts(agent, ai.mindconnect.chatui.ui.component.ToolPickerComponent
                         .offered(toolRegistry.toolNamesByGroup()))
                 .withWorkingDir(session == null ? null : session.directories().workingDirectory().map(String::valueOf).orElse(null))
                 .withDirChoice(workingDirPolicy.allowsChoice());

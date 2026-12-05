@@ -57,6 +57,8 @@ class AgentDetailActionUrlsTest {
         String out = json(new ToolTableComponent(agent(), new JsonMapperFactory(List.of()).create()).render());
 
         assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/new\"");
+        assertThat(out).contains("\"url\":\"/admin/api/agents/" + AGENT_ID.value() + "/tools/picker\"");
+        assertThat(out).contains("Choose tools", "Add custom tool…");
     }
 
     @Test

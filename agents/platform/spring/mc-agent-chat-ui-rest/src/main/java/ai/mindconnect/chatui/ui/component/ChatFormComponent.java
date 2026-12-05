@@ -79,7 +79,7 @@ public final class ChatFormComponent implements UiComponent {
      */
     public ChatFormComponent withAgentCounts(ManagedAgent agent,
                                              java.util.Collection<String> offeredTools) {
-        this.toolCount = ChatToolsPickerComponent.onCount(agent, offeredTools);
+        this.toolCount = ToolPickerComponent.onCount(agent, offeredTools);
         this.subAgentCount = agent == null ? 0 : ChatAgent.subAgents(agent).size();
         return this;
     }

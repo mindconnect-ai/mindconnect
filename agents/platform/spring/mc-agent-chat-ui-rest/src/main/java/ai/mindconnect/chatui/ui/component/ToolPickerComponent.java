@@ -1,8 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.chatui.ui.controller.ChatUiController;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiNode;
@@ -11,6 +10,7 @@ import ai.mindconnect.ui.model.UiText;
 import ai.mindconnect.ui.model.UiTrigger;
 
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -18,31 +18,34 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-
-import static ai.mindconnect.ui.mvc.UiActions.trigger;
-import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
+import java.util.function.BiFunction;
 
 /**
- * What this chat may reach for, as the picker behind the composer's
- * "+ &rarr; Tools".
+ * What an agent may reach for, as a picker of every tool there is: behind the
+ * chat composer's "+ &rarr; Tools" and behind "Choose tools" on an agent's
+ * Tools tab. It does not know which agent it edits; the caller hands in what
+ * a click does.
  *
- * <p>Tool search is not a setting of its own: the chat has it exactly when
+ * <p>Tool search is not a setting of its own: the agent has it exactly when
  * something is set to Search, and it finds exactly those. A group's switch
  * sets the tools the group holds now; one added later starts off.
  *
  * <p>No Apply: every click is its own request. A group opens when something
- * in it is on or searchable, so a chat's actual reach is visible without a
+ * in it is on or searchable, so an agent's actual reach is visible without a
  * click.
  */
-public final class ChatToolsPickerComponent {
+public final class ToolPickerComponent {
 
-    private ChatToolsPickerComponent() {}
+    private ToolPickerComponent() {}
 
-    /** Stable, so a toggle can REPLACE it in place. */
+    /**
+     * Stable, so a toggle can REPLACE it in place. The {@code chat-} ids are
+     * what {@code chat-ui.css} styles, on the admin's pages too.
+     */
     public static final String BODY_ID = "chat-tools-body";
 
     public enum ToolState {
-        /** Not bound: the chat cannot use it. */
+        /** Not bound: the agent cannot use it. */
         OFF,
         /** Bound and offered to the model from the first step on. */
         ON,
@@ -51,13 +54,17 @@ public final class ChatToolsPickerComponent {
     }
 
     /**
-     * @param byGroup   every tool the chat may be given, by rubric
-     * @param states    the tools this chat binds, and how; a missing name is off
+     * @param byGroup   every tool the agent may be given, by rubric
+     * @param states    the tools the agent binds, and how; a missing name is off
      * @param subgroups tool name &rarr; the finer source it comes from (an MCP
      *                  server, a workflow), for the rows that have one
+     * @param toolClick what choosing a state for one tool does: tool name, state &rarr; trigger
+     * @param groupClick what choosing a state for a whole group does: group, state &rarr; trigger
      */
-    public static UiNode node(SessionId sessionId, Map<String, ? extends Collection<String>> byGroup,
-                              Map<String, ToolState> states, Map<String, String> subgroups) {
+    public static UiNode node(Map<String, ? extends Collection<String>> byGroup,
+                              Map<String, ToolState> states, Map<String, String> subgroups,
+                              BiFunction<String, ToolState, UiTrigger> toolClick,
+                              BiFunction<String, ToolState, UiTrigger> groupClick) {
         var body = UiStack.of(BODY_ID).gap(12);
 
         // Counted over the rows the picker shows, as onCount does.
@@ -76,8 +83,8 @@ public final class ChatToolsPickerComponent {
             // would repeat the group name inside the open section.
             var rows = UiList.of(gid + "-rows", "");
             for (String name : sorted) {
-                rows.item(row(sessionId, group, name, subgroups.get(name),
-                        states.getOrDefault(name, ToolState.OFF)));
+                rows.item(row(group, name, subgroups.get(name),
+                        states.getOrDefault(name, ToolState.OFF), toolClick));
             }
             var groupItem = UiList.Item.of(gid, "")
                     .content(rows)
@@ -87,16 +94,15 @@ public final class ChatToolsPickerComponent {
             var common = sorted.stream().map(n -> states.getOrDefault(n, ToolState.OFF))
                     .distinct().toList();
             segments(groupItem, "tool-group-" + slug(group), common.size() == 1 ? common.get(0) : null,
-                    List.of(ToolState.values()), ChatToolsPickerComponent::label,
-                    s -> trigger(on(ChatUiController.class)
-                            .setToolGroup(sessionId.value(), group, s, null)));
+                    List.of(ToolState.values()), ToolPickerComponent::label,
+                    s -> groupClick.apply(group, s));
             groups.item(groupItem);
         });
         body.child(groups);
 
         if (searchable > 0) {
             body.child(UiText.of("chat-tools-search-hint",
-                            "Tool search is on: the chat finds the tools set to Search when it needs them.")
+                            "Tool search is on: the agent finds the tools set to Search when it needs them.")
                     .withCssClass("chat-picker-hint"));
         }
         return body;
@@ -108,6 +114,32 @@ public final class ChatToolsPickerComponent {
         agent.definition().tools().forEach(t ->
                 states.putIfAbsent(t.name(), t.deferred() ? ToolState.SEARCH : ToolState.ON));
         return states;
+    }
+
+    /**
+     * Every tool the registry hands out, by group, without the tools the
+     * session's plugins offer by themselves ({@code derived}): a row for them
+     * would be a switch that argues with the sub-agent picker or with Search.
+     */
+    public static TreeMap<String, Set<String>> offeredByGroup(ToolRegistry toolRegistry, Set<String> derived) {
+        var byGroup = new TreeMap<String, Set<String>>();
+        toolRegistry.toolNamesByGroup().forEach((group, names) -> {
+            var visible = new TreeSet<>(names);
+            visible.removeAll(derived);
+            if (!visible.isEmpty()) byGroup.put(group, visible);
+        });
+        return byGroup;
+    }
+
+    /** Tool name &rarr; the finer source the registry names for it, for the offered tools that have one. */
+    public static Map<String, String> subgroups(ToolRegistry toolRegistry,
+                                                Map<String, ? extends Collection<String>> byGroup) {
+        var subgroups = new HashMap<String, String>();
+        byGroup.values().forEach(names -> names.forEach(name -> {
+            String subgroup = toolRegistry.subgroupOf(name);
+            if (subgroup != null && !subgroup.isBlank()) subgroups.put(name, subgroup);
+        }));
+        return subgroups;
     }
 
     public static Set<String> offered(Map<String, ? extends Collection<String>> byGroup) {
@@ -132,14 +164,13 @@ public final class ChatToolsPickerComponent {
                 : offered.stream().distinct().filter(n -> states.get(n) == state).count();
     }
 
-    private static UiList.Item row(SessionId sessionId, String group, String name,
-                                   String subgroup, ToolState state) {
+    private static UiList.Item row(String group, String name, String subgroup, ToolState state,
+                                   BiFunction<String, ToolState, UiTrigger> click) {
         var item = UiList.Item.of("chat-tool-" + slug(name), name)
                 .icon(groupIcon(group))
                 .description(subgroup == null || subgroup.isBlank() ? null : "from " + subgroup);
         segments(item, "tool-" + slug(name), state, List.of(ToolState.values()),
-                ChatToolsPickerComponent::label,
-                s -> trigger(on(ChatUiController.class).setTool(sessionId.value(), name, s, null)));
+                ToolPickerComponent::label, s -> click.apply(name, s));
         return item;
     }
 

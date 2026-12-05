@@ -7,7 +7,8 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.chatui.ChatFixture;
-import ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.ToolState;
+import ai.mindconnect.chatui.ui.controller.ChatUiController;
+import ai.mindconnect.chatui.ui.component.ToolPickerComponent.ToolState;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +16,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
 /**
  * The two pickers behind the "+": tools and sub-agents.
@@ -39,9 +42,16 @@ class ChatPickerComponentsTest {
     }
 
     private static String toolsPicker(Map<String, ToolState> states) throws Exception {
-        return json(ChatToolsPickerComponent.node(SESSION,
-                Map.of("files", List.of("read_file", "bash"), "web", List.of("web_search")),
-                states, Map.of("web_search", "brave")));
+        return toolsPicker(Map.of("files", List.of("read_file", "bash"), "web", List.of("web_search")),
+                states, Map.of("web_search", "brave"));
+    }
+
+    /** With the chat's switches, as {@code ChatUiController} hands them in. */
+    private static String toolsPicker(Map<String, List<String>> byGroup, Map<String, ToolState> states,
+                                      Map<String, String> subgroups) throws Exception {
+        return json(ToolPickerComponent.node(byGroup, states, subgroups,
+                (tool, state) -> trigger(on(ChatUiController.class).setTool(SESSION_VALUE, tool, state, null)),
+                (group, state) -> trigger(on(ChatUiController.class).setToolGroup(SESSION_VALUE, group, state, null))));
     }
 
     /** Every choice but the current one is a click away; the current one has nothing to do. */
@@ -119,10 +129,9 @@ class ChatPickerComponentsTest {
         Map<String, List<String>> byGroup =
                 Map.of("files", List.of("read_file", "bash"), "web", List.of("web_search"));
 
-        String picker = json(ChatToolsPickerComponent.node(SESSION, byGroup,
-                ChatToolsPickerComponent.states(agent), Map.of()));
+        String picker = toolsPicker(byGroup, ToolPickerComponent.states(agent), Map.of());
         String composer = json(new ChatFormComponent(SESSION, ChatAgent.id(agent), false)
-                .withAgentCounts(agent, ChatToolsPickerComponent.offered(byGroup)).render());
+                .withAgentCounts(agent, ToolPickerComponent.offered(byGroup)).render());
 
         assertThat(picker).contains("Tools · 2 on, 1 by search, 3 available");
         assertThat(composer).contains("\"badge\":\"2\"").doesNotContain("\"badge\":\"5\"");
@@ -142,7 +151,7 @@ class ChatPickerComponentsTest {
     @Test
     void thePickersKeepTheirRedrawTargets() throws Exception {
         assertThat(toolsPicker(Map.of()))
-                .contains("\"id\":\"" + ChatToolsPickerComponent.BODY_ID + "\"");
+                .contains("\"id\":\"" + ToolPickerComponent.BODY_ID + "\"");
         assertThat(json(ChatSubAgentsComponent.node(SESSION, List.of(), Set.of())))
                 .contains("\"id\":\"" + ChatSubAgentsComponent.BODY_ID + "\"");
     }

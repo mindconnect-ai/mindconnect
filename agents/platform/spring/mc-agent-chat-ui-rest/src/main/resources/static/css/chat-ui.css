@@ -1175,8 +1175,7 @@
    Everything here is keyed off the two body ids rather than a class on the
    controls: the framework's action renderer drops a UiAction's cssClass, so
    a per-row hook would never reach the DOM. Which is also why "on" is a
-   PRIMARY action in the model — see ChatToolsPickerComponent.toggle and
-   ChatToolsPickerComponent.segments. */
+   PRIMARY action in the model — see ToolPickerComponent.segments. */
 .chat-picker-empty,
 .chat-picker-hint {
     color: var(--sui-color-text-muted);

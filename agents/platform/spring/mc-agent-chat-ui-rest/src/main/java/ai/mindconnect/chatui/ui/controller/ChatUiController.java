@@ -57,7 +57,8 @@ import org.springframework.web.bind.annotation.*;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
 
-import ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.ToolState;
+import ai.mindconnect.chatui.ui.component.ToolPickerComponent;
+import ai.mindconnect.chatui.ui.component.ToolPickerComponent.ToolState;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -857,32 +858,19 @@ public class ChatUiController {
     private ai.mindconnect.ui.model.UiNode toolsPicker(ManagedSession session) {
         var effective = effective(session);
         var byGroup = offeredToolsByGroup();
-        var subgroups = new java.util.HashMap<String, String>();
-        byGroup.values().forEach(names -> names.forEach(name -> {
-            String subgroup = toolRegistry.subgroupOf(name);
-            if (subgroup != null && !subgroup.isBlank()) subgroups.put(name, subgroup);
-        }));
-        return ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.node(SessionOwnership.idOf(session), byGroup,
-                ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.states(effective), subgroups);
+        String sessionId = SessionOwnership.idOf(session).value();
+        return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(effective),
+                ToolPickerComponent.subgroups(toolRegistry, byGroup),
+                (tool, state) -> trigger(on(ChatUiController.class).setTool(sessionId, tool, state, null)),
+                (group, state) -> trigger(on(ChatUiController.class).setToolGroup(sessionId, group, state, null)));
     }
 
     private java.util.Set<String> offeredToolNames() {
-        return ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.offered(offeredToolsByGroup());
+        return ToolPickerComponent.offered(offeredToolsByGroup());
     }
 
-    /**
-     * Without the tools the session's plugins offer by themselves: a row for them would be a switch
-     * that argues with the sub-agent picker or with Search.
-     */
     private java.util.TreeMap<String, java.util.Set<String>> offeredToolsByGroup() {
-        var byGroup = new java.util.TreeMap<String, java.util.Set<String>>();
-        java.util.Set<String> derived = PluginTool.offeredNames(registry);
-        toolRegistry.toolNamesByGroup().forEach((group, names) -> {
-            var visible = new java.util.TreeSet<>(names);
-            visible.removeAll(derived);
-            if (!visible.isEmpty()) byGroup.put(group, visible);
-        });
-        return byGroup;
+        return ToolPickerComponent.offeredByGroup(toolRegistry, PluginTool.offeredNames(registry));
     }
 
     @PostMapping("/sessions/{sessionId}/tools")
@@ -898,7 +886,7 @@ public class ChatUiController {
         apply(chosen, tool, state);
         var saved = replaceTools(sessionOpt.get(), chosen, null);
         return ResponseEntity.ok(afterToolChange(saved,
-                ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.BODY_ID,
+                ToolPickerComponent.BODY_ID,
                 toolsPicker(saved)));
     }
 
@@ -917,7 +905,7 @@ public class ChatUiController {
                 .forEach(tool -> apply(chosen, tool, state));
         var saved = replaceTools(sessionOpt.get(), chosen, null);
         return ResponseEntity.ok(afterToolChange(saved,
-                ai.mindconnect.chatui.ui.component.ChatToolsPickerComponent.BODY_ID,
+                ToolPickerComponent.BODY_ID,
                 toolsPicker(saved)));
     }
 
