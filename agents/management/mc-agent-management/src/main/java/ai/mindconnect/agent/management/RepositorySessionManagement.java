@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -139,6 +140,14 @@ public final class RepositorySessionManagement implements SessionManagement {
     }
 
     @Override
+    public List<ManagedSession> getSessions() {
+        return managed(sessionRepository.findAll().stream()
+                .filter(session -> session.parentId().isEmpty())
+                .sorted(Comparator.comparing(Session::createdAt).reversed())
+                .toList());
+    }
+
+    @Override
     public List<ManagedSession> getChildren(SessionId sessionId) {
         return managed(sessionRepository.findByParent(sessionId));
     }
@@ -269,11 +278,6 @@ public final class RepositorySessionManagement implements SessionManagement {
     public List<ManagedMessage> getMessages(SessionId sessionId) {
         existing(sessionId);
         return store.history(sessionId).stream().map(ManagedMessage::of).toList();
-    }
-
-    @Override
-    public int deleteFrom(SessionId sessionId, long sequence) {
-        return deleteRange(sessionId, sequence, Long.MAX_VALUE);
     }
 
     @Override

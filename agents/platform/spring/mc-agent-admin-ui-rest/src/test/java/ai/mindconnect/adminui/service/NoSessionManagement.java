@@ -27,6 +27,11 @@ public final class NoSessionManagement implements SessionManagement {
         return List.of();
     }
 
+    @Override
+    public List<ManagedSession> getSessions() {
+        return List.of();
+    }
+
     @Override public ManagedSession open(SessionSpec spec) { throw new UnsupportedOperationException(); }
     @Override public SessionSpec specOn(UserId user, AgentId agent) { throw new UnsupportedOperationException(); }
     @Override public ManagedSession fork(SessionId sessionId) { throw new UnsupportedOperationException(); }

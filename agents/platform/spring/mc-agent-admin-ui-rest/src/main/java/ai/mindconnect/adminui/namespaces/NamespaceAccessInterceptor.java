@@ -41,7 +41,8 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
 
     /**
      * What a user of a namespace may reach. Prefixes, matched against the path
-     * without the context path:
+     * without the context path; an entry that starts with a method
+     * ({@code "GET /api/agents"}) opens that method alone (see {@link OpenPaths}):
      *
      * <ul>
      *   <li>the chat, its API and its stream — what they are here for;</li>
@@ -57,20 +58,23 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
      *       stream of their own events, signing out.</li>
      * </ul>
      *
-     * <p>The REST API ({@code /api/**}, {@code /v1/**}) is deliberately not in
-     * this list: it is an admin's, the calls to chat among them, and a user of a
-     * namespace is answered with 403 there, whether signed in or with a token. An
-     * extension's own API ({@code /api/<id>/**}) opens to users through its
-     * manifest, not through this list. The one exception is
-     * {@code /api/memories}: it reads and deletes only what agents remember
-     * about the caller, the same entries the profile's "Memory" tab shows.
+     * <p>Of the REST API ({@code /api/**}, {@code /v1/**}) a user reaches what
+     * chats over their own sessions, whether signed in or with a token: the
+     * sessions, their own user stream, directories and files, what agents
+     * remember about them, the Responses API and its files — each acting on the
+     * caller's own records only — and reading the agents. Everything else there,
+     * writing agents among it, is an admin's. An extension's own API
+     * ({@code /api/<id>/**}) opens to users through its manifest, not through
+     * this list.
      */
     static final List<String> OPEN = List.of(
             "/chat", "/admin/api/sessions",
             "/admin/profile", "/admin/api/profile",
             "/admin/namespaces", "/admin/api/namespaces",
             "/admin/api/connections", "/admin/oauth", "/admin/api/user-tools", "/admin/api/notifications",
-            "/admin/api/about", "/admin/api/stream", "/admin/api/tasks", "/api/memories",
+            "/admin/api/about", "/admin/api/stream", "/admin/api/tasks",
+            "/api/sessions", "/api/users", "/api/directories", "/api/files", "/api/memories",
+            "GET /api/agents", "/v1/responses", "/v1/files",
             "/admin/logout", "/logout", "/login", "/index.html", "/login.html",
             "/no-access", "/error", "/favicon.ico",
             "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/", "/webjars/",
@@ -95,7 +99,7 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws Exception {
         String path = path(request);
-        if (isOpen(path)) return true;
+        if (isOpen(request.getMethod(), path)) return true;
         UserId user = signedIn();
         if (user == null) return true;
         Namespace namespace = scope.namespace();
@@ -106,8 +110,8 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
         return false;
     }
 
-    static boolean isOpen(String path) {
-        return path.equals("/") || OpenPaths.matches(path, OPEN);
+    static boolean isOpen(String method, String path) {
+        return path.equals("/") || OpenPaths.matches(method, path, OPEN);
     }
 
     private static String path(HttpServletRequest request) {

@@ -197,8 +197,8 @@ the rest for admins:
 
 A route outside these homes (`/api/contacts/**`, `/chat/**`) is reported on
 the Extensions page and ignored: it gates nothing, and the 404 does not reach
-it. The shipped REST API stays closed to plain users, so an endpoint an
-extension put there would be for admins only.
+it. Of the shipped REST API plain users reach only the chat over their own
+sessions, so an endpoint an extension put there would be for admins only.
 
 ## A worked example
 

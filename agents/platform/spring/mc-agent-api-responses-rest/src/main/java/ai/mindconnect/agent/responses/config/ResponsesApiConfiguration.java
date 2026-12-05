@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.responses.config;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -9,7 +10,9 @@ import ai.mindconnect.agent.responses.ResponsesMapper;
 import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.responses.UrlFetcher;
 import ai.mindconnect.agentrest.auth.CurrentUsers;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -18,6 +21,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import ai.mindconnect.plugin.PluginRegistry;
+
+import java.util.Optional;
 
 /**
  * Wires the Responses API onto whatever runtime the host application already
@@ -64,7 +69,18 @@ public class ResponsesApiConfiguration {
     @ConditionalOnMissingBean
     public ModelResolver responsesModelResolver(PluginRegistry registry) {
         return new ModelResolver(registry.get(AgentManagement.class),
-                registry.get(LlmConfigRepository.class), defaultAgent);
+                registry.get(LlmConfigRepository.class), defaultAgent, caller -> adminOrNoNamespaces(registry, caller));
+    }
+
+    /**
+     * Who may name an llm-config: an admin of the namespace the request works in, as the Admin UI
+     * asks it; everybody where there are no namespaces.
+     */
+    private static boolean adminOrNoNamespaces(PluginRegistry registry, UserId caller) {
+        Optional<NamespaceService> namespaces = registry.find(NamespaceService.class);
+        Optional<ScopeSupplier> scope = registry.find(ScopeSupplier.class);
+        if (namespaces.isEmpty() || scope.isEmpty()) return true;
+        return caller != null && namespaces.get().isAdmin(caller, scope.get().namespace());
     }
 
     @Bean

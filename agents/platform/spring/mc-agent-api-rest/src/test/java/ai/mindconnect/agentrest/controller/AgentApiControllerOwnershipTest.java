@@ -58,6 +58,10 @@ class AgentApiControllerOwnershipTest {
 
     @BeforeEach
     void setUp() {
+        mvc = mvcWith(new Oversight(sessions.runtime(), false));
+    }
+
+    private MockMvc mvcWith(Oversight oversight) {
         ai.mindconnect.agentrest.service.ChatOpening opener =
                 org.mockito.Mockito.mock(ai.mindconnect.agentrest.service.ChatOpening.class);
         org.mockito.Mockito.when(opener.open(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
@@ -69,8 +73,18 @@ class AgentApiControllerOwnershipTest {
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 sessionTurns, frameStream, sessions.runtime(), compaction, opener,
                 new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule()))),
-                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime(), false)), new ObjectMapper(), null);
-        mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
+                new SessionAccess(sessions.runtime(), oversight), new ObjectMapper(), null);
+        return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver()).build();
+    }
+
+    /** Carol administers the namespace; nobody else does. */
+    private MockMvc mvcWhereCarolOversees() {
+        return mvcWith(new Oversight(sessions.runtime(), false) {
+            @Override
+            public boolean overseesOthers(UserId caller) {
+                return UserId.of("carol").equals(caller);
+            }
+        });
     }
 
     private List<ai.mindconnect.agent.management.domain.ManagedSession> sessionsOf(String user) {
@@ -101,6 +115,44 @@ class AgentApiControllerOwnershipTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].id").value(alices));
+    }
+
+    @Test
+    void allSessionsAreTheNamespacesForAnAdminAndTheCallersOwnForAnyoneElse() throws Exception {
+        String alices = sessions.openOn(AGENT, "alice").id().value();
+        String bobs = sessions.openOn(AGENT, "bob").id().value();
+        MockMvc overseen = mvcWhereCarolOversees();
+
+        callers.actAs("carol");
+        overseen.perform(get("/api/sessions").param("agentId", AGENT).param("all", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[*].id", org.hamcrest.Matchers.containsInAnyOrder(alices, bobs)));
+        overseen.perform(get("/api/sessions").param("agentId", AGENT))
+                .andExpect(jsonPath("$.length()").value(0)); // without all, an admin lists their own
+
+        callers.actAs("alice");
+        overseen.perform(get("/api/sessions").param("agentId", AGENT).param("all", "true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(alices));
+    }
+
+    @Test
+    void anAdminOpensAndActsOnSomebodyElsesSessionOfTheNamespace_anyoneElseFindsNone() throws Exception {
+        String alices = sessions.openOn(AGENT, "alice").id().value();
+        MockMvc overseen = mvcWhereCarolOversees();
+
+        callers.actAs("bob");
+        overseen.perform(get("/api/sessions/{id}", alices)).andExpect(status().isNotFound());
+
+        callers.actAs("carol");
+        overseen.perform(get("/api/sessions/{id}", alices))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value("alice"));
+        overseen.perform(get("/api/sessions/{id}/history", alices)).andExpect(status().isOk());
+        overseen.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
+        assertThat(sessionsOf("alice")).isEmpty();
     }
 
     @Test

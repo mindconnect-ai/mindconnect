@@ -69,8 +69,12 @@ class NamespaceAccessInterceptorTest {
     }
 
     private MockHttpServletResponse call(String path) throws Exception {
+        return call("GET", path);
+    }
+
+    private MockHttpServletResponse call(String method, String path) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        interceptor.preHandle(new MockHttpServletRequest("GET", path), response, new Object());
+        interceptor.preHandle(new MockHttpServletRequest(method, path), response, new Object());
         return response;
     }
 
@@ -96,7 +100,9 @@ class NamespaceAccessInterceptorTest {
         for (String path : List.of("/admin/agents", "/admin/api/agents", "/admin/api/agents/new",
                 "/workflow-admin", "/workflow-admin/wf-1/run", "/admin/llm-configs",
                 "/admin/skills", "/admin/tools", "/admin/vector-stores", "/mcp-gateway",
-                "/admin/api-explorer", "/registry", "/admin/migrations", "/admin/extensions")) {
+                "/admin/api-explorer", "/registry", "/admin/migrations", "/admin/extensions",
+                "/api/llm-configs", "/api/skills", "/api/vector-stores", "/api/transcriptions",
+                "/api/workflows", "/api/workflow-instances")) {
             MockHttpServletResponse response = call(path);
             assertThat(response.getStatus()).as(path).isEqualTo(403);
             assertThat(response.getErrorMessage()).as(path).contains("Only an admin of 'acme'");
@@ -121,7 +127,9 @@ class NamespaceAccessInterceptorTest {
                 "/admin/profile", "/admin/api/profile/environment", "/admin/namespaces",
                 "/admin/api/namespaces/switch/acme", "/admin/api/about",
                 "/admin/logout", "/no-access", "/css/app.css", "/js/app.js", "/sui/sui.css",
-                "/branding/erni.css", "/favicon.ico")) {
+                "/branding/erni.css", "/favicon.ico",
+                "/api/sessions", "/api/sessions/s-1/chat", "/api/users/alice/stream", "/api/directories",
+                "/api/files", "/v1/responses", "/v1/responses/r-1", "/v1/files")) {
             assertThat(allowed(path)).as(path).isTrue();
         }
     }
@@ -139,18 +147,37 @@ class NamespaceAccessInterceptorTest {
                 "/admin/api/profile/memory/abc", "/api/memories", "/api/memories/role")) {
             assertThat(allowed(path)).as(path).isTrue();
         }
-        assertThat(NamespaceAccessInterceptor.isOpen("/admin/oauth-providers"))
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/admin/oauth-providers"))
                 .as("only the sign-in's own two routes, not a screen that merely starts with the name")
                 .isFalse();
     }
 
     @Test
-    void theRestApiIsNotOpenEither_aTokenCarriesItsOwnersRights() throws Exception {
+    void theRestApiOpensWhatChatsOverOnesOwnSessions_aTokenCarriesItsOwnersRights() throws Exception {
         signedIn(ALICE);
 
-        assertThat(call("/api/agents").getStatus()).isEqualTo(403);
-        assertThat(call("/v1/responses").getStatus()).isEqualTo(403);
+        assertThat(call("POST", "/api/sessions").getStatus()).isEqualTo(200);
+        assertThat(call("POST", "/api/sessions/s-1/chat").getStatus()).isEqualTo(200);
+        assertThat(call("POST", "/v1/responses").getStatus()).isEqualTo(200);
+        assertThat(call("/api/llm-configs").getStatus()).isEqualTo(403);
         assertThat(call("/api/memoriesx").getStatus()).as("only the memory's own route").isEqualTo(403);
+        assertThat(call("/api/sessionsx").getStatus()).as("only the sessions' own route").isEqualTo(403);
+    }
+
+    @Test
+    void aUserReadsTheAgentsButOnlyAnAdminWritesThem() throws Exception {
+        signedIn(ALICE);
+
+        assertThat(call("GET", "/api/agents").getStatus()).isEqualTo(200);
+        assertThat(call("GET", "/api/agents/a-1").getStatus()).isEqualTo(200);
+        for (String[] request : List.of(new String[]{"POST", "/api/agents"}, new String[]{"PUT", "/api/agents/a-1"},
+                new String[]{"DELETE", "/api/agents/a-1"}, new String[]{"POST", "/api/agents/a-1/copy"},
+                new String[]{"PUT", "/api/agents/a-1/tools"})) {
+            assertThat(call(request[0], request[1]).getStatus()).as(request[0] + " " + request[1]).isEqualTo(403);
+        }
+
+        signedIn(DAVID);
+        assertThat(call("POST", "/api/agents").getStatus()).as("an admin writes them").isEqualTo(200);
     }
 
     @Test
@@ -203,11 +230,11 @@ class NamespaceAccessInterceptorTest {
 
     @Test
     void aPrefixOnlyMatchesWholeSegments() {
-        assertThat(NamespaceAccessInterceptor.isOpen("/chat")).isTrue();
-        assertThat(NamespaceAccessInterceptor.isOpen("/chat/session-1")).isTrue();
-        assertThat(NamespaceAccessInterceptor.isOpen("/chatter"))
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/chat")).isTrue();
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/chat/session-1")).isTrue();
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/chatter"))
                 .as("a screen that merely starts with an open name is not open").isFalse();
-        assertThat(NamespaceAccessInterceptor.isOpen("/admin/api/namespaces-secret")).isFalse();
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/admin/api/namespaces-secret")).isFalse();
     }
 
     @Test
@@ -231,7 +258,7 @@ class NamespaceAccessInterceptorTest {
         signedIn(ALICE);
 
         assertThat(call(UserStream.STREAM_URL).getStatus()).isEqualTo(200);
-        assertThat(NamespaceAccessInterceptor.isOpen("/admin/api/streams"))
+        assertThat(NamespaceAccessInterceptor.isOpen("GET", "/admin/api/streams"))
                 .as("the list of all live streams stays an admin's")
                 .isFalse();
     }

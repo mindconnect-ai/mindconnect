@@ -233,7 +233,7 @@ content of every extension that is on there (see
 
 | | Admin | User |
 |---|---|---|
-| Chat | yes | yes |
+| Chat, in the browser and over the REST API (own sessions; admins: all) | yes | yes |
 | Agents, LLM configs, workflows, skills, MCP servers, vector stores | yes | no |
 | The namespace's variables | yes | no |
 | Invite, promote, demote, remove | yes | no |

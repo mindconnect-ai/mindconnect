@@ -36,8 +36,8 @@ import java.util.Map;
  * the store. The work lives in {@link ai.mindconnect.agentrest.service.SessionFileService},
  * shared with the chat UI.
  *
- * <p>Every endpoint answers only the session's owner — someone else's session
- * is a 404, like a missing one ({@link SessionAccess}). An upload is stored as
+ * <p>Every endpoint answers only the session's owner and the namespace's
+ * admins — anyone else's session is a 404, like a missing one ({@link SessionAccess}). An upload is stored as
  * the caller's file, and a file attached by id must be one the caller may
  * read: attaching puts its content in front of the caller's model.
  */
@@ -66,7 +66,7 @@ public class SessionFilesApiController {
                                                                @RequestParam("file") MultipartFile file,
                                                                @CurrentUser UserId caller)
             throws IOException {
-        SessionId id = owned(sessionId, caller);
+        SessionId id = accessible(sessionId, caller);
         StoredFile stored;
         try (InputStream content = file.getInputStream()) {
             stored = fileStore.save(file.getOriginalFilename(), file.getContentType(), content, caller.value());
@@ -81,7 +81,7 @@ public class SessionFilesApiController {
     public ResponseEntity<Map<String, Object>> attachExisting(@PathVariable String sessionId,
                                                               @RequestBody Map<String, String> body,
                                                               @CurrentUser UserId caller) {
-        SessionId id = owned(sessionId, caller);
+        SessionId id = accessible(sessionId, caller);
         String fileId = body.get("fileId");
         StoredFile stored = fileId == null ? null
                 : fileStore.find(FileId.of(fileId)).filter(file -> file.readableBy(caller.value())).orElse(null);
@@ -99,7 +99,7 @@ public class SessionFilesApiController {
     @GetMapping
     public ResponseEntity<List<Map<String, Object>>> listAttachments(@PathVariable String sessionId,
                                                                      @CurrentUser UserId caller) {
-        SessionId id = owned(sessionId, caller);
+        SessionId id = accessible(sessionId, caller);
         Map<String, Long> chunksByFile = sessionFileService.listAttachments(id);
         var files = sessionFileService.attachments(id).stream()
                 .map(f -> {
@@ -122,14 +122,14 @@ public class SessionFilesApiController {
     public ResponseEntity<Void> detach(@PathVariable String sessionId,
                                        @RequestParam("file") String fileIdOrName,
                                        @CurrentUser UserId caller) {
-        sessionFileService.deleteAttachment(owned(sessionId, caller), fileIdOrName);
+        sessionFileService.deleteAttachment(accessible(sessionId, caller), fileIdOrName);
         return ResponseEntity.noContent().build();
     }
 
-    /** The session's id, once it is known to be the caller's; a 404 for the request otherwise. */
-    private SessionId owned(String sessionId, UserId caller) {
+    /** The session's id, once it is known to be the caller's or administered by them; a 404 for the request otherwise. */
+    private SessionId accessible(String sessionId, UserId caller) {
         SessionId id = SessionId.of(sessionId);
-        sessionAccess.requireOwned(id, caller);
+        sessionAccess.requireOwnedOrAdministered(id, caller);
         return id;
     }
 

@@ -138,9 +138,11 @@ No request names its user: a `userId` an older client still sends is ignored.
 Agents, LLM configs, knowledge-base vector stores and workflows are shared
 configuration, open to every authenticated caller; a chat's upload store
 (`session-…`) answers only to the chat's user. The Admin UI app, which serves
-the same API, answers `403` to a caller who is no
-[admin of the namespace](./admin-ui/index.md#who-may-work-where), except on
-`/api/memories` and what an extension opens to users.
+the same API, lets a [user of the namespace](./admin-ui/index.md#who-may-work-where)
+chat over their own sessions (`/api/sessions`, `/api/users`, `/api/directories`,
+`/api/files`, `/api/memories`, `GET /api/agents`, `/v1/responses` with an agent
+as `model`, `/v1/files`) and answers `403` elsewhere; an admin lists every
+session of the namespace with `GET /api/sessions?all=true` and opens any of them.
 
 ## Concurrent edits
 

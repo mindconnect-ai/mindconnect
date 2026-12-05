@@ -41,6 +41,7 @@ class SessionDescendantsTest {
         }
 
         @Override public List<ManagedSession> getSessions(UserId user) { throw new UnsupportedOperationException(); }
+        @Override public List<ManagedSession> getSessions() { throw new UnsupportedOperationException(); }
         @Override public ManagedSession open(SessionSpec spec) { throw new UnsupportedOperationException(); }
         @Override public SessionSpec specOn(UserId user, AgentId agent) { throw new UnsupportedOperationException(); }
         @Override public ManagedSession fork(SessionId sessionId) { throw new UnsupportedOperationException(); }

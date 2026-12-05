@@ -55,6 +55,12 @@
             <artifactId>mc-agent-api-rest</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Whether a caller administers the namespace: only an admin names an llm-config as model. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

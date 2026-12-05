@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.responses;
 
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+
+import java.util.function.Predicate;
 
 /**
  * Turns the {@code model} field of an incoming request into the agent that
@@ -16,7 +19,9 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
  * <ol>
  *   <li>an <b>agent</b> of that name answers as itself;</li>
  *   <li>otherwise an <b>llm-config</b> of that name runs on the default
- *       agent, which keeps its tools and prompt but swaps the model;</li>
+ *       agent, which keeps its tools and prompt but swaps the model — for a
+ *       caller who may name one: an admin of the namespace; for anyone else
+ *       the name counts as unknown;</li>
  *   <li>otherwise the request is rejected, naming both things that were
  *       looked for — a client that mistyped an agent should not silently
  *       get the default one.</li>
@@ -49,18 +54,24 @@ public final class ModelResolver {
     private final AgentManagement agentManagement;
     private final LlmConfigRepository llmConfigRepository;
     private final String defaultAgentName;
+    private final Predicate<UserId> namesConfigs;
 
-    public ModelResolver(AgentManagement agentManagement, LlmConfigRepository llmConfigRepository, String defaultAgentName) {
+    /**
+     * @param namesConfigs whether a caller may name an llm-config rather than an agent
+     */
+    public ModelResolver(AgentManagement agentManagement, LlmConfigRepository llmConfigRepository,
+                         String defaultAgentName, Predicate<UserId> namesConfigs) {
         this.agentManagement = agentManagement;
         this.llmConfigRepository = llmConfigRepository;
         this.defaultAgentName = defaultAgentName;
+        this.namesConfigs = namesConfigs;
     }
 
     /**
      * @throws UnknownModelException when the name is neither an agent nor an
-     *         llm-config
+     *         llm-config {@code caller} may name
      */
-    public Resolution resolve(String model) {
+    public Resolution resolve(String model, UserId caller) {
         if (model == null || model.isBlank()) {
             return Resolution.agent(defaultAgentName);
         }
@@ -69,7 +80,7 @@ public final class ModelResolver {
         if (agentManagement.findByName(name).isPresent()) {
             return Resolution.agent(name);
         }
-        if (llmConfigRepository.findByName(name).isPresent()) {
+        if (llmConfigRepository.findByName(name).isPresent() && namesConfigs.test(caller)) {
             return Resolution.onModel(defaultAgentName, name);
         }
         throw new UnknownModelException(name);

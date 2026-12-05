@@ -86,7 +86,7 @@ public class ResponsesController {
         // is bound to the caller here, on the request thread.
         AgentRuntimeBackend callerBackend = backend.actingFor(backend.currentUser());
 
-        ModelResolver.Resolution resolution = modelResolver.resolve(request.model());
+        ModelResolver.Resolution resolution = modelResolver.resolve(request.model(), callerBackend.currentUser());
         Session session = sessionBinder.bind(request, resolution);
 
         // The response object every lifecycle frame repeats. It is filled in
@@ -154,7 +154,7 @@ public class ResponsesController {
     }
 
     private ResponseDto run(CreateResponseRequest request) {
-        ModelResolver.Resolution resolution = modelResolver.resolve(request.model());
+        ModelResolver.Resolution resolution = modelResolver.resolve(request.model(), backend.currentUser());
         Session session = sessionBinder.bind(request, resolution);
         Response response = backend.responses().create(new ResponseRequest(
                 session.id(), mapper.toItems(request.input()),

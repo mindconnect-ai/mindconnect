@@ -35,6 +35,9 @@ public interface SessionManagement {
     /** A user's sessions that stand under no other, newest first. */
     List<ManagedSession> getSessions(UserId user);
 
+    /** Every user's sessions of the namespace that stand under no other, newest first: for whoever oversees them. */
+    List<ManagedSession> getSessions();
+
     /** Of {@link #getSessions(UserId)}, the sessions that run on the stored agent {@code agent}, newest first. */
     default List<ManagedSession> getSessions(UserId user, AgentId agent) {
         return getSessions(user).stream().filter(session -> session.agentId().filter(agent::equals).isPresent()).toList();
@@ -199,7 +202,9 @@ public interface SessionManagement {
      * @throws IllegalArgumentException if there is no such session
      * @throws IllegalStateException    as {@link #deleteRange} does
      */
-    int deleteFrom(SessionId sessionId, long sequence);
+    default int deleteFrom(SessionId sessionId, long sequence) {
+        return deleteRange(sessionId, sequence, Long.MAX_VALUE);
+    }
 
     /**
      * As {@link #deleteFrom(SessionId, long)}, from the message with this id ({@link ManagedMessage#id()}):
