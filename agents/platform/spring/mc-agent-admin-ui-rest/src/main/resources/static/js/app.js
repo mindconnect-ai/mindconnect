@@ -27,6 +27,16 @@ function handle401() {
     return true;
 }
 
+// Lost-stream notice (see noticeLostStream). Declared before the bus: it calls
+// its state listener at once.
+const reportedStreams = new WeakSet();      // handles already told about, one notice per loss
+let attachedStreams = new Map();            // channel → handle at the last notification
+let latestStreams = [];
+const lostChannels = new Set();             // what the "interrupted" banner is about
+
+const STREAM_INTERRUPTED = "⚠ The live connection was interrupted. What you see may be out of date.";
+const SERVER_LOST = "⚠ Connection to the server was lost. What you see may be out of date.";
+
 const bus = new SuiEventBus(renderer, main);
 bus.setFetcher(bffFetch)
    .setOnUnauthenticated(handle401)
@@ -68,20 +78,75 @@ window.mc = {
 };
 
 /**
- * A session's stream never ends on its own while its page is mounted, so one
- * that reaches "completed" or "errored" with its page attached means the server
- * may have gone away; without a notice the composer would stay on Stop for good.
+ * A page's stream never ends on its own while the page is mounted, so one that
+ * is lost — the bus marks it "errored" (it ended, or went silent past the
+ * heartbeat), or "completed" with its page attached — leaves the page deaf:
+ * new messages would not show and the composer could stay on Stop for good.
+ * The user is told and offered a reload; nothing reconnects by itself, except
+ * after the server itself was down (see connectionLost).
  */
 function noticeLostStream(streams) {
-    const suspect = streams.some(s => s.pageAttached
-            && (s.state === "completed" || s.state === "errored"));
-    if (!suspect || document.getElementById("stream-lost-banner") || noticeLostStream._probing) return;
-    // "completed" is not proof: it also marks a turn that finished while the page
-    // was away. Ask the server before claiming it is gone.
+    latestStreams = streams;
+    const lost = [];
+    for (const s of streams) {
+        if (s.pageAttached && (s.state === "completed" || s.state === "errored") && !reportedStreams.has(s)) {
+            reportedStreams.add(s);
+            lost.push(s.channelId);
+        }
+    }
+    // A stream that vanished from the list: the page closed it on purpose
+    // (navigation, or a successor took its channel), or it was lost. Only one
+    // whose target is still on screen once the new page has landed — a view
+    // transition swaps the DOM a frame late — and that has no successor is lost.
+    const vanished = [...attachedStreams].filter(([channel, handle]) =>
+        !streams.some(s => s.channelId === channel) && !reportedStreams.has(handle));
+    attachedStreams = new Map(streams.filter(s => s.pageAttached).map(s => [s.channelId, s]));
+    if (lost.length) reportLostStreams(lost);
+    if (vanished.length) setTimeout(() => {
+        const deaf = vanished.filter(([channel]) => !hasLiveStream(channel) && streamTargetShown(channel));
+        deaf.forEach(([, handle]) => reportedStreams.add(handle));
+        if (deaf.length) reportLostStreams(deaf.map(([channel]) => channel));
+    }, 1000);
+    scheduleBannerCheck();
+}
+
+/** Asks the server first: a dead server gets today's notice with automatic recovery. */
+function reportLostStreams(channels) {
+    channels.forEach(c => lostChannels.add(c));
+    if (noticeLostStream._probing) return;
     noticeLostStream._probing = true;
     probeServer()
-        .then(alive => { if (!alive) connectionLost(); })
+        .then(alive => {
+            if (!alive) connectionLost();
+            else if (!connectionLost._polling) showLostStreamBanner(STREAM_INTERRUPTED, "interrupted");
+        })
         .finally(() => { noticeLostStream._probing = false; });
+}
+
+function hasLiveStream(channel) {
+    return latestStreams.some(s => s.channelId === channel && (s.state === "idle" || s.state === "running"));
+}
+
+/** The element a stream's events land in, by the event bus's convention. */
+function streamTargetShown(channel) {
+    return document.querySelector(`[data-sui-stream-target="${CSS.escape(channel)}"]`) != null
+        || document.getElementById(channel) != null;
+}
+
+/**
+ * The "interrupted" notice goes once the page it was about is gone or has its
+ * streams again — the user navigated away, or a new page reopened them.
+ */
+function scheduleBannerCheck() {
+    clearTimeout(scheduleBannerCheck._t);
+    scheduleBannerCheck._t = setTimeout(() => {
+        const banner = document.getElementById("stream-lost-banner");
+        if (!banner || banner.dataset.kind !== "interrupted") return;
+        if ([...lostChannels].every(c => hasLiveStream(c) || !streamTargetShown(c))) {
+            banner.remove();
+            lostChannels.clear();
+        }
+    }, 1000);
 }
 
 /** True when the server answers at all — any HTTP status below 500 is a live server. */
@@ -99,12 +164,13 @@ function probeServer() {
 function connectionLost() {
     if (connectionLost._polling) return;
     connectionLost._polling = true;
-    showLostStreamBanner();
+    showLostStreamBanner(SERVER_LOST, "server");
     let delay = 2000;
     const tick = () => probeServer().then(alive => {
         if (alive) {
             connectionLost._polling = false;
             document.getElementById("stream-lost-banner")?.remove();
+            lostChannels.clear();
             void bus.navigate(window.location.pathname + window.location.search);
             return;
         }
@@ -114,19 +180,25 @@ function connectionLost() {
     setTimeout(tick, delay);
 }
 
-function showLostStreamBanner() {
-    if (document.getElementById("stream-lost-banner")) return;
+function showLostStreamBanner(message, kind) {
+    const shown = document.getElementById("stream-lost-banner");
+    if (shown) {
+        shown.dataset.kind = kind;
+        shown.querySelector("span").textContent = message;
+        return;
+    }
 
     const banner = document.createElement("div");
     banner.id = "stream-lost-banner";
     banner.setAttribute("role", "alert");
+    banner.dataset.kind = kind;
     banner.style.cssText = "position:fixed;top:16px;right:16px;max-width:480px;z-index:9999;"
         + "display:flex;align-items:center;gap:12px;padding:10px 14px;"
         + "background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;"
         + "box-shadow:0 4px 12px rgba(0,0,0,.1);font-size:13px;line-height:1.4;";
 
     const text = document.createElement("span");
-    text.textContent = "⚠ Connection to the server was lost. What you see may be out of date.";
+    text.textContent = message;
     banner.appendChild(text);
 
     const reload = document.createElement("button");
