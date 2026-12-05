@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -42,6 +44,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The loop against a scripted model and a hand-steered executor — no queue,
@@ -1070,6 +1073,20 @@ class AgentLoopTest {
         assertThat(outcome.waits()).isTrue();
         assertThat(outcome.waitingFor()).containsExactly("c1");
         assertThat(f.log.types()).doesNotContain(TurnMessage.Type.TOOL_RESULT);
+    }
+
+    @Test
+    void two_answers_to_one_call_in_one_resume_are_refused_and_neither_is_written() {
+        Fixture f = Fixture.create();
+        f.log.seed(userMessage("do it"));
+        f.log.seed(modelToolCall("c1", "deploy"));
+        f.log.seed(TurnMessage.interruption("c1", "deploy", Interruption.TOOL_APPROVAL, Map.of()));
+
+        assertThatThrownBy(() -> f.loop(10).resume(f.turn(),
+                List.of(InterruptionAnswer.approve("c1"), InterruptionAnswer.reject("c1", "no"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("answered twice");
+        assertThat(f.log.last().interruptionAnswer()).isEmpty();
     }
 
     private static TurnStreamEvent usageOf(TurnOutcome outcome) {

@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.loop.service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -87,7 +88,11 @@ public final class DefaultAgentLoop implements AgentLoop {
      */
     private static void answer(TurnContext turn, List<InterruptionAnswer> answers) {
         List<TurnMessage> asked = TurnHistory.currentTurn(turn.journal().load());
+        Set<String> seen = new HashSet<>();
         for (InterruptionAnswer given : answers) {
+            if (!seen.add(given.interruptionId())) {
+                throw new IllegalArgumentException("Call " + given.interruptionId() + " is answered twice in one resume");
+            }
             if (TurnHistory.questionFor(asked, given).isEmpty()) {
                 throw new IllegalArgumentException(notTaken(asked, given));
             }
