@@ -222,11 +222,14 @@ public final class DefaultTurnService implements TurnService {
     private AnswerDelivery submitResume(List<Turn> turns, List<InterruptionAnswer> answers) {
         Set<TurnId> resumed = new LinkedHashSet<>();
         List<NotDelivered> notDelivered = new ArrayList<>();
+        List<InterruptionAnswer> delivered = new ArrayList<>();
         for (InterruptionAnswer answer : answers) {
-            hand(answer, turns, resumed).ifPresent(reason -> notDelivered.add(new NotDelivered(answer, reason)));
+            hand(answer, turns, resumed).ifPresentOrElse(reason -> notDelivered.add(new NotDelivered(answer, reason)),
+                    () -> delivered.add(answer));
         }
         // What an approval for the session covers besides: the caller gave no such answer, so none of them is reported back.
-        for (InterruptionAnswer covered : InterruptionAnswerDispatcher.sessionApprovals(answers, openInterruptions(turns))) {
+        // Only an approval that arrived covers anything: one an earlier answer beat approves nothing beside it.
+        for (InterruptionAnswer covered : InterruptionAnswerDispatcher.sessionApprovals(delivered, openInterruptions(turns))) {
             hand(covered, turns, resumed);
         }
         return new AnswerDelivery(List.copyOf(resumed), notDelivered);

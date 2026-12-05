@@ -584,6 +584,24 @@ class InterruptionMessageTest {
     }
 
     @Test
+    void an_approval_for_the_session_that_an_earlier_answer_beat_approves_nothing_beside_it() throws InterruptedException {
+        registry.set(PermissionPlugin.PERMISSION_MODE, PermissionMode.ASK);
+        assemble(PermissionPlugin.NO_APPROVAL_TIME_LIMIT);
+        model.add(LEADS, TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of("command", "ls")),
+                ToolCall.of("c2", "bash", Map.of("command", "rm -rf build")))));
+        TurnId turnId = turns.submit(TurnRequest.text(lead.id(), "Run both."), TurnListener.NOBODY);
+        await(() -> openAt(turnId).equals(List.of("c1", "c2")));
+        InterruptionAnswer late = InterruptionAnswer.approveForSession("c1");
+
+        AnswerDelivery delivery = turns.submitResume(turnId, List.of(InterruptionAnswer.reject("c1", "no"), late));
+
+        assertThat(delivery.notDelivered()).containsExactly(new NotDelivered(late, Reason.NOT_WAITING));
+        assertThat(openAt(turnId)).containsExactly("c2");
+        assertThat(bashRuns).hasValue(0);
+        turns.cancel(turnId);
+    }
+
+    @Test
     void a_rejected_call_never_runs_though_its_tool_was_approved_for_the_session_beside_it() throws InterruptedException {
         registry.set(PermissionPlugin.PERMISSION_MODE, PermissionMode.ASK);
         // Should the rejected call reach the hooks, it is held until the approval beside it is remembered.
