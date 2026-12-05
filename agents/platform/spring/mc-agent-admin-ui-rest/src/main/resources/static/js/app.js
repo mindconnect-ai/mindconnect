@@ -32,10 +32,10 @@ function handle401() {
 const reportedStreams = new WeakSet();      // handles already told about, one notice per loss
 let attachedStreams = new Map();            // channel → handle at the last notification
 let latestStreams = [];
-const lostChannels = new Set();             // what the "interrupted" banner is about
+const lostChannels = new Set();             // what the "interrupted" badge is about
 
-const STREAM_INTERRUPTED = "⚠ The live connection was interrupted. What you see may be out of date.";
-const SERVER_LOST = "⚠ Connection to the server was lost. What you see may be out of date.";
+const STREAM_INTERRUPTED = "⚠ Connection lost";
+const SERVER_LOST = "⚠ Server unreachable — reconnecting…";
 
 const bus = new SuiEventBus(renderer, main);
 bus.setFetcher(bffFetch)
@@ -82,8 +82,9 @@ window.mc = {
  * is lost — the bus marks it "errored" (it ended, or went silent past the
  * heartbeat), or "completed" with its page attached — leaves the page deaf:
  * new messages would not show and the composer could stay on Stop for good.
- * The user is told and offered a reload; nothing reconnects by itself, except
- * after the server itself was down (see connectionLost).
+ * A badge above the composer tells the user and offers Reconnect (see
+ * reconnect); nothing reconnects by itself, except after the server itself
+ * was down (see connectionLost).
  */
 function noticeLostStream(streams) {
     latestStreams = streams;
@@ -110,7 +111,7 @@ function noticeLostStream(streams) {
     scheduleBannerCheck();
 }
 
-/** Asks the server first: a dead server gets today's notice with automatic recovery. */
+/** Asks the server first: a dead server gets its own notice with automatic recovery. */
 function reportLostStreams(channels) {
     channels.forEach(c => lostChannels.add(c));
     if (noticeLostStream._probing) return;
@@ -118,7 +119,7 @@ function reportLostStreams(channels) {
     probeServer()
         .then(alive => {
             if (!alive) connectionLost();
-            else if (!connectionLost._polling) showLostStreamBanner(STREAM_INTERRUPTED, "interrupted");
+            else if (!connectionLost._polling) showLostStreamBadge(STREAM_INTERRUPTED, "interrupted");
         })
         .finally(() => { noticeLostStream._probing = false; });
 }
@@ -134,19 +135,22 @@ function streamTargetShown(channel) {
 }
 
 /**
- * The "interrupted" notice goes once the page it was about is gone or has its
+ * The "interrupted" badge goes once the page it was about is gone or has its
  * streams again — the user navigated away, or a new page reopened them.
  */
 function scheduleBannerCheck() {
     clearTimeout(scheduleBannerCheck._t);
     scheduleBannerCheck._t = setTimeout(() => {
-        const banner = document.getElementById("stream-lost-banner");
-        if (!banner || banner.dataset.kind !== "interrupted") return;
-        if ([...lostChannels].every(c => hasLiveStream(c) || !streamTargetShown(c))) {
-            banner.remove();
-            lostChannels.clear();
-        }
+        if (document.getElementById("stream-lost-banner")?.dataset.kind === "interrupted") removeBadgeIfHealed();
     }, 1000);
+}
+
+/** Removes the badge when every lost stream is live again or off screen; true if it is gone. */
+function removeBadgeIfHealed() {
+    if (![...lostChannels].every(c => hasLiveStream(c) || !streamTargetShown(c))) return false;
+    document.getElementById("stream-lost-banner")?.remove();
+    lostChannels.clear();
+    return true;
 }
 
 /** True when the server answers at all — any HTTP status below 500 is a live server. */
@@ -157,21 +161,19 @@ function probeServer() {
 }
 
 /**
- * Shows the notice, polls with backoff until the server answers, then
- * re-requests the page once, so the tab heals without a click. Once per
- * recovery, not per stream end, so a flapping connection cannot loop.
+ * Shows the badge, polls with backoff until the server answers, then
+ * reconnects once, so the tab heals without a click. Once per recovery, not
+ * per stream end, so a flapping connection cannot loop.
  */
 function connectionLost() {
     if (connectionLost._polling) return;
     connectionLost._polling = true;
-    showLostStreamBanner(SERVER_LOST, "server");
+    showLostStreamBadge(SERVER_LOST, "server");
     let delay = 2000;
     const tick = () => probeServer().then(alive => {
         if (alive) {
             connectionLost._polling = false;
-            document.getElementById("stream-lost-banner")?.remove();
-            lostChannels.clear();
-            void bus.navigate(window.location.pathname + window.location.search);
+            void reconnect();
             return;
         }
         delay = Math.min(delay * 2, 30000);
@@ -180,7 +182,52 @@ function connectionLost() {
     setTimeout(tick, delay);
 }
 
-function showLostStreamBanner(message, kind) {
+/**
+ * Re-fetches the current page through the bus, without a browser reload: the
+ * chat is re-rendered from the server and the bus reopens the streams the page
+ * lists; the badge goes once they are live again, otherwise Reconnect is offered
+ * anew. The address bar already shows this URL, so no history entry is pushed;
+ * the swap runs without a view transition, so the new composer is in place when
+ * navigate returns and gets back the draft the user had not sent yet.
+ */
+async function reconnect() {
+    const draft = composerField()?.value ?? "";
+    const transitions = renderer.viewTransitions;
+    renderer.viewTransitions = false;
+    bus.setHistoryEnabled(false);
+    try {
+        await bus.navigate(window.location.pathname + window.location.search);
+    } finally {
+        bus.setHistoryEnabled(true);
+        renderer.viewTransitions = transitions;
+    }
+    const field = composerField();
+    if (draft && field && !field.value) {
+        field.value = draft;
+        field.dispatchEvent(new Event("input", { bubbles: true }));   // Send and the height follow the text
+    }
+    // The bus registers a reopened stream before its request goes out, so a
+    // page that came back has its streams live by now.
+    if (!removeBadgeIfHealed()) {
+        const button = document.querySelector("#stream-lost-banner button");
+        if (button) button.disabled = false;
+    }
+}
+
+/** The chat composer (ChatFormComponent), if the page has one. */
+function composer() {
+    return document.querySelector("form.chat-form");
+}
+
+function composerField() {
+    return composer()?.querySelector('textarea[name="message"]') ?? null;
+}
+
+/**
+ * A small badge directly above the chat composer; on a page without one, in the
+ * top-right corner.
+ */
+function showLostStreamBadge(message, kind) {
     const shown = document.getElementById("stream-lost-banner");
     if (shown) {
         shown.dataset.kind = kind;
@@ -188,37 +235,44 @@ function showLostStreamBanner(message, kind) {
         return;
     }
 
-    const banner = document.createElement("div");
-    banner.id = "stream-lost-banner";
-    banner.setAttribute("role", "alert");
-    banner.dataset.kind = kind;
-    banner.style.cssText = "position:fixed;top:16px;right:16px;max-width:480px;z-index:9999;"
-        + "display:flex;align-items:center;gap:12px;padding:10px 14px;"
-        + "background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;"
-        + "box-shadow:0 4px 12px rgba(0,0,0,.1);font-size:13px;line-height:1.4;";
+    const badge = document.createElement("div");
+    badge.id = "stream-lost-banner";
+    badge.setAttribute("role", "alert");
+    badge.dataset.kind = kind;
+    badge.style.cssText = "display:flex;align-items:center;gap:8px;width:fit-content;"
+        + "padding:4px 6px 4px 10px;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;"
+        + "border-radius:999px;font-size:12px;line-height:1.4;";
 
     const text = document.createElement("span");
     text.textContent = message;
-    banner.appendChild(text);
+    badge.appendChild(text);
 
-    const reload = document.createElement("button");
-    reload.type = "button";
-    reload.textContent = "Reload";
-    reload.style.cssText = "font:inherit;font-weight:600;padding:4px 10px;border-radius:4px;"
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Reconnect";
+    button.style.cssText = "font:inherit;font-weight:600;padding:1px 8px;border-radius:999px;"
         + "border:1px solid #d97706;background:#fff;color:#92400e;cursor:pointer;";
-    reload.addEventListener("click", () => location.reload());
-    banner.appendChild(reload);
+    button.addEventListener("click", () => { button.disabled = true; void reconnect(); });
+    badge.appendChild(button);
 
     const close = document.createElement("button");
     close.type = "button";
     close.setAttribute("aria-label", "Dismiss");
     close.textContent = "×";
-    close.style.cssText = "font:inherit;font-size:16px;line-height:1;padding:0 4px;border:none;"
+    close.style.cssText = "font:inherit;font-size:14px;line-height:1;padding:0 4px;border:none;"
         + "background:none;color:inherit;cursor:pointer;";
-    close.addEventListener("click", () => banner.remove());
-    banner.appendChild(close);
+    close.addEventListener("click", () => badge.remove());
+    badge.appendChild(close);
 
-    document.body.appendChild(banner);
+    const form = composer();
+    if (form) {
+        badge.style.margin = "0 auto 6px";
+        form.before(badge);
+    } else {
+        badge.style.cssText += "position:fixed;top:16px;right:16px;z-index:9999;"
+            + "box-shadow:0 4px 12px rgba(0,0,0,.1);";
+        document.body.appendChild(badge);
+    }
 }
 
 function showStreamError(message) {
