@@ -217,10 +217,10 @@ public final class ResponseAssembler {
 
     /**
      * The turn waits for a human: the response ends {@code INCOMPLETE} with one
-     * {@code ApprovalRequest} item per open question. The turn itself goes on
+     * {@code InterruptionRequest} item per open question. The turn itself goes on
      * once answered — as a new response.
      */
-    public synchronized void waitingForApproval(List<ConversationItem.InterruptionRequest> requests) {
+    public synchronized void waitingForAnswer(List<ConversationItem.InterruptionRequest> requests) {
         if (status.terminal()) return;
         flushText();
         requests.forEach(this::addItem);

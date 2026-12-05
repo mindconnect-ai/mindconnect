@@ -81,6 +81,6 @@ record TurnResult(String sessionId, String turnId, String status, String text, L
         if (errorKind != null) {
             lines.add("error kind: " + errorKind);
         }
-        return new CommandResult(exitCode(), String.join(System.lineSeparator(), lines), this);
+        return new CommandResult(exitCode(), String.join(System.lineSeparator(), lines), this, null);
     }
 }

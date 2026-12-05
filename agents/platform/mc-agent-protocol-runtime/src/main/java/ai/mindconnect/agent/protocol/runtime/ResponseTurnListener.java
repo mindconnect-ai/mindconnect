@@ -74,8 +74,8 @@ final class ResponseTurnListener implements TurnListener {
     public void waiting(Turn turn) {
         if (!settled.isDone()) {
             // Read from the turn its stop carried, not from the requests heard on the way.
-            assembler.waitingForApproval(turn.interruptions().stream()
-                    .map(ResponseTurnListener::toApprovalRequest).toList());
+            assembler.waitingForAnswer(turn.interruptions().stream()
+                    .map(ResponseTurnListener::toInterruptionRequest).toList());
             ended(turn);
         }
     }
@@ -95,7 +95,7 @@ final class ResponseTurnListener implements TurnListener {
      * The question a tool call waits on, as the item a client answers: its kind, the call, and what
      * whoever answers needs to know — the arguments a tool runs with, the question to the user.
      */
-    private static ConversationItem.InterruptionRequest toApprovalRequest(Interruption open) {
+    private static ConversationItem.InterruptionRequest toInterruptionRequest(Interruption open) {
         Map<String, Object> payload = new LinkedHashMap<>(open.details());
         payload.put("callId", open.id());
         payload.put("name", open.call().toolName());

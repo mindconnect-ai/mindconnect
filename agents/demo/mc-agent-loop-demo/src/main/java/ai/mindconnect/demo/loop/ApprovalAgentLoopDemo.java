@@ -80,7 +80,7 @@ public final class ApprovalAgentLoopDemo {
             while (outcome.waitsForAnswer()) {
                 List<InterruptionAnswer> answers = new ArrayList<>();
                 for (Interruption waiting : outcome.interruptions()) {
-                    System.out.println("Allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? [y/n]");
+                    System.out.println("Allow " + waiting.call().toolName() + " " + waiting.runsWith() + "? [y/n]");
                     answers.add("y".equals(console.readLine())
                             ? InterruptionAnswer.approve(waiting.id())
                             : InterruptionAnswer.reject(waiting.id(), "the user said no"));

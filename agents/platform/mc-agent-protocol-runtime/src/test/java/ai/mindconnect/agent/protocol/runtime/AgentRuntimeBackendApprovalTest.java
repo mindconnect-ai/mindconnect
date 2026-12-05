@@ -31,8 +31,8 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
- * A turn that waits for an approval ends its response INCOMPLETE with an ApprovalRequest item;
- * the ApprovalResponse as the next input continues the same turn as a new response.
+ * A turn that waits for an approval ends its response INCOMPLETE with an InterruptionRequest item;
+ * the InterruptionResponse as the next input continues the same turn as a new response.
  */
 @Timeout(value = 30, unit = TimeUnit.SECONDS)
 class AgentRuntimeBackendApprovalTest {

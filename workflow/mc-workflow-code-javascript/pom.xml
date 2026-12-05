@@ -13,7 +13,7 @@
     <groupId>ai.mindconnect</groupId>
     <artifactId>mc-workflow-code-javascript</artifactId>
     <name>mc-workflow-code-javascript</name>
-    <description>JavaScript (Nashorn) script step support for the workflow engine</description>
+    <description>JavaScript (GraalJS) script step support for the workflow engine</description>
     <version>${revision}${sha1}${changelist}</version>
     <packaging>jar</packaging>
 

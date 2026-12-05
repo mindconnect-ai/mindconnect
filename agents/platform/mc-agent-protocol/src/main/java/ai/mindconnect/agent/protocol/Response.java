@@ -76,7 +76,7 @@ public record Response(
      * of the LAST assistant message in the output — the final answer for the
      * common chat case. Empty string when the response produced no assistant
      * text (yet), e.g. while {@code IN_PROGRESS} or when it ended on an
-     * {@code ApprovalRequest}.
+     * {@code InterruptionRequest}.
      */
     public String outputText() {
         return output.stream()

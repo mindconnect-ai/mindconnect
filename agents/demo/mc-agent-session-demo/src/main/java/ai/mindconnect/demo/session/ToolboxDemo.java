@@ -110,7 +110,7 @@ public final class ToolboxDemo {
     private static InterruptionAnswer answer(Interruption waiting) {
         Optional<ToolCall> approval = waiting.toolApproval();
         if (approval.isPresent()) {
-            System.out.println("Allow " + approval.get().toolName() + " " + approval.get().arguments() + "? yes");
+            System.out.println("Allow " + approval.get().toolName() + " " + waiting.runsWith() + "? yes");
             return InterruptionAnswer.approve(waiting.id());
         }
         System.out.println("? " + waiting.question().orElseThrow() + " the Java team");

@@ -119,7 +119,7 @@ public final class CompanyPolicyDemo {
             public void waiting(Turn turn) {
                 List<InterruptionAnswer> answers = new ArrayList<>();
                 for (Interruption waiting : turn.interruptions()) {
-                    System.out.println("  asks: " + waiting.call().toolName() + " " + waiting.call().arguments()
+                    System.out.println("  asks: " + waiting.call().toolName() + " " + waiting.runsWith()
                             + " -> allow always (answered by the demo)");
                     answers.add(InterruptionAnswer.approveForSession(waiting.id()));
                 }

@@ -80,7 +80,7 @@ public final class ApprovalDemo {
                 public void waiting(Turn turn) {
                     List<InterruptionAnswer> answers = new ArrayList<>();
                     for (Interruption waiting : turn.interruptions()) {
-                        System.out.println("Allow " + waiting.call().toolName() + " " + waiting.call().arguments() + "? [y/n]");
+                        System.out.println("Allow " + waiting.call().toolName() + " " + waiting.runsWith() + "? [y/n]");
                         answers.add("y".equals(console.nextLine())
                                 ? InterruptionAnswer.approve(waiting.id())
                                 : InterruptionAnswer.reject(waiting.id(), "the user said no"));

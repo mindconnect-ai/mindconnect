@@ -21,6 +21,6 @@ record PendingCommand(String sessionId) implements Command {
                 .getOpenInterruptions(context.session(sessionId).id()).stream().map(OpenInterruption::of).toList();
         return new CommandResult(open.isEmpty() ? ExitCode.DONE : ExitCode.WAITING,
                 String.join(System.lineSeparator(), open.stream().map(OpenInterruption::line).toList()),
-                Map.of("sessionId", sessionId, "interruptions", open));
+                Map.of("sessionId", sessionId, "interruptions", open), null);
     }
 }

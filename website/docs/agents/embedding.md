@@ -706,8 +706,8 @@ Turn turn = turnService.run(TurnRequest.text(session.id(), "Restart billing."));
 while (turn.waitsForAnswer()) {
     List<InterruptionAnswer> answers = new ArrayList<>();
     for (Interruption open : turn.interruptions()) {
-        ToolCall call = open.toolApproval().orElseThrow();      // open.question() for what an agent asks the user
-        answers.add(askUser(call)
+        String tool = open.toolApproval().orElseThrow().toolName();   // open.question() for what an agent asks the user
+        answers.add(askUser(tool, open.runsWith())               // the arguments with the binding's fixed ones in
                 ? InterruptionAnswer.approve(open.id())          // approveForSession: for the rest of the session
                 : InterruptionAnswer.reject(open.id(), "not now"));
     }

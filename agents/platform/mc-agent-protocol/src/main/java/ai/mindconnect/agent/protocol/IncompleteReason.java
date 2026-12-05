@@ -2,7 +2,7 @@ package ai.mindconnect.agent.protocol;
 
 /** Why a response ended {@link ResponseStatus#INCOMPLETE}. */
 public enum IncompleteReason {
-    /** An {@code ApprovalRequest} item awaits a human decision or login. */
+    /** An {@code InterruptionRequest} item awaits a human decision or login. */
     WAITING_FOR_ANSWER,
     /**
      * An open {@code FunctionCall} for a client-declared tool awaits its

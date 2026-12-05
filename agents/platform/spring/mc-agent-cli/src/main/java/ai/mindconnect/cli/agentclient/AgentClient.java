@@ -239,6 +239,11 @@ public class AgentClient {
         return turns().findTurn(turnId).flatMap(Turn::parentId);
     }
 
+    /** The session's turn that waits for an answer: a message sent now would stand in line behind it. */
+    public Optional<TurnId> waitingTurn(SessionId sessionId) {
+        return turns().findUnfinishedTurn(sessionId).filter(Turn::waitsForAnswer).map(Turn::id);
+    }
+
     /** Tells the turn to stop; it ends cancelled at the next point it can. */
     public void cancel(TurnId turnId) {
         turns().cancel(turnId);

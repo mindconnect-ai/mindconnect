@@ -22,8 +22,9 @@ mindconnect:
   # Where everything is stored: "file" under data.base-dir (default), or
   # "postgres" — every repository in the database, tables created on start.
   persistence: ${MC_PERSISTENCE:file}
-  # The namespace this process runs in: file data under data.base-dir/<namespace>,
-  # a namespace key column in Postgres. One process serves one namespace.
+  # The default namespace: start-up work runs in it, and a request that names no
+  # other. Each namespace has its file data under data.base-dir/<namespace>, its
+  # rows in Postgres under a namespace key column.
   namespace: ${MC_NAMESPACE:local}
   # The time zone of a user who has none of their own (set on the Admin UI's
   # profile page) — an IANA id such as Europe/Zurich. Unset: the JVM's zone.

@@ -8,7 +8,7 @@ import java.util.List;
  * Command to create a response on an existing session. The input items are
  * appended to the session's conversation before the run starts — typically a
  * single user {@code Message}; after an interruption an
- * {@code ApprovalResponse} or the {@code FunctionCallOutput} of a client tool.
+ * {@code InterruptionResponse} or the {@code FunctionCallOutput} of a client tool.
  *
  * <p>Everything else — system prompt, model, server-side tools, memory —
  * comes from the agent the session is bound to. The request only ADDS:
@@ -31,14 +31,14 @@ public record ResponseRequest(
         return new ResponseRequest(sessionId, List.of(ConversationItem.Message.user(text)), false, List.of());
     }
 
-    /** Decide an {@code ApprovalRequest} of kind {@code tool_approval} from an INCOMPLETE response. */
+    /** Decide an {@code InterruptionRequest} of kind {@code tool_approval} from an INCOMPLETE response. */
     public static ResponseRequest approval(String sessionId, String requestId, boolean approved) {
         return new ResponseRequest(sessionId,
                 List.of(new ConversationItem.InterruptionResponse(requestId, approved, null)), false, List.of());
     }
 
     /**
-     * Answer an {@code ApprovalRequest} of any other kind — a question to the user — in words: the
+     * Answer an {@code InterruptionRequest} of any other kind — a question to the user — in words: the
      * text becomes the result of the call that asked.
      */
     public static ResponseRequest reply(String sessionId, String requestId, String text) {

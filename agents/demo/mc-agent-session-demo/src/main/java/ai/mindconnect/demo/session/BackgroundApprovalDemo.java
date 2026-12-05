@@ -101,7 +101,7 @@ public final class BackgroundApprovalDemo {
                     }
                     for (Interruption asked : turn.interruptions()) {
                         System.out.printf("%n[approval asked in session %s] %s %s%n", asked.sessionId(),
-                                asked.call().toolName(), asked.call().arguments());
+                                asked.call().toolName(), asked.runsWith());
                     }
                     runtime.turnService().submitResume(turn.id(), turn.interruptions().stream()
                             .map(asked -> InterruptionAnswer.approve(asked.id())).toList());

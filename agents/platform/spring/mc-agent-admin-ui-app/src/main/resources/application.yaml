@@ -31,8 +31,9 @@ mindconnect:
   # Where everything is stored: "file" under data.base-dir (default), or
   # "postgres" — every repository in the database, tables created on start.
   persistence: ${MC_PERSISTENCE:file}
-  # The namespace this process runs in: file data under data.base-dir/<namespace>,
-  # a namespace key column in Postgres. One process serves one namespace.
+  # The default namespace: start-up work runs in it, and a request that names no
+  # other. Each namespace has its file data under data.base-dir/<namespace>, its
+  # rows in Postgres under a namespace key column.
   namespace: ${MC_NAMESPACE:local}
   # The domain a name without an "@" becomes an address with. Namespaces list
   # their admins and users by e-mail — an address exists before an account does,

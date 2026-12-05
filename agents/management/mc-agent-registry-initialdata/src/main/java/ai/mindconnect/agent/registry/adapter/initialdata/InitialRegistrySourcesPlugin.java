@@ -25,7 +25,7 @@ import java.util.List;
  *
  * <p>A registry that is already configured is left as it is — an operator who
  * pinned a tag or disabled it keeps that. One that was deleted comes back on
- * the next start, as a deleted seed agent does.
+ * the next start, which a deleted seed agent does not.
  */
 public final class InitialRegistrySourcesPlugin implements Plugin {
 

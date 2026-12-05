@@ -45,6 +45,7 @@ current agent. Everything starting with `/` is a command.
 | Command | What it does |
 |---------|--------------|
 | `<message>` | Send a message to the current agent |
+| `/cancel` | End the turn that waits for an approval or an answer |
 | `/history` | Show the conversation (chat messages only) |
 | `/history <n>` | Show only the last `<n>` chat pairs |
 | `/memory` | Show full context: system prompt + current window + token usage |
@@ -55,9 +56,10 @@ or in a sub-agent's session beneath it, one in the background too — the turn
 waits and the CLI asks at the prompt: `y` allows the call once, `a` allows the
 tool for the rest of the session, `n` denies it; a question takes a line of
 text; then Enter. A bare Enter leaves it open: an empty line at `You:`, or
-opening the session again, shows what is still open. Answer it before the next
-message, which stands in line behind the turn that waits. While an answer
-streams, `q` and Enter cancels the turn.
+opening the session again, shows what is still open. A message typed while the
+turn waits is sent once everything is answered: the CLI asks again first, and
+does not send it when something is left open. `/cancel` ends the turn that
+waits without an answer. While an answer streams, `q` and Enter cancels the turn.
 
 ### Tools & inspection
 
@@ -219,7 +221,7 @@ million tokens reads:
 | `mc session rename <id> <title>` | gives a session a title |
 | `mc session delete <id>` | deletes a session and the sessions under it |
 | `mc ask <session> "text"` | runs a turn until it has ended or waits, then until the session tree rests (see below); text mode streams the answers |
-| `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what waits in the session or a session under it (repeatable; the answers to one turn go to it together) and runs on, as `ask`; an id nothing waits under is exit 4 and delivers nothing, an answer of the wrong kind — `--answer` to an approval, `--approve` to a question — leaves the question open |
+| `mc resume <session> --approve ID [--always] \| --reject ID "why" \| --answer ID "text"` | answers what waits in the session or a session under it (repeatable; the answers to one turn go to it together) and runs on, as `ask`; an id nothing waits under is exit 4, an answer of the wrong kind — `--answer` to an approval, `--approve` to a question — exit 2, and either delivers nothing; an answer another one came before is named on stderr once the work rests, with exit 4 |
 | `mc pending <session>` | what waits for an answer, sub-agents' sessions included, with `--json` as `{"sessionId", "interruptions"}`; exit code 10 when something waits, 0 when nothing does |
 | `mc cancel <session>` | ends the session's unfinished turn, with the sub-agent turns under it: it is `cancelled` when the call returns |
 | `mc agent list [--dir DIR]`, `mc agent show <name> [--dir DIR]` | the agents a session opened in `DIR` (default: the current directory) can run on, looked up where `session open --agent` looks: `project`, `home`, `stored`, `built-in`, each with its source; on a name clash the first is the one `session open` takes and `list` marks the others `shadowed`; `show` shows the one `session open` takes |

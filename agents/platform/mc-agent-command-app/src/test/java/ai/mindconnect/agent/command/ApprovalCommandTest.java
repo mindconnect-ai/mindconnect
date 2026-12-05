@@ -189,6 +189,40 @@ class ApprovalCommandTest {
     }
 
     @Test
+    void an_answer_of_the_wrong_kind_is_a_wrong_call_that_says_how_to_answer_and_delivers_nothing() {
+        String session = mc().open();
+        model.answer(TurnMessage.toolCalls(List.of(
+                ToolCall.of("c1", "file_write", Map.of("path", "one.txt", "content", "one")),
+                ToolCall.of("q1", "ask_user", Map.of("question", "Which name?")))));
+        mc().run("ask", session, "Take a note.");
+
+        Outcome words = mc().run("resume", session, "--answer", "c1", "Yes", "--answer", "q1", "Ada");
+        Outcome decision = mc().run("resume", session, "--approve", "q1");
+
+        assertThat(words.exitCode()).isEqualTo(2);
+        assertThat(words.err()).contains("c1", "--approve");
+        assertThat(decision.exitCode()).isEqualTo(2);
+        assertThat(decision.err()).contains("q1", "--answer");
+        assertThat(mc().run("--json", "pending", session).json().get("interruptions"))
+                .extracting(each -> each.get("id").asText()).containsExactlyInAnyOrder("c1", "q1");
+    }
+
+    @Test
+    void an_answer_another_came_before_is_said_with_exit_4_beside_what_the_turn_did() {
+        String session = mc().open();
+        model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));
+        mc().run("ask", session, "Take a note.");
+        model.answer(TurnMessage.assistant("Written."));
+
+        Outcome resumed = mc().run("--json", "resume", session, "--approve", "c1", "--reject", "c1", "Too late");
+
+        assertThat(resumed.exitCode()).isEqualTo(4);
+        assertThat(resumed.err()).contains("Not delivered", "c1");
+        assertThat(resumed.json().get("text").asText()).isEqualTo("Written.");
+        assertThat(project.resolve("notes.txt")).hasContent("hello");
+    }
+
+    @Test
     void cancel_ends_the_waiting_turn_as_cancelled_before_its_process_ends() {
         String session = mc().open();
         model.answer(call("c1", "file_write", Map.of("path", "notes.txt", "content", "hello")));

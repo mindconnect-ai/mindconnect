@@ -65,7 +65,7 @@ public final class RestartDemo {
                 return;
             }
             Interruption asked = waiting.interruptions().getFirst();
-            System.out.println("[waits for an approval of " + asked.call().toolName() + " " + asked.call().arguments() + "]");
+            System.out.println("[waits for an approval of " + asked.call().toolName() + " " + asked.runsWith() + "]");
             waitingTurn = waiting.id();
         }
 

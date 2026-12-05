@@ -1,6 +1,7 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
@@ -10,6 +11,9 @@ import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiText;
+
+import java.util.List;
+import java.util.stream.Collectors;
 
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
 import static org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder.on;
@@ -23,15 +27,32 @@ import static org.springframework.web.servlet.mvc.method.annotation.MvcUriCompon
  */
 public class ChatSubAgentTestComponent {
 
-    /** {@code text} is the agent's answer, or what went wrong. */
-    public record Result(boolean ok, String text, long durationMs) {
+    /**
+     * @param outcome how the test ended, in a word
+     * @param text    the agent's answer, what it asked, or what went wrong
+     */
+    public record Result(boolean ok, String outcome, String text, long durationMs) {
 
         public static Result answered(String text, long durationMs) {
-            return new Result(true, text, durationMs);
+            return new Result(true, "✓ Answered", text, durationMs);
+        }
+
+        /** The agent asks before it goes on, which ends the test: nobody answers it here. */
+        public static Result asked(List<Interruption> questions, long durationMs) {
+            return new Result(false, "? Asked", questions.stream().map(Result::words).collect(Collectors.joining(" "))
+                    + " A test cannot be answered, so it ended there. In a chat the agent waits for the answer.", durationMs);
         }
 
         public static Result failed(String message, long durationMs) {
-            return new Result(false, message, durationMs);
+            return new Result(false, "✗ Failed", message, durationMs);
+        }
+
+        private static String words(Interruption question) {
+            return question.toolApproval()
+                    .map(call -> "The agent wants to run " + call.toolName() + " " + question.runsWith() + ".")
+                    .or(() -> question.question().map(asked -> "The agent asks: " + asked))
+                    .orElseGet(() -> "The agent waits for an answer to " + question.call().toolName() + " "
+                            + question.details() + ".");
         }
     }
 
@@ -68,7 +89,7 @@ public class ChatSubAgentTestComponent {
     }
 
     private static UiNode result(Result result) {
-        String meta = (result.ok() ? "✓ Answered" : "✗ Failed") + " · " + result.durationMs() + " ms";
+        String meta = result.outcome() + " · " + result.durationMs() + " ms";
         String text = result.text() == null || result.text().isBlank()
                 ? (result.ok() ? "(empty answer)" : "(no message)")
                 : result.text();

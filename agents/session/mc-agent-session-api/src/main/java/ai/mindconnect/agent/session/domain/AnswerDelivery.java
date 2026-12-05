@@ -11,10 +11,10 @@ import ai.mindconnect.agent.loop.domain.TurnId;
  * {@link ai.mindconnect.agent.session.port.in.TurnService#submitResume}.
  *
  * @param turns        the turns that took the answers and go on because of them, each once, in the
- *                     order they first took one, which the listener given with the answers hears:
+ *                     order they first took one:
  *                     the session's turn that has not ended where the question is one it waits for,
  *                     else the turn that asked — a sub-agent's in the background, also while a turn
- *                     of the session runs, which hears nothing of it. A turn that took only what an
+ *                     of the session runs. A turn that took only what an
  *                     approval for the session covered beside the answers is among them. Empty when
  *                     nothing was delivered
  * @param notDelivered those of the caller's answers that were not delivered, in the order they

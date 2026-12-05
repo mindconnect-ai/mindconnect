@@ -61,7 +61,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  *
  * <p>A turn that has to ask — whether it may run a tool, the user a question —
  * ends the response {@code INCOMPLETE} with the questions, of every kind; the
- * answer — an {@code ApprovalResponse} as the next input, a decision or a
+ * answer — an {@code InterruptionResponse} as the next input, a decision or a
  * reply in words — lets the same turn go on as a new response.
  */
 public final class AgentRuntimeBackend {

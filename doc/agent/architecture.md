@@ -246,7 +246,7 @@ own docs site; the admin UIs here depend on `mc-semantic-ui-core` and the `ext-*
 
 Workflows are trees of typed steps (`IfStep`, `ForEachStep`, `CallWorkflowStep`, `CodeStep`,
 …) executed against a `WorkflowContext` with scoped variables and expression resolution
-(built-in MiniScript, plus BeanShell, JavaScript (Nashorn), Groovy or Jython as addons).
+(built-in MiniScript, plus BeanShell, JavaScript (GraalJS), Groovy or Jython as addons).
 Persisted workflows can be exposed as agent tools (`mc-agent-tools-workflow`).
 
 ### Docs site
@@ -317,6 +317,6 @@ the thing to grep for.
   the core libraries are framework-free
 - **Lombok** for boilerplate reduction
 - **Jackson** for JSON/YAML and polymorphic UiNode (de)serialization
-- **Multi-language scripting**: MiniScript (built-in), BeanShell, Nashorn (JavaScript), Groovy, Jython (workflows)
+- **Multi-language scripting**: MiniScript (built-in), BeanShell, JavaScript (GraalJS), Groovy, Jython (workflows)
 - **Postgres** (pgvector vector-store backend, task-queue JDBC store); file-based persistence by default
 - **MCP** (Model Context Protocol) support via `mc-mcp-proxy`

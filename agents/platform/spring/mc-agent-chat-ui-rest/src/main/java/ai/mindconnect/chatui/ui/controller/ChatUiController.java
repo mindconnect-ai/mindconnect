@@ -995,8 +995,8 @@ public class ChatUiController {
     /**
      * The agent runs in a child session of this chat, as a sub-agent does, so
      * it works in the chat's directories and stays out of the chat history;
-     * the session is deleted once the answer is back. A tool that needs
-     * approval asks in the chat behind the dialog.
+     * the session is deleted once the turn stands still. What a tool asks is
+     * not answered here: the test ends with the question, which the dialog shows.
      */
     @PostMapping("/sessions/{sessionId}/subagents/test")
     public ResponseEntity<UiPatch> testSubAgent(@PathVariable("sessionId") String sessionIdValue,
@@ -1040,9 +1040,12 @@ public class ChatUiController {
             if (!stood.standsStill()) {
                 sessionTurns.cancel(test.id());
                 return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.failed(
-                        "No answer within " + SUBAGENT_TEST_TIMEOUT.toMinutes() + " minutes — if a tool is "
-                                + "waiting for approval, it asks in the chat behind this dialog.",
+                        "No answer within " + SUBAGENT_TEST_TIMEOUT.toMinutes() + " minutes.",
                         System.currentTimeMillis() - start);
+            }
+            if (stood.waitsForAnswer()) {
+                return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.asked(
+                        stood.interruptions(), System.currentTimeMillis() - start);
             }
             return ai.mindconnect.chatui.ui.component.ChatSubAgentTestComponent.Result.answered(
                     stood.answered().text(), System.currentTimeMillis() - start);

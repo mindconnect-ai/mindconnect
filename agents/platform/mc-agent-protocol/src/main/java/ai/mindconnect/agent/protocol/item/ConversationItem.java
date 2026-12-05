@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * The atom of the agent protocol: one entry of a conversation's log and of a
  * response's output. Not called a message: a message is one KIND of item,
- * beside function calls, their outputs, reasoning blocks and approval requests.
+ * beside function calls, their outputs, reasoning blocks and interruption requests.
  * The same type serves as turn, storage, stream and API format.
  *
  * <p>Items are immutable values: what happened, said once. Where one item
@@ -71,12 +71,12 @@ public sealed interface ConversationItem {
     record AgentCall(String callId, String agentName, String input, String childResponseId) implements ConversationItem {}
 
     /**
-     * The run needs something from a human before it can continue: the turn
-     * ends with status {@code INCOMPLETE(WAITING_FOR_APPROVAL)} and this item
-     * as the last output. In nested delegation the request bubbles up: every
-     * level appends it, {@code originResponseId} points at the response that
-     * raised it.
+     * The run needs something from a human before it can continue: the response
+     * ends {@link ai.mindconnect.agent.protocol.ResponseStatus#INCOMPLETE INCOMPLETE} with
+     * {@link ai.mindconnect.agent.protocol.IncompleteReason#WAITING_FOR_ANSWER WAITING_FOR_ANSWER} and
+     * one such item per open question as its last output, a sub-agent's questions among them.
      *
+     * @param requestId what the {@link InterruptionResponse} names: the id of the call that waits
      * @param kind    discriminator for clients, e.g. "tool_approval",
      *                "oauth_login", "user_input"
      * @param payload kind-specific data (tool name and arguments, an
@@ -86,21 +86,6 @@ public sealed interface ConversationItem {
                                String originResponseId) implements ConversationItem {
 
         public static final String TOOL_APPROVAL = "tool_approval";
-
-        /**
-         * The approval a single {@link FunctionCall} needs. {@code requestId}
-         * is the turn's id — it says WHICH request is waiting, not which call,
-         * so the call is named in the payload and an
-         * {@link InterruptionResponse} is paired to the oldest request of that id
-         * that has no answer yet.
-         */
-        public static InterruptionRequest toolApproval(String requestId, FunctionCall call) {
-            return new InterruptionRequest(requestId, TOOL_APPROVAL,
-                    Map.of("callId", call.callId(),
-                           "name", call.name(),
-                           "arguments", call.arguments() == null ? Map.of() : call.arguments()),
-                    null);
-        }
 
         /** The call this request is about, or {@code null} for other kinds. */
         public String callId() {

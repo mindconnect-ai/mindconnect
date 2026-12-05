@@ -58,8 +58,8 @@ public class NamespaceAccessInterceptor implements HandlerInterceptor {
      * </ul>
      *
      * <p>The REST API ({@code /api/**}, {@code /v1/**}) is deliberately not in
-     * this list: a token carries its owner's rights, so a user of a namespace
-     * may chat through it but not create an agent in it either. An
+     * this list: it is an admin's, the calls to chat among them, and a user of a
+     * namespace is answered with 403 there, whether signed in or with a token. An
      * extension's own API ({@code /api/<id>/**}) opens to users through its
      * manifest, not through this list. The one exception is
      * {@code /api/memories}: it reads and deletes only what agents remember

@@ -1,6 +1,9 @@
 package ai.mindconnect.chatui.ui.component;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.chatui.ChatFixture;
@@ -194,6 +197,11 @@ class ChatPickerComponentsTest {
         assertThat(json(ChatSubAgentTestComponent.node(SESSION, researcher(), "hi",
                 ChatSubAgentTestComponent.Result.failed("boom", 3))))
                 .contains("✗ Failed · 3 ms").contains("boom");
+        assertThat(json(ChatSubAgentTestComponent.node(SESSION, researcher(), "hi",
+                ChatSubAgentTestComponent.Result.asked(List.of(new Interruption(TurnId.of("t1"), SESSION,
+                        Interruption.TOOL_APPROVAL, ToolCall.of("c1", "deploy", Map.of()),
+                        Map.of(Interruption.ARGUMENTS, Map.of("target", "prod")), "m1")), 5))))
+                .contains("? Asked · 5 ms").contains("deploy {target=prod}").contains("it ended there");
     }
 
     /** An empty picker explains itself rather than showing an empty box. */

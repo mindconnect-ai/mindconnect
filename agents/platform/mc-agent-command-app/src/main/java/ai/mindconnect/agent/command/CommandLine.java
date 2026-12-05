@@ -50,6 +50,9 @@ final class CommandLine {
                 CommandResult result = command.execute(new CommandContext(runtime, opener.registry(), options.home(), workingDirectory,
                         options.json(), out, options.backgroundWait()));
                 print(result, options.json());
+                if (result.problem() != null) {
+                    err.println("mc: " + result.problem());
+                }
                 return result.exitCode().value();
             }
         } catch (CommandException e) {

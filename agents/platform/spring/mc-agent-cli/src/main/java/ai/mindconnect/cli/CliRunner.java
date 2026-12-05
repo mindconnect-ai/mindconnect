@@ -111,159 +111,171 @@ public class CliRunner implements CommandLineRunner {
                 System.out.print("\nYou: ");
                 String input = scanner.nextLine().trim();
 
-                if (input.equals("/quit") || input.equals("/exit")) {
-                    System.out.println("Goodbye!");
-                    return;
-                }
+                try {
+                    if (input.equals("/quit") || input.equals("/exit")) {
+                        System.out.println("Goodbye!");
+                        return;
+                    }
 
-                if (input.equals("/back")) {
-                    System.out.println("[Returned to agent selection.]");
-                    stateStore.save(CliState.agentList());
-                    break;
-                }
+                    if (input.equals("/back")) {
+                        System.out.println("[Returned to agent selection.]");
+                        stateStore.save(CliState.agentList());
+                        break;
+                    }
 
-                if (input.equals("/new")) {
-                    session = client.startSession(selectedAgent.id(), userId, launchDir());
-                    stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
-                    printSessionHeader(selectedAgent, session);
-                    printHistory(session, client);
-                    continue;
-                }
-
-                if (input.equals("/sessions")) {
-                    ManagedSession picked = pickSession(scanner, selectedAgent, userId, client);
-                    if (picked != null) {
-                        session = picked;
+                    if (input.equals("/new")) {
+                        session = client.startSession(selectedAgent.id(), userId, launchDir());
                         stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
                         printSessionHeader(selectedAgent, session);
                         printHistory(session, client);
-                        answerOpenInterruptions(scanner, session, client);
-                    }
-                    continue;
-                }
-
-                if (input.equals("/help")) {
-                    printHelp();
-                    continue;
-                }
-
-                if (input.equals("/tools")) {
-                    printTools(selectedAgent, client);
-                    continue;
-                }
-
-                if (input.equals("/tool-calls") || input.startsWith("/tool-calls ")) {
-                    String arg = input.length() > "/tool-calls".length()
-                            ? input.substring("/tool-calls".length()).trim() : "";
-                    printToolCallHistory(session, client, arg);
-                    continue;
-                }
-
-                if (input.equals("/messages") || input.startsWith("/messages ")) {
-                    String arg = input.length() > "/messages".length()
-                            ? input.substring("/messages".length()).trim() : "";
-                    printMessageList(session, client, arg);
-                    continue;
-                }
-
-                if (input.equals("/history") || input.startsWith("/history ")) {
-                    String arg = input.length() > "/history".length()
-                            ? input.substring("/history".length()).trim() : "";
-                    printHistoryWithArg(session, client, arg);
-                    continue;
-                }
-
-                if (input.equals("/memory")) {
-                    printMemory(session, selectedAgent, client);
-                    continue;
-                }
-
-                if (input.equals("/compress")) {
-                    compressMemory(session, client);
-                    continue;
-                }
-
-                if (input.equals("/add-dir") || input.startsWith("/add-dir ")) {
-                    String dir = input.length() > 8 ? input.substring(8).trim() : "";
-                    if (dir.isEmpty()) {
-                        System.out.println("[Usage: /add-dir <dir> — lets the tools reach that directory by absolute path]");
                         continue;
                     }
-                    try {
-                        java.util.List<String> dirs = new java.util.ArrayList<>(
+
+                    if (input.equals("/sessions")) {
+                        ManagedSession picked = pickSession(scanner, selectedAgent, userId, client);
+                        if (picked != null) {
+                            session = picked;
+                            stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
+                            printSessionHeader(selectedAgent, session);
+                            printHistory(session, client);
+                            answerOpenInterruptions(scanner, session, client);
+                        }
+                        continue;
+                    }
+
+                    if (input.equals("/help")) {
+                        printHelp();
+                        continue;
+                    }
+
+                    if (input.equals("/tools")) {
+                        printTools(selectedAgent, client);
+                        continue;
+                    }
+
+                    if (input.equals("/tool-calls") || input.startsWith("/tool-calls ")) {
+                        String arg = input.length() > "/tool-calls".length()
+                                ? input.substring("/tool-calls".length()).trim() : "";
+                        printToolCallHistory(session, client, arg);
+                        continue;
+                    }
+
+                    if (input.equals("/messages") || input.startsWith("/messages ")) {
+                        String arg = input.length() > "/messages".length()
+                                ? input.substring("/messages".length()).trim() : "";
+                        printMessageList(session, client, arg);
+                        continue;
+                    }
+
+                    if (input.equals("/history") || input.startsWith("/history ")) {
+                        String arg = input.length() > "/history".length()
+                                ? input.substring("/history".length()).trim() : "";
+                        printHistoryWithArg(session, client, arg);
+                        continue;
+                    }
+
+                    if (input.equals("/memory")) {
+                        printMemory(session, selectedAgent, client);
+                        continue;
+                    }
+
+                    if (input.equals("/compress")) {
+                        compressMemory(session, client);
+                        continue;
+                    }
+
+                    if (input.equals("/add-dir") || input.startsWith("/add-dir ")) {
+                        String dir = input.length() > 8 ? input.substring(8).trim() : "";
+                        if (dir.isEmpty()) {
+                            System.out.println("[Usage: /add-dir <dir> — lets the tools reach that directory by absolute path]");
+                            continue;
+                        }
+                        List<String> dirs = new ArrayList<>(
                                 session.directories().additionalDirectories().stream().map(String::valueOf).toList());
                         dirs.add(client.directory(session, dir));
                         session = client.changeWorkingDir(session.id(),
                                 session.directories().workingDirectory().map(String::valueOf).orElse(null), dirs);
                         printDirectories(session);
-                    } catch (Exception e) {
-                        System.out.println("[/add-dir failed: " + rootMessage(e) + "]");
+                        continue;
                     }
-                    continue;
-                }
 
-                if (input.equals("/dirs")) {
-                    printDirectories(session);
-                    continue;
-                }
+                    if (input.equals("/dirs")) {
+                        printDirectories(session);
+                        continue;
+                    }
 
-                if (input.equals("/cd") || input.startsWith("/cd ")) {
-                    String dir = input.length() > 3 ? input.substring(3).trim() : "";
-                    try {
+                    if (input.equals("/cd") || input.startsWith("/cd ")) {
+                        String dir = input.length() > 3 ? input.substring(3).trim() : "";
                         session = client.changeWorkingDir(session.id(),
                                 dir.isEmpty() ? null : client.directory(session, dir));
                         System.out.println(session.directories().workingDirectory().isPresent()
                                 ? "[Working directory: " + session.directories().workingDirectory().get() + "]"
                                 : "[Working directory cleared — the tools use the runtime's default.]");
-                    } catch (Exception e) {
-                        System.out.println("[/cd failed: " + rootMessage(e) + "]");
-                    }
-                    continue;
-                }
-
-                if (input.startsWith("/message ")) {
-                    String arg = input.substring("/message ".length()).trim();
-                    try {
-                        int seq = Integer.parseInt(arg);
-                        printMessage(session, seq, client);
-                    } catch (NumberFormatException e) {
-                        System.out.println("[Usage: /message <sequenceNum>]");
-                    }
-                    continue;
-                }
-
-                if (input.startsWith("/delete-message ")) {
-                    String arg = input.substring("/delete-message ".length()).trim();
-                    int[] range = parseDeleteMessageRange(arg, session, client);
-                    if (range == null) {
-                        System.out.println("[Usage: /delete-message <seq>" +
-                                "  |  /delete-message <from>-<to>" +
-                                "  |  /delete-message <from>-last" +
-                                "  |  /delete-message last-<n>]");
                         continue;
                     }
-                    int fromSeq = range[0];
-                    int toSeq = range[1];
-                    // Tolerate reversed ranges ("10-1" = same as "1-10").
-                    if (toSeq < fromSeq) {
-                        int swap = fromSeq; fromSeq = toSeq; toSeq = swap;
-                    }
-                    int deleted = client.deleteMessages(session.id(), fromSeq, toSeq);
-                    if (deleted == 0) {
-                        System.out.println("[No messages found in range " + fromSeq + "-" + toSeq + ".]");
-                    } else {
-                        System.out.println("✓ Deleted " + deleted + " message(s) (seq " + fromSeq + "-" + toSeq + ").");
-                    }
-                    continue;
-                }
 
-                // A bare enter shows what a sub-agent in the background has asked meanwhile.
-                if (input.isEmpty()) {
-                    answerOpenInterruptions(scanner, session, client);
-                    continue;
-                }
+                    if (input.equals("/cancel")) {
+                        Optional<TurnId> waiting = client.waitingTurn(session.id());
+                        waiting.ifPresent(client::cancel);
+                        System.out.println(waiting.isPresent() ? "[The turn that waited is cancelled.]" : "[No turn waits.]");
+                        continue;
+                    }
 
-                streamAgentResponse(scanner, session, input, client);
+                    if (input.startsWith("/message ")) {
+                        String arg = input.substring("/message ".length()).trim();
+                        try {
+                            int seq = Integer.parseInt(arg);
+                            printMessage(session, seq, client);
+                        } catch (NumberFormatException e) {
+                            System.out.println("[Usage: /message <sequenceNum>]");
+                        }
+                        continue;
+                    }
+
+                    if (input.startsWith("/delete-message ")) {
+                        String arg = input.substring("/delete-message ".length()).trim();
+                        int[] range = parseDeleteMessageRange(arg, session, client);
+                        if (range == null) {
+                            System.out.println("[Usage: /delete-message <seq>" +
+                                    "  |  /delete-message <from>-<to>" +
+                                    "  |  /delete-message <from>-last" +
+                                    "  |  /delete-message last-<n>]");
+                            continue;
+                        }
+                        int fromSeq = range[0];
+                        int toSeq = range[1];
+                        // Tolerate reversed ranges ("10-1" = same as "1-10").
+                        if (toSeq < fromSeq) {
+                            int swap = fromSeq; fromSeq = toSeq; toSeq = swap;
+                        }
+                        int deleted = client.deleteMessages(session.id(), fromSeq, toSeq);
+                        if (deleted == 0) {
+                            System.out.println("[No messages found in range " + fromSeq + "-" + toSeq + ".]");
+                        } else {
+                            System.out.println("✓ Deleted " + deleted + " message(s) (seq " + fromSeq + "-" + toSeq + ").");
+                        }
+                        continue;
+                    }
+
+                    // A bare enter shows what a sub-agent in the background has asked meanwhile.
+                    if (input.isEmpty()) {
+                        answerOpenInterruptions(scanner, session, client);
+                        continue;
+                    }
+
+                    // A message sent now would stand in line behind the turn that waits, and its answer never come.
+                    if (client.waitingTurn(session.id()).isPresent()) {
+                        answerOpenInterruptions(scanner, session, client);
+                        if (client.waitingTurn(session.id()).isPresent()) {
+                            System.out.println("[Not sent: answer what is asked first, or end the turn that waits with /cancel.]");
+                            continue;
+                        }
+                    }
+
+                    streamAgentResponse(scanner, session, input, client);
+                } catch (RuntimeException e) {
+                    System.out.println("[Failed: " + rootMessage(e) + "]");
+                }
             }
         }
     }
@@ -392,12 +404,7 @@ public class CliRunner implements CommandLineRunner {
      * </ul>
      */
     private void printHistoryWithArg(ManagedSession session, AgentClient client, String arg) {
-        List<ManagedMessage> all;
-        try { all = client.loadHistory(session.id()); }
-        catch (Exception e) {
-            System.out.println("[Failed to load history: " + e.getMessage() + "]");
-            return;
-        }
+        List<ManagedMessage> all = client.loadHistory(session.id());
         Integer pairLimit = null;
         if (arg != null && !arg.isEmpty() && !arg.equalsIgnoreCase("all")) {
             try {
@@ -553,7 +560,7 @@ public class CliRunner implements CommandLineRunner {
         Optional<ToolCall> approval = asked.toolApproval();
         if (approval.isPresent()) {
             System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "' "
-                    + approval.get().arguments() + "\033[0m" + where);
+                    + asked.runsWith() + "\033[0m" + where);
             System.out.print("  allow? [y] once, [a] for this session, [n] deny, then enter: ");
             String line = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
             char key = line.isEmpty() ? ' ' : line.charAt(0);
@@ -947,13 +954,7 @@ public class CliRunner implements CommandLineRunner {
      * </ul>
      */
     private void printToolCallHistory(ManagedSession session, AgentClient client, String arg) {
-        List<ManagedMessage> history;
-        try {
-            history = client.loadHistory(session.id());
-        } catch (Exception e) {
-            System.out.println("[Failed to load history: " + e.getMessage() + "]");
-            return;
-        }
+        List<ManagedMessage> history = client.loadHistory(session.id());
         if (history.isEmpty()) {
             System.out.println("[No messages in this session yet.]");
             return;
@@ -1055,13 +1056,7 @@ public class CliRunner implements CommandLineRunner {
      * </ul>
      */
     private void printMessageList(ManagedSession session, AgentClient client, String arg) {
-        List<ManagedMessage> history;
-        try {
-            history = client.loadHistory(session.id());
-        } catch (Exception e) {
-            System.out.println("[Failed to load history: " + e.getMessage() + "]");
-            return;
-        }
+        List<ManagedMessage> history = client.loadHistory(session.id());
         if (history.isEmpty()) {
             System.out.println("[No messages in this session yet.]");
             return;
@@ -1216,16 +1211,12 @@ public class CliRunner implements CommandLineRunner {
 
     private void compressMemory(ManagedSession session, AgentClient client) {
         System.out.println("\n⏳ Compressing memory…");
-        try {
-            int compressed = client.compressMemory(session.id());
-            if (compressed == 0) {
-                System.out.println("[Nothing to compress — conversation already fits within the context window budget.]");
-            } else {
-                System.out.println("✓ Compressed " + compressed + " message(s) into conversation summary.");
-                System.out.println("  Raw messages are preserved. Run /memory to see the new context.");
-            }
-        } catch (Exception e) {
-            System.out.println("[Compress failed: " + e.getMessage() + "]");
+        int compressed = client.compressMemory(session.id());
+        if (compressed == 0) {
+            System.out.println("[Nothing to compress — conversation already fits within the context window budget.]");
+        } else {
+            System.out.println("✓ Compressed " + compressed + " message(s) into conversation summary.");
+            System.out.println("  Raw messages are preserved. Run /memory to see the new context.");
         }
     }
 
@@ -1324,6 +1315,7 @@ public class CliRunner implements CommandLineRunner {
         System.out.println("Commands:");
         System.out.println("  <message>   — send a message to the current agent");
         System.out.println("  <enter>     — show and answer what the agent or a sub-agent asks (an approval: y/a/n)");
+        System.out.println("  /cancel     — end the turn that waits for an answer, without one");
         System.out.println("  /tools      — list tools available to this agent");
         System.out.println("  /tool-calls                    — show tool calls for the current turn (since last user message)");
         System.out.println("  /tool-calls all                — show all tool calls in this session");
