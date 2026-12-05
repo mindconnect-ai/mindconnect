@@ -106,7 +106,8 @@ public final class ToolPickerComponent {
             if (chipRow == null) {
                 groupItem.collapsible(heading, reachable > 0, gid + "-sum");
             } else {
-                groupItem.collapsible(UiStack.of(gid + "-heading").direction(UiStack.Direction.HORIZONTAL).gap(8)
+                // The chips go under the name: the group's switch sits on the name's line.
+                groupItem.collapsible(UiStack.of(gid + "-heading").direction(UiStack.Direction.VERTICAL).gap(4)
                         .child(UiText.of(gid + "-sum", heading))
                         .child(chipRow)
                         .withCssClass("chat-conn-heading"), reachable > 0);

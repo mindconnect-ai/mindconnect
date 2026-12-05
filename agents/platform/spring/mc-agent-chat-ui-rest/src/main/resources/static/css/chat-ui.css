@@ -1330,14 +1330,13 @@
 }
 
 /* ── Connection chips ─────────────────────────────────────────────────────
-   Whether the account behind a group still works, beside the group's name
-   (ConnectionChips). Small and quiet like the agent badge; only a problem
-   takes the warning colours. */
+   Whether the account behind a group still works, under the group's name
+   (ConnectionChips) — the group's switch takes the name's line. Small and
+   quiet like the agent badge; only a problem takes the warning colours. */
 .chat-conn-heading {
     display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    vertical-align: middle;
+    align-items: flex-start;
+    vertical-align: top;
 }
 
 .chat-conn-chips {
