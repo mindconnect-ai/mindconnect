@@ -1389,8 +1389,9 @@
 }
 
 /* The badge over the composer: the stream-lost badge's look (app.js),
-   rendered by the server. */
-.chat-conversation #connections {
+   rendered by the server. Like the waiting list, it keeps its height: the
+   messages above give way, not the lines over the composer. */
+.chat-conversation :is(#connections, #waiting) {
     flex: 0 0 auto;
 }
 
