@@ -10,8 +10,10 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agentrest.dto.AnswerDeliveryJson;
 import ai.mindconnect.agentrest.dto.ConflictJson;
 import org.springframework.stereotype.Service;
@@ -46,6 +48,28 @@ public class SessionTurns {
     /** The session's turn that runs or waits to run; empty when the session is idle. */
     public Optional<TurnId> unfinished(SessionId sessionId) {
         return registry.get(TurnService.class).findUnfinishedTurn(sessionId).map(Turn::id);
+    }
+
+    /**
+     * Says {@code content} into the session's turn that has not ended, as {@link TurnService#steer} does.
+     *
+     * @return {@link Steering#TURN_NOT_RUNNING} also when no turn runs in the session: the message is
+     *         then the caller's to {@link #submit}
+     */
+    public Steering steer(SessionId sessionId, List<ContentPart> content) {
+        TurnService turnService = registry.get(TurnService.class);
+        return turnService.findUnfinishedTurn(sessionId).map(turn -> turnService.steer(turn.id(), content))
+                .orElse(Steering.TURN_NOT_RUNNING);
+    }
+
+    /** What waits in the session to be taken up, oldest first ({@link TurnService#getWaitingMessages}). */
+    public List<WaitingMessage> getWaitingMessages(SessionId sessionId) {
+        return registry.get(TurnService.class).getWaitingMessages(sessionId);
+    }
+
+    /** Whether the waiting message was taken back ({@link TurnService#withdrawMessage}). */
+    public boolean withdrawMessage(SessionId sessionId, String messageId) {
+        return registry.get(TurnService.class).withdrawMessage(sessionId, messageId);
     }
 
     /** Whether there was a turn to cancel. */

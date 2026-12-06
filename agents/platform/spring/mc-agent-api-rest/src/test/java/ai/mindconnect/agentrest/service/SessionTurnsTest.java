@@ -95,6 +95,20 @@ class SessionTurnsTest {
         assertThat(sessionTurns.open(SESSION)).isEmpty();
     }
 
+    @Test
+    void a_message_is_said_into_the_sessions_running_turn_and_comes_back_when_none_runs() {
+        List<ai.mindconnect.agent.loop.domain.ContentPart> said =
+                List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Shorter."));
+        ai.mindconnect.agent.session.domain.Turn running = mock(ai.mindconnect.agent.session.domain.Turn.class);
+        when(running.id()).thenReturn(TURN);
+        when(turns.findUnfinishedTurn(SESSION)).thenReturn(Optional.of(running), Optional.empty());
+        when(turns.steer(TURN, said)).thenReturn(ai.mindconnect.agent.session.domain.Steering.ACCEPTED);
+
+        assertThat(sessionTurns.steer(SESSION, said)).isEqualTo(ai.mindconnect.agent.session.domain.Steering.ACCEPTED);
+        assertThat(sessionTurns.steer(SESSION, said))
+                .isEqualTo(ai.mindconnect.agent.session.domain.Steering.TURN_NOT_RUNNING);
+    }
+
     private static Interruption asked(TurnId turnId, SessionId sessionId, String callId) {
         return new Interruption(turnId, sessionId, Interruption.TOOL_APPROVAL,
                 ToolCall.of(callId, "bash", Map.of()), Map.of(), null, null);

@@ -305,6 +305,15 @@ stands in line: its turn starts once that one has ended, and its stream stays
 silent until then. Nothing of the turn before it is closed — a question stays
 open until it is answered, timed out or its turn is cancelled.
 
+While a turn runs, a client can do more than queue the next message:
+
+| endpoint | what it does |
+|---|---|
+| `POST /api/sessions/{id}/steer` | says the plain-text body into the running turn, taken up before the model is asked again (the `steered` frame); answers `{steering: "ACCEPTED"}`, or `{steering: "TURN_NOT_RUNNING"}` when no turn runs — then nothing happened, and whether to send it with `POST …/chat` instead is the client's choice |
+| `GET /api/sessions/{id}/waiting-messages` | what waits to be taken up, oldest first: `{id, kind, turnId, text, createdAt}`, `kind` `STEERING` (said into the turn, not taken up yet) or `FOLLOW_UP` (waits for its own turn) |
+| `DELETE /api/sessions/{id}/waiting-messages/{messageId}` | takes one back: 204, or 404 when it was taken up or started already |
+| `POST /api/sessions/{id}/fork-as-child` | a new session under this one with everything said so far, as `GET /api/sessions/{id}` shows it; a running turn goes along as far as it got and runs on only here |
+
 `DELETE /api/sessions/{id}/chat` cancels the turn underway, one that waits for
 an answer included, cooperatively: 204 when a turn was signalled, 404 when there
 is none. The stream then ends with one `done` frame whose `verdict` is
