@@ -24,8 +24,8 @@ import ai.mindconnect.agent.SessionId;
  * editable while a turn streams, with Send in the idle state. While a turn runs
  * Send (and Enter) says the message into the turn, which takes it up before the
  * model is asked again; "Send after this turn" (and Alt+Enter, in
- * {@code chat-ui.js}) sends it as the next turn instead. Stop and Branch off
- * stand beside them.
+ * {@code chat-ui.js}) sends it as the next turn instead, and Stop stands beside
+ * them. Branch off is there in both states.
  *
  * <p>The switch between the states is a MERGE ({@link #toStreaming},
  * {@link #toIdle}) that never touches the fields, so what the user has typed
@@ -199,6 +199,7 @@ public final class ChatFormComponent implements UiComponent {
             form = form.action(dirAction());
         }
         form = form
+                .action(branchOffAction())
                 .action(UiAction.secondary("model", modelLabel).icon("ai")
                         .onClick(trigger(on(ChatUiController.class).settingsDialog(sessionId.value(), null)))
                         .<UiAction>withCssClass("chat-model-btn"))
@@ -207,6 +208,12 @@ public final class ChatFormComponent implements UiComponent {
                         // A plain dispatch: the output comes back on the session stream every client reads.
                         .onClick(trigger(on(ChatUiController.class).chatStream(sessionId.value(), null, null), id())));
         return form.<UiForm>withCssClass("chat-form");
+    }
+
+    /** In both states: a chat branches off whether or not a turn runs in it. */
+    private UiAction branchOffAction() {
+        return UiAction.icon("branch-off", "Branch off").icon("git-branch")
+                .onClick(trigger(on(RunningTurnUiController.class).branchOff(sessionId.value(), null)));
     }
 
     /**
@@ -234,8 +241,7 @@ public final class ChatFormComponent implements UiComponent {
         String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(sessionId);
         return UiForm.of(id(), null)
                 .field(messageField(null))
-                .action(UiAction.icon("branch-off", "Branch off").icon("git-branch")
-                        .onClick(trigger(on(RunningTurnUiController.class).branchOff(sessionId.value(), null))))
+                .action(branchOffAction())
                 .action(UiAction.icon("stop", "Stop").icon("stop")
                         .style(UiAction.Style.DANGER)
                         .onClick(trigger(on(StreamController.class).cancel(channelId, null))))
