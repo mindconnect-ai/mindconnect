@@ -637,11 +637,17 @@ public class ChatUiController {
         var chat = buildChatPage(session, agent);
         var connectionBadge = connectionChips.badge(session.userId(), agent.definition().tools().stream()
                 .map(ai.mindconnect.agent.loop.domain.ToolBinding::toolName).toList()).orElse(null);
+        var branches = ChatForks.around(sessionManagement, session);
+        List<ManagedSession> listed = new ArrayList<>(sessions);
+        branches.values().forEach(listed::addAll);
         var appShell = new ai.mindconnect.chatui.ui.component.ChatShellComponent(
                 sessions, session, agent.definition().name(),
                 chat.renderContent(InterruptionListComponent.render(chatId, interruptionCards(chatId, open)),
+                        ai.mindconnect.chatui.ui.component.WaitingMessagesComponent.render(chatId,
+                                sessionTurns.getWaitingMessages(chatId)),
                         connectionBadge), agentIcons())
-                .withActivity(runningSessions(sessions))
+                .withBranches(branches)
+                .withActivity(runningSessions(listed))
                 .withUnseen(seen.unseen(sessions))
                 .withHistory(history)
                 .render();
@@ -1539,6 +1545,12 @@ public class ChatUiController {
         return open;
     }
 
+    /** What waits in the chat to be taken up, as the page is to show it now. */
+    private UiPatch waitingList(SessionId chat) {
+        return ai.mindconnect.chatui.ui.component.WaitingMessagesComponent.replace(chat,
+                sessionTurns.getWaitingMessages(chat));
+    }
+
     /** A message of the user, or what a sub-agent said into the chat, drawn as the history draws it. */
     private static UiPatch userSaid(ChatPage view, SessionId chat, TurnMessage message) {
         return ai.mindconnect.chatui.ui.component.SubAgentMessage.of(message.text())
@@ -1711,6 +1723,8 @@ public class ChatUiController {
         /** The turn begins, heard from its first event: the composer shows Stop, the typing bubble comes. */
         void begin() {
             publish(view.streamStart(typingId));
+            // A follow-up that begins waits no more.
+            publish(waitingList(chat));
             // The catch-up frame until the first token: nothing rendered from history has the bubble.
             sessionStreams.rememberBubble(channelId, json(view.streamTyping(typingId)));
         }
@@ -1782,6 +1796,10 @@ public class ChatUiController {
         private void ownEvent(StreamEvent event) {
             // Anything that is not more thinking closes the open card of this scope.
             closeThinking(thinkingFor(null), false);
+            if (event instanceof SessionStreamEvent.Steered) {
+                // Drawn as the user's message it became: it waits no more.
+                publish(waitingList(chat));
+            }
             if (event instanceof TurnStreamEvent.MessageWritten written) {
                 heardStretch = true;
                 TurnMessage message = written.message();
@@ -1891,6 +1909,8 @@ public class ChatUiController {
             activeStreams.deregister(handle);
             try {
                 for (LiveThinking open : thinkings.values()) closeThinking(open, false);
+                // What the turn had not taken up when it ended goes on as a follow-up.
+                publish(waitingList(chat));
                 switch (ended.status()) {
                     case CANCELLED -> {
                         // Stop is the user's choice: no error in the log, no failure in the chat.

@@ -122,6 +122,8 @@ class ChatTurnDrawingTest {
     private final SessionStreams sessionStreams = new SessionStreams();
     private ManagementRuntime runtime;
     private ChatUiController controller;
+    /** Send, Send after this turn, Take back and Branch off while a turn runs. */
+    private RunningTurnUiController turnActions;
     private SessionId chat;
 
     @BeforeEach
@@ -160,11 +162,13 @@ class ChatTurnDrawingTest {
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         var beans = new StaticListableBeanFactory();
+        var sessionTurns = new SessionTurns(registry);
+        var json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
         controller = new ChatUiController(
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
-                new SessionTurns(registry), registry, mock(ai.mindconnect.agentrest.service.ChatOpening.class),
+                sessionTurns, registry, mock(ai.mindconnect.agentrest.service.ChatOpening.class),
                 runtime.sessionManagement(), mock(ai.mindconnect.agent.tools.todo.TodoListService.class),
-                new JsonMapperFactory(List.of(new IdJsonModule())).create(),
+                json,
                 mock(ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository.class),
                 new ActiveStreams(), sessionStreams,
                 mock(ai.mindconnect.agentrest.service.SessionFileService.class),
@@ -173,6 +177,8 @@ class ChatTurnDrawingTest {
                 mock(ai.mindconnect.agent.tool.port.out.ToolRegistry.class),
                 beans.getBeanProvider(ai.mindconnect.agent.management.directory.WorkingDirBrowser.class));
         controller.watchSessions();
+        turnActions = new RunningTurnUiController(runtime.sessionManagement(), sessionTurns, sessionStreams, json,
+                controller);
         chat = runtime.sessionManagement().open(SessionSpec.of(ALICE, OPERATOR)).id();
     }
 
@@ -729,7 +735,7 @@ class ChatTurnDrawingTest {
 
         controller.chatStream(chat.value(), Map.of("message", "First question."), ALICE);
         page.waitFor(frame -> frame.contains("interruption-c1"));
-        controller.chatStream(chat.value(), Map.of("message", "Second question."), ALICE);
+        turnActions.queue(chat.value(), Map.of("message", "Second question."), ALICE);
         controller.interruptionAnswered(chat.value(), "c1", true, false, null, ALICE);
         slowMayFinish.countDown();
 
@@ -737,9 +743,90 @@ class ChatTurnDrawingTest {
         List<String> frames = page.since(0);
         int firstDone = frames.indexOf("done|");
         assertThat(indexOf(page, "First answer.")).isBetween(0, firstDone);
-        assertThat(indexOf(page, "Second question.")).as("the second turn is drawn once the first ended")
-                .isGreaterThan(firstDone);
+        assertThat(indexOf(page, "After this turn: Second question.")).as("it waits meanwhile, above the composer")
+                .isBetween(0, firstDone);
+        int drawn = -1;
+        for (int i = 0; i < frames.size() && drawn < 0; i++) {
+            if (frames.get(i).contains("Second question.") && !frames.get(i).contains("After this turn")) drawn = i;
+        }
+        assertThat(drawn).as("the second turn is drawn once the first ended").isGreaterThan(firstDone);
         assertThat(frames.subList(firstDone, frames.size())).anyMatch(frame -> frame.contains("Second answer."));
+    }
+
+    @Test
+    void a_message_sent_into_the_running_turn_waits_for_the_next_step_then_is_drawn_as_sent_during_the_turn()
+            throws Exception {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("h1", "hold", Map.of()))));
+        script.add(TurnMessage.assistant("Shorter it is."));
+        Page page = attach();
+        controller.chatStream(chat.value(), Map.of("message", "Write it up."), ALICE);
+        assertThat(holdRuns.await(10, TimeUnit.SECONDS)).isTrue();
+
+        turnActions.steer(chat.value(), Map.of("message", "Shorter, please."), ALICE);
+        page.waitFor(frame -> frame.contains("Waiting for the next step: Shorter, please."));
+        assertThat(rendered()).as("a page rendered meanwhile lists it too")
+                .contains("Waiting for the next step: Shorter, please.");
+        int steeredAt = page.frames.size();
+        holdMayFinish.countDown();
+
+        page.waitFor(frame -> frame.contains("Shorter, please.") && frame.contains("sent during the turn"), steeredAt);
+        eventually(() -> page.since(0).stream().anyMatch(ChatTurnDrawingTest::isDone));
+        assertThat(page.since(0).stream().filter(ChatTurnDrawingTest::isDone)).as("it went into the one turn").hasSize(1);
+        assertThat(registry.get(TurnService.class).getWaitingMessages(chat)).isEmpty();
+        assertThat(rendered()).contains("sent during the turn").doesNotContain("Waiting for the next step");
+    }
+
+    @Test
+    void a_message_sent_into_a_turn_that_has_ended_is_the_next_turn() throws Exception {
+        Page page = attach();
+
+        turnActions.steer(chat.value(), Map.of("message", "Anyone there?"), ALICE);
+
+        eventually(() -> page.since(0).stream().anyMatch(ChatTurnDrawingTest::isDone));
+        assertThat(page.since(0)).anyMatch(frame -> frame.contains("Anyone there?"))
+                .noneMatch(frame -> frame.contains("sent during the turn"));
+        assertThat(rendered()).contains("Anyone there?", "Done.");
+    }
+
+    @Test
+    void a_message_sent_for_after_the_turn_waits_until_it_is_taken_back() throws Exception {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("h1", "hold", Map.of()))));
+        script.add(TurnMessage.assistant("Written up."));
+        Page page = attach();
+        controller.chatStream(chat.value(), Map.of("message", "Write it up."), ALICE);
+        assertThat(holdRuns.await(10, TimeUnit.SECONDS)).isTrue();
+
+        turnActions.queue(chat.value(), Map.of("message", "Then mail it."), ALICE);
+        page.waitFor(frame -> frame.contains("After this turn: Then mail it."));
+        String waiting = registry.get(TurnService.class).getWaitingMessages(chat).getFirst().id();
+        int queuedAt = page.frames.size();
+        turnActions.withdrawMessage(chat.value(), waiting, ALICE);
+
+        page.waitFor(frame -> frame.contains("-waiting") && !frame.contains("Then mail it."), queuedAt);
+        holdMayFinish.countDown();
+        eventually(() -> page.since(0).stream().anyMatch(ChatTurnDrawingTest::isDone));
+        assertThat(registry.get(TurnService.class).awaitIdle(chat)).isNotNull();
+        assertThat(page.since(0).stream().filter(ChatTurnDrawingTest::isDone)).as("no turn of its own").hasSize(1);
+        assertThat(rendered()).contains("Written up.").doesNotContain("Then mail it.");
+    }
+
+    @Test
+    void branching_off_a_running_chat_opens_its_child_listed_under_it_while_the_turn_runs_on() throws Exception {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("h1", "hold", Map.of()))));
+        controller.chatStream(chat.value(), Map.of("message", "Write it up."), ALICE);
+        assertThat(holdRuns.await(10, TimeUnit.SECONDS)).isTrue();
+
+        var page = turnActions.branchOff(chat.value(), ALICE).getBody();
+
+        var children = runtime.sessionManagement().getChildren(chat);
+        assertThat(children).hasSize(1);
+        SessionId child = children.getFirst().id();
+        String json = new ObjectMapper().writeValueAsString(page);
+        assertThat(json).contains("\"/chat/sessions/" + child.value() + "\"", "↳ ");
+        assertThat(runtime.sessionManagement().getMessages(child)).extracting(message -> message.message().text())
+                .contains("Write it up.");
+        assertThat(registry.get(TurnService.class).findUnfinishedTurn(chat)).as("the turn runs on here").isPresent();
+        assertThat(registry.get(TurnService.class).findUnfinishedTurn(child)).isEmpty();
     }
 
     /** The node of the slow call's card, named after the turn that made the call. */

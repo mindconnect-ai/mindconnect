@@ -26,7 +26,7 @@ class ChatPageConnectionBadgeTest {
 
     @Test
     void theBadgeComesBetweenTheMessagesAndTheComposer() throws Exception {
-        String out = JSON.writeValueAsString(page().renderContent(UiList.of("questions", ""),
+        String out = JSON.writeValueAsString(page().renderContent(UiList.of("questions", ""), UiList.of("waiting", ""),
                 UiText.of("chat-connection-banner", "⚠ Microsoft account expired ·")));
 
         assertThat(out).contains("⚠ Microsoft account expired");
@@ -37,7 +37,7 @@ class ChatPageConnectionBadgeTest {
 
     @Test
     void withoutABadgeThereIsNoSectionForIt() throws Exception {
-        assertThat(JSON.writeValueAsString(page().renderContent(UiList.of("questions", ""), null)))
+        assertThat(JSON.writeValueAsString(page().renderContent(UiList.of("questions", ""), UiList.of("waiting", ""), null)))
                 .doesNotContain("\"id\":\"connections\"");
     }
 }

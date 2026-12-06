@@ -79,46 +79,9 @@ public final class ChatPage {
     }
 
     public ChatPage withHostLinks(ai.mindconnect.chatui.ui.ChatHostLinks links) {
-        var overflow = overflowMenu(links == null
-                ? ai.mindconnect.chatui.ui.ChatHostLinks.NONE : links);
-        if (overflow != null) {
-            this.messageListComponent.withOverflow(overflow);
-        }
+        this.messageListComponent.withOverflow(ai.mindconnect.chatui.ui.component.ChatOverflowMenu.of(session,
+                links == null ? ai.mindconnect.chatui.ui.ChatHostLinks.NONE : links));
         return this;
-    }
-
-    /** The exits behind one "…" button; {@code null} when there is nothing to show. */
-    private ai.mindconnect.ui.model.UiMenuButton overflowMenu(
-            ai.mindconnect.chatui.ui.ChatHostLinks links) {
-        var items = new java.util.ArrayList<ai.mindconnect.ui.model.UiMenuItem>();
-
-        if (session.parentId().isPresent()) {
-            items.add(ai.mindconnect.ui.model.UiMenuItem.link("parent", "Parent session",
-                    "/chat/sessions/" + session.parentId().orElseThrow().value()).icon("arrow-up"));
-        }
-        // A deleted agent has no page to go back to.
-        boolean deleted = session.agent().flatMap(SessionAgent::outdated)
-                .filter(SessionAgent.Outdated.AGENT_DELETED::equals).isPresent();
-        if (!deleted && session.agentId().isPresent()) {
-            String back = links.backHref(
-                    session.agentId().get(), sessionId);
-            if (back != null) {
-                items.add(ai.mindconnect.ui.model.UiMenuItem.link("back", "Back to agent", back)
-                        .icon("back"));
-            }
-        }
-        for (var tool : links.sessionTools(sessionId)) {
-            items.add(ai.mindconnect.ui.model.UiMenuItem.of(tool.id(), tool.label())
-                    .icon(tool.icon())
-                    .onClick(ai.mindconnect.ui.model.UiTrigger.api("GET", tool.url())));
-        }
-        if (items.isEmpty()) {
-            return null;
-        }
-        var button = ai.mindconnect.ui.model.UiMenuButton.of("chat-overflow");
-        button.icon("more");
-        items.forEach(button::item);
-        return button;
     }
 
     /** The streams the client should re-attach to; {@code null} when nothing streams, which keeps the JSON clean. */
@@ -147,10 +110,13 @@ public final class ChatPage {
      * Just the conversation, so a host can put it in its own shell.
      *
      * @param questions       the open questions of the session tree, below the messages
+     * @param waitingMessages what the user said that no turn has taken up yet, above the composer
+     *                        ({@code WaitingMessagesComponent})
      * @param connectionBadge over the composer: what stands between the agent's tools and
      *                        their accounts ({@code ConnectionChips#badge}); null for nothing
      */
-    public UiSection renderContent(UiList questions, ai.mindconnect.ui.model.UiNode connectionBadge) {
+    public UiSection renderContent(UiList questions, UiList waitingMessages,
+                                   ai.mindconnect.ui.model.UiNode connectionBadge) {
         var chatPanel = UiSection.of("chat-panel-" + session.id().value(), null);
         AgentChangedNotice.of(session).ifPresent(notice -> chatPanel.section("notice", null, notice));
         chatPanel.section("messages", null,
@@ -161,6 +127,7 @@ public final class ChatPage {
                                         .withCssClass("chat-feed"))
                                 .stickToLatest(true));
         if (connectionBadge != null) chatPanel.section("connections", null, connectionBadge);
+        chatPanel.section("waiting", null, waitingMessages);
         chatPanel.section("input", null, chatForm.render());
 
         return UiSection.of("session-" + session.id().value(), null)

@@ -11,8 +11,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The composer while a turn runs: the textarea stays open, nothing starts a
- * second turn, and neither switch between the states touches what was typed.
+ * The composer while a turn runs: the textarea stays open, Send says the message into the turn,
+ * "Send after this turn" queues it, and neither switch between the states touches what was typed.
  */
 class ChatFormDuringTurnTest {
 
@@ -47,25 +47,33 @@ class ChatFormDuringTurnTest {
     }
 
     /**
-     * Enter still submits the form, and a submitted form fires its primary
-     * action. That has to be a Send that cannot fire — without a primary the
-     * form would pick its first action, Stop.
+     * Enter submits the form, and a submitted form fires its primary action: Send, which says the
+     * message into the running turn. "Send after this turn" queues it; Stop and Branch off stay.
      */
     @Test
-    void nothingInTheStreamingStateStartsASecondTurn() {
+    void sendSaysTheMessageIntoTheTurnAndTheOtherSendQueuesIt() {
         JsonNode actions = tree(new ChatFormComponent(SESSION, AGENT, true).render()).path("actions");
 
         JsonNode send = action(actions, "send");
-        assertThat(send).isNotNull();
         assertThat(send.path("style").asText()).isEqualTo("PRIMARY");
-        assertThat(send.path("enabled").asBoolean()).isFalse();
-        assertThat(send.has("onClick")).as("a disabled Send without a trigger makes Enter a no-op").isFalse();
+        assertThat(send.path("enabled").asBoolean(true)).isTrue();
+        assertThat(send.path("onClick").path("url").asText())
+                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/steer");
+        assertThat(send.path("onClick").path("payload").asText()).isEqualTo(ChatFormComponent.formId(SESSION));
+
+        JsonNode queue = action(actions, "queue");
+        assertThat(queue.path("style").asText()).isNotEqualTo("PRIMARY");
+        assertThat(queue.path("onClick").path("url").asText())
+                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/queue");
+        assertThat(queue.path("onClick").path("payload").asText()).isEqualTo(ChatFormComponent.formId(SESSION));
 
         JsonNode stop = action(actions, "stop");
-        assertThat(stop).isNotNull();
         assertThat(stop.path("style").asText()).isNotEqualTo("PRIMARY");
         assertThat(stop.path("onClick").path("url").asText())
                 .isEqualTo("/chat/api/streams/msg-list-" + SESSION.value());
+
+        assertThat(action(actions, "branch-off").path("onClick").path("url").asText())
+                .isEqualTo("/chat/api/sessions/" + SESSION.value() + "/branch-off");
     }
 
     /**
@@ -96,7 +104,8 @@ class ChatFormDuringTurnTest {
         JsonNode streaming = tree(form.toStreaming(new JsonMapperFactory(List.of()).create())).path("attributes");
         assertThat(streaming.path("cssClass").asText()).contains("chat-form--streaming");
         assertThat(streaming.path("content")).isEmpty();
-        assertThat(action(streaming.path("actions"), "send").path("enabled").asBoolean()).isFalse();
+        assertThat(action(streaming.path("actions"), "send").path("onClick").path("url").asText())
+                .endsWith("/steer");
 
         JsonNode idle = tree(form.toIdle(new JsonMapperFactory(List.of()).create())).path("attributes");
         assertThat(idle.path("cssClass").asText()).isEqualTo("chat-form");

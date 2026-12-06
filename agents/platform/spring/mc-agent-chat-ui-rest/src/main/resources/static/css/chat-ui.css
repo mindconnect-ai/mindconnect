@@ -827,9 +827,9 @@
 }
 
 /* While a turn runs the composer is the same card with the same textarea —
-   the next message can be typed meanwhile. The footer holds Stop and a
-   disabled Send, and both sit at the right edge, where Send always is,
-   instead of Stop starting the row on the left. */
+   the next message can be typed and sent meanwhile. The footer holds Branch
+   off, Stop, Send after this turn and Send, all at the right edge, where Send
+   always is, instead of the first of them starting the row on the left. */
 .chat-form--streaming .sui-form-footer > :first-child {
     margin-inline-start: auto;
 }
@@ -838,6 +838,27 @@
     margin-inline-start: 0;
 }
 
+
+/* What waits to be taken up sits right above the composer, as quiet as a
+   hint: one muted line per message, with its ✕ to take it back. Empty, the
+   list takes no room. */
+.chat-waiting {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--chat-measure, 48rem);
+    margin-inline: auto;
+    padding: 0 20px;
+    font-size: 0.85em;
+    color: var(--sui-color-text-muted);
+}
+
+.chat-waiting > .sui-list-header {
+    display: none;
+}
+
+.chat-waiting:not(:has(li)) {
+    display: none;
+}
 
 /* ── The typing bubble ────────────────────────────────────────────────────
    Between the user's message and the first token of the reply the assistant

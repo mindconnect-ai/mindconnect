@@ -42,6 +42,7 @@ public final class ChatShellComponent implements UiComponent {
     private java.util.Set<SessionId> running = java.util.Set.of();
     private java.util.Set<SessionId> unseen = java.util.Set.of();
     private History history = History.CHAT;
+    private java.util.Map<SessionId, List<ManagedSession>> branches = java.util.Map.of();
 
     /**
      * Where the history drawer leads. A feature that hosts its own type of
@@ -100,6 +101,15 @@ public final class ChatShellComponent implements UiComponent {
         return this;
     }
 
+    /**
+     * The chats branched off in the tree of the chat shown, by the chat each was branched off:
+     * one "↳" row each, right after the row of that chat.
+     */
+    public ChatShellComponent withBranches(java.util.Map<SessionId, List<ManagedSession>> branches) {
+        this.branches = branches == null ? java.util.Map.of() : branches;
+        return this;
+    }
+
     /** Row badges; chat-ui.js keys off the same words. */
     public static final String BADGE_NEEDS_APPROVAL = "needs approval";
     public static final String BADGE_NEEDS_INPUT = "needs input";
@@ -138,16 +148,26 @@ public final class ChatShellComponent implements UiComponent {
         menu.item(UiMenuItem.divider());
 
         SessionId activeId = active == null ? null : active.id();
+        java.util.Set<SessionId> shown = new java.util.HashSet<>();
         for (ManagedSession s : sessions) {
-            SessionId id = s.id();
-            String label = s.title().filter(title -> !title.isBlank()).orElse("New chat");
-            String badge = badge(s, running, unseen);
-            menu.item(UiMenuItem.link("chat-" + id.value(), label, history.href().apply(id))
-                    .icon(iconFor(s))
-                    .badge(badge)
-                    .selected(id.equals(activeId)));
+            row(menu, s, "", activeId, shown);
         }
         return menu;
+    }
+
+    /** The row of a chat, then the rows of the chats branched off it, each a step further in. */
+    private void row(UiMenu menu, ManagedSession s, String indent, SessionId activeId,
+                     java.util.Set<SessionId> shown) {
+        SessionId id = s.id();
+        if (!shown.add(id)) return;
+        String label = indent + s.title().filter(title -> !title.isBlank()).orElse("New chat");
+        menu.item(UiMenuItem.link("chat-" + id.value(), label, history.href().apply(id))
+                .icon(iconFor(s))
+                .badge(badge(s, running, unseen))
+                .selected(id.equals(activeId)));
+        for (ManagedSession branch : branches.getOrDefault(id, List.of())) {
+            row(menu, branch, indent.isEmpty() ? "\u21b3 " : "\u2003" + indent, activeId, shown);
+        }
     }
 
     /** What a row says in place of its age, most urgent first. */

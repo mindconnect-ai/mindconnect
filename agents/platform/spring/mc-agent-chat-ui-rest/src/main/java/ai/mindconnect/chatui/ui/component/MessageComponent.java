@@ -3,6 +3,7 @@ package ai.mindconnect.chatui.ui.component;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
@@ -77,6 +78,9 @@ public final class MessageComponent {
         }
         message.roundCap().ifPresent(cap -> out.append("\n\n").append(icon("info"))
                 .append(" *Answered at the round cap of ").append(cap).append(" tool rounds; it may leave things open.*"));
+        if (Boolean.TRUE.equals(message.metadata().get(SessionStreamEvent.Steered.STEERING))) {
+            out.append("\n\n").append(icon("corner-down-right")).append(" *sent during the turn*");
+        }
         return out.toString();
     }
 

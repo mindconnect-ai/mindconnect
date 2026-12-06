@@ -280,10 +280,11 @@
      * The composer clears itself on send: the server cannot, since the
      * renderer keeps the value of the focused control. The event bus listens
      * below the document and reads the form synchronously, so the text is in
-     * the request before the event bubbles up here. Only a real send clears.
+     * the request before the event bubbles up here. Only a real send clears:
+     * Send, or while a turn runs "Send after this turn".
      */
     function clearComposer(form) {
-        if (!form || form.classList.contains("chat-form--streaming")) return;
+        if (!form) return;
         const area = form.querySelector("textarea");
         if (area) area.value = "";
     }
@@ -297,12 +298,33 @@
         clearComposer(form);
     });
 
-    // A click on Send itself.
+    // A click on Send itself, or on "Send after this turn".
     document.addEventListener("click", function (event) {
-        const send = event.target.closest && event.target.closest('form.chat-form [data-action="send"]');
+        const send = event.target.closest
+            && event.target.closest('form.chat-form [data-action="send"], form.chat-form [data-action="queue"]');
         if (!send || send.disabled) return;
         clearComposer(send.closest("form.chat-form"));
     });
+
+    /*
+     * Alt+Enter while a turn runs sends the message for after the turn rather
+     * than into it. The bus submits on every Enter but Shift+Enter, so this
+     * runs first, in the capture phase, and clicks "Send after this turn".
+     */
+    window.addEventListener(
+        "keydown",
+        function (event) {
+            if (event.key !== "Enter" || !event.altKey || event.isComposing) return;
+            const area = event.target;
+            if (!(area instanceof HTMLTextAreaElement)) return;
+            const queue = area.closest("form.chat-form--streaming")?.querySelector('[data-action="queue"]');
+            if (!queue || queue.disabled) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (area.value.trim()) queue.click();
+        },
+        true
+    );
 
     // Clicking the scrim closes it, the way any drawer does.
     document.addEventListener(

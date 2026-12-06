@@ -3,6 +3,7 @@ package ai.mindconnect.chatui.ui.component;
 import ai.mindconnect.chatui.ui.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.chatui.ui.controller.ChatUiController;
+import ai.mindconnect.chatui.ui.controller.RunningTurnUiController;
 
 import static ai.mindconnect.ui.mvc.UiActions.streaming;
 import static ai.mindconnect.ui.mvc.UiActions.trigger;
@@ -20,8 +21,11 @@ import ai.mindconnect.agent.SessionId;
 
 /**
  * The chat composer at the bottom of a {@code ChatPage}: a textarea that stays
- * editable while a turn streams, with Send in the idle state and Stop in the
- * streaming one. Sending while a turn runs is not supported yet.
+ * editable while a turn streams, with Send in the idle state. While a turn runs
+ * Send (and Enter) says the message into the turn, which takes it up before the
+ * model is asked again; "Send after this turn" (and Alt+Enter, in
+ * {@code chat-ui.js}) sends it as the next turn instead. Stop and Branch off
+ * stand beside them.
  *
  * <p>The switch between the states is a MERGE ({@link #toStreaming},
  * {@link #toIdle}) that never touches the fields, so what the user has typed
@@ -219,9 +223,9 @@ public final class ChatFormComponent implements UiComponent {
     }
 
     /**
-     * The disabled Send is what keeps Enter from doing anything: a submitted
-     * form fires its primary action, and without one it would pick the first
-     * action it has, Stop.
+     * Send is the primary action, so it is what Enter fires: a submitted form fires its primary
+     * action, and without one it would pick the first action it has, Branch off. A turn that ended
+     * meanwhile takes nothing: the steer endpoint then sends the message as the next turn.
      *
      * <p>The "+", the microphone, the directory and the model are left out:
      * nothing about the chat changes while a turn runs.
@@ -230,12 +234,16 @@ public final class ChatFormComponent implements UiComponent {
         String channelId = ai.mindconnect.chatui.service.SessionOwnership.channelOf(sessionId);
         return UiForm.of(id(), null)
                 .field(messageField(null))
+                .action(UiAction.icon("branch-off", "Branch off").icon("git-branch")
+                        .onClick(trigger(on(RunningTurnUiController.class).branchOff(sessionId.value(), null))))
                 .action(UiAction.icon("stop", "Stop").icon("stop")
                         .style(UiAction.Style.DANGER)
                         .onClick(trigger(on(StreamController.class).cancel(channelId, null))))
-                .action(UiAction.icon("send", "Send").icon("send")
+                .action(UiAction.icon("queue", "Send after this turn (Alt+Enter)").icon("list-end")
+                        .onClick(trigger(on(RunningTurnUiController.class).queue(sessionId.value(), null, null), id())))
+                .action(UiAction.icon("send", "Send into this turn").icon("send")
                         .style(UiAction.Style.PRIMARY)
-                        .disabled("Send is available again when the reply is finished"))
+                        .onClick(trigger(on(RunningTurnUiController.class).steer(sessionId.value(), null, null), id())))
                 .<UiForm>withCssClass("chat-form chat-form--streaming");
     }
 }
