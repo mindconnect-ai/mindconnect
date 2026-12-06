@@ -91,7 +91,7 @@ class PluginsWithoutTaskQueueTest {
         // Sessions are opened as the turn service would open them: sub-agent sessions need it.
         registry.provide(SessionService.class, () -> new DefaultSessionService(registry.get(SessionStore.class),
                 registry.get(SessionRepository.class),
-                new SessionFork(registry.get(SessionStore.class), sessionId -> Optional.empty()),
+                new SessionFork(registry.get(SessionStore.class)),
                 new SessionUsageReader(registry.get(SessionStore.class), registry.get(SessionRepository.class),
                         turnId -> Optional.empty()),
                 new SessionEventHub(registry.get(SessionStore.class), registry.get(ScopeSupplier.class),

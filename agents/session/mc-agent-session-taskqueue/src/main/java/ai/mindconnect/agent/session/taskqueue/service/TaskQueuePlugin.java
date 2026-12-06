@@ -139,11 +139,10 @@ public final class TaskQueuePlugin implements Plugin {
                 registry.get(SessionEventHub.class).forget(session);
             }
         });
-        // The turn service is asked at the time of a fork or a count, when it is built: it is not needed to open a session.
+        // The turn service is asked at the time of a count, when it is built: it is not needed to open a session.
         registry.provide(SessionService.class, () -> new DefaultSessionService(
                 registry.get(SessionStore.class), registry.get(SessionRepository.class),
-                new SessionFork(registry.get(SessionStore.class),
-                        sessionId -> registry.get(TurnService.class).findUnfinishedTurn(sessionId)),
+                new SessionFork(registry.get(SessionStore.class)),
                 new SessionUsageReader(registry.get(SessionStore.class), registry.get(SessionRepository.class),
                         turnId -> registry.get(TurnService.class).findTurn(turnId)),
                 registry.get(SessionEventHub.class)));

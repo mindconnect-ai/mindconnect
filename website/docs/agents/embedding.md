@@ -203,10 +203,12 @@ Session child = sessionService.open(SessionSpec.forkOf(session).childOf(session.
 - `SessionSpec.forkOf(session)` is a new session with everything said so far; from then on what is said
   in either is not seen in the other. It has the same user, agent and metadata
   (the working directory, say) and the same parent; the names of the source's
-  sub-agent sessions stay behind. Only whole turns go along: a turn of the source
-  that has not ended — running, or waiting for an approval or an answer — stays
-  with the source, and so does what it asks; steering messages and follow-ups
-  waiting for the source stay too (`ForkDemo`).
+  sub-agent sessions stay behind. A turn of the source that has not ended —
+  running, or waiting for an approval or an answer — goes along as far as it got:
+  its user's message and the steps it has finished, up to its first tool call
+  without a result. It is a closed turn in the fork; it runs on, and asks what
+  it asks, only in the source. Steering messages and follow-ups waiting for the
+  source stay with it (`ForkDemo`).
 - `childOf(session.id())` makes the same copy with the source as its parent: it is not in
   `getSessions`, and a listener of the source hears it.
 

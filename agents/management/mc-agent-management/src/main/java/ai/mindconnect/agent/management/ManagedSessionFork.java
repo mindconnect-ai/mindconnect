@@ -31,7 +31,7 @@ final class ManagedSessionFork {
         this.sessionRepository = sessionRepository;
         this.store = store;
         this.lifecycle = lifecycle;
-        this.fork = new SessionFork(store, lifecycle::unfinishedTurn);
+        this.fork = new SessionFork(store);
     }
 
     /**

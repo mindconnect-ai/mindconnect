@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+
+import ai.mindconnect.agent.loop.domain.ToolCall;
 
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -88,18 +91,22 @@ public interface SessionStore {
     void deleteMessages(SessionId sessionId);
 
     /**
-     * Copies what was said in one session into another, in one append, and returns the copies: the
-     * whole turns only. The turns named are left out — one still under way — and so is a last turn
-     * that ends in an open tool call, since no model accepts a history that ends there. The copies
-     * keep their ids and the turn they were written in: they are the same messages, in another session.
+     * Copies what was said in one session into another, in one append, and returns the copies: every
+     * turn, the last one only up to its first tool call without a result — a turn still under way
+     * goes along with its user's message and the steps it has finished, never with what it does or
+     * asks right now, since no model accepts a history that ends in an open call. The copies keep
+     * their ids and the turn they were written in: they are the same messages, in another session.
      */
-    default List<TurnMessage> copyWholeTurns(SessionId from, SessionId to, Set<TurnId> leftOut) {
-        List<TurnMessage> said = messages(from).stream()
-                .filter(message -> message.turnId() == null || !leftOut.contains(message.turnId()))
-                .toList();
+    default List<TurnMessage> copyMessages(SessionId from, SessionId to) {
+        List<TurnMessage> said = messages(from);
         List<TurnMessage> lastTurn = TurnHistory.currentTurn(said);
-        List<TurnMessage> whole = TurnHistory.allToolCallDone(lastTurn) ? said
-                : said.subList(0, said.size() - lastTurn.size());
+        Set<String> open = TurnHistory.openToolCalls(lastTurn).stream().map(ToolCall::callId)
+                .collect(Collectors.toSet());
+        int cut = said.size() - lastTurn.size();
+        while (cut < said.size() && said.get(cut).toolCalls().stream().noneMatch(call -> open.contains(call.callId()))) {
+            cut++;
+        }
+        List<TurnMessage> whole = said.subList(0, cut);
         return whole.isEmpty() ? List.of() : append(to, whole);
     }
 

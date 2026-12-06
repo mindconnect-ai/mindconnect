@@ -30,6 +30,7 @@ import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
@@ -120,17 +121,27 @@ class SessionForkTest {
     }
 
     @Test
-    void a_turn_still_under_way_is_not_taken_along() {
+    void a_turn_still_under_way_goes_along_with_its_finished_steps_and_without_the_call_that_runs() {
         ManagedSession source = chat();
         turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
-        store.append(source.id(), List.of(TurnMessage.user("Check B's terms.").inTurn(TurnId.of("t2")),
-                TurnMessage.toolCalls(List.of(ToolCall.of("c1", "web_search", Map.of()))).inTurn(TurnId.of("t2"))));
-        running.put(source.id(), new Turn(TurnId.of("t2"), Optional.empty(), source.id(), HELPER, TurnStatus.RUNNING,
+        TurnId t2 = TurnId.of("t2");
+        store.append(source.id(), List.of(TurnMessage.user("Check B's terms.").inTurn(t2),
+                TurnMessage.toolCalls(List.of(ToolCall.of("c1", "web_search", Map.of()))).inTurn(t2),
+                TurnMessage.toolResult("c1", "web_search", "B: 30 days net.", false).inTurn(t2),
+                TurnMessage.user("Also C.").withMetadata(Map.of(SessionStreamEvent.Steered.STEERING, true)).inTurn(t2),
+                TurnMessage.toolCalls(List.of(ToolCall.of("c2", "web_search", Map.of()),
+                        ToolCall.of("c3", "web_search", Map.of()))).inTurn(t2),
+                TurnMessage.toolResult("c2", "web_search", "C: 60 days net.", false).inTurn(t2)));
+        running.put(source.id(), new Turn(t2, Optional.empty(), source.id(), HELPER, TurnStatus.RUNNING,
                 List.of(), Optional.empty(), Optional.empty()));
 
-        ManagedSession fork = management.fork(source.id());
+        ManagedSession child = management.forkAsChild(source.id());
 
-        assertThat(texts(fork.id())).containsExactly("List the vendors.", "A, B, C.");
+        assertThat(texts(child.id())).containsExactly("List the vendors.", "A, B, C.", "Check B's terms.", "",
+                "B: 30 days net.", "Also C.");
+        assertThat(store.messages(child.id()).getLast().metadata()).containsEntry(SessionStreamEvent.Steered.STEERING, true);
+        assertThat(texts(management.fork(source.id()).id())).isEqualTo(texts(child.id()));
+        assertThat(texts(source.id())).hasSize(8);
     }
 
     @Test

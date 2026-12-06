@@ -43,8 +43,8 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * A program that lists a user's sessions and branches one off: a fork starts with what was said and
- * goes its own way, a fork as child stands under its source, and what the source has not finished
- * stays with it.
+ * goes its own way, a fork as child stands under its source, and of a turn the source has not
+ * finished it takes what is done, never what runs or asks.
  */
 @Timeout(30)
 class SessionForkTest {
@@ -135,7 +135,8 @@ class SessionForkTest {
     }
 
     @Test
-    void a_turn_that_has_not_ended_stays_with_the_original() throws InterruptedException {
+    void a_turn_that_has_not_ended_goes_along_as_far_as_it_got_and_runs_on_in_the_original_only()
+            throws InterruptedException {
         Session original = open(runtime, Map.of());
         asked(runtime, original, "List the vendors.", "A, B, C.");
         Turn running = queued(original.id(), "Compare them.");
@@ -143,11 +144,12 @@ class SessionForkTest {
 
         Session fork = runtime.sessionService().open(SessionSpec.forkOf(original));
 
-        assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
+        assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.", "Compare them.");
         assertThat(turnService.findUnfinishedTurn(fork.id())).isEmpty();
         model.answer(TurnMessage.assistant("B is cheapest."));
         assertThat(stood(running.id()).status()).isEqualTo(TurnStatus.COMPLETED);
-        assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
+        assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.", "Compare them.");
+        assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Compare them.", "Drop C.");
     }
 
     @Test
@@ -160,9 +162,9 @@ class SessionForkTest {
 
         Session fork = runtime.sessionService().open(SessionSpec.forkOf(original));
 
-        assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.");
+        assertThat(texts(runtime, fork)).containsExactly("List the vendors.", "A, B, C.", "Clean up.");
         assertThat(turnService.getOpenInterruptions(fork.id())).isEmpty();
-        assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Drop C.");
+        assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Clean up.", "Drop C.");
         model.answer(TurnMessage.assistant("Cleaned up."));
         Turn ended = runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);

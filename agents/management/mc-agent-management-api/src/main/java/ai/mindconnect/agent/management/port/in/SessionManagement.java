@@ -81,8 +81,9 @@ public interface SessionManagement {
      * A new session that starts where this one stands: with everything said so far, and from then on
      * on its own, under the same parent, with the same owner, agent, directories and attached files.
      *
-     * <p>A conversation that ends in the middle of a tool call cannot be continued: the fork starts
-     * after the last turn that is whole.
+     * <p>A conversation that ends in the middle of a tool call cannot be continued: the last turn
+     * goes along up to its first call without a result. So a turn still under way goes along as far
+     * as it got, closed in the fork; it runs on, and asks what it asks, only here.
      *
      * <p>Whoever may read the source may fork it: the caller checks that, as for {@link #getSession}.
      *
