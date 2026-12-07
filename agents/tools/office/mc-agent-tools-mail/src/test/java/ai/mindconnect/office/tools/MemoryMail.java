@@ -4,6 +4,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.Connections;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailFile;
 import ai.mindconnect.mail.MailAccounts;
 import ai.mindconnect.mail.domain.MailBody;
 import ai.mindconnect.mail.domain.MailDraft;
@@ -39,6 +41,10 @@ final class MemoryMail {
 
     static final class Box {
         final Map<String, List<MailMessage>> folders = new LinkedHashMap<>();
+        /** The files attached to a message, by its id; the attachment id is the place in the list. */
+        final Map<String, List<MailFile>> files = new LinkedHashMap<>();
+        /** The sizes the store claims, by message id — may differ from the bytes, to test a limit. */
+        final Map<String, List<Long>> sizes = new LinkedHashMap<>();
         int next = 1;
 
         Box() {
@@ -62,6 +68,23 @@ final class MemoryMail {
         box.folders.get(folder).add(new MailMessage(id, new Location(PROVIDER + "." + key, folder), subject, from,
                 List.of("me@example.com"), at, false, false, List.of(), null, false));
         return id;
+    }
+
+    /**
+     * A file attached to a message, the size claimed as given. The message says it has
+     * attachments but names none — as at Graph, so a reader has to ask the store.
+     */
+    void attach(String key, String folder, String id, MailFile file, long claimedSize) {
+        Box box = boxes.get(key);
+        box.files.computeIfAbsent(id, k -> new ArrayList<>()).add(file);
+        box.sizes.computeIfAbsent(id, k -> new ArrayList<>()).add(claimedSize);
+        box.folders.get(folder).replaceAll(m -> !m.id().equals(id) ? m : new MailMessage(m.id(), m.location(),
+                m.subject(), m.from(), m.to(), m.receivedAt(), m.seen(), true, List.of(), m.body(), m.truncated()));
+    }
+
+    /** A file attached to a message, its own size claimed. */
+    void attach(String key, String folder, String id, MailFile file) {
+        attach(key, folder, id, file, file.size());
     }
 
     /** Take one away behind the screen's back — deleted in another client. */
@@ -142,6 +165,25 @@ final class MemoryMail {
         @Override public MailMessage read(String folderId, String id) {
             return in(folderId).stream().filter(m -> m.id().equals(id)).findFirst()
                     .orElseThrow(() -> new MailStoreException("There is no message " + id + "."));
+        }
+
+        @Override public List<MailAttachment> attachments(String folderId, String id) {
+            read(folderId, id);
+            List<MailFile> files = box.files.getOrDefault(id, List.of());
+            List<MailAttachment> out = new ArrayList<>();
+            for (int i = 0; i < files.size(); i++) {
+                out.add(new MailAttachment(String.valueOf(i), files.get(i).name(), files.get(i).contentType(),
+                        box.sizes.get(id).get(i)));
+            }
+            return out;
+        }
+
+        @Override public MailFile attachment(String folderId, String id, String attachmentId) {
+            read(folderId, id);
+            List<MailFile> files = box.files.getOrDefault(id, List.of());
+            int at = Integer.parseInt(attachmentId);
+            if (at < 0 || at >= files.size()) throw new MailStoreException("There is no attachment " + attachmentId + ".");
+            return files.get(at);
         }
 
         @Override public MailBody body(String folderId, String id) { return MailBody.plain(read(folderId, id).body()); }

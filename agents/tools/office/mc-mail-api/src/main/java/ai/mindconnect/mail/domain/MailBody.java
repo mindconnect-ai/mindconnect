@@ -29,4 +29,29 @@ public record MailBody(String html, String text) {
     public boolean isHtml() {
         return html != null;
     }
+
+    /**
+     * HTML reduced to its words, for a reader that wants text: tags out, the common entities back to
+     * characters, runs of blank lines collapsed. Deliberately crude — a model needs no faithful
+     * rendering, and a real HTML parser would be a dependency for a fallback path.
+     */
+    public static String stripHtml(String html) {
+        if (html == null || html.isBlank()) return "";
+        String text = html
+                .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
+                .replaceAll("(?i)<br\\s*/?>", "\n")
+                .replaceAll("(?i)</p\\s*>", "\n\n")
+                .replaceAll("(?i)</(div|tr|li|h[1-6])\\s*>", "\n")
+                .replaceAll("(?s)<[^>]+>", " ");
+        text = text.replace("&nbsp;", " ")
+                .replace("&amp;", "&")
+                .replace("&lt;", "<")
+                .replace("&gt;", ">")
+                .replace("&quot;", "\"")
+                .replace("&#39;", "'");
+        return text.replaceAll("[ \\t\\x0B\\f\\r]+", " ")
+                .replaceAll(" *\\n *", "\n")
+                .replaceAll("\\n{3,}", "\n\n")
+                .strip();
+    }
 }

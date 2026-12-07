@@ -1,6 +1,7 @@
 package ai.mindconnect.mail.imap;
 
 import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailBody;
 import ai.mindconnect.mail.domain.MailFile;
 import jakarta.mail.BodyPart;
 import jakarta.mail.MessagingException;
@@ -43,7 +44,7 @@ public final class MailText {
         StringBuilder html = new StringBuilder();
         List<String> attachments = new ArrayList<>();
         walk(part, plain, html, attachments);
-        String text = !plain.isEmpty() ? plain.toString() : stripHtml(html.toString());
+        String text = !plain.isEmpty() ? plain.toString() : MailBody.stripHtml(html.toString());
         return new Extract(text.strip(), html.isEmpty() ? null : html.toString(),
                 List.copyOf(attachments));
     }
@@ -195,27 +196,6 @@ public final class MailText {
         } catch (MessagingException e) {
             return null;
         }
-    }
-
-    /** Tags out, the common entities back to characters, runs of blank lines collapsed. */
-    public static String stripHtml(String html) {
-        if (html == null || html.isBlank()) return "";
-        String text = html
-                .replaceAll("(?is)<(script|style)[^>]*>.*?</\\1>", " ")
-                .replaceAll("(?i)<br\\s*/?>", "\n")
-                .replaceAll("(?i)</p\\s*>", "\n\n")
-                .replaceAll("(?i)</(div|tr|li|h[1-6])\\s*>", "\n")
-                .replaceAll("(?s)<[^>]+>", " ");
-        text = text.replace("&nbsp;", " ")
-                .replace("&amp;", "&")
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&quot;", "\"")
-                .replace("&#39;", "'");
-        return text.replaceAll("[ \\t\\x0B\\f\\r]+", " ")
-                .replaceAll(" *\\n *", "\n")
-                .replaceAll("\\n{3,}", "\n\n")
-                .strip();
     }
 
     /** {@code text} cut to {@code maxChars}, with a line saying so; unchanged when it fits. */

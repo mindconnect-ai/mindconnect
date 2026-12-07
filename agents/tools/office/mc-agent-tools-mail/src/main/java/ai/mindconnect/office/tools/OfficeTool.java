@@ -223,6 +223,14 @@ public final class OfficeTool implements Tool {
         return instant == null ? "" : WHEN.format(instant.atZone(zone));
     }
 
+    /** A size as a person reads it: 512 B, 40 KB, 3.2 MB; "size unknown" for a negative one. */
+    public static String bytes(long size) {
+        if (size < 0) return "size unknown";
+        if (size < 1024) return size + " B";
+        if (size < 1024 * 1024) return (size / 1024) + " KB";
+        return String.format(Locale.ENGLISH, "%.1f MB", size / (1024.0 * 1024.0));
+    }
+
     /** Text cut at {@code max} characters, saying so. */
     public static String cut(String text, int max) {
         if (text == null) return "";

@@ -4,6 +4,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.Connections;
+import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -14,14 +15,18 @@ import ai.mindconnect.mail.index.MailIndex;
 import ai.mindconnect.mail.view.CurrentView;
 import ai.mindconnect.mail.view.MailListViews;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.ServiceLoader;
 import java.util.Set;
 
 /**
  * The mail tools: one set for every mailbox a user connected, whatever kind
  * it is — {@code mail_folders}, {@code mail_list}, {@code mail_read},
  * {@code mail_mark_read}, {@code mail_move}, {@code mail_delete},
- * {@code mail_send}.
+ * {@code mail_send}, and for attachments {@code mail_attachment_read} and
+ * {@code mail_attachment_fetch}.
  *
  * <p>A call names its mailbox as {@code provider.key} ({@code email.work}),
  * or asks {@code all} where a listing can span them. Which kinds exist is
@@ -45,6 +50,8 @@ public class MailToolProvider implements MultiToolProvider {
     static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE, MailTools.SEND);
 
     private MailTools mail;
+    /** The attachment tools, beside the mail tools whenever those are there. */
+    private MailAttachmentTools attachments;
     /** The list tools — only with a host that keeps views; a bare runtime has the mail tools alone. */
     private MailListTools lists;
     /** The kinds of mailbox the tools reach; empty until bound. */
@@ -52,9 +59,9 @@ public class MailToolProvider implements MultiToolProvider {
 
     @Override
     public Set<String> toolNames() {
-        if (lists == null) return MailTools.NAMES;
         Set<String> all = new java.util.LinkedHashSet<>(MailTools.NAMES);
-        all.addAll(MailListTools.NAMES);
+        all.addAll(MailAttachmentTools.NAMES);
+        if (lists != null) all.addAll(MailListTools.NAMES);
         return all;
     }
 
@@ -68,7 +75,11 @@ public class MailToolProvider implements MultiToolProvider {
         return "Mail";
     }
 
-    /** The host's own {@link MailAccounts} when it has one, else one on the runtime's connections. */
+    /**
+     * The host's own {@link MailAccounts} when it has one, else one on the runtime's connections;
+     * the attachment tools read with the host's {@link DocumentTextReader} and put files into the
+     * session's workspace as the file tools find it.
+     */
     @Override
     public void bind(ToolEnvironment env) {
         MailAccounts accounts = env.get(MailAccounts.class)
@@ -76,6 +87,20 @@ public class MailToolProvider implements MultiToolProvider {
         bind(accounts, env.get(MailListViews.class).orElse(null),
                 env.get(CurrentView.class).orElseGet(CurrentView.Memory::new),
                 env.get(MailIndex.class).orElse(null), UserTimeZone.of(env));
+        if (accounts != null) {
+            attachments = new MailAttachmentTools(accounts, reader(env.get(DocumentTextReader.class)), Workspace.of(env));
+        }
+    }
+
+    /**
+     * The chain an attachment is read with, as {@code web_read} has it: the host's reader, then
+     * the readers registered on the classpath (with mc-agent-tools-document, Tika's for documents).
+     */
+    static DocumentTextReader reader(Optional<DocumentTextReader> host) {
+        List<DocumentTextReader> chain = new ArrayList<>();
+        host.ifPresent(chain::add);
+        ServiceLoader.load(DocumentTextReader.class).forEach(chain::add);
+        return DocumentTextReader.combined(chain);
     }
 
     /** The registry directly — for a host without an environment, and for tests. */
@@ -102,6 +127,8 @@ public class MailToolProvider implements MultiToolProvider {
                                  UserTimeZone userTimeZone) {
         this.mail = accounts == null ? null
                 : new MailTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone, index);
+        this.attachments = accounts == null ? null
+                : new MailAttachmentTools(accounts, reader(Optional.empty()), Workspace.local());
         this.lists = accounts == null || views == null ? null
                 : new MailListTools(accounts, views, current == null ? new CurrentView.Memory() : current, index);
         this.providers = accounts == null ? Set.of() : Set.copyOf(accounts.providers());
@@ -125,6 +152,7 @@ public class MailToolProvider implements MultiToolProvider {
         if (mail == null || (user == null && caller.isPresent())) return Optional.empty();
         Optional<Tool> made = lists != null && MailListTools.NAMES.contains(toolName)
                 ? lists.create(toolName, user, caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null))
+                : MailAttachmentTools.NAMES.contains(toolName) ? attachments.create(toolName, user, binding, caller)
                 : mail.create(toolName, user).map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
         // Asked by nobody in particular, a catalog wants to look at the tool: it runs for a user only.
         return user == null ? made.map(OfficeTool::toLookAt) : made;

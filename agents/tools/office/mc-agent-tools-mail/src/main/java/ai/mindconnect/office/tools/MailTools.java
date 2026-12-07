@@ -4,6 +4,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.common.TestOnly;
+import ai.mindconnect.mail.domain.MailAttachment;
 import ai.mindconnect.mail.domain.MailMessage;
 import ai.mindconnect.mail.domain.Outcome;
 import ai.mindconnect.mail.domain.ConnectedMailbox;
@@ -85,8 +86,7 @@ final class MailTools {
 
     /** The tool of this name for {@code user}; for no user, one with no mailbox to choose, to look at. */
     Optional<Tool> create(String name, UserId user) {
-        Accounts<ConnectedMailbox> accounts = new Accounts<>(user == null ? List.of() : mail.of(user), ConnectedMailbox::id,
-                ConnectedMailbox::key, ConnectedMailbox::describe, ConnectedMailbox::usable);
+        Accounts<ConnectedMailbox> accounts = accounts(mail, user);
         return Optional.ofNullable(switch (name) {
             case FOLDERS -> folders(user, accounts);
             case LIST -> listing(user, accounts);
@@ -99,7 +99,13 @@ final class MailTools {
         });
     }
 
-    private static Map<String, Object> account(Accounts<?> accounts, boolean withAll) {
+    /** The mailboxes {@code user} connected, as an {@code account} argument names them; none for no user. */
+    static Accounts<ConnectedMailbox> accounts(MailAccounts mail, UserId user) {
+        return new Accounts<>(user == null ? List.of() : mail.of(user), ConnectedMailbox::id,
+                ConnectedMailbox::key, ConnectedMailbox::describe, ConnectedMailbox::usable);
+    }
+
+    static Map<String, Object> account(Accounts<?> accounts, boolean withAll) {
         return oneOf(accounts.choices(withAll), withAll
                 ? "Which mailbox, as provider.key — or \"all\" for every one. Optional when there is only one."
                 : "Which mailbox, as provider.key. Optional when there is only one.");
@@ -311,7 +317,8 @@ final class MailTools {
 
     private Tool read(UserId user, Accounts<ConnectedMailbox> accounts) {
         return new OfficeTool(READ,
-                "Read one message in full: sender, recipients, date, attachment names and the text.",
+                "Read one message in full: sender, recipients, date, attachments (with the ids "
+                        + MailAttachmentTools.READ + " takes) and the text.",
                 object(props(
                         "account", account(accounts, false),
                         "folder", string("The folder it was listed in; the inbox when omitted."),
@@ -328,15 +335,35 @@ final class MailTools {
                         StringBuilder out = new StringBuilder(line(new Row(box.id(), folder, m), false,
                                 userTimeZone.zoneOf(user)));
                         if (m.to() != null && !m.to().isEmpty()) out.append("  to: ").append(String.join(", ", m.to())).append('\n');
-                        if (m.attachments() != null && !m.attachments().isEmpty()) {
-                            out.append("  attachments: ").append(String.join(", ", m.attachments())).append('\n');
-                        } else if (m.hasAttachments()) {
-                            out.append("  attachments: yes\n");
-                        }
+                        out.append(attachments(store, folder, m));
                         out.append('\n').append(cut(m.body(), max));
                         return out.toString();
                     }
                 });
+    }
+
+    /**
+     * The attachments of a message as {@code mail_read} shows them: each with the id
+     * {@code mail_attachment_read} takes, asked of the store, since a provider such as Graph
+     * names none in the message itself; the names alone when the store cannot tell.
+     */
+    private static String attachments(MailStore store, String folder, MailMessage m) {
+        boolean named = m.attachments() != null && !m.attachments().isEmpty();
+        if (!named && !m.hasAttachments()) return "";
+        List<MailAttachment> files;
+        try {
+            files = store.attachments(folder, m.id());
+        } catch (MailStoreException e) {
+            files = List.of(); // the message still reads; its attachments are named as far as it names them
+        }
+        if (files.isEmpty()) return named ? "  attachments: " + String.join(", ", m.attachments()) + "\n"
+                : "  attachments: yes\n";
+        StringBuilder out = new StringBuilder("  attachments:\n");
+        for (MailAttachment file : files) {
+            out.append("  - id ").append(file.id()).append(" · ").append(file.name()).append(" · ")
+                    .append(file.contentType()).append(" · ").append(bytes(file.size())).append('\n');
+        }
+        return out.toString();
     }
 
     private Tool markRead(UserId user, Accounts<ConnectedMailbox> accounts) {

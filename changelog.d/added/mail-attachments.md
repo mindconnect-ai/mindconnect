@@ -1,0 +1,1 @@
+- **agents:** **Agents read mail attachments.** `mail_read` lists each attachment with its id, type and size, on every kind of mailbox; `mail_attachment_read` gives an attachment's text (documents through the `DocumentTextReader`s `web_read` uses), and `mail_attachment_fetch` puts the file into the session's working directory for the document tools.
