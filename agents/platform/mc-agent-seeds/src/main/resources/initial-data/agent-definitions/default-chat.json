@@ -259,6 +259,330 @@
       "enabled": true,
       "deferred": false,
       "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000090",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_list",
+      "description": null,
+      "enabled": true,
+      "deferred": false,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000091",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_read",
+      "description": null,
+      "enabled": true,
+      "deferred": false,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000092",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_attachment_read",
+      "description": null,
+      "enabled": true,
+      "deferred": false,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000093",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "calendar_events",
+      "description": null,
+      "enabled": true,
+      "deferred": false,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000094",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_list",
+      "description": null,
+      "enabled": true,
+      "deferred": false,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000095",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_read",
+      "description": null,
+      "enabled": true,
+      "deferred": false,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000096",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_folders",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000097",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_attachment_fetch",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000098",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_mark_read",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-000000000099",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_move",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-00000000009a",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_delete",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-00000000009b",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_send",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-00000000009c",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_list_add",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-00000000009d",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_list_remove",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-00000000009e",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_list_show",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-00000000009f",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_view_current",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a0",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "calendar_calendars",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a1",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "calendar_read",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a2",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "calendar_create",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a3",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "calendar_update",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a4",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "calendar_delete",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a5",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_drives",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a6",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_fetch",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a7",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_write",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a8",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_create_folder",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000a9",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_move",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000aa",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_copy",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000ab",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_files_delete",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000ac",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_contacts_search",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000ad",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_contacts_read",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000ae",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_todo_lists",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000af",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_todo_list",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000b0",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_todo_add",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000b1",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_todo_update",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000b2",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_todo_done",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
+    },
+    {
+      "id": "00000003-0000-0000-0000-0000000000b3",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "office_todo_delete",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": false
     }
   ],
   "createdAt": "2025-01-01T00:00:00Z",
