@@ -185,7 +185,7 @@ AgentDefinition clerk = AgentDefinition.of("clerk", "Finds contracts and invoice
 
 `tool()`, `fixedParameters()` and `requiredParameters()` read them back. They are stored under
 the binding's `overrides` (`tool`, `fixedParameters`, `requiredParameters`; `params` and
-`requiredParams` from before 0.9 are still read), so an agent written as JSON reads the same. `withTools("a", "b")` and
+`requiredParams` from before @mc.version@ are still read), so an agent written as JSON reads the same. `withTools("a", "b")` and
 `withToolBindings(…)` each set all of an agent's tools: a plain tool beside configured ones is
 `ToolBinding.of("glob")` in the same list.
 

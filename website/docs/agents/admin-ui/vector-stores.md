@@ -46,7 +46,7 @@ A store's page names its index and where it lives.
 ## Stores
 
 The store instances created from the templates — name, template, scope, and
-how many entries they list with how many chunks. Stores from before 0.9 are
+how many entries they list with how many chunks. Stores from before @mc.version@ are
 imported into the index when the namespace is first opened and show up here
 like any other.
 

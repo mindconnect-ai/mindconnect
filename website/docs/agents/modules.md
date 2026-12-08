@@ -23,7 +23,7 @@ with `<type>pom</type>`:
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-bom</artifactId>
-            <version>0.8.4</version>
+            <version>@mc.version@</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>

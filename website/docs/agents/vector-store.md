@@ -147,9 +147,9 @@ so everything works before anyone defines templates — manage them in the Admin
 UI's **Vector Stores** section (templates, stores, file upload, semantic
 search). Where the vectors live is the template's index.
 
-### Stores from before 0.9
+### Stores from before @mc.version@
 
-Before 0.9 every store had storage of its own: a `<store>.jsonl` file on the
+Before @mc.version@ every store had storage of its own: a `<store>.jsonl` file on the
 `memory` backend, a `vs_<namespace>__<store>` table on pgvector. When a
 namespace is first opened, their chunks are read into the index once — as
 documents of their store, the old per-store file id as the document's id — and
@@ -300,7 +300,7 @@ for itself.
 
 | Property | Default | Notes |
 |----------|---------|-------|
-| `mindconnect.vector-store.persistence` | follows the persistence | Where the embedding index lives: `postgres` (pgvector) or `file`. Unset: under Postgres persistence the index is in the application's database when it has pgvector, in the database `vector-store.url` names when that is set, in files otherwise. No vector store keeps its index in memory: `memory` is read as `file`, with a warning. Formerly `mindconnect.vector-store.backend` with `pgvector`; still read in 0.9.0, with a warning at start. |
+| `mindconnect.vector-store.persistence` | follows the persistence | Where the embedding index lives: `postgres` (pgvector) or `file`. Unset: under Postgres persistence the index is in the application's database when it has pgvector, in the database `vector-store.url` names when that is set, in files otherwise. No vector store keeps its index in memory: `memory` is read as `file`, with a warning. Formerly `mindconnect.vector-store.backend` with `pgvector`; still read in @mc.version@, with a warning at start. |
 | `mindconnect.vector-store.url` / `.user` / `.password` | — | A pgvector database of the index's own; unset under Postgres persistence: the application's database. |
 | `mindconnect.vector-store.embedding-config` | `embeddings` | Name of the `EMBEDDING` LLM config of the built-in template. |
 | `mindconnect.file-store.persistence` | follows the persistence | Where the uploads go: `file`, `postgres` or a backend registered for the SPI. |

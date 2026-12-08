@@ -1,5 +1,6 @@
 // @ts-check
 import {themes as prismThemes} from 'prism-react-renderer';
+import remarkMcVersion, {withVersion} from './src/remark/mc-version.js';
 
 // The site is served by GitHub Pages from THIS repo. Owner and repo name are
 // derived from the CI environment (GITHUB_REPOSITORY = "owner/repo"), so a
@@ -25,6 +26,11 @@ const config = {
   markdown: {
     mermaid: true,
     hooks: {onBrokenMarkdownLinks: 'warn'},
+    // @mc.version@ in a page's front matter (title, description) too.
+    parseFrontMatter: async (params) => {
+      const result = await params.defaultParseFrontMatter(params);
+      return {...result, frontMatter: JSON.parse(withVersion(JSON.stringify(result.frontMatter)))};
+    },
   },
   themes: ['@docusaurus/theme-mermaid'],
 
@@ -36,6 +42,7 @@ const config = {
         docs: {
           sidebarPath: './sidebars.js',
           routeBasePath: '/',
+          remarkPlugins: [remarkMcVersion],
           editUrl: `https://github.com/${owner}/${repo}/edit/main/website/`,
         },
         blog: false,

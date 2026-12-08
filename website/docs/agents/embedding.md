@@ -629,7 +629,7 @@ field. Read on every tool call, so an edit holds from the next one.
 ```
 
 - **The project's file may only narrow.** Its `permissions.ask` and `permissions.deny` apply (a
-  `permissions.askEveryTime` list of a file from before 0.9 is read as `ask`); its `permissions.allow` and its model fields are ignored: a cloned
+  `permissions.askEveryTime` list of a file from before @mc.version@ is read as `ask`); its `permissions.allow` and its model fields are ignored: a cloned
   repository must not be able to allow a tool or choose a model.
 - The files' rules are weighed with every other rule, those given in code (`permissionRule(…)`)
   included: the strongest that covers a tool holds ([which calls ask](#which-calls-ask)). A file's

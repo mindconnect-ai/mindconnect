@@ -1,16 +1,16 @@
 ---
 title: Migrating from 0.8.4
-description: What changes for a program, a Spring Boot application or a server that ran on mindconnect 0.8.4, and the steps to move to 0.9.0.
+description: What changes for a program, a Spring Boot application or a server that ran on mindconnect 0.8.4, and the steps to move to @mc.version@.
 ---
 
 # Migrating from 0.8.4
 
-0.9.0 rebuilds the agent runtime as levels — loop, session, management,
+@mc.version@ rebuilds the agent runtime as levels — loop, session, management,
 Spring — with one builder per level (see [Entry points](./entry-points.md)).
 Stored data is taken over automatically at the first start; code that built
 the earlier runtime, Maven coordinates, a few packages and a few setting keys
 change. This page lists everything that changed between the tag `v0.8.4` and
-0.9.0, in the order you will meet it.
+@mc.version@, in the order you will meet it.
 
 ## Minimal steps
 
@@ -27,7 +27,7 @@ change. This page lists everything that changed between the tag `v0.8.4` and
 5. Decide about approvals: tools that change things now **ask by default**
    ([below](#tools-that-change-things-ask-first)).
 6. Rename the [setting keys](#renamed-setting-keys) (the old ones still work
-   in 0.9.0 and log a warning).
+   in @mc.version@ and log a warning).
 7. Update REST and SSE clients for the [changed shapes](#rest-and-sse).
 8. Start once, read the log for the migration lines and warnings.
 
@@ -42,7 +42,7 @@ dependencies, so it is declared with `<type>pom</type>`:
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-bom</artifactId>
-            <version>0.8.4</version>
+            <version>@mc.version@</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -58,7 +58,7 @@ dependencies, so it is declared with `<type>pom</type>`:
 </dependencies>
 ```
 
-| You built … with 0.8.4 | Take in 0.9.0 |
+| You built … with 0.8.4 | Take in @mc.version@ |
 |---|---|
 | a runtime in plain Java (`AgentRuntimeBuilder`, `mc-agent-runtime-builder`) | `mc-agent-bundle`: `AgentLoopBuilder` or `SessionRuntimeBuilder` |
 | an installation with users and namespaces, without Spring | `mc-agent-management-bundle`: `ManagementRuntimeBuilder` |
@@ -70,7 +70,7 @@ bundle brings.
 
 ### Artifacts that are gone, and what replaces them
 
-| 0.8.4 artifact | 0.9.0 |
+| 0.8.4 artifact | @mc.version@ |
 |---|---|
 | `mc-agent-runtime`, `mc-agent-runtime-core` | `mc-agent-session-api`, `mc-agent-session`, `mc-agent-session-taskqueue` (the session level), `mc-agent-loop-api`, `mc-agent-loop` (the loop) |
 | `mc-agent-runtime-builder`, `mc-agent-runtime-feature-core` | `mc-agent-session-builder` (`SessionRuntimeBuilder`), `mc-agent-management-builder` (`ManagementRuntimeBuilder`), `mc-agent-loop-builder` (`AgentLoopBuilder`) |
@@ -117,7 +117,7 @@ Postgres, Pebble or JTokkit: add `mc-agent-starter-postgres` for
 
 The types most programs name:
 
-| Type | 0.8.4 | 0.9.0 |
+| Type | 0.8.4 | @mc.version@ |
 |---|---|---|
 | `AgentDefinition` | `ai.mindconnect.agent.runtime.domain` | `ai.mindconnect.agent.loop.domain` |
 | `AgentRuntimeBuilder` | `ai.mindconnect.agent.builder` | gone: `ai.mindconnect.agent.session.builder.SessionRuntimeBuilder`, `ai.mindconnect.agent.loop.builder.AgentLoopBuilder`, `ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder` |
@@ -157,7 +157,7 @@ required); the static factories `claude(…)`, `lmStudio(…)`, `ollama(…)`,
 
 Rename a service file of your own:
 
-| 0.8.4 `META-INF/services/…` | 0.9.0 `META-INF/services/…` |
+| 0.8.4 `META-INF/services/…` | @mc.version@ `META-INF/services/…` |
 |---|---|
 | `ai.mindconnect.agent.runtime.feature.RuntimeFeature` | `ai.mindconnect.plugin.Plugin` (implement `Plugin`) |
 | `ai.mindconnect.agent.tool.ToolFactory` | `ai.mindconnect.agent.tool.port.out.ToolFactory` |
@@ -214,10 +214,10 @@ session everywhere, also in the directory runtime, which no longer writes it int
 
 ## Renamed setting keys
 
-The old key is still read in 0.9.0 where the new one is not set, an old value
+The old key is still read in @mc.version@ where the new one is not set, an old value
 is read as its new one, and the log says once which key and value to use.
 
-| 0.8.4 | 0.9.0 |
+| 0.8.4 | @mc.version@ |
 |---|---|
 | `mindconnect.task-queue.store` = `memory` \| `jdbc` | `mindconnect.task-queue.persistence` = `memory` \| `file` \| `postgres` (default `memory`) |
 | `mindconnect.file-store.backend` = `filesystem` \| … | `mindconnect.file-store.persistence` = `file` \| `postgres` \| a registered backend (unset: `postgres` under Postgres persistence, else `file`) |
@@ -346,4 +346,4 @@ What you do by hand:
 - [Embedding](./embedding.md) and [Spring starter](./spring-starter.md).
 - [Persistence](./persistence.md) — the stores and their keys.
 - [What is kept and what is cleaned up](./retention.md) — retentions and time limits.
-- The full list of changes: the 0.9.0 section of `CHANGELOG.md`.
+- The full list of changes: the @mc.version@ section of `CHANGELOG.md`.

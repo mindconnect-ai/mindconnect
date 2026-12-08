@@ -43,7 +43,7 @@ Import the BOM and add the bundle for an agent in a Java program:
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-bom</artifactId>
-            <version>0.8.4</version>
+            <version>@mc.version@</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>

@@ -164,7 +164,7 @@ com.example.workflow.UppercaseData
 
 A step type that is not listed is still stored and read, under its
 fully-qualified class name as its `"type"` — which breaks when the class is
-renamed. A workflow stored before 0.9.0 names each step's class in `"@class"`;
+renamed. A workflow stored before @mc.version@ names each step's class in `"@class"`;
 it is still read. An unknown `"type"` fails with the id and the known ids.
 
 ## Values from the host: run attributes

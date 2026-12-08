@@ -18,7 +18,7 @@ agents, skills and the rest; `file-store.persistence` for the uploads and
 it is set, whatever `persistence` says. A value no store exists for is refused at start with
 the values there are. The former keys and values (`task-queue.store=jdbc`,
 `file-store.backend=filesystem`, `vector-store.backend=pgvector`,
-`agent.task-queue.run-workers`) are still read in 0.9.0, each with one warning at start naming
+`agent.task-queue.run-workers`) are still read in @mc.version@, each with one warning at start naming
 its replacement — see [Environment variables](./environment-variables.md).
 
 How long finished turns stay in the task queue (`mindconnect.task-queue.retention`, an hour) and
@@ -33,7 +33,7 @@ files and in Postgres) is on [What is kept and what is cleaned up](./retention.m
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-bom</artifactId>
-            <version>0.8.4</version>
+            <version>@mc.version@</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
