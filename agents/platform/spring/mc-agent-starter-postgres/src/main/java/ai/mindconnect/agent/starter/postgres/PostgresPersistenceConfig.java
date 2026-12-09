@@ -11,7 +11,8 @@ import ai.mindconnect.credentials.jackson.CredentialsJsonPlugin;
 import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
-import ai.mindconnect.agent.starter.session.PostgresStores;
+import ai.mindconnect.agent.starter.session.PostgresTaskQueue;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresExports;
 import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import java.util.List;
@@ -35,6 +36,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,8 +46,8 @@ import javax.sql.DataSource;
 
 /**
  * Every repository port on Postgres, switched on by
- * {@code mindconnect.persistence=postgres}. The file stores carry the
- * matching {@code =file} condition, so exactly one set of beans exists.
+ * {@code mindconnect.persistence.kind=postgres} (formerly {@code mindconnect.persistence}). The file
+ * stores carry the matching {@code file} condition, so exactly one set of beans exists.
  *
  * <p>One pooled {@link DataSource}; the runtime builds the one {@link Sql}
  * around its mapper from it, so a document in the database is the same JSON
@@ -54,25 +56,26 @@ import javax.sql.DataSource;
  *
  * <pre>
  * mindconnect:
- *   persistence: postgres
- *   postgres:
+ *   persistence:
+ *     kind: postgres
+ *   datasource:            # formerly postgres
  *     url: jdbc:postgresql://localhost:5432/mindconnect
  *     username: mindconnect
  *     password: …
  * </pre>
  */
 @AutoConfiguration
-@ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "postgres")
+@ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
 @Import({PostgresPersistenceConfig.Exports.class, PostgresExports.class})
 public class PostgresPersistenceConfig {
 
     private static final Logger log = LoggerFactory.getLogger(PostgresPersistenceConfig.class);
 
     @Bean(destroyMethod = "close")
-    DataSource mindconnectDataSource(@Value("${mindconnect.postgres.url}") String url,
-                                     @Value("${mindconnect.postgres.username:}") String username,
-                                     @Value("${mindconnect.postgres.password:}") String password,
-                                     @Value("${mindconnect.postgres.pool-size:10}") int poolSize) {
+    DataSource mindconnectDataSource(@Value("${mindconnect.datasource.url:${mindconnect.postgres.url}}") String url,
+                                     @Value("${mindconnect.datasource.username:${mindconnect.postgres.username:}}") String username,
+                                     @Value("${mindconnect.datasource.password:${mindconnect.postgres.password:}}") String password,
+                                     @Value("${mindconnect.datasource.pool-size:${mindconnect.postgres.pool-size:10}}") int poolSize) {
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(url);
         if (!username.isBlank()) config.setUsername(username);
@@ -83,10 +86,22 @@ public class PostgresPersistenceConfig {
         return new HikariDataSource(config);
     }
 
-    /** The runtime's stores in the database, in place of the files; the session starter installs them. */
+    /** The turns' task queue in the database, installed where {@code mindconnect.task-queue.persistence=postgres}. */
     @Bean
-    PostgresStores postgresStores(Environment environment) {
-        return PostgresPersistence.stores(environment);
+    PostgresTaskQueue postgresTaskQueue(Environment environment) {
+        return PostgresPersistence.taskQueue(environment);
+    }
+
+    /** The {@code Sql} and the data sources the stores in Postgres work on; the stores choose themselves. */
+    @Bean
+    Plugin postgresDatabase() {
+        return PostgresPersistence.database();
+    }
+
+    /** The default data source is {@link #mindconnectDataSource}; a named one is a pool of its own. */
+    @Bean
+    Plugin postgresDataSources() {
+        return PostgresPersistence.dataSources();
     }
 
     /**

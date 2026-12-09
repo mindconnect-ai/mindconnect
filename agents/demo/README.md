@@ -11,6 +11,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 | [`mc-agent-session-demo`](mc-agent-session-demo) | `SessionRuntimeBuilder` |
 | [`mc-agent-directory-demo`](mc-agent-directory-demo) | `DirectorySessionRuntimeBuilder` |
 | [`mc-agent-management-demo`](mc-agent-management-demo) | `ManagementRuntimeBuilder` |
+| [`mc-agent-settings-demo`](mc-agent-settings-demo) | typed settings on both builders: where the stores keep what they keep |
 | [`mc-agent-mcp-demo`](mc-agent-mcp-demo) | MCP servers, on the loop and in an installation |
 | [`mc-agent-spring-demo`](mc-agent-spring-demo) | the Spring starter |
 | `mc-extension-demo` | an extension jar for the Admin UI |
@@ -37,6 +38,9 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 - refuse bash commands by pattern with a plugin at the tool hook → `BashGuardDemo` (session)
 - keep sessions on files, and a turn that waits for an approval, across a restart → `RestartDemo` (session)
 - keep sessions and messages in my own store → `OwnStorageDemo` (session)
+- switch every store between memory, files and Postgres by settings alone → `SessionPersistenceDemoTest`, `ManagementPersistenceDemoTest` (settings)
+- keep the traces alone in a database of their own → `MixedPersistenceDemoTest` (settings)
+- agents and skills from the database, the home and the project, and who wins a name → `AgentAndSkillSourcesDemoTest` (settings)
 - set plugin and tool settings in code or from a source, and list them → `SettingsDemo` (session)
 - see what the session level adds to the loop → `LoopAndSessionDemo` (session)
 - get a running agent in a Spring Boot application → `SpringBootDemo` (spring)

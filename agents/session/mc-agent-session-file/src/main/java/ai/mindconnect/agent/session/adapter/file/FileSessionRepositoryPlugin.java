@@ -11,9 +11,15 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /** Sessions and their messages on files under the data directory, a folder per namespace. */
 public final class FileSessionRepositoryPlugin implements Plugin {
+
+    /** The store this plugin keeps on files, where its {@link PersistenceSetting} says {@code file}. */
+    private static final String STORE = "sessions";
 
     @Override
     public String name() {
@@ -27,6 +33,9 @@ public final class FileSessionRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
+            return;
+        }
         registry.provide(SessionRepository.class, () -> new FileSessionRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
         registry.provide(SessionMessageRepository.class, () -> new FileSessionMessageRepository(registry.setting(InstallationSetting.DATA_DIRECTORY),

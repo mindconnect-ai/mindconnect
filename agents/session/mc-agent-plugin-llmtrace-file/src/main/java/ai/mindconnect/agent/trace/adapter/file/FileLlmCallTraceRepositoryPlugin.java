@@ -10,9 +10,15 @@ import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /** The traces of the LLM calls on files under the data directory, a folder per namespace. */
 public final class FileLlmCallTraceRepositoryPlugin implements Plugin {
+
+    /** The store this plugin keeps on files, where its {@link PersistenceSetting} says {@code file}. */
+    private static final String STORE = "llm-traces";
 
     @Override
     public String name() {
@@ -26,6 +32,9 @@ public final class FileLlmCallTraceRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
+            return;
+        }
         registry.provide(LlmCallTraceRepository.class, () -> new FileLlmCallTraceRepository(registry.setting(InstallationSetting.DATA_DIRECTORY),
                 registry.get(ObjectMapper.class), registry.setting(LlmCallTracePlugin.MAX_PER_SESSION), registry.get(ScopeSupplier.class)));
     }

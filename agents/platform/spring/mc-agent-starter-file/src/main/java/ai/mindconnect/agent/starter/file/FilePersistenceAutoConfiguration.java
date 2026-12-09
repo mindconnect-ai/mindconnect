@@ -27,7 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -41,7 +41,7 @@ import org.springframework.context.annotation.Bean;
  * {@code mindconnect.namespace}, which its start-up threads can work with too.
  */
 @AutoConfiguration
-@ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)
+@ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
 @Import(FilePersistenceAutoConfiguration.Exports.class)
 public class FilePersistenceAutoConfiguration {
 

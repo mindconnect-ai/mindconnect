@@ -17,6 +17,8 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
@@ -50,9 +52,9 @@ class DataDirectoryTest {
     }
 
     @Test
-    void a_store_without_a_plugin_keeps_the_sessions_in_memory_whatever_the_directory() {
+    void persistence_memory_keeps_the_sessions_in_memory_whatever_the_directory() {
         Session session;
-        try (SessionRuntime before = builder().dataDirectory(directory).store().build()) {
+        try (SessionRuntime before = builder().dataDirectory(directory).setting(PersistenceSetting.of(Persistence.MEMORY)).build()) {
             session = before.sessionService().open(SessionSpec.of(ASSISTANT));
         }
         try (SessionRuntime after = builder().dataDirectory(directory).build()) {

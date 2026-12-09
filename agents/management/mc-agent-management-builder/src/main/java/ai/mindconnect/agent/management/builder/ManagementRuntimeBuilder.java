@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -29,7 +28,8 @@ import ai.mindconnect.common.Facade;
 /**
  * Puts one installation together in this process: sessions, stored agents, stored skills, users,
  * namespaces and the tools each user keeps in their own account, on files under the
- * {@link #dataDirectory data directory}; the management API over them; the tool registry with the
+ * {@link #dataDirectory data directory} unless a {@code PersistenceSetting} keeps a store in memory or in
+ * Postgres; the management API over them; the tool registry with the
  * tools of the class path and the program's own; and the built-in tools — bash, files — working in
  * each session's working directory. The model is said as {@link SessionRuntimeBuilder} says it.
  *
@@ -235,19 +235,6 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
-     * Plugins that provide the installation's stores in place of the files under the data directory,
-     * installed in the order added. Called without a plugin: everything in memory. The
-     * {@link #dataDirectory data directory} is required all the same.
-     */
-    public ManagementRuntimeBuilder store(Plugin... store) {
-        if (part.stores == null) {
-            part.stores = new ArrayList<>();
-        }
-        part.stores.addAll(List.of(store));
-        return this;
-    }
-
-    /**
      * Leaves one of the installation's own plugins, or a default plugin of the sessions, out — for a
      * program that installs that part itself. A plugin of the kind left out that the program hands
      * over with {@link #plugin} is installed all the same.
@@ -298,6 +285,23 @@ public final class ManagementRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#setting}. */
     public <T> ManagementRuntimeBuilder setting(Setting<T> setting, T value) {
         sessionRuntimeBuilder.setting(setting, value);
+        return this;
+    }
+
+    /**
+     * As {@link SessionRuntimeBuilder#setting(Object)}: a typed setting, such as
+     * {@code PersistenceSetting.of(Persistence.POSTGRES)}, which moves every store of the installation.
+     */
+    public ManagementRuntimeBuilder setting(Object setting) {
+        return setting((String) null, setting);
+    }
+
+    /**
+     * As {@link SessionRuntimeBuilder#setting(String, Object)}: a typed setting for one name, such as
+     * {@code setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces"))}.
+     */
+    public ManagementRuntimeBuilder setting(String name, Object setting) {
+        part.typedSettings.add(new ManagementPart.TypedSetting(name, setting));
         return this;
     }
 

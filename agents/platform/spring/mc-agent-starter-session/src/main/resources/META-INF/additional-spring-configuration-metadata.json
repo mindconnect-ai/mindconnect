@@ -13,11 +13,125 @@
       "sourceType": "ai.mindconnect.agent.starter.session.LlmConfigPropertyReader"
     },
     {
-      "name": "mindconnect.persistence",
-      "type": "java.lang.String",
-      "description": "Where the installation keeps what it keeps: file, postgres or memory.",
+      "name": "mindconnect.persistence.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the installation keeps what it keeps: file, postgres or memory; every store follows it unless its own kind is set.",
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
       "defaultValue": "file"
+    },
+    {
+      "name": "mindconnect.persistence.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the stores in Postgres work on, by name (mindconnect.datasource.<name>.*); unset, the default one.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.sessions.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the sessions are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.sessions.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the sessions work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.agents.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the agents are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.agents.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the agents work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.skills.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the skills are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.skills.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the skills work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.llm-traces.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the llm traces are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.llm-traces.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the llm traces work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.todo-lists.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the todo lists are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.todo-lists.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the todo lists work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.user-memories.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the user memories are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.user-memories.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the user memories work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.migrations.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the migrations are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.migrations.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the migrations work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.llm-configs.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the llm configs are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.llm-configs.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the llm configs work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.workflows.kind",
+      "type": "ai.mindconnect.plugin.Persistence",
+      "description": "Where the workflows are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.workflows.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the workflows work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
     },
     {
       "name": "mindconnect.data.base-dir",
@@ -298,6 +412,16 @@
       "description": "Where the turns' task queue keeps its tasks: memory, file (under the data directory, durable for one process at a time) or postgres; memory unless set — it does not follow mindconnect.persistence.",
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
       "defaultValue": "memory"
+    },
+    {
+      "name": "mindconnect.persistence",
+      "type": "java.lang.String",
+      "description": "Replaced by mindconnect.persistence.kind; still read where the new key is not set.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "deprecation": {
+        "level": "warning",
+        "replacement": "mindconnect.persistence.kind"
+      }
     },
     {
       "name": "mindconnect.task-queue.store",

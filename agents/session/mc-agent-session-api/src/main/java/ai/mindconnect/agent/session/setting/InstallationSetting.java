@@ -5,7 +5,10 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.Set;
 
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.SettingService;
 import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.plugin.SharedSetting;
 
@@ -23,13 +26,9 @@ public final class InstallationSetting {
     /** Where an installation keeps its files, a folder per namespace below it. */
     public static final Setting<Path> DATA_DIRECTORY = SharedSetting.DATA_DIRECTORY;
 
-    /** Where an installation keeps what it keeps: {@code file}, {@code postgres} or {@code memory}. */
-    public static final Setting<String> PERSISTENCE = Setting.text("persistence",
-            "where the installation keeps what it keeps: file, postgres or memory").defaultsTo(FILE);
-
     /**
      * Where the turns' task queue keeps its tasks: {@code memory}, {@code file} under the data directory or
-     * {@code postgres}. Unlike the other stores it does not follow {@link #PERSISTENCE}: a queue that keeps
+     * {@code postgres}. Unlike the other stores it does not follow {@link PersistenceSetting}: a queue that keeps
      * its tasks is chosen on purpose, since a waiting turn that outlives the process is what it is for.
      */
     public static final Setting<String> TASK_QUEUE_PERSISTENCE = Setting.of("task-queue.persistence",
@@ -77,12 +76,13 @@ public final class InstallationSetting {
     }
 
     /**
-     * Where the uploads go as set, else as {@link #PERSISTENCE} says: an installation in Postgres keeps its
-     * uploads in the database too, one on files and one in memory on files — no file store keeps files in
-     * memory.
+     * Where the uploads go as set, else as the installation's {@link PersistenceSetting} says: an installation
+     * in Postgres keeps its uploads in the database too, one on files and one in memory on files — no file
+     * store keeps files in memory.
      */
     public static String fileStorePersistence(PluginRegistry registry) {
-        String withPersistence = POSTGRES.equals(registry.setting(PERSISTENCE)) ? POSTGRES : FILE;
+        Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
+        String withPersistence = persistence == Persistence.POSTGRES ? POSTGRES : FILE;
         return registry.setting(FILE_STORE_PERSISTENCE.defaultsTo(withPersistence));
     }
 

@@ -334,7 +334,7 @@ too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
-| `dataDirectory(Path)` / `store(Plugin…)` | the sessions on files under the directory, or in the stores the plugins provide (`store()` alone: memory); the turns' task queue stays in memory unless a plugin such as `FileTaskQueuePlugin` provides another |
+| `dataDirectory(Path)` / `setting(PersistenceSetting…)` | the sessions on files under the directory, or where the `PersistenceSetting` says — memory, files or Postgres, for every store or one ([Persistence](./persistence.md#choosing-the-store-with-settings)); the turns' task queue stays in memory unless a plugin such as `FileTaskQueuePlugin` provides another |
 | `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`) provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
 | `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.of(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence.md#a-store-of-your-own)), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
 | `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what the plugins provide; started and closed by the runtime |
@@ -481,8 +481,8 @@ library's version the first time the namespace is bound after the build (`migrat
 A host with more to install says so: `registry(registry)` hands in a registry of its own, and what it
 installed into it first comes before the installation's plugins (the server: its services, the LLM
 gateway, the workflows, the uploads); `scope(scopeSupplier)` replaces the calling thread's scope
-(a strict one, or one fixed namespace); `store(plugin…)` puts other stores where the files would be
-(the server's Postgres stores; none: memory, the task queue too); `without(type)` leaves one of the
+(a strict one, or one fixed namespace); `setting(PersistenceSetting.of(...))` keeps the stores in memory or in Postgres
+instead of on files (memory: the task queue too); `without(type)` leaves one of the
 installation's plugins out for a host that installs it itself — the server leaves out
 `FileTaskQueuePlugin` and keeps its own queue (`mindconnect.task-queue.*`); `userHomes()` is a server's directories — a home per
 user below the data directory, sessions within it, the instruction files, skill files and a

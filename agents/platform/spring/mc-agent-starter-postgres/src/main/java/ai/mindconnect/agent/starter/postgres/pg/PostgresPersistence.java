@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.starter.postgres.pg;
 
-import ai.mindconnect.agent.starter.session.PostgresStores;
+import ai.mindconnect.agent.starter.session.PostgresTaskQueue;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
@@ -11,20 +11,15 @@ import javax.sql.DataSource;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.management.adapter.pg.PgAgentRepositoryPlugin;
-import ai.mindconnect.agent.migration.adapter.pg.PgMigrationPlugin;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
-import ai.mindconnect.agent.skill.adapter.pg.PgSkillRepositoryPlugin;
-import ai.mindconnect.agent.tools.todo.adapter.pg.PgTodoListRepositoryPlugin;
-import ai.mindconnect.agent.tools.usermemory.adapter.pg.PgUserMemoryRepositoryPlugin;
-import ai.mindconnect.agent.trace.adapter.pg.PgLlmCallTraceRepositoryPlugin;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.adapter.pg.PgFileStoreFactory;
 import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
-import ai.mindconnect.llm.adapter.pg.PgLlmRepositoryPlugin;
+import ai.mindconnect.jdbc.plugin.DataSourceService;
+import ai.mindconnect.jdbc.plugin.HikariDataSourceService;
+import ai.mindconnect.plugin.SettingService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -35,12 +30,10 @@ import ai.mindconnect.taskqueue.TaskStore;
 import ai.mindconnect.taskqueue.jdbc.JdbcSharedStateStore;
 import ai.mindconnect.taskqueue.jdbc.JdbcTaskStore;
 import org.springframework.core.env.Environment;
-import ai.mindconnect.workflow.persistence.pg.PgWorkflowRepositoryPlugin;
 
 /**
- * Everything in the Postgres database of the registry's {@link DataSource}, a namespace column per
- * table; each repository creates its tables on first use, and the workflows kept on files before are
- * taken over.
+ * What the runtime needs beside the stores in Postgres: the {@link Sql} and the data sources they work on,
+ * and the turns' task queue in the database. Each repository creates its tables on first use.
  */
 public final class PostgresPersistence {
 
@@ -48,14 +41,25 @@ public final class PostgresPersistence {
     }
 
     /**
-     * The stores, and beside them the turns' task queue in the database, which the session starter installs
-     * where {@code mindconnect.task-queue.persistence=postgres} says so.
+     * The {@link Sql} of the default data source for the plugins that ask for it, and the uploads in the
+     * database where the file store backend says so. The stores in Postgres are found on the class path and
+     * choose themselves by their {@code PersistenceSetting}.
      */
-    public static PostgresStores stores(Environment environment) {
-        return new PostgresStores(List.of(new Database(), new PgLlmRepositoryPlugin(), new PgSessionRepositoryPlugin(),
-                new PgAgentRepositoryPlugin(), new PgSkillRepositoryPlugin(), new PgLlmCallTraceRepositoryPlugin(),
-                new PgTodoListRepositoryPlugin(), new PgUserMemoryRepositoryPlugin(), new PgWorkflowRepositoryPlugin(),
-                new PgMigrationPlugin()), new JdbcTaskQueue(environment));
+    public static Plugin database() {
+        return new Database();
+    }
+
+    /**
+     * The data sources: the default is the application's pool, every named one
+     * ({@code mindconnect.datasource.<name>.url}) a pool of its own.
+     */
+    public static Plugin dataSources() {
+        return new ApplicationDataSources();
+    }
+
+    /** The turns' task queue in the database, which the session starter installs where it is asked for. */
+    public static PostgresTaskQueue taskQueue(Environment environment) {
+        return new PostgresTaskQueue(new JdbcTaskQueue(environment));
     }
 
     /**
@@ -123,6 +127,35 @@ public final class PostgresPersistence {
             if ("postgres".equals(InstallationSetting.fileStorePersistence(registry))) {
                 registry.provide(FileStore.class, () -> new PgFileStoreFactory(registry.get(Sql.class),
                         registry.get(ScopeSupplier.class)).fileStore());
+            }
+        }
+    }
+
+    /**
+     * The data sources of the installation: the default is the application's pool, so the stores and the
+     * application share one; a named one is a HikariCP pool of its own, made on first use from
+     * {@code mindconnect.datasource.<name>.*} and closed with the runtime.
+     */
+    private static final class ApplicationDataSources implements Plugin {
+
+        private HikariDataSourceService named;
+
+        @Override
+        public String name() {
+            return "datasource-application";
+        }
+
+        @Override
+        public void install(PluginRegistry registry) {
+            named = new HikariDataSourceService(registry.get(SettingService.class));
+            registry.provide(DataSourceService.class, () -> name -> DataSourceService.isDefault(name)
+                    ? registry.get(DataSource.class) : named.get(name));
+        }
+
+        @Override
+        public void close() {
+            if (named != null) {
+                named.close();
             }
         }
     }

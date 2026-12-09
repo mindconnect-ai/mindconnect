@@ -53,7 +53,8 @@ public class RegistryAutoConfiguration {
      */
     @Bean
     Plugin registryPlugins(Environment environment, ObjectProvider<RegistryInstaller> installers) {
-        boolean postgres = "postgres".equals(environment.getProperty("mindconnect.persistence"));
+        boolean postgres = "postgres".equals(environment.getProperty("mindconnect.persistence.kind",
+                environment.getProperty("mindconnect.persistence", "file")));
         return new Plugin() {
             @Override
             public String name() {
@@ -78,7 +79,8 @@ public class RegistryAutoConfiguration {
 
         @Override
         protected List<RegistryExport> exports(Environment environment) {
-            boolean postgres = "postgres".equals(environment.getProperty("mindconnect.persistence"));
+            boolean postgres = "postgres".equals(environment.getProperty("mindconnect.persistence.kind",
+                environment.getProperty("mindconnect.persistence", "file")));
             return List.of(
                     RegistryExport.of(postgres ? "pgRegistrySourceRepository" : "registrySourceRepository",
                             RegistrySourceRepository.class).unlessPresent(),

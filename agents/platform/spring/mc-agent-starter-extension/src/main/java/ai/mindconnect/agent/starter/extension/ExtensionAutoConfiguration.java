@@ -26,7 +26,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 
 import java.util.List;
@@ -62,14 +62,14 @@ public class ExtensionAutoConfiguration {
 
     /** Their decisions on files, under {@code mindconnect.data.base-dir}. */
     @Bean
-    @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
     FileExtensionPlugin fileExtensionPlugin() {
         return new FileExtensionPlugin();
     }
 
     /** Their decisions in Postgres, on the runtime's {@code Sql}. */
     @Bean
-    @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "postgres")
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
     PgExtensionPlugin pgExtensionPlugin() {
         return new PgExtensionPlugin();
     }

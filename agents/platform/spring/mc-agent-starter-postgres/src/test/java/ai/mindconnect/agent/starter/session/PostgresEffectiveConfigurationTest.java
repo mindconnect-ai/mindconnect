@@ -22,6 +22,7 @@ import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.starter.session.PostgresTaskQueue;
 
 /**
  * What the session starter makes of a Postgres installation with the stores this starter brings, read
@@ -58,7 +59,9 @@ class PostgresEffectiveConfigurationTest {
     private ApplicationContextRunner postgres() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean(PostgresStores.class, () -> PostgresPersistence.stores(new StandardEnvironment()))
+                .withBean(PostgresTaskQueue.class, () -> PostgresPersistence.taskQueue(new StandardEnvironment()))
+                .withBean("postgresDatabase", Plugin.class, PostgresPersistence::database)
+                .withBean("postgresDataSources", Plugin.class, PostgresPersistence::dataSources)
                 .withPropertyValues(
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=acme",

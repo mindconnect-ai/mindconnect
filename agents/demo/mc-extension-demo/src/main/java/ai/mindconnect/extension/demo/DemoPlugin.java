@@ -17,8 +17,9 @@ import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
 /**
- * The demo's plugin — found through
- * {@code META-INF/services/ai.mindconnect.plugin.Plugin}, named in the
+ * The demo's plugin — found by the runtime builders through
+ * {@code META-INF/services/ai.mindconnect.plugin.Plugin} (a Spring host installs the bean of
+ * {@link DemoDungeonAutoConfiguration} instead, the same plugin once, by its name), named in the
  * manifest under {@code contributes.features}. It provides services of its
  * own ({@link LlmCallCounter}, and the {@link DiceRollRepository} on what
  * the host persists with, in the namespace of the call) and decorates one

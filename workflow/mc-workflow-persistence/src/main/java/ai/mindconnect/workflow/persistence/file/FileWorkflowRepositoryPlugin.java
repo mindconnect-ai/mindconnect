@@ -10,12 +10,18 @@ import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
 import ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /**
  * The workflows and their instances on files under the data directory, a folder per partition of the
  * registry's {@link WorkflowPartition}; the {@link WorkflowRepositoryPlugin} serves them.
  */
 public final class FileWorkflowRepositoryPlugin implements Plugin {
+
+    /** The store this plugin keeps on files, where its {@link PersistenceSetting} says {@code file}. */
+    private static final String STORE = "workflows";
 
     /**
      * The installation's data directory: the key every store on files of an installation reads, declared
@@ -34,6 +40,9 @@ public final class FileWorkflowRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
+            return;
+        }
         registry.provide(WorkflowRepositoryFactory.class, () -> new FileWorkflowRepositoryFactory(
                 registry.setting(SharedSetting.DATA_DIRECTORY),
                 registry.get(WorkflowPartition.class)::partition, registry.get(JsonMapperFactory.class)));

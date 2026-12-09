@@ -11,6 +11,15 @@ jackson ai.mindconnect.jackson.JacksonPlugin
 id-json ai.mindconnect.agent.jackson.IdJsonPlugin
 llm-json ai.mindconnect.agent.jackson.LlmJsonPlugin
 session ai.mindconnect.agent.session.plugin.SessionPlugin
+agent-repository-file ai.mindconnect.agent.management.adapter.file.FileAgentRepositoryPlugin
+llm-repository-file ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin
+migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
+session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin
+skill-repository-file ai.mindconnect.agent.skill.adapter.file.FileSkillRepositoryPlugin
+todo-repository-file ai.mindconnect.agent.tools.todo.adapter.file.FileTodoListRepositoryPlugin
+trace-repository-file ai.mindconnect.agent.trace.adapter.file.FileLlmCallTraceRepositoryPlugin
+user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
+workflow-repository-file ai.mindconnect.workflow.persistence.file.FileWorkflowRepositoryPlugin
 runtime ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin
 source-in-memory (anonymous)
 prompt-renderer (anonymous)
@@ -121,6 +130,7 @@ ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository
 ai.mindconnect.common.env.EnvVarResolver
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
 ai.mindconnect.llm.management.port.out.LlmScopeSupplier
+ai.mindconnect.plugin.SettingService
 ai.mindconnect.taskqueue.SharedStateStore
 ai.mindconnect.taskqueue.TaskQueue
 ai.mindconnect.workflow.persistence.port.WorkflowPartition
@@ -171,7 +181,26 @@ encryption.secret-key
 file-store.persistence
 migrations.enabled
 namespace
-persistence
+persistence.agents.datasource
+persistence.agents.kind
+persistence.datasource
+persistence.kind
+persistence.llm-configs.datasource
+persistence.llm-configs.kind
+persistence.llm-traces.datasource
+persistence.llm-traces.kind
+persistence.migrations.datasource
+persistence.migrations.kind
+persistence.sessions.datasource
+persistence.sessions.kind
+persistence.skills.datasource
+persistence.skills.kind
+persistence.todo-lists.datasource
+persistence.todo-lists.kind
+persistence.user-memories.datasource
+persistence.user-memories.kind
+persistence.workflows.datasource
+persistence.workflows.kind
 sessions.retention
 task-queue.cancel-grace
 task-queue.maintenance-interval

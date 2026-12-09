@@ -29,9 +29,13 @@ final class ManagementPart {
     PluginRegistry registry;
     /** {@code null} for the calling thread's scope, the namespace {@code local} where none is bound. */
     ScopeSupplier scope;
-    /** {@code null} while the stores are the files under the data directory. */
-    List<Plugin> stores;
+    /** Typed settings given in code, set on the registry before the installation's plugins are chosen. */
+    final List<TypedSetting> typedSettings = new ArrayList<>();
     final Set<Class<? extends Plugin>> left = new LinkedHashSet<>();
     final List<Tool> registryTools = new ArrayList<>();
     final List<Plugin> plugins = new ArrayList<>();
+
+    /** A record marked with {@code @SettingPrefix}, for {@code name} or unnamed ({@code null}). */
+    record TypedSetting(String name, Object value) {
+    }
 }
