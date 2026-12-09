@@ -61,7 +61,7 @@ class MixedPersistenceDemoTest {
                 .dataDirectory(data)
                 .registry(registry)
                 .setting(PersistenceSetting.of(Persistence.MEMORY))
-                .setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces"))
+                .setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))
                 .setting("traces", traces)
                 .build()) {
             ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));

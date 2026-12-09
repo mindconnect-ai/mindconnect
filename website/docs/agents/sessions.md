@@ -117,7 +117,7 @@ when the runtime was closed is handed back and runs again from its start in the 
 finished turn stays in the queue for an hour, so that whoever started it can read how it ended
 (`TurnService.findTurn`), and is removed after that — `findTurn` then returns nothing; its messages stay
 with the session (`task-queue.retention`, an hour unless set; see
-[What is kept and what is cleaned up](./retention.md)). An approval's time limit
+[What is kept and what is cleaned up](./persistence/retention.md)). An approval's time limit
 (`agent.approval.time-limit`, 10 minutes) is a task in the queue as well and holds across processes;
 a long one keeps that task on disk until it is due.
 The data directory is one process's at a time: the task queue's `task-queue/*/.lock` is released
@@ -132,8 +132,8 @@ run does not: a turn submitted, an answer to an interruption, background work an
 of an approval are only queued, and run in the next runtime with workers over the same data
 directory. A turn that crashed while running is still failed when such a queue starts.
 
-More on the stores: [Persistence](./persistence.md#turns-on-files) and
-[What is kept and what is cleaned up](./retention.md).
+More on the stores: [On files](./persistence/files.md#turns-on-files) and
+[What is kept and what is cleaned up](./persistence/retention.md).
 
 ## Renaming, editing and deleting
 

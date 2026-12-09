@@ -258,7 +258,7 @@ process), `mindconnect.migrations.enabled`, `mindconnect.agent.sub-agents.max-de
 - **`mc` ends an approval nobody answers after seven days**
   (`MC_APPROVAL_TIME_LIMIT`, e.g. `12h`, `30d`, `-1s` for none).
 
-[What is kept and what is cleaned up](./retention.md) lists every retention
+[What is kept and what is cleaned up](./persistence/retention.md) lists every retention
 and what is not cleaned up automatically.
 
 ## Default model
@@ -346,6 +346,6 @@ What you do by hand:
 
 - [Choose your level](./choose-your-level.md) — which builder for which program.
 - [Architecture](./architecture.md), [Many users and namespaces](./many-users.md) and [Spring Boot](./spring-starter.md).
-- [Persistence](./persistence.md) — the stores and their keys.
-- [What is kept and what is cleaned up](./retention.md) — retentions and time limits.
+- [Persistence](./persistence/index.md) — the stores and their keys.
+- [What is kept and what is cleaned up](./persistence/retention.md) — retentions and time limits.
 - The full list of changes: the @mc.version@ section of `CHANGELOG.md`.

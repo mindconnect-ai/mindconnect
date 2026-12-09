@@ -29,7 +29,7 @@ class SettingServiceTest {
                 "pool.timeout", "20s", "pool.directory", "/tmp/x", "pool.shared", "true", "pool.hosts", "a, b,,c",
                 "pool.kind", "Postgres")).get(PoolSetting.class);
 
-        assertThat(pool).isEqualTo(new PoolSetting("jdbc:x", new Secret("s3cret"), 3, Duration.ofSeconds(20),
+        assertThat(pool).isEqualTo(new PoolSetting("jdbc:x", Secret.of("s3cret"), 3, Duration.ofSeconds(20),
                 Path.of("/tmp/x"), true, List.of("a", "b", "c"), Persistence.POSTGRES));
         assertThat(pool.password()).hasToString("******");
     }
@@ -78,7 +78,7 @@ class SettingServiceTest {
                 "persistence.llm-traces.datasource", "traces"));
         assertThat(mixed.get(PersistenceSetting.class, "sessions")).isEqualTo(PersistenceSetting.of(Persistence.MEMORY));
         assertThat(mixed.get(PersistenceSetting.class, "llm-traces"))
-                .isEqualTo(new PersistenceSetting(Persistence.POSTGRES, "traces"));
+                .isEqualTo(PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"));
     }
 
     @Test

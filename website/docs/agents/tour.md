@@ -230,12 +230,12 @@ try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
         .dataDirectory(data)
         .registry(registry)
         .setting(PersistenceSetting.of(Persistence.MEMORY))
-        .setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces"))
+        .setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))
         .setting("traces", traces)
         .build()) {
 ```
 
-Guide: [Choosing where data is stored](./choosing-the-store.md).
+Guide: [Choosing where data is stored](./persistence/index.md).
 
 ## Spring Boot
 

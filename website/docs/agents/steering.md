@@ -94,7 +94,7 @@ turnService.cancel(turnId);                                         // stop it; 
 - A turn outlives the process only on a durable queue: with sessions on files
   (`dataDirectory(...)`), install `FileTaskQueuePlugin` too, and a turn
   waiting for an approval is found by `turnService.findUnfinishedTurn(sessionId)` after a
-  restart and answered with `resume` (see [Persistence](./persistence.md#turns-on-files)).
+  restart and answered with `resume` (see [On files](./persistence/files.md#turns-on-files)).
 - `steer` names the turn: the id `submit` returned, or the one
   `turnService.findUnfinishedTurn(sessionId)` finds. The turn reads the message — text, with
   an image or a document beside it — between two rounds: after the tool calls of the

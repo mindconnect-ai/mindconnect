@@ -20,4 +20,9 @@ public record PersistenceSetting(@Formerly("persistence") @DefaultValue("file") 
     public static PersistenceSetting of(Persistence kind) {
         return new PersistenceSetting(kind, null);
     }
+
+    /** This setting, on the data source named {@code datasource}; {@code null} for the default. */
+    public PersistenceSetting withDatasource(String datasource) {
+        return new PersistenceSetting(kind, datasource);
+    }
 }

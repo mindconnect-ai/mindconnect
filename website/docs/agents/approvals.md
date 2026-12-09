@@ -189,7 +189,7 @@ the call with its state (`ToolCallState`, read from the messages by `TurnHistory
 `ToolCallListener` what the call asks or ends with, which writes the question or the result into the
 journal. That the first answer counts rests on changing a stored message in one step: a `TurnJournal` of
 your own does it in `updateMessageMetadata`, a session store in the message repository's `update`
-([a store of your own](./persistence.md#a-store-of-your-own)).
+([a store of your own](./persistence/custom-store.md)).
 
 An answered turn goes on where it stood — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent

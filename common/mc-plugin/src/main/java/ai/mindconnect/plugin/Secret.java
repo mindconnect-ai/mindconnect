@@ -6,6 +6,11 @@ package ai.mindconnect.plugin;
  */
 public record Secret(String value) {
 
+    /** {@code value}, masked. */
+    public static Secret of(String value) {
+        return new Secret(value);
+    }
+
     @Override
     public String toString() {
         return "******";

@@ -11,6 +11,10 @@ operations**, this is the whole cluster story: several JVMs pointing their
 `LocalTaskQueue` at the same database *are* the cluster. There is no broker,
 no leader election, no extra queue service.
 
+This page is the queue on its own. The agents' turns choose their queue with
+`mindconnect.task-queue.persistence` — see
+[Choosing where data is stored](../agents/persistence/index.md#areas-with-a-switch-of-their-own).
+
 ```xml
 <dependency>
   <groupId>ai.mindconnect</groupId>

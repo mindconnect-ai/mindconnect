@@ -243,7 +243,7 @@ public final class SessionRuntimeBuilder {
 
     /**
      * A typed setting for one name given in code, such as
-     * {@code setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces"))}: what
+     * {@code setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))}: what
      * {@code persistence.llm-traces.*} says, ahead of every setting source; what it leaves {@code null} falls
      * back to the unnamed setting.
      */

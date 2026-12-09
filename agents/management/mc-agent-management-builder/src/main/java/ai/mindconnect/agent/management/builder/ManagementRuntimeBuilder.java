@@ -298,7 +298,7 @@ public final class ManagementRuntimeBuilder {
 
     /**
      * As {@link SessionRuntimeBuilder#setting(String, Object)}: a typed setting for one name, such as
-     * {@code setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces"))}.
+     * {@code setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))}.
      */
     public ManagementRuntimeBuilder setting(String name, Object setting) {
         part.typedSettings.add(new ManagementPart.TypedSetting(name, setting));

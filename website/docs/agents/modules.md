@@ -38,7 +38,7 @@ management, the session and the tools know no management, and nothing outside
 
 A module's own adapters lie beside it: `-file` keeps its data on files (through
 `mc-file-repo`), `-pg` on Postgres (through `mc-jdbc`, plain JDBC, no ORM — see
-[Persistence](./persistence.md#postgres)), `-api` holds the interfaces and values
+[Postgres](./persistence/postgres.md)), `-api` holds the interfaces and values
 only. The last column names the foreign libraries a module brings at compile
 scope; the SLF4J API, which most modules log through, is left out.
 

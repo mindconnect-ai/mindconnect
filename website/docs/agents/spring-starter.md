@@ -11,24 +11,13 @@ Needs: [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) beside `spring
 
 `mc-agent-starter-session` puts the runtime together inside a Spring Boot application: its
 auto-configuration (`SessionAutoConfiguration`) runs `ManagementRuntimeBuilder` with the stores
-`mindconnect.persistence` names (`file`, the default, `postgres` or `memory`), the models, the tools and
-the users. What the builder does is on [Many users and namespaces](./many-users.md); this page says
-what goes in and what comes out.
+`mindconnect.persistence.kind` names (`file`, the default, `postgres` or `memory`), the models, the
+tools and the users. What the builder does is on [Many users and namespaces](./many-users.md); this
+page says what goes in and what comes out.
 
-Every store choice is `mindconnect.<area>.persistence` with the values `memory`, `file` and
-`postgres`, where the area has a store of that kind: `persistence` for the stores of sessions,
-agents, skills and the rest; `file-store.persistence` for the uploads and
-`vector-store.persistence` for the vector indexes, which follow `persistence` when not set; and
-`task-queue.persistence` for the turns' task queue, which does not: it stays in `memory` unless
-it is set, whatever `persistence` says. A value no store exists for is refused at start with
-the values there are. The former keys and values (`task-queue.store=jdbc`,
-`file-store.backend=filesystem`, `vector-store.backend=pgvector`,
-`agent.task-queue.run-workers`) are still read in @mc.version@, each with one warning at start naming
-its replacement — see [Environment variables](./environment-variables.md).
-
-How long finished turns stay in the task queue (`mindconnect.task-queue.retention`, an hour) and
-how long idle sessions are kept (`mindconnect.sessions.retention`, a day in memory, for good on
-files and in Postgres) is on [What is kept and what is cleaned up](./retention.md).
+Where the stores, the task queue, the uploads and the vector indexes keep their data, and the keys
+for it, is on [Choosing where data is stored](./persistence/index.md); how long what is kept stays,
+on [What is kept and what is cleaned up](./persistence/retention.md).
 
 ## One dependency
 
@@ -59,7 +48,7 @@ The bundle brings what the session starter leaves to the application: Pebble for
 instructions (`mc-agent-loop-pebble`) and JTokkit for token counts (`mc-agent-plugin-jtokkit`) —
 optional in `mc-agent-starter-session`, which installs each where its library is on the class
 path. The Postgres stores, the driver and the pool come only with `mc-agent-starter-postgres`;
-`mindconnect.persistence=postgres` without it stops the start with a message naming it.
+`mindconnect.persistence.kind=postgres` without it stops the start with a message naming it.
 
 The smallest application is `SpringBootDemo` in
 [`mc-agent-spring-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-spring-demo).
@@ -167,7 +156,7 @@ are listed above.
 auto-configuration runs `ManagementRuntimeBuilder`, which holds the plugin list
 and its order; the starter hands in what is Spring's — the settings source, the
 scope, the queue, the model bundle, the users', namespaces' and extensions'
-`Plugin` beans — and the stores by `mindconnect.persistence`
+`Plugin` beans — and the stores by `mindconnect.persistence.kind`
 (`file`, the default, `postgres` or `memory`), the scope from the namespace
 starter — so the runtime works in the namespace of each request — and the
 settings are the `mindconnect.*` properties they always were

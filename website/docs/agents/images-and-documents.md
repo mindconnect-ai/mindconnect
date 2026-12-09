@@ -36,7 +36,7 @@ carry the bytes inline: `Image.of(bytes, mediaType)` and `Image.of(path)` (png, 
 `Document.of(bytes, mediaType, name)` and `Document.of(path)` (pdf, txt, md, csv, html, json),
 `Audio.of(bytes, mediaType)` and `Audio.of(path)` (mp3, wav, m4a, ogg, webm, flac). A part that
 lives elsewhere is built with its record constructor and a `MediaSource` — `Url(url)` or
-`FileId(id)` of the [file store](./persistence.md):
+`FileId(id)` of the [file store](./persistence/index.md#areas-with-a-switch-of-their-own):
 `new ContentPart.Document(new ContentPart.MediaSource.FileId(id), "offer.pdf")`. Whether a model
 reads a part depends on the model; the session keeps every part with the message.
 

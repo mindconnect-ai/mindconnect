@@ -54,10 +54,20 @@ const sidebars = {
           type: 'category',
           label: 'Run & operate',
           items: [
-            'agents/choosing-the-store',
-            'agents/persistence',
+            {
+              type: 'category',
+              label: 'Persistence',
+              link: {type: 'doc', id: 'agents/persistence/index'},
+              items: [
+                'agents/persistence/files',
+                'agents/persistence/postgres',
+                'agents/persistence/retention',
+                'agents/persistence/migrations',
+                'agents/persistence/custom-store',
+                'agents/persistence/how-it-works',
+              ],
+            },
             'agents/memory',
-            'agents/retention',
             'agents/authentication',
             'agents/llm-gateway',
             'agents/registry',

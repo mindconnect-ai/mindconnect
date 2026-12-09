@@ -21,6 +21,29 @@ public record DataSourceSetting(@Formerly("postgres.url") String url, @Formerly(
 
     /** A data source at {@code url} with a user and a password, pooled as the default says. */
     public static DataSourceSetting of(String url, String username, String password) {
-        return new DataSourceSetting(url, username, password == null ? null : new Secret(password), null);
+        return of(url).withUsername(username).withPassword(password);
+    }
+
+    /**
+     * A data source at {@code url}; as a named one it takes its user, password and pool size from the
+     * default.
+     */
+    public static DataSourceSetting of(String url) {
+        return new DataSourceSetting(url, null, null, null);
+    }
+
+    /** This data source, with {@code username}; {@code null} takes it from the default. */
+    public DataSourceSetting withUsername(String username) {
+        return new DataSourceSetting(url, username, password, poolSize);
+    }
+
+    /** This data source, with {@code password}; {@code null} takes it from the default. */
+    public DataSourceSetting withPassword(String password) {
+        return new DataSourceSetting(url, username, password == null ? null : Secret.of(password), poolSize);
+    }
+
+    /** This data source, holding at most {@code poolSize} connections. */
+    public DataSourceSetting withPoolSize(int poolSize) {
+        return new DataSourceSetting(url, username, password, poolSize);
     }
 }

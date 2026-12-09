@@ -54,8 +54,8 @@ Each level builds on the one before; take the first that does what you need.
   on files or in Postgres. A new runtime over the same data finds the turn that
   waits for an approval and finishes it. The queue is in memory unless you
   choose one of these, and so is the queue of `DirectorySessionRuntimeBuilder`.
-  See [Persistence](./agents/persistence.md) and
-  [What is kept and what is cleaned up](./agents/retention.md).
+  See [Persistence](./agents/persistence/index.md) and
+  [What is kept and what is cleaned up](./agents/persistence/retention.md).
 - **A runtime configured by directories.** `DirectorySessionRuntimeBuilder`
   reads `AGENTS.md`, skills, agents and `settings.json` from a home directory
   and from each project's `.mindconnect/`; the project may only narrow the

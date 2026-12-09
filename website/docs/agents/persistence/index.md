@@ -1,6 +1,6 @@
 ---
 title: Choosing where data is stored
-description: Switch every store between memory, files and Postgres with one setting, put one store such as the LLM traces somewhere else, name a second data source — in code and as Spring properties.
+description: Switch every store between memory, files and Postgres with one setting, put one store such as the LLM traces somewhere else, name a second data source — in code, as properties, in Spring and in the shipped apps.
 ---
 
 # Choosing where data is stored
@@ -8,13 +8,13 @@ description: Switch every store between memory, files and Postgres with one sett
 Demos: `SessionPersistenceDemoTest`, `ManagementPersistenceDemoTest`, `MixedPersistenceDemoTest` and
 `AgentAndSkillSourcesDemoTest` in `agents/demo/mc-agent-settings-demo`.
 
-Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles) (or `mc-agent-bundle`) and, for
-Postgres, [the `-pg` modules and the Postgres driver](./dependencies.md#add-ons-without-a-bundle).
+Needs: [`mc-agent-management-bundle`](../dependencies.md#the-bundles) (or `mc-agent-bundle`) and, for
+Postgres, [the `-pg` modules and the Postgres driver](../dependencies.md#add-ons-without-a-bundle).
 
 Sessions, messages, stored agents and skills, LLM traces, todo lists, user memories and the
 migration log are each kept by a **store**. Where a store keeps its data is one setting,
 `PersistenceSetting`: `MEMORY`, `FILE` or `POSTGRES`. Your program stays the same; only the setting
-changes. How the stores are built behind that is on [Persistence](./persistence.md).
+changes. How the stores are built behind that is on [How persistence works](./how-it-works.md).
 
 The demos of this page are tests, not programs with a `main`, and need no model key. The Postgres
 parts run against `MC_JDBC_TEST_URL` (by default `jdbc:postgresql://localhost:5433/postgres`) and are
@@ -23,6 +23,13 @@ skipped when no database answers:
 ```bash
 mvn -pl agents/demo/mc-agent-settings-demo test
 ```
+
+## The default
+
+With nothing set, every store is on files under the data directory — `dataDirectory(path)` in code,
+`mindconnect.data.base-dir` (default `data/`) in Spring. A `SessionRuntimeBuilder` without a data
+directory keeps everything in memory. What lies where on disk, and what a restart finds, is on
+[On files](./files.md).
 
 ## Every store at once
 
@@ -66,9 +73,6 @@ SessionId session = haveOneTurn(PersistenceSetting.of(Persistence.POSTGRES), dat
 `DemoDatabase.freshSchema()` makes an empty schema for each run and answers with
 `DataSourceSetting.of(url, user, password)`.
 
-With nothing set, every store is on files under the data directory. A `SessionRuntimeBuilder`
-without a data directory keeps everything in memory.
-
 `ManagementRuntimeBuilder` takes the same settings, and one `PersistenceSetting` moves every store
 of the installation (`ManagementPersistenceDemoTest`):
 
@@ -96,7 +100,7 @@ try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
         .dataDirectory(data)
         .registry(registry)
         .setting(PersistenceSetting.of(Persistence.MEMORY))
-        .setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces"))
+        .setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))
         .setting("traces", traces)
         .build()) {
 ```
@@ -107,7 +111,7 @@ Read the three settings from the top:
 - `setting("llm-traces", …)` is for the store `llm-traces` alone: Postgres, on the data source named
   `traces`;
 - `setting("traces", traces)` is that data source, a `DataSourceSetting`. What a named data source
-  leaves out — the user, say — comes from the default one.
+  leaves out — the user, say, in `DataSourceSetting.of(url)` — comes from the default one.
 
 A named setting is read first, component by component, and what it leaves `null` comes from the
 unnamed one. The same without a database keeps the traces alone on files, so they outlive the
@@ -140,6 +144,11 @@ datasource.traces.url=jdbc:postgresql://db/traces
 | `persistence[.<store>].datasource` | a name | the data source a store in Postgres works on; unset, the default |
 | `datasource.url`, `.username`, `.password`, `.pool-size` (formerly `postgres.*`, still read) | | the default data source; `pool-size` defaults to 10 |
 | `datasource.<name>.url`, … | | a named data source; what it leaves out comes from the default |
+| `task-queue.persistence` (Spring only; formerly `task-queue.store`) | `memory` (default), `file`, `postgres` | the turns' task queue, see [below](#areas-with-a-switch-of-their-own) |
+| `file-store.persistence` (formerly `file-store.backend`) | `file`, `postgres`, or a backend of the SPI | the uploads; unset, `postgres` under Postgres persistence and `file` otherwise |
+| `vector-store.persistence` (formerly `vector-store.backend`) | `file`, `postgres` | the vector indexes; unset, as the persistence says |
+
+### In Spring
 
 In a Spring application each key is a property under `mindconnect.`:
 
@@ -159,9 +168,14 @@ mindconnect:
 
 Here every store is in Postgres, and the traces are in a second database. The Spring starter's
 default data source is the application's own pool; a named one is a pool of its own.
+`mindconnect.persistence.kind=postgres` without `mc-agent-starter-postgres` on the class path stops
+the start with a message naming it.
+
+### In the shipped apps
 
 The shipped apps (the Admin UI, the agent server) read the default from environment variables, in
-the `start.sh` scripts from the git-ignored `mc.env`:
+the `start.sh` scripts from the git-ignored `mc.env`. Their `application.yaml` binds them to the
+former keys `mindconnect.persistence` and `mindconnect.postgres.*`, which are still read:
 
 ```bash
 MC_PERSISTENCE=postgres                                   # default: file
@@ -169,6 +183,34 @@ MC_POSTGRES_URL=jdbc:postgresql://localhost:5432/mindconnect
 MC_POSTGRES_USER=mindconnect
 MC_POSTGRES_PASSWORD=…
 ```
+
+Every variable: [Environment variables](../environment-variables.md).
+
+## Areas with a switch of their own
+
+Three areas do not follow `persistence.kind` alone:
+
+- **The turns' task queue.** `ManagementRuntimeBuilder` keeps it on files where `persistence.kind`
+  is `file`, and in memory otherwise. A `SessionRuntimeBuilder` keeps it in memory unless a plugin
+  such as `FileTaskQueuePlugin` brings another ([Turns on files](./files.md#turns-on-files)). A Spring
+  application reads `mindconnect.task-queue.persistence` (`memory`, the default, `file` or
+  `postgres`) whatever the persistence says; the Spring CLI sets `file`. `postgres` needs
+  `mindconnect.persistence.kind=postgres` and is what several nodes on one queue need. The queue
+  alone, without agents: [JDBC persistence & clustering](../../taskqueue/persistence-and-clustering.md).
+- **Uploaded files** go where `file-store.persistence` says: `file` under the data directory,
+  `postgres` (table `mc_file`) or a backend registered for the file store SPI. Unset, into the
+  database under Postgres persistence and onto the filesystem otherwise — records in Postgres and
+  files on a volume is a valid pairing.
+- **The vector indexes** go where `vector-store.persistence` says: `postgres` (pgvector) or `file`.
+  Unset, they are in the database `vector-store.url` names when one is set, else in the
+  application's database under Postgres persistence, and on files otherwise. See
+  [Knowledge](../knowledge.md#the-embedding-index).
+
+The users, their API tokens and credentials of a Spring installation are kept by the persistence
+starters — `mc-agent-starter-file` or `mc-agent-starter-postgres`, following
+`mindconnect.persistence.kind`. What has no database form — workflow scratch files, the embedding
+index without pgvector, code-execution mounts — stays under the data directory
+([Postgres](./postgres.md#what-stays-on-disk)).
 
 ## What the class path must contain
 
@@ -196,31 +238,20 @@ own kind. A store no plugin provides stays in memory.
 - **Postgres in Spring Boot**: `mc-agent-starter-postgres` beside `mc-agent-starter-bundle`. It
   brings every `-pg` module, `mc-jdbc-plugin` and the driver.
 
-The full list of modules is on [Dependencies & bundles](./dependencies.md#add-ons-without-a-bundle).
-
-## What does not follow the setting
-
-- **The turns' task queue** has its own key, `task-queue.persistence` (`memory`, `file`,
-  `postgres`). `ManagementRuntimeBuilder` puts it on files where `persistence.kind` is `file`; a
-  Spring application keeps it in memory unless the key says otherwise. Several nodes on one queue
-  need `postgres`. See [Turns on files](./persistence.md#turns-on-files).
-- **Uploaded files** go where `file-store.persistence` says; unset, into the database under
-  Postgres persistence and onto the filesystem otherwise.
-- **The users, their API tokens and credentials** of a Spring installation are kept by the
-  persistence starters: `mc-agent-starter-file` or `mc-agent-starter-postgres`, following
-  `mindconnect.persistence.kind`.
-- **What has no database form** — workflow scratch files, the embedding index without pgvector,
-  code-execution mounts — stays under the data directory.
+The full list of modules is on [Dependencies & bundles](../dependencies.md#add-ons-without-a-bundle).
 
 ## Stored agents and skills beside files
 
 Wherever the stored agents and skills are kept, the user's home and the project a session works in
 can add their own as files. `AgentAndSkillSourcesDemoTest` keeps the stored ones in Postgres or on
-files and shows which one wins a name; see [Skills](./skills.md) and
-[Sub-agents](./sub-agents.md).
+files and shows which one wins a name; see [Skills](../skills.md) and
+[Sub-agents](../sub-agents.md).
 
 ## Next
 
-- [Persistence](./persistence.md): the ports, how each store keeps its data, migrations, a store
-  of your own.
-- [What is kept and what is cleaned up](./retention.md).
+- [On files](./files.md) — the data directory, turns that outlive the process.
+- [Postgres](./postgres.md) — tables, what stays on disk, moving an installation.
+- [What is kept and what is cleaned up](./retention.md) — retentions and time limits.
+- [Migrations](./migrations.md) — what a new version changes in stored data.
+- [A store of your own](./custom-store.md) — your own database behind the ports.
+- [How persistence works](./how-it-works.md) — ports, plugins, typed settings.

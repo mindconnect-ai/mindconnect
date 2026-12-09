@@ -14,7 +14,6 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.SettingSource;
-import ai.mindconnect.plugin.Secret;
 import ai.mindconnect.plugin.SettingService;
 
 class HikariDataSourcePluginTest {
@@ -37,7 +36,7 @@ class HikariDataSourcePluginTest {
                 "postgres.password", "pw", "postgres.pool-size", "4")).get(SettingService.class);
 
         assertThat(settings.get(DataSourceSetting.class))
-                .isEqualTo(new DataSourceSetting("jdbc:postgresql://db/app", "app", new Secret("pw"), 4));
+                .isEqualTo(DataSourceSetting.of("jdbc:postgresql://db/app", "app", "pw").withPoolSize(4));
         assertThat(settings.get(DataSourceSetting.class).toString()).doesNotContain("pw,");
     }
 
@@ -47,7 +46,7 @@ class HikariDataSourcePluginTest {
                 "datasource.traces.url", "jdbc:postgresql://db/traces")).get(SettingService.class);
 
         assertThat(settings.get(DataSourceSetting.class, "traces"))
-                .isEqualTo(new DataSourceSetting("jdbc:postgresql://db/traces", "app", null, 10));
+                .isEqualTo(DataSourceSetting.of("jdbc:postgresql://db/traces").withUsername("app").withPoolSize(10));
     }
 
     @Test
