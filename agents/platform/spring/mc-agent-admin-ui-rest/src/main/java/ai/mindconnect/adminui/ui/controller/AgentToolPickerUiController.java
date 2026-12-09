@@ -62,7 +62,7 @@ public class AgentToolPickerUiController {
         this.toolRegistry = toolRegistry;
         this.form = new AgentForm(objectMapper);
         this.detail = detail;
-        this.agentToolUpdate = new AgentToolUpdate(agentManagement, detail);
+        this.agentToolUpdate = AgentToolUpdate.of(registry, detail);
         this.connectionChips = new ConnectionChips(toolRegistry, connections.getIfAvailable(() -> ChatConnections.NONE));
     }
 

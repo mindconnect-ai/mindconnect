@@ -23,6 +23,8 @@ final class LlmConfigForm {
 
     /** What the form shows in place of a stored key; sent back unchanged, it means "keep the key". */
     static final String MASKED_KEY = SecretText.MASKED;
+    /** Why a masked key is not kept: the stored key goes only to the stored base URL. */
+    static final String KEY_FOR_NEW_BASE_URL = "Enter the key again for a new base URL.";
 
     private LlmConfigForm() {
     }
@@ -44,7 +46,7 @@ final class LlmConfigForm {
                 provider,
                 isAlias ? null : body.str("model"),
                 isAlias ? null : body.str("baseUrl"),
-                isAlias ? null : apiKey(existing, provider, body.str("apiKey")),
+                isAlias ? null : apiKey(existing, provider, keptOnlyForItsBaseUrl(existing, provider, body)),
                 body.dbl("defaultTemperature", isNew ? 0.7 : existing.defaultTemperature()),
                 body.num("maxOutputTokens", isNew ? 4096 : existing.maxOutputTokens()),
                 additionalParamsFrom(body, isNew ? Map.of() : existing.additionalParams(), provider),
@@ -73,6 +75,37 @@ final class LlmConfigForm {
             return LlmConfigService.storedKey(existing, provider, null);
         }
         return MASKED_KEY.equals(formKey) ? existing.apiKey() : formKey;
+    }
+
+    /**
+     * The form's key, refused when it is the mask and the base URL changed: the stored key would
+     * go with the next call to a host it was never meant for — the same rule as the model list.
+     *
+     * @throws IllegalArgumentException with {@link #KEY_FOR_NEW_BASE_URL}
+     */
+    static String keptOnlyForItsBaseUrl(LlmConfig existing, LlmModelProvider provider, FormBody body) {
+        String formKey = body.str("apiKey");
+        if (existing != null && MASKED_KEY.equals(formKey) && existing.apiKey() != null
+                && !sameHost(provider, body.str("baseUrl"), existing)) {
+            throw new IllegalArgumentException(KEY_FOR_NEW_BASE_URL);
+        }
+        return formKey;
+    }
+
+    /**
+     * Whether a call with {@code provider} at {@code baseUrl} goes where {@code stored}'s calls go:
+     * a blank base URL is the provider's default, a trailing slash no difference.
+     */
+    static boolean sameHost(LlmModelProvider provider, String baseUrl, LlmConfig stored) {
+        String asked = provider == null ? baseUrl : provider.baseUrlOr(baseUrl);
+        String saved = stored.provider() == null ? stored.baseUrl() : stored.provider().baseUrlOr(stored.baseUrl());
+        return normalized(asked).equals(normalized(saved));
+    }
+
+    private static String normalized(String baseUrl) {
+        if (baseUrl == null) return "";
+        String stripped = baseUrl.strip();
+        return stripped.endsWith("/") ? stripped.substring(0, stripped.length() - 1) : stripped;
     }
 
     /** The form's provider, which a non-alias config must have. */

@@ -199,14 +199,14 @@ class NamespaceServiceTest {
         DefaultNamespaceService withStore = new DefaultNamespaceService(repository, Namespace.DEFAULT,
                 Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
                 id -> id.equals(UserId.of("g")) ? Optional.of(Email.of("guest@example.com")) : Optional.empty(),
-                "local");
+                "local", List.of());
         assertThat(withStore.role(UserId.of("g"), ACME)).contains(NamespaceRole.USER);
     }
 
     @Test
     void aBareNameBecomesAnAddressAtTheInstallationsDomain() {
         DefaultNamespaceService erni = new DefaultNamespaceService(repository, Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC),
-                List.of(), id -> Optional.empty(), "@erni.mindconnect.ai");
+                List.of(), id -> Optional.empty(), "@erni.mindconnect.ai", List.of());
 
         assertThat(erni.address("David")).isEqualTo(Email.of("david@erni.mindconnect.ai"));
         assertThat(erni.address("guest@example.com")).isEqualTo(Email.of("guest@example.com"));
@@ -479,5 +479,24 @@ class NamespaceServiceTest {
         assertThat(again.namespace().label()).isEqualTo("ERNI AI");
         assertThat(again.namespace().admins()).as("a configuration edited later does not reshuffle a namespace")
                 .containsExactly(DAVIDS);
+    }
+
+    private DefaultNamespaceService creatingFor(NamespaceGrants grants) {
+        return new DefaultNamespaceService(repository, Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC), List.of(),
+                id -> Optional.empty(), "local", grants);
+    }
+
+    @Test
+    void nobodyMayCreateANamespaceWhereTheInstallationListsNoCreator() {
+        assertThat(creatingFor(NamespaceGrants.of()).mayCreate(DAVID)).isFalse();
+    }
+
+    @Test
+    void aListedAddressMayCreate_andAStarLetsEverybody() {
+        DefaultNamespaceService listed = creatingFor(NamespaceGrants.of().withCreators(List.of(DAVIDS)));
+
+        assertThat(listed.mayCreate(DAVID)).isTrue();
+        assertThat(listed.mayCreate(ALICE)).isFalse();
+        assertThat(creatingFor(NamespaceGrants.of().withEveryoneCreating(true)).mayCreate(BOB)).isTrue();
     }
 }

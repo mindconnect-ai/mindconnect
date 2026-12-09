@@ -4,6 +4,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.common.TestOnly;
+import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.util.encryption.EncryptionHelper;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
@@ -83,19 +84,25 @@ public final class DefaultVectorStores implements VectorStores {
         this(defaultTemplate, fileRegistries(baseDir, json), new LegacyVectorStores(baseDir, null, json),
                 new Host(baseDir, null, null, builtIn(FILE, null, null, null), "file persistence", null,
                         json),
-                llmEmbeddingGateway, llmConfigRepository, scope);
+                new EmbeddingModels(llmEmbeddingGateway, llmConfigRepository, EnvVarResolver.system()),
+                EnvVarResolver.system(), scope);
     }
 
+    /**
+     * @param environment where a {@code ${VAR}} in an index definition's password is looked up: a
+     *                    namespace writes the definition and the URL it is sent to, so on a server
+     *                    the variables the operator allows, never the whole process environment
+     */
     DefaultVectorStores(VectorStoreTemplate defaultTemplate, Function<Namespace, VectorStoreRegistry> openRegistry,
-                        LegacyVectorStores legacy, Host host, LlmEmbeddingGateway llmEmbeddingGateway, LlmConfigRepository llmConfigRepository,
-                        ScopeSupplier scope) {
+                        LegacyVectorStores legacy, Host host, EmbeddingModels embeddingModels,
+                        EnvVarResolver environment, ScopeSupplier scope) {
         this.defaultTemplate = defaultTemplate;
         this.openRegistry = openRegistry;
         this.legacy = legacy;
         this.host = host;
         this.databases = new IndexDatabases(host.runtimeDb(), host.builtIn().get(IndexDefinition.DEFAULT),
-                host.encryption());
-        this.embeddingModels = new EmbeddingModels(llmEmbeddingGateway, llmConfigRepository);
+                host.encryption(), environment);
+        this.embeddingModels = embeddingModels;
         this.scope = java.util.Objects.requireNonNull(scope, "scope");
     }
 
@@ -150,8 +157,11 @@ public final class DefaultVectorStores implements VectorStores {
                 : new PostgresVectorStores(sql, baseDir, json)::open;
         Host host = new Host(baseDir, sql, runtimeDb, builtIn, fileReason,
                 env.get(EncryptionHelper.class).orElse(null), json);
+        // The runtime's chain; a library without one reads the process environment it runs in.
+        EnvVarResolver environment = env.get(EnvVarResolver.class).orElseGet(EnvVarResolver::system);
         return Optional.of(new DefaultVectorStores(defaultTemplate, registries,
-                new LegacyVectorStores(baseDir, runtimeDb, json), host, llmEmbeddingGateway, llmConfigRepository,
+                new LegacyVectorStores(baseDir, runtimeDb, json), host,
+                new EmbeddingModels(llmEmbeddingGateway, llmConfigRepository, environment), environment,
                 // The host's scope, else the default namespace.
                 env.get(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
     }
@@ -261,7 +271,7 @@ public final class DefaultVectorStores implements VectorStores {
         String password = index.password();
         // Kept encrypted like an LLM config's key; a ${VAR} placeholder stays as it is.
         if (password != null && host.encryption() != null
-                && !ai.mindconnect.common.env.EnvVarResolver.containsPlaceholder(password)) {
+                && !EnvVarResolver.containsPlaceholder(password)) {
             index = index.withPassword(password.startsWith(EncryptionHelper.ENC)
                     ? host.encryption().reencryptEarlierScheme(password)
                     : host.encryption().encryptTagged(password));

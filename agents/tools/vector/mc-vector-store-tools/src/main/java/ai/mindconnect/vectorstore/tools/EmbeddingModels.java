@@ -12,10 +12,14 @@ final class EmbeddingModels {
 
     private final LlmEmbeddingGateway llmEmbeddingGateway;
     private final LlmConfigRepository llmConfigRepository;
+    /** Where a model's {@code ${VAR}} is looked up, as the gateway looks it up. */
+    private final EnvVarResolver environment;
 
-    EmbeddingModels(LlmEmbeddingGateway llmEmbeddingGateway, LlmConfigRepository llmConfigRepository) {
+    EmbeddingModels(LlmEmbeddingGateway llmEmbeddingGateway, LlmConfigRepository llmConfigRepository,
+                    EnvVarResolver environment) {
         this.llmEmbeddingGateway = llmEmbeddingGateway;
         this.llmConfigRepository = llmConfigRepository;
+        this.environment = environment;
     }
 
     /** {@code provider:model}, the key a store's vectors are compared under. */
@@ -41,9 +45,9 @@ final class EmbeddingModels {
      * {@code ${EMBEDDING_MODEL:…}}, and the key must follow the variable — else
      * a store would keep comparing against vectors of the model it named before.
      */
-    private static String resolved(String model) {
+    private String resolved(String model) {
         try {
-            return EnvVarResolver.system().resolve(model);
+            return environment.shared().resolve(model);
         } catch (IllegalStateException e) {
             return model;
         }

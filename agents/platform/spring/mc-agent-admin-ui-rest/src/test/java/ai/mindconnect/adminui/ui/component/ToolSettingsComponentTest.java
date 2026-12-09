@@ -35,7 +35,7 @@ class ToolSettingsComponentTest {
         // The point of this test: it did not. With no resolvable source the
         // form rendered no parameter fields, and the next save — switching
         // the tool off, say — silently dropped every parameter override.
-        ToolSettings stored = new ToolSettings(null, null, Map.of("query", "Gmail search syntax"));
+        ToolSettings stored = new ToolSettings(null, null, Map.of("query", "Gmail search syntax"), null);
 
         String json = renderedJson(stored, Map.of());
 
@@ -45,7 +45,7 @@ class ToolSettingsComponentTest {
 
     @Test
     void an_override_for_a_parameter_the_tool_lost_stays_visible_and_says_so() throws Exception {
-        ToolSettings stored = new ToolSettings(null, null, Map.of("maxResults", "at most 20"));
+        ToolSettings stored = new ToolSettings(null, null, Map.of("maxResults", "at most 20"), null);
 
         String json = renderedJson(stored, source());
 

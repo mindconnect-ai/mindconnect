@@ -129,7 +129,10 @@ runtime itself contributes a `SessionDirectoryCleanup` as a `SessionCleanup`.
 A session with no directory at all — one written before 0.5.2, a runtime
 without a users' home — falls back to the tool's own `baseDir` override,
 then the **base directory** (`mindconnect.tools.base-dir`), which defaults
-to the **user home** of the process.
+to the **user home** of the process. On a server
+(`mindconnect.tools.namespace-confined`) a `baseDir` must lie inside
+`<data.base-dir>/<namespace>/` — one elsewhere is ignored with a warning — and
+such a session works in `<data.base-dir>/<namespace>/tools`.
 
 ## Web tools (`mc-agent-tools-web`)
 

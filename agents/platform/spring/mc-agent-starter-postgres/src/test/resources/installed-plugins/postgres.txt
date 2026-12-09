@@ -210,6 +210,7 @@ datasource.pool-size
 datasource.url
 datasource.username
 encryption.secret-key
+environment.allowed-variables
 file-store.persistence
 migrations.enabled
 namespace

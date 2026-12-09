@@ -78,9 +78,29 @@ An earlier version cannot read `enc:v2:` values, so take a backup before the
 first start of 1.0. Changing the key makes every stored secret unreadable —
 there is no key rotation.
 
+### Which server variables a `${VAR}` may read
+
+A config written in the Admin UI — an LLM config, a vector store, a workflow —
+is written by whoever may edit it, so its `${VAR}` must not reach every
+variable of the server process (`${MINDCONNECT_ENCRYPTION_SECRET_KEY}` would be
+one). The user's and the namespace's own variables always resolve; of the
+process environment only the names in `mindconnect.environment.allowed-variables`
+(`MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES`, comma-separated) do. Unset, that is
+the names the seed configs use: `OPENAI_API_KEY`, `OPENAI_MODEL`,
+`OPENAI_EMBEDDING_MODEL`, `ANTHROPIC_API_KEY`, `CLAUDE_MODEL`,
+`CLAUDE_HAIKU_MODEL`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMMA_MODEL`,
+`AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`,
+`LM_STUDIO_BASE_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`,
+`SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL`. `*` allows every variable,
+as before. Any other name reads as not set.
+
+An allowed key is still the installation's: whoever may edit an LLM config can
+point it at a base URL of their choosing. Where that matters, give each
+namespace its own key as a namespace variable and allow none.
+
 The lookup is pluggable: the gateways take an `EnvVarResolver`, the servers
-wire the chain above (`UserEnvVarResolver`, `NamespaceEnvVarResolver`,
-`EnvVarResolver.system()`), a library gets the process environment unless it
+wire the chain above (`UserEnvVarResolver`, `NamespaceEnvVarResolver`, the
+allowed process variables), a library gets the process environment unless it
 provides its own to `LlmGatewayPlugin` — a vault, say — and any Spring
 host may define an `EnvVarResolver` bean of its own.
 
@@ -92,6 +112,8 @@ host may define an `EnvVarResolver` bean of its own.
 | `MC_PERSISTENCE` | `file` | `file`, `postgres` or `memory` for every store; bound to `mindconnect.persistence` — see [Choosing where data is stored](./persistence/index.md#in-the-shipped-apps). Since 0.3.0. |
 | `MC_NAMESPACE` | `local` | The default namespace, see `mindconnect.namespace` below. File data lives under `<base-dir>/<namespace>/`, Postgres rows carry the namespace in their key. |
 | `MC_NAMESPACE_ADMINS` | _(empty)_ | Who shapes the default namespace — a comma-separated list of e-mail addresses. **Naming anybody closes it:** from then on being signed in is not the same as being let in, and an account listed in no namespace is turned away at `/no-access` (403 for the API) instead of landing in the default one. Empty keeps it open to every signed-in user, who is an admin of its configuration there but sees only their own sessions, traces, memory and usage, which suits a single-user installation and the dev mode. |
+| `MC_NAMESPACE_CREATORS` | _(empty)_ | Who may create namespaces — and so become their admin — in the Admin UI: a comma-separated list of e-mail addresses (a bare name gets `MC_EMAIL_DOMAIN`), or `*` for every signed-in user. Empty: nobody; namespaces then come from brands and from whoever runs the installation. Covers the personal namespace offered on sign-in too. Listing and switching namespaces are not affected. |
+| `MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES` | _(the seed names)_ | The process variables a `${VAR}` in a config written in the Admin UI may read, comma-separated; `*` for all — see [above](#which-server-variables-a-var-may-read). |
 | `MC_EMAIL_DOMAIN` | `local` | The domain a name without an `@` becomes an address with. Namespaces list their people by e-mail, so an invitation can be written as `david` where every account is `david@company.example`; it is also the address an account gets whose identity provider hands over none (`<user id>@<this domain>`). |
 | `MC_TIME_ZONE` | _(the JVM's zone)_ | The installation's time zone, an IANA id such as `Europe/Zurich`: what a user's agents read "16:16" in until that user has a zone of their own — from their browser, the first time it is seen, or their profile page. Independent of the container's `TZ`. |
 | `MC_POSTGRES_URL` | `jdbc:postgresql://localhost:5432/mindconnect` | JDBC URL of the default data source, used with `MC_PERSISTENCE=postgres` — see [Postgres](./persistence/postgres.md). |
@@ -110,11 +132,14 @@ as an env var in `SCREAMING_SNAKE` form (e.g. `MINDCONNECT_DATA_BASE_DIR`).
 | `mindconnect.migrations.enabled` | `true` | Whether the starter brings every namespace's data up to this version on its first use after start — see [Migrations](./persistence/migrations.md). |
 | `mindconnect.namespace` | `local` | The default namespace: the one start-up work runs in, and open to every signed-in user until `mindconnect.namespace-admins` names its admins — the runtime build, the tool warm-up, the seed loaders. A request or task that names none does **not** land here: with the namespace starter the scope is strict and an unbound thread that touches a store fails instead, because on a server that silence is a leak between namespaces. Bound to `MC_NAMESPACE` in the apps' yaml. |
 | `mindconnect.namespace-admins` | _(empty)_ | The admins of that namespace, as e-mail addresses; naming anybody closes it (see `MC_NAMESPACE_ADMINS`). |
+| `mindconnect.namespace-creators` | _(empty)_ | Who may create namespaces; `*` everybody, empty nobody (see `MC_NAMESPACE_CREATORS`). |
+| `mindconnect.environment.allowed-variables` | _(the seed names)_ | Process variables a `${VAR}` may read; `*` all (see `MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES`). |
 | `mindconnect.email-domain` | `local` | What a bare name becomes an address with, and the address of an account whose provider gives none. |
 | `mindconnect.time-zone` | the JVM's zone | The time zone of a user who has none of their own yet — an IANA id such as `Europe/Zurich`; a user's own comes from their browser or their profile page (see [the user's time zone](./prompt-renderer.md#the-users-time-zone)). A value that is no zone stops the app from starting. Bound to `MC_TIME_ZONE` in the apps' yaml. |
 | `mindconnect.datasource.*` | — | `url`, `username`, `password`, `pool-size` (default 10) of the default data source; `mindconnect.datasource.<name>.*` a named one; formerly `mindconnect.postgres.*`, still read — see [Postgres](./persistence/postgres.md#data-sources-and-pools). |
 | `mindconnect.data.base-dir` | `data` | Root of the file stores, a folder per namespace; in `postgres` mode only what has no database form — see [On files](./persistence/files.md). |
 | `mindconnect.users.home` | `<data.base-dir>/<namespace>/home/{user}` | Each user's directory on the server — a path with `{user}` in it. `{user}` is the user id when it consists of letters, digits, `.`, `-` and `_` and does not start with a dot; any other id is reduced to those characters and gets `+` and a short hash of the id appended (`alice@example.com` → `alice_example.com+…`), so no two users share a directory. A session opened without a working directory works in its own directory under there (`sessions/<id>`), its uploads are put in `sessions/<id>/uploads` for the file tools, and it is the default root a working directory must lie under. Blank means the default, `<data.base-dir>/<namespace>/home/{user}`. |
+| `mindconnect.tools.namespace-confined` | `true`; `false` in the apps, `true` in their `server` profile | A tool's `baseDir` and `code_execute`'s `mountDir` must lie inside `<data.base-dir>/<namespace>`: the Admin UI refuses others on save, and a stored one is ignored with a warning. A call without a working directory (the tool test) works in `<data.base-dir>/<namespace>/tools` instead of `tools.base-dir`. Bound to `MC_TOOLS_NAMESPACE_CONFINED`. |
 | `mindconnect.tools.base-dir` | user home | Base directory for `bash` and the file tools when a session has no working directory at all — sessions written before 0.5.2, a runtime without a users' home, tools run outside a session — security-relevant. |
 | `mindconnect.tools.working-dir-root` | `users.home` | The root a session's working directory (`workingDir` on `POST /api/sessions`, the chat's directory chooser, `/cd` in the CLI) must lie under, and the tree the chat's directory picker shows. With `{user}` in it — `/srv/mindconnect/users/{user}` — every user gets a root of their own, created on first use, and sees nobody else's. The CLI sets `/`; the Admin UI app sets the user's home, or `MC_WORKING_DIR_ROOT` when given. |
 | `mindconnect.tools.disabled` | — | Tools this installation does not offer at all, comma-separated (`bash,process_kill,process_list`). They leave every catalog and never resolve — an agent definition that names one goes without it, and the Admin UI's tool settings cannot switch it back on. `MC_TOOLS_DISABLED` in the `server` profile. |
@@ -164,13 +189,17 @@ plus `keycloak` for login). It sets:
   its uploads are copied for the file and document tools. Deleting the chat removes it only with `mindconnect.sessions.delete-directory=true`, which the profile does not set.
 - `mindconnect.tools.working-dir-root` empty, so a user's root is their own home.
 - `mindconnect.tools.base-dir: <data.base-dir>/tools` instead of the account's home.
+- `mindconnect.tools.namespace-confined: true` — a tool's `baseDir` (and
+  `code_execute`'s `mountDir`) stays inside the namespace's `<data.base-dir>/<namespace>`,
+  and a call outside any chat works in `<data.base-dir>/<namespace>/tools`, so
+  namespaces never share `base-dir`.
 - `mindconnect.agent.instructions.user-dir: off` — set a path with `{user}` for one
   `AGENTS.md` per user.
 - `mindconnect.agent.skills.user-dir: off` — likewise, a path with `{user}` for one
   skills directory per user. The installation's own skills are unaffected.
 
 Each value can be overridden (`MC_TOOLS_DISABLED`, `MC_WORKING_DIR_ROOT`,
-`MC_TOOLS_BASE_DIR`, `MC_INSTRUCTIONS_USER_DIR`, `MC_SKILLS_USER_DIR`). Uploads need local disk either way:
+`MC_TOOLS_BASE_DIR`, `MC_TOOLS_NAMESPACE_CONFINED`, `MC_INSTRUCTIONS_USER_DIR`, `MC_SKILLS_USER_DIR`). Uploads need local disk either way:
 on several nodes, `users.home` has to be shared storage for the file tools to find
 a chat's copy.
 

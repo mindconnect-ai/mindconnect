@@ -193,6 +193,7 @@ code-exec.runtime
 code-exec.timeout-seconds
 data.base-dir
 encryption.secret-key
+environment.allowed-variables
 file-store.persistence
 migrations.enabled
 namespace

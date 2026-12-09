@@ -85,6 +85,8 @@ only where the program allows them: `McpGatewayPlugin.ALLOW_PROCESS` and `ALLOW_
 (stored keys `mcp.allow-process`, `mcp.allow-docker`), off by default. With `UserPlugin`
 installed, a user's row `group:mcp/<server>` in `UserToolService` adds that server's tools to the
 user's sessions without the agent naming them, and switching the row off takes them out again.
+A user adds only tools the program lets users add (`UserToolPolicy`; by default the namespace's tool
+settings, else tools that only read), so the demo allows every one.
 The row names that server's tools whether one server is registered or several, and a server
 saved after the runtime is built is a tool of it from the next lookup on.
 `UserMcpDemo` puts that installation together on the session builder, with a small MCP server of its
@@ -99,6 +101,8 @@ return new SessionRuntimeBuilder()
         // The tools of the installation, the MCP servers' among them, and what each user adds to them.
         .plugin(new ToolRegistryPlugin())
         .plugin(new UserPlugin())
+        // Users add only the tools the program lets them; here every one, the MCP server's included.
+        .plugin(Plugin.of("users-add-any-tool", installed -> installed.provide(UserToolPolicy.class, () -> toolName -> true)))
         .plugin(new FileUserPlugin())
         .plugin(new McpGatewayPlugin())
         .plugin(new FileMcpStorePlugin())

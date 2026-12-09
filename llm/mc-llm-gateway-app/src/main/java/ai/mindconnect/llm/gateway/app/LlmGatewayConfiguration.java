@@ -14,6 +14,8 @@ import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
 import ai.mindconnect.llm.gateway.service.LlmPriceService;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
+import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
+import ai.mindconnect.plugin.Setting;
 import com.fasterxml.jackson.databind.Module;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -21,13 +23,18 @@ import io.swagger.v3.oas.models.info.Info;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+
+import java.util.List;
 
 /**
  * The gateway as the harness wires it, with configs and prices per namespace
  * in Postgres ({@code PgLlmRepositoryConfiguration}), or in memory with
  * {@code mindconnect.llm.persistence=memory} ({@link LlmPersistence}). A
- * {@code ${VAR}} in a config resolves in the process environment; keys are
- * stored as given, which is why the seeded configs carry placeholders only.
+ * {@code ${VAR}} in a config resolves in the process environment, but only for the
+ * names {@code mindconnect.environment.allowed-variables} lists — any client may
+ * write a config here, and must not read the server's other variables through it.
+ * Keys are stored as given, which is why the seeded configs carry placeholders only.
  */
 @Configuration
 class LlmGatewayConfiguration {
@@ -71,9 +78,17 @@ class LlmGatewayConfiguration {
     }
 
     @Bean
-    LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, LlmStandardModelBundle llmModelBundle) {
-        LlmConfigResolver resolver = new LlmConfigResolver(EnvVarResolver.system(), EncryptionHelper.noEncryption());
+    LlmChatGateway llmChat(LlmConfigRepository llmConfigRepository, LlmStandardModelBundle llmModelBundle,
+                           Environment environment) {
+        LlmConfigResolver resolver = new LlmConfigResolver(allowedVariables(environment), EncryptionHelper.noEncryption());
         return new DefaultLlmChatGateway(llmConfigRepository, llmModelBundle.chatModel(), resolver);
+    }
+
+    /** The process variables a config's {@code ${VAR}} may read, as the Admin UI reads the same setting. */
+    static EnvVarResolver allowedVariables(Environment environment) {
+        Setting<List<String>> setting = LlmGatewayPlugin.ALLOWED_VARIABLES;
+        String listed = environment.getProperty("mindconnect." + setting.key());
+        return LlmGatewayPlugin.processVariables(listed == null ? setting.defaultValue() : setting.parser().apply(listed));
     }
 
     @Bean

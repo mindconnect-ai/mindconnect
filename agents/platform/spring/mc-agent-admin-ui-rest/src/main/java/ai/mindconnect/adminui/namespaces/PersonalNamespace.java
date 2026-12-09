@@ -19,7 +19,8 @@ import java.util.Optional;
  * A namespace of their own for somebody who already works somewhere, offered
  * per brand and created only when they ask for it.
  *
- * <p>Offered to somebody listed in at least one namespace — the open default
+ * <p>Offered only to somebody the installation lets create namespaces
+ * ({@link NamespaceService#mayCreate}), and of them to somebody listed in at least one namespace — the open default
  * namespace is not a listing — who has none of their own under this brand yet.
  * Somebody in no namespace is offered nothing: their own would be a membership
  * nobody granted. A name that is taken, by a brand or by anybody else's
@@ -41,6 +42,7 @@ public class PersonalNamespace {
     /** The id {@code user} may create as their own under {@code brand} ({@code null}: no brand), or empty. */
     public Optional<String> offer(UserId user, Namespace brand) {
         Objects.requireNonNull(user, "user");
+        if (!namespaceService.mayCreate(user)) return Optional.empty();
         boolean listed = namespaceService.forUser(user).stream().anyMatch(ns -> !isOpenDefault(ns));
         if (!listed) return Optional.empty();
         String id = personalId(user, brand);

@@ -51,6 +51,8 @@ public class NamespaceUiController {
     static final String CREATE_DIALOG_ID = "namespace-create-dialog";
     static final String ENVIRONMENT_DIALOG_ID = "namespace-environment-dialog";
     static final String ENVIRONMENT_FORM_ID = "namespace-environment-form";
+    static final String NOT_A_CREATOR = "Creating namespaces is not open to you here: whoever runs this installation"
+            + " decides who may.";
     /** Where a switch lands: the agents of the namespace just entered. */
     static final URI AFTER_SWITCH = URI.create("/admin/api/agents");
 
@@ -112,7 +114,10 @@ public class NamespaceUiController {
     }
 
     @GetMapping("/new")
-    public UiPatch newNamespace() {
+    public UiPatch newNamespace(@CurrentUser UserId me) {
+        if (!namespaceService.mayCreate(me)) {
+            return UiPatch.of().toast(MembershipAnswers.refused(NOT_A_CREATOR, "Not created"));
+        }
         return dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(null));
     }
 
@@ -123,6 +128,9 @@ public class NamespaceUiController {
     @PostMapping
     public ResponseEntity<Object> create(@CurrentUser UserId user, @RequestBody Map<String, Object> raw,
                                          HttpServletRequest request) {
+        if (!namespaceService.mayCreate(user)) {
+            return ResponseEntity.ok(dialog(CREATE_DIALOG_ID, "New namespace", NamespacesPage.createForm(NOT_A_CREATOR)));
+        }
         FormBody body = new FormBody(raw);
         NamespaceDefinition created;
         try {
@@ -305,7 +313,7 @@ public class NamespaceUiController {
         Namespace brand = offer.brand().orElse(null);
         return new NamespacesPage(namespaceService.actor(me), scope.namespace(), namespaceService.defaultNamespace(),
                 namespaceService.defaultIsOpen(), offer.servedFor(me), userRepository.findAll(),
-                personal.offer(me, brand).orElse(null)).render();
+                personal.offer(me, brand).orElse(null)).mayCreate(namespaceService.mayCreate(me)).render();
     }
 
     private static UiPatch dialog(String id, String title, UiNode body) {

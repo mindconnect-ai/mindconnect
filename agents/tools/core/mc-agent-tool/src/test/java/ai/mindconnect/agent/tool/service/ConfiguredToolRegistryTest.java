@@ -68,7 +68,7 @@ class ConfiguredToolRegistryTest {
     @Test
     void tool_settings_cannot_switch_back_on_what_the_installation_does_not_offer() {
         FakeRepository repository = new FakeRepository()
-                .set("bash", new ToolSettings(true, "enabled from the admin UI", Map.of()));
+                .set("bash", new ToolSettings(true, "enabled from the admin UI", Map.of(), null));
         OverlayToolRegistry registry = new OverlayToolRegistry(
                 ConfiguredToolRegistry.of(new FakeRegistry(), "bash"), repository);
 

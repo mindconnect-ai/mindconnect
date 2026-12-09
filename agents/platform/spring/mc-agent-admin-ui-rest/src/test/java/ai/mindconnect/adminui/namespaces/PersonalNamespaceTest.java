@@ -133,4 +133,15 @@ class PersonalNamespaceTest {
         assertThat(PersonalNamespace.personalId(UserId.of("__"), null)).isNull();
         assertThat(PersonalNamespace.personalId(UserId.of("-alice"), null)).isEqualTo("alice");
     }
+
+    @Test
+    void somebodyTheInstallationDoesNotLetCreateIsOfferedNothing() {
+        NamespaceService closed = new DefaultNamespaceService(store, Namespace.DEFAULT, Clock.fixed(NOW, ZoneOffset.UTC),
+                List.of(), id -> users.findUser(id).map(User::email).flatMap(Email::parse), "erni.example",
+                ai.mindconnect.namespace.service.NamespaceGrants.of());
+        UserId david = davidInErni();
+
+        assertThat(new PersonalNamespace(closed, users).offer(david, ERNI)).isEmpty();
+        assertThat(new PersonalNamespace(closed, users).create(david, ERNI)).isEmpty();
+    }
 }

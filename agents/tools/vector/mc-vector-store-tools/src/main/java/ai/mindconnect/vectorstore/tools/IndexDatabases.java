@@ -22,16 +22,21 @@ final class IndexDatabases {
     private final DataSource runtimeDb;
     private final IndexDefinition builtInDefault;
     private final EncryptionHelper encryption;
+    private final EnvVarResolver environment;
 
     /**
      * @param runtimeDb      the application's database; null on files
      * @param builtInDefault the built-in default index, whose URL names the vector-store database
      * @param encryption     decrypts the passwords of definitions; null for none
+     * @param environment    where a {@code ${VAR}} password is looked up: a namespace writes the
+     *                       definition and its URL, so never the whole process environment on a server
      */
-    IndexDatabases(DataSource runtimeDb, IndexDefinition builtInDefault, EncryptionHelper encryption) {
+    IndexDatabases(DataSource runtimeDb, IndexDefinition builtInDefault, EncryptionHelper encryption,
+                   EnvVarResolver environment) {
         this.runtimeDb = runtimeDb;
         this.builtInDefault = builtInDefault;
         this.encryption = encryption;
+        this.environment = environment;
     }
 
     /** Whether a definition without a URL lives in the application's database, which a namespace purge clears. */
@@ -71,7 +76,7 @@ final class IndexDatabases {
             password = encryption.resolve(password);
         }
         if (password != null) {
-            password = EnvVarResolver.system().resolve(password);
+            password = environment.shared().resolve(password);
         }
         String resolved = password;
         return DATA_SOURCES.computeIfAbsent(definition.url() + "|" + definition.user() + "|" + (resolved == null ? 0 : resolved.hashCode()),

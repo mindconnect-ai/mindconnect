@@ -27,6 +27,7 @@ public class DefaultNamespaceService implements NamespaceService {
     private final NamespaceMembership membership;
     private final NamespaceVariables variables;
     private final List<NamespacePurge> purges;
+    private final NamespaceGrants grants;
 
     @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace) {
@@ -42,13 +43,16 @@ public class DefaultNamespaceService implements NamespaceService {
     @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges) {
-        this(namespaceRepository, defaultNamespace, clock, purges, UserEmails.none(), DEFAULT_EMAIL_DOMAIN);
+        this(namespaceRepository, defaultNamespace, clock, purges, UserEmails.none(), DEFAULT_EMAIL_DOMAIN, List.of());
     }
 
+    /** Everybody may create namespaces, as before an installation listed who may. */
     @TestOnly
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
-                            List<NamespacePurge> purges, UserEmails emails, String emailDomain) {
-        this(namespaceRepository, defaultNamespace, clock, purges, emails, emailDomain, List.of());
+                            List<NamespacePurge> purges, UserEmails emails, String emailDomain,
+                            List<Email> defaultAdmins) {
+        this(namespaceRepository, defaultNamespace, clock, purges, emails, emailDomain,
+                NamespaceGrants.of().withDefaultAdmins(defaultAdmins).withEveryoneCreating(true));
     }
 
     /**
@@ -56,15 +60,17 @@ public class DefaultNamespaceService implements NamespaceService {
      * @param emailDomain what a bare name becomes an address with — the domain of the
      *                    installation, used for an account whose provider gives no
      *                    address at all and for an invitation written as a name
+     * @param grants      who shapes the default namespace and who may create namespaces
      */
     public DefaultNamespaceService(NamespaceRepository namespaceRepository, Namespace defaultNamespace, Clock clock,
                             List<NamespacePurge> purges, UserEmails emails, String emailDomain,
-                            List<Email> defaultAdmins) {
+                            NamespaceGrants grants) {
         this.records = new NamespaceRecords(namespaceRepository, defaultNamespace, clock, emails, emailDomain,
-                defaultAdmins);
+                grants.defaultAdmins());
         this.membership = new NamespaceMembership(records);
         this.variables = new NamespaceVariables(records);
         this.purges = List.copyOf(Objects.requireNonNull(purges, "purges"));
+        this.grants = grants;
     }
 
     /**
@@ -160,6 +166,11 @@ public class DefaultNamespaceService implements NamespaceService {
     @Override
     public NamespaceDefinition create(String id, String displayName, UserId creator) {
         return create(id, displayName, creator, null);
+    }
+
+    @Override
+    public boolean mayCreate(UserId user) {
+        return grants.mayCreate(actor(user).email());
     }
 
     @Override

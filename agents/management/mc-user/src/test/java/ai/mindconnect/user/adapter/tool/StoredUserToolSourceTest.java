@@ -52,7 +52,7 @@ class StoredUserToolSourceTest {
 
     @Test
     void a_set_row_is_every_tool_of_the_group_with_one_account_and_the_members_as_set() {
-        StoredUserToolSource withSets = new StoredUserToolSource(service, () -> EMAIL_REGISTRY);
+        StoredUserToolSource withSets = new StoredUserToolSource(service, () -> EMAIL_REGISTRY, toolName -> true);
         service.add(ALICE, NewUserTool.of("group:email")
                 .withParams(Map.of("account", "arbeit"))
                 .withMembers(Map.of(
@@ -275,5 +275,20 @@ class StoredUserToolSourceTest {
         ToolBinding ref = refs.stream().filter(r -> r.name().equals(name)).findFirst().orElseThrow();
         return ref.overrides().get(PinnedParamsTool.OVERRIDE_KEY) instanceof Map<?, ?> pinned
                 ? String.valueOf(pinned.get("account")) : null;
+    }
+
+    @Test
+    void a_user_adds_only_what_the_namespace_lets_users_add_but_may_still_tune_what_the_agent_lists() {
+        StoredUserToolSource guarded = new StoredUserToolSource(service, () -> EMAIL_REGISTRY,
+                toolName -> toolName.equals("web_search") || toolName.equals("email_list_messages"));
+        service.add(ALICE, NewUserTool.of("web_search"));
+        service.add(ALICE, NewUserTool.of("bash"));
+        service.add(ALICE, NewUserTool.of("web_read"));
+        service.add(ALICE, NewUserTool.of("group:email"));
+
+        assertThat(guarded.apply(ALICE, ASSISTANT, List.of(ToolBinding.of("web_read"))))
+                .extracting(ToolBinding::name)
+                .as("bash and the sending tool are not the user's to add; web_read the agent lists already")
+                .containsExactlyInAnyOrder("web_read", "web_search", "email_list_messages");
     }
 }

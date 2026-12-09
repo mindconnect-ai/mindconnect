@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import ai.mindconnect.plugin.Setting;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.common.env.EnvVarSource;
@@ -27,7 +28,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  * chat model per provider family behind one chat that routes by the
  * configuration's name, embeddings and transcription where the model bundle
  * has them. A configuration's {@code ${VAR}} resolves through the sources the
- * plugins contribute; with a key, its credentials are kept encrypted.
+ * plugins contribute and the process variables {@link #ALLOWED_VARIABLES} lists; with a key,
+ * its credentials are kept encrypted.
  *
  * <p>The models come from the given model bundle, such as
  * {@code LlmStandardModelBundle.create()}: which HTTP client they speak through
@@ -41,6 +43,26 @@ public final class LlmGatewayPlugin implements Plugin {
             "the key credentials are kept encrypted with, 16, 24 or 32 characters; blank keeps them plain")
             .defaultsTo("").asSecret();
 
+    /**
+     * The variables of the process a {@code ${VAR}} may read, comma-separated. The configs and
+     * workflows a namespace writes resolve their placeholders here, so whatever is listed can be
+     * read by anyone who may write one; the database password and the encryption key must never be.
+     * By default the names the bundled LLM configs refer to; a namespace's and a user's own
+     * variables are read whatever this says. {@code *} allows every variable: for an installation
+     * one person uses alone.
+     */
+    public static final Setting<List<String>> ALLOWED_VARIABLES = Setting.list("environment.allowed-variables",
+            "the process environment variables a ${VAR} in a config or workflow may read, comma-separated")
+            .defaultsTo(List.of("OPENAI_API_KEY", "OPENAI_MODEL", "OPENAI_EMBEDDING_MODEL",
+                    "ANTHROPIC_API_KEY", "CLAUDE_MODEL", "CLAUDE_HAIKU_MODEL",
+                    "GEMINI_API_KEY", "GEMINI_MODEL", "GEMMA_MODEL",
+                    "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_DEPLOYMENT",
+                    "LM_STUDIO_BASE_URL", "EMBEDDING_BASE_URL", "EMBEDDING_MODEL",
+                    "SPEECH_TO_TEXT_BASE_URL", "SPEECH_TO_TEXT_MODEL"));
+
+    /** In {@link #ALLOWED_VARIABLES}: every variable of the process. */
+    public static final String EVERY_VARIABLE = "*";
+
     /** Where the chat, embedding and transcription models come from: the registry's, taken on install. */
     private LlmModelBundle modelBundle;
 
@@ -51,7 +73,7 @@ public final class LlmGatewayPlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(ENCRYPTION_KEY);
+        return List.of(ENCRYPTION_KEY, ALLOWED_VARIABLES);
     }
 
     @Override
@@ -65,7 +87,8 @@ public final class LlmGatewayPlugin implements Plugin {
             // Its presence is what makes the store keep credentials encrypted.
             registry.provide(EncryptionHelper.class, () -> encryption);
         }
-        // A resolver of the host's own wins; else the sources the plugins contribute, then the process environment.
+        // A resolver of the host's own wins; else the sources the plugins contribute, then what the
+        // operator allows of the process environment.
         registry.provideDefault(EnvVarResolver.class, () -> contributed(registry));
         registry.provide(LlmConfigResolver.class, () -> new LlmConfigResolver(registry.get(EnvVarResolver.class),
                 encryption));
@@ -90,14 +113,22 @@ public final class LlmGatewayPlugin implements Plugin {
         modelBundle.close();
     }
 
-    /** The personal sources first, then the shared ones as contributed, the process environment last. */
+    /** The personal sources first, then the shared ones as contributed, the allowed process variables last. */
     private static EnvVarResolver contributed(PluginRegistry registry) {
         List<EnvVarResolver> sources = new ArrayList<>(registry.all(EnvVarSource.class).stream()
                 .map(source -> source.resolver().get())
                 .sorted(Comparator.comparing(source -> !source.personal()))
                 .toList());
-        sources.add(EnvVarResolver.system());
+        sources.add(processVariables(registry.setting(ALLOWED_VARIABLES)));
         return EnvVarResolver.chain(sources);
+    }
+
+    /**
+     * What a placeholder may read of the process environment: the listed names, or all of it for
+     * {@code *}. Public for a host that wires the gateway without this plugin.
+     */
+    public static EnvVarResolver processVariables(List<String> allowed) {
+        return allowed.contains(EVERY_VARIABLE) ? EnvVarResolver.system() : EnvVarResolver.system().allowing(Set.copyOf(allowed));
     }
 
     private static String blankToNull(String text) {

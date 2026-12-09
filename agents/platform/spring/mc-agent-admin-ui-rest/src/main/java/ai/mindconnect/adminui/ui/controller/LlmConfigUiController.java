@@ -19,7 +19,6 @@ import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.llm.gateway.service.LlmConfigService;
@@ -28,12 +27,12 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.chatui.ui.controller.FormBody;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
+import ai.mindconnect.ui.model.UiToast;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import okhttp3.OkHttpClient;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -53,7 +52,7 @@ public class LlmConfigUiController {
     private final EncryptionHelper encryption;
     private final EnvVarResolver environment;
     private final LmStudioModelCatalog lmStudio;
-    private final ProviderModelCatalog providerModelCatalog;
+    private final ModelListingProbe modelListing;
     private final ObjectProvider<PluginRegistry> registry;
 
     public LlmConfigUiController(LlmConfigRepository repository,
@@ -69,7 +68,8 @@ public class LlmConfigUiController {
         this.encryption = encryption;
         this.environment = environment.getIfAvailable(EnvVarResolver::system);
         this.lmStudio = new LmStudioModelCatalog(httpClient, objectMapper);
-        this.providerModelCatalog = new ProviderModelCatalog(httpClient, objectMapper);
+        this.modelListing = new ModelListingProbe(new ProviderModelCatalog(httpClient, objectMapper),
+                this.environment, encryption);
     }
 
     /** The Pricing section under a config, or null when this host keeps no prices. */
@@ -101,8 +101,8 @@ public class LlmConfigUiController {
         }
         LlmConfigId id = idValue == null || idValue.isBlank() ? null : LlmConfigId.of(idValue);
         LlmModelProvider provider = LlmConfigForm.providerFrom(new FormBody(raw));
-        // The rebuilt field keeps the trigger that reloads the model list —
-        // an encrypted key is exactly when the list becomes fetchable.
+        // The rebuilt field keeps the trigger that reloads the model list, which
+        // then says that an encrypted key is only listed once the config is saved.
         String swapUrl = ProviderModelCatalog.supports(provider)
                 ? LlmConfigFormComponent.swapUrl(formId, id) : null;
         return UiPatch.of().patch(UiPatch.Operation.replace("apiKey",
@@ -150,10 +150,7 @@ public class LlmConfigUiController {
                 }
             }
         } else if (!isAlias && ProviderModelCatalog.supports(provider)) {
-            ModelListing<ProviderModelCatalog.Model> catalog =
-                    remoteModels(provider, baseUrl,
-                            // The form shows only the mask for a stored key: the listing is asked with the key itself.
-                            LlmConfigForm.MASKED_KEY.equals(apiKey) && config != null ? config.apiKey() : apiKey);
+            ModelListing<ProviderModelCatalog.Model> catalog = modelListing.submitted(provider, baseUrl, apiKey, config);
             choices = ModelChoices.ofRemote(catalog);
             ProviderModelCatalog.Model picked = catalog.find(m -> m.id().equals(model));
             if (picked != null) {
@@ -277,27 +274,18 @@ public class LlmConfigUiController {
             return ModelChoices.ofLmStudio(lmStudio.fetch(config.baseUrl()));
         }
         if (!ProviderModelCatalog.supports(config.provider())) return ModelChoices.none();
-        return ModelChoices.ofRemote(remoteModels(config.provider(), config.baseUrl(), config.apiKey()));
-    }
-
-    /** Asked with the key as it is stored: {@code ${VAR}} expanded and {@code enc:} decrypted, as before a call. */
-    private ModelListing<ProviderModelCatalog.Model> remoteModels(LlmModelProvider provider, String baseUrl, String apiKey) {
-        LlmConfig probe = new LlmConfig(LlmConfigId.random(), "probe", provider, null, baseUrl, apiKey,
-                0, 0, Map.of(), null, false, null, null, null, LlmConfigType.CHAT, null, List.of(), null);
-        LlmConfig asked = probe;
-        try {
-            asked = LlmConfigResolver.resolved(probe, environment, encryption);
-        } catch (RuntimeException e) {
-            // A key that cannot be decrypted (a rotated secret) must not take
-            // down the form: the listing simply fails and says why.
-        }
-        return providerModelCatalog.fetch(asked);
+        return ModelChoices.ofRemote(modelListing.stored(config));
     }
 
     @PostMapping
     public UiPage create(@RequestBody Map<String, Object> raw) {
         llmConfigService.save(LlmConfigForm.toConfig(null, raw));
         return list();
+    }
+
+    /** The form stays open; the toast says why nothing was saved. */
+    private static UiPatch notSaved(String reason) {
+        return UiPatch.of().toast(UiToast.error(reason).title("LLM config not saved"));
     }
 
     /** When the config was saved since the form was opened, the form stays with a toast. */
@@ -308,8 +296,14 @@ public class LlmConfigUiController {
         if (existing == null) {
             return ResponseEntity.notFound().build();
         }
+        LlmConfig changed;
         try {
-            llmConfigService.save(LlmConfigForm.toConfig(existing, raw).withVersion(VersionedForms.version(new FormBody(raw))));
+            changed = LlmConfigForm.toConfig(existing, raw);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.ok(notSaved(e.getMessage()));
+        }
+        try {
+            llmConfigService.save(changed.withVersion(VersionedForms.version(new FormBody(raw))));
         } catch (StaleVersionException e) {
             return ResponseEntity.ok(VersionedForms.changedMeanwhile("LLM config '" + existing.name() + "'"));
         }

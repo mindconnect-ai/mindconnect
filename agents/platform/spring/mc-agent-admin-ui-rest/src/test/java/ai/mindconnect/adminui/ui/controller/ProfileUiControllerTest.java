@@ -58,7 +58,7 @@ class ProfileUiControllerTest {
                     // As the server wires it: a namespace lists addresses, the user store has them.
                     id -> users.findUser(id).map(ai.mindconnect.user.domain.User::email)
                             .flatMap(ai.mindconnect.namespace.domain.Email::parse),
-                    "local");
+                    "local", java.util.List.of());
     private final ProfileUiController controller = controller(true);
 
     private ProfileUiController controller(boolean authEnabled) {

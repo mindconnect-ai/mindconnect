@@ -141,6 +141,12 @@ and the rule it violates.
   Found 2026-11-30 while making usage and cost correct. Size: small. Rule: completeness.
 - [ ] **llm/mc-llm-management-api** `LlmPrice` has one flat rate per token kind, so two parts of OpenAI's Standard pricing for `gpt-6-luna` cannot be stated: a request with more than 272,000 input tokens costs twice the input and cached-input rate and 1.5 times the output rate, and a cache write costs 1.25 times the input rate. Both make `LlmPrice.cost` price such calls too low; a tier above an input-token threshold and a cache-write rate (with the cache-write tokens in `LlmUsage`) would cover them.
   Found 2026-11-30 in feature/refactor-tools-api while switching the small default model to `gpt-6-luna`. Size: small. Rule: correctness.
+- [ ] **llm/mc-llm-gateway** an allowed installation key (`OPENAI_API_KEY`) can still be sent by a namespace admin to any `baseUrl` they type with `${OPENAI_API_KEY}`. Tie installation keys to their provider's host, or advise namespace variables per namespace.
+  Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: secrets go only where they belong.
+- [ ] **agents/tools/vector/mc-vector-store-tools** the upload spool `tools.base-dir/vector-store-uploads` is one directory for every namespace (files are short-lived and randomly named). It belongs under `<data.base-dir>/<namespace>/`.
+  Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: namespace isolation.
+- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `UserTools` (the My tools catalogue) builds its own `UserToolPolicy` from the tool settings instead of asking the registry's `UserToolPolicy` service, so a program that provides another policy sees the runtime and the catalogue disagree.
+  Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: one source of truth.
 
 ## Closed
 

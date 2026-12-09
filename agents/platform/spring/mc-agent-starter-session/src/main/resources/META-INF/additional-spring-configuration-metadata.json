@@ -249,6 +249,12 @@
       "defaultValue": ""
     },
     {
+      "name": "mindconnect.environment.allowed-variables",
+      "type": "java.util.List<java.lang.String>",
+      "description": "The process environment variables a ${VAR} in a stored config may read, comma-separated; * allows every one. Unset: the names the seed configs use. A user's and a namespace's own variables always resolve.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
       "name": "mindconnect.file-store.persistence",
       "type": "java.lang.String",
       "description": "Where the uploads go: file, postgres or a backend registered for the SPI; unset, postgres under Postgres persistence and file otherwise.",

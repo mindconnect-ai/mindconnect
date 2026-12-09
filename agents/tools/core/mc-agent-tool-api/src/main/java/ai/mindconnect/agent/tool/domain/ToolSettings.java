@@ -25,11 +25,14 @@ import java.util.Map;
  *                               schema's structure — types, required, enums —
  *                               is never touched: overriding it would build
  *                               calls the server rejects
+ * @param usersMayAdd            whether a user may add the tool to their own chats; null
+ *                               inherits — the installation's safe default set says
  */
 public record ToolSettings(
         Boolean enabled,
         String description,
-        Map<String, String> parameterDescriptions
+        Map<String, String> parameterDescriptions,
+        Boolean usersMayAdd
 ) {
 
     public ToolSettings {
@@ -39,14 +42,15 @@ public record ToolSettings(
     }
 
     public static ToolSettings none() {
-        return new ToolSettings(null, null, Map.of());
+        return new ToolSettings(null, null, Map.of(), null);
     }
 
     /** True when this record says nothing — then it need not be stored at all. */
     public boolean isEmpty() {
         return enabled == null
                 && (description == null || description.isBlank())
-                && parameterDescriptions.isEmpty();
+                && parameterDescriptions.isEmpty()
+                && usersMayAdd == null;
     }
 
     /**
@@ -56,7 +60,11 @@ public record ToolSettings(
      * separate statements, and one being settled does not settle the other.
      */
     public ToolSettings withoutDescription() {
-        return description == null ? this : new ToolSettings(enabled, null, parameterDescriptions);
+        return description == null ? this : new ToolSettings(enabled, null, parameterDescriptions, usersMayAdd);
+    }
+
+    public ToolSettings withUsersMayAdd(Boolean mayAdd) {
+        return new ToolSettings(enabled, description, parameterDescriptions, mayAdd);
     }
 
     /** Enabled unless someone said otherwise. */

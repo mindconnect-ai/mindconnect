@@ -4,6 +4,7 @@ import ai.mindconnect.common.TestOnly;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -62,6 +63,15 @@ public interface EnvVarResolver {
      */
     default EnvVarResolver shared() {
         return personal() ? none() : this;
+    }
+
+    /**
+     * This resolver answering only for {@code names}: every other variable is absent, by name
+     * and in {@link #asMap()}. What a server's chain ends in — the process environment as far
+     * as the operator allows the configs a namespace writes to read it.
+     */
+    default EnvVarResolver allowing(Set<String> names) {
+        return new AllowedEnvVarResolver(this, names);
     }
 
     /**

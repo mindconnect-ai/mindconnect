@@ -318,6 +318,24 @@ class NamespaceUiControllerTest {
                         principal, null, principal.getAuthorities()));
     }
 
+    @Test
+    void somebodyTheInstallationDoesNotLetCreateSeesNoNewButton_andIsRefused() throws Exception {
+        NamespaceService closed = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT,
+                java.time.Clock.systemUTC(), java.util.List.of(), id -> java.util.Optional.empty(), "local",
+                ai.mindconnect.namespace.service.NamespaceGrants.of());
+        NamespaceUiController guarded = new NamespaceUiController(closed, userStore, users,
+                new NamespaceMembers(closed, users, new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(ai.mindconnect.adminui.service.NamespaceSeeding.class)),
+                ScopeSupplier.fixed(Namespace.DEFAULT), ai.mindconnect.agent.starter.namespace.HostNamespaces.none(),
+                new PersonalNamespace(closed, users));
+
+        assertThat(json(guarded.page(user("alice")))).doesNotContain("namespace-create");
+        assertThat(json(controller.page(user("alice")))).contains("namespace-create");
+        assertThat(json(guarded.newNamespace(user("alice")))).contains("not open to you");
+        ResponseEntity<Object> refused = guarded.create(user("alice"), Map.of("id", "acme"), new MockHttpServletRequest());
+        assertThat(json(refused.getBody())).contains("not open to you");
+        assertThat(closed.findNamespace(ACME)).isEmpty();
+    }
+
     private static ai.mindconnect.agent.UserId user(String name) {
         return ai.mindconnect.agent.UserId.of(name);
     }

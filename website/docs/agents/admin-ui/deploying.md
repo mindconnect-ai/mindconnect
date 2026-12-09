@@ -278,9 +278,24 @@ and **never changed from configuration afterwards** — who is in a namespace is
 its admins' business, not that of a file edited later. Somebody listed in it
 lands there on their first sign-in.
 
+### Who may create a namespace
+
+Whoever creates a namespace becomes its admin, so creating one is not open to
+every member. `mindconnect.namespace-creators` (`MC_NAMESPACE_CREATORS`) lists
+the addresses that may — a bare name gets `mindconnect.email-domain` — or `*`
+for everybody signed in. Unset, nobody may: the **New namespace** button is not
+shown, and namespaces come from brands and from the operator. Listing your
+namespaces and switching between them is not affected.
+
+```yaml
+mindconnect:
+  namespace-creators: chief@company.example, david
+```
+
 ### A namespace of your own
 
-Signing in creates no namespace for anybody. Somebody who is listed in at
+Signing in creates no namespace for anybody. Somebody who may create namespaces
+(see above), is listed in at
 least one namespace (the open default namespace does not count) and has none
 of their own under this address's brand is offered one: the **Namespaces**
 page shows **Create a namespace of your own**. The click creates an empty

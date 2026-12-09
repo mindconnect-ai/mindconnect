@@ -97,6 +97,14 @@ public interface NamespaceService {
     boolean isAdmin(UserId user, Namespace id);
 
     /**
+     * Whether {@code user} may create namespaces of their own: the installation lists who may
+     * ({@code mindconnect.namespace-creators}), and nobody unless it does. Asked where a person's
+     * request arrives — the Admin UI's namespace page and the personal namespace — not by
+     * {@link #create} itself, which code of the installation calls on its own authority.
+     */
+    boolean mayCreate(UserId user);
+
+    /**
      * Creates an empty namespace, with {@code creator} as its only admin.
      *
      * @throws IllegalArgumentException when the id is malformed or taken

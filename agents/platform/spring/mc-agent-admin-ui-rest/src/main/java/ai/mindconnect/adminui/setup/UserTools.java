@@ -4,6 +4,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.agent.tool.service.UserToolPolicy;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolId;
@@ -33,12 +35,15 @@ public class UserTools {
     private final ObjectProvider<ToolRegistry> tools;
     private final ObjectProvider<UserToolService> userTools;
     private final ToolConnections connections;
+    /** Which tools users may add: the namespace's tool settings, else the read-only default. */
+    private final UserToolPolicy policy;
 
     public UserTools(ObjectProvider<ToolRegistry> tools, ObjectProvider<UserToolService> userTools,
-                     ToolConnections connections) {
+                     ToolConnections connections, ObjectProvider<ToolRepository> toolSettings) {
         this.tools = Objects.requireNonNull(tools, "tools");
         this.userTools = Objects.requireNonNull(userTools, "userTools");
         this.connections = Objects.requireNonNull(connections, "connections");
+        this.policy = UserToolPolicy.of(() -> Optional.ofNullable(toolSettings.getIfAvailable()));
     }
 
     /** True when this host can keep a user's own tools at all. */
@@ -60,7 +65,8 @@ public class UserTools {
     }
 
     /**
-     * What a user could add, grouped as the catalogue groups it. The inline
+     * What a user could add, grouped as the catalogue groups it: the tools the
+     * namespace's admins let users add ({@link UserToolPolicy}). The inline
      * delegation tools are left out: they have no registry implementation, and
      * offering them would produce a tool that never resolves.
      */
@@ -72,6 +78,7 @@ public class UserTools {
         Map<String, Set<String>> byGroup = new LinkedHashMap<>();
         registry.toolNamesByGroup().forEach((group, names) -> {
             Set<String> offered = new java.util.LinkedHashSet<>(names);
+            offered.removeIf(name -> !policy.allows(name));
             offered.remove("run_agent");
             offered.remove("run_agents");
             if (!offered.isEmpty()) byGroup.put(group, offered);

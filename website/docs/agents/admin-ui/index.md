@@ -134,6 +134,11 @@ interesting part is:
 Switching one off takes it out of your chats without forgetting how it was set
 up. Removing it forgets.
 
+You can add only the tools the namespace's admins let users add — by default
+the ones that only read ([Tools](./tools.md)). A tool you added that they take
+away again stays on the tab but out of your chats. Tuning a tool the agent
+already brings (a name, an account, a question before each call) is always yours.
+
 **Sub-agents do not get them.** When an agent hands work to a sub-agent, that
 sub-agent keeps the tools its own definition gives it — somebody chose that
 list for a narrow job, and a research helper that silently gained the ability

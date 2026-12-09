@@ -21,6 +21,7 @@ import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.namespace.port.out.NamespaceRepository;
 import ai.mindconnect.namespace.port.out.UserEmails;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
+import ai.mindconnect.namespace.service.NamespaceGrants;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
@@ -53,6 +54,16 @@ public final class NamespacePlugin implements Plugin {
             "who shapes the default namespace, comma-separated; blank leaves it open to everybody signed in")
             .defaultsTo("");
 
+    /** In {@link #CREATORS}: every signed-in user. */
+    public static final String EVERYBODY = "*";
+
+    /**
+     * Who may create namespaces of their own, comma-separated e-mail addresses; {@code *} lets every
+     * signed-in user. Blank lets nobody: the installation's namespaces come from its configuration.
+     */
+    public static final Setting<String> CREATORS = Setting.text("namespace-creators",
+            "who may create namespaces, comma-separated addresses, * for everybody signed in; blank for nobody")
+            .defaultsTo("");
 
     @Override
     public String name() {
@@ -61,7 +72,7 @@ public final class NamespacePlugin implements Plugin {
 
     @Override
     public List<Setting<?>> settings() {
-        return List.of(SharedSetting.NAMESPACE, EMAIL_DOMAIN, DEFAULT_ADMINS);
+        return List.of(SharedSetting.NAMESPACE, EMAIL_DOMAIN, DEFAULT_ADMINS, CREATORS);
     }
 
     @Override
@@ -80,10 +91,19 @@ public final class NamespacePlugin implements Plugin {
             String emailDomain = registry.setting(EMAIL_DOMAIN);
             return new DefaultNamespaceService(registry.get(NamespaceRepository.class),
                     new Namespace(registry.setting(SharedSetting.NAMESPACE)), Clock.systemUTC(), List.of(every),
-                    registry.get(UserEmails.class), emailDomain, admins(registry.setting(DEFAULT_ADMINS), emailDomain));
+                    registry.get(UserEmails.class), emailDomain, grants(registry.setting(DEFAULT_ADMINS),
+                            registry.setting(CREATORS), emailDomain));
         });
         registry.contribute(EnvVarSource.class, new EnvVarSource(() -> new NamespaceEnvVarResolver(
                 registry.get(NamespaceRepository.class), registry.get(ScopeSupplier.class))));
+    }
+
+    /** The default namespace's admins and the creators of namespaces as the settings list them. */
+    static NamespaceGrants grants(String defaultAdmins, String creators, String emailDomain) {
+        List<String> listed = Arrays.stream(creators.split(",")).map(String::strip).toList();
+        return NamespaceGrants.of().withDefaultAdmins(admins(defaultAdmins, emailDomain))
+                .withCreators(admins(creators.replace(EVERYBODY, ""), emailDomain))
+                .withEveryoneCreating(listed.contains(EVERYBODY));
     }
 
     /** The listed people as addresses, a bare name at the installation's domain. */
