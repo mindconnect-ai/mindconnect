@@ -26,10 +26,10 @@ class MemoryApiControllerTest {
 
     @Test
     void theCallerListsTheirOwnEntriesAndNarrowsToOneMemory() {
-        memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Buyer").content("c").build());
+        memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Buyer").withContent("c"));
         memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
-                .forAgent(SECRETARY).content("c").build());
-        memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").content("c").build());
+                .withAgentId(SECRETARY).withContent("c"));
+        memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").withContent("c"));
 
         assertThat(controller.list(ALICE, null)).extracting(MemoryEntry::description)
                 .containsExactlyInAnyOrder("Buyer", "Egencia");
@@ -39,9 +39,9 @@ class MemoryApiControllerTest {
 
     @Test
     void getAndDeleteReachOnlyTheCallersOwnEntry() {
-        memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").content("c").build());
+        memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").withContent("c"));
         memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
-                .forAgent(SECRETARY).content("c").build());
+                .withAgentId(SECRETARY).withContent("c"));
 
         assertThat(controller.get(ALICE, "role", null).getStatusCode().value()).isEqualTo(404);
         assertThat(controller.delete(ALICE, "role", null).getStatusCode().value()).isEqualTo(404);

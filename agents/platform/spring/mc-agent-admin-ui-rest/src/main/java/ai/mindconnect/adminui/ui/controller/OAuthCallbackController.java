@@ -125,10 +125,9 @@ public class OAuthCallbackController {
         try {
             Connection created = service.complete(user,
                     OAuthCallback.of(pending.connectionProvider(), pending.providerName(), code)
-                            .label(label(pending))
-                            .codeVerifier(pending.codeVerifier())
-                            .redirectUri(pending.redirectUri())
-                            .build());
+                            .withLabel(label(pending))
+                            .withCodeVerifier(pending.codeVerifier())
+                            .withRedirectUri(pending.redirectUri()));
             // Tried out at once, and named after the account the test reports.
             ToolConnections.Arrival arrival = connections.arrived(created);
             return back("\"" + arrival.connection().label() + "\" is connected."
@@ -152,9 +151,8 @@ public class OAuthCallbackController {
         try {
             OAuth2UserCreds credentials = service.exchange(
                     OAuthCallback.of(pending.connectionProvider(), pending.providerName(), code)
-                            .codeVerifier(pending.codeVerifier())
-                            .redirectUri(pending.redirectUri())
-                            .build());
+                            .withCodeVerifier(pending.codeVerifier())
+                            .withRedirectUri(pending.redirectUri()));
             ToolConnections.Reconnection result = connections.reconnect(stored, credentials);
             if (!result.renewed()) {
                 return back(refusal(stored, result));

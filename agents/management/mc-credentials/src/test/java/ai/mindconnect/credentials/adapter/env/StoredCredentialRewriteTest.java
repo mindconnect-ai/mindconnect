@@ -38,7 +38,7 @@ class StoredCredentialRewriteTest {
 
     private static Connection connection(String key, ai.mindconnect.credentials.domain.UserCredentials credentials) {
         return Connection.of(ALICE, "imap", key, NOW)
-                .label(key).credentials(credentials).settings(Map.of("host", "mail.example.com")).build();
+                .withLabel(key).withCredentials(credentials).withSettings(Map.of("host", "mail.example.com"));
     }
 
     private static OAuthProvider provider(String name, String clientSecret) {

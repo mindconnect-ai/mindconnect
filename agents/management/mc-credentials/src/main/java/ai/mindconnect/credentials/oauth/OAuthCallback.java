@@ -7,7 +7,7 @@ package ai.mindconnect.credentials.oauth;
  *
  * <pre>{@code
  * oauth.complete(user, OAuthCallback.of("microsoft", "ms-graph", code)
- *         .label("Microsoft").codeVerifier(verifier).redirectUri(redirectUri).build());
+ *         .withLabel("Microsoft").withCodeVerifier(verifier).withRedirectUri(redirectUri));
  * }</pre>
  *
  * @param connectionProvider what the connection is stored under — the
@@ -23,44 +23,24 @@ package ai.mindconnect.credentials.oauth;
 public record OAuthCallback(String connectionProvider, String providerName, String label, String code,
                             String codeVerifier, String redirectUri) {
 
-    /** Starts a callback for a connection of {@code connectionProvider} through {@code providerName}. */
-    public static Builder of(String connectionProvider, String providerName, String code) {
-        return new Builder(connectionProvider, providerName, code);
+    /**
+     * A callback for a connection of {@code connectionProvider} through
+     * {@code providerName}, without label, verifier or redirect.
+     */
+    public static OAuthCallback of(String connectionProvider, String providerName, String code) {
+        return new OAuthCallback(connectionProvider, providerName, null, code, null, null);
     }
 
-    /** Collects the remaining values of an {@link OAuthCallback}. */
-    public static final class Builder {
+    /** What to call it; {@code null} names it after its key. */
+    public OAuthCallback withLabel(String label) {
+        return new OAuthCallback(connectionProvider, providerName, label, code, codeVerifier, redirectUri);
+    }
 
-        private final String connectionProvider;
-        private final String providerName;
-        private final String code;
-        private String label;
-        private String codeVerifier;
-        private String redirectUri;
+    public OAuthCallback withCodeVerifier(String codeVerifier) {
+        return new OAuthCallback(connectionProvider, providerName, label, code, codeVerifier, redirectUri);
+    }
 
-        private Builder(String connectionProvider, String providerName, String code) {
-            this.connectionProvider = connectionProvider;
-            this.providerName = providerName;
-            this.code = code;
-        }
-
-        public Builder label(String label) {
-            this.label = label;
-            return this;
-        }
-
-        public Builder codeVerifier(String codeVerifier) {
-            this.codeVerifier = codeVerifier;
-            return this;
-        }
-
-        public Builder redirectUri(String redirectUri) {
-            this.redirectUri = redirectUri;
-            return this;
-        }
-
-        public OAuthCallback build() {
-            return new OAuthCallback(connectionProvider, providerName, label, code, codeVerifier, redirectUri);
-        }
+    public OAuthCallback withRedirectUri(String redirectUri) {
+        return new OAuthCallback(connectionProvider, providerName, label, code, codeVerifier, redirectUri);
     }
 }

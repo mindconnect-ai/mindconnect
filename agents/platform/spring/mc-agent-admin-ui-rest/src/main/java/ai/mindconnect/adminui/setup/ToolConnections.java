@@ -142,7 +142,7 @@ public class ToolConnections {
         ConnectionService service = service().orElseThrow(() ->
                 new IllegalStateException("This host keeps no connections"));
         Optional<ConnectionTest> test = tester(stored.provider())
-                .map(tester -> run(tester, stored.withCredentials(credentials, stored.updatedAt())));
+                .map(tester -> run(tester, stored.withCredentials(credentials)));
         String recorded = stored.settings().get(OAuthConnections.ACCOUNT_SETTING);
         String signedIn = test.flatMap(ConnectionTest::namedAccount).orElse(null);
         if (recorded != null && !recorded.equalsIgnoreCase(signedIn)) {

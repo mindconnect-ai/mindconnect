@@ -44,7 +44,7 @@ class ServiceConnectionsTest {
         Connection stored = service.attach(ALICE, "microsoft", "Microsoft",
                 new OAuth2UserCreds("old", "refresh", Instant.EPOCH, List.of(), Map.of()), Map.of());
         var renewed = new ServiceConnections(service, connection -> connection.withCredentials(
-                new OAuth2UserCreds("fresh", "refresh", Instant.EPOCH, List.of(), Map.of()), Instant.EPOCH));
+                new OAuth2UserCreds("fresh", "refresh", Instant.EPOCH, List.of(), Map.of())));
 
         assertThat(renewed.resolve(ALICE, "microsoft", null).orElseThrow().value(Connection.ACCESS_TOKEN))
                 .isEqualTo("fresh");

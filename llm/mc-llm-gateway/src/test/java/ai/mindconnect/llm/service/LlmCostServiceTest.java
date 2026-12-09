@@ -28,11 +28,10 @@ class LlmCostServiceTest {
     private final LlmCostService service = new LlmCostService(prices, configs);
 
     {
-        prices.save(LlmPrice.of("openai", "gpt-5-mini", LocalDate.parse("2026-01-01"))
-                .inputPerMillion(new BigDecimal("1")).cachedInputPerMillion(new BigDecimal("0.1"))
-                .outputPerMillion(new BigDecimal("2")).build());
-        prices.save(LlmPrice.of("claude", "claude-sonnet-4-6", LocalDate.parse("2026-01-01")).currency("EUR")
-                .inputPerMillion(new BigDecimal("3")).outputPerMillion(new BigDecimal("15")).build());
+        prices.save(LlmPrice.of("openai", "gpt-5-mini", LocalDate.parse("2026-01-01"),
+                new BigDecimal("1"), new BigDecimal("2")).withCachedInputPerMillion(new BigDecimal("0.1")));
+        prices.save(LlmPrice.of("claude", "claude-sonnet-4-6", LocalDate.parse("2026-01-01"),
+                new BigDecimal("3"), new BigDecimal("15")).withCurrency("EUR"));
     }
 
     private static LlmConfig concrete(String name, String model) {

@@ -43,7 +43,7 @@ public class EncryptingConnectionRepository implements ConnectionRepository {
 
     @Override
     public void save(Connection connection) {
-        delegate.save(connection.withCredentials(encrypted(connection.credentials()), connection.updatedAt()));
+        delegate.save(connection.withCredentials(encrypted(connection.credentials())));
     }
 
     @Override
@@ -76,7 +76,7 @@ public class EncryptingConnectionRepository implements ConnectionRepository {
                 UserCredentials credentials = map(connection.credentials(),
                         encryption::reencryptValuesOfEarlierScheme, encryption::reencryptEarlierScheme);
                 if (!Objects.equals(credentials, connection.credentials())) {
-                    delegate.save(connection.withCredentials(credentials, connection.updatedAt()));
+                    delegate.save(connection.withCredentials(credentials));
                     rewritten++;
                 }
             }
@@ -92,7 +92,7 @@ public class EncryptingConnectionRepository implements ConnectionRepository {
         UserCredentials plain = map(connection.credentials(),
                 stored -> encryption.decryptValues(stored, "connection '" + connection.key() + "'"),
                 encryption::resolve);
-        return plain == connection.credentials() ? connection : connection.withCredentials(plain, connection.updatedAt());
+        return plain == connection.credentials() ? connection : connection.withCredentials(plain);
     }
 
     /**

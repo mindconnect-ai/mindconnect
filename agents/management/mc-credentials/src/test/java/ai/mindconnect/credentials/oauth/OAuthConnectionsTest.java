@@ -58,7 +58,7 @@ class OAuthConnectionsTest {
                 {"access_token":"at-1","refresh_token":"rt-1","expires_in":3600}""");
 
         Connection created = oauth.complete(ALICE, OAuthCallback.of("microsoft", "ms-graph", "the-code")
-                .label("Microsoft").codeVerifier("the-verifier").redirectUri(REDIRECT).build());
+                .withLabel("Microsoft").withCodeVerifier("the-verifier").withRedirectUri(REDIRECT));
 
         assertThat(created.provider()).isEqualTo("microsoft");
         assertThat(created.key()).isEqualTo("microsoft");
@@ -76,9 +76,9 @@ class OAuthConnectionsTest {
                 {"access_token":"at-2","expires_in":3600}""");
 
         Connection first = oauth.complete(ALICE, OAuthCallback.of("microsoft", "ms-graph", "c1")
-                .label("Microsoft").codeVerifier("v").redirectUri(REDIRECT).build());
+                .withLabel("Microsoft").withCodeVerifier("v").withRedirectUri(REDIRECT));
         Connection second = oauth.complete(ALICE, OAuthCallback.of("microsoft", "ms-graph", "c2")
-                .label("Microsoft").codeVerifier("v").redirectUri(REDIRECT).build());
+                .withLabel("Microsoft").withCodeVerifier("v").withRedirectUri(REDIRECT));
 
         assertThat(first.key()).isEqualTo("microsoft");
         assertThat(second.key()).isEqualTo("microsoft-2");

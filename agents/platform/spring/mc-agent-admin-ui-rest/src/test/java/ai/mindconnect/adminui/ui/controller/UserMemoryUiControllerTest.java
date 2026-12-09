@@ -47,10 +47,10 @@ class UserMemoryUiControllerTest {
                 .withInstructions("p")
                 .withMaxRounds(5))).id().value());
         memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
-                .content("Leads purchasing.").build());
+                .withContent("Leads purchasing."));
         memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Books via Egencia")
-                .forAgent(secretary).content("c").build());
-        memory.write(NewMemory.of(BOB, "bobs", MemoryType.USER, "Bob's own").content("c").build());
+                .withAgentId(secretary).withContent("c"));
+        memory.write(NewMemory.of(BOB, "bobs", MemoryType.USER, "Bob's own").withContent("c"));
 
         String tab = json(controller.tab(ALICE).orElseThrow());
 
@@ -61,7 +61,7 @@ class UserMemoryUiControllerTest {
     @Test
     void viewOpensTheEntryInADialog() throws Exception {
         MemoryEntry entry = memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
-                .content("Leads **purchasing**.").build()).entry();
+                .withContent("Leads **purchasing**.")).entry();
 
         String patch = json(controller.view(user("alice"), Row.of(entry).id()));
 
@@ -72,7 +72,7 @@ class UserMemoryUiControllerTest {
     void deleteRemovesTheEntryAndRedrawsTheTable() throws Exception {
         AgentId secretary = AgentId.of("secretary");
         MemoryEntry entry = memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
-                .forAgent(secretary).content("c").build()).entry();
+                .withAgentId(secretary).withContent("c")).entry();
 
         String patch = json(controller.delete(user("alice"), Row.of(entry).id()));
 
@@ -83,7 +83,7 @@ class UserMemoryUiControllerTest {
     @Test
     void aRowOfSomebodyElseIsAnsweredLikeOneThatIsGone() throws Exception {
         MemoryEntry bobs = memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Bob's own")
-                .content("c").build()).entry();
+                .withContent("c")).entry();
 
         assertThat(json(controller.view(user("alice"), Row.of(bobs).id()))).contains("Not found")
                 .doesNotContain("Bob's own");

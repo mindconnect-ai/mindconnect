@@ -46,8 +46,8 @@ class SessionUsageCommandTest {
         Files.writeString(home.resolve("agents/priced.md"), "---\nmodel: fast\n---\nYou help cheaply.");
         Files.writeString(home.resolve("agents/unpriced.md"), "---\nmodel: strong\n---\nYou help dearly.");
         Files.createDirectories(home.resolve(ConfiguredPrice.PRICE_DIRECTORY));
-        LlmPrice price = LlmPrice.of("fast", "fast", LocalDate.parse("2026-01-01"))
-                .inputPerMillion(new BigDecimal("0.25")).outputPerMillion(new BigDecimal("2")).build();
+        LlmPrice price = LlmPrice.of("fast", "fast", LocalDate.parse("2026-01-01"),
+                new BigDecimal("0.25"), new BigDecimal("2"));
         new JsonMapperFactory(List.of(new LlmJsonModule(), new JavaTimeModule())).create()
                 .writeValue(home.resolve(ConfiguredPrice.PRICE_DIRECTORY).resolve("fast.json").toFile(), price);
     }

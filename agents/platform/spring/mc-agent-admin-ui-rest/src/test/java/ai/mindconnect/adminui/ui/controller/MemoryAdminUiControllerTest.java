@@ -52,8 +52,8 @@ class MemoryAdminUiControllerTest {
     @Test
     void thePageListsEveryUsersEntriesWithTheUser() throws Exception {
         memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
-                .content("c").build());
-        memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21").content("c").build());
+                .withContent("c"));
+        memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21").withContent("c"));
 
         String page = json(controller.list(null, null));
 
@@ -64,8 +64,8 @@ class MemoryAdminUiControllerTest {
     @Test
     void theFilterKeepsTheUsersWhoseIdContainsTheText() throws Exception {
         memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
-                .content("c").build());
-        memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21").content("c").build());
+                .withContent("c"));
+        memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21").withContent("c"));
 
         assertThat(json(controller.search(Map.of("q", "ALI")))).contains("Head of purchasing")
                 .doesNotContain("Java 21");
@@ -74,7 +74,7 @@ class MemoryAdminUiControllerTest {
     @Test
     void anAdminDeletesAnyUsersEntry() throws Exception {
         MemoryEntry bobs = memory.write(NewMemory.of(UserId.of("bob"), "stack", MemoryType.PROJECT, "Java 21")
-                .content("c").build()).entry();
+                .withContent("c")).entry();
 
         assertThat(json(controller.view(Row.of(bobs).id()))).contains("Java 21");
         assertThat(json(controller.delete(Row.of(bobs).id(), null))).contains("Memory deleted");
@@ -84,9 +84,9 @@ class MemoryAdminUiControllerTest {
     @Test
     void theMemoryFilterNarrowsToTheSharedMemoryOrOneAgents() throws Exception {
         memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
-                .content("c").build());
+                .withContent("c"));
         memory.write(NewMemory.of(UserId.of("alice"), "travel", MemoryType.PROJECT, "Egencia")
-                .forAgent(AgentId.of("sec")).content("c").build());
+                .withAgentId(AgentId.of("sec")).withContent("c"));
 
         assertThat(json(controller.search(Map.of("agent", "shared")))).contains("Head of purchasing")
                 .doesNotContain("Egencia");
@@ -100,11 +100,11 @@ class MemoryAdminUiControllerTest {
     void anAgentWithItsOwnMemoryGetsATabWithWhatItKeepsAboutItsUsers() throws Exception {
         Agent secretary = agent("secretary", "agent");
         memory.write(NewMemory.of(UserId.of("alice"), "travel", MemoryType.PROJECT, "Egencia")
-                .forAgent(secretary.id()).content("c").build());
+                .withAgentId(secretary.id()).withContent("c"));
         memory.write(NewMemory.of(UserId.of("bob"), "hotel", MemoryType.PROJECT, "Marriott")
-                .forAgent(secretary.id()).content("c").build());
+                .withAgentId(secretary.id()).withContent("c"));
         memory.write(NewMemory.of(UserId.of("alice"), "role", MemoryType.USER, "Head of purchasing")
-                .content("c").build());
+                .withContent("c"));
 
         String tab = json(controller.agentTab(secretary.id(), secretary.tools()).orElseThrow());
 
@@ -119,7 +119,7 @@ class MemoryAdminUiControllerTest {
         assertThat(controller.agentTab(agent("plain", "user").id(), agent("plain", "user").tools())).isEmpty();
 
         memory.write(NewMemory.of(UserId.of("alice"), "old", MemoryType.USER, "Left from before")
-                .forAgent(chat.id()).content("c").build());
+                .withAgentId(chat.id()).withContent("c"));
         assertThat(json(controller.agentTab(chat.id(), chat.tools()).orElseThrow())).contains("left from before", "Left from before");
     }
 
@@ -127,7 +127,7 @@ class MemoryAdminUiControllerTest {
     void aDeleteFromTheAgentsTabRedrawsThatTable() throws Exception {
         Agent secretary = agent("secretary", "agent");
         MemoryEntry travel = memory.write(NewMemory.of(UserId.of("alice"), "travel", MemoryType.PROJECT, "Egencia")
-                .forAgent(secretary.id()).content("c").build()).entry();
+                .withAgentId(secretary.id()).withContent("c")).entry();
 
         String patch = json(controller.delete(Row.of(travel).id(), secretary.id().value()));
 
@@ -156,9 +156,9 @@ class MemoryAdminUiControllerTest {
         MemoryAdminUiController signedIn = controller(openDefault(), true);
         Agent secretary = agent("secretary", "agent");
         MemoryEntry alices = memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
-                .forAgent(secretary.id()).content("c").build()).entry();
+                .withAgentId(secretary.id()).withContent("c")).entry();
         MemoryEntry bobs = memory.write(NewMemory.of(BOB, "hotel", MemoryType.PROJECT, "Marriott")
-                .forAgent(secretary.id()).content("c").build()).entry();
+                .withAgentId(secretary.id()).withContent("c")).entry();
 
         caller.set(ALICE);
         assertThat(json(signedIn.list(null, null))).contains("Egencia", "only your own").doesNotContain("Marriott");
@@ -180,8 +180,8 @@ class MemoryAdminUiControllerTest {
         MemoryAdminUiController signedIn = controller(new DefaultNamespaceService(new InMemoryNamespaceRepository(),
                 Namespace.DEFAULT, Clock.systemUTC(), List.of(), id -> Optional.empty(),
                 DefaultNamespaceService.DEFAULT_EMAIL_DOMAIN, List.of(carols)), true);
-        memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing").content("c").build());
-        memory.write(NewMemory.of(BOB, "stack", MemoryType.PROJECT, "Java 21").content("c").build());
+        memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing").withContent("c"));
+        memory.write(NewMemory.of(BOB, "stack", MemoryType.PROJECT, "Java 21").withContent("c"));
 
         caller.set(CAROL);
 

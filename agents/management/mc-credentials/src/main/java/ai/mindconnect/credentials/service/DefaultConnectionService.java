@@ -85,8 +85,8 @@ public class DefaultConnectionService implements ConnectionService {
             List<Connection> existing = of(userId, provider);
             Connection created = Connection.of(userId, provider,
                             uniqueKey(existing, Connection.keyFrom(label)), clock.instant())
-                    .label(label).credentials(credentials).settings(settings)
-                    .isDefault(existing.isEmpty()).build();
+                    .withLabel(label).withCredentials(credentials).withSettings(settings)
+                    .withDefault(existing.isEmpty());
             connectionRepository.save(created);
             return created;
         }
@@ -98,8 +98,8 @@ public class DefaultConnectionService implements ConnectionService {
         synchronized (lockFor(owner.userId())) {
             Connection stored = connectionRepository.findById(id).orElseThrow(() -> noSuch(id));
             // Fresh credentials put it back in service: whatever was refused was the old ones.
-            Connection renewed = stored.withCredentials(credentials, clock.instant())
-                    .withState(ConnectionState.CONNECTED, null, clock.instant());
+            Connection renewed = stored.withCredentials(credentials)
+                    .withState(ConnectionState.CONNECTED, null).withUpdatedAt(clock.instant());
             connectionRepository.save(renewed);
             return renewed;
         }
@@ -125,8 +125,10 @@ public class DefaultConnectionService implements ConnectionService {
                     settings.putAll(Split.of(values, secretFields, Map.of()).settings());
                 }
                 Connection updated = stored
-                        .withValues(credentials, settings, clock.instant())
-                        .withLabel(label == null || label.isBlank() ? stored.label() : label, clock.instant());
+                        .withCredentials(credentials).withSettings(settings)
+                        .withState(ConnectionState.CONNECTED, null)
+                        .withLabel(label == null || label.isBlank() ? stored.label() : label)
+                        .withUpdatedAt(clock.instant());
                 connectionRepository.save(updated);
                 return updated;
             });
@@ -139,7 +141,7 @@ public class DefaultConnectionService implements ConnectionService {
         if (label == null || label.isBlank()) return find(userId, id);
         synchronized (lockFor(userId)) {
             return find(userId, id).map(stored -> {
-                Connection renamed = stored.withLabel(label.strip(), clock.instant());
+                Connection renamed = stored.withLabel(label.strip()).withUpdatedAt(clock.instant());
                 connectionRepository.save(renamed);
                 return renamed;
             });
@@ -154,10 +156,10 @@ public class DefaultConnectionService implements ConnectionService {
             Instant now = clock.instant();
             for (Connection other : of(userId, target.provider())) {
                 if (other.isDefault() && !other.id().equals(id)) {
-                    connectionRepository.save(other.withDefault(false, now));
+                    connectionRepository.save(other.withDefault(false).withUpdatedAt(now));
                 }
             }
-            connectionRepository.save(target.withDefault(true, now));
+            connectionRepository.save(target.withDefault(true).withUpdatedAt(now));
             return true;
         }
     }
@@ -170,7 +172,8 @@ public class DefaultConnectionService implements ConnectionService {
             connectionRepository.deleteById(id);
             if (target.isDefault()) {
                 of(userId, target.provider()).stream().findFirst()
-                        .ifPresent(next -> connectionRepository.save(next.withDefault(true, clock.instant())));
+                        .ifPresent(next -> connectionRepository.save(
+                                next.withDefault(true).withUpdatedAt(clock.instant())));
             }
             return true;
         }
@@ -181,7 +184,7 @@ public class DefaultConnectionService implements ConnectionService {
         connectionRepository.findById(id).ifPresent(owner -> {
             synchronized (lockFor(owner.userId())) {
                 connectionRepository.findById(id).ifPresent(stored ->
-                        connectionRepository.save(stored.withState(state, detail, clock.instant())));
+                        connectionRepository.save(stored.withState(state, detail).withUpdatedAt(clock.instant())));
             }
         });
     }
@@ -191,7 +194,8 @@ public class DefaultConnectionService implements ConnectionService {
         connectionRepository.findById(id).ifPresent(owner -> {
             synchronized (lockFor(owner.userId())) {
                 connectionRepository.findById(id).filter(c -> !c.usable()).ifPresent(stored ->
-                        connectionRepository.save(stored.withState(ConnectionState.CONNECTED, null, clock.instant())));
+                        connectionRepository.save(
+                                stored.withState(ConnectionState.CONNECTED, null).withUpdatedAt(clock.instant())));
             }
         });
     }

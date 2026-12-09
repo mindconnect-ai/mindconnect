@@ -13,10 +13,10 @@ class LlmPriceListCostTest {
     private static final LocalDate DAY = LocalDate.parse("2026-11-30");
 
     private final LlmPriceList prices = new LlmPriceList(List.of(
-            LlmPrice.of("fast", "gpt-5-mini", LocalDate.parse("2026-01-01"))
-                    .inputPerMillion(new BigDecimal("0.25")).outputPerMillion(new BigDecimal("2")).build(),
-            LlmPrice.of("strong", "claude-sonnet-4-6", LocalDate.parse("2026-01-01")).currency("EUR")
-                    .inputPerMillion(new BigDecimal("3")).outputPerMillion(new BigDecimal("15")).build()));
+            LlmPrice.of("fast", "gpt-5-mini", LocalDate.parse("2026-01-01"),
+                    new BigDecimal("0.25"), new BigDecimal("2")),
+            LlmPrice.of("strong", "claude-sonnet-4-6", LocalDate.parse("2026-01-01"),
+                    new BigDecimal("3"), new BigDecimal("15")).withCurrency("EUR")));
 
     @Test
     void each_usage_is_priced_by_its_model_and_summed_per_currency() {
@@ -47,10 +47,11 @@ class LlmPriceListCostTest {
     @Test
     void cached_input_is_charged_at_the_cached_rate_where_the_price_has_one_and_at_the_input_rate_otherwise() {
         LlmPriceList withCachedRate = new LlmPriceList(List.of(
-                LlmPrice.of("fast", "gpt-5-mini", LocalDate.parse("2026-01-01")).inputPerMillion(new BigDecimal("1"))
-                        .cachedInputPerMillion(new BigDecimal("0.1")).outputPerMillion(new BigDecimal("2")).build(),
-                LlmPrice.of("strong", "claude-sonnet-4-6", LocalDate.parse("2026-01-01")).currency("EUR")
-                        .inputPerMillion(new BigDecimal("3")).outputPerMillion(new BigDecimal("15")).build()));
+                LlmPrice.of("fast", "gpt-5-mini", LocalDate.parse("2026-01-01"),
+                        new BigDecimal("1"), new BigDecimal("2"))
+                        .withCachedInputPerMillion(new BigDecimal("0.1")),
+                LlmPrice.of("strong", "claude-sonnet-4-6", LocalDate.parse("2026-01-01"),
+                        new BigDecimal("3"), new BigDecimal("15")).withCurrency("EUR")));
 
         LlmCost cost = withCachedRate.cost(List.of(
                 new LlmUsage("fast", "gpt-5-mini", DAY, 1_000_000, 800_000, 0),

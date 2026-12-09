@@ -111,10 +111,9 @@ public class MemoryWriteTool implements Tool {
                         Objects.toString(arguments.get("name"), null),
                         MemoryType.parse(Objects.toString(arguments.get("type"), null)),
                         Objects.toString(arguments.get("description"), null))
-                .forAgent(target)
-                .content(Objects.toString(arguments.get("content"), null))
-                .sourceSessionId(sessionId)
-                .build());
+                .withAgentId(target)
+                .withContent(Objects.toString(arguments.get("content"), null))
+                .withSourceSessionId(sessionId));
         String verb = written.created() ? "Saved memory '" : "Updated memory '";
         return reach == MemoryReach.BOTH
                 ? verb + written.entry().name() + "' in " + MemoryTarget.label(target) + "."

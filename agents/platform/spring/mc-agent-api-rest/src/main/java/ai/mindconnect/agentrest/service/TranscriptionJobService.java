@@ -129,7 +129,7 @@ public class TranscriptionJobService {
      *
      * <pre>{@code
      * jobs.submit(Submission.of(audio, "speech.webm")
-     *         .contentType("audio/webm").language("en").requester(caller).build());
+     *         .withContentType("audio/webm").withLanguage("en").withRequester(caller));
      * }</pre>
      *
      * @param audio       the recording
@@ -146,55 +146,29 @@ public class TranscriptionJobService {
     public record Submission(byte[] audio, String filename, String contentType, String configName,
                              String language, String prompt, UserId requester) {
 
-        /** Starts a submission of {@code audio}, stored as {@code filename}. */
-        public static Builder of(byte[] audio, String filename) {
-            return new Builder(audio, filename);
+        /** A submission of {@code audio}, stored as {@code filename}, with nothing else said. */
+        public static Submission of(byte[] audio, String filename) {
+            return new Submission(audio, filename, null, null, null, null, null);
         }
 
-        /** Collects the optional values of a {@link Submission}. */
-        public static final class Builder {
+        public Submission withContentType(String contentType) {
+            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+        }
 
-            private final byte[] audio;
-            private final String filename;
-            private String contentType;
-            private String configName;
-            private String language;
-            private String prompt;
-            private UserId requester;
+        public Submission withConfigName(String configName) {
+            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+        }
 
-            private Builder(byte[] audio, String filename) {
-                this.audio = audio;
-                this.filename = filename;
-            }
+        public Submission withLanguage(String language) {
+            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+        }
 
-            public Builder contentType(String contentType) {
-                this.contentType = contentType;
-                return this;
-            }
+        public Submission withPrompt(String prompt) {
+            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
+        }
 
-            public Builder configName(String configName) {
-                this.configName = configName;
-                return this;
-            }
-
-            public Builder language(String language) {
-                this.language = language;
-                return this;
-            }
-
-            public Builder prompt(String prompt) {
-                this.prompt = prompt;
-                return this;
-            }
-
-            public Builder requester(UserId requester) {
-                this.requester = requester;
-                return this;
-            }
-
-            public Submission build() {
-                return new Submission(audio, filename, contentType, configName, language, prompt, requester);
-            }
+        public Submission withRequester(UserId requester) {
+            return new Submission(audio, filename, contentType, configName, language, prompt, requester);
         }
     }
 

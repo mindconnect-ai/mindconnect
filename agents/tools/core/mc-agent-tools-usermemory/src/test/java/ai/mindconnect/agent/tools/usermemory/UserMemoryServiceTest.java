@@ -17,9 +17,9 @@ class UserMemoryServiceTest {
     @Test
     void writingUnderAnExistingNameReplacesTheEntryAndKeepsWhenItWasFirstWritten() {
         UserMemoryService.Written first = service.write(NewMemory.of(ALICE, "Preferred Language", MemoryType.FEEDBACK,
-                "Answers in German").content("Always answer in German.").sourceSessionId(SessionId.of("s1")).build());
+                "Answers in German").withContent("Always answer in German.").withSourceSessionId(SessionId.of("s1")));
         UserMemoryService.Written second = service.write(NewMemory.of(ALICE, "preferred_language", MemoryType.FEEDBACK,
-                "Answers in English now").content("Switched to English.").sourceSessionId(SessionId.of("s2")).build());
+                "Answers in English now").withContent("Switched to English.").withSourceSessionId(SessionId.of("s2")));
 
         assertThat(first.created()).isTrue();
         assertThat(second.created()).isFalse();
@@ -33,7 +33,7 @@ class UserMemoryServiceTest {
 
     @Test
     void everyUserHasAMemoryOfTheirOwn() {
-        service.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Buyer").content("Head of purchasing.").build());
+        service.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Buyer").withContent("Head of purchasing."));
 
         assertThat(service.list(BOB)).isEmpty();
         assertThat(service.read(BOB, "role")).isEmpty();
@@ -43,16 +43,16 @@ class UserMemoryServiceTest {
 
     @Test
     void theListStartsWithTheMostRecentlyChangedEntry() throws InterruptedException {
-        service.write(NewMemory.of(ALICE, "old", MemoryType.USER, "old").content("old").build());
+        service.write(NewMemory.of(ALICE, "old", MemoryType.USER, "old").withContent("old"));
         Thread.sleep(5);
-        service.write(NewMemory.of(ALICE, "new", MemoryType.USER, "new").content("new").build());
+        service.write(NewMemory.of(ALICE, "new", MemoryType.USER, "new").withContent("new"));
 
         assertThat(service.list(ALICE)).extracting(MemoryEntry::name).containsExactly("new", "old");
     }
 
     @Test
     void theDescriptionIsFoldedIntoOneLine() {
-        service.write(NewMemory.of(ALICE, "x", MemoryType.USER, "  two\n  lines ").content("c").build());
+        service.write(NewMemory.of(ALICE, "x", MemoryType.USER, "  two\n  lines ").withContent("c"));
 
         assertThat(service.read(ALICE, "x")).get().extracting(MemoryEntry::description).isEqualTo("two lines");
     }
@@ -67,16 +67,16 @@ class UserMemoryServiceTest {
     @Test
     void anEntryOutOfBoundsIsRefusedWithAReasonTheModelCanActOn() {
         assertThatThrownBy(() -> service.write(NewMemory.of(ALICE, "x", MemoryType.USER, "d".repeat(201))
-                .content("c").build()))
+                .withContent("c")))
                 .hasMessageContaining("'description'");
         assertThatThrownBy(() -> service.write(NewMemory.of(ALICE, "x", MemoryType.USER, "d")
-                .content("c".repeat(4001)).build()))
+                .withContent("c".repeat(4001))))
                 .hasMessageContaining("'content'");
     }
 
     @Test
     void withoutContentTheDescriptionIsTheMemory() {
-        service.write(NewMemory.of(ALICE, "colour", MemoryType.USER, "Favourite colour is teal").content(" ").build());
+        service.write(NewMemory.of(ALICE, "colour", MemoryType.USER, "Favourite colour is teal").withContent(" "));
 
         assertThat(service.read(ALICE, "colour")).get().extracting(MemoryEntry::content)
                 .isEqualTo("Favourite colour is teal");
@@ -103,9 +103,9 @@ class UserMemoryServiceTest {
         var pool = java.util.concurrent.Executors.newFixedThreadPool(2);
         try {
             for (int i = 0; i < 20; i++) {
-                slow.write(NewMemory.of(ALICE, "prefs", MemoryType.USER, "old").content("old").build());
+                slow.write(NewMemory.of(ALICE, "prefs", MemoryType.USER, "old").withContent("old"));
                 var write = pool.submit(() -> slow.write(NewMemory.of(ALICE, "prefs", MemoryType.USER, "new")
-                        .content("new").build()));
+                        .withContent("new")));
                 var delete = pool.submit(() -> slow.delete(ALICE, "prefs"));
                 boolean created = write.get().created();
                 delete.get();
@@ -132,11 +132,11 @@ class UserMemoryServiceTest {
     void anAgentsMemoryIsApartFromTheUsersOwnAndFromOtherAgents() {
         var secretary = ai.mindconnect.agent.AgentId.of("secretary");
         var coder = ai.mindconnect.agent.AgentId.of("coder");
-        service.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing").content("c").build());
+        service.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing").withContent("c"));
         service.write(NewMemory.of(ALICE, "role", MemoryType.PROJECT, "Books her travel via Egencia")
-                .forAgent(secretary).content("c").build());
+                .withAgentId(secretary).withContent("c"));
         service.write(NewMemory.of(ALICE, "stack", MemoryType.PROJECT, "Java 21")
-                .forAgent(coder).content("c").build());
+                .withAgentId(coder).withContent("c"));
 
         assertThat(service.read(ALICE, "role")).get().extracting(MemoryEntry::description).isEqualTo("Head of purchasing");
         assertThat(service.read(ALICE, secretary, "role")).get().extracting(MemoryEntry::description)
@@ -155,10 +155,10 @@ class UserMemoryServiceTest {
 
     @Test
     void anAdminSeesEveryUsersEntriesByUser() {
-        service.write(NewMemory.of(BOB, "b", MemoryType.USER, "d").content("c").build());
-        service.write(NewMemory.of(ALICE, "a", MemoryType.USER, "d").content("c").build());
+        service.write(NewMemory.of(BOB, "b", MemoryType.USER, "d").withContent("c"));
+        service.write(NewMemory.of(ALICE, "a", MemoryType.USER, "d").withContent("c"));
         service.write(NewMemory.of(ALICE, "a", MemoryType.USER, "d")
-                .forAgent(ai.mindconnect.agent.AgentId.of("x")).content("c").build());
+                .withAgentId(ai.mindconnect.agent.AgentId.of("x")).withContent("c"));
 
         assertThat(service.listAll()).extracting(e -> e.userId().value()).containsExactly("alice", "alice", "bob");
     }
@@ -166,13 +166,13 @@ class UserMemoryServiceTest {
     @Test
     void aFullMemoryTakesUpdatesButNoNewEntries() {
         for (int i = 0; i < UserMemoryService.MAX_ENTRIES; i++) {
-            service.write(NewMemory.of(ALICE, "m" + i, MemoryType.USER, "d").content("c").build());
+            service.write(NewMemory.of(ALICE, "m" + i, MemoryType.USER, "d").withContent("c"));
         }
 
         assertThat(service.write(NewMemory.of(ALICE, "m0", MemoryType.USER, "d2")
-                .content("c2").build()).created()).isFalse();
+                .withContent("c2")).created()).isFalse();
         assertThatThrownBy(() -> service.write(NewMemory.of(ALICE, "one-more", MemoryType.USER, "d")
-                .content("c").build()))
+                .withContent("c")))
                 .hasMessageContaining("delete an outdated one");
     }
 }

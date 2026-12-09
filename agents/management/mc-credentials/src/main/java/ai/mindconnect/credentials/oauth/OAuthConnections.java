@@ -164,6 +164,6 @@ public class OAuthConnections {
         connectionService.markUnusable(connection.id(),
                 ai.mindconnect.credentials.domain.ConnectionState.EXPIRED, reason);
         return connection.withState(ai.mindconnect.credentials.domain.ConnectionState.EXPIRED,
-                reason, clock.instant());
+                reason).withUpdatedAt(clock.instant());
     }
 }

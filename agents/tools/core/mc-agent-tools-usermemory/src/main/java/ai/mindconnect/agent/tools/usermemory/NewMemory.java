@@ -10,7 +10,7 @@ import ai.mindconnect.agent.UserId;
  *
  * <pre>{@code
  * memory.write(NewMemory.of(user, "role", MemoryType.USER, "Head of purchasing")
- *         .forAgent(agentId).content("Leads purchasing.").sourceSessionId(sessionId).build());
+ *         .withAgentId(agentId).withContent("Leads purchasing.").withSourceSessionId(sessionId));
  * }</pre>
  *
  * @param userId          whose memory it is
@@ -24,47 +24,23 @@ import ai.mindconnect.agent.UserId;
 public record NewMemory(UserId userId, AgentId agentId, String name, MemoryType type, String description,
                         String content, SessionId sourceSessionId) {
 
-    /** Starts a memory of the user's own; everything else is optional. */
-    public static Builder of(UserId userId, String name, MemoryType type, String description) {
-        return new Builder(userId, name, type, description);
+    /** A memory of the user's own, without content or source; the description stands in for the content. */
+    public static NewMemory of(UserId userId, String name, MemoryType type, String description) {
+        return new NewMemory(userId, null, name, type, description, null, null);
     }
 
-    /** Collects the optional values of a {@link NewMemory}. */
-    public static final class Builder {
+    /** In the memory {@code agentId} keeps; {@code null} for the user's own. */
+    public NewMemory withAgentId(AgentId agentId) {
+        return new NewMemory(userId, agentId, name, type, description, content, sourceSessionId);
+    }
 
-        private final UserId userId;
-        private final String name;
-        private final MemoryType type;
-        private final String description;
-        private AgentId agentId;
-        private String content;
-        private SessionId sourceSessionId;
+    /** The memory itself; {@code null} or blank takes the description. */
+    public NewMemory withContent(String content) {
+        return new NewMemory(userId, agentId, name, type, description, content, sourceSessionId);
+    }
 
-        private Builder(UserId userId, String name, MemoryType type, String description) {
-            this.userId = userId;
-            this.name = name;
-            this.type = type;
-            this.description = description;
-        }
-
-        /** In the memory {@code agentId} keeps; null, the default, for the user's own. */
-        public Builder forAgent(AgentId agentId) {
-            this.agentId = agentId;
-            return this;
-        }
-
-        public Builder content(String content) {
-            this.content = content;
-            return this;
-        }
-
-        public Builder sourceSessionId(SessionId sourceSessionId) {
-            this.sourceSessionId = sourceSessionId;
-            return this;
-        }
-
-        public NewMemory build() {
-            return new NewMemory(userId, agentId, name, type, description, content, sourceSessionId);
-        }
+    /** The chat it came from; {@code null} for none. */
+    public NewMemory withSourceSessionId(SessionId sourceSessionId) {
+        return new NewMemory(userId, agentId, name, type, description, content, sourceSessionId);
     }
 }

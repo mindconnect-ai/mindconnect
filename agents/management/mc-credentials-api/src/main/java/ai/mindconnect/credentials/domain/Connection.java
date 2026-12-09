@@ -71,62 +71,18 @@ public record Connection(
     }
 
     /**
-     * Starts a freshly attached connection; label, credentials, settings and
-     * the default flag are optional.
+     * A freshly attached connection: connected, not the default, labelled with
+     * its key, without credentials or settings, created and updated
+     * {@code now}, with a random id.
      *
      * <pre>{@code
      * Connection.of(userId, "email", "arbeit", now)
-     *         .label("Arbeit").credentials(credentials).settings(settings).isDefault(true).build();
+     *         .withLabel("Arbeit").withCredentials(credentials).withSettings(settings).withDefault(true);
      * }</pre>
      */
-    public static Builder of(UserId userId, String provider, String key, Instant now) {
-        return new Builder(userId, provider, key, now);
-    }
-
-    /** Collects the optional values of a freshly attached {@link Connection}. */
-    public static final class Builder {
-
-        private final UserId userId;
-        private final String provider;
-        private final String key;
-        private final Instant now;
-        private String label;
-        private UserCredentials credentials;
-        private Map<String, String> settings = Map.of();
-        private boolean isDefault;
-
-        private Builder(UserId userId, String provider, String key, Instant now) {
-            this.userId = userId;
-            this.provider = provider;
-            this.key = key;
-            this.now = now;
-        }
-
-        /** What the user called it; without one the key is shown. */
-        public Builder label(String label) {
-            this.label = label;
-            return this;
-        }
-
-        public Builder credentials(UserCredentials credentials) {
-            this.credentials = credentials;
-            return this;
-        }
-
-        public Builder settings(Map<String, String> settings) {
-            this.settings = settings;
-            return this;
-        }
-
-        public Builder isDefault(boolean isDefault) {
-            this.isDefault = isDefault;
-            return this;
-        }
-
-        public Connection build() {
-            return new Connection(ConnectionId.random(), userId, provider, key, label,
-                    ConnectionState.CONNECTED, null, credentials, settings, isDefault, now, now);
-        }
+    public static Connection of(UserId userId, String provider, String key, Instant now) {
+        return new Connection(ConnectionId.random(), userId, provider, key, null,
+                ConnectionState.CONNECTED, null, null, Map.of(), false, now, now);
     }
 
     /**
@@ -154,32 +110,40 @@ public record Connection(
         return state == ConnectionState.CONNECTED;
     }
 
-    public Connection withLabel(String newLabel, Instant now) {
-        return new Connection(id, userId, provider, key, newLabel, state, stateDetail,
-                credentials, settings, isDefault, createdAt, now);
-    }
-
-    public Connection withDefault(boolean nowDefault, Instant now) {
+    /** What the user called it; {@code null} or blank shows the key. */
+    public Connection withLabel(String label) {
         return new Connection(id, userId, provider, key, label, state, stateDetail,
-                credentials, settings, nowDefault, createdAt, now);
+                credentials, settings, isDefault, createdAt, updatedAt);
     }
 
-    /** The same connection with new values — what saving the edit form produces. */
-    public Connection withValues(UserCredentials newCredentials, Map<String, String> newSettings, Instant now) {
-        return new Connection(id, userId, provider, key, label, ConnectionState.CONNECTED, null,
-                newCredentials, newSettings, isDefault, createdAt, now);
-    }
-
-    /** The same connection marked unusable, with the reason a person can act on. */
-    public Connection withState(ConnectionState newState, String detail, Instant now) {
-        return new Connection(id, userId, provider, key, label, newState, detail,
-                credentials, settings, isDefault, createdAt, now);
-    }
-
-    /** The same connection with exactly these credentials — token refresh. */
-    public Connection withCredentials(UserCredentials newCredentials, Instant now) {
+    /** Whether it is the one a call takes when it names none. */
+    public Connection withDefault(boolean isDefault) {
         return new Connection(id, userId, provider, key, label, state, stateDetail,
-                newCredentials, settings, isDefault, createdAt, now);
+                credentials, settings, isDefault, createdAt, updatedAt);
+    }
+
+    /** The secret half; {@code null} for a provider that has none. */
+    public Connection withCredentials(UserCredentials credentials) {
+        return new Connection(id, userId, provider, key, label, state, stateDetail,
+                credentials, settings, isDefault, createdAt, updatedAt);
+    }
+
+    /** The readable half; {@code null} is none. */
+    public Connection withSettings(Map<String, String> settings) {
+        return new Connection(id, userId, provider, key, label, state, stateDetail,
+                credentials, settings, isDefault, createdAt, updatedAt);
+    }
+
+    /** Whether it can be used, and why not; the reason is {@code null} while connected. */
+    public Connection withState(ConnectionState state, String stateDetail) {
+        return new Connection(id, userId, provider, key, label, state, stateDetail,
+                credentials, settings, isDefault, createdAt, updatedAt);
+    }
+
+    /** When it was last changed; no other {@code with…} method touches it. */
+    public Connection withUpdatedAt(Instant updatedAt) {
+        return new Connection(id, userId, provider, key, label, state, stateDetail,
+                credentials, settings, isDefault, createdAt, updatedAt);
     }
 
     /**

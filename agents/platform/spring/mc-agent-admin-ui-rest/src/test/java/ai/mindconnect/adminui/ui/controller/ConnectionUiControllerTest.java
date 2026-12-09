@@ -123,7 +123,7 @@ class ConnectionUiControllerTest {
         assertThat(rowAction(new ConnectionsComponent.Card(typedOnly, List.of(), false), "reconnect")).isEmpty();
         assertThat(rowAction(new ConnectionsComponent.Card(EMAIL, List.of(signedIn), false), "reconnect"))
                 .get().extracting(UiAction::getStyle).isEqualTo(UiAction.Style.SECONDARY);
-        Connection broken = signedIn.withState(ConnectionState.EXPIRED, "revoked", Instant.now());
+        Connection broken = signedIn.withState(ConnectionState.EXPIRED, "revoked");
         assertThat(rowAction(new ConnectionsComponent.Card(EMAIL, List.of(broken), false), "reconnect"))
                 .get().extracting(UiAction::getStyle).isEqualTo(UiAction.Style.PRIMARY);
     }
