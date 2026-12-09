@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -75,6 +76,12 @@ final class PluginManagementRuntime implements ManagementRuntime {
             SessionId opened = sessionManagement().openOn(user, agent.id()).id();
             return handOut(where, opened);
         });
+    }
+
+    @Override
+    public Optional<ManagedSessionHandle> findSession(SessionId sessionId) {
+        Scope where = scope.get();
+        return in(where, () -> sessionService().findSession(sessionId).map(session -> handOut(where, session)));
     }
 
     @Override

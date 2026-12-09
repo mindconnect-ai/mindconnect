@@ -1,0 +1,137 @@
+package ai.mindconnect.agent.session.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.session.domain.EventType;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+
+/**
+ * A program finds a session that exists by its id and holds it as if it had opened it, lists a
+ * user's sessions, and sees the sessions its session's agent opened for sub-agents.
+ */
+@Timeout(30)
+class SessionHandleLookupTest {
+
+    private static final String OPERATES = "You operate.";
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
+    private static final AgentDefinition LEAD = AgentDefinition.of("lead", "any")
+            .withDescription("Delegates.")
+            .withInstructions("You lead.")
+            .withMaxRounds(5)
+            .withSubAgents(List.of("operator"));
+    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
+            .withDescription("Runs commands.")
+            .withInstructions(OPERATES)
+            .withMaxRounds(5);
+    private static final UserId ADA = UserId.of("ada");
+
+    private final ScriptedModel operator = new ScriptedModel();
+    private final ScriptedModel model = new ScriptedModel().forAgent(OPERATES, operator);
+    private final PluginSessionRuntime runtime = (PluginSessionRuntime) new SessionRuntimeBuilder().modelGateway(model)
+            .agent(OPERATOR).without(SessionTitleGeneratorPlugin.class).build();
+
+    @AfterEach
+    void close() {
+        runtime.close();
+    }
+
+    @Test
+    void a_session_found_by_its_id_continues_the_conversation() {
+        model.answer("Hello.").answer("Still here.");
+        SessionId id;
+        try (SessionHandle opened = runtime.openSession(SessionSpec.of(ASSISTANT))) {
+            id = opened.getSessionId();
+            opened.ask("Hi");
+        }
+
+        try (SessionHandle found = runtime.findSession(id).orElseThrow()) {
+            assertThat(found.getSessionId()).isEqualTo(id);
+            assertThat(found.ask("Are you there?")).isEqualTo("Still here.");
+            assertThat(found.getMessages()).extracting(TurnMessage::text)
+                    .containsExactly("Hi", "Hello.", "Are you there?", "Still here.");
+        }
+    }
+
+    @Test
+    void no_session_is_found_under_an_unknown_id() {
+        assertThat(runtime.findSession(SessionId.of("nowhere"))).isEmpty();
+    }
+
+    @Test
+    void closing_the_runtime_closes_the_handles_it_found() {
+        SessionId id = runtime.openSession(SessionSpec.of(ASSISTANT)).getSessionId();
+        SessionHandle found = runtime.findSession(id).orElseThrow();
+        assertThat(runtime.holds(found)).isTrue();
+
+        runtime.close();
+
+        assertThat(runtime.holds(found)).isFalse();
+    }
+
+    @Test
+    void a_users_sessions_are_listed_newest_first_and_not_another_users() {
+        Session first = runtime.openSession(SessionSpec.of(ADA, ASSISTANT)).getSession();
+        Session second = runtime.openSession(SessionSpec.of(ADA, ASSISTANT)).getSession();
+        runtime.openSession(SessionSpec.of(UserId.of("bob"), ASSISTANT));
+
+        assertThat(runtime.getSessions(ADA)).extracting(Session::id).containsExactly(second.id(), first.id());
+    }
+
+    @Test
+    void the_sessions_of_sub_agents_are_listed_with_their_names_and_their_turns_are_found_through_the_caller()
+            throws InterruptedException {
+        try (SessionHandle lead = runtime.openSession(SessionSpec.of(LEAD));
+             SessionHandle other = runtime.openSession(SessionSpec.of(ASSISTANT))) {
+            List<TurnEvent> heard = new CopyOnWriteArrayList<>();
+            lead.listen(SessionRecording.ofEvents(heard::add));
+            model.callTool("run_agent", Map.of("name", "operator", "message", "Run it.")).answer("Done.");
+            operator.answer("Ran it.");
+
+            lead.run(SessionTurnRequest.text("Have it run."));
+
+            assertThat(lead.getSubAgentSessions()).singleElement().satisfies(sub -> {
+                assertThat(sub.parentId()).contains(lead.getSessionId());
+                assertThat(sub.subAgentSessionName()).contains("operator-1");
+            });
+            assertThat(other.getSubAgentSessions()).isEmpty();
+            await(() -> heard.stream().anyMatch(event -> event.is(EventType.SUB_AGENT_STARTED)));
+            TurnId subTurn = heard.stream().filter(event -> event.is(EventType.SUB_AGENT_STARTED))
+                    .findFirst().orElseThrow().turnId().orElseThrow();
+            assertThat(lead.findTurn(subTurn)).map(Turn::sessionId)
+                    .contains(lead.getSubAgentSessions().getFirst().id());
+            assertThat(other.findTurn(subTurn)).isEmpty();
+        }
+    }
+
+    private static void await(BooleanSupplier condition) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!condition.getAsBoolean()) {
+            assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
+            Thread.sleep(10);
+        }
+    }
+}

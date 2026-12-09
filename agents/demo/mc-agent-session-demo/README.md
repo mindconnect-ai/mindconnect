@@ -41,8 +41,10 @@ for what the handle does not do — here the plain `ask(sessionId, question)`, w
 On the handle, `run(SessionTurnRequest.text(…))` returns the `Turn` for a turn that may stop to ask, and
 `ask(question, answerer)` answers what it asks on the spot. A program that shows the turn while it runs uses
 `submit(request, turnListener)`: `event` for each whole step, `delta` for each piece the model writes,
-`waiting(turn)` each time the turn stands still with what it asks (answered with `submitResume(answers)`),
-`ended(turn)` once.
+`waiting(turn)` each time the turn stands still with what it asks (answered with `submitResume(answers)`,
+or with `resume(answers)`, which waits again), `ended(turn)` once. `runtime.findSession(sessionId)` hands out
+a handle on a session that exists, `findTurn(turnId)` reads a turn of the session, and
+`getSubAgentSessions()` lists the sessions its sub-agents work in.
 
 ## The other demos
 
@@ -64,7 +66,7 @@ On the handle, `run(SessionTurnRequest.text(…))` returns the `Turn` for a turn
 | [`BashGuardDemo`](src/main/java/ai/mindconnect/demo/session/BashGuardDemo.java) | a plugin made with `Plugin.before(SessionHook.TOOL_CALL, …)` steps in before every tool call and refuses bash commands with a forbidden pattern; the refusal is the tool's result, and the agent carries on |
 | [`RedactionDemo`](src/main/java/ai/mindconnect/demo/session/RedactionDemo.java) + [`RedactionPlugin`](src/main/java/ai/mindconnect/demo/session/RedactionPlugin.java) | names (and the session owner's), e-mail addresses and phone numbers as placeholders for every model call of the session — turn, title, summary — the originals for tools, session and user, also in the streamed answer |
 | [`OwnStorageDemo`](src/main/java/ai/mindconnect/demo/session/OwnStorageDemo.java) | the program's own store for sessions and messages: the two ports `SessionRepository` and `SessionMessageRepository`, thirteen methods, provided by one `Plugin.of(…)` given to `plugin(…)`; after the turn the program's map holds the conversation. Its test runs `SessionStoreContract` (the `mc-agent-session` test-jar) against the store, as a program would test its own |
-| [`RestartDemo`](src/main/java/ai/mindconnect/demo/session/RestartDemo.java) | `dataDirectory(path)` keeps the sessions on files, `plugin(new FileTaskQueuePlugin())` the turns: a second runtime continues the session by its id, a third finds a turn that waited for an approval across the restart by its id (`findTurn`) and answers it (`resume`) |
+| [`RestartDemo`](src/main/java/ai/mindconnect/demo/session/RestartDemo.java) | `dataDirectory(path)` keeps the sessions on files, `plugin(new FileTaskQueuePlugin())` the turns: a second runtime continues the session by its id (`runtime.findSession(id)`), a third finds a turn that waited for an approval across the restart by its id (`session.findTurn`) and answers it (`session.resume`) |
 | [`SettingsDemo`](src/main/java/ai/mindconnect/demo/session/SettingsDemo.java) | plugin and tool settings in code (`setting(SubAgentPlugin.MAX_DEPTH, 3)`, `setting(WebSearchToolFactory.API_KEY, …)`) and from a `SettingSource`, and the list of every setting the runtime has, a secret (`setting.secret()`) shown as set or not, never its value; no model call |
 | [`LoopAndSessionDemo`](src/main/java/ai/mindconnect/demo/session/LoopAndSessionDemo.java) | one `AgentDefinition` on the bare loop and in a session |
 | [`ToolboxDemo`](src/main/java/ai/mindconnect/demo/session/ToolboxDemo.java) | everything at once: shipped tools, approval, a question to the user, a skill and a sub-agent from directories ([`src/main/resources`](src/main/resources)) |

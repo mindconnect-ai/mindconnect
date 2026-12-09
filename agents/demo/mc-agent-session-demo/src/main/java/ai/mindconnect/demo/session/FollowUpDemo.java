@@ -48,7 +48,7 @@ public final class FollowUpDemo {
             Turn answer = session.run(SessionTurnRequest.text(cheapest));
 
             System.out.println("> " + compare);
-            System.out.println(runtime.turnService().findTurn(comparison).orElseThrow().text());
+            System.out.println(session.findTurn(comparison).orElseThrow().text());
             System.out.println("> " + cheapest);
             System.out.println(answer.text());
         }

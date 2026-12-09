@@ -1,9 +1,12 @@
 package ai.mindconnect.agent.session.builder;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -44,10 +47,24 @@ public final class PluginSessionRuntime implements SessionRuntime {
 
     @Override
     public SessionHandle openSession(SessionSpec sessionSpec) {
-        SessionHandle handle = new SessionHandle(sessionService(), turnService(), sessionService().open(sessionSpec),
-                handles::remove);
+        return handOut(sessionService().open(sessionSpec));
+    }
+
+    @Override
+    public Optional<SessionHandle> findSession(SessionId sessionId) {
+        return sessionService().findSession(sessionId).map(this::handOut);
+    }
+
+    /** A handle on {@code session}, held until it or the runtime is closed. */
+    private SessionHandle handOut(Session session) {
+        SessionHandle handle = new SessionHandle(sessionService(), turnService(), session, handles::remove);
         handles.add(handle);
         return handle;
+    }
+
+    /** Whether the handle is still held: open, and closed by neither itself nor the runtime. */
+    boolean holds(SessionHandle handle) {
+        return handles.contains(handle);
     }
 
     @Override

@@ -3,6 +3,8 @@ package ai.mindconnect.agent.session.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -10,12 +12,19 @@ import org.junit.jupiter.api.Timeout;
 
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -31,9 +40,16 @@ class SessionHandleTurnTest {
             .withDescription("Helps.")
             .withInstructions("You help.")
             .withMaxRounds(5);
+    private static final AgentDefinition DEPLOYER = AgentDefinition.of("deployer", "any")
+            .withDescription("Deploys.")
+            .withInstructions("You deploy.")
+            .withToolBindings(List.of(ToolBinding.of("deploy")))
+            .withMaxRounds(5);
 
     private final ScriptedModel model = new ScriptedModel();
     private final SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
+            .tool(Tool.of(new ToolDefinition("deploy", "Deploys.", Map.of("type", "object")), call -> "deployed"))
+            .permissionRule(PermissionRule.ask("deploy"))
             .without(SessionTitleGeneratorPlugin.class).build();
     private final SessionHandle session = runtime.openSession(SessionSpec.of(ASSISTANT));
 
@@ -81,5 +97,32 @@ class SessionHandleTurnTest {
         model.answer(TurnMessage.assistant("Hello."));
         assertThat(session.awaitIdle(Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
         assertThat(session.getMessages()).extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
+    }
+
+    @Test
+    void resuming_the_session_answers_its_waiting_turn_and_returns_it_once_it_has_ended() {
+        model.callTool("deploy", Map.of()).answer("Deployed.");
+        try (SessionHandle deployer = runtime.openSession(SessionSpec.of(DEPLOYER))) {
+            Turn waiting = deployer.run(SessionTurnRequest.text("Deploy."));
+            assertThat(waiting.waitsForAnswer()).isTrue();
+
+            Turn ended = deployer.resume(InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+
+            assertThat(ended.id()).isEqualTo(waiting.id());
+            assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(ended.text()).isEqualTo("Deployed.");
+        }
+    }
+
+    @Test
+    void a_turn_is_found_by_its_id_through_its_session_and_not_through_another() {
+        model.answer("Hello.");
+        Turn turn = session.run(SessionTurnRequest.text("Hi"));
+
+        try (SessionHandle other = runtime.openSession(SessionSpec.of(ASSISTANT))) {
+            assertThat(session.findTurn(turn.id())).map(Turn::text).contains("Hello.");
+            assertThat(other.findTurn(turn.id())).isEmpty();
+            assertThat(session.findTurn(TurnId.random())).isEmpty();
+        }
     }
 }

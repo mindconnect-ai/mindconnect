@@ -21,6 +21,8 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -119,7 +121,7 @@ public final class BackgroundSubAgentDemo {
                         System.out.printf("%n%s [lead's turn %d %s]%n", at(), leadTurns.get(turn.id()), turn.status());
                     } else {
                         System.out.printf("%n%s [researcher's turn %s, session %s]%n", at(), turn.status(),
-                                runtime.sessionService().findSession(turn.sessionId()).orElseThrow().subAgentSessionName().orElseThrow());
+                                subAgentSessionName(session, turn.sessionId()));
                     }
                 }
 
@@ -142,5 +144,11 @@ public final class BackgroundSubAgentDemo {
             // The research arrives as a second lead turn: idle is once that one has ended too.
             System.out.printf("%n[session %s]%n", idle.join());
         }
+    }
+
+    /** The name the lead knows the sub-agent session {@code sessionId} by, such as {@code researcher-1}. */
+    private static String subAgentSessionName(SessionHandle session, SessionId sessionId) {
+        return session.getSubAgentSessions().stream().filter(sub -> sub.id().equals(sessionId)).findFirst()
+                .flatMap(Session::subAgentSessionName).orElseThrow();
     }
 }

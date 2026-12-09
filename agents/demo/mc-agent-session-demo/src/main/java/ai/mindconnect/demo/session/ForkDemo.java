@@ -44,10 +44,11 @@ public final class ForkDemo {
                 System.out.println("[fork]     " + fork.ask(question));
 
                 System.out.println("Sessions, newest first:");
-                for (Session session : runtime.sessionService().getSessions(SessionSpec.LOCAL_USER)) {
-                    String name = session.id().equals(fork.getSessionId()) ? "fork" : "original";
+                for (Session session : runtime.getSessions(SessionSpec.LOCAL_USER)) {
+                    SessionHandle handle = session.id().equals(fork.getSessionId()) ? fork : original;
+                    String name = handle == fork ? "fork" : "original";
                     System.out.println("  " + session.id().value() + " (" + name + ", "
-                            + runtime.sessionService().getMessages(session.id()).size() + " messages)");
+                            + handle.getMessages().size() + " messages)");
                 }
             }
         }

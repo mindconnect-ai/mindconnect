@@ -62,6 +62,13 @@ public interface SessionService {
     List<Session> getSessions(UserId user);
 
     /**
+     * The sessions opened under this one for its sub-agents, oldest first, each with the name its
+     * caller knows it by ({@link Session#subAgentSessionName()}); not the sessions under those, nor
+     * forks taken as children.
+     */
+    List<Session> getSubAgentSessions(SessionId sessionId);
+
+    /**
      * Gives the session another agent: the turns accepted from now on run
      * as it. A turn underway or waiting keeps the agent it started with.
      *

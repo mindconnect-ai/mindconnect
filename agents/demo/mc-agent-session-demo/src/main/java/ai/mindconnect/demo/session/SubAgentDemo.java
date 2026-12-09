@@ -21,6 +21,8 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -100,7 +102,7 @@ public final class SubAgentDemo {
                         case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
                                 System.out.println("  calls " + call.toolName() + " " + call.arguments());
                         case TurnStreamEvent.ToolCallStarted call -> System.out.println("    [session "
-                                + runtime.sessionService().findSession(event.sessionId()).orElseThrow().subAgentSessionName().orElseThrow()
+                                + subAgentSessionName(session, event.sessionId())
                                 + "] calls " + call.toolName() + " " + call.arguments());
                         case SessionStreamEvent.SubAgentDone done ->
                                 System.out.println("    [" + done.agentName() + "] answers: " + done.text());
@@ -123,5 +125,11 @@ public final class SubAgentDemo {
             System.out.printf("%n[turn %s, session %s]%n", over.join().status(),
                     session.awaitIdle(Duration.ofMinutes(2)));
         }
+    }
+
+    /** The name the lead knows the sub-agent session {@code sessionId} by, such as {@code researcher-1}. */
+    private static String subAgentSessionName(SessionHandle session, SessionId sessionId) {
+        return session.getSubAgentSessions().stream().filter(sub -> sub.id().equals(sessionId)).findFirst()
+                .flatMap(Session::subAgentSessionName).orElseThrow();
     }
 }

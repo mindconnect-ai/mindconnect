@@ -45,19 +45,24 @@ names — a list, which may be empty, or the thing itself, else an exception —
 and what `find…` looks for may be absent: it answers an `Optional`.
 
 The short way through a turn that may ask for something, on every level with
-sessions:
+sessions, is the `SessionHandle` of `openSession(spec)`, or of `findSession(sessionId)` for a session
+that exists:
 
 ```java
-Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Restart billing."));
-if (turn.waitsForAnswer()) {
-    Interruption asked = turn.interruptions().getFirst();           // what it asks: an approval, a question
-    turn = runtime.turnService().resume(turn.id(), InterruptionAnswer.approve(asked.id()));
+try (SessionHandle session = runtime.openSession(SessionSpec.of(agent))) {
+    Turn turn = session.run(SessionTurnRequest.text("Restart billing."));
+    if (turn.waitsForAnswer()) {
+        Interruption asked = turn.interruptions().getFirst();       // what it asks: an approval, a question
+        turn = session.resume(InterruptionAnswer.approve(asked.id()));
+    }
+    System.out.println(turn.text());
 }
-System.out.println(turn.text());
 ```
 
 `run` and `resume` wait until the turn stands still; `submit` and
-`submitResume` are the same without waiting ([embedding](./embedding.md)).
+`submitResume` are the same without waiting. The handle also finds a turn of its session by id
+(`findTurn`) and lists the sessions of its sub-agents (`getSubAgentSessions`); the `TurnService`
+does the same for any session by id ([embedding](./embedding.md)).
 
 ## Conversation and models
 
@@ -188,7 +193,7 @@ with an `IllegalArgumentException` that names the part.
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
 | Open | — | `sessionService().open(SessionSpec.of(agent))` | same; `SessionSpec.of(agent).inDirectory(project)` | same, and on a stored agent: `openSession(user, agentName)`, a handle that keeps its namespace and user | same |
-| List | — | `sessionService().getSessions(userId)` | same | `sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
+| List | — | `getSessions(userId)` on the runtime or the `SessionService` | same | `sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
 | Fork | — | `sessionService().open(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
 | Child sessions | — | sub-agents' sessions and forks as children; `sessionService().listen(sessionId, …)` hears them, `getUsageIncludingChildSessions(id)` counts them | same | also `sessionManagement().getChildren(id)`, `getDescendants(id)` | same |
 | Edit and delete | — | — (`getMessages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)` (refused for what a turn that has not ended wrote), `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |

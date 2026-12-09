@@ -75,6 +75,13 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
+    public List<Session> getSubAgentSessions(SessionId sessionId) {
+        return repository.findByParent(sessionId).stream()
+                .filter(session -> session.subAgentSessionName().isPresent())
+                .toList();
+    }
+
+    @Override
     public Session changeAgent(SessionId sessionId, AgentDefinition agent) {
         return sessionStore.update(sessionId, session -> session.withAgent(agent)).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId));

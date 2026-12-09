@@ -18,7 +18,7 @@ import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.domain.TurnId;
 
@@ -55,13 +55,14 @@ public final class RestartDemo {
 
         System.out.println("--- the runtime is closed; a new one reads " + dataDirectory + " ---");
 
-        try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
+        try (SessionRuntime runtime = runtimeOver(dataDirectory);
+             SessionHandle session = runtime.findSession(sessionId).orElseThrow()) {
             String question = "What is my name and my favourite colour?";
-            System.out.println("> " + question + "\n" + runtime.turnService().ask(sessionId, question));
+            System.out.println("> " + question + "\n" + session.ask(question));
 
             // Part two: a turn that waits for an approval when the runtime closes.
             String request = "Deploy version 1.2 to staging.";
-            Turn waiting = runtime.turnService().run(TurnRequest.text(sessionId, request));
+            Turn waiting = session.run(SessionTurnRequest.text(request));
             System.out.println("> " + request);
             if (!waiting.waitsForAnswer()) {
                 System.out.println("The model did not ask to deploy: " + waiting.text());
@@ -74,10 +75,11 @@ public final class RestartDemo {
 
         System.out.println("--- the runtime is closed while the turn waits; a new one finds it by its id ---");
 
-        try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
-            Turn open = runtime.turnService().findTurn(waitingTurn).orElseThrow();
+        try (SessionRuntime runtime = runtimeOver(dataDirectory);
+             SessionHandle session = runtime.findSession(sessionId).orElseThrow()) {
+            Turn open = session.findTurn(waitingTurn).orElseThrow();
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
-            Turn ended = runtime.turnService().resume(open.id(), InterruptionAnswer.approve(open.interruptions().getFirst().id()));
+            Turn ended = session.resume(InterruptionAnswer.approve(open.interruptions().getFirst().id()));
             System.out.println(ended.text() + "\n[" + ended.status() + "]");
         }
     }

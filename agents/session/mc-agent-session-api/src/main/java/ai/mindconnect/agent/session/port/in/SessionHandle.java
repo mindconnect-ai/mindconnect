@@ -88,6 +88,54 @@ public class SessionHandle implements AutoCloseable {
     }
 
     /**
+     * Answers what waits in this session's tree, as {@link #submitResume} does, and waits until the
+     * turn that took the answers stands still again ({@link TurnService#awaitStandstill(TurnId)}):
+     * ended, or waiting again for what it or a sub-agent asks. That is the session's own turn, or a
+     * sub-agent's in the background that asked; where no answer was delivered, the session's turn
+     * that has not ended comes back as it stands.
+     *
+     * @throws IllegalStateException if nothing of this session took the answers and no turn of it is
+     *                               unfinished, or the waiting thread is interrupted
+     */
+    public Turn resume(List<InterruptionAnswer> answers) {
+        AnswerDelivery delivery = turnService.submitResume(session.id(), answers);
+        TurnId turn = delivery.turns().stream().findFirst()
+                .or(() -> turnService.findUnfinishedTurn(session.id()).map(Turn::id))
+                .orElseThrow(() -> new IllegalStateException("Nothing waits in session " + session.id().value()));
+        return turnService.awaitStandstill(turn);
+    }
+
+    /** As {@link #resume(List)}, for answers that are at hand one by one. */
+    public Turn resume(InterruptionAnswer... answers) {
+        return resume(List.of(answers));
+    }
+
+    /**
+     * As {@link TurnService#findTurn}, for a turn of this session or of a session beneath it, such as a
+     * sub-agent's; empty for an unknown id and for a turn of any other session.
+     */
+    public Optional<Turn> findTurn(TurnId turnId) {
+        return turnService.findTurn(turnId).filter(turn -> isInTree(turn.sessionId()));
+    }
+
+    /** Whether {@code sessionId} is this session or one beneath it, following the parents up. */
+    private boolean isInTree(SessionId sessionId) {
+        Optional<SessionId> current = Optional.of(sessionId);
+        while (current.isPresent()) {
+            if (current.get().equals(session.id())) {
+                return true;
+            }
+            current = sessionService.findSession(current.get()).flatMap(Session::parentId);
+        }
+        return false;
+    }
+
+    /** The sessions this session's agent opened for its sub-agents, as {@link SessionService#getSubAgentSessions} lists them. */
+    public List<Session> getSubAgentSessions() {
+        return sessionService.getSubAgentSessions(session.id());
+    }
+
+    /**
      * Tells the turn of this session that has not ended to stop, without waiting; it ends cancelled at
      * the next point it can.
      *

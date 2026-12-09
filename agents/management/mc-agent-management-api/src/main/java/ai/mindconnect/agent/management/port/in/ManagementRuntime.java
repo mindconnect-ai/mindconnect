@@ -1,7 +1,9 @@
 package ai.mindconnect.agent.management.port.in;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -38,6 +40,14 @@ public interface ManagementRuntime extends SessionRuntime, AutoCloseable {
      */
     @Override
     ManagedSessionHandle openSession(SessionSpec sessionSpec);
+
+    /**
+     * A handle on a session of the scope the calling thread works in now, as
+     * {@link SessionRuntime#findSession} finds it; the handle keeps that scope. Empty for an id no
+     * session of that namespace has.
+     */
+    @Override
+    Optional<ManagedSessionHandle> findSession(SessionId sessionId);
 
     /**
      * Opens the user's session on the stored agent of that name, as {@link SessionManagement#openOn}

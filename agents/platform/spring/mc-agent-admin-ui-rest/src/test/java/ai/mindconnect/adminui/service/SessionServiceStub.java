@@ -47,6 +47,7 @@ public final class SessionServiceStub implements SessionService {
     @Override public Session open(SessionSpec spec) { throw new UnsupportedOperationException(); }
     @Override public List<TurnMessage> getMessages(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public List<Session> getSessions(UserId user) { throw new UnsupportedOperationException(); }
+    @Override public List<Session> getSubAgentSessions(SessionId sessionId) { throw new UnsupportedOperationException(); }
     @Override public Session changeAgent(SessionId sessionId, AgentDefinition agent) {
         throw new UnsupportedOperationException();
     }

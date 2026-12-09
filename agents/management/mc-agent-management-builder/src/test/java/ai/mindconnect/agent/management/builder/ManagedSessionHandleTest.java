@@ -154,6 +154,22 @@ class ManagedSessionHandleTest {
     }
 
     @Test
+    void a_session_found_in_a_scope_comes_as_a_handle_that_works_in_it_outside_run_in() {
+        try (ManagementRuntime runtime = runtime()) {
+            SessionId id = runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.openSession(ANNA, "assistant").getSessionId());
+
+            ManagedSessionHandle found = runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.findSession(id)).orElseThrow();
+
+            assertThat(found.getScope()).isEqualTo(Scope.of(ACME, ANNA));
+            assertThat(found.ask("Hello?", APPROVE)).isEqualTo("Answered.");
+            assertThat(found.getMessages()).isNotEmpty();
+            assertThat(runtime.findSession(id)).as("not a session of the local namespace").isEmpty();
+            assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.getSessions(ANNA))).extracting(session -> session.id())
+                    .containsExactly(id);
+        }
+    }
+
+    @Test
     void closing_the_runtime_closes_the_handles_it_opened() {
         ManagementRuntime runtime = runtime();
         PluginManagementRuntime held = (PluginManagementRuntime) runtime;

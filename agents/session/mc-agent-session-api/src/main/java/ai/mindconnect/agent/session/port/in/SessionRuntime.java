@@ -1,5 +1,11 @@
 package ai.mindconnect.agent.session.port.in;
 
+import java.util.List;
+import java.util.Optional;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.common.Facade;
 
@@ -9,9 +15,9 @@ import ai.mindconnect.common.Facade;
  * and the {@link TurnService}, which runs, answers, steers and cancels turns, and closes what runs
  * the turns when done.
  *
- * <p>The short way through a turn: {@code turnService().run(request)} returns the turn once it
- * stands still; what it asks is in its interruptions, and {@code turnService().resume(turn.id(),
- * answers)} answers it and waits again.
+ * <p>The short way through a turn: {@code openSession(spec).run(request)} returns the turn once it
+ * stands still; what it asks is in its interruptions, and the handle's {@code resume(answers)}
+ * answers it and waits again.
  */
 @Facade
 public interface SessionRuntime extends AutoCloseable {
@@ -40,4 +46,16 @@ public interface SessionRuntime extends AutoCloseable {
      * The handle is the runtime's: closing the runtime closes every handle still open.
      */
     SessionHandle openSession(SessionSpec sessionSpec);
+
+    /**
+     * A handle on a session that exists, as {@link SessionService#findSession} finds it — to continue
+     * it after a restart, say. Held by the runtime as {@link #openSession} holds its handles. Empty for
+     * an id no session was opened under.
+     */
+    Optional<? extends SessionHandle> findSession(SessionId sessionId);
+
+    /** A user's sessions that stand under no other, newest first, as {@link SessionService#getSessions} lists them. */
+    default List<Session> getSessions(UserId user) {
+        return sessionService().getSessions(user);
+    }
 }
