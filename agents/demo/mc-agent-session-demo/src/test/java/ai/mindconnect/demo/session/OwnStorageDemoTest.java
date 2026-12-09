@@ -57,7 +57,7 @@ class OwnStorageDemoTest extends SessionStoreContract {
                      .withDescription("Answers.")
                      .withInstructions("You answer.")))) {
 
-            assertThat(runtime.turnService().ask(session.getSessionId(), "What is the capital of Australia?")).isEqualTo("Canberra.");
+            assertThat(session.ask("What is the capital of Australia?")).isEqualTo("Canberra.");
 
             assertThat(store.sessions).containsKey(session.getSessionId());
             assertThat(store.messages.get(session.getSessionId())).extracting(StoredMessage::message)

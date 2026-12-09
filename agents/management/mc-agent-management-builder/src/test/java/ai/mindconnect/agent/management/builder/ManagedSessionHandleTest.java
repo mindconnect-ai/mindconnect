@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -30,6 +31,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -87,6 +89,18 @@ class ManagedSessionHandleTest {
             assertThat(runtime.sessionService().findSession(handle.getSessionId())).isEmpty();
             assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.sessionService().findSession(handle.getSessionId())))
                     .isPresent();
+        }
+    }
+
+    @Test
+    void a_handle_asks_steers_and_waits_in_its_scope_outside_run_in() {
+        try (ManagementRuntime runtime = runtime()) {
+            ManagedSessionHandle handle = runtime.runIn(Scope.of(ACME), () -> runtime.openSession(ANNA, "assistant"));
+
+            assertThat(handle.ask("Hello?")).isEqualTo("Answered.");
+            assertThat(handle.steer("Anyone there?")).isEmpty();
+            assertThat(handle.awaitIdle(Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
+            assertThat(handle.getMessages()).hasSize(2);
         }
     }
 

@@ -528,7 +528,7 @@ try (ManagementRuntime runtime = new ManagementRuntimeBuilder().model(config).da
     ManagedSessionHandle session = runtime.runIn(anna,
             () -> runtime.openSession(SessionSpec.of(anna.user(), assistant)));
     // The handle stays in acme, on anna's behalf: no runIn around the turn.
-    String answer = session.run(SessionTurnRequest.text("What is the status of order A-1002?")).answered().text();
+    String answer = session.ask("What is the status of order A-1002?");
 }
 ```
 

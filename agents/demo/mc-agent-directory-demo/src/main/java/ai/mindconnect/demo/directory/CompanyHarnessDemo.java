@@ -82,7 +82,7 @@ public final class CompanyHarnessDemo {
              SessionHandle session = runtime.openSession(SessionSpec.of(companyCoder).inDirectory(workingDirectory))) {
             String question = "A customer asks about SUP-42. What do I tell them?";
             System.out.println("> " + question);
-            System.out.println(runtime.turnService().ask(session.getSessionId(), question));
+            System.out.println(session.ask(question));
         }
     }
 }

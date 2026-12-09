@@ -56,7 +56,7 @@ public final class LoopAndSessionDemo {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().model(model).tool(inStock).build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
-            System.out.println("session: " + runtime.turnService().ask(session.getSessionId(), question));
+            System.out.println("session: " + session.ask(question));
         }
     }
 }

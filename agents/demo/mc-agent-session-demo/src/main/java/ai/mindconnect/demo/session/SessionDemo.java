@@ -49,8 +49,8 @@ public final class SessionDemo {
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
-            System.out.println(runtime.turnService().ask(session.getSessionId(), "How many chairs and desks are in stock?"));
-            System.out.println(runtime.turnService().ask(session.getSessionId(), "And how many of both together?"));
+            System.out.println(session.ask("How many chairs and desks are in stock?"));
+            System.out.println(session.ask("And how many of both together?"));
         }
     }
 }

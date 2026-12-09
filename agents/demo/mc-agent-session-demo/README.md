@@ -23,8 +23,8 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
         .tool(MethodTool.of(new Warehouse()::inStock))
         .build();
      SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
-    System.out.println(runtime.turnService().ask(session.getSessionId(), "How many chairs and desks are in stock?"));
-    System.out.println(runtime.turnService().ask(session.getSessionId(), "And how many of both together?"));
+    System.out.println(session.ask("How many chairs and desks are in stock?"));
+    System.out.println(session.ask("And how many of both together?"));
 }
 ```
 
@@ -54,7 +54,7 @@ On the handle, `run(SessionTurnRequest.text(…))` returns the `Turn` for a turn
 | [`SkillDemo`](src/main/java/ai/mindconnect/demo/session/SkillDemo.java) | a skill from a `SKILL.md` file, `skillDirectory(path)`, and one written in code, `skill(...)`; the agent loads the one it needs |
 | [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgents("web-researcher", "stock-keeper")`: a web researcher given in code, `agent(...)`, and a stock keeper from an agent file, `agentDirectory(path)`, whose tool is an annotated method; each in a session of its own |
 | [`LeadAgentDemo`](src/main/java/ai/mindconnect/demo/session/LeadAgentDemo.java) | a lead agent plans, hands the parts to sub-agents, hears from one while it works (`send_to_parent`), checks the copywriter's text with a tool only the lead has (`MethodTool`), which holds the house rules, and asks for rework; printed by one `SessionListener` of the lead's session, which hears its sub-agents' sessions too and, with the status `IDLE`, the end of the lead's further turns |
-| [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | the program steers the running turn with `steer(turnId, …)`, the id `submit` returned, when the first tool call starts; the turn takes the message up once that call is done, and the listener is told when |
+| [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | the program steers the running turn with `session.steer(…)` when the first tool call starts; the turn takes the message up once that call is done, and the listener is told when |
 | [`FollowUpDemo`](src/main/java/ai/mindconnect/demo/session/FollowUpDemo.java) | `submit` sets a question going and a `run` asked meanwhile waits in line as the next turn; `findTurn(id)` reads the first one's answer |
 | [`ForkDemo`](src/main/java/ai/mindconnect/demo/session/ForkDemo.java) | `openSession(SessionSpec.forkOf(original.getSession()))`: original and fork share the first exchange and each gets its own follow-up; `getSessions(user)` lists the sessions, newest first |
 | [`StreamingDemo`](src/main/java/ai/mindconnect/demo/session/StreamingDemo.java) | the answer token by token through the `TurnListener` of `submit` (`delta`, `ended`), and its cost |

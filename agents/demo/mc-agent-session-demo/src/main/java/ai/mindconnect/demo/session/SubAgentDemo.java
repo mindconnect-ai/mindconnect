@@ -22,9 +22,6 @@ import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.domain.TurnDelta;
@@ -79,10 +76,7 @@ public final class SubAgentDemo {
                         + "the stock to the stock-keeper, then answer in two sentences.")
                 .withSubAgents("web-researcher", "stock-keeper");
 
-        // Whether a whole session tree has come to rest is a host's question: the TurnService of this registry answers it.
-        PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .registry(registry)
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 // One in code, one from a file: to the assistant they are the same.
@@ -127,7 +121,7 @@ public final class SubAgentDemo {
                 }
             });
             System.out.printf("%n[turn %s, session %s]%n", over.join().status(),
-                    registry.get(TurnService.class).awaitIdle(session.getSessionId(), Duration.ofMinutes(2)));
+                    session.awaitIdle(Duration.ofMinutes(2)));
         }
     }
 }

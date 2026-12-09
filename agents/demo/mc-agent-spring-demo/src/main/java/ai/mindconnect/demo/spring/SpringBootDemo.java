@@ -62,7 +62,7 @@ public class SpringBootDemo {
             try (SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
                 String question = "What time is it in Canberra?";
                 System.out.println("> " + question);
-                System.out.println(runtime.turnService().ask(session.getSessionId(), question));
+                System.out.println(session.ask(question));
             }
         };
     }

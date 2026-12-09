@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -52,7 +51,7 @@ public final class NamespaceDemo {
                 // Opened in the scope's namespace, the handle stays there: asking it needs no runIn.
                 try (ManagedSessionHandle session = runtime.runIn(scope, () -> runtime.openSession(anna, "assistant"))) {
                     System.out.println(scope.namespace().value() + ": "
-                            + session.run(SessionTurnRequest.text("Who do you work for, and what do you make?")).answered().text());
+                            + session.ask("Who do you work for, and what do you make?"));
                 }
             }
             for (Scope scope : List.of(acme, globex, Scope.local())) {

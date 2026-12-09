@@ -33,15 +33,15 @@ public final class ForkDemo {
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .build();
              SessionHandle original = runtime.openSession(SessionSpec.of(assistant))) {
-            System.out.println("[original] " + runtime.turnService().ask(original.getSessionId(), "Remember the code word: falcon."));
+            System.out.println("[original] " + original.ask("Remember the code word: falcon."));
 
             try (SessionHandle fork = runtime.openSession(SessionSpec.forkOf(original.getSession()))) {
-                System.out.println("[original] " + runtime.turnService().ask(original.getSessionId(), "Also remember the number 7."));
-                System.out.println("[fork]     " + runtime.turnService().ask(fork.getSessionId(), "Also remember the colour blue."));
+                System.out.println("[original] " + original.ask("Also remember the number 7."));
+                System.out.println("[fork]     " + fork.ask("Also remember the colour blue."));
 
                 String question = "List everything I asked you to remember.";
-                System.out.println("[original] " + runtime.turnService().ask(original.getSessionId(), question));
-                System.out.println("[fork]     " + runtime.turnService().ask(fork.getSessionId(), question));
+                System.out.println("[original] " + original.ask(question));
+                System.out.println("[fork]     " + fork.ask(question));
 
                 System.out.println("Sessions, newest first:");
                 for (Session session : runtime.sessionService().getSessions(SessionSpec.LOCAL_USER)) {

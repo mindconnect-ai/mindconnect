@@ -371,7 +371,7 @@ public final class ToolBindingDemo {
         managementRuntime.agentManagement().create(ManagedAgent.of(CLERK));
         try (ManagedSessionHandle session = managementRuntime.openSession(ADA, CLERK.name())) {
             System.out.println("> " + QUESTION);
-            return session.run(SessionTurnRequest.text(QUESTION)).answered().text();
+            return session.ask(QUESTION);
         }
     }
 }

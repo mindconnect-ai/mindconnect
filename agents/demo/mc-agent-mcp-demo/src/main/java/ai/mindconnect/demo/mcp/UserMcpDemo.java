@@ -85,7 +85,7 @@ public final class UserMcpDemo {
                 System.out.println("2. Switched on for ada; her session is offered "
                         + offered(registry, adaSession.getSession(), assistant));
                 String question = "What is the status of order A-1002?";
-                System.out.println("   > " + question + "\n   " + runtime.turnService().ask(adaSession.getSessionId(), question));
+                System.out.println("   > " + question + "\n   " + adaSession.ask(question));
             }
 
             userToolService.setEnabled(ada, ordersForAda.id(), false);

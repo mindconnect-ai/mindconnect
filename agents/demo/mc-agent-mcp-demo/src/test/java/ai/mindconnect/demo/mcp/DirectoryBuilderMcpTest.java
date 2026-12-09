@@ -53,7 +53,7 @@ class DirectoryBuilderMcpTest {
                 .permissionRule(PermissionRule.allow("orders_order_status"))
                 .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(ASSISTANT).inDirectory(project))) {
-            assertThat(runtime.turnService().ask(session.getSessionId(), "How is A-1002?")).isEqualTo("A-1002 is packed.");
+            assertThat(session.ask("How is A-1002?")).isEqualTo("A-1002 is packed.");
         }
         assertThat(model.requests().getFirst().toolNames()).contains("orders_order_status");
         assertThat(model.requests().get(1).messages().getLast().text()).contains("packed, ships tomorrow");

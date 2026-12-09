@@ -66,7 +66,7 @@ public final class RedactionDemo {
             String message = "I am Ada Lovelace, login alovelace, e-mail ada@example.com, phone +44 20 7946 0018. "
                     + "Please confirm.";
             System.out.println("user wrote:     " + message);
-            String answer = runtime.turnService().ask(session.getSessionId(), message);
+            String answer = session.ask(message);
             System.out.println("model was sent: " + redaction.lastUserMessage());
             System.out.println("user sees:\n" + answer);
 

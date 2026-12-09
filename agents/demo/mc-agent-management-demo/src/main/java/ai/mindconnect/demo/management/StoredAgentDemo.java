@@ -9,7 +9,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -45,22 +44,18 @@ public final class StoredAgentDemo {
                     .withInstructions("Answer in one short sentence, in English.")));
             ManagedSessionHandle session = mgmtRuntime.openSession(ada, "explainer");
 
-            System.out.println("1. " + ask(session, question));
+            System.out.println("1. " + session.ask(question));
 
             mgmtRuntime.agentManagement().update(agent.id(), agent.version(), stored ->
                     stored.withDefinition(stored.definition()
                             .withInstructions("Answer in one short sentence, in German.")));
 
-            System.out.println("2. same session: " + ask(session, question));
+            System.out.println("2. same session: " + session.ask(question));
             System.out.println("   its agent: " + mgmtRuntime.sessionManagement().getSession(session.getSessionId())
                     .agent().orElseThrow().outdated().map(Enum::name).orElse("current"));
             ManagedSessionHandle fork = session.fork();
             fork.useAgent("explainer");
-            System.out.println("3. new session with the history: " + ask(fork, question));
+            System.out.println("3. new session with the history: " + fork.ask(question));
         }
-    }
-
-    private static String ask(ManagedSessionHandle session, String question) {
-        return session.run(SessionTurnRequest.text(question)).answered().text();
     }
 }

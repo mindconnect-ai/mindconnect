@@ -50,7 +50,7 @@ public final class RestartDemo {
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             sessionId = session.getSessionId();
             String introduction = "My name is Ada and my favourite colour is teal.";
-            System.out.println("> " + introduction + "\n" + runtime.turnService().ask(sessionId, introduction));
+            System.out.println("> " + introduction + "\n" + session.ask(introduction));
         }
 
         System.out.println("--- the runtime is closed; a new one reads " + dataDirectory + " ---");

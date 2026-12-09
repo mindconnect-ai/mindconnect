@@ -17,7 +17,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.SessionHook;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.Plugin;
@@ -86,7 +85,7 @@ public final class ToolBindingDemo {
         managementRuntime.agentManagement().create(ManagedAgent.of(CLERK));
         try (ManagedSessionHandle session = managementRuntime.openSession(ADA, CLERK.name())) {
             System.out.println("> " + QUESTION);
-            return session.run(SessionTurnRequest.text(QUESTION)).answered().text();
+            return session.ask(QUESTION);
         }
     }
 

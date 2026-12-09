@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.session.port.in;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -8,6 +9,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -16,6 +18,7 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
 
 /**
@@ -43,6 +46,14 @@ public class SessionHandle implements AutoCloseable {
         this.turnService = turnService;
         this.session = session;
         this.closed = closed;
+    }
+
+    /**
+     * As {@link TurnService#ask(SessionId, String)}, in this session: says {@code question} and returns
+     * the answer; a turn that asks or fails is thrown as that says.
+     */
+    public String ask(String question) {
+        return turnService.ask(session.id(), question);
     }
 
     /** As {@link TurnService#ask(SessionId, String, Function)}, in this session. */
@@ -89,11 +100,31 @@ public class SessionHandle implements AutoCloseable {
     }
 
     /**
+     * Says {@code text} into the turn of this session that has not ended, as {@link TurnService#steer}
+     * does; the turn takes it up before the model is asked again.
+     *
+     * @return the turn that took the message; empty when no turn was underway, so the caller can
+     *         {@link #ask(String) ask} or {@link #submit} it as a new turn instead
+     */
+    public Optional<TurnId> steer(String text) {
+        return turnService.findUnfinishedTurn(session.id()).map(Turn::id)
+                .filter(turn -> turnService.steer(turn, List.of(ContentPart.text(text))) == Steering.ACCEPTED);
+    }
+
+    /**
      * As {@link TurnService#awaitIdle(SessionId)}: waits until nothing runs in this session's tree or
      * something waits for an answer.
      */
     public SessionStatus awaitIdle() {
         return turnService.awaitIdle(session.id());
+    }
+
+    /**
+     * As {@link TurnService#awaitIdle(SessionId, Duration)}: {@link #awaitIdle()} for at most
+     * {@code timeout}; {@link SessionStatus#BUSY} when the time limit passed first.
+     */
+    public SessionStatus awaitIdle(Duration timeout) {
+        return turnService.awaitIdle(session.id(), timeout);
     }
 
     /** What was said in this session, as {@link SessionService#getMessages} reads it. */
