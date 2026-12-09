@@ -1,117 +1,123 @@
 ---
 title: How persistence works
-description: Ports and adapters, how a store is chosen — plugins found through ServiceLoader, typed settings with their fallback, the DataSourceService — and how one adapter serves every namespace.
+description: A store is a port (an interface), each backend is a plugin that provides it, and one setting picks which plugin does — shown in code.
 ---
 
 # How persistence works
 
-Everything the runtime needs to remember — agents, sessions, messages, todos, LLM-call traces — is
-stored through a small set of **repository ports**. Three families of adapters ship: one writes
-plain files, one keeps everything in **Postgres**, one keeps it in memory for the life of the
-process. One setting switches between them; nothing else in the runtime, the tools or the agents
-knows the difference. How to switch is the guide
-[Choosing where data is stored](./index.md); this page explains what stands behind it.
+Agents, sessions, messages, todos and traces are all stored through **ports**: plain interfaces.
+Plugins provide them for memory, files or Postgres, and one setting picks which. How to switch is in
+the guide [Choosing where data is stored](./index.md). This page shows what stands behind it.
 
 ## Ports and adapters
 
-The runtime follows a hexagonal (ports-and-adapters) design. Each persisted concept is an interface,
-with an adapter per backend:
-
-| Port | Stores | File adapter | Postgres adapter |
-|------|--------|--------------|------------------|
-| `AgentRepository` | Agents | `FileAgentRepository` | `PgAgentRepository` |
-| `SessionRepository` | Sessions (incl. parent/child links, and what is kept with a session: attachments, approvals, the summary) | `FileSessionRepository` | `PgSessionRepository` |
-| `SessionMessageRepository` | A session's messages | `FileSessionMessageRepository` | `PgSessionMessageRepository` |
-| `TodoListRepository` | Session todo lists | `FileTodoListRepository` | `PgTodoListRepository` |
-| `LlmCallTraceRepository` | LLM request/response traces | `FileLlmCallTraceRepository` | `PgLlmCallTraceRepository` |
-| `SkillRepository` | Stored [skills](../skills.md) | `FileSkillRepository` | `PgSkillRepository` |
-| `UserMemoryRepository` | What agents remember about a user | `FileUserMemoryRepository` | `PgUserMemoryRepository` |
-| `LlmConfigRepository` | LLM configs (credentials encrypted) | `FileLlmConfigRepository` | `PgLlmConfigRepository` |
-| `LlmPriceRepository` | LLM prices, one per config, model and period | `FileLlmPriceRepository` | `PgLlmPriceRepository` |
-| `FileStore` | Uploaded files (ports in `mc-file-store-api`) | `FilesystemFileStore` | `PgFileStore` |
-| `WorkflowDataRepository` | Workflow definitions ([workflow area](../../workflow/overview.md)) | `FileWorkflowDataRepository` | `PgWorkflowDataRepository` |
-| `WorkflowInstanceRepository` | Suspended workflow runs | `FileWorkflowInstanceRepository` | `PgWorkflowInstanceRepository` |
-
-Beside them stands a full in-memory family (`InMemorySessionRepository`, …), the default of every
-area. A port is a plain interface — for example:
+A port is an interface. This is the one for sessions (excerpt from `SessionRepository`):
 
 ```java
 public interface SessionRepository {
     Session create(Session session);
     Optional<Session> find(SessionId id);
     Optional<Session> update(SessionId id, UnaryOperator<Session> change);
-    List<Session> findByUser(UserId user);
+    List<Session> findAll();
+    boolean delete(SessionId id);
     // …
 }
 ```
 
-How the file adapters lay out their data is on [On files](./files.md), the tables of the Postgres
-adapters on [Postgres](./postgres.md#how-the-data-is-stored).
+`AgentRepository`, `SessionMessageRepository`, `TodoListRepository`, `SkillRepository` and the
+others look the same. Each has a file, a Postgres and an in-memory adapter (`FileSessionRepository`,
+`PgSessionRepository`, `InMemorySessionRepository`).
+
+An adapter reaches the runtime through a **plugin**. Here is the Postgres one for sessions (excerpt
+from `PgSessionRepositoryPlugin`):
+
+```java
+public final class PgSessionRepositoryPlugin implements Plugin {
+
+    private static final String STORE = "sessions";
+
+    @Override
+    public void install(PluginRegistry registry) {
+        PersistenceSetting persistence = registry.get(SettingService.class).get(PersistenceSetting.class, STORE);
+        if (persistence.kind() != Persistence.POSTGRES) {
+            return;
+        }
+        Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
+                registry.get(ObjectMapper.class));
+        registry.provide(SessionRepository.class,
+                () -> new PgSessionRepository(sql.get(), registry.get(ScopeSupplier.class)).initSchema());
+        // …
+    }
+}
+```
+
+The runtime builders load every plugin through `ServiceLoader`, so the module lists it in
+`META-INF/services/ai.mindconnect.plugin.Plugin`:
+
+```text
+ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin
+```
+
+How the adapters lay out their data: [On files](./files.md), [Postgres](./postgres.md#how-the-data-is-stored).
 
 ## How a store is chosen
 
-Each area keeps its things in memory unless a **repository plugin** for another place provides its
-repositories as services, each built once, on first use. The plugins —
-`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`, `PgAgentRepositoryPlugin`,
-`PgSkillRepositoryPlugin`, `PgLlmCallTraceRepositoryPlugin`, `PgTodoListRepositoryPlugin`,
-`PgUserMemoryRepositoryPlugin`, `PgMigrationPlugin`, `PgLlmRepositoryPlugin`,
-`PgWorkflowRepositoryPlugin` and their `File…` counterparts — are registered in
-`META-INF/services/ai.mindconnect.plugin.Plugin`, and the runtime builders install every plugin
-they find there through `ServiceLoader`. Every one has an empty constructor and reads its
-`PersistenceSetting` under its store's name, the data directory (`mindconnect.data.base-dir`) and,
-in Postgres, its data source from the `DataSourceService`; it provides its repositories only for its
-own kind. So the class path brings the candidates and the setting picks one.
+Every store plugin on the class path reads the same typed setting under its own store name, and
+provides its repository only if `kind` matches its own backend (excerpt from `PersistenceSetting`):
 
-Everything else asks the plugin registry for the repository: the host hands the builder its own
-`registry(PluginRegistry)` and calls `registry.get(LlmConfigRepository.class)`.
+```java
+@SettingPrefix("persistence")
+public record PersistenceSetting(@Formerly("persistence") @DefaultValue("file") Persistence kind, String datasource) {
+    // …
+}
+```
 
-### Typed settings
+A plugin reads it with `get(PersistenceSetting.class, "sessions")` on the `SettingService`. For
+`sessions`, `kind` is looked up in this order:
 
-`PersistenceSetting` and `DataSourceSetting` are typed settings: records marked `@SettingPrefix`,
-each component read under `<prefix>[.<name>].<component in kebab case>`. A named lookup falls back
-component by component: `<prefix>.<name>.<component>`, then `<prefix>.<component>`, then the keys of
-`@Formerly`, then `@DefaultValue`, else `null`. Plugins read one with
-`registry.get(SettingService.class)`: `get(PersistenceSetting.class, "sessions")`. A setting given in
-code — `setting(PersistenceSetting.of(…))` or `setting("llm-traces", …)` on a builder — comes ahead
-of every setting source and falls back the same way. Components may be `String`, `int`, `long`,
-`boolean`, `Duration`, `Path`, an enum, `Secret` (shown as `******`) and `List<String>`.
+1. a setting given in code (`setting(PersistenceSetting.of(…))` on a builder)
+2. `persistence.sessions.kind`
+3. `persistence.kind`
+4. the former key `persistence`
+5. the default, `file`
 
-`PersistenceSetting` keeps `kind` (formerly the key `persistence`, default `file`) and
-`datasource`; `DataSourceSetting` keeps `url`, `username`, `password` and `poolSize` (formerly
-`postgres.*`). Both are written with `of(…)` and `with…`.
+So the class path brings the candidates and the setting picks one. A store that no plugin provides
+stays in memory. Everything else just asks the registry: `registry.get(SessionRepository.class)`.
 
-### Data sources
+## Data sources
 
-The data sources come from `DataSourceService` (module `mc-jdbc-plugin`): `HikariDataSourcePlugin`
-makes one HikariCP pool per name on first use, reading the `DataSourceSetting` of that name. Where `persistence.kind` is `postgres` and a default
-url is set, the default one is also the registry's `DataSource` and `Sql`, which some plugins take as
-the sign that the installation is in Postgres. The Spring starter's default is the
-application's own pool.
+Postgres stores get their connection from `DataSourceService` (module `mc-jdbc-plugin`), by name (excerpt from `DataSourceService`):
 
-### In Spring
+```java
+public interface DataSourceService {
+    String DEFAULT = "default";
 
-The runtime starter (`mc-agent-starter-session`) builds the runtime with `ManagementRuntimeBuilder`;
-its stores follow `mindconnect.persistence.kind`. The persistence starters themselves keep only what
-is installation-wide: the users, their API tokens and credentials. The LLM configurations come from
-`LlmRepositoryPlugin` with a store plugin (`FileLlmRepositoryPlugin`, …) beside it, and keep their
-credentials encrypted when the host has a key. The LLM configurations and the workflows know no
-agent scope: the starter derives their `LlmScopeSupplier` and `WorkflowPartition` from the agent's
-namespace. The domain modules with several repositories keep a **repository factory** per backend
-the plugins use — `LlmRepositoryFactory` (LLM configs and their prices), `WorkflowRepositoryFactory`.
+    DataSource get(String name);   // null is DEFAULT
+    // …
+}
+```
+
+`HikariDataSourcePlugin` provides it. It creates one HikariCP pool per name on first use, configured
+by the `DataSourceSetting` of that name (`url`, `username`, `password`, `poolSize`). In Spring, the
+default is the application's own pool.
 
 ## One adapter, many namespaces
 
-Every adapter — file, Postgres or memory — is built once and asks the current `Scope` on every call
-which namespace to work in: a file adapter resolves that namespace's directory, a Postgres adapter
-matches its `namespace` column, a memory adapter keeps a store per namespace. The scope is bound per
-request (from the `/ns/{namespace}/` prefix, the `X-Mindconnect-Namespace` header, or the namespace
-the user chose in the Admin UI) and per queued task; nothing above the repositories names a
-namespace. Start-up work — the runtime build, the tool warm-up, the seed loaders — binds
-`mindconnect.namespace` (default `local`) explicitly; a thread that binds nothing and touches a store
-fails instead of working there quietly. That is also the namespace every signed-in user may work in
-without an invitation. More on namespaces: [Many users and namespaces](../many-users.md).
+An adapter is built once and asks the current scope for the namespace on every call (excerpt from
+`PgSessionRepository`):
+
+```java
+public Optional<Session> find(SessionId id) {
+    return sessions.findById(scope.namespace().value(), id.value());
+}
+```
+
+A file adapter picks the namespace's directory, and a memory adapter keeps a separate store per
+namespace. The scope is bound per request and per queued task. Nothing above the repositories names
+a namespace. More in [Many users and namespaces](../many-users.md).
 
 ## Next
 
-- [A store of your own](./custom-store.md) — an adapter of your own behind the ports.
+- [Choosing where data is stored](./index.md): the guide.
+- [A store of your own](./custom-store.md): your own adapter behind the ports.
 - [Migrations](./migrations.md).
