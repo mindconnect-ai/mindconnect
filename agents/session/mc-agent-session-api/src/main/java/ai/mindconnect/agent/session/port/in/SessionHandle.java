@@ -23,8 +23,11 @@ import ai.mindconnect.agent.session.domain.Turn;
  * session each time. Every method hands on to the {@link TurnService} or the {@link SessionService}
  * of the runtime that opened it ({@link SessionRuntime#openSession}); closing lets go of every
  * listener put on the session here, the session itself stays. Closing the runtime closes the handle.
+ *
+ * <p>Open to be extended by a runtime that hands out more of a session than its turns; such a
+ * handle passes what it does here on to the services it was given, as this one does.
  */
-public final class SessionHandle implements AutoCloseable {
+public class SessionHandle implements AutoCloseable {
 
     private final SessionService sessionService;
     private final TurnService turnService;

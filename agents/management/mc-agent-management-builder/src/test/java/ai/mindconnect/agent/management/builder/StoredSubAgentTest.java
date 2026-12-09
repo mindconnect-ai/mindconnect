@@ -65,7 +65,7 @@ class StoredSubAgentTest {
                             .withInstructions("Lead instructions.")
                             .withSubAgents(List.of("researcher"))));
             ManagedSession opened = runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
-            Session session = runtime.sessionRuntime().sessionService().findSession(opened.id()).orElseThrow();
+            Session session = runtime.sessionService().findSession(opened.id()).orElseThrow();
 
             runtime.turnService().ask(session.id(), "Research it.");
 

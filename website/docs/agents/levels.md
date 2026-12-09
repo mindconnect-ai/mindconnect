@@ -187,7 +187,7 @@ with an `IllegalArgumentException` that names the part.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Open | — | `sessionService().open(SessionSpec.of(agent))` | same; `SessionSpec.of(agent).inDirectory(project)` | same, and on a stored agent: `sessionManagement().openOn(user, agentId)` | same |
+| Open | — | `sessionService().open(SessionSpec.of(agent))` | same; `SessionSpec.of(agent).inDirectory(project)` | same, and on a stored agent: `openSession(user, agentName)`, a handle that keeps its namespace and user | same |
 | List | — | `sessionService().getSessions(userId)` | same | `sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
 | Fork | — | `sessionService().open(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
 | Child sessions | — | sub-agents' sessions and forks as children; `sessionService().listen(sessionId, …)` hears them, `getUsageIncludingChildSessions(id)` counts them | same | also `sessionManagement().getChildren(id)`, `getDescendants(id)` | same |
@@ -222,7 +222,7 @@ with an `IllegalArgumentException` that names the part.
 |---|---|---|---|---|---|
 | Users | — | a user id per session (`SessionSpec.of(user, agent)`), no user store | one user, `SessionSpec.LOCAL_USER` | `userService()` | same |
 | Namespaces | — | — | — | `namespaceService()`; a folder per namespace | per request (`mc-agent-starter-namespace`) |
-| A call in a scope | — | — | — | `runIn(scope, body)`; `scope(ScopeSupplier)` | the scope bound per request |
+| A call in a scope | — | — | — | `runIn(scope, body)`; `scope(ScopeSupplier)`; a session handle keeps the scope it was opened in | the scope bound per request |
 | Stored agents | — | — | — | `agentManagement()`: create, update, copy, delete; a stored agent carries a change counter that an update must match | same; REST, Admin UI |
 | Migrations of stored data | — | — | — | when a namespace is first used (`migrations.enabled`) | same |
 
@@ -368,10 +368,11 @@ public final class ToolBindingDemo {
     }
 
     static String run(ManagementRuntime managementRuntime) {
-        ManagedAgent clerk = managementRuntime.agentManagement().create(ManagedAgent.of(CLERK));
-        ManagedSession session = managementRuntime.sessionManagement().openOn(ADA, clerk.id());
-        System.out.println("> " + QUESTION);
-        return managementRuntime.turnService().ask(session.id(), QUESTION);
+        managementRuntime.agentManagement().create(ManagedAgent.of(CLERK));
+        try (ManagedSessionHandle session = managementRuntime.openSession(ADA, CLERK.name())) {
+            System.out.println("> " + QUESTION);
+            return session.run(SessionTurnRequest.text(QUESTION)).answered().text();
+        }
     }
 }
 ```

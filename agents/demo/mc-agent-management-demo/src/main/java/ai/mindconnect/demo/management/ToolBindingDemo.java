@@ -14,9 +14,10 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.Plugin;
@@ -82,10 +83,11 @@ public final class ToolBindingDemo {
 
     /** The demo on a managementRuntime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
     static String run(ManagementRuntime managementRuntime) {
-        ManagedAgent clerk = managementRuntime.agentManagement().create(ManagedAgent.of(CLERK));
-        ManagedSession session = managementRuntime.sessionManagement().openOn(ADA, clerk.id());
-        System.out.println("> " + QUESTION);
-        return managementRuntime.turnService().ask(session.id(), QUESTION);
+        managementRuntime.agentManagement().create(ManagedAgent.of(CLERK));
+        try (ManagedSessionHandle session = managementRuntime.openSession(ADA, CLERK.name())) {
+            System.out.println("> " + QUESTION);
+            return session.run(SessionTurnRequest.text(QUESTION)).answered().text();
+        }
     }
 
     /** Prints what the model is offered before each of its calls: the tools as the agent's bindings made them. */

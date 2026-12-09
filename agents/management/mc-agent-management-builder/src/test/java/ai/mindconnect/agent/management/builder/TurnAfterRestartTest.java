@@ -194,7 +194,7 @@ class TurnAfterRestartTest {
         endedTwoHoursAgo(data.resolve("task-queue/tasks"));
 
         try (ManagementRuntime after = installation()) {
-            SessionRuntime sessions = after.sessionRuntime();
+            SessionRuntime sessions = after;
             model.answer(TurnMessage.assistant("Hello again."));
             Turn second = sessions.turnService().run(TurnRequest.text(session.id(), "Still there?"));
 
@@ -244,7 +244,7 @@ class TurnAfterRestartTest {
         }
 
         try (ManagementRuntime after = installation()) {
-            SessionRuntime sessions = after.sessionRuntime();
+            SessionRuntime sessions = after;
             Session resumed = sessions.sessionService().findSession(session.id()).orElseThrow();
             model.answer(TurnMessage.assistant("Done."), TurnMessage.assistant("Still here."));
             Turn ended = turns().awaitStandstill(running);
@@ -275,7 +275,7 @@ class TurnAfterRestartTest {
         }
 
         try (ManagementRuntime after = installation(crashed, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
-            SessionRuntime sessions = after.sessionRuntime();
+            SessionRuntime sessions = after;
             Session resumed = sessions.sessionService().findSession(session.id()).orElseThrow();
 
             assertThat(sessions.turnService().findTurn(running).orElseThrow().status()).isEqualTo(TurnStatus.FAILED);
@@ -307,7 +307,7 @@ class TurnAfterRestartTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR));
+        return runtime.sessionService().open(SessionSpec.of(ADA, OPERATOR));
     }
 
     private SessionId turnWaitingFor(TurnMessage call) throws InterruptedException {

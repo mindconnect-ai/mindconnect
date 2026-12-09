@@ -13,7 +13,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 public record ApplicationRuntime(ManagementRuntime managementRuntime, PluginRegistry registry) implements AutoCloseable {
 
     public SessionRuntime sessionRuntime() {
-        return managementRuntime.sessionRuntime();
+        return managementRuntime;
     }
 
     /** Closes the runtime, and with it the registry. */

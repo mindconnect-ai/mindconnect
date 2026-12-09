@@ -2,12 +2,12 @@ package ai.mindconnect.agent.management.port.in;
 
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.port.in.UserToolService;
@@ -17,8 +17,10 @@ import ai.mindconnect.common.Facade;
  * Sessions with their turns, and the agents, sessions, users and namespaces an installation keeps, as
  * one piece a program holds.
  *
- * <p>Sessions are opened and worked in through {@link #sessionRuntime()}; they are listed, renamed
- * and deleted through {@link #sessionManagement()}, which sees the same sessions.
+ * <p>Sessions are opened and worked in as on any {@link SessionRuntime}; they are listed, renamed
+ * and deleted through {@link #sessionManagement()}, which sees the same sessions. A session opened
+ * here comes as a {@link ManagedSessionHandle}, which keeps the scope it was opened in: whoever holds
+ * it works in the session without {@code runIn}.
  *
  * <p>One runtime serves many namespaces. Sessions, agents and skills are kept per namespace, and the
  * namespace is the one of the {@link Scope} the calling thread works in: {@link #runIn} binds one for
@@ -29,23 +31,35 @@ import ai.mindconnect.common.Facade;
 @Facade
 public interface ManagementRuntime extends SessionRuntime, AutoCloseable {
 
-    SessionRuntime sessionRuntime();
-
+    /**
+     * Opens a session as {@link SessionRuntime#openSession} does, in the scope the calling thread
+     * works in now; the handle keeps that scope for everything done through it. The runtime closes
+     * the handle when it is closed.
+     */
     @Override
-    default TurnService turnService() {
-        return sessionRuntime().turnService();
-    }
+    ManagedSessionHandle openSession(SessionSpec sessionSpec);
 
-    @Override
-    default SessionService sessionService() {
-        return sessionRuntime().sessionService();
-    }
+    /**
+     * Opens the user's session on the stored agent of that name, as {@link SessionManagement#openOn}
+     * does: in the namespace the calling thread works in now, on behalf of {@code user}. The handle
+     * keeps that scope.
+     *
+     * @throws IllegalArgumentException if there is no stored agent of that name in the namespace
+     */
+    ManagedSessionHandle openSession(UserId user, String agentName);
 
-    /** As the session runtime opens it, which closes the handle when it is closed. */
-    @Override
-    default SessionHandle openSession(SessionSpec sessionSpec) {
-        return sessionRuntime().openSession(sessionSpec);
-    }
+    /**
+     * Hears every session of {@code user} in the namespace the calling thread works in now, the ones
+     * opened after this call included, until the subscription is closed or the runtime closes: what
+     * changes about the sessions as {@link SessionManagement#listen(UserId,
+     * ai.mindconnect.agent.session.port.in.SessionLifecycleListener)} tells it, and every turn of each
+     * session's tree with its events, pieces, waits and end. The listener is told on threads of its
+     * own, in that scope.
+     *
+     * <p>A session the runtime opens is heard from its first turn on; one opened elsewhere from the
+     * moment its opening is told here, so what its first turn says right after opening may be missed.
+     */
+    Subscription listen(UserId user, SessionListener listener);
 
     AgentManagement agentManagement();
 

@@ -38,15 +38,16 @@ import ai.mindconnect.common.Facade;
  *         .model(config)
  *         .dataDirectory(Path.of("/var/lib/agents"))
  *         .build()) {
- *     runtime.runIn(Scope.of(new Namespace("acme"), anna), () -> {
- *         Session session = runtime.sessionRuntime()
- *                 .open(SessionSpec.of(anna, coder).inDirectory(project));
- *     });
+ *     ManagedSessionHandle session = runtime.runIn(Scope.of(new Namespace("acme"), anna),
+ *             () -> runtime.openSession(SessionSpec.of(anna, coder).inDirectory(project)));
+ *     session.ask("What does the build do?", interruption -> InterruptionAnswer.approve(interruption.id()));
+ *     // the handle stays in acme, on anna's behalf, without runIn
  * }
  * }</pre>
  *
  * <p>One runtime serves many namespaces: {@link ManagementRuntime#runIn} says which one a call works
- * in; a call outside it works in the namespace {@code local}.
+ * in; a call outside it works in the namespace {@code local}. A session handle keeps the namespace
+ * it was opened in.
  *
  * <p>On the files under the data directory a later runtime over the same directory goes on where
  * this one stopped, a turn that waits for an approval or an answer included. The files are one

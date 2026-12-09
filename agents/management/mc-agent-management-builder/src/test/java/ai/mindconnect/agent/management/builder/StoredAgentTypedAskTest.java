@@ -65,14 +65,14 @@ class StoredAgentTypedAskTest {
                     .withTools("search_invoices")));
             session = runtime.sessionManagement().openOn(ADA, clerk.id());
 
-            Invoice invoice = runtime.sessionRuntime()
+            Invoice invoice = runtime
                     .turnService().run(TurnRequest.text(session.id(), "Did we pay Nordlicht?").answerAs(Invoice.class))
                     .answer(Invoice.class);
 
             assertThat(invoice).isEqualTo(new Invoice("Nordlicht", Verdict.PAID));
         }
         try (ManagementRuntime restarted = runtime()) {
-            List<TurnMessage> messages = restarted.sessionRuntime().sessionService().getMessages(session.id());
+            List<TurnMessage> messages = restarted.sessionService().getMessages(session.id());
 
             assertThat(messages.getLast().text()).isEqualTo("{\"supplier\":\"Nordlicht\",\"verdict\":\"PAID\"}");
             assertThat(messages.getFirst().metadata()).containsKey(TurnHistory.ANSWER_SCHEMA);
@@ -90,7 +90,7 @@ class StoredAgentTypedAskTest {
             ManagedSession session = runtime.sessionManagement().openOn(ADA, clerk.id());
 
             TurnFailedException failed = catchThrowableOfType(TurnFailedException.class,
-                    () -> runtime.sessionRuntime()
+                    () -> runtime
                             .turnService().run(TurnRequest.text(session.id(), "Did we pay Nordlicht?").answerAs(Invoice.class))
                             .answer(Invoice.class));
 

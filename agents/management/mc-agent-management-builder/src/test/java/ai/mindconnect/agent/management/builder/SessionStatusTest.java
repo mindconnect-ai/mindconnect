@@ -119,7 +119,7 @@ class SessionStatusTest {
         runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(hold, deploy).agent(LEAD).agent(OPERATOR).build();
         turns = registry.get(TurnService.class);
-        lead = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
+        lead = runtime.sessionService().open(SessionSpec.of(ADA, LEAD));
     }
 
     @AfterEach

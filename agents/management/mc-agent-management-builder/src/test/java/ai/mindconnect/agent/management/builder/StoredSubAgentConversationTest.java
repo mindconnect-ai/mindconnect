@@ -60,7 +60,7 @@ class StoredSubAgentConversationTest {
     @Test
     void a_message_steered_into_the_running_turn_comes_after_the_brief_and_the_search() throws InterruptedException {
         try (ManagementRuntime runtime = runtime(5)) {
-            SessionRuntime sessions = runtime.sessionRuntime();
+            SessionRuntime sessions = runtime;
             ManagedSession lead = leadSession(runtime);
             List<Turn> waits = new CopyOnWriteArrayList<>();
             sessions.sessionService().listen(lead.id(), new SessionListener() {
@@ -101,7 +101,7 @@ class StoredSubAgentConversationTest {
     @Test
     void a_follow_up_after_the_turn_ended_sees_the_earlier_turn() {
         try (ManagementRuntime runtime = runtime(5)) {
-            SessionRuntime sessions = runtime.sessionRuntime();
+            SessionRuntime sessions = runtime;
             ManagedSession lead = leadSession(runtime);
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
                     .answer("Done.");
@@ -121,7 +121,7 @@ class StoredSubAgentConversationTest {
     @Test
     void a_sub_agent_continued_after_its_round_cap_sees_the_turn_the_cap_ended() {
         try (ManagementRuntime runtime = runtime(1)) {
-            SessionRuntime sessions = runtime.sessionRuntime();
+            SessionRuntime sessions = runtime;
             ManagedSession lead = leadSession(runtime);
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
                     .answer("It stopped.");

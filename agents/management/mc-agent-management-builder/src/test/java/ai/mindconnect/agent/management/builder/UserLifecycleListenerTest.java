@@ -95,12 +95,12 @@ class UserLifecycleListenerTest {
         SessionManagement management = assemble(true);
         model.alwaysAnswer("Answered.");
         Session first = stored(management.open(SessionSpec.of(ADA, LEAD)));
-        Session second = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
+        Session second = runtime.sessionService().open(SessionSpec.of(ADA, LEAD));
         List<SessionLifecycleEvent> bobHeard = new CopyOnWriteArrayList<>();
         try (Subscription adas = management.listen(ADA, heard::add);
              Subscription bobs = management.listen(BOB, bobHeard::add)) {
-            Session later = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, LEAD));
-            Session ofBob = runtime.sessionRuntime().sessionService().open(SessionSpec.of(BOB, LEAD));
+            Session later = runtime.sessionService().open(SessionSpec.of(ADA, LEAD));
+            Session ofBob = runtime.sessionService().open(SessionSpec.of(BOB, LEAD));
             for (Session session : List.of(first, second, later, ofBob)) {
                 runtime.turnService().ask(session.id(), "Hello?");
             }

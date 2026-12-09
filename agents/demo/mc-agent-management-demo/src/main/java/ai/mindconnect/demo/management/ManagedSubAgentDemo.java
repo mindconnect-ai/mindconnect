@@ -2,7 +2,6 @@ package ai.mindconnect.demo.management;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -18,21 +17,17 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Two stored agents, one the other's sub-agent: the lead names the researcher in {@code withSubAgents}
@@ -41,7 +36,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * its own is handed over and waited for; one that comes with other questions goes to the researcher in the
  * background ({@code "background": true}) while the lead answers the rest, and the researcher's answer
  * arrives in the lead's session later as a message of its own. The program waits for that with
- * {@code TurnService.awaitIdle}.
+ * {@code ManagedSessionHandle.awaitIdle}.
  *
  * <p>Prints, for each session by agent and session name ({@code [lead]},
  * {@code [researcher (session researcher-1)]}), the tools it calls and the answers it gives; then the
@@ -72,10 +67,7 @@ public final class ManagedSubAgentDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        // Whether a whole session tree has come to rest is a host's question: the TurnService of this registry answers it.
-        PluginRegistry registry = new DefaultPluginRegistry();
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
-                .registry(registry)
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("managed-sub-agent-demo"))
@@ -85,7 +77,7 @@ public final class ManagedSubAgentDemo {
                     .withDescription("Looks things up in the archive of the company Nordlicht.")
                     .withInstructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")
                     .withTools("archive_search")));
-            ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("lead", "gpt-6-luna")
+            runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("lead", "gpt-6-luna")
                     .withDescription("Answers questions about the company Nordlicht.")
                     .withInstructions("You have no archive: hand every question about Nordlicht to the researcher with run_agent, "
                             + "without a session name. A Nordlicht question on its own: wait for the answer. A Nordlicht "
@@ -94,47 +86,47 @@ public final class ManagedSubAgentDemo {
                             + "Answer in one sentence.")
                     .withSubAgents("researcher")));
 
-            SessionRuntime sessionRuntime = runtime.sessionRuntime();
-            SessionId sessionId = runtime.sessionManagement().openOn(UserId.of("ada"), lead.id()).id();
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
-            try (Subscription subscription = sessionRuntime.sessionService().listen(sessionId, new SessionListener() {
-                @Override
-                public void event(TurnEvent event) {
-                    switch (event.event()) {
-                        case TurnStreamEvent.ToolCallStarted call -> System.out.println(
-                                "  [" + who(event.sessionId()) + "] calls " + call.toolName() + " " + call.arguments());
-                        case TurnStreamEvent.MessageWritten written when written.message().text().startsWith("[sub-agent") ->
-                                System.out.println("  [" + who(event.sessionId()) + "] receives: "
-                                        + written.message().text().replace("\n\n", " "));
-                        default -> { }
+            try (ManagedSessionHandle session = runtime.openSession(UserId.of("ada"), "lead")) {
+                session.listen(new SessionListener() {
+                    @Override
+                    public void event(TurnEvent event) {
+                        switch (event.event()) {
+                            case TurnStreamEvent.ToolCallStarted call -> System.out.println(
+                                    "  [" + who(event.sessionId()) + "] calls " + call.toolName() + " " + call.arguments());
+                            case TurnStreamEvent.MessageWritten written when written.message().text().startsWith("[sub-agent") ->
+                                    System.out.println("  [" + who(event.sessionId()) + "] receives: "
+                                            + written.message().text().replace("\n\n", " "));
+                            default -> { }
+                        }
                     }
-                }
 
-                // Told for every turn of the tree, the researcher's in the background too.
-                @Override
-                public void ended(Turn turn) {
-                    System.out.println("  [" + who(turn.sessionId()) + "] answers: " + turn.text());
-                }
+                    // Told for every turn of the tree, the researcher's in the background too.
+                    @Override
+                    public void ended(Turn turn) {
+                        System.out.println("  [" + who(turn.sessionId()) + "] answers: " + turn.text());
+                    }
 
-                @Override
-                public void session(SessionLifecycleEvent event) {
-                    // Opened, renamed, status changed: what a list of sessions would show, not this demo.
-                }
+                    @Override
+                    public void session(SessionLifecycleEvent event) {
+                        // Opened, renamed, status changed: what a list of sessions would show, not this demo.
+                    }
 
-                // A sub-agent's session, in the foreground or the background, names its agent and its session.
-                private String who(SessionId session) {
-                    return labels.computeIfAbsent(session, id -> labelOf(sessionRuntime.sessionService().findSession(id).orElseThrow()));
-                }
-            })) {
+                    // A sub-agent's session, in the foreground or the background, names its agent and its session.
+                    private String who(SessionId sessionId) {
+                        return labels.computeIfAbsent(sessionId, id -> labelOf(runtime.sessionService().findSession(id).orElseThrow()));
+                    }
+                });
+
                 String alone = "When was Nordlicht founded, and by whom?";
                 System.out.println("> " + alone);
-                sessionRuntime.turnService().ask(sessionId, alone);
+                session.run(SessionTurnRequest.text(alone));
 
                 String withOther = "What was Nordlicht's first product, and how many sold in its first year? "
                         + "And what is 17 times 23?";
                 System.out.println("> " + withOther);
-                sessionRuntime.turnService().run(TurnRequest.text(sessionId, withOther));
-                System.out.println("[session " + registry.get(TurnService.class).awaitIdle(sessionId, Duration.ofMinutes(2)) + "]");
+                session.run(SessionTurnRequest.text(withOther));
+                System.out.println("[session " + session.awaitIdle() + "]");
             }
         }
     }

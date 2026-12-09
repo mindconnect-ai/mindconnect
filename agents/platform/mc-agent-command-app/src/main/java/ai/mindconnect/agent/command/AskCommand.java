@@ -38,7 +38,7 @@ record AskCommand(String sessionId, String text) implements Command {
         SessionManagement sessionManagement = context.runtime().sessionManagement();
         context.agents().current(session).filter(current -> !current.equals(session.agent()))
                 .ifPresent(current -> sessionManagement.changeAgent(session.id(), current));
-        return new TurnFollower(context, session).follow(() -> Optional.of(context.runtime().sessionRuntime()
+        return new TurnFollower(context, session).follow(() -> Optional.of(context.runtime()
                 .turnService().submit(TurnRequest.text(session.id(), text), TurnListener.NOBODY)));
     }
 }

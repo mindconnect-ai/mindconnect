@@ -105,7 +105,7 @@ class SessionRetentionTest {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
             runtime.turnService().ask(idle.id(), "Hi.");
-            Session child = runtime.sessionRuntime().sessionService().open(SessionSpec.forkOf(idle).childOf(idle.id()));
+            Session child = runtime.sessionService().open(SessionSpec.forkOf(idle).childOf(idle.id()));
             Session waiting = open(runtime);
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
             assertThat(runtime.turnService().run(TurnRequest.text(waiting.id(), "Deploy it.")).waitsForAnswer()).isTrue();
@@ -146,7 +146,7 @@ class SessionRetentionTest {
             model.add(TurnMessage.assistant("Hello."));
             runtime.turnService().ask(idle.id(), "Hi.");
             Session root = open(runtime);
-            Session child = runtime.sessionRuntime().sessionService().open(SessionSpec.forkOf(root).childOf(root.id()));
+            Session child = runtime.sessionService().open(SessionSpec.forkOf(root).childOf(root.id()));
             Thread.sleep(50);
             model.add(TurnMessage.assistant("Still here."));
             runtime.turnService().ask(child.id(), "Are you there?");
@@ -229,6 +229,6 @@ class SessionRetentionTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, OPERATOR));
+        return runtime.sessionService().open(SessionSpec.of(ADA, OPERATOR));
     }
 }

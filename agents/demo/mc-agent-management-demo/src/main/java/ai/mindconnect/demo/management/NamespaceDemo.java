@@ -7,12 +7,12 @@ import java.util.List;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -20,7 +20,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * One runtime, two namespaces. Each keeps an agent named {@code assistant}, stored through the
  * management API with instructions of its own; anna asks both the same question and gets two answers.
  * The namespace is not on the session or the agent: it is the scope the call runs in, so each namespace
- * sees only its own agent and its own sessions.
+ * sees only its own agent and its own sessions. A session handle keeps the scope it was opened in.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-management-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.management.NamespaceDemo}
@@ -49,13 +49,11 @@ public final class NamespaceDemo {
                     .withInstructions("You work for Globex, which makes doomsday devices. One sentence."))));
 
             for (Scope scope : List.of(acme, globex)) {
-                runtime.runIn(scope, () -> {
-                    AgentDefinition assistant = runtime.agentManagement().findByName("assistant").orElseThrow().definition();
-                    try (SessionHandle session = runtime.openSession(SessionSpec.of(anna, assistant))) {
-                        System.out.println(scope.namespace().value() + ": "
-                                + runtime.turnService().ask(session.getSessionId(), "Who do you work for, and what do you make?"));
-                    }
-                });
+                // Opened in the scope's namespace, the handle stays there: asking it needs no runIn.
+                try (ManagedSessionHandle session = runtime.runIn(scope, () -> runtime.openSession(anna, "assistant"))) {
+                    System.out.println(scope.namespace().value() + ": "
+                            + session.run(SessionTurnRequest.text("Who do you work for, and what do you make?")).answered().text());
+                }
             }
             for (Scope scope : List.of(acme, globex, Scope.local())) {
                 int numberOfSessions = runtime.runIn(scope, () -> runtime.sessionManagement().getSessions(anna).size());

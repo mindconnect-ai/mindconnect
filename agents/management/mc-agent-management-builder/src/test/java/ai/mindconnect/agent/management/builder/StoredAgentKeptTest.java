@@ -96,7 +96,7 @@ class StoredAgentKeptTest {
                             .withDescription("Helps.")
                             .withInstructions("First instructions.")));
             ManagedSession opened = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ADA, stored.id()));
-            Session session = runtime.sessionRuntime().sessionService().findSession(opened.id()).orElseThrow();
+            Session session = runtime.sessionService().findSession(opened.id()).orElseThrow();
 
             runtime.turnService().run(TurnRequest.text(session.id(), "One."));
             ManagedAgent current = runtime.agentManagement().findAgent(stored.id()).orElseThrow();
@@ -163,7 +163,7 @@ class StoredAgentKeptTest {
 
             assertThat(model.instructions()).hasSize(2).allSatisfy(seen ->
                     assertThat(seen).contains("Current instructions."));
-            Session kept = runtime.sessionRuntime().sessionService().findSession(old).orElseThrow();
+            Session kept = runtime.sessionService().findSession(old).orElseThrow();
             assertThat(kept.metadata()).doesNotContainKey(ManagedSession.AGENT)
                     .containsKey(ManagedSession.AGENT_DIGEST).containsEntry(ManagedSession.TITLE, "Old chat");
             assertThat(outdated(runtime, old)).contains(SessionAgent.Outdated.AGENT_CHANGED);
