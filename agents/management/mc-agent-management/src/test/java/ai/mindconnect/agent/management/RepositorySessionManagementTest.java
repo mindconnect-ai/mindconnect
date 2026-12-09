@@ -172,7 +172,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.openOn(ADA, owl.id()).id();
+        SessionId id = management.open(management.specOn(ADA, owl.id())).id();
         assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.empty()));
 
@@ -200,7 +200,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.openOn(ADA, owl.id()).id();
+        SessionId id = management.open(management.specOn(ADA, owl.id())).id();
         AgentDefinition changed = owl.definition().withModel("gpt-other");
 
         ManagedSession after = management.changeAgent(id, changed);
@@ -223,7 +223,7 @@ class RepositorySessionManagementTest {
                 .withDescription("Owls.")
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
-        SessionId id = management.openOn(ADA, owl.id()).id();
+        SessionId id = management.open(management.specOn(ADA, owl.id())).id();
 
         agents.delete(owl.id());
 
@@ -277,12 +277,12 @@ class RepositorySessionManagementTest {
                 .withInstructions("You know owls.")
                 .withMaxRounds(5)));
 
-        ManagedSession opened = management.openOn(ADA, owl.id());
+        ManagedSession opened = management.open(management.specOn(ADA, owl.id()));
 
         assertThat(opened.userId()).isEqualTo(ADA);
         assertThat(opened.agentId()).contains(owl.id());
         assertThat(opened.agent()).contains(new SessionAgent(owl.definition(), false, Optional.empty()));
-        assertThatThrownBy(() -> management.openOn(ADA, ai.mindconnect.agent.AgentId.of("no-such-agent")))
+        assertThatThrownBy(() -> management.open(management.specOn(ADA, ai.mindconnect.agent.AgentId.of("no-such-agent"))))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

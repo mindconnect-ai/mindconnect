@@ -190,7 +190,7 @@ class UserLifecycleListenerTest {
         operator.answer("Ran it.");
         model.answer("Noted.");
         Turn waiting = turnService().findUnfinishedTurn(below.id()).orElseThrow();
-        SessionRuntimeUnderneath.of(runtime).turnService().resume(waiting.id(), InterruptionAnswer.approve("d1"));
+        SessionRuntimeUnderneath.of(runtime).turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve("d1")));
 
         await(() -> turnService().getSessionStatus(lead.id()) == SessionStatus.IDLE
                 && heard.getLast().equals(new SessionLifecycleEvent.StatusChanged(lead.id(), SessionStatus.IDLE)));

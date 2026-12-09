@@ -65,7 +65,7 @@ class ChangingToolPermissionTest {
 
         assertThat(waiting.waitsForAnswer()).isTrue();
         assertThat(ran).hasValue(0);
-        TurnOutcome done = loop.resume(turn, InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+        TurnOutcome done = loop.resume(turn, List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
         assertThat(done.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(ran).hasValue(1);
     }

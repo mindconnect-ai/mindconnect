@@ -40,9 +40,9 @@ import ai.mindconnect.common.Facade;
  *         .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
  *                 .withApiKey(System.getenv("OPENAI_API_KEY")))
  *         .tool(currentTime)
- *         .build()) {
- *     Session session = runtime.sessionService().open(SessionSpec.of(assistant));
- *     System.out.println(runtime.turnService().ask(session.id(), "What time is it in Tokyo?"));
+ *         .build();
+ *      SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+ *     System.out.println(session.ask("What time is it in Tokyo?"));
  * }
  * }</pre>
  *

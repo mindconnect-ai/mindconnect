@@ -54,10 +54,9 @@ final class SendToParentTool implements Tool {
         try {
             // Marked with where it comes from: the parent's agent must be
             // able to tell it from what its user says.
-            TurnId turnId = turns.get().submit(new TurnRequest(session.parentId().orElseThrow(),
+            TurnId turnId = turns.get().submit(TurnRequest.of(session.parentId().orElseThrow(),
                     List.of(new ContentPart.Text("[Message from sub-session " + session.id().value() + "]\n"
-                            + message)),
-                    Map.of()), TurnListener.NOBODY);
+                            + message))), TurnListener.NOBODY);
             return ToolOutput.ok("The message was delivered; the other session answers it in turn "
                     + turnId.value() + ".");
         } catch (IllegalArgumentException e) {

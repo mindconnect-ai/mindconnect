@@ -43,7 +43,9 @@ method:
 - **`@Facade`** (`ai.mindconnect.common.Facade`) marks an entry point an SDK user holds — the
   runtime port of a level (`AgentLoop`, `SessionRuntime`, `ManagementRuntime`) or its builder —
   and the method limit does not apply to it. Nothing else carries it. A runtime with sessions is a
-  container: it hands out services and closes, and what a user does is a method of one service.
+  container: it hands out handles and services and closes them, and what a user does is a method of
+  one handle or one service — a `SessionHandle` (a `ManagedSessionHandle` from the management's
+  `ScopedManagement`) for one session, a service for work by id.
 
 | Good, from the code | Why it works |
 | --- | --- |

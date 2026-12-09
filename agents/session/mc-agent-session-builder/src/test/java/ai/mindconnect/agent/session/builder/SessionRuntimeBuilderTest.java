@@ -198,8 +198,7 @@ class SessionRuntimeBuilderTest {
 
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
             assertThat(waiting.waitsForAnswer()).isTrue();
-            Turn turn = runtime.turnService().resume(waiting.id(),
-                    InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
+            Turn turn = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
@@ -236,7 +235,7 @@ class SessionRuntimeBuilderTest {
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));
 
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Weather?"));
-            Turn turn = runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().get(0).id()));
+            Turn turn = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().get(0).id())));
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("It is sunny.");
 
             Session other = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), ASSISTANT));

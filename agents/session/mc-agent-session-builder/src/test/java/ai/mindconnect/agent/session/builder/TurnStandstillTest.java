@@ -166,9 +166,9 @@ class TurnStandstillTest {
             TurnId turnId = runtime.turnService().submit(TurnRequest.text(session.id(), "Deploy to a and b."), heard);
             turnService.awaitStandstill(turnId, Duration.ofSeconds(10));
 
-            Turn afterFirst = runtime.turnService().resume(turnId, InterruptionAnswer.approve("c1"));
+            Turn afterFirst = runtime.turnService().resume(turnId, List.of(InterruptionAnswer.approve("c1")));
             assertThat(afterFirst.interruptions()).extracting(Interruption::id).containsExactly("c2");
-            Turn done = runtime.turnService().resume(turnId, InterruptionAnswer.approve("c2"));
+            Turn done = runtime.turnService().resume(turnId, List.of(InterruptionAnswer.approve("c2")));
 
             assertThat(done.status()).isEqualTo(TurnStatus.COMPLETED);
             // Never with the first question alone: the turn did not stand still while the second call was on its way.

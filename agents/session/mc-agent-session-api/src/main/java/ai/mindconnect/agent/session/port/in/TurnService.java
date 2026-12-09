@@ -73,8 +73,23 @@ public interface TurnService {
     }
 
     /**
+     * As {@link #ask(SessionId, String)}, with the answer as a value of {@code answerType}
+     * ({@link TurnRequest#withAnswerType}): a record or class of strings, numbers, booleans, enums and
+     * lists. A turn that asks is thrown, as {@link #ask(SessionId, String)} throws it.
+     *
+     * @throws IllegalArgumentException if there is no such session, it has no agent, or no schema
+     *                                  describes {@code answerType}
+     * @throws TurnFailedException if the turn failed, also when it gives no answer that fits the type
+     * @throws TurnNotCompletedException as {@link #ask(SessionId, String)} throws it
+     * @throws TurnRefusedException if a guard refuses the message
+     */
+    default <T> T ask(SessionId sessionId, String message, Class<T> answerType) {
+        return run(TurnRequest.text(sessionId, message).withAnswerType(answerType)).answer(answerType);
+    }
+
+    /**
      * As {@link #ask(SessionId, String, Function)}, with the answer as a value of {@code answerType}
-     * ({@link TurnRequest#answerAs}): a record or class of strings, numbers, booleans, enums and lists.
+     * ({@link TurnRequest#withAnswerType}): a record or class of strings, numbers, booleans, enums and lists.
      *
      * @throws IllegalArgumentException if there is no such session, it has no agent, or no schema
      *                                  describes {@code answerType}
@@ -84,7 +99,7 @@ public interface TurnService {
      */
     default <T> T ask(SessionId sessionId, String message, Class<T> answerType,
                       Function<Interruption, InterruptionAnswer> answerer) {
-        return answerUntilStill(run(TurnRequest.text(sessionId, message).answerAs(answerType)), answerer)
+        return answerUntilStill(run(TurnRequest.text(sessionId, message).withAnswerType(answerType)), answerer)
                 .answer(answerType);
     }
 
@@ -110,7 +125,7 @@ public interface TurnService {
      * asks in its interruptions, for {@link #resume(TurnId, List)}. Nobody listens to it ({@link #submit} with
      * {@link TurnListener#NOBODY}). While another turn of the session runs or waits, the new one
      * stands in line behind it and this call waits that long. A request asked for a typed answer
-     * ({@link TurnRequest#answerAs}) gives it with {@link Turn#answer(Class)}.
+     * ({@link TurnRequest#withAnswerType}) gives it with {@link Turn#answer(Class)}.
      *
      * @throws IllegalArgumentException if there is no such session, or it has no agent
      * @throws TurnRefusedException if a guard refuses the request; no turn exists then
@@ -250,11 +265,6 @@ public interface TurnService {
     default Turn resume(TurnId turnId, List<InterruptionAnswer> answers) {
         submitResume(turnId, answers);
         return awaitStandstill(turnId);
-    }
-
-    /** As {@link #resume(TurnId, List)}, for answers that are at hand one by one. */
-    default Turn resume(TurnId turnId, InterruptionAnswer... answers) {
-        return resume(turnId, List.of(answers));
     }
 
     /**

@@ -251,7 +251,7 @@ class AgentLoopTest {
 
         /** A resume as another worker would do it: a new loop, nothing carried over. */
         TurnOutcome resume() {
-            return loop(10).resume(turn());
+            return loop(10).resume(turn(), List.of());
         }
     }
 
@@ -407,7 +407,7 @@ class AgentLoopTest {
 
         // Another loop goes on, told nothing: the two rounds are in the journal.
         f.executor.finishes("c2", "ok");
-        TurnOutcome outcome = f.loop(2).resume(f.turn());
+        TurnOutcome outcome = f.loop(2).resume(f.turn(), List.of());
 
         assertThat(f.llm.choices).containsExactly(ToolChoice.AUTO, ToolChoice.AUTO, ToolChoice.NONE);
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
@@ -426,7 +426,7 @@ class AgentLoopTest {
         // journal, so the cap of 2 lets one more request run and refuses
         // the third.
         f.executor.finishes("c1", "ok");
-        TurnOutcome outcome = f.loop(2).resume(f.turn());
+        TurnOutcome outcome = f.loop(2).resume(f.turn(), List.of());
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.INCOMPLETE);
         assertThat(outcome.incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_ROUNDS);
@@ -579,7 +579,7 @@ class AgentLoopTest {
         };
         assertThat(loop.run(f.turn(), userMessage("do it")).status()).isEqualTo(TurnOutcome.Status.CANCELLED);
 
-        assertThat(loop.resume(f.turn()).status()).isEqualTo(TurnOutcome.Status.COMPLETED);
+        assertThat(loop.resume(f.turn(), List.of()).status()).isEqualTo(TurnOutcome.Status.COMPLETED);
     }
 
     @Test

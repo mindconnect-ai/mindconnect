@@ -73,8 +73,8 @@ class TurnTest {
 
     @Test
     void a_request_asked_for_a_typed_answer_keeps_its_input_and_metadata_and_carries_the_schema() {
-        TurnRequest request = new TurnRequest(SessionId.of("s1"), List.of(ContentPart.text("How many desks?")),
-                Map.of("source", "chat")).answerAs(Stock.class);
+        TurnRequest request = TurnRequest.of(SessionId.of("s1"), List.of(ContentPart.text("How many desks?")))
+                .withMetadata("source", "chat").withAnswerType(Stock.class);
 
         assertThat(request.text()).isEqualTo("How many desks?");
         assertThat(request.metadata()).containsEntry("source", "chat").containsKey(TurnHistory.ANSWER_SCHEMA);

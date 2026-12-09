@@ -119,13 +119,13 @@ final class TurnWorker implements TaskWorker {
                 sessionEventTranslator.began();
                 outcome = loop.run(context, TurnTaskMapper.userMessage(taskContext.task()));
             } else {
-                outcome = loop.resume(context);
+                outcome = loop.resume(context, List.of());
             }
             // A steering message that came after the loop's last look is not left behind with
             // the turn's end: the turn goes on with it. A turn that ends any other way hands
             // what still waits on once its task has ended (SteeringHandOver).
             while (outcome.status() == TurnOutcome.Status.COMPLETED && !steering.closeUnlessWaiting()) {
-                outcome = loop.resume(context);
+                outcome = loop.resume(context, List.of());
             }
         } catch (RuntimeException e) {
             // A turn that dies under the loop ends too; that it broke off is

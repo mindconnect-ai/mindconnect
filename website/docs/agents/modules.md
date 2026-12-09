@@ -114,7 +114,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 | Module | What it holds | Brings |
 |--------|---------------|--------|
 | `mc-agent-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
-| `mc-agent-session-api` | The runtime API: `SessionRuntime` with its `SessionService` and `TurnService`, the ports agents, tools, skills, guards, the model and the session store sit behind, the hook points. | — |
+| `mc-agent-session-api` | The runtime API: `SessionRuntime`, whose `openSession` hands out a `SessionHandle`, with its `SessionService` and `TurnService`, the ports agents, tools, skills, guards, the model and the session store sit behind, the hook points. | — |
 | `mc-agent-session` | What the runtime does whatever runs the turns: sessions opened, changed and forked, their events, the stores in memory; skills, tool search, sub-agents, guards and permissions as core plugins. Runs no turn itself. | — |
 | `mc-agent-session-taskqueue` | Runs turns on the task queue (`TaskQueuePlugin`): a turn is a task, each tool call a child task. | — |
 | `mc-agent-session-taskqueue-file` | The turns' task queue on files (`FileTaskQueuePlugin`), so a waiting turn survives a restart. | — |

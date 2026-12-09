@@ -17,8 +17,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * A {@link SessionRuntime} on a started plugin registry: the session and turn services are
- * what the registry's plugins provide, and closing closes the open session handles, stops the workers
- * and closes the registry.
+ * what the registry's plugins provide, the handles it hands out are {@link RuntimeSessionHandle}s, and
+ * closing closes the open session handles, stops the workers and closes the registry.
  */
 public final class PluginSessionRuntime implements SessionRuntime {
 
@@ -66,7 +66,8 @@ public final class PluginSessionRuntime implements SessionRuntime {
      */
     private SessionHandle handOut(Session session) {
         requireOpen();
-        SessionHandle handle = new SessionHandle(sessionService(), turnService(), session, handles::remove);
+        SessionHandle handle = new RuntimeSessionHandle(sessionService(), turnService(), session, this::openSession,
+                handles::remove);
         handles.add(handle);
         if (closed.get()) {
             handle.close();     // closed meanwhile: close() may have missed it

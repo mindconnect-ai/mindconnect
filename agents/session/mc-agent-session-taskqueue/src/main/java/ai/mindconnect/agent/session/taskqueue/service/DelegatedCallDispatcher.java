@@ -135,8 +135,8 @@ final class DelegatedCallDispatcher {
      */
     private Optional<ToolOutput.Completed> inBackground(TaskContext taskContext, AgentTask task, Session child, AgentContext caller) {
         String sessionName = child.subAgentSessionName().orElse("null");
-        TurnId started = turnService.submitInBackground(new TurnRequest(child.id(),
-                List.of(new ContentPart.Text(task.task())), Map.of()), caller.turnId());
+        TurnId started = turnService.submitInBackground(TurnRequest.of(child.id(),
+                List.of(new ContentPart.Text(task.task()))), caller.turnId());
         backgroundTurnReporter.watch(started, sessionName, caller.session().id(),
                 CallerBoundWorker.callerOf(taskContext.task()));
         return Optional.of(new ToolOutput.Completed(
@@ -196,7 +196,7 @@ final class DelegatedCallDispatcher {
     }
 
     private TurnAcceptor.Accepted accept(AgentTask task, Session child) {
-        return acceptor.accept(new TurnRequest(child.id(), List.of(new ContentPart.Text(task.task())), Map.of()));
+        return acceptor.accept(TurnRequest.of(child.id(), List.of(new ContentPart.Text(task.task()))));
     }
 
     /** Each task's answer in the order of the tasks; the children are the turns of the tasks not steered. */

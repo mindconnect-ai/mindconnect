@@ -5,17 +5,19 @@ import java.util.function.Supplier;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.UserService;
+import ai.mindconnect.user.port.in.UserToolService;
 import ai.mindconnect.common.Facade;
 
 /**
  * Sessions with their turns, and the agents, sessions, users and namespaces an installation keeps, as
  * one piece a program holds.
  *
- * <p>One runtime serves many namespaces. Sessions, agents, skills and the tools of each user are kept
- * per namespace and reached through {@link #in(Scope)}: a view of the runtime that works in one
- * namespace, on behalf of one user, on any thread. A session opened there comes as a
- * {@link ManagedSessionHandle}, which keeps that scope for everything done through it. Users and the
- * namespaces themselves are kept for the whole installation and are on the runtime.
+ * <p>A runtime is a container; the API is what it hands out. One runtime serves many namespaces.
+ * Sessions, agents and skills are kept per namespace and reached through {@link #in(Scope)}: a
+ * {@link ScopedManagement}, a view of the runtime that works in one namespace, on behalf of one user,
+ * on any thread. A session opened there comes as a {@link ManagedSessionHandle}, which keeps that
+ * scope for everything done through it. Users, their own tools and the namespaces themselves are kept
+ * for the whole installation and are on the runtime.
  *
  * <p>Code without a request of its own — a library, a job, a demo — names its scope with
  * {@link #in(Scope)}. Code whose thread already carries the scope — a web request the server's filter
@@ -49,6 +51,12 @@ public interface ManagementRuntime extends AutoCloseable {
 
     /** The users the installation has seen, with their own variables, time zone and chosen namespace. */
     UserService userService();
+
+    /**
+     * The tools each user keeps in their own account, for whichever user a call names. The scope's
+     * user reaches their own through {@link ScopedManagement#ownToolService()}.
+     */
+    UserToolService userToolService();
 
     /** The namespaces the installation keeps, with their members and variables. */
     NamespaceService namespaceService();

@@ -86,8 +86,8 @@ class ManagedSessionHandleTest {
             assertThat(handle.getMessages()).hasSize(4);
             assertThat(handle.getScope()).isEqualTo(Scope.of(ACME, ANNA));
             // The session is acme's, not local's.
-            assertThat(runtime.in(Scope.local()).findManagedSession(handle.getSessionId())).isEmpty();
-            assertThat(runtime.in(Scope.of(ACME)).findManagedSession(handle.getSessionId())).isPresent();
+            assertThat(runtime.in(Scope.local()).findSession(handle.getSessionId())).isEmpty();
+            assertThat(runtime.in(Scope.of(ACME)).findSession(handle.getSessionId())).isPresent();
         }
     }
 
@@ -157,12 +157,12 @@ class ManagedSessionHandleTest {
             ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
             SessionId id = acme.openSession("assistant").getSessionId();
 
-            ManagedSessionHandle found = acme.findManagedSession(id).orElseThrow();
+            ManagedSessionHandle found = acme.findSession(id).orElseThrow();
 
             assertThat(found.getScope()).isEqualTo(Scope.of(ACME, ANNA));
             assertThat(found.ask("Hello?", APPROVE)).isEqualTo("Answered.");
             assertThat(found.getMessages()).isNotEmpty();
-            assertThat(runtime.in(Scope.local()).findManagedSession(id)).as("not a session of the local namespace").isEmpty();
+            assertThat(runtime.in(Scope.local()).findSession(id)).as("not a session of the local namespace").isEmpty();
             assertThat(acme.sessionManagement().getSessions(ANNA)).extracting(ManagedSession::id).containsExactly(id);
         }
     }
@@ -225,7 +225,7 @@ class ManagedSessionHandleTest {
             assertThatThrownBy(handle::delete).isInstanceOf(IllegalStateException.class);
             handle.close();
             assertThat(handle.getSession().metadata()).as("not renamed").doesNotContainKey(ManagedSession.TITLE);
-            assertThat(runtime.in(Scope.of(ACME)).findManagedSession(handle.getSessionId())).as("not deleted").isPresent();
+            assertThat(runtime.in(Scope.of(ACME)).findSession(handle.getSessionId())).as("not deleted").isPresent();
         }
     }
 
@@ -255,7 +255,7 @@ class ManagedSessionHandleTest {
         runtime.close();
 
         assertThatThrownBy(() -> acme.openSession("assistant")).isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> acme.findManagedSession(handle.getSessionId())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> acme.findSession(handle.getSessionId())).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> acme.listen(new Heard())).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(handle::fork).isInstanceOf(IllegalStateException.class);
     }
@@ -271,7 +271,7 @@ class ManagedSessionHandleTest {
             Subscription subscription = acme.listen(heard);
 
             SessionId child = acme.sessionManagement().forkAsChild(parent.getSessionId()).id();
-            ManagedSessionHandle onChild = acme.findManagedSession(child).orElseThrow();
+            ManagedSessionHandle onChild = acme.findSession(child).orElseThrow();
             onChild.ask("And you?", APPROVE);
 
             await(() -> heard.ended.stream().anyMatch(turn -> turn.sessionId().equals(child)));

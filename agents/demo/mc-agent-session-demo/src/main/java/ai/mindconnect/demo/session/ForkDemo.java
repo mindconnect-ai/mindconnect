@@ -35,7 +35,7 @@ public final class ForkDemo {
              SessionHandle original = runtime.openSession(SessionSpec.of(assistant))) {
             System.out.println("[original] " + original.ask("Remember the code word: falcon."));
 
-            try (SessionHandle fork = runtime.openSession(SessionSpec.forkOf(original.getSession()))) {
+            try (SessionHandle fork = original.fork()) {
                 System.out.println("[original] " + original.ask("Also remember the number 7."));
                 System.out.println("[fork]     " + fork.ask("Also remember the colour blue."));
 
@@ -44,7 +44,7 @@ public final class ForkDemo {
                 System.out.println("[fork]     " + fork.ask(question));
 
                 System.out.println("Sessions, newest first:");
-                for (Session session : runtime.getSessions(SessionSpec.LOCAL_USER)) {
+                for (Session session : runtime.sessionService().getSessions(SessionSpec.LOCAL_USER)) {
                     SessionHandle handle = session.id().equals(fork.getSessionId()) ? fork : original;
                     String name = handle == fork ? "fork" : "original";
                     System.out.println("  " + session.id().value() + " (" + name + ", "

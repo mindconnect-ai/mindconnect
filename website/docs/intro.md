@@ -19,19 +19,19 @@ Apache 2.0.
 
 ## Enter at your level
 
-Each level builds on the one below; take the lowest that does what you need.
+Each level builds on the one before; take the first that does what you need.
 
 | Level | Builder | You get |
 |-------|---------|---------|
-| Loop | `AgentLoopBuilder` | one agent turn: model, tools, skills, sub-agents, permission rules; your program keeps the conversation |
-| Sessions | `SessionRuntimeBuilder` | stored sessions, a queue of turns, plugins with hooks, sub-agents in sessions of their own |
-| Directories | `DirectorySessionRuntimeBuilder` | a home like `~/.mindconnect` and the project directory: `AGENTS.md`, skills, agents and `settings.json` read from files |
-| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files |
-| Spring Boot | `mc-agent-starter-session` | the same runtime as beans, configured by `mindconnect.*` properties |
+| Sessions | `SessionRuntimeBuilder` | `runtime.openSession(spec)` hands out a `SessionHandle` to ask, stream and answer in; stored sessions, a queue of turns, plugins with hooks, sub-agents in sessions of their own |
+| Directories | `DirectorySessionRuntimeBuilder` | the same, set up from a home like `~/.mindconnect` and the project directory: `AGENTS.md`, skills, agents and `settings.json` read from files |
+| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files; `runtime.in(scope)` (or `current()` in a web request) is a `ScopedManagement` whose sessions come as a `ManagedSessionHandle` |
+| Spring Boot | `mc-agent-starter-session` | the management runtime as beans (`ManagementRuntime`, `ScopedManagement`), configured by `mindconnect.*` properties |
 
 [Which entry point when](./agents/entry-points.md) explains the choice;
 [Modules](./agents/modules.md) lists the dependency each takes.
-[The levels compared](./agents/levels.md) lists what each level can do and what the next one adds.
+[The levels compared](./agents/levels.md) lists what each level can do and what the next one adds,
+and the bare agent loop beneath the sessions for whoever needs only that.
 
 ## A first session
 
@@ -64,6 +64,19 @@ A session with one tool made from a Java method, from `SessionDemo` in
 question leans on the first, because the session keeps the conversation:
 
 ```java
+import java.util.Map;
+
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+
 public final class SessionDemo {
 
     static final class Warehouse {
@@ -78,29 +91,42 @@ public final class SessionDemo {
 
     public static void main(String[] args) {
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Knows the warehouse.")
-                .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
-                .withTools("in_stock");
+            .withDescription("Knows the warehouse.")
+            .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
+            .withTools("in_stock");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .tool(MethodTool.of(new Warehouse()::inStock))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-
-            System.out.println(runtime.turnService().ask(session.id(), "How many chairs and desks are in stock?"));
-            System.out.println(runtime.turnService().ask(session.id(), "And how many of both together?"));
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .tool(MethodTool.of(new Warehouse()::inStock))
+            .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+            System.out.println(session.ask("How many chairs and desks are in stock?"));
+            System.out.println(session.ask("And how many of both together?"));
         }
     }
 }
 ```
 
-The runtime is a container that hands out its two services
-([containers and services](./agents/levels.md#containers-and-services)). The imports are in the
-[demo source](https://github.com/mindconnect-ai/mindconnect/blob/main/agents/demo/mc-agent-session-demo/src/main/java/ai/mindconnect/demo/session/SessionDemo.java).
-[Getting started](./agents/getting-started.md) begins one level lower, with
-the loop, and then runs the Admin UI.
+`openSession` hands out a `SessionHandle`: the session held by the program, asked without naming it
+each time; closing the runtime closes it. For a host that works by session id the runtime also hands
+out a `SessionService` and a `TurnService`
+([containers and services](./agents/levels.md#containers-and-services)).
+
+With many users, `ManagementRuntimeBuilder` keeps users, namespaces and stored agents. A program works
+in one namespace for one user through `runtime.in(scope)`, a web request through `runtime.current()`;
+the session opened there is a `ManagedSessionHandle`, which keeps that scope (`NamespaceDemo` in
+`agents/demo/mc-agent-management-demo`):
+
+```java
+try (ManagedSessionHandle session = runtime.in(Scope.of(new Namespace("acme"), anna)).openSession("assistant")) {
+    System.out.println(session.ask("Who do you work for, and what do you make?"));
+}
+```
+
+In Spring Boot the starter offers the same runtime as the beans `ManagementRuntime` and
+`ScopedManagement` ([Spring starter](./agents/spring-starter.md)).
+[Getting started](./agents/getting-started.md) walks through the levels and runs the Admin UI.
 
 ## What makes it different
 

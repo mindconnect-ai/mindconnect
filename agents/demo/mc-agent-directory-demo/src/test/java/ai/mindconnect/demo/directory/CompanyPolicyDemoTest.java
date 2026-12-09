@@ -1,5 +1,7 @@
 package ai.mindconnect.demo.directory;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -69,7 +71,7 @@ class CompanyPolicyDemoTest {
 
             assertThat(model.requests().getFirst().toolNames()).contains("file_write").doesNotContain("bash");
             assertThat(turn.waitsForAnswer()).isTrue();
-            turn = session.resume(InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = session.resume(List.of(InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id())));
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
             assertThat(session.run(SessionTurnRequest.text("Write it again.")).waitsForAnswer())
@@ -101,7 +103,7 @@ class CompanyPolicyDemoTest {
             assertThat(project.resolve("notes.txt")).doesNotExist();
 
             // The developer answers "allow always": the call runs, the next one asks again.
-            turn = session.resume(InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
+            turn = session.resume(List.of(InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id())));
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 

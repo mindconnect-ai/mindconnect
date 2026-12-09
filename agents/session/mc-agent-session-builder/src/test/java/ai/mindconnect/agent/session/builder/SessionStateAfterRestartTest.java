@@ -104,7 +104,7 @@ class SessionStateAfterRestartTest {
             answers.add(TurnMessage.assistant(LONG));
             Turn asking = before.turnService().run(TurnRequest.text(session.id(), "Run bash."));
             assertThat(asking.waitsForAnswer()).isTrue();
-            assertThat(before.turnService().resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()))
+            assertThat(before.turnService().resume(asking.id(), List.of(InterruptionAnswer.approveForSession(asking.interruptions().get(0).id())))
                     .status()).isEqualTo(TurnStatus.COMPLETED);
             // The PDF reader, found through the tool search.
             answers.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "tool_search", Map.of("query", "pdf")))));

@@ -6,7 +6,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -48,8 +47,8 @@ class SessionRuntimeContentTest {
                     .withDescription("Looks")
                     .withInstructions("Look.")));
 
-            String answer = runtime.turnService().run(new TurnRequest(session.id(),
-                    List.of(new ContentPart.Text("What does the chart show?"), ContentPart.Image.of(chart)), Map.of()))
+            String answer = runtime.turnService().run(TurnRequest.of(session.id(),
+                    List.of(new ContentPart.Text("What does the chart show?"), ContentPart.Image.of(chart))))
                     .answered().text();
 
             assertThat(answer).isEqualTo("A rising line.");
@@ -73,8 +72,8 @@ class SessionRuntimeContentTest {
                     .withDescription("Reads")
                     .withInstructions("Read.")));
 
-            Turn turn = runtime.turnService().run(new TurnRequest(session.id(),
-                    List.of(ContentPart.text("How long is it?"), ContentPart.Document.of(report)), Map.of()));
+            Turn turn = runtime.turnService().run(TurnRequest.of(session.id(),
+                    List.of(ContentPart.text("How long is it?"), ContentPart.Document.of(report))));
 
             assertThat(turn.outcome()).hasValueSatisfying(outcome -> assertThat(outcome.text()).isEqualTo("Two pages."));
         }

@@ -90,7 +90,7 @@ class StoredSubAgentConversationTest {
             Turn waiting = waits.getFirst();
             researcher.answer("Sunny.");
             model.answer("Noted.");
-            sessions.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            sessions.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
 
             assertThat(researcher.requests().get(1).messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Research the weather.", "search result", "Hurry up.");

@@ -14,7 +14,8 @@ import ai.mindconnect.schema.TypeSchema;
 /**
  * What a user asks in a session. Who answers is the session's business: a
  * turn runs as the agent its session has when the turn is accepted, so
- * whoever wants another agent to answer changes the session first.
+ * whoever wants another agent to answer changes the session first. Made with {@link #of} or
+ * {@link #text} and the {@code with…} copies; the constructor is for whoever already holds every part.
  *
  * @param metadata what is known of the input beyond its parts; it is kept
  *                 on the user's message
@@ -30,9 +31,14 @@ public record TurnRequest(
         metadata = Map.copyOf(metadata);
     }
 
-    /** A text question, with nothing more known of it. */
+    /** A question of these parts in {@code sessionId}, with nothing more known of it. */
+    public static TurnRequest of(SessionId sessionId, List<ContentPart> input) {
+        return new TurnRequest(sessionId, input, Map.of());
+    }
+
+    /** A text question, with nothing more known of it: {@link #of} with one text part. */
     public static TurnRequest text(SessionId sessionId, String text) {
-        return new TurnRequest(sessionId, List.of(new ContentPart.Text(text)), Map.of());
+        return of(sessionId, List.of(new ContentPart.Text(text)));
     }
 
     /**
@@ -46,10 +52,15 @@ public record TurnRequest(
      *
      * @throws IllegalArgumentException for a type no schema describes
      */
-    public TurnRequest answerAs(Class<?> answerType) {
-        Map<String, Object> asking = new HashMap<>(metadata);
-        asking.put(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap());
-        return new TurnRequest(sessionId, input, asking);
+    public TurnRequest withAnswerType(Class<?> answerType) {
+        return withMetadata(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap());
+    }
+
+    /** This request with one more entry of what is known of the input; one of the same key is replaced. */
+    public TurnRequest withMetadata(String key, Object value) {
+        Map<String, Object> changed = new HashMap<>(metadata);
+        changed.put(key, value);
+        return new TurnRequest(sessionId, input, changed);
     }
 
     /**

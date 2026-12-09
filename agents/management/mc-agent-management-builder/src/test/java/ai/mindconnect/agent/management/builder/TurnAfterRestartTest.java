@@ -333,7 +333,7 @@ class TurnAfterRestartTest {
     }
 
     private static Turn answer(ManagementRuntime runtime, Interruption open, InterruptionAnswer answer) {
-        return SessionRuntimeUnderneath.of(runtime).turnService().resume(open.turnId(), answer);
+        return SessionRuntimeUnderneath.of(runtime).turnService().resume(open.turnId(), List.of(answer));
     }
 
     private static TurnMessage call(String toolName, Map<String, Object> arguments) {

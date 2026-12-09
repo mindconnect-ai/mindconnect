@@ -7,7 +7,6 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
-import ai.mindconnect.user.port.in.UserToolService;
 
 /**
  * A {@link ManagementRuntime} seen from one {@link Scope}, as {@link ManagementRuntime#in} hands it
@@ -19,8 +18,8 @@ import ai.mindconnect.user.port.in.UserToolService;
  * in the scope the calling thread carries at that moment, and a handle it opens keeps that one.
  *
  * <p>It is a view, not a runtime of its own: the handles it opens are the runtime's and close with
- * it. Users and namespaces are kept for the whole installation and stay on the runtime. Once the
- * runtime is closed, opening, finding and listening throw {@link IllegalStateException}.
+ * it. Users, any user's tools and namespaces are kept for the whole installation and stay on the
+ * runtime. Once the runtime is closed, opening, finding and listening throw {@link IllegalStateException}.
  */
 public interface ScopedManagement {
 
@@ -33,18 +32,24 @@ public interface ScopedManagement {
     /** The sessions of the scope's namespace. */
     SessionManagement sessionManagement();
 
-    /** The tools each user keeps in their own account, called in the scope. */
-    UserToolService userToolService();
+    /**
+     * The tools the scope's user keeps in their own account; for any user's, the runtime's
+     * {@link ManagementRuntime#userToolService()}.
+     */
+    OwnToolService ownToolService();
 
     /**
-     * Opens a session in the scope's namespace, as {@code SessionService.open} does; the handle keeps
-     * the scope for everything done through it. The runtime closes the handle when it is closed.
+     * Opens a session in the scope's namespace, as {@link SessionManagement#open} does — the
+     * installation's directory policy, the default working directory and type, and the mark of a stored
+     * agent the spec names apply; the handle keeps the scope for everything done through it. The
+     * runtime closes the handle when it is closed.
      *
      * <p>Where the scope has a user, the session is theirs: a spec that names no user, or the
      * program's {@link SessionSpec#LOCAL_USER} as {@code SessionSpec.of(agent)}
      * does, is opened for the scope's user. A scope without a user opens the spec as it is.
      *
-     * @throws IllegalArgumentException if the scope has a user and the spec names another one
+     * @throws IllegalArgumentException if the scope has a user and the spec names another one, or for
+     *                                  a directory the policy refuses
      */
     ManagedSessionHandle openSession(SessionSpec sessionSpec);
 
@@ -57,7 +62,7 @@ public interface ScopedManagement {
     ManagedSessionHandle openSession(String agentName);
 
     /** A handle on a session of the scope's namespace; empty for an id no session there has. */
-    Optional<ManagedSessionHandle> findManagedSession(SessionId sessionId);
+    Optional<ManagedSessionHandle> findSession(SessionId sessionId);
 
     /**
      * Hears every session of the scope's user in the scope's namespace, the ones opened after this

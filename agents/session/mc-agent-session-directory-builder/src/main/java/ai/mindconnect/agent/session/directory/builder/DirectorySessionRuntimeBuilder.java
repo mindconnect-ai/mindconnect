@@ -59,8 +59,9 @@ import ai.mindconnect.common.Facade;
  * together with {@code SessionRuntimeBuilder}.
  *
  * <pre>{@code
- * try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(reviewer).build()) {
- *     Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
+ * try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().model(config).agent(coder).build();
+ *      SessionHandle session = runtime.openSession(SessionSpec.of(coder).inDirectory(project))) {
+ *     session.ask("Fix the failing test.", interruption -> InterruptionAnswer.approve(interruption.id()));
  * }
  * }</pre>
  */

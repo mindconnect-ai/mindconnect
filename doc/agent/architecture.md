@@ -290,10 +290,15 @@ the thing to grep for.
   with: the installation's plugin list and its order live there). `build()` returns the port, closes what it made,
   and takes the adapters with foreign jars as optional dependencies, failing at once with the
   missing artifact; the rules are in [conventions](conventions.md#assembling-a-component).
-- **A runtime is a container, a service is the API.** `SessionRuntime` hands out
-  `sessionService()` and `turnService()` and closes; `ManagementRuntime` extends it with the
-  management's services. Every method lives once, on its service, and whoever works with sessions or
-  turns is given the service, not the runtime. The rule for users: `website/docs/agents/levels.md`.
+- **A runtime is a container; the API is what it hands out: handles and services.** `SessionRuntime`
+  hands out a `SessionHandle` on one session (`openSession`, `findSession`) and, for whoever works by
+  id, `sessionService()` and `turnService()`, and closes them. `ManagementRuntime` stands alone, it is
+  no `SessionRuntime`: `in(scope)` and `current()` hand out a `ScopedManagement` — the management's
+  services in one namespace for one user, and `openSession`/`findSession` with a
+  `ManagedSessionHandle` that keeps that scope — and the runtime itself keeps only what is
+  installation-wide (`userService()`, `userToolService()`, `namespaceService()`). Whoever holds a
+  session is given its handle, whoever works with sessions or turns by id the service, not the
+  runtime. The rule for users: `website/docs/agents/levels.md`.
 - **Plugins.** A session runtime is plugins in one `PluginRegistry`: the ports and hook points
   in `mc-agent-session-api`, the core plugins in `mc-agent-session`, the ones a runtime can leave
   out in `mc-agent-plugins-standard`, and one module per dependency a plugin brings

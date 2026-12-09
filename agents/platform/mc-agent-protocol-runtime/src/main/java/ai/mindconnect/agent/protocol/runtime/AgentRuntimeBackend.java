@@ -175,7 +175,8 @@ public final class AgentRuntimeBackend {
         public Session open(String agentName) {
             ManagedAgent agent = registry.get(AgentManagement.class).findByName(agentName)
                     .orElseThrow(() -> new RuntimeBackendException("No agent named '" + agentName + "'"));
-            return ProtocolParts.session(sessionManagement().openOn(caller.get(), agent.id()));
+            SessionManagement management = sessionManagement();
+            return ProtocolParts.session(management.open(management.specOn(caller.get(), agent.id())));
         }
 
         @Override
@@ -227,7 +228,7 @@ public final class AgentRuntimeBackend {
         /** A new turn of the session, on the agent the session keeps. */
         private TurnId submitted(ManagedSession session, List<ai.mindconnect.agent.loop.domain.ContentPart> input,
                                  TurnListener listener) {
-            return registry.get(TurnService.class).submit(new TurnRequest(session.id(), input, Map.of()), listener);
+            return registry.get(TurnService.class).submit(TurnRequest.of(session.id(), input), listener);
         }
 
         /**

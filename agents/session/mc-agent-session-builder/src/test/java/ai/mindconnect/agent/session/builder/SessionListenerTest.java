@@ -129,7 +129,7 @@ class SessionListenerTest {
 
         operator.answer("Ran it.");
         model.answer("Noted.");
-        Turn ended = runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve("b1"));
+        Turn ended = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve("b1")));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
@@ -179,7 +179,7 @@ class SessionListenerTest {
                 .containsExactlyInAnyOrder("c1", "q1");
 
         model.alwaysAnswer("Noted.");
-        runtime.turnService().resume(leadTurn, InterruptionAnswer.approve("c1"));
+        runtime.turnService().resume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
         assertThat(turnService().awaitIdle(lead.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.NEEDS_INPUT);
         turnService().submitResume(lead.id(), List.of(InterruptionAnswer.text("q1", "The second."))).turns().stream().findFirst();
 
@@ -351,7 +351,7 @@ class SessionListenerTest {
 
         Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it."));
         assertThat(waiting.waitsForAnswer()).isTrue();
-        runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve("c1"));
+        runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")));
         await(() -> !recording.ends.isEmpty());
         assertThat(turnService().awaitIdle(session.id(), LONG_ENOUGH)).isEqualTo(SessionStatus.IDLE);
         await(() -> statuses().getLast() == SessionStatus.IDLE);

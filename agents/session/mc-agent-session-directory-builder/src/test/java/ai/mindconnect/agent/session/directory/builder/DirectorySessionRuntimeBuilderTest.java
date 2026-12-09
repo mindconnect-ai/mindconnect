@@ -194,7 +194,7 @@ class DirectorySessionRuntimeBuilderTest {
             Session session = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));
             Turn asking = runtime.turnService().run(TurnRequest.text(session.id(), "Take a note."));
             assertThat(asking.waitsForAnswer()).isTrue();
-            runtime.turnService().resume(asking.id(), InterruptionAnswer.approveForSession(asking.interruptions().get(0).id()));
+            runtime.turnService().resume(asking.id(), List.of(InterruptionAnswer.approveForSession(asking.interruptions().get(0).id())));
             assertThat(runtime.turnService().ask(session.id(), "Another note.")).isEqualTo("Written.");
 
             Session other = runtime.sessionService().open(SessionSpec.of(writer).inDirectory(project));

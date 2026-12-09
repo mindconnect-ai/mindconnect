@@ -122,7 +122,7 @@ The types most programs name:
 |---|---|---|
 | `AgentDefinition` | `ai.mindconnect.agent.runtime.domain` | `ai.mindconnect.agent.loop.domain` |
 | `AgentRuntimeBuilder` | `ai.mindconnect.agent.builder` | gone: `ai.mindconnect.agent.session.builder.SessionRuntimeBuilder`, `ai.mindconnect.agent.loop.builder.AgentLoopBuilder`, `ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder` |
-| `AgentRuntime` | `ai.mindconnect.agent.runtime.port.in` | gone: `ai.mindconnect.agent.session.port.in.SessionRuntime`, a container: sessions are opened and read through its `SessionService`, turns run and answered through its `TurnService` ([containers and services](./levels.md#containers-and-services)) |
+| `AgentRuntime` | `ai.mindconnect.agent.runtime.port.in` | gone: `ai.mindconnect.agent.session.port.in.SessionRuntime`, a container: `openSession(spec)` hands out a `SessionHandle` to ask and answer in one session; by id, sessions are opened and read through its `SessionService`, turns run and answered through its `TurnService` ([containers and services](./levels.md#containers-and-services)) |
 | `RuntimeFeature` | `ai.mindconnect.agent.runtime.feature` | gone: `ai.mindconnect.plugin.Plugin` |
 | `LlmConfig` | `ai.mindconnect.llm.domain` | `ai.mindconnect.llm.management.domain` |
 | `LlmProvider` | `ai.mindconnect.llm.domain` | `LlmModelProvider` / `StandardLlmModelProvider` in `ai.mindconnect.llm.management.domain` |
@@ -131,7 +131,7 @@ The types most programs name:
 | `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.port.out` |
 | `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
 | `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories, one `SessionDirectories` (`directories()`) |
-| `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `getUserTools(UserId)`, `findUserTool(UserId, UserToolId)`, `add(user, NewUserTool.of(name)…)`, `update(user, id, UserToolChange.of(tool)…)` |
+| `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `getUserTools(UserId)`, `findUserTool(UserId, UserToolId)`, `add(user, NewUserTool.of(name)…)`, `update(user, id, UserToolChange.of(tool)…)`; from `ManagementRuntime.userToolService()`, the scope user's own from `in(scope).ownToolService()` |
 | `Namespace`, `ScopeSupplier` | `ai.mindconnect.agent` | `ai.mindconnect.agent.scope` |
 | `SessionId`, `UserId`, `AgentId` | `ai.mindconnect.agent` | unchanged |
 | `FileStore`, `FileStoreBackend` | `ai.mindconnect.filestore` | `ai.mindconnect.filestore.port.out` |

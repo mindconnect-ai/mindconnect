@@ -39,7 +39,7 @@ import ai.mindconnect.common.Facade;
  *         .dataDirectory(Path.of("/var/lib/agents"))
  *         .build()) {
  *     ManagedSessionHandle session = runtime.in(Scope.of(new Namespace("acme"), anna))
- *             .openSession(SessionSpec.of(anna, coder).inDirectory(project));
+ *             .openSession(SessionSpec.of(coder).inDirectory(project));
  *     session.ask("What does the build do?", interruption -> InterruptionAnswer.approve(interruption.id()));
  *     // the handle stays in acme, on anna's behalf
  * }

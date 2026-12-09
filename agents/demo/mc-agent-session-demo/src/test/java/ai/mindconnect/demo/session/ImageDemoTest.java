@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
@@ -65,8 +64,7 @@ class ImageDemoTest {
                 png = resource.readAllBytes();
             }
 
-            Turn turn = session.run(new SessionTurnRequest(
-                    List.of(ContentPart.text(ImageDemo.QUESTION), ContentPart.Image.of(png, "image/png")), Map.of()));
+            Turn turn = session.run(SessionTurnRequest.of(List.of(ContentPart.text(ImageDemo.QUESTION), ContentPart.Image.of(png, "image/png"))));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turn.outcome().orElseThrow().text()).isEqualTo("A green triangle with 73 on it.");

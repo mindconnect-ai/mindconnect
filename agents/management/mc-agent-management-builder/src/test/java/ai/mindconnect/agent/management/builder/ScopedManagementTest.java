@@ -77,8 +77,9 @@ class ScopedManagementTest {
             SessionId id = acme.openSession("assistant").getSessionId();
             assertThat(acme.sessionManagement().findSession(id)).isPresent();
             assertThat(runtime.in(Scope.local()).sessionManagement().findSession(id)).as("not in local").isEmpty();
-            UserTool added = acme.userToolService().add(ANNA, NewUserTool.of("deploy"));
-            assertThat(acme.userToolService().getUserTools(ANNA)).extracting(UserTool::id).contains(added.id());
+            UserTool added = acme.ownToolService().add(NewUserTool.of("deploy"));
+            assertThat(acme.ownToolService().getUserTools()).extracting(UserTool::id).contains(added.id());
+            assertThat(runtime.userToolService().getUserTools(ANNA)).extracting(UserTool::id).contains(added.id());
         }
     }
 
@@ -97,9 +98,9 @@ class ScopedManagementTest {
             assertThat(byName.ask("Hello?", APPROVE)).isEqualTo("Answered.");
             assertThat(acme.sessionManagement().getSessions(ANNA)).extracting(ManagedSession::id)
                     .containsExactlyInAnyOrder(byName.getSessionId(), bySpec.getSessionId());
-            assertThat(acme.findManagedSession(byName.getSessionId())).get()
+            assertThat(acme.findSession(byName.getSessionId())).get()
                     .extracting(ManagedSessionHandle::getScope).isEqualTo(Scope.of(ACME, ANNA));
-            assertThat(runtime.in(Scope.local()).findManagedSession(byName.getSessionId())).as("not in local").isEmpty();
+            assertThat(runtime.in(Scope.local()).findSession(byName.getSessionId())).as("not in local").isEmpty();
             assertThatThrownBy(() -> acme.openSession("nobody")).isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -143,7 +144,7 @@ class ScopedManagementTest {
         ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
         acme.agentManagement().create(ManagedAgent.of(ASSISTANT));
         ManagedSessionHandle opened = acme.openSession("assistant");
-        ManagedSessionHandle found = acme.findManagedSession(opened.getSessionId()).orElseThrow();
+        ManagedSessionHandle found = acme.findSession(opened.getSessionId()).orElseThrow();
 
         runtime.close();
 
@@ -163,7 +164,7 @@ class ScopedManagementTest {
                 assertThat(current.agentManagement().findByName("assistant")).isPresent();
                 SessionId id = current.openSession("assistant").getSessionId();
                 assertThat(current.sessionManagement().findSession(id)).isPresent();
-                assertThat(current.findManagedSession(id)).get()
+                assertThat(current.findSession(id)).get()
                         .extracting(ManagedSessionHandle::getScope).isEqualTo(Scope.of(ACME, ANNA));
             });
             assertThat(current.getScope()).as("outside runIn again").isEqualTo(Scope.local());
@@ -184,7 +185,7 @@ class ScopedManagementTest {
             assertThat(opened.rename("Kept in acme").title()).contains("Kept in acme");
             assertThat(runtime.in(Scope.of(ACME, ANNA)).sessionManagement().findSession(opened.getSessionId())
                     .orElseThrow().title()).contains("Kept in acme");
-            assertThat(runtime.current().findManagedSession(opened.getSessionId())).as("not in local").isEmpty();
+            assertThat(runtime.current().findSession(opened.getSessionId())).as("not in local").isEmpty();
         }
     }
 
@@ -260,6 +261,32 @@ class ScopedManagementTest {
             assertThat(acme.openSession(SessionSpec.of(ANNA, ASSISTANT)).getSession().userId()).isEqualTo(ANNA);
             assertThatThrownBy(() -> acme.openSession(SessionSpec.of(UserId.of("bob"), ASSISTANT)))
                     .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void a_session_opened_by_spec_is_opened_through_the_session_management() {
+        try (ManagementRuntime runtime = runtime()) {
+            ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
+
+            ManagedSessionHandle opened = acme.openSession(SessionSpec.of(ASSISTANT));
+
+            assertThat(opened.getSession().metadata())
+                    .as("the default type and the mark of the agent the management gives a session")
+                    .containsEntry(ManagedSession.TYPE, ManagedSession.CHAT)
+                    .containsKey(ManagedSession.AGENT_DIGEST);
+        }
+    }
+
+    @Test
+    void the_own_tools_of_a_view_are_its_users_and_a_view_without_a_user_has_none() {
+        try (ManagementRuntime runtime = runtime()) {
+            UserTool added = runtime.in(Scope.of(ACME, ANNA)).ownToolService().add(NewUserTool.of("deploy"));
+
+            assertThat(runtime.userToolService().findUserTool(ANNA, added.id())).isPresent();
+            assertThat(runtime.in(Scope.of(ACME, UserId.of("bob"))).ownToolService().getUserTools()).isEmpty();
+            assertThatThrownBy(() -> runtime.in(Scope.of(ACME)).ownToolService().getUserTools())
+                    .isInstanceOf(IllegalStateException.class);
         }
     }
 

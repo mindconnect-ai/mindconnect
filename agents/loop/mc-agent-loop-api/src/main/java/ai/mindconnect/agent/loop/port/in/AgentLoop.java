@@ -68,11 +68,6 @@ public interface AgentLoop extends AutoCloseable {
      */
     TurnOutcome resume(TurnContext turn, List<InterruptionAnswer> answers);
 
-    /** As {@link #resume(TurnContext, List)}; with no answer for a turn that waited only for tools. */
-    default TurnOutcome resume(TurnContext turn, InterruptionAnswer... answers) {
-        return resume(turn, List.of(answers));
-    }
-
     /**
      * Asks {@code question} in {@code conversation} and returns the answer: a turn run
      * to its end, nobody watching. A further question in the same conversation

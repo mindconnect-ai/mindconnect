@@ -24,15 +24,17 @@ operations assistant, an agent behind a REST API, a multi-user assistant in a
 Spring Boot service. Java 21, plain Java at the core, Spring Boot optional,
 Apache 2.0.
 
-**Enter at the level you need** — each builds on the one below:
+**Enter at the level you need** — each builds on the one before:
 
 | Level | Builder | You get |
 |-------|---------|---------|
-| Loop | `AgentLoopBuilder` | one agent turn: model, tools, skills, sub-agents, permission rules; your program keeps the conversation |
-| Sessions | `SessionRuntimeBuilder` | stored sessions, a queue of turns, plugins with hooks, sub-agents in sessions of their own |
-| Directories | `DirectorySessionRuntimeBuilder` | a home like `~/.mindconnect` and the project directory: `AGENTS.md`, skills, agents and `settings.json` read from files |
-| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files |
-| Spring Boot | `mc-agent-starter-session` | the same runtime as beans, configured by `mindconnect.*` properties |
+| Sessions | `SessionRuntimeBuilder` | `runtime.openSession(spec)` hands out a `SessionHandle` to ask, stream and answer in; stored sessions, a queue of turns, plugins with hooks, sub-agents in sessions of their own |
+| Directories | `DirectorySessionRuntimeBuilder` | the same, set up from a home like `~/.mindconnect` and the project directory: `AGENTS.md`, skills, agents and `settings.json` read from files |
+| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files; `runtime.in(scope)` (or `current()` in a web request) is a `ScopedManagement` whose sessions come as a `ManagedSessionHandle` |
+| Spring Boot | `mc-agent-starter-session` | the management runtime as beans (`ManagementRuntime`, `ScopedManagement`), configured by `mindconnect.*` properties |
+
+A bare agent loop without sessions is there too, for whoever needs only that:
+see [the levels compared](https://mindconnect-ai.github.io/mindconnect/agents/levels).
 
 [Which entry point when](https://mindconnect-ai.github.io/mindconnect/agents/entry-points)
 explains the choice.
@@ -71,14 +73,14 @@ because the session keeps the conversation:
 ```java
 import java.util.Map;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -96,19 +98,18 @@ public final class SessionDemo {
 
     public static void main(String[] args) {
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Knows the warehouse.")
-                .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
-                .withTools("in_stock");
+            .withDescription("Knows the warehouse.")
+            .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
+            .withTools("in_stock");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .tool(MethodTool.of(new Warehouse()::inStock))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-
-            System.out.println(runtime.turnService().ask(session.id(), "How many chairs and desks are in stock?"));
-            System.out.println(runtime.turnService().ask(session.id(), "And how many of both together?"));
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .tool(MethodTool.of(new Warehouse()::inStock))
+            .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+            System.out.println(session.ask("How many chairs and desks are in stock?"));
+            System.out.println(session.ask("And how many of both together?"));
         }
     }
 }
@@ -117,8 +118,9 @@ public final class SessionDemo {
 Any provider of `StandardLlmModelProvider` works the same way (Anthropic,
 Gemini, Azure OpenAI, Mistral, Ollama, LM Studio, …). From a checkout:
 `mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SessionDemo`.
-The runtime is a container: it hands out the `SessionService` and the
-`TurnService`, and closes what they run on. More in [Getting started](https://mindconnect-ai.github.io/mindconnect/agents/getting-started)
+The runtime is a container: `openSession` hands out a `SessionHandle` on one
+session, and for a host that works by session id it hands out the
+`SessionService` and the `TurnService`; closing it closes them all. More in [Getting started](https://mindconnect-ai.github.io/mindconnect/agents/getting-started)
 and the [demo index](agents/demo/README.md).
 
 ## What makes it different
@@ -162,7 +164,7 @@ characters). See each area's README for its servers, demos and tests.
 
 ## Where to go next
 
-- [Getting started](https://mindconnect-ai.github.io/mindconnect/agents/getting-started) — a loop, then the Admin UI
+- [Getting started](https://mindconnect-ai.github.io/mindconnect/agents/getting-started) — a first session, then the Admin UI
 - [Which entry point when](https://mindconnect-ai.github.io/mindconnect/agents/entry-points), [The levels compared](https://mindconnect-ai.github.io/mindconnect/agents/levels) and [Modules](https://mindconnect-ai.github.io/mindconnect/agents/modules)
 - [Embedding the runtime](https://mindconnect-ai.github.io/mindconnect/agents/embedding) and the [Spring starter](https://mindconnect-ai.github.io/mindconnect/agents/spring-starter)
 - [Sub-agents](https://mindconnect-ai.github.io/mindconnect/agents/sub-agents), [Skills](https://mindconnect-ai.github.io/mindconnect/agents/skills), [Persistence](https://mindconnect-ai.github.io/mindconnect/agents/persistence), [What is kept and what is cleaned up](https://mindconnect-ai.github.io/mindconnect/agents/retention)

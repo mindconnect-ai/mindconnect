@@ -134,7 +134,7 @@ class SessionRuntimeSteeringTest {
         });
 
         model.answer(TurnMessage.assistant("Done."));
-        runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+        runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
         assertThat(turnService.findUnfinishedTurn(session.id())).isEmpty();
     }
 
@@ -319,7 +319,7 @@ class SessionRuntimeSteeringTest {
         });
 
         model.answer(TurnMessage.assistant("Cleaned up, logs kept."));
-        Turn ended = runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+        Turn ended = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
 
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(model.nextRequest().userTexts()).containsExactly("Clean up.", "Keep the logs.");

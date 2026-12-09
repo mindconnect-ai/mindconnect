@@ -138,7 +138,7 @@ class AgentLoopInterruptionTest {
         loop.run(turn, TurnMessage.user("Clean up."));
         String questionId = questions().getFirst().id();
 
-        TurnOutcome outcome = loop.resume(turn, InterruptionAnswer.approve("c1"));
+        TurnOutcome outcome = loop.resume(turn, List.of(InterruptionAnswer.approve("c1")));
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(outcome.interruptions()).isEmpty();
@@ -168,7 +168,7 @@ class AgentLoopInterruptionTest {
         AgentLoop loop = loop();
         loop.run(turn, TurnMessage.user("Clean up."));
 
-        loop.resume(turn, InterruptionAnswer.approve("c1"));
+        loop.resume(turn, List.of(InterruptionAnswer.approve("c1")));
 
         assertThat(model.askedWith.getLast()).extracting(TurnMessage::type)
                 .containsExactly(Type.USER, Type.TOOL_CALL, Type.TOOL_RESULT);
@@ -180,10 +180,10 @@ class AgentLoopInterruptionTest {
         AgentLoop loop = loop();
         loop.run(turn, TurnMessage.user("Clean up."));
 
-        TurnOutcome outcome = loop.resume(turn, InterruptionAnswer.approve("c1"));
+        TurnOutcome outcome = loop.resume(turn, List.of(InterruptionAnswer.approve("c1")));
 
         assertThat(outcome.interruptions()).extracting(Interruption::id).containsExactly("c2");
-        assertThatThrownBy(() -> loop.resume(turn, InterruptionAnswer.reject("c1", "no")))
+        assertThatThrownBy(() -> loop.resume(turn, List.of(InterruptionAnswer.reject("c1", "no"))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("c1");
         assertThat(questions().getFirst().interruptionAnswer()).contains(InterruptionAnswer.approve("c1"));
         assertThat(deletions).hasValue(1);
@@ -196,9 +196,9 @@ class AgentLoopInterruptionTest {
         loop.run(turn, TurnMessage.user("Clean up."));
         List<TurnMessage> before = journal.load();
 
-        assertThatThrownBy(() -> loop.resume(turn, InterruptionAnswer.text("c1", "go ahead")))
+        assertThatThrownBy(() -> loop.resume(turn, List.of(InterruptionAnswer.text("c1", "go ahead"))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("approval");
-        assertThatThrownBy(() -> loop.resume(turn, InterruptionAnswer.approve("c1"), InterruptionAnswer.approve("c9")))
+        assertThatThrownBy(() -> loop.resume(turn, List.of(InterruptionAnswer.approve("c1"), InterruptionAnswer.approve("c9"))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("c9");
 
         assertThat(journal.load()).isEqualTo(before);
@@ -213,16 +213,16 @@ class AgentLoopInterruptionTest {
         TurnOutcome approval = loop.run(turn, TurnMessage.user("Deploy."));
         assertThat(approval.interruptions()).singleElement().extracting(Interruption::kind).isEqualTo(Interruption.TOOL_APPROVAL);
 
-        TurnOutcome question = loop.resume(turn, InterruptionAnswer.approve("c1"));
+        TurnOutcome question = loop.resume(turn, List.of(InterruptionAnswer.approve("c1")));
         assertThat(question.status()).isEqualTo(TurnOutcome.Status.INTERRUPTED);
         assertThat(question.interruptions()).singleElement().satisfies(asked -> {
             assertThat(asked.id()).isEqualTo("c1");
             assertThat(asked.question()).contains("Which stage?");
         });
-        assertThatThrownBy(() -> loop.resume(turn, InterruptionAnswer.approve("c1")))
+        assertThatThrownBy(() -> loop.resume(turn, List.of(InterruptionAnswer.approve("c1"))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("reply");
 
-        TurnOutcome done = loop.resume(turn, InterruptionAnswer.text("c1", "staging"));
+        TurnOutcome done = loop.resume(turn, List.of(InterruptionAnswer.text("c1", "staging")));
 
         assertThat(done.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(types()).containsExactly(Type.USER, Type.TOOL_CALL, Type.TOOL_DISPATCHED, Type.INTERRUPTION,
@@ -238,7 +238,7 @@ class AgentLoopInterruptionTest {
         AgentLoop loop = loop();
         loop.run(turn, TurnMessage.user("Clean up."));
 
-        TurnOutcome outcome = loop.resume(turn, InterruptionAnswer.reject("c1", "keep it"));
+        TurnOutcome outcome = loop.resume(turn, List.of(InterruptionAnswer.reject("c1", "keep it")));
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(questions()).hasSize(1);
@@ -258,7 +258,7 @@ class AgentLoopInterruptionTest {
         AgentLoop afterRestart = loop();
         List<Interruption> open = TurnHistory.openInterruptions(SESSION, TurnHistory.currentTurn(journal.load()));
         TurnOutcome outcome = afterRestart.resume(new TurnContext(TurnId.of("t1"), SESSION, journal, event -> { },
-                List::of, List.of()), InterruptionAnswer.approve(open.getFirst().id()));
+                List::of, List.of()), List.of(InterruptionAnswer.approve(open.getFirst().id())));
 
         assertThat(open).isEqualTo(waiting.interruptions());
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
@@ -272,7 +272,7 @@ class AgentLoopInterruptionTest {
         AgentLoop loop = loop();
         TurnOutcome waiting = loop.run(turn, TurnMessage.user("Clean up."));
 
-        TurnOutcome again = loop().resume(turn);
+        TurnOutcome again = loop().resume(turn, List.of());
 
         assertThat(again.status()).isEqualTo(TurnOutcome.Status.INTERRUPTED);
         assertThat(again.interruptions()).isEqualTo(waiting.interruptions());
@@ -290,7 +290,7 @@ class AgentLoopInterruptionTest {
                 journal::updateMessageMetadata);
         journal.append(List.of(TurnMessage.dispatched("c1").inTurn(TurnId.of("t1"))));
 
-        TurnOutcome outcome = loop().resume(turn);
+        TurnOutcome outcome = loop().resume(turn, List.of());
 
         assertThat(outcome.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         TurnMessage result = TurnHistory.resultOf(journal.load(), "c1").orElseThrow();

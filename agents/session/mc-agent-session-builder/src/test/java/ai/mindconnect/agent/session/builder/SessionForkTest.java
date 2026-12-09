@@ -168,7 +168,7 @@ class SessionForkTest {
         assertThat(turnService.getOpenInterruptions(fork.id())).isEmpty();
         assertThat(asked(runtime, fork, "Drop C.", "A, B.")).containsExactly("List the vendors.", "Clean up.", "Drop C.");
         model.answer(TurnMessage.assistant("Cleaned up."));
-        Turn ended = runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+        Turn ended = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
         assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
     }
 

@@ -103,7 +103,7 @@ class TurnOnFilesAfterRestartTest {
                 assertThat(turn.waitsForAnswer()).isTrue();
             });
             model.answer(TurnMessage.assistant("Deployed."));
-            Turn ended = after.turnService().resume(open.get().id(), InterruptionAnswer.approve(open.get().interruptions().getFirst().id()));
+            Turn ended = after.turnService().resume(open.get().id(), List.of(InterruptionAnswer.approve(open.get().interruptions().getFirst().id())));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(model.nextRequest().userTexts()).containsExactly("Deploy it.");

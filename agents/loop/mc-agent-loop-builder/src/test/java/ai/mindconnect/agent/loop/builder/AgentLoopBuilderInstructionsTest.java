@@ -133,7 +133,7 @@ class AgentLoopBuilderInstructionsTest {
             assertThat(question.details()).containsEntry("question", "Which city?");
         });
 
-        TurnOutcome answered = loop.resume(turn, InterruptionAnswer.text(waiting.interruptions().get(0).id(), "Berlin"));
+        TurnOutcome answered = loop.resume(turn, List.of(InterruptionAnswer.text(waiting.interruptions().get(0).id(), "Berlin")));
 
         assertThat(answered.status()).isEqualTo(TurnOutcome.Status.COMPLETED);
         assertThat(answered.text()).isEqualTo("Weather in Berlin");

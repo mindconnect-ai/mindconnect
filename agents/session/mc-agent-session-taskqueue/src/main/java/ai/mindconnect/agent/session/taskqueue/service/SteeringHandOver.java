@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.session.taskqueue.service;
 
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -59,7 +58,7 @@ final class SteeringHandOver {
         }
         List<ContentPart> content = left.stream().flatMap(message -> message.content().stream()).toList();
         try {
-            turnService.submit(new TurnRequest(ended.sessionId(), content, Map.of()), TurnListener.NOBODY);
+            turnService.submit(TurnRequest.of(ended.sessionId(), content), TurnListener.NOBODY);
         } finally {
             // Also when a guard refuses the turn: what it refuses is not said, and must not wait for good.
             sessionStore.updateSteering(ended.sessionId(), steering -> steering.without(left::contains));

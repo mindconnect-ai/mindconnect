@@ -13,7 +13,8 @@ import ai.mindconnect.schema.TypeSchema;
 
 /**
  * What a user asks in a session that is already known — a {@link TurnRequest} without the session,
- * for whoever holds a {@code SessionHandle}.
+ * for whoever holds a {@code SessionHandle}. Made with {@link #of} or {@link #text} and the
+ * {@code with…} copies; the constructor is for whoever already holds both parts.
  *
  * @param metadata what is known of the input beyond its parts; it is kept on the user's message
  */
@@ -24,16 +25,26 @@ public record SessionTurnRequest(List<ContentPart> input, Map<String, Object> me
         metadata = Map.copyOf(metadata);
     }
 
-    /** A text question, with nothing more known of it. */
-    public static SessionTurnRequest text(String text) {
-        return new SessionTurnRequest(List.of(new ContentPart.Text(text)), Map.of());
+    /** A question of these parts — text, images, documents — with nothing more known of it. */
+    public static SessionTurnRequest of(List<ContentPart> input) {
+        return new SessionTurnRequest(input, Map.of());
     }
 
-    /** This request, whose answer has to be a value of {@code answerType}, as {@link TurnRequest#answerAs} says it. */
-    public SessionTurnRequest answerAs(Class<?> answerType) {
-        Map<String, Object> asking = new HashMap<>(metadata);
-        asking.put(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap());
-        return new SessionTurnRequest(input, asking);
+    /** A text question, with nothing more known of it: {@link #of} with one text part. */
+    public static SessionTurnRequest text(String text) {
+        return of(List.of(new ContentPart.Text(text)));
+    }
+
+    /** This request, whose answer has to be a value of {@code answerType}, as {@link TurnRequest#withAnswerType} says it. */
+    public SessionTurnRequest withAnswerType(Class<?> answerType) {
+        return withMetadata(TurnHistory.ANSWER_SCHEMA, TypeSchema.of(answerType).schema().toMap());
+    }
+
+    /** This request with one more entry of what is known of the input; one of the same key is replaced. */
+    public SessionTurnRequest withMetadata(String key, Object value) {
+        Map<String, Object> changed = new HashMap<>(metadata);
+        changed.put(key, value);
+        return new SessionTurnRequest(input, changed);
     }
 
     /**

@@ -53,6 +53,7 @@ const sidebars = {
             'agents/retention',
             'agents/embedding',
             'agents/spring-starter',
+            'agents/agent-loop',
             'agents/registry',
             'agents/creating-a-tool',
           ],

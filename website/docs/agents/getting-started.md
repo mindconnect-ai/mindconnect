@@ -7,58 +7,116 @@ sidebar_position: 1
 
 ## An agent in your own Java program
 
-The agent loop is a library, put together with one builder. With
-`mc-agent-bundle` on the classpath — one dependency, declared with
-`<type>pom</type>` beside the `mc-bom` import, that brings `mc-agent-loop-builder`,
-the model of a config, the built-in tools and the sessions (see
-[Modules](./modules.md#dependencies--one-per-use-case)) — a program with one tool is this:
+An agent runs in a session the runtime keeps; the runtime is put together with one builder,
+`SessionRuntimeBuilder`. A program needs the `mc-bom` import and three artifacts: the session
+builder, our models for `model(LlmConfig…)`, and the annotations a tool is written with:
+
+```xml
+<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-bom</artifactId>
+            <version>@mc.version@</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>
+
+<dependencies>
+    <dependency>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agent-session-builder</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-llm-model-standard</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agent-loop-tool-annotation</artifactId>
+    </dependency>
+</dependencies>
+```
+
+`mc-agent-bundle` (`<type>pom</type>`) brings these three and more — the built-in tools, sessions and
+turns on files — in one dependency ([Modules](./modules.md#dependencies--one-per-use-case)).
+
+A tool is a method of a plain class with `@ToolMethod`, its parameters described with
+`@ToolParameter`, handed to the builder as `MethodTool.of(object::method)`. This is `SessionDemo` in
+`agents/demo/mc-agent-session-demo`; with `OPENAI_API_KEY` set, the second question leans on the
+first, because the session keeps the conversation:
 
 ```java
-Tool currentTime = Tool.of("current_time", "The current local time in a time zone.",
-        Schema.object().prop("zone", Schema.string().description("IANA time zone, such as Europe/Paris"))
-                .require("zone"),
-        arguments -> ZonedDateTime.now(ZoneId.of((String) arguments.get("zone"))).toString());
+import java.util.Map;
 
-try (AgentLoop loop = new AgentLoopBuilder()
-        .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+
+public final class SessionDemo {
+
+    static final class Warehouse {
+
+        private final Map<String, Integer> stock = Map.of("chair", 12, "desk", 3, "lamp", 0);
+
+        @ToolMethod(name = "in_stock", description = "How many pieces of an item are in stock.")
+        int inStock(@ToolParameter("the item in the singular, such as chair") String item) {
+            return stock.getOrDefault(item, 0);
+        }
+    }
+
+    public static void main(String[] args) {
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+            .withDescription("Knows the warehouse.")
+            .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
+            .withTools("in_stock");
+
+        try (SessionRuntime runtime = new SessionRuntimeBuilder()
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                 .withApiKey(System.getenv("OPENAI_API_KEY")))
-        .instructions("You are a helpful assistant.")
-        .tool(currentTime)
-        .build()) {
-    InMemoryTurnJournal conversation = new InMemoryTurnJournal();
-    System.out.println(loop.ask(conversation, "What time is it in Tokyo?"));
-    System.out.println(loop.ask(conversation, "And in Berlin?"));   // the same conversation
+            .tool(MethodTool.of(new Warehouse()::inStock))
+            .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+            System.out.println(session.ask("How many chairs and desks are in stock?"));
+            System.out.println(session.ask("And how many of both together?"));
+        }
+    }
 }
 ```
 
-Closing the loop closes what the builder made for it, here the model's HTTP
-client. A builder method whose optional module is missing fails at once and
-names the artifact to add.
+`openSession` opens a session and hands out a `SessionHandle`: `ask` says the question, waits for the
+turn and returns the answer. Closing the runtime closes the handle and what the builder made, here
+the model's HTTP client. A builder method whose optional module is missing fails at once and names
+the artifact to add.
 
-`loop.ask` returns the answer; a turn that ends without one (it waits for a
-person, runs out of output tokens, is cancelled) is thrown as a
-`TurnNotCompletedException` that carries the outcome. A turn that reaches its
-round cap is not one of them: its last model call may call no tool, and what it
-answers is the answer (`TurnOutcome.roundCap()` says so).
-
-For an answer the program goes on with rather than prints, name a type: the
-answer comes back as a value of it, a record or a simple class of strings,
-numbers, booleans, enums and lists.
+A turn that ends without an answer (it waits for a person, runs out of output tokens, is cancelled)
+is thrown as a `TurnNotCompletedException` that carries the outcome. For an answer the program goes
+on with rather than prints, name a type: the answer comes back as a value of it, a record or a
+simple class of strings, numbers, booleans, enums and lists.
 
 ```java
-record CityTime(String city, String time, boolean daylight) { }
+record Stock(String item, int pieces) { }
 
-CityTime tokyo = loop.ask(conversation, "What time is it in Tokyo?", CityTime.class);
+Stock desks = session.ask("How many desks are in stock?", Stock.class);
 ```
 
-The model still uses its tools first, then gives the answer through a tool
-whose parameters are the type's schema ([The answer as a value](./levels.md#the-answer-as-a-value)).
+The model still uses its tools first, then gives the answer through a tool whose parameters are the
+type's schema ([The answer as a value](./levels.md#the-answer-as-a-value)).
 
-Streaming, approvals,
-skills and sub-agents are the next steps — see `agents/demo/mc-agent-loop-demo`
-and, for sessions, [embedding the runtime](./embedding.md). Which builder fits
-which program — a loop, sessions, one installation, Spring Boot — is on
-[Entry points](./entry-points.md).
+Streaming, approvals, sub-agents and listening are the next steps — see
+[embedding the runtime](./embedding.md) and `agents/demo/mc-agent-session-demo`. Many users and
+namespaces are the management runtime's, Spring Boot the starter's; which builder fits which
+program is on [Entry points](./entry-points.md). For the loop without sessions see
+[The bare agent loop](./agent-loop.md).
 
 The rest of this page runs the Admin UI.
 

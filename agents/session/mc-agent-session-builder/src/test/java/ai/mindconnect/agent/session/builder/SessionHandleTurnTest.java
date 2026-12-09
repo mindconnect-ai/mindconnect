@@ -106,7 +106,7 @@ class SessionHandleTurnTest {
             Turn waiting = deployer.run(SessionTurnRequest.text("Deploy."));
             assertThat(waiting.waitsForAnswer()).isTrue();
 
-            Turn ended = deployer.resume(InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            Turn ended = deployer.resume(List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
 
             assertThat(ended.id()).isEqualTo(waiting.id());
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);

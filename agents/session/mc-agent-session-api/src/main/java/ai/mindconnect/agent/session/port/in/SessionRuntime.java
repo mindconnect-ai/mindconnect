@@ -1,19 +1,18 @@
 package ai.mindconnect.agent.session.port.in;
 
-import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.common.Facade;
 
 /**
- * Sessions and their turns as one piece a program holds. A runtime is a container, a service is
- * the API: the runtime hands out the {@link SessionService}, which opens, finds and reads sessions,
- * and the {@link TurnService}, which runs, answers, steers and cancels turns, and closes what runs
- * the turns when done.
+ * Sessions and their turns as one piece a program holds. A runtime is a container; the API is what it
+ * hands out: a {@link SessionHandle} on one session ({@link #openSession}, {@link #findSession}), which
+ * asks, runs, streams and answers its turns without naming the session, and for whoever works by id —
+ * a host serving many clients — the {@link SessionService}, which opens, finds and reads sessions, and
+ * the {@link TurnService}, which runs, answers, steers and cancels turns. Closing the runtime closes
+ * its handles and what runs the turns.
  *
  * <p>The short way through a turn: {@code openSession(spec).run(request)} returns the turn once it
  * stands still; what it asks is in its interruptions, and the handle's {@code resume(answers)}
@@ -57,9 +56,4 @@ public interface SessionRuntime extends AutoCloseable {
      * @throws IllegalStateException once the runtime is closed
      */
     Optional<SessionHandle> findSession(SessionId sessionId);
-
-    /** A user's sessions that stand under no other, newest first, as {@link SessionService#getSessions} lists them. */
-    default List<Session> getSessions(UserId user) {
-        return sessionService().getSessions(user);
-    }
 }

@@ -68,16 +68,6 @@ public interface SessionManagement {
     SessionSpec specOn(UserId user, AgentId agent);
 
     /**
-     * Opens the user's session on a stored agent as it stands: {@link #open(SessionSpec)} of
-     * {@link #specOn}, for a session that needs nothing further of its spec.
-     *
-     * @throws IllegalArgumentException for an agent that does not exist
-     */
-    default ManagedSession openOn(UserId user, AgentId agent) {
-        return open(specOn(user, agent));
-    }
-
-    /**
      * A new session that starts where this one stands: with everything said so far, and from then on
      * on its own, under the same parent, with the same owner, agent, directories and attached files.
      *

@@ -123,7 +123,7 @@ class StoredAgentKeptTest {
                             .withDescription("Helps.")
                             .withInstructions("You help.")
                             .withToolBindings(ToolBinding.of("lookup"))));
-            SessionId session = runtime.in(Scope.local()).sessionManagement().openOn(ADA, stored.id()).id();
+            SessionId session = runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(ADA, stored.id())).id();
 
             SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session, "One."));
             registry.get(ToolRepository.class).save("lookup", new ToolSettings(false, null, null));

@@ -119,12 +119,33 @@ class SessionHandleLookupTest {
     }
 
     @Test
+    void a_fork_is_a_handle_on_a_copy_of_the_session_held_by_the_runtime() {
+        model.answer("Hello.").answer("In the fork.");
+        SessionHandle fork;
+        try (SessionHandle opened = runtime.openSession(SessionSpec.of(ASSISTANT))) {
+            opened.ask("Hi");
+            fork = opened.fork();
+
+            assertThat(fork.getSessionId()).isNotEqualTo(opened.getSessionId());
+            assertThat(fork.ask("And now?")).isEqualTo("In the fork.");
+            assertThat(fork.getMessages()).extracting(TurnMessage::text)
+                    .containsExactly("Hi", "Hello.", "And now?", "In the fork.");
+            assertThat(opened.getMessages()).extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
+        }
+        assertThat(runtime.holds(fork)).as("closing the source leaves the fork open").isTrue();
+
+        runtime.close();
+
+        assertThat(runtime.holds(fork)).isFalse();
+    }
+
+    @Test
     void a_users_sessions_are_listed_newest_first_and_not_another_users() {
         Session first = runtime.openSession(SessionSpec.of(ADA, ASSISTANT)).getSession();
         Session second = runtime.openSession(SessionSpec.of(ADA, ASSISTANT)).getSession();
         runtime.openSession(SessionSpec.of(UserId.of("bob"), ASSISTANT));
 
-        assertThat(runtime.getSessions(ADA)).extracting(Session::id).containsExactly(second.id(), first.id());
+        assertThat(runtime.sessionService().getSessions(ADA)).extracting(Session::id).containsExactly(second.id(), first.id());
     }
 
     @Test

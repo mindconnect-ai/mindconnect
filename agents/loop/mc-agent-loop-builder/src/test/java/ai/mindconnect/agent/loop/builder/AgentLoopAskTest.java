@@ -94,7 +94,7 @@ class AgentLoopAskTest {
 
         assertThat(unanswered.outcome().status()).isEqualTo(TurnOutcome.Status.INTERRUPTED);
         Interruption question = unanswered.outcome().interruptions().get(0);
-        TurnOutcome answered = loop.resume(TurnContext.of(conversation), InterruptionAnswer.text(question.id(), "Berlin"));
+        TurnOutcome answered = loop.resume(TurnContext.of(conversation), List.of(InterruptionAnswer.text(question.id(), "Berlin")));
         assertThat(answered.text()).isEqualTo("Weather in Berlin");
     }
 }

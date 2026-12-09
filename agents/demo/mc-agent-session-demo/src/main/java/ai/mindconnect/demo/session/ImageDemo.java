@@ -3,7 +3,6 @@ package ai.mindconnect.demo.session;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -50,7 +49,7 @@ public final class ImageDemo {
             .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             System.out.println("> " + QUESTION + " [image attached]");
-            Turn turn = session.run(new SessionTurnRequest(List.of(ContentPart.text(QUESTION), triangle), Map.of()));
+            Turn turn = session.run(SessionTurnRequest.of(List.of(ContentPart.text(QUESTION), triangle)));
             Usage usage = turn.outcome().map(TurnOutcome::usage).orElse(Usage.ZERO);
             System.out.printf("%s%n[%s, %d tokens in, %d out]%n", turn.text(), turn.status(), usage.inputTokens(),
                 usage.outputTokens());

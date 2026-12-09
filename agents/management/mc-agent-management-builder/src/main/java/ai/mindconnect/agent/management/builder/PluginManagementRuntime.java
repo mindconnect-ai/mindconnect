@@ -36,7 +36,7 @@ import ai.mindconnect.user.port.in.UserToolService;
  *
  * <p>The per-namespace work is done through the views {@link #in} and {@link #current} hand out
  * ({@link RuntimeScopedManagement}); the runtime holds what they open — the session handles, which
- * keep their scope ({@link RuntimeSessionHandle}), and the listeners on a user's sessions — and
+ * keep their scope ({@link RuntimeManagedSessionHandle}), and the listeners on a user's sessions — and
  * closing closes them, then the session runtime.
  */
 final class PluginManagementRuntime implements ManagementRuntime {
@@ -75,7 +75,8 @@ final class PluginManagementRuntime implements ManagementRuntime {
         return registry.get(SessionManagement.class);
     }
 
-    UserToolService userToolService() {
+    @Override
+    public UserToolService userToolService() {
         return registry.get(UserToolService.class);
     }
 
@@ -104,7 +105,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
     ManagedSessionHandle handOut(Scope where, Session session) {
         requireOpen();
         listenings.forEach(listening -> listening.opened(where, session));
-        ManagedSessionHandle handle = new RuntimeSessionHandle(this, scope, where, session, handles::remove);
+        ManagedSessionHandle handle = new RuntimeManagedSessionHandle(this, scope, where, session, handles::remove);
         handles.add(handle);
         if (closed.get()) {
             handle.close();         // closed meanwhile: close() may have missed it

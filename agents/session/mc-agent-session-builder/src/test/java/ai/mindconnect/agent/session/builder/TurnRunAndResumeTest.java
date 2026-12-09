@@ -121,7 +121,7 @@ class TurnRunAndResumeTest {
             Turn ended = runtime.turnService().run(TurnRequest.text(session.id(), "Hi"));
 
             // Nothing answered, nothing set going: the turn has long stood still when the wait begins.
-            Turn again = runtime.turnService().resume(ended.id());
+            Turn again = runtime.turnService().resume(ended.id(), List.of());
 
             assertThat(again.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(again.id()).isEqualTo(ended.id());
@@ -152,7 +152,7 @@ class TurnRunAndResumeTest {
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it"));
 
             // Its end is told by a done event, which names the turn: only that wakes the wait.
-            Turn ended = runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve("c1"));
+            Turn ended = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")));
 
             assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(ended.outcome().orElseThrow().text()).isEqualTo("Ran it.");
@@ -168,7 +168,7 @@ class TurnRunAndResumeTest {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it twice"));
 
-            Turn again = runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve("c1"));
+            Turn again = runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve("c1")));
 
             assertThat(again.waitsForAnswer()).isTrue();
             assertThat(again.interruptions()).singleElement()
@@ -200,7 +200,7 @@ class TurnRunAndResumeTest {
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
             Turn waiting = runtime.turnService().run(TurnRequest.text(session.id(), "Run it"));
 
-            assertThatThrownBy(() -> runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve("c9")))
+            assertThatThrownBy(() -> runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve("c9"))))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("c9");
         }
     }

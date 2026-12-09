@@ -236,7 +236,7 @@ class RegistryToolPermissionTest {
     void a_users_own_alias_of_a_tool_a_rule_denies_is_neither_offered_nor_run() {
         model.called = "ship";
         try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
-            runtime.in(Scope.local()).userToolService().add(ADA, NewUserTool.of("deploy").withAlias("ship"));
+            runtime.userToolService().add(ADA, NewUserTool.of("deploy").withAlias("ship"));
             deployOnce(SessionRuntimeUnderneath.of(runtime));
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name)

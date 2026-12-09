@@ -91,7 +91,7 @@ public record Turn(
     }
 
     /**
-     * The answer of a turn asked for a typed one ({@link TurnRequest#answerAs}), as a value of
+     * The answer of a turn asked for a typed one ({@link TurnRequest#withAnswerType}), as a value of
      * {@code type}.
      *
      * @throws TurnFailedException       as {@link #answered()} does, and of kind

@@ -14,7 +14,7 @@ builder is a session runtime whose set-up comes from a home and a project
 directory, and the **Spring starter** is the management runtime as beans,
 configured by `mindconnect.*` properties. Which one to take for which program
 is on [Which entry point when](./entry-points.md); this page says what each
-can do.
+can do. For the loop without sessions see [The bare agent loop](./agent-loop.md).
 
 ```text
 Loop (AgentLoopBuilder) → Session (SessionRuntimeBuilder) → Management (ManagementRuntimeBuilder)
@@ -29,18 +29,18 @@ with `plugin(...)` ([What an installation adds](./embedding.md#what-an-installat
 
 ## Containers and services
 
-A runtime is a container, a service is the API. What `build()` returns is what
-a program holds and closes; the work is done on the services it hands out:
+A runtime is a container; the API is what it hands out. What `build()` returns is what
+a program holds and closes; the work is done on the handles and services it hands out:
 
 | Container | Hands out |
 |---|---|
 | `AgentLoop` | nothing: the loop is its own API (`run`, `resume`, `ask`, `cancel`) |
-| `SessionRuntime` | `sessionService()` — open a session, find one, read what was said in it, hear what happens in it — and `turnService()` — run a turn, answer what it asks, say something into it, cancel it |
-| `ManagementRuntime` | `in(scope)`, the runtime seen from one namespace and user — `agentManagement()`, `sessionManagement()`, `userToolService()`, `openSession(…)`, `findManagedSession(…)`, `listen(…)` — and the installation-wide `userService()` and `namespaceService()` |
+| `SessionRuntime` | `openSession(spec)` and `findSession(sessionId)` — a `SessionHandle` on one session: ask, run, stream, answer, steer, cancel, listen, fork — and, by session id for hosts, `sessionService()` — open a session, find one, read what was said in it, hear what happens in it — and `turnService()` — run a turn, answer what it asks, say something into it, cancel it |
+| `ManagementRuntime` | `in(scope)`, the runtime seen from one namespace and user, and `current()`, the same seen from the calling thread's scope — a `ScopedManagement` with `agentManagement()`, `sessionManagement()`, `ownToolService()`, `openSession(…)` and `findSession(…)` (a `ManagedSessionHandle`), `listen(…)` — and the installation-wide `userService()`, `userToolService()` and `namespaceService()` |
 
-Every method lives once, on its service. Give application code the service it
-needs — a class that asks questions takes the `TurnService` — and keep the
-runtime where it is built and closed. A method named `get…` yields what it
+A program that holds a session takes its handle; a host that serves many sessions by id takes the
+service it needs — a class that asks questions takes the `TurnService` — and keeps the runtime where
+it is built and closed. A method named `get…` yields what it
 names — a list, which may be empty, or the thing itself, else an exception —
 and what `find…` looks for may be absent: it answers an `Optional`.
 
@@ -54,7 +54,7 @@ try (SessionHandle session = runtime.openSession(SessionSpec.of(agent))) {
     Turn turn = session.run(SessionTurnRequest.text("Restart billing."));
     if (turn.waitsForAnswer()) {
         Interruption asked = turn.interruptions().getFirst();       // what it asks: an approval, a question
-        turn = session.resume(InterruptionAnswer.approve(asked.id()));
+        turn = session.resume(List.of(InterruptionAnswer.approve(asked.id())));
     }
     System.out.println(turn.text());
 }
@@ -86,7 +86,7 @@ does the same for any session by id ([embedding](./embedding.md)).
 | Tools of the class path (`ToolFactory` by `ServiceLoader`) | through `builtInTools(...)` | same | same | the tool registry (`ToolRegistryPlugin`) | same |
 | MCP servers | `mcpServer(McpServer...)` | same | `toolResolver(McpToolResolver.of(...))` | `plugin(new McpGatewayPlugin())`: registered once, switched on per user | `mc-agent-starter-mcp` (in the bundle) |
 | Tool registry with operator settings | — | with `plugin(new ToolRegistryPlugin())` | not wired by this builder | yes: settings on files, `tools.disabled` | yes; the Admin UI's tool pages |
-| Tools per user | — | with plugins (`ToolRegistryPlugin`, `UserPlugin`; `UserMcpDemo`) | not wired by this builder | `userToolService()` | where the application has a `UserToolService` bean; the Admin UI's tool tab |
+| Tools per user | — | with plugins (`ToolRegistryPlugin`, `UserPlugin`; `UserMcpDemo`) | not wired by this builder | `userToolService()` on the runtime, for any user; `in(scope).ownToolService()` for the scope's user | where the application has a `UserToolService` bean; the Admin UI's tool tab |
 | How an agent names its tools | `withTools(...)` / `withToolBindings(...)` of `AgentDefinition` for the `turnAgent(...)`; with `instructions(...)` instead, every tool | `withTools(...)` for the agent a session is opened with | same | same, also on stored agents | same |
 | An agent with no tool list gets | none of the program's tools; the skill and sub-agent tools where it has skills or sub-agents | same, and `tool_search` where it has deferred tools | same | same, plus the user's own tools and `view_attachment` once a file is attached | same as management |
 
@@ -128,34 +128,38 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 
 ## Running a turn
 
-On the levels with sessions the methods below are those of the `TurnService`.
+On the levels with sessions the methods below are those of the `TurnService`, by turn or session id;
+a `SessionHandle` does the same for its own session without the id. On the management level the
+handle comes from `runtime.in(scope).openSession(…)`, and whoever works by id takes
+`runtime.get(TurnService.class)`.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
 | Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | a `TurnEvent` for each whole step — the loop's but its pieces, and `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`) — a `TurnDelta` for each piece of text or thinking, and `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): to the `TurnListener` of `turnService().submit(request, listener)` and the `SessionListener` of `sessionService().listen(sessionId, listener)` ([who hears what](./embedding.md#listening)) | same | also `sessionManagement().listen(user, …)`: the lifecycle of a user's sessions | same; over SSE in the REST API |
 | The answer's text | `TurnOutcome.text()`, `loop.ask(…)` | `Turn.text()` (empty without an answer), `turnService().ask(sessionId, message)` | same | same | same |
-| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `turnService().run(TurnRequest.text(sessionId, message).answerAs(Type.class)).answer(Type.class)` | same | same | same, on the `TurnService` bean |
+| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `session.ask(question, Type.class)`; by id `turnService().ask(sessionId, question, Type.class)` | same | `in(scope).openSession(agentName).ask(question, Type.class)` | same, on the `ScopedManagement` bean |
 | Following a turn ([embedding](./embedding.md#listening)) | — | `submit(request, listener)`: the `TurnListener` hears the turn and the sub-agents it waits for to the turn's end, and `waiting(turn)` and `ended(turn)` carry the turn; `listen(turnId, listener)` puts one on a turn that exists, before it is answered; `findTurn(turnId)` says how a turn stands, `awaitStandstill(turnId)` waits for it | same | same | same |
 | Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(turnId, content)`, which returns a `Steering`; an accepted message is never lost | same | same | same |
 | Follow-up queued behind the running turn | — | `run(…)` or `submit(…)` while a turn runs | same | same | same |
 | Cancel | `loop.cancel(turnId)` | `cancel(turnId)` | same | same | same |
-| Turn waiting for an answer, same process | `loop.resume(turn, answers)` with the same journal: the question is a message there, the answer is written onto it | `resume(turnId, answers…)`, which waits; `submitResume(turnId, answers)` and, for whatever waits in the session tree, `submitResume(sessionId, answers)`, which return what arrived (`AnswerDelivery`) | same | same | same |
+| Turn waiting for an answer, same process | `loop.resume(turn, answers)` with the same journal: the question is a message there, the answer is written onto it | `resume(turnId, answers)`, which waits; `submitResume(turnId, answers)` and, for whatever waits in the session tree, `submitResume(sessionId, answers)`, which return what arrived (`AnswerDelivery`) | same | same | same |
 | Turn waiting for an answer, after a restart | with a `TurnJournal` that outlives the process: a loop made anew resumes the turn from it | with `dataDirectory(...)` and `plugin(new FileTaskQueuePlugin())` | — (the queue is in memory) | yes, on files; one process per data directory | `mindconnect.task-queue.persistence=file` or `postgres` |
 | Finished turns cleaned up | — | their task-queue records are forgotten after `task-queue.retention`: 1 hour by default, in memory, on files and in Postgres; `0` keeps them | same | same | `mindconnect.task-queue.retention`, same default |
 
 ### The answer as a value
 
 The answer comes as a value of a type at every level: the loop's `ask` takes the
-type, a session's request asks for it with `answerAs` and its turn gives it with
-`answer(Type.class)`:
+type, so does a session handle's `ask`, and a request run by id asks for it with `withAnswerType` and
+its turn gives it with `answer(Type.class)`:
 
 ```java
 record Stock(String item, int count, List<String> warehouses) { }
 
 Stock fromLoop = loop.ask(conversation, "How many desks are in stock?", Stock.class);
-TurnRequest request = TurnRequest.text(session.id(), "How many desks are in stock?").answerAs(Stock.class);
-Stock fromSession = runtime.turnService().run(request).answer(Stock.class);
-Stock fromManagement = management.turnService().run(request).answer(Stock.class);
+Stock fromSession = session.ask("How many desks are in stock?", Stock.class);       // a SessionHandle
+TurnRequest request = TurnRequest.text(sessionId, "How many desks are in stock?").withAnswerType(Stock.class);
+Stock byId = runtime.turnService().run(request).answer(Stock.class);
+Stock fromManagement = management.in(scope).openSession("clerk").ask("How many desks are in stock?", Stock.class);
 ```
 
 The type is a record, or a class with a no-argument constructor, of `String`,
@@ -193,13 +197,13 @@ with an `IllegalArgumentException` that names the part.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Open | — | `sessionService().open(SessionSpec.of(agent))` | same; `SessionSpec.of(agent).inDirectory(project)` | same, and on a stored agent: `openSession(user, agentName)`, a handle that keeps its namespace and user | same |
-| List | — | `getSessions(userId)` on the runtime or the `SessionService` | same | `sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
-| Fork | — | `sessionService().open(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
+| Open | — | `openSession(SessionSpec.of(agent))`, a `SessionHandle`; by id `sessionService().open(…)` | same; `SessionSpec.of(agent).inDirectory(project)` | `in(scope).openSession(spec)`, and on a stored agent `in(scope).openSession(agentName)`: a `ManagedSessionHandle` that keeps its namespace and user | same, on the `ScopedManagement` bean |
+| List | — | `sessionService().getSessions(userId)` | same | `in(scope).sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
+| Fork | — | `session.fork()`, a handle on the copy; `sessionService().open(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `session.fork()` of a `ManagedSessionHandle`; `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
 | Child sessions | — | sub-agents' sessions and forks as children; `sessionService().listen(sessionId, …)` hears them, `getUsageIncludingChildSessions(id)` counts them | same | also `sessionManagement().getChildren(id)`, `getDescendants(id)` | same |
 | Edit and delete | — | — (`getMessages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)` (refused for what a turn that has not ended wrote), `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
 | Deleted after a time without activity | — | — (the session level has no delete) | — | `sessions.retention` (`SessionRetentionPlugin.RETENTION`); unset, 24 hours for sessions in memory, never for sessions on files or in Postgres | `mindconnect.sessions.retention`, same defaults |
-| Images and documents | `TurnMessage.user(List<ContentPart>)` | `turnService().run(new TurnRequest(sessionId, List<ContentPart>, Map.of()))` | same | same, and `attachFile(id, attachment)` for the whole session | same |
+| Images and documents | `TurnMessage.user(List<ContentPart>)` | `turnService().run(TurnRequest.of(sessionId, List<ContentPart>))` | same | same, and `attachFile(id, attachment)` for the whole session | same |
 | Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `sessionService().getUsage(id)`, `getUsageIncludingChildSessions(id)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |
 | Title | — | found after the first turn (`SessionTitleGeneratorPlugin`) | same | same, and `rename(id, title)` | same |
 | Status | `TurnOutcome.status()`: `COMPLETED`, `INCOMPLETE`, `CANCELLED`, `WAITING`, `INTERRUPTED` | `turnService().getSessionStatus(id)`: `IDLE`, `BUSY`, `NEEDS_APPROVAL`, `NEEDS_INPUT`, told to a `SessionListener` as `StatusChanged`; `turnService().awaitIdle(id, timeout)` | same | the same status kept with the session: `ManagedSession.status()` | same |
@@ -228,7 +232,7 @@ with an `IllegalArgumentException` that names the part.
 |---|---|---|---|---|---|
 | Users | — | a user id per session (`SessionSpec.of(user, agent)`), no user store | one user, `SessionSpec.LOCAL_USER` | `userService()` | same |
 | Namespaces | — | — | — | `namespaceService()`; a folder per namespace | per request (`mc-agent-starter-namespace`) |
-| A call in a scope | — | — | — | `in(scope)`, a view that works in the scope; `runIn(scope, body)`; `scope(ScopeSupplier)`; a session handle keeps the scope it was opened in | the scope bound per request |
+| A call in a scope | — | — | — | `in(scope)`, a view that works in the scope, and `current()`, one that follows the calling thread's; `runIn(scope, body)`; `scope(ScopeSupplier)`; a session handle keeps the scope it was opened in | the scope bound per request |
 | Stored agents | — | — | — | `agentManagement()`: create, update, copy, delete; a stored agent carries a change counter that an update must match | same; REST, Admin UI |
 | Migrations of stored data | — | — | — | when a namespace is first used (`migrations.enabled`) | same |
 
@@ -287,8 +291,8 @@ public final class ToolAgentLoopDemo {
 
 **Session** — `SessionDemo` in
 [`mc-agent-session-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-session-demo).
-An agent names its tool, and the runtime keeps the conversation under the
-session's id. For the same length the program gets a session it can list,
+An agent names its tool, and the runtime keeps the conversation of the
+session the program holds as a `SessionHandle`. For the same length the program gets a session it can list,
 fork, follow, steer, and keep across a restart with `dataDirectory(...)`:
 
 ```java
@@ -306,19 +310,18 @@ public final class SessionDemo {
 
     public static void main(String[] args) {
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Knows the warehouse.")
-                .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
-                .withTools("in_stock");
+            .withDescription("Knows the warehouse.")
+            .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
+            .withTools("in_stock");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .tool(MethodTool.of(new Warehouse()::inStock))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-
-            System.out.println(runtime.turnService().ask(session.id(), "How many chairs and desks are in stock?"));
-            System.out.println(runtime.turnService().ask(session.id(), "And how many of both together?"));
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .tool(MethodTool.of(new Warehouse()::inStock))
+            .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+            System.out.println(session.ask("How many chairs and desks are in stock?"));
+            System.out.println(session.ask("And how many of both together?"));
         }
     }
 }

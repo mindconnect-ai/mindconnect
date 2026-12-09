@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.session.port.in;
+package ai.mindconnect.agent.session.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,8 +17,12 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionListener;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.Subscription;
 
-class SessionHandleTest {
+class RuntimeSessionHandleTest {
 
     private final List<String> closedSubscriptions = new ArrayList<>();
     private final List<SessionHandle> told = new ArrayList<>();
@@ -33,10 +37,10 @@ class SessionHandleTest {
                 throw new UnsupportedOperationException(method.getName());
             });
 
-    private final SessionHandle handle = new SessionHandle(sessions, null,
+    private final SessionHandle handle = new RuntimeSessionHandle(sessions, null,
             new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
                     AgentDefinition.of("a", "m"), Map.of(), Instant.EPOCH),
-            told::add);
+            spec -> null, told::add);
 
     private static final SessionListener NOBODY = new SessionListener() {
         @Override

@@ -70,7 +70,7 @@ class SubAgentConversationTest {
             Turn waiting = waitingBackgroundTurn(heard);
             operator.answer("Ran it with -v.");
             model.answer("Noted.");
-            runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
 
             ScriptedModel.Request steered = operator.requests().get(1);
             assertThat(steered.messages()).extracting(TurnMessage::text)
@@ -94,7 +94,7 @@ class SubAgentConversationTest {
             Turn waiting = waitingBackgroundTurn(heard);
             operator.answer("Ran it.");
             model.answer("Noted.");
-            runtime.turnService().resume(waiting.id(), InterruptionAnswer.approve(waiting.interruptions().getFirst().id()));
+            runtime.turnService().resume(waiting.id(), List.of(InterruptionAnswer.approve(waiting.interruptions().getFirst().id())));
 
             assertThat(operator.requests().get(1).messages()).extracting(TurnMessage::text)
                     .containsSubsequence("Run it.", "ran bash");

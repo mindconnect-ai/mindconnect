@@ -1,5 +1,7 @@
 package ai.mindconnect.demo.session;
 
+import java.util.List;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -79,7 +81,7 @@ public final class RestartDemo {
              SessionHandle session = runtime.findSession(sessionId).orElseThrow()) {
             Turn open = session.findTurn(waitingTurn).orElseThrow();
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
-            Turn ended = session.resume(InterruptionAnswer.approve(open.interruptions().getFirst().id()));
+            Turn ended = session.resume(List.of(InterruptionAnswer.approve(open.interruptions().getFirst().id())));
             System.out.println(ended.text() + "\n[" + ended.status() + "]");
         }
     }
