@@ -133,6 +133,18 @@ class PgViewStoreTest extends ViewStoreContract {
     }
 
     @Test
+    void a_file_under_its_old_name_is_taken_over_too() throws Exception {
+        Path legacy = dir.resolve("local/mail-views/alice@example.com.json");
+        Files.createDirectories(legacy.getParent());
+        Files.writeString(legacy, """
+                {"s/old":{"kind":"agent","title":"Werbung","selected":[],"page":1,
+                "extra":{},"data":{},"updatedAt":"2026-09-23T10:00:00Z"}}""");
+
+        assertThat(new PgViewStore(sql, namespace::get, files()).list(UserId.of("alice@example.com"), null))
+                .extracting(StoredView::title).containsExactly("Werbung");
+    }
+
+    @Test
     void a_save_before_any_read_imports_first() {
         FileViewStore files = files();
         StoredView kept = view(ME, "Werbung", "2026-09-23T10:00:00Z");
