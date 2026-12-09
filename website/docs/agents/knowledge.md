@@ -7,6 +7,8 @@ description: Let an agent answer from documents — index text into a vector sto
 
 Demo: `KnowledgeDemo` in `agents/demo/mc-agent-management-demo`.
 
+Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles) and [`mc-vector-store-tools`](./dependencies.md#add-ons-without-a-bundle).
+
 The knowledge layer of the agents area lives in `agents/vectorstore/` — small
 modules that give agents semantic search over everything with text and an
 id-addressed file storage for uploads:

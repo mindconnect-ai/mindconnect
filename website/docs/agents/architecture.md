@@ -24,7 +24,7 @@ the runtime ([containers and services](#containers-and-services)).
 A program takes the builder, with the model,
 the built-in tools and the stores on files, as `mc-agent-bundle`; one installation
 for several users as `mc-agent-management-bundle` (see
-[Modules](./modules.md#dependencies--one-per-use-case)).
+[Dependencies & bundles](./dependencies.md)).
 ## Containers and services
 
 A runtime is a container; the API is what it hands out. What `build()` returns is what

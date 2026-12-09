@@ -7,6 +7,8 @@ description: A tool switched on for one user, one tool under several names with 
 
 Demos: `UserToolDemo` and `ToolBindingDemo` in `agents/demo/mc-agent-management-demo`.
 
+Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles).
+
 How a tool is written is on [Tools](./tools.md); this page is about what differs from one user, one
 agent or one account to the next.
 

@@ -6,8 +6,9 @@ description: A coding agent for one person on one machine — DirectorySessionRu
 # Coding harness on a home directory
 
 Demos: `CompanyHarnessDemo`, `ProjectDirectoryDemo`, `CompanyPolicyDemo` and `ParallelSessionsDemo` in
-`agents/demo/mc-agent-directory-demo`. Dependencies: `mc-agent-bundle` and
-`mc-agent-session-directory-builder`.
+`agents/demo/mc-agent-directory-demo`.
+
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles) and [`mc-agent-session-directory-builder`](./dependencies.md#add-ons-without-a-bundle).
 
 `DirectorySessionRuntimeBuilder` (`mc-agent-session-directory-builder`) builds a `SessionRuntime` with everything under one
 home (`~/.mindconnect` unless `home(path)` says otherwise) — `AGENTS.md`, `skills/`, `agents/`,

@@ -4,6 +4,8 @@ title: Project workflows
 
 # Project workflows
 
+Needs: [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) and [`mc-agent-starter-workflow`](./dependencies.md#add-ons-without-a-bundle), which offers `run_workflow`.
+
 A workflow that belongs to one codebase — build the release notes, turn a
 Word document into Markdown sections — can live beside the code instead of in
 the workflow store, the way [project agents](./sub-agents.md) and

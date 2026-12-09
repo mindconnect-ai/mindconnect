@@ -7,6 +7,8 @@ description: Talk to a turn while it runs, queue the next question behind it, re
 
 Demos: `SteeringDemo` and `FollowUpDemo` in `agents/demo/mc-agent-session-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
+
 ## Steering a running turn
 
 `SteeringDemo` lets the turn look up three vendors one at a time; when the first lookup starts, the

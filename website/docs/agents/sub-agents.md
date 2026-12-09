@@ -9,6 +9,8 @@ Demos: `SubAgentDemo`, `BackgroundSubAgentDemo` and `LeadAgentDemo` in
 `agents/demo/mc-agent-session-demo`; `ManagedSubAgentDemo` in `agents/demo/mc-agent-management-demo`
 for stored agents.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles); for `ManagedSubAgentDemo` [`mc-agent-management-bundle`](./dependencies.md#the-bundles).
+
 The model picks a sub-agent through a tool call:
 
 ```text

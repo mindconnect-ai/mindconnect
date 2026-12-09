@@ -7,6 +7,8 @@ description: Send images, documents and audio with a message, attach files to a 
 
 Demo: `ImageDemo` in `agents/demo/mc-agent-session-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
+
 ## In a turn
 
 A message can carry more than text: the input of a `SessionTurnRequest` (by id, a `TurnRequest`)

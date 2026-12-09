@@ -5,64 +5,18 @@ sidebar_position: 5
 
 # Modules
 
-What to add to your POM comes first; what lies in which jar after it. Which
+What lies in which jar, level by level; what to add to your POM is on
+[Dependencies & bundles](./dependencies.md). Which
 builder to start from for which program is on [Choose your level](./choose-your-level.md);
 the runnable examples are listed in the
 [demo index](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo).
 
-## Dependencies — one per use case
+## Dependencies
 
-A program does not have to know the modules below. It imports the BOM, which
-manages the version of every module, and adds one entry bundle per use case
-and one per add-on. A bundle has no code, only dependencies, so it is declared
-with `<type>pom</type>`:
-
-```xml
-<dependencyManagement>
-    <dependencies>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-bom</artifactId>
-            <version>@mc.version@</version>
-            <type>pom</type>
-            <scope>import</scope>
-        </dependency>
-    </dependencies>
-</dependencyManagement>
-
-<dependencies>
-    <!-- An agent in my program: loop, sessions, model, built-in tools, stores on files. -->
-    <dependency>
-        <groupId>ai.mindconnect</groupId>
-        <artifactId>mc-agent-bundle</artifactId>
-        <type>pom</type>
-    </dependency>
-    <!-- Add-on: the tools of MCP servers, registered once and switched on per user. -->
-    <dependency>
-        <groupId>ai.mindconnect</groupId>
-        <artifactId>mc-agent-mcp-bundle</artifactId>
-        <type>pom</type>
-    </dependency>
-</dependencies>
-```
-
-| Entry | Use it for | What it brings |
-|-------|------------|----------------|
-| `mc-agent-bundle` | An agent embedded in a plain Java program: a loop, or sessions | `AgentLoopBuilder` and `SessionRuntimeBuilder`; the model of an `LlmConfig` with our providers (`mc-agent-loop-llm`, `mc-llm-builder`, `mc-llm-model-standard`); the built-in file, bash and web tools; tools from annotated methods; sessions and the turns' task queue on files. A loop-only program carries the session modules too: our own jars, no foreign one. |
-| `mc-agent-management-bundle` | One installation for several users and namespaces, without Spring | `mc-agent-bundle` and `ManagementRuntimeBuilder`: users, namespaces, stored agents and skills, each user's own tools and the tool registry, on files. |
-| `mc-agent-starter-bundle` | A Spring Boot application | The session starter with the stores on files (`mc-agent-starter-session`, `mc-agent-starter-file`), Pebble templates and JTokkit token counts, the built-in file, bash and web tools, the tools of MCP servers with the gateway's starter. |
-| `mc-agent-mcp-bundle` | Add-on: MCP servers, beside `mc-agent-bundle` or `mc-agent-management-bundle` | `McpServer` for a loop; `McpGatewayPlugin` with its registrations on files (`FileMcpStorePlugin`), the tool registry, and the users' own tools on files that switch a server on per user. |
-
-What stays one module, added by itself where it is wanted: `mc-agent-session-directory-builder`
-(`DirectorySessionRuntimeBuilder`, one person on one machine, beside
-`mc-agent-bundle`), the other tools (`mc-agent-tools-document`,
-`mc-agent-tools-code`, `mc-agent-tools-web-browser`, …) and, in a Spring Boot
-application, the starters for Postgres, namespaces, the agent registry,
-extensions, workflows and the virtual environment (`mc-agent-starter-postgres`,
-`mc-agent-starter-namespace`, `mc-agent-starter-registry`,
-`mc-agent-starter-extension`, `mc-agent-starter-workflow`,
-`mc-agent-starter-virtual-env`).
-
+A program does not add these modules one by one: it imports `mc-bom` and adds
+the bundle of its level and its add-ons — see
+[Dependencies & bundles](./dependencies.md). The tables below say which jar
+holds what.
 
 ## The levels under `agents/`
 
@@ -113,7 +67,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-agent-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
+| `mc-agent-bundle` | Entry bundle, no code: see [Dependencies & bundles](./dependencies.md). | — |
 | `mc-agent-session-api` | The runtime API: `SessionRuntime`, whose `openSession` hands out a `SessionHandle`, with its `SessionService` and `TurnService`, the ports agents, tools, skills, guards, the model and the session store sit behind, the hook points. | — |
 | `mc-agent-session` | What the runtime does whatever runs the turns: sessions opened, changed and forked, their events, the stores in memory; skills, tool search, sub-agents, guards and permissions as core plugins. Runs no turn itself. | — |
 | `mc-agent-session-taskqueue` | Runs turns on the task queue (`TaskQueuePlugin`): a turn is a task, each tool call a child task. | — |
@@ -183,8 +137,8 @@ See [Knowledge (vector stores)](./knowledge.md).
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-agent-management-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
-| `mc-agent-mcp-bundle` | Add-on bundle for MCP servers, no code: see [above](#dependencies--one-per-use-case). | — |
+| `mc-agent-management-bundle` | Entry bundle, no code: see [Dependencies & bundles](./dependencies.md). | — |
+| `mc-agent-mcp-bundle` | Add-on bundle for MCP servers, no code: see [Dependencies & bundles](./dependencies.md). | — |
 | `mc-agent-management-api` | What a screen or an operator does beside running turns: `AgentManagement`, `SessionManagement`, `ManagementRuntime` with users and namespaces, and `in(scope)`, a `ScopedManagement` that works in one namespace for one user; `ManagedSessionHandle`, a session handle that keeps its scope. | — |
 | `mc-agent-management` | That API on stores (`ManagementPlugin`), `DirectoryPlugin`, `SkillSourcePlugin`, `AgentJson`. | Jackson |
 | `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Many users and namespaces](./many-users.md). | — |
@@ -235,7 +189,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-agent-starter-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
+| `mc-agent-starter-bundle` | Entry bundle, no code: see [Dependencies & bundles](./dependencies.md). | — |
 | `mc-agent-starter-session` | The one runtime of a Spring Boot application, built with `ManagementRuntimeBuilder` from the `mindconnect.*` properties — see [Spring Boot](./spring-starter.md#the-same-runtime-in-spring-boot). The stores on files and in memory; Pebble and JTokkit where the application has them (the bundle does). | Spring Boot; Pebble, JTokkit optional |
 | `mc-agent-starter-file` | `mindconnect.persistence=file`, the default: the installation-wide stores on files. | Spring Boot |
 | `mc-agent-starter-postgres` | `mindconnect.persistence=postgres`: the pooled `DataSource`, the same stores on Postgres and the turns' task queue there (`mindconnect.task-queue.persistence=postgres`). | Spring Boot, HikariCP, PostgreSQL driver |

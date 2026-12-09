@@ -7,6 +7,8 @@ description: Show a turn while it runs — the answer piece by piece, every tool
 
 Demo: `StreamingDemo` in `agents/demo/mc-agent-session-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
+
 `session.ask(…)` waits for the answer. A program that shows the turn as it goes takes
 `session.submit(request, listener)`, which returns at once; the `TurnListener` hears each piece the
 model writes (`delta`), each whole step (`event`) and the end (`ended`, with the turn and what it

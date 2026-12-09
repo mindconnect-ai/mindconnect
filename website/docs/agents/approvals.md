@@ -8,6 +8,8 @@ description: Which tool calls ask a person first, how a turn waits for an approv
 Demos: `ApprovalDemo` and `BackgroundApprovalDemo` in `agents/demo/mc-agent-session-demo`,
 `AskUserAgentLoopDemo` in `agents/demo/mc-agent-loop-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
+
 ## A person approves a call
 
 `ApprovalDemo` gives the agent `file_write`, which changes things and so asks, and `bash`, which a

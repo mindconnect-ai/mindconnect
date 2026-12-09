@@ -6,8 +6,9 @@ description: One installation for several users and namespaces without Spring â€
 # Many users and namespaces
 
 Demos: `NamespaceDemo`, `StoredAgentDemo` and `ManagedSubAgentDemo` in
-`agents/demo/mc-agent-management-demo`. Dependency: `mc-agent-management-bundle`
-([Modules](./modules.md#dependencies--one-per-use-case)).
+`agents/demo/mc-agent-management-demo`.
+
+Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles).
 
 ## Namespaces and scopes
 

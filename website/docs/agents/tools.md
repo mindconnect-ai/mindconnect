@@ -7,6 +7,8 @@ description: Give an agent tools — annotated methods, Tool.of, the shipped too
 
 Demos: `SessionDemo` and `ToolboxDemo` in `agents/demo/mc-agent-session-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
+
 A tool is a function the LLM can call. In one's own program the usual way is
 to write it in place and hand it to the builder's `tool(…)`:
 

@@ -2,10 +2,15 @@ package ai.mindconnect.demo.management;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -25,7 +30,9 @@ import ai.mindconnect.plugin.Plugin;
 /**
  * What {@link KnowledgeDemo} claims, with a model the test speaks for and an embedder without network: the
  * handbook goes into the store paragraph by paragraph, the agent is offered {@code vector_search}, and the
- * search it calls returns the paragraph that answers the question.
+ * search it calls returns the paragraph that answers the question. Where the runtime has an embedding
+ * model nobody hears that the knowledge tools are missing; where it has none, the agent that names one
+ * hears it once.
  */
 @Timeout(60)
 class KnowledgeDemoTest {
@@ -37,6 +44,21 @@ class KnowledgeDemoTest {
 
     @TempDir
     Path data;
+
+    /** What slf4j-simple writes, to System.err as it stands when it writes. */
+    private final ByteArrayOutputStream log = new ByteArrayOutputStream();
+    private PrintStream before;
+
+    @BeforeEach
+    void listen() {
+        before = System.err;
+        System.setErr(new PrintStream(log, true, StandardCharsets.UTF_8));
+    }
+
+    @AfterEach
+    void stopListening() {
+        System.setErr(before);
+    }
 
     @Test
     void the_agent_answers_from_the_paragraph_its_search_finds() {
@@ -56,6 +78,8 @@ class KnowledgeDemoTest {
             assertThat(KnowledgeDemo.index(runtime)).isEqualTo(5);
             assertThat(KnowledgeDemo.run(runtime)).contains("14 days");
         }
+        assertThat(warnings()).as("the knowledge tools are bound, nobody says they are missing")
+                .noneMatch(line -> line.contains("vector") || line.contains("Vector") || line.contains("Embedding"));
 
         assertThat(helpdesk.requests().getFirst().toolNames()).contains("vector_search");
         List<String> results = helpdesk.requests().getLast().messages().stream()
@@ -63,5 +87,26 @@ class KnowledgeDemoTest {
         assertThat(results).hasSize(1);
         assertThat(results.getFirst()).contains("at least 14 days").contains("handbook.md");
         assertThat(results.getFirst().indexOf("14 days")).isLessThan(results.getFirst().indexOf("Travel costs"));
+    }
+
+    @Test
+    void without_an_embedding_model_the_agent_that_names_the_knowledge_tool_hears_it_once() {
+        ScriptedModel helpdesk = new ScriptedModel().answer("I cannot search the handbook.");
+        ScriptedModel model = new ScriptedModel().forAgent(KnowledgeDemo.HELPDESK.instructions(), helpdesk);
+
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .build()) {
+            assertThat(warnings()).as("at start nobody has named a knowledge tool yet")
+                    .noneMatch(line -> line.contains("vector") || line.contains("Vector"));
+            KnowledgeDemo.run(runtime);
+        }
+
+        assertThat(helpdesk.requests().getFirst().toolNames()).doesNotContain("vector_search");
+        assertThat(warnings()).filteredOn(line -> line.contains("vector")).singleElement().asString()
+                .contains("vector_search").contains("LlmEmbeddingGateway");
+    }
+
+    private List<String> warnings() {
+        return log.toString(StandardCharsets.UTF_8).lines().filter(line -> line.contains(" WARN ")).toList();
     }
 }

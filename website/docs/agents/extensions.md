@@ -7,6 +7,8 @@ description: Ship tools, agents, skills, runtime plugins and screens as one jar 
 
 Demo: `agents/demo/mc-extension-demo`.
 
+Needs: the extension compiles against the API modules of what it brings (the demo: `mc-agent-tool-api`, `mc-agent-management-api`, `mc-agent-session-builder`, …), Spring with `provided` scope; the host is a Spring Boot application on [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) with [`mc-agent-starter-extension`](./dependencies.md#add-ons-without-a-bundle).
+
 An **extension** is a jar on the classpath that brings something of its own —
 tools, agents, a screen in the sidebar, a decorator around a core port — and
 says so in a **manifest**: `META-INF/mindconnect/extension.json` inside the

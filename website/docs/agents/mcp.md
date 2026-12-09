@@ -8,6 +8,8 @@ description: Give an agent the tools of Model Context Protocol servers — named
 Demos: `McpAgentLoopDemo`, `RemoteMcpAgentLoopDemo` and `UserMcpDemo` in
 `agents/demo/mc-agent-mcp-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles) and [`mc-agent-mcp-bundle`](./dependencies.md#the-bundles).
+
 The tools of a [Model Context Protocol](https://modelcontextprotocol.io) server are tools of the
 runtime, named `<prefix>_<tool>`: a server with the prefix `fs` turns its `read_text_file` into
 `fs_read_text_file`. Every MCP tool asks before it runs unless a rule allows it

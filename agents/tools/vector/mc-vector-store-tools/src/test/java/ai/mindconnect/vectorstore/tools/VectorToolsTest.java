@@ -153,6 +153,8 @@ class VectorToolsTest {
             @Override public Optional<String> getString(String key) { return Optional.empty(); }
         });
         assertThat(factory.isAvailable()).isFalse();
+        assertThat(factory.unavailableBecause()).as("said by the registry to whoever names the tool")
+                .contains("LlmEmbeddingGateway").contains("LlmConfigRepository");
     }
 
     @Test

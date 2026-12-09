@@ -8,6 +8,8 @@ description: Check what goes in and out of a turn, refuse or change tool calls, 
 Demos: `GuardDemo`, `BashGuardDemo`, `RedactionDemo`, `ModelCallHookDemo` and `SettingsDemo` in
 `agents/demo/mc-agent-session-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
+
 ## Input and output guards
 
 An input guard checks a message before it reaches the model, an output guard an answer before it

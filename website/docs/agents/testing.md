@@ -8,6 +8,8 @@ description: Test an agent, its tools and its plugins with a scripted model — 
 Demo: `KnowledgeDemoTest` in `agents/demo/mc-agent-management-demo` (the tests beside the other
 demos work the same way).
 
+Needs: the bundle of your level and [`mc-agent-loop-scripted-model`](./dependencies.md#add-ons-without-a-bundle) with test scope (the demo: [`mc-agent-management-bundle`](./dependencies.md#the-bundles)).
+
 `mc-agent-loop-scripted-model` ships `ScriptedModel`, a model a test speaks for.
 Add it with test scope and hand it to any builder's `modelGateway(...)`:
 

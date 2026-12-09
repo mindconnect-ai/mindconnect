@@ -13,6 +13,7 @@ const sidebars = {
           label: 'Get started',
           items: [
             'agents/quickstart',
+            'agents/dependencies',
             'agents/tour',
             'agents/choose-your-level',
             'agents/run-admin-ui',

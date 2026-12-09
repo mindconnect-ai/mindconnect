@@ -5,6 +5,8 @@ description: One agent turn without sessions — AgentLoopBuilder, a conversatio
 
 # The bare agent loop
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
+
 Beneath the sessions lies the agent loop: one agent turn against a model, with tools, skills,
 sub-agents and permission rules, and nothing kept. The program holds the conversation itself, in a
 `TurnJournal`. Most programs start with a session runtime ([Quickstart](./quickstart.md));

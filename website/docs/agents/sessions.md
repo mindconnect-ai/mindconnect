@@ -8,6 +8,8 @@ description: List and fork sessions, keep them and a waiting turn across a resta
 Demos: `ForkDemo` and `RestartDemo` in `agents/demo/mc-agent-session-demo`; `SessionEditingDemo` and
 `SessionStatusDemo` in `agents/demo/mc-agent-management-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles); for `SessionEditingDemo` and `SessionStatusDemo` [`mc-agent-management-bundle`](./dependencies.md#the-bundles).
+
 ## Listing and forking sessions
 
 `ForkDemo` forks a session after the first exchange; from then on each goes its own way, and the

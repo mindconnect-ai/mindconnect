@@ -6,6 +6,8 @@ title: Skills
 
 Demo: `SkillDemo` in `agents/demo/mc-agent-session-demo`.
 
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
+
 A **skill** is a piece of know-how written down once and loaded when it is
 needed: how a report is formatted here, what a release involves, the checklist
 a customer reply has to satisfy.

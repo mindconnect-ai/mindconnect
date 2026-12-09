@@ -41,7 +41,7 @@ builder, our models for `model(LlmConfig…)`, and the annotations a tool is wri
 ```
 
 `mc-agent-bundle` (`<type>pom</type>`) brings these three and more — the built-in tools, sessions and
-turns on files — in one dependency ([Modules](./modules.md#dependencies--one-per-use-case)).
+turns on files — in one dependency ([Dependencies & bundles](./dependencies.md)).
 
 A tool is a method of a plain class with `@ToolMethod`, its parameters described with
 `@ToolParameter`, handed to the builder as `MethodTool.of(object::method)`. This is `SessionDemo` in

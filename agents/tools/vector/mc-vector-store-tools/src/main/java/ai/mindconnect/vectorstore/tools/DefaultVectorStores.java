@@ -108,15 +108,17 @@ public final class DefaultVectorStores implements VectorStores {
      * says {@code file} or {@code vectorStoreUrl} names another database.
      */
     static Optional<VectorStores> fromEnvironment(ToolEnvironment env) {
-        LlmEmbeddingGateway llmEmbeddingGateway = env.get(LlmEmbeddingGateway.class).orElse(null);
-        LlmConfigRepository llmConfigRepository = env.get(LlmConfigRepository.class).orElse(null);
-        JsonMapperFactory json = env.get(JsonMapperFactory.class).orElse(null);
-        if (llmEmbeddingGateway == null || llmConfigRepository == null || json == null) {
-            log.warn("Vector tools disabled: LlmEmbeddingGateway {}, LlmConfigRepository {}, JsonMapperFactory {}",
-                    llmEmbeddingGateway == null ? "missing" : "ok", llmConfigRepository == null ? "missing" : "ok",
-                    json == null ? "missing" : "ok");
+        Optional<String> lacking = lacking(env);
+        if (lacking.isPresent()) {
+            // Not a warning: an environment without the embedding services — the builder's built-in tools
+            // have none — simply has no vector stores. Who needs them says so: a tool an agent names, once
+            // (SpiToolRegistry), a service that cannot be made, by failing.
+            log.debug("No vector stores: {}", lacking.get());
             return Optional.empty();
         }
+        LlmEmbeddingGateway llmEmbeddingGateway = env.get(LlmEmbeddingGateway.class).orElseThrow();
+        LlmConfigRepository llmConfigRepository = env.get(LlmConfigRepository.class).orElseThrow();
+        JsonMapperFactory json = env.get(JsonMapperFactory.class).orElseThrow();
         Sql sql = env.get(Sql.class).orElse(null);
         DataSource runtimeDb = sql == null ? null : env.get(DataSource.class).orElse(null);
         Path baseDir = Path.of(env.getString("dataBaseDir").orElse("data"));
@@ -152,6 +154,20 @@ public final class DefaultVectorStores implements VectorStores {
                 new LegacyVectorStores(baseDir, runtimeDb, json), host, llmEmbeddingGateway, llmConfigRepository,
                 // The host's scope, else the default namespace.
                 env.get(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
+    }
+
+    /**
+     * What the environment lacks for vector stores — the embedding services or the mapper factory —
+     * in words for whoever names a knowledge tool; empty when it has everything.
+     */
+    static Optional<String> lacking(ToolEnvironment env) {
+        List<String> missing = new ArrayList<>();
+        if (env.get(LlmEmbeddingGateway.class).isEmpty()) missing.add(LlmEmbeddingGateway.class.getSimpleName());
+        if (env.get(LlmConfigRepository.class).isEmpty()) missing.add(LlmConfigRepository.class.getSimpleName());
+        if (env.get(JsonMapperFactory.class).isEmpty()) missing.add(JsonMapperFactory.class.getSimpleName());
+        return missing.isEmpty() ? Optional.empty()
+                : Optional.of("the runtime provides no " + String.join(", ", missing)
+                        + " — the vector stores need an embedding model");
     }
 
     /** The two built-in definitions of the given kind: the default table, and chat uploads apart from it. */

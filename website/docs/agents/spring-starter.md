@@ -7,6 +7,8 @@ description: Agents in a Spring Boot application — one dependency, the beans t
 
 Demo: `SpringBootDemo` in `agents/demo/mc-agent-spring-demo`.
 
+Needs: [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) beside `spring-boot-starter`.
+
 `mc-agent-starter-session` puts the runtime together inside a Spring Boot application: its
 auto-configuration (`SessionAutoConfiguration`) runs `ManagementRuntimeBuilder` with the stores
 `mindconnect.persistence` names (`file`, the default, `postgres` or `memory`), the models, the tools and
