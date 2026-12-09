@@ -31,7 +31,6 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /** An installation on files, put together by the builder alone, with a model the test speaks for. */
@@ -53,9 +52,9 @@ class ManagementRuntimeBuilderTest {
     @Test
     void a_built_runtime_answers_in_a_session() {
         try (ManagementRuntime runtime = runtime()) {
-            Session session = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ASSISTANT));
 
-            assertThat(runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
+            assertThat(SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             assertThat(runtime.in(Scope.local()).sessionManagement().getSession(session.id())).isNotNull();
         }
     }
@@ -94,9 +93,9 @@ class ManagementRuntimeBuilderTest {
         ScriptedModel model = new ScriptedModel().alwaysAnswer(ANSWER);
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime.get(SessionRuntime.class)
+            Session session = SessionRuntimeUnderneath.of(runtime)
                     .sessionService().open(SessionSpec.of(ASSISTANT).inDirectory(project));
-            runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hello?");
+            SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?");
         }
 
         LlmPrompt asked = model.requests().stream().filter(request -> request.instructions().startsWith("You help."))
@@ -134,8 +133,8 @@ class ManagementRuntimeBuilderTest {
         };
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ASSISTANT));
-            assertThat(runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ASSISTANT));
+            assertThat(SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             Thread.sleep(300);
 
             assertThat(titleCalls).hasValue(0);

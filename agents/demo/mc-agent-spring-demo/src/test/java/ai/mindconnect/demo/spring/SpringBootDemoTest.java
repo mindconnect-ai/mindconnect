@@ -64,7 +64,7 @@ class SpringBootDemoTest {
     }
 
     @Test
-    void the_runner_asks_through_the_starters_session_runtime_and_prints_the_answer(CapturedOutput output) {
+    void the_runner_asks_through_the_starters_scoped_management_and_prints_the_answer(CapturedOutput output) {
         assertThat(output.getOut()).contains("> What time is it in Canberra?", "It is 9:41 in Canberra.");
         assertThat(ROUTED).as("the agent names the one config there is").contains("openai");
         assertThat(OFFERED).as("the @ToolMethod bean is a tool of the agent").contains("current_time");

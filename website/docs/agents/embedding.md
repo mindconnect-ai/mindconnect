@@ -419,7 +419,8 @@ made: sessions, stored agents, stored skills, users, namespaces and each user's 
 data directory, `ManagementPlugin` over them, the tool registry with the tools of the class path and
 the built-in tools working in each session's working directory. It builds a
 `ManagementRuntime` (`mc-agent-management-api`), which stands on its own: `in(scope)`, the runtime
-seen from one namespace and user, is the way to everything kept per namespace; beside it are only the
+seen from one namespace and user, is the way to everything kept per namespace; `current()` is the same
+view following the scope the calling thread carries at each call; beside them are only the
 installation-wide `userService()` and `namespaceService()`, `runIn(scope, body)` for the special cases,
 `get(type)` and `close()`. `in(scope)` hands out a `ScopedManagement` with `agentManagement()`,
 `sessionManagement()`, `userToolService()`, `openSession(spec)`, `openSession(agentName)`,
@@ -428,9 +429,14 @@ installation-wide `userService()` and `namespaceService()`, `runIn(scope, body)`
 changes about a user's sessions, in every namespace ([Listening](#listening)); `listen(sessionListener)`
 on the view hears every session of the scope's user in its namespace — what changes about them and
 every turn's events, pieces, waits and end — the ones opened after it included, until the
-subscription or the runtime is closed. The session runtime underneath, for a host that works on
-sessions and turns as such, is `runtime.get(SessionRuntime.class)`; it works in the calling thread's
-scope.
+subscription or the runtime is closed.
+
+Code without a request of its own — a library, a job, a demo — names its scope with `in(scope)`.
+Code whose thread already carries the scope — a web request the server's filter bound — uses
+`current()`: its services read the thread's scope, and what it opens, finds or listens to is in the
+scope the thread carries at that call; a handle it hands out keeps that scope. On a runtime fixed to
+one scope, `current()` is that scope. A host that works on sessions and turns as such gets
+`SessionService` and `TurnService` with `runtime.get(...)`; they work in the calling thread's scope.
 
 `openSession(spec)` hands out a `ManagedSessionHandle`: a `SessionHandle` that keeps the namespace and
 the user it was opened in and does everything there — `ask`, `run`, `submit`, `getMessages`, `listen`,
@@ -1133,8 +1139,8 @@ An application contributes to the runtime with a bean:
 ```
 
 The application reaches what its plugin provides through the bean `PluginRegistry` —
-`registry.get(AuditLog.class)`; `SessionRuntime`, `SessionService` and `TurnService` are beans
-as well.
+`registry.get(AuditLog.class)`; `ManagementRuntime`, `ScopedManagement` (its `current()`),
+`SessionService` and `TurnService` are beans as well.
 
 The parts the builder takes are beans too, each handed to its builder method; an application without
 such beans gets the runtime it had:

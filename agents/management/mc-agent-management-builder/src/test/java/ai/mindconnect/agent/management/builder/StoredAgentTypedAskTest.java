@@ -26,7 +26,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.schema.Schema;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /** A stored agent asked for its answer as a Java value, on files: the answer is kept as the turn's JSON text. */
@@ -67,14 +66,14 @@ class StoredAgentTypedAskTest {
                     .withTools("search_invoices")));
             session = runtime.in(Scope.local()).sessionManagement().openOn(ADA, clerk.id());
 
-            Invoice invoice = runtime.get(SessionRuntime.class)
+            Invoice invoice = SessionRuntimeUnderneath.of(runtime)
                     .turnService().run(TurnRequest.text(session.id(), "Did we pay Nordlicht?").answerAs(Invoice.class))
                     .answer(Invoice.class);
 
             assertThat(invoice).isEqualTo(new Invoice("Nordlicht", Verdict.PAID));
         }
         try (ManagementRuntime restarted = runtime()) {
-            List<TurnMessage> messages = restarted.get(SessionRuntime.class).sessionService().getMessages(session.id());
+            List<TurnMessage> messages = SessionRuntimeUnderneath.of(restarted).sessionService().getMessages(session.id());
 
             assertThat(messages.getLast().text()).isEqualTo("{\"supplier\":\"Nordlicht\",\"verdict\":\"PAID\"}");
             assertThat(messages.getFirst().metadata()).containsKey(TurnHistory.ANSWER_SCHEMA);
@@ -92,7 +91,7 @@ class StoredAgentTypedAskTest {
             ManagedSession session = runtime.in(Scope.local()).sessionManagement().openOn(ADA, clerk.id());
 
             TurnFailedException failed = catchThrowableOfType(TurnFailedException.class,
-                    () -> runtime.get(SessionRuntime.class)
+                    () -> SessionRuntimeUnderneath.of(runtime)
                             .turnService().run(TurnRequest.text(session.id(), "Did we pay Nordlicht?").answerAs(Invoice.class))
                             .answer(Invoice.class));
 

@@ -30,7 +30,6 @@ import ai.mindconnect.schema.Schema;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.user.port.in.UserToolService;
 
@@ -66,9 +65,9 @@ class UsersAndNamespacesTest {
     void a_registry_tool_is_offered_to_an_agent_that_names_it() {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
-                Session session = runtime.get(SessionRuntime.class)
+                Session session = SessionRuntimeUnderneath.of(runtime)
                         .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
-                runtime.get(SessionRuntime.class).turnService().ask(session.id(), "What is the status of order A-1002?");
+                SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "What is the status of order A-1002?");
             });
 
             assertThat(model.requests().getLast().tools()).extracting(ToolDefinition::name).contains(ORDER_STATUS_NAME);
@@ -136,7 +135,7 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             sameId = runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = open(runtime, ANNA);
-                runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Question in acme");
+                SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Question in acme");
                 return session.id();
             });
         }
@@ -145,7 +144,7 @@ class UsersAndNamespacesTest {
 
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(GLOBEX, ANNA), () -> {
-                runtime.get(SessionRuntime.class).turnService().ask(sameId, "Question in globex");
+                SessionRuntimeUnderneath.of(runtime).turnService().ask(sameId, "Question in globex");
             });
 
             assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> said(runtime, sameId)))
@@ -228,12 +227,12 @@ class UsersAndNamespacesTest {
 
     private static Session asked(ManagementRuntime runtime, UserId user) {
         Session session = open(runtime, user);
-        runtime.get(SessionRuntime.class).turnService().ask(session.id(), "What is the status of order A-1002?");
+        SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "What is the status of order A-1002?");
         return session;
     }
 
     private static Session open(ManagementRuntime runtime, UserId user) {
-        return runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(user, ASSISTANT));
+        return SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(user, ASSISTANT));
     }
 
     private static List<String> said(ManagementRuntime runtime, SessionId session) {

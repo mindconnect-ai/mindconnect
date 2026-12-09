@@ -43,7 +43,7 @@ import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.SessionService;
 
 /**
  * What the CLI's prompt answers, against a runtime of files with a model the test speaks for: a
@@ -127,7 +127,7 @@ class AgentClientTest {
     }
 
     private SessionId lead() {
-        return runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, LEAD)).id();
+        return runtime.get(SessionService.class).open(SessionSpec.of(ADA, LEAD)).id();
     }
 
     private static TurnMessage call(String callId, String toolName, Map<String, Object> arguments) {

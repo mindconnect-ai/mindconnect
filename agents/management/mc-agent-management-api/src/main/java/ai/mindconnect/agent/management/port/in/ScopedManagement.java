@@ -15,12 +15,15 @@ import ai.mindconnect.user.port.in.UserToolService;
  * whatever thread it is called — no {@code runIn} around it. A user's sessions are listed through
  * {@link #sessionManagement()}.
  *
+ * <p>The view {@link ManagementRuntime#current()} hands out holds no scope of its own: each call works
+ * in the scope the calling thread carries at that moment, and a handle it opens keeps that one.
+ *
  * <p>It is a view, not a runtime of its own: the handles it opens are the runtime's and close with
  * it. Users and namespaces are kept for the whole installation and stay on the runtime.
  */
 public interface ScopedManagement {
 
-    /** The namespace and the user everything done here is done in. */
+    /** The namespace and the user everything done here is done in; for {@code current()} the calling thread's. */
     Scope getScope();
 
     /** The agents of the scope's namespace. */

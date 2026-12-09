@@ -39,7 +39,6 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -97,14 +96,14 @@ class UserLifecycleListenerTest {
         SessionManagement management = assemble(true);
         model.alwaysAnswer("Answered.");
         Session first = stored(management.open(SessionSpec.of(ADA, LEAD)));
-        Session second = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, LEAD));
+        Session second = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, LEAD));
         List<SessionLifecycleEvent> bobHeard = new CopyOnWriteArrayList<>();
         try (Subscription adas = management.listen(ADA, heard::add);
              Subscription bobs = management.listen(BOB, bobHeard::add)) {
-            Session later = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, LEAD));
-            Session ofBob = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(BOB, LEAD));
+            Session later = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, LEAD));
+            Session ofBob = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(BOB, LEAD));
             for (Session session : List.of(first, second, later, ofBob)) {
-                runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hello?");
+                SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?");
             }
 
             for (Session session : List.of(first, second, later)) {
@@ -130,7 +129,7 @@ class UserLifecycleListenerTest {
             management.listen(ADA, closed::add).close();
 
             Session session = stored(management.open(SessionSpec.of(ADA, LEAD)));
-            runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hello?");
+            SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?");
 
             await(() -> heard.contains(new SessionLifecycleEvent.StatusChanged(session.id(), SessionStatus.IDLE)));
             assertThat(closed).isEmpty();
@@ -145,7 +144,7 @@ class UserLifecycleListenerTest {
         management.listen(ADA, heard::add);
 
         Session session = stored(management.open(SessionSpec.of(ADA, LEAD)));
-        runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(session.id(), "Hi."));
+        SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "Hi."));
         await(() -> heard.contains(new SessionLifecycleEvent.StatusChanged(session.id(), SessionStatus.IDLE)));
         management.rename(session.id(), "Owls");
         Session fork = stored(management.fork(session.id()));
@@ -173,7 +172,7 @@ class UserLifecycleListenerTest {
                 .answer("Started it.");
         operator.hold(operatorMayAsk).callTool("d1", "deploy", Map.of());
 
-        Turn leadTurn = runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(lead.id(), "Have it run."));
+        Turn leadTurn = SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(lead.id(), "Have it run."));
         assertThat(leadTurn.status()).isEqualTo(TurnStatus.COMPLETED);
         assertThat(turnService().findUnfinishedTurn(lead.id())).as("no turn of the lead is under way").isEmpty();
         operatorMayAsk.complete(null);
@@ -191,7 +190,7 @@ class UserLifecycleListenerTest {
         operator.answer("Ran it.");
         model.answer("Noted.");
         Turn waiting = turnService().findUnfinishedTurn(below.id()).orElseThrow();
-        runtime.get(SessionRuntime.class).turnService().resume(waiting.id(), InterruptionAnswer.approve("d1"));
+        SessionRuntimeUnderneath.of(runtime).turnService().resume(waiting.id(), InterruptionAnswer.approve("d1"));
 
         await(() -> turnService().getSessionStatus(lead.id()) == SessionStatus.IDLE
                 && heard.getLast().equals(new SessionLifecycleEvent.StatusChanged(lead.id(), SessionStatus.IDLE)));

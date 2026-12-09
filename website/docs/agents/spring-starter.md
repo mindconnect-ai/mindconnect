@@ -87,17 +87,23 @@ WorldClock worldClock() {
 }
 
 @Bean
-CommandLineRunner askOnce(SessionRuntime runtime) {
+CommandLineRunner askOnce(ScopedManagement management) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                 .withDescription("Answers briefly.")
                 .withInstructions("You answer in one sentence.")
                 .withTools("current_time");
-        Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-        System.out.println(runtime.turnService().ask(session.id(), "What time is it in Canberra?"));
+        try (ManagedSessionHandle session = management.openSession(SessionSpec.of(assistant))) {
+            System.out.println(session.ask("What time is it in Canberra?"));
+        }
     };
 }
 ```
+
+`ScopedManagement` is the management runtime seen from the scope of the calling thread
+(`managementRuntime.current()`): in a web request the namespace and user the server's filter bound,
+in an application without the namespace starter its one namespace (`mindconnect.namespace`, `local`
+by default). A handle it opens keeps the scope it was opened in.
 
 A tool that changes something asks before it runs; in a `CommandLineRunner` nobody answers, so use
 reading tools or a `PermissionRule` bean. The whole rule:
@@ -107,8 +113,10 @@ reading tools or a `PermissionRule` bean. The whole rule:
 
 Each export is the runtime's own service, `registry.get(X.class)` on the registry the starter built:
 
-- the runtime: `SessionRuntime`, `PluginRegistry`, and the two services, `SessionService` and
-  `TurnService`, which a bean that works with sessions or turns injects instead of the runtime;
+- the runtime: `ManagementRuntime` (closed with the context), `ScopedManagement` — its
+  `current()`, which follows the calling thread's scope —, `PluginRegistry`, and the two services,
+  `SessionService` and `TurnService`, for a bean that works with sessions or turns as such, in the
+  calling thread's scope;
 - management: `AgentManagement`, `SessionManagement`, `ToolActivation`, `ToolRegistry`,
   `ToolRepository` (on files), `SkillRepository`, `UserSkillDirectory`, `MemoryCompaction`,
   `TodoListService`, `UserMemoryService`, `UserHome`, `WorkingDirBrowser`, `WorkingDirPolicy`;

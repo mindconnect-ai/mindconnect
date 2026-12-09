@@ -47,7 +47,6 @@ import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
 import ai.mindconnect.llm.gateway.LlmGatewayPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -77,6 +76,7 @@ import ai.mindconnect.user.plugin.UserPlugin;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.SettingSource;
@@ -311,10 +311,19 @@ public class SessionAutoConfiguration {
                         .equals(annotated.getFactoryMethodMetadata().getDeclaringClassName());
     }
 
-    /** The session runtime; the application runtime closes it. */
+    /** The management runtime; the application runtime closes it. */
     @Bean(destroyMethod = "")
-    SessionRuntime sessionRuntime(ApplicationRuntime runtime) {
-        return runtime.sessionRuntime();
+    ManagementRuntime managementRuntime(ApplicationRuntime runtime) {
+        return runtime.managementRuntime();
+    }
+
+    /**
+     * The management runtime seen from the scope of the calling thread ({@link ManagementRuntime#current()}):
+     * in a web request the scope the server's filter bound, else the runtime's own.
+     */
+    @Bean
+    ScopedManagement scopedManagement(ManagementRuntime runtime) {
+        return runtime.current();
     }
 
     /** The registry the runtime's plugins were installed in, started; the application runtime closes it. */

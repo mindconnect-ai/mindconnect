@@ -133,7 +133,7 @@ class ToolPermissionTableTest {
                 .permissionRule(rules);
         builder.permissionMode(mode);
         try (ManagementRuntime runtime = builder.build()) {
-            return resultOf(model, once(runtime.get(SessionRuntime.class), agent).waitsForAnswer());
+            return resultOf(model, once(SessionRuntimeUnderneath.of(runtime), agent).waitsForAnswer());
         }
     }
 

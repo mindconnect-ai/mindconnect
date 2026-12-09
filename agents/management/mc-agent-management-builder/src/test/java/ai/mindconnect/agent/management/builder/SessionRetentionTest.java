@@ -49,7 +49,6 @@ import ai.mindconnect.schema.Schema;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -106,11 +105,11 @@ class SessionRetentionTest {
                 SkillRepository.class, () -> new InMemorySkillRepository(into.get(ScopeSupplier.class))))).build()) {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
-            runtime.get(SessionRuntime.class).turnService().ask(idle.id(), "Hi.");
-            Session child = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.forkOf(idle).childOf(idle.id()));
+            SessionRuntimeUnderneath.of(runtime).turnService().ask(idle.id(), "Hi.");
+            Session child = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.forkOf(idle).childOf(idle.id()));
             Session waiting = open(runtime);
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
-            assertThat(runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(waiting.id(), "Deploy it.")).waitsForAnswer()).isTrue();
+            assertThat(SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(waiting.id(), "Deploy it.")).waitsForAnswer()).isTrue();
 
             assertThat(SessionRetentionPlugin.retention(registry)).isEqualTo(Duration.ofHours(24));
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofHours(23)))).isZero();
@@ -131,7 +130,7 @@ class SessionRetentionTest {
         try (ManagementRuntime runtime = installation().build()) {
             Session session = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
-            runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hi.");
+            SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hi.");
 
             assertThat(SessionRetentionPlugin.retention(registry)).isZero();
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofDays(3650)))).isZero();
@@ -146,12 +145,12 @@ class SessionRetentionTest {
                 .setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1)).build()) {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
-            runtime.get(SessionRuntime.class).turnService().ask(idle.id(), "Hi.");
+            SessionRuntimeUnderneath.of(runtime).turnService().ask(idle.id(), "Hi.");
             Session root = open(runtime);
-            Session child = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.forkOf(root).childOf(root.id()));
+            Session child = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.forkOf(root).childOf(root.id()));
             Thread.sleep(50);
             model.add(TurnMessage.assistant("Still here."));
-            runtime.get(SessionRuntime.class).turnService().ask(child.id(), "Are you there?");
+            SessionRuntimeUnderneath.of(runtime).turnService().ask(child.id(), "Are you there?");
             Instant rootActive = root.createdAt();
             Instant childActive = runtime.in(Scope.local()).sessionManagement().getMessages(child.id()).stream()
                     .map(ManagedMessage::sentAt).max(Instant::compareTo).orElseThrow();
@@ -231,6 +230,6 @@ class SessionRetentionTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, OPERATOR));
+        return SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, OPERATOR));
     }
 }

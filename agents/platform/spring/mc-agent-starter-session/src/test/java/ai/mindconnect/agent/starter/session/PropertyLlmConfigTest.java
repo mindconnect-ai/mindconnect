@@ -29,7 +29,8 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.jackson.JsonMapperCustomizer;
 import ai.mindconnect.llm.adapter.env.LlmConfigResolver;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
@@ -98,13 +99,13 @@ class PropertyLlmConfigTest {
     @Test
     void an_agent_naming_a_config_of_the_properties_answers_on_it_and_nothing_is_stored() {
         application().run(context -> {
-            SessionRuntime runtime = context.getBean(SessionRuntime.class);
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            SessionService sessions = context.getBean(SessionService.class);
+            Session session = sessions.open(SessionSpec.of(ASSISTANT));
 
-            assertThat(runtime.turnService().ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
+            assertThat(context.getBean(TurnService.class).ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
             // The first turn starts the title in the background; until it is stored, the model may still be
             // asked and the session's file may still be written.
-            assertThat(titleOf(runtime, session.id())).isEqualTo("Canberra.");
+            assertThat(titleOf(sessions, session.id())).isEqualTo("Canberra.");
             assertThat(asked).as("the answer, then the title").containsExactly(
                     "gpt-6-luna not-a-real-key https://api.openai.com",
                     "gpt-6-luna not-a-real-key https://api.openai.com");
@@ -140,10 +141,10 @@ class PropertyLlmConfigTest {
                         .hasMessageStartingWith("mindconnect.llm.configs.luna.provider 'openia' is no provider"));
     }
 
-    private static String titleOf(SessionRuntime runtime, SessionId sessionId) throws InterruptedException {
+    private static String titleOf(SessionService sessions, SessionId sessionId) throws InterruptedException {
         Instant deadline = Instant.now().plus(Duration.ofSeconds(10));
         while (Instant.now().isBefore(deadline)) {
-            Object title = runtime.sessionService().findSession(sessionId).orElseThrow().metadata().get(SessionTitleGeneratorPlugin.TITLE);
+            Object title = sessions.findSession(sessionId).orElseThrow().metadata().get(SessionTitleGeneratorPlugin.TITLE);
             if (title != null) {
                 return title.toString();
             }

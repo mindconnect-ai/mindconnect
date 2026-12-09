@@ -12,14 +12,14 @@ import org.springframework.context.annotation.Bean;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /**
  * The smallest Spring Boot application with an agent. The reader learns what the starter bundle
- * ({@code mc-agent-starter-bundle}) hands a Spring application — the {@code SessionRuntime} bean, among
- * others — and the few things the application still says itself: the properties in
+ * ({@code mc-agent-starter-bundle}) hands a Spring application — the {@code ScopedManagement} bean, the
+ * management runtime seen from the scope of the calling thread, among others — and the few things the application still says itself: the properties in
  * {@code application.yaml}: no web server, the stores in memory, a data directory outside the working
  * directory, and the model under {@code mindconnect.llm.configs}, its key a reference to
  * {@code OPENAI_API_KEY}; and one tool, a bean with a {@code @ToolMethod}, which the starter puts into
@@ -52,14 +52,18 @@ public class SpringBootDemo {
         return new WorldClock();
     }
 
+    /**
+     * The {@code ScopedManagement} bean works in the scope the calling thread carries — in a web request
+     * the one the server bound, here the application's one namespace, {@code local}.
+     */
     @Bean
-    CommandLineRunner askOnce(SessionRuntime runtime) {
+    CommandLineRunner askOnce(ScopedManagement management) {
         return args -> {
             AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                     .withDescription("Answers briefly.")
                     .withInstructions("You answer in one sentence.")
                     .withTools("current_time");
-            try (SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+            try (ManagedSessionHandle session = management.openSession(SessionSpec.of(assistant))) {
                 String question = "What time is it in Canberra?";
                 System.out.println("> " + question);
                 System.out.println(session.ask(question));

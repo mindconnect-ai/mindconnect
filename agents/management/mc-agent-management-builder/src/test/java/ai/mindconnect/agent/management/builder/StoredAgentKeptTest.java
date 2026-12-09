@@ -44,7 +44,6 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -98,13 +97,13 @@ class StoredAgentKeptTest {
                             .withDescription("Helps.")
                             .withInstructions("First instructions.")));
             ManagedSession opened = runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(ADA, stored.id()));
-            Session session = runtime.get(SessionRuntime.class).sessionService().findSession(opened.id()).orElseThrow();
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().findSession(opened.id()).orElseThrow();
 
-            runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(session.id(), "One."));
+            SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "One."));
             ManagedAgent current = runtime.in(Scope.local()).agentManagement().findAgent(stored.id()).orElseThrow();
             runtime.in(Scope.local()).agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
                     agent.definition().withInstructions("Second instructions.").withModel("model-two")));
-            runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(session.id(), "Two."));
+            SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session.id(), "Two."));
 
             assertThat(model.instructions()).hasSize(2);
             assertThat(model.instructions().get(1)).contains("First instructions.").doesNotContain("Second instructions.");
@@ -126,9 +125,9 @@ class StoredAgentKeptTest {
                             .withToolBindings(ToolBinding.of("lookup"))));
             SessionId session = runtime.in(Scope.local()).sessionManagement().openOn(ADA, stored.id()).id();
 
-            runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(session, "One."));
+            SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session, "One."));
             registry.get(ToolRepository.class).save("lookup", new ToolSettings(false, null, null));
-            runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(session, "Two."));
+            SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(session, "Two."));
 
             assertThat(model.offered().get(0)).contains("lookup");
             assertThat(model.offered().get(1)).as("the switch is the installation's, not the session's")
@@ -159,13 +158,13 @@ class StoredAgentKeptTest {
                     """.formatted(stored.id().value(), stored.id().value()));
             SessionId old = SessionId.of("old-chat");
 
-            runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(old, "One."));
+            SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(old, "One."));
             edit(runtime, stored, "Later instructions.");
-            runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(old, "Two."));
+            SessionRuntimeUnderneath.of(runtime).turnService().run(TurnRequest.text(old, "Two."));
 
             assertThat(model.instructions()).hasSize(2).allSatisfy(seen ->
                     assertThat(seen).contains("Current instructions."));
-            Session kept = runtime.get(SessionRuntime.class).sessionService().findSession(old).orElseThrow();
+            Session kept = SessionRuntimeUnderneath.of(runtime).sessionService().findSession(old).orElseThrow();
             assertThat(kept.metadata()).doesNotContainKey(ManagedSession.AGENT)
                     .containsKey(ManagedSession.AGENT_DIGEST).containsEntry(ManagedSession.TITLE, "Old chat");
             assertThat(outdated(runtime, old)).contains(SessionAgent.Outdated.AGENT_CHANGED);
@@ -181,9 +180,9 @@ class StoredAgentKeptTest {
             registry.get(SessionRepository.class).create(new Session(agentless, ADA, Optional.empty(), null,
                     Map.of(), Instant.now()));
 
-            assertThatThrownBy(() -> runtime.get(SessionRuntime.class).turnService().submit(TurnRequest.text(agentless, "One."),
+            assertThatThrownBy(() -> SessionRuntimeUnderneath.of(runtime).turnService().submit(TurnRequest.text(agentless, "One."),
                     TurnListener.NOBODY)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has no agent");
-            assertThatThrownBy(() -> runtime.get(SessionRuntime.class).turnService().submit(TurnRequest.text(SessionId.of("gone"), "One."),
+            assertThatThrownBy(() -> SessionRuntimeUnderneath.of(runtime).turnService().submit(TurnRequest.text(SessionId.of("gone"), "One."),
                     TurnListener.NOBODY)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gone");
             assertThat(model.instructions()).as("no turn was set going").isEmpty();
         }

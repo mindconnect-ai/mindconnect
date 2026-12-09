@@ -65,9 +65,9 @@ class StoredSubAgentTest {
                             .withInstructions("Lead instructions.")
                             .withSubAgents(List.of("researcher"))));
             ManagedSession opened = runtime.get(SessionManagement.class).open(runtime.get(SessionManagement.class).specOn(UserId.of("ada"), lead.id()));
-            Session session = runtime.get(SessionRuntime.class).sessionService().findSession(opened.id()).orElseThrow();
+            Session session = SessionRuntimeUnderneath.of(runtime).sessionService().findSession(opened.id()).orElseThrow();
 
-            runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Research it.");
+            SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Research it.");
 
             assertThat(model.instructions).hasSizeGreaterThanOrEqualTo(3);
             assertThat(model.instructions.get(0)).contains("Lead instructions.");

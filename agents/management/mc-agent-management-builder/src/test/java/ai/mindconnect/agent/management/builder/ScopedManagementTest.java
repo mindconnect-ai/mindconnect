@@ -28,6 +28,7 @@ import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -40,7 +41,7 @@ import ai.mindconnect.user.domain.UserTool;
 /**
  * The view {@code runtime.in(scope)} works in its scope on whatever thread calls it, without
  * {@code runIn}: its services, the sessions it opens and finds, and its listener. The handles it opens
- * are the runtime's.
+ * are the runtime's. The view {@code runtime.current()} does all that in the calling thread's scope.
  */
 @Timeout(30)
 class ScopedManagementTest {
@@ -147,6 +148,79 @@ class ScopedManagementTest {
         runtime.close();
 
         assertThat(List.of(opened, found)).noneMatch(held::holds);
+    }
+
+    @Test
+    void the_current_view_follows_the_scope_of_the_calling_thread() {
+        try (ManagementRuntime runtime = runtime()) {
+            ScopedManagement current = runtime.current();
+            runtime.in(Scope.of(ACME, ANNA)).agentManagement().create(ManagedAgent.of(ASSISTANT));
+
+            assertThat(current.getScope()).as("outside runIn").isEqualTo(Scope.local());
+            assertThat(current.agentManagement().findByName("assistant")).as("not in local").isEmpty();
+            runtime.runIn(Scope.of(ACME, ANNA), () -> {
+                assertThat(current.getScope()).isEqualTo(Scope.of(ACME, ANNA));
+                assertThat(current.agentManagement().findByName("assistant")).isPresent();
+                SessionId id = current.openSession("assistant").getSessionId();
+                assertThat(current.sessionManagement().findSession(id)).isPresent();
+                assertThat(current.findManagedSession(id)).get()
+                        .extracting(ManagedSessionHandle::getScope).isEqualTo(Scope.of(ACME, ANNA));
+            });
+            assertThat(current.getScope()).as("outside runIn again").isEqualTo(Scope.local());
+            assertThat(current.openSession(SessionSpec.of(ANNA, ASSISTANT)).getScope()).isEqualTo(Scope.local());
+        }
+    }
+
+    @Test
+    void a_handle_the_current_view_opens_keeps_the_scope_it_was_opened_in() throws Exception {
+        try (ManagementRuntime runtime = runtime()) {
+            runtime.in(Scope.of(ACME, ANNA)).agentManagement().create(ManagedAgent.of(ASSISTANT));
+
+            ManagedSessionHandle opened = runtime.runIn(Scope.of(ACME, ANNA),
+                    () -> runtime.current().openSession("assistant"));
+
+            assertThat(opened.getScope()).isEqualTo(Scope.of(ACME, ANNA));
+            assertThat(CompletableFuture.supplyAsync(() -> opened.ask("Hello?", APPROVE)).get()).isEqualTo("Answered.");
+            assertThat(opened.rename("Kept in acme").title()).contains("Kept in acme");
+            assertThat(runtime.in(Scope.of(ACME, ANNA)).sessionManagement().findSession(opened.getSessionId())
+                    .orElseThrow().title()).contains("Kept in acme");
+            assertThat(runtime.current().findManagedSession(opened.getSessionId())).as("not in local").isEmpty();
+        }
+    }
+
+    @Test
+    void the_current_view_listens_in_the_scope_of_the_calling_thread() throws InterruptedException {
+        try (ManagementRuntime runtime = runtime()) {
+            ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
+            acme.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            Ended ended = new Ended();
+            Subscription subscription = runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.current().listen(ended));
+
+            ManagedSessionHandle annas = acme.openSession("assistant");
+            ManagedSessionHandle inLocal = runtime.in(Scope.local()).openSession(SessionSpec.of(ANNA, ASSISTANT));
+            annas.ask("Hello?", APPROVE);
+            inLocal.ask("Hello?", APPROVE);
+
+            await(() -> !ended.turns.isEmpty());
+            Thread.sleep(200);      // what else might come, of the session in local
+            assertThat(ended.turns).extracting(Turn::sessionId).containsExactly(annas.getSessionId());
+            subscription.close();
+            assertThatThrownBy(() -> runtime.current().listen(new Ended())).as("local has no user")
+                    .isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
+    void the_current_view_of_a_runtime_fixed_to_one_scope_is_that_scope() {
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .scope(ScopeSupplier.fixed(Scope.of(ACME, ANNA)))
+                .without(SessionTitleGeneratorPlugin.class).build()) {
+            runtime.current().agentManagement().create(ManagedAgent.of(ASSISTANT));
+
+            assertThat(runtime.current().getScope()).isEqualTo(Scope.of(ACME, ANNA));
+            assertThat(runtime.current().openSession("assistant").getScope()).isEqualTo(Scope.of(ACME, ANNA));
+            assertThat(runtime.in(Scope.of(ACME, ANNA)).agentManagement().findByName("assistant")).isPresent();
+        }
     }
 
     /** The turns a listener was told had ended. */

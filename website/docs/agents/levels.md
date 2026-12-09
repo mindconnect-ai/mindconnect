@@ -385,7 +385,7 @@ public final class ToolBindingDemo {
 ```
 
 The Spring starter needs less code than any of them: the tool is a bean, and
-the application injects the `SessionRuntime` bean (`SpringBootDemo` in
+the application injects the `ScopedManagement` bean (`SpringBootDemo` in
 [`mc-agent-spring-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-spring-demo),
 shown on [Spring Boot starter](./spring-starter.md#the-beans-the-starter-reads)).
 

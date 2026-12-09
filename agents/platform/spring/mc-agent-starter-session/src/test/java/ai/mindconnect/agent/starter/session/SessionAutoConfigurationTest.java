@@ -8,11 +8,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ConfigurableApplicationContext;
 
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
@@ -20,6 +22,8 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.UserHome;
@@ -28,6 +32,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -136,6 +141,44 @@ class SessionAutoConfigurationTest {
                     context.getBean(SessionManagement.class).delete(session.id());
                 });
         return directory[0];
+    }
+
+    @Test
+    void the_management_runtime_and_its_view_of_the_threads_scope_are_beans_and_close_once_with_the_context() {
+        AtomicInteger closed = new AtomicInteger();
+        ConfigurableApplicationContext[] started = new ConfigurableApplicationContext[1];
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
+                .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory)
+                .withBean(ScopeSupplier.class, () -> SCOPE)
+                .withBean(JsonMapperCustomizer.class, () -> mapper -> mapper.addModule(new JavaTimeModule()))
+                // Closed when the registry is: once for each time the runtime is closed.
+                .withBean(Plugin.class, () -> new Plugin() {
+                    @Override
+                    public String name() {
+                        return "counting";
+                    }
+
+                    @Override
+                    public void install(PluginRegistry registry) {
+                        registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { });
+                    }
+
+                    @Override
+                    public void close() {
+                        closed.incrementAndGet();
+                    }
+                })
+                .run(context -> {
+                    started[0] = context.getSourceApplicationContext();
+                    ManagementRuntime runtime = context.getBean(ManagementRuntime.class);
+                    assertThat(runtime).isSameAs(context.getBean(ApplicationRuntime.class).managementRuntime());
+                    assertThat(context.getBean(ScopedManagement.class).getScope()).isEqualTo(SCOPE.get());
+                    assertThat(context.getBeanNamesForType(SessionRuntime.class)).isEmpty();
+                    assertThat(closed).hasValue(0);
+                });
+        assertThat(started[0].isActive()).isFalse();
+        assertThat(closed).as("closed once, by the application runtime").hasValue(1);
     }
 
     private static Turn awaitEnd(TurnService turns, TurnId turnId) throws InterruptedException {

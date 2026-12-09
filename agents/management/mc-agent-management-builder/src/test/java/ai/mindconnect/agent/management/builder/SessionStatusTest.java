@@ -45,7 +45,6 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -121,7 +120,7 @@ class SessionStatusTest {
         runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(hold, deploy).agent(LEAD).agent(OPERATOR).build();
         turns = registry.get(TurnService.class);
-        lead = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, LEAD));
+        lead = SessionRuntimeUnderneath.of(runtime).sessionService().open(SessionSpec.of(ADA, LEAD));
     }
 
     @AfterEach

@@ -32,7 +32,7 @@ import ai.mindconnect.user.port.in.UserToolService;
  * session runtime closes the registry. A call runs in another scope only where the scope is bound per
  * thread; a runtime fixed to one scope runs a call in that one alone.
  *
- * <p>The per-namespace work is done through the views {@link #in} hands out
+ * <p>The per-namespace work is done through the views {@link #in} and {@link #current} hand out
  * ({@link RuntimeScopedManagement}); the runtime holds what they open — the session handles, which
  * keep their scope ({@link RuntimeSessionHandle}), and the listeners on a user's sessions — and
  * closing closes them, then the session runtime.
@@ -49,6 +49,11 @@ final class PluginManagementRuntime implements ManagementRuntime {
         this.sessionRuntime = sessionRuntime;
         this.registry = registry;
         this.scope = scope;
+    }
+
+    /** The session runtime underneath, which works in the calling thread's scope; not handed out. */
+    SessionRuntime sessionRuntime() {
+        return sessionRuntime;
     }
 
     SessionService sessionService() {
@@ -126,7 +131,12 @@ final class PluginManagementRuntime implements ManagementRuntime {
         if (!(this.scope instanceof ThreadBoundScopeSupplier) && !this.scope.get().equals(scope)) {
             throw new IllegalStateException("This runtime works in " + this.scope.get() + " alone, not in " + scope);
         }
-        return new RuntimeScopedManagement(this, this.scope, scope);
+        return RuntimeScopedManagement.in(this, this.scope, scope);
+    }
+
+    @Override
+    public ScopedManagement current() {
+        return RuntimeScopedManagement.current(this, scope);
     }
 
     @Override
@@ -148,12 +158,9 @@ final class PluginManagementRuntime implements ManagementRuntime {
         return body.get();
     }
 
-    /** What the registry provides of {@code type}; for {@link SessionRuntime} the session runtime underneath. */
+    /** What the registry provides of {@code type}. */
     @Override
     public <T> T get(Class<T> type) {
-        if (type == SessionRuntime.class) {
-            return type.cast(sessionRuntime);
-        }
         return registry.get(type);
     }
 

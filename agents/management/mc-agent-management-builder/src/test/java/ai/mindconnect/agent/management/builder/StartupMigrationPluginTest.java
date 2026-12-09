@@ -36,7 +36,7 @@ class StartupMigrationPluginTest {
                 .withInstructions("You help.");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
-            SessionRuntime sessions = runtime.get(SessionRuntime.class);
+            SessionRuntime sessions = SessionRuntimeUnderneath.of(runtime);
             SessionId first = sessions.sessionService().open(SessionSpec.of(assistant)).id();
             SessionId second = sessions.sessionService().open(SessionSpec.of(assistant)).id();
 

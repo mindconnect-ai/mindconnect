@@ -17,6 +17,10 @@ import ai.mindconnect.common.Facade;
  * {@link ManagedSessionHandle}, which keeps that scope for everything done through it. Users and the
  * namespaces themselves are kept for the whole installation and are on the runtime.
  *
+ * <p>Code without a request of its own — a library, a job, a demo — names its scope with
+ * {@link #in(Scope)}. Code whose thread already carries the scope — a web request the server's filter
+ * bound — works through {@link #current()}, which follows that scope instead of holding one.
+ *
  * <p>{@link #runIn} binds a scope to the calling thread for the length of a body, for the special
  * cases that need one — a body that calls what reads the thread's scope itself.
  */
@@ -30,6 +34,16 @@ public interface ManagementRuntime extends AutoCloseable {
      * @throws IllegalStateException if the runtime is fixed to another scope
      */
     ScopedManagement in(Scope scope);
+
+    /**
+     * This runtime seen from the scope of the calling thread, whichever it is at each call: its
+     * services read the thread's scope as they are called, and a session opened, found or listened to
+     * through it is in the scope the thread carries at that moment — a handle it hands out keeps that
+     * scope, as one of {@link #in(Scope)} does. For code whose thread already carries the scope, such
+     * as a web request the server binds; code without one names its scope with {@link #in(Scope)}. On
+     * a runtime fixed to one scope it is that scope.
+     */
+    ScopedManagement current();
 
     /** The users the installation has seen, with their own variables, time zone and chosen namespace. */
     UserService userService();
@@ -47,11 +61,7 @@ public interface ManagementRuntime extends AutoCloseable {
     /** {@link #runIn(Scope, Runnable)} for a body that answers. */
     <T> T runIn(Scope scope, Supplier<T> body);
 
-    /**
-     * What a plugin of the runtime provides of {@code type}; that nothing provides it is an error.
-     * {@code SessionRuntime.class} gives the session runtime underneath, for a host that works on the
-     * sessions and turns as such — it works in the scope of the calling thread.
-     */
+    /** What a plugin of the runtime provides of {@code type}; that nothing provides it is an error. */
     <T> T get(Class<T> type);
 
     /** Stops what runs the turns and lets go of what the runtime holds; turns that are running are not waited for. */

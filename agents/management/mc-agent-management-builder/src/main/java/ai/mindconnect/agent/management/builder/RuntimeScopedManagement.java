@@ -17,50 +17,71 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.user.port.in.UserToolService;
 
 /**
- * The {@link ScopedManagement} a {@link PluginManagementRuntime} hands out: each call is made in the
- * view's scope on the runtime's services, each service handed out is the runtime's, wrapped to work in
- * that scope ({@link InScope}), and the handles it opens are held by the runtime.
+ * The {@link ScopedManagement} a {@link PluginManagementRuntime} hands out, in one of two kinds:
+ *
+ * <ul>
+ *   <li>{@link #in}: fixed to one scope — each call is made in it on the runtime's services, each
+ *       service handed out is the runtime's, wrapped to work in that scope ({@link InScope});</li>
+ *   <li>{@link #current}: following the calling thread's scope — each call is made in the scope the
+ *       scope supplier answers at that moment, and the services are the runtime's as they are, which
+ *       read the thread's scope themselves.</li>
+ * </ul>
+ *
+ * The handles either opens are held by the runtime and keep the scope they were opened in.
  */
 final class RuntimeScopedManagement implements ScopedManagement {
 
     private final PluginManagementRuntime runtime;
     private final ScopeSupplier scopeSupplier;
-    private final Scope scope;
+    /** The scope the view is fixed to; {@code null} for one that follows the thread's. */
+    private final Scope fixed;
 
-    RuntimeScopedManagement(PluginManagementRuntime runtime, ScopeSupplier scopeSupplier, Scope scope) {
+    private RuntimeScopedManagement(PluginManagementRuntime runtime, ScopeSupplier scopeSupplier, Scope fixed) {
         this.runtime = runtime;
         this.scopeSupplier = scopeSupplier;
-        this.scope = scope;
+        this.fixed = fixed;
+    }
+
+    /** A view fixed to {@code scope}, on whatever thread it is called. */
+    static RuntimeScopedManagement in(PluginManagementRuntime runtime, ScopeSupplier scopeSupplier, Scope scope) {
+        return new RuntimeScopedManagement(runtime, scopeSupplier, scope);
+    }
+
+    /** A view in the scope the calling thread carries at each call, as {@code scopeSupplier} answers it. */
+    static RuntimeScopedManagement current(PluginManagementRuntime runtime, ScopeSupplier scopeSupplier) {
+        return new RuntimeScopedManagement(runtime, scopeSupplier, null);
     }
 
     @Override
     public Scope getScope() {
-        return scope;
+        return fixed != null ? fixed : scopeSupplier.get();
     }
 
     @Override
     public AgentManagement agentManagement() {
-        return InScope.of(AgentManagement.class, runtime.agentManagement(), scopeSupplier, scope);
+        return inScope(AgentManagement.class, runtime.agentManagement());
     }
 
     @Override
     public SessionManagement sessionManagement() {
-        return InScope.of(SessionManagement.class, runtime.sessionManagement(), scopeSupplier, scope);
+        return inScope(SessionManagement.class, runtime.sessionManagement());
     }
 
     @Override
     public UserToolService userToolService() {
-        return InScope.of(UserToolService.class, runtime.userToolService(), scopeSupplier, scope);
+        return inScope(UserToolService.class, runtime.userToolService());
     }
 
     @Override
     public ManagedSessionHandle openSession(SessionSpec sessionSpec) {
+        Scope scope = getScope();
         return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionService().open(sessionSpec)));
     }
 
     @Override
     public ManagedSessionHandle openSession(String agentName) {
-        UserId user = user();
+        Scope scope = getScope();
+        UserId user = user(scope);
         return runtime.callIn(scope, () -> {
             ManagedAgent agent = runtime.agentManagement().findByName(agentName).orElseThrow(() ->
                     new IllegalArgumentException("There is no agent " + agentName));
@@ -71,17 +92,24 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public Optional<ManagedSessionHandle> findManagedSession(SessionId sessionId) {
+        Scope scope = getScope();
         return runtime.callIn(scope, () -> runtime.sessionService().findSession(sessionId)
                 .map(session -> runtime.handOut(scope, session)));
     }
 
     @Override
     public Subscription listen(SessionListener listener) {
-        user();
+        Scope scope = getScope();
+        user(scope);
         return runtime.listen(scope, listener);
     }
 
-    private UserId user() {
+    /** The runtime's {@code service}: wrapped to work in the fixed scope, as it is where the thread's is followed. */
+    private <T> T inScope(Class<T> type, T service) {
+        return fixed != null ? InScope.of(type, service, scopeSupplier, fixed) : service;
+    }
+
+    private static UserId user(Scope scope) {
         return scope.userIfAny().orElseThrow(() -> new IllegalStateException("The scope " + scope + " has no user"));
     }
 }
