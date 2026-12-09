@@ -3,6 +3,8 @@ package ai.mindconnect.agent.management.port.in;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -37,6 +39,12 @@ public interface ManagementRuntime extends SessionRuntime, AutoCloseable {
     @Override
     default SessionService sessionService() {
         return sessionRuntime().sessionService();
+    }
+
+    /** As the session runtime opens it, which closes the handle when it is closed. */
+    @Override
+    default SessionHandle openSession(SessionSpec sessionSpec) {
+        return sessionRuntime().openSession(sessionSpec);
     }
 
     AgentManagement agentManagement();

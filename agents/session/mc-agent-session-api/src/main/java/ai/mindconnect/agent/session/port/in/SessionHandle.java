@@ -2,6 +2,8 @@ package ai.mindconnect.agent.session.port.in;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
@@ -16,19 +18,24 @@ import ai.mindconnect.agent.session.domain.SessionTurnRequest;
  * One open session, held by a program: its turns are asked and streamed here without naming the
  * session each time. Every method hands on to the {@link TurnService} or the {@link SessionService}
  * of the runtime that opened it ({@link SessionRuntime#openSession}); closing lets go of every
- * listener put on the session here, the session itself stays.
+ * listener put on the session here, the session itself stays. Closing the runtime closes the handle.
  */
 public final class SessionHandle implements AutoCloseable {
 
     private final SessionService sessionService;
     private final TurnService turnService;
     private final Session session;
+    private final Consumer<SessionHandle> closed;
     private final List<Subscription> subscriptions = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean open = new AtomicBoolean(true);
 
-    public SessionHandle(SessionService sessionService, TurnService turnService, Session session) {
+    /** @param closed told once the handle is closed: how the runtime that holds it lets go of it */
+    public SessionHandle(SessionService sessionService, TurnService turnService, Session session,
+                         Consumer<SessionHandle> closed) {
         this.sessionService = sessionService;
         this.turnService = turnService;
         this.session = session;
+        this.closed = closed;
     }
 
     /** As {@link TurnService#ask(SessionId, String, Function)}, in this session. */
@@ -59,11 +66,14 @@ public final class SessionHandle implements AutoCloseable {
         subscriptions.add(sessionService.listen(session.id(), sessionListener));
     }
 
-    /** Lets go of every listener put on the session here. */
+    /** Lets go of every listener put on the session here; a second close does nothing. */
     @Override
     public void close() {
-        subscriptions.forEach(Subscription::close);
-        subscriptions.clear();
+        if (open.compareAndSet(true, false)) {
+            subscriptions.forEach(Subscription::close);
+            subscriptions.clear();
+            closed.accept(this);
+        }
     }
 
     public SessionId getSessionId() {

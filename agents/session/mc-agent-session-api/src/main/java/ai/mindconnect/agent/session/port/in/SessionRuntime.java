@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.session.port.in;
 
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.common.Facade;
 
@@ -36,9 +35,9 @@ public interface SessionRuntime extends AutoCloseable {
      */
     <T> T get(Class<T> type);
 
-    /** Opens a session as {@link SessionService#open} does, and hands it out to be asked and listened to. */
-    default SessionHandle openSession(SessionSpec sessionSpec) {
-        Session session = sessionService().open(sessionSpec);
-        return new SessionHandle(sessionService(), turnService(), session);
-    }
+    /**
+     * Opens a session as {@link SessionService#open} does, and hands it out to be asked and listened to.
+     * The handle is the runtime's: closing the runtime closes every handle still open.
+     */
+    SessionHandle openSession(SessionSpec sessionSpec);
 }

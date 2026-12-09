@@ -1,5 +1,11 @@
 package ai.mindconnect.agent.session.builder;
 
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -7,12 +13,14 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * A {@link SessionRuntime} on a started plugin registry: the session and turn services are
- * what the registry's plugins provide, and closing stops the workers and closes the registry.
+ * what the registry's plugins provide, and closing closes the open session handles, stops the workers
+ * and closes the registry.
  */
 public final class PluginSessionRuntime implements SessionRuntime {
 
     private final PluginRegistry registry;
     private final Runnable stopWorkers;
+    private final Set<SessionHandle> handles = ConcurrentHashMap.newKeySet();
 
     /**
      * @param registry    the started registry the runtime's plugins were installed in
@@ -35,7 +43,16 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
+    public SessionHandle openSession(SessionSpec sessionSpec) {
+        SessionHandle handle = new SessionHandle(sessionService(), turnService(), sessionService().open(sessionSpec),
+                handles::remove);
+        handles.add(handle);
+        return handle;
+    }
+
+    @Override
     public void close() {
+        List.copyOf(handles).forEach(SessionHandle::close);
         stopWorkers.run();
         registry.close();
     }
