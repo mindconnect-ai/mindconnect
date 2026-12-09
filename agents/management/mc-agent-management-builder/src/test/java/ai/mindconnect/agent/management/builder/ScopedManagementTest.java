@@ -118,6 +118,28 @@ class ScopedManagementTest {
     }
 
     @Test
+    void a_view_with_a_user_finds_its_own_sessions_alone_one_without_a_user_finds_every_one() {
+        try (ManagementRuntime runtime = runtime()) {
+            UserId ben = UserId.of("ben");
+            ScopedManagement annas = runtime.in(Scope.of(ACME, ANNA));
+            ScopedManagement bens = runtime.in(Scope.of(ACME, ben));
+            ScopedManagement namespace = runtime.in(Scope.of(ACME));
+            annas.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            SessionId annasSession = annas.openSession("assistant").getSessionId();
+            SessionId bensSession = bens.openSession("assistant").getSessionId();
+
+            assertThat(annas.findSession(annasSession)).as("her own").isPresent();
+            assertThat(annas.findSession(bensSession)).as("ben's, as if there were none").isEmpty();
+            assertThat(bens.findSession(annasSession)).as("anna's, as if there were none").isEmpty();
+            assertThat(namespace.findSession(annasSession)).as("without a user").isPresent();
+            assertThat(namespace.findSession(bensSession)).as("without a user").isPresent();
+            PluginManagementRuntime held = (PluginManagementRuntime) runtime;
+            assertThatThrownBy(() -> held.handOut(Scope.of(ACME, ANNA), bensSession))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
     void a_views_listener_hears_the_sessions_of_its_user_in_its_namespace() throws InterruptedException {
         try (ManagementRuntime runtime = runtime()) {
             ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));

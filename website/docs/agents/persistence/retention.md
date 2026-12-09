@@ -70,7 +70,8 @@ mindconnect:
       time-limit: 2d       # -1s: an approval waits until it is answered
 ```
 
-In code, on `ManagementRuntimeBuilder` (and, but for `sessions.retention`, on `SessionRuntimeBuilder`):
+In code, on `ManagementRuntimeBuilder` (and, but for `sessions.retention`, on `SessionRuntimeBuilder`) —
+a fragment, no demo runs it:
 
 ```java
 ManagementRuntime runtime = new ManagementRuntimeBuilder()

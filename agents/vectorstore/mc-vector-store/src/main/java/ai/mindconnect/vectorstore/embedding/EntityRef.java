@@ -43,6 +43,11 @@ public record EntityRef(EntityType type, String source, String container, String
         return new EntityRef(EntityType.FILE, FILE_STORE, "", fileId);
     }
 
+    /** The same entity, lying in {@code container}: a mail folder, a calendar, a todo list. */
+    public EntityRef withContainer(String container) {
+        return new EntityRef(type, source, container, id);
+    }
+
     /** The same kind of entity from the same source, lying in {@code container} under {@code id}. */
     public EntityRef movedTo(String container, String id) {
         return new EntityRef(type, source, container, id);

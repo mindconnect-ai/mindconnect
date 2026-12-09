@@ -14,9 +14,8 @@ agent or one account to the next.
 
 ## A tool switched on for one user
 
-In an installation (`ManagementRuntimeBuilder`, [Many users and namespaces](./many-users.md)) a tool
-of the registry can be switched on for one user alone, without any agent naming it. `UserToolDemo`
-puts its own tool into the registry with `tool(…)` and switches it on for anna, not for bob:
+In an installation ([Many users and namespaces](./many-users.md)) a tool from the registry can be
+switched on for one user alone, without any agent naming it. From `UserToolDemo`:
 
 ```java
 try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
@@ -27,19 +26,13 @@ try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
 }
 ```
 
-The row is kept with the user, so a new runtime over the same data directory still offers it;
-`setEnabled(id, false)` takes it out again. A tool a user switches on must be in the tool registry:
-a `ToolFactory` or `MultiToolProvider` on the class path (`META-INF/services`), a tool given to
-`tool(…)`, or an MCP server's ([MCP servers](./mcp.md)). In the Admin UI a user does the same on the
-[My tools](./admin-ui/index.md#my-tools) tab.
+The choice is stored with the user; `setEnabled(id, false)` switches it off again. In the Admin UI
+a user does the same on the [My tools](./admin-ui/index.md#my-tools) tab.
 
 ## One tool, several uses: names, fixed and required parameters
 
-An agent can use one tool under a name of its own, with parameters fixed in advance, with
-parameters made required, and with a description of its own — the tool itself stays as it is. The
-agent says so in its `ToolBinding`s:
-
-From `ToolBindingDemo`:
+An agent can use one tool under a name of its own, with parameters fixed or made required. From
+`ToolBindingDemo`:
 
 ```java
 static final AgentDefinition CLERK = AgentDefinition.of("clerk", "gpt-6-luna")
@@ -54,152 +47,70 @@ static final AgentDefinition CLERK = AgentDefinition.of("clerk", "gpt-6-luna")
                         .withRequiredParameter("year"));
 ```
 
-
-| Method | What the model sees | What the tool gets |
-| --- | --- | --- |
-| `forTool("search_archive")` | the tool under the binding's name, `search_contracts` | the call, as `search_archive` |
-| `withFixedParameter("collection", "contracts")` | no `collection` parameter | `collection = contracts`, whatever the model sent |
-| `withRequiredParameter("year")` | `year` among the required parameters | nothing, when a call leaves `year` out: the model reads that it is required and calls again |
-| `withDescription("…")` | this description in place of the tool's | — |
-| `withNeedsApproval(true)` | — | the call only after a person approved it |
-| `withMaxResultChars(2000)` | a long result 2000 characters at a time, the rest with `fetch_tool_result` | — |
-
-`tool()`, `fixedParameters()` and `requiredParameters()` read them back. They are stored under
-the binding's `overrides` (`tool`, `fixedParameters`, `requiredParameters`; `params` and
-`requiredParams` from before @mc.version@ are still read), so an agent written as JSON reads the same. `withTools("a", "b")` and
-`withToolBindings(…)` on `AgentDefinition` each set all of an agent's tools: a plain tool beside configured ones is
-`ToolBinding.of("glob")` in the same list.
-
-The name, the fixed and required parameters and the description take effect on every level, with the
-same wrappers (`BoundToolResolver` in `mc-agent-loop`): where a tool is made for the agent from the
-**tool registry** — in an installation (`ManagementRuntimeBuilder`, the Spring starters, the Admin UI)
-and in a session runtime with the tool registry plugin — and for the tools a loop (`AgentLoopBuilder`)
-or a `SessionRuntimeBuilder` is handed (`tool(…)`, `toolResolver(…)`, `mcpServer(…)`, `builtInTools(…)`).
-They shape the tools a loop or a session brings of its own the same way — the skill tool and the sub-agent
-tools, in a session also `fetch_tool_result`, `tool_search`, `view_attachment` and `ask_user`: an alias
-replaces the tool's name in the offer (its own name stays only where a binding names it too), and a call under
-the alias runs the tool and carries it (`ToolCall.tool()`), in the history too. Permission rules and
-remembered approvals name the tool, never an alias ([who may call a tool](./approvals.md#which-calls-ask)).
-A binding of such a tool offers
-nothing while there is nothing to call — `run_agent` without sub-agents, `skill` without skills — and fails
-nothing.
-Where the tools handed to the builder are the whole truth — a loop, or a session runtime without the
-tool registry plugin — a binding that renames, fixes, requires or describes a tool there is not fails:
-the loop's `build()`, or in a session the agent's first turn, where every source of tools is known; the
-message names the binding and the tools there are. Where a tool registry decides which tools there are —
-an installation, or a session runtime with the tool registry plugin — a missing tool never fails a turn,
-whatever its binding says: a tool the installation switched off (`tools.disabled`, an extension switched
-off in the namespace) is left out of the offer with one info line per agent and tool, and a tool no source
-of the runtime provides at all (a typo, a module not deployed) with one warning per agent and tool; the
-agent runs with the tools there are. A binding by name alone still picks any tool — one of an MCP server, say. A loop does
-not page results, so `withMaxResultChars` takes effect in a session with `ToolResultPlugin` and in an
-installation; on a loop it fails `build()`. `ToolBindingAgentLoopDemo` in `mc-agent-loop-demo` runs the snippet on a loop;
-`ToolBindingDemo` in `mc-agent-management-demo` runs the snippet above and prints what the model is offered and what the tool gets.
+- The model sees `search_invoices` without a `collection` parameter and with `year` required; the
+  tool gets the call as `search_archive` with `collection = invoices`.
+- `withNeedsApproval(true)` makes a call wait for a person; `withMaxResultChars(2000)` hands over a
+  long result in [pages](./memory.md#related-how-much-of-a-tool-result-the-model-reads) (not on a bare loop).
+- The JSON keys are in [Agent definition JSON](./agent-json.md#a-tool-under-another-name-with-fixed-and-required-parameters);
+  what each level does with a binding to a missing tool is in [Capabilities](./capabilities.md#tool-bindings).
 
 ## A value per user: read it per call
 
-Some values cannot be configured once for everybody: a user may bring their
-own key for a service. Such a value is a `${VAR}` like any other and comes
-from the `EnvVarResolver` chain — the user's own variable first, then the
-namespace's, then the process's. Ask for it *per call*, never at `bind` time:
-a resolver answers for whoever the current call runs for, so a value captured
-in a field would be the first caller's.
-
-```java
-MailAccount account = MailAccount.from(env.require(EnvVarResolver.class));   // per call
-```
-
-`isAvailable()` is the wrong place for "has this user configured it?": it is
-decided once, at bind time, for the whole installation, and the first user to
-sign in would decide it for everybody. Register the tool either way and return
-an error result that says which variable is missing and where to put it — the
-user reads it in the chat and can act on it.
+A value such as a user's own API key is a `${VAR}` and comes from the `EnvVarResolver` chain: the
+user's variable first, then the namespace's, then the process's
+([Environment variables](./environment-variables.md)). Take the resolver in `bind`, but ask it
+**in every call**: it answers for whoever the call runs for, so a value kept in a field would be the
+first caller's. Do not use `isAvailable()` for "has this user set it?" — it is decided once for the
+whole installation. Return an error result that names the missing variable instead.
 
 ## Running on the user's own account: `connectionSpec()`
 
-A variable is right when an operator could set the value once for everybody.
-A **mailbox** is not: it is one account per person, and a person may have two.
-That is what a *connection* is.
-
-Declare what has to be connected, and how a user comes by it:
+A mailbox is one account per person, and a person may have two: that is a *connection*. The tool
+declares what has to be connected (excerpt from `MailAccount` in `mc-mail-imap`):
 
 ```java
-@Override
-public Optional<ConnectionSpec> connectionSpec() {
-    return Optional.of(ConnectionSpec.form("email", "Mailbox", Schema.object()
-            .prop("host",     Schema.string().description("Your IMAP server, e.g. imap.gmail.com"))
-            .prop("port",     Schema.integer().defaultValue(993))
-            .prop("user",     Schema.string())
-            .prop("password", Schema.string().format(Schema.Format.PASSWORD))
-            .require("host", "user", "password"))
-        .description("The mailbox the email tools read.")
-        .allowingSeveral());
+public static ConnectionSpec connectionSpec() {
+    return ConnectionSpec.form(PROVIDER, "Mailbox", schema())
+            .description("A mailbox the email tools read, over IMAP or POP3, and send through over SMTP. "
+                    + "Connect two and you can have one tool per mailbox.")
+            .icon("mail")
+            .allowingSeveral();
 }
 ```
 
-That declaration is the whole user interface. The **Connections** tab on the
-profile renders the card and the form from it, the sign-in check turns it into
-a notification, and `Format.PASSWORD` decides what is encrypted at rest and
-never shown again. A tool ships no screen and needs no dependency on the Admin
-UI — which is what lets a tool module live in another repository.
+This is the whole user interface: the **Connections** tab renders the form from the schema, and
+fields with `Schema.Format.PASSWORD` are stored encrypted and never shown again. A tool ships no
+screen and does not depend on the Admin UI.
 
-For a service with a real sign-in, declare that way too — both can sit on one
-card, "Connect with Google" beside "Add manually":
-
-```java
-ConnectionSpec.form("microsoft", "Microsoft", schema())
-        .acquire(Acquisition.OAuth.of("ms-graph", "Mail.Read", "Calendars.ReadWrite", "offline_access"));
-```
-
-`"ms-graph"` names an **app registration** the installation holds, not the
-connection: the operator registers it once, every user signs in to their own
-account through it, and the token is renewed on its way to a tool. Ask for
-`offline_access` (or its equivalent) or there will be no refresh token and the
-connection dies at the first expiry.
-
-`provider` (`"email"`) is **not** the tool group. Three bundles — mail,
-calendar, files — can share one `"microsoft"` connection, and keeping the two
-apart is what makes that possible.
+- A service with a real sign-in adds `.acquire(Acquisition.OAuth.of("ms-graph", "Mail.Read", …,
+  "offline_access"))`. `"ms-graph"` names an app registration the operator sets up once; every user
+  signs in to their own account through it. Without `offline_access` there is no refresh token.
+- The provider (`"email"`) is not the tool group: mail, calendar and files tools can share one
+  `"microsoft"` connection.
 
 ### Getting the connection: `ConnectedTool`
 
-The tool is *handed* the account rather than looking it up:
+The tool is handed the account instead of looking it up (excerpt from `mc-agent-tool-api`):
 
 ```java
-public final class ListMessagesTool implements ConnectedTool {
+public interface ConnectedTool extends Tool {
 
-    @Override
-    public ToolOutput execute(ToolCall call, BoundConnections connections) {
-        ToolConnection account = connections.one();
-        String host = account.value("host");          // settings and secrets alike
-        String password = account.value("password");
-        ...
-    }
-}
+    /** The tool's work, on the accounts this call was pointed at; the call no longer names them. */
+    ToolOutput execute(ToolCall call, BoundConnections connections);
 ```
 
-A decorator around the tool does four things, once, so no tool repeats them:
+`connections.one()` returns the account, and `value("host")` reads settings and secrets alike
+(`MailAccount.from(connection)` does it for the mail tools). The registry wraps the tool once, so
+no tool repeats this: it adds an `account` parameter listing exactly this user's connections (or
+none when there is nothing to choose), resolves it to the named connection or the user's default,
+and answers a call without a usable account itself, saying where to attach one. A tool with two
+ends declares two parameters with `.params(ConnectionParam.of("from", "calendar"),
+ConnectionParam.of("to", "calendar"))` and reads `connections.get("from")`.
 
-1. puts an `account` parameter into the schema — an **enum of exactly this
-   user's connections** — or leaves it out when there is nothing to choose;
-2. takes that parameter back out of the arguments;
-3. resolves it: the named connection, else the user's default;
-4. answers a call that has no usable account **without entering the tool**,
-   with the sentence that says where to attach one.
+### Several accounts
 
-A tool with two ends declares two parameters and reads them by name:
-
-```java
-ConnectionSpec.form("calendar", "Calendar", schema)
-        .params(ConnectionParam.of("from", "calendar"), ConnectionParam.of("to", "calendar"));
-// connections.get("from"), connections.get("to")
-```
-
-### Several accounts, and how an agent pins one
-
-A user with two mailboxes sees `account: "privat" | "arbeit"` and says which
-one they mean. An agent can settle it instead, with the mechanism that already
-exists for carrying one tool twice:
+A user with two mailboxes sees `account: "privat" | "arbeit"`. An agent can pin one with the same
+overrides as above:
 
 ```json
 "tools": [
@@ -208,124 +119,56 @@ exists for carrying one tool twice:
 ]
 ```
 
-`AliasTool` gives it its own name, `PinnedParamsTool` fixes the account and
-takes it out of the schema. Note that a connection key is **personal**: pin one
-only in an agent that belongs to one person, never in a definition several
-people share.
+A connection key is personal: pin it only in an agent that belongs to one person. The
+[My tools](./admin-ui/index.md#my-tools) tab does exactly this for a user's own connections.
 
-That is also exactly what a user does for themselves on the
-[My tools](./admin-ui/index.md#my-tools) tab — `UserToolSource` derives the same
-two overrides from *their* connections, and the runtime applies them to the
-agent they are chatting with. A tool does nothing to support it.
+## Who the tool works for, and in which time zone
 
-## Who the tool works for
-
-`create(ToolBinding, Optional<ToolCallScope>)` runs once per tool resolution, so
-a tool is made for the call it serves and keeps what it needs from the caller
-in its constructor; a tool never asks the thread who is calling. The
-`ToolCallScope` carries the user, the session, the agent and the session's
-directories — useful for tools whose state is per-conversation (the todo list
-above passes the session id into the tool).
-
-The caller is **empty** where nobody calls in particular: a bare agent loop,
-the tool catalog reading a description. A tool that needs no user — bash, the
-file tools, web search — works the same either way; a file tool then works
-below its configured base directory (`defaultBaseDir` in the environment). A
-tool that cannot work for nobody says so in its result, or a provider returns
-`Optional.empty()` and the tool is not offered.
-
-### Asking, delegating
-
-`execute` returns a `ToolOutput`: `ToolOutput.ok(text)` or
-`ToolOutput.failed(text)` for a result, `ToolOutput.interrupt(kind, details)`
-when the tool has a question for somebody outside: the question becomes a
-message of the turn, the call stays open — the calls beside it run on — and the
-answer is its result, without the tool being called again
-([what a call asks](./approvals.md#tools-that-need-an-approval)). And `ToolOutput.delegate(new AgentTask(agent, task))` to hand the
-call to other agents, whose answers become its result.
-
-### Times: the user's zone, not the server's
-
-A tool that reads or writes a local time — "16:16", "2026-09-22" — asks for
-the zone of the user the call runs for, never `ZoneId.systemDefault()`: the
-server often runs in UTC, and a train at 16:16 in Zurich would otherwise be
-booked two hours late. Take the resolver in `bind`, ask it in `execute`, so a
-zone the user changes on their profile page applies to the next call:
+`create(ToolBinding, Optional<ToolCallScope> caller)` runs for every call, so a tool keeps what it
+needs from the caller (user, session, agent, directories) and never asks the thread. A tool that
+shows local times asks for the user's zone, never `ZoneId.systemDefault()` (excerpt from
+`CurrentDateTimeToolFactory`):
 
 ```java
-private UserTimeZone zones = UserTimeZone.system();
-
-@Override public void bind(ToolEnvironment env) {
-    zones = UserTimeZone.of(env);            // the host's resolver, the JVM's zone without one
-}
+@Override public void bind(ToolEnvironment env) { this.userTimeZone = UserTimeZone.of(env); }
 
 @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-    UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
-    return new MyTool(() -> zones.zoneOf(user));
+    UserTimeZone resolver = userTimeZone;
+    return new CurrentDateTimeTool(Clock.systemUTC(),
+            () -> resolver.zoneOf(caller.flatMap(ToolCallScope::userId).orElse(null)));
 }
 ```
 
-Show times back in the same zone, so the model reads what it wrote. The
-system prompt already tells the model which zone that is (see
-[the user's time zone](./prompt-renderer.md#the-users-time-zone)).
+The caller is empty where nobody calls in particular (a bare loop, the catalog reading a
+description); a tool that needs a user then says so in its result, or its factory returns
+`Optional.empty()` and it is not offered. Where the zone comes from is in
+[the user's time zone](./prompt-renderer.md#the-users-time-zone). A tool that has to ask a person
+returns `ToolOutput.interrupt(…)` ([Approvals and questions](./approvals.md#tools-that-need-an-approval));
+one that hands the call to other agents returns `ToolOutput.delegate(new AgentTask(agent, task))`.
 
 ## Many tools from one source: `MultiToolProvider`
 
-`ToolFactory` is strictly 1:1 with a tool name. When one source contributes
-**several** tools — an MCP-server bundle sharing one connection
-(`gmail_search_messages`, `gmail_read_message`, …), or a dynamic set that
-changes at runtime (one tool per persisted workflow) — implement the second
-SPI instead:
+A `ToolFactory` serves one tool name. A source of several tools — an MCP bundle sharing one
+connection, or one tool per stored workflow — implements `MultiToolProvider` instead (excerpt):
 
 ```java
 public interface MultiToolProvider {
-    Set<String> toolNames();                    // what this provider serves *right now*
-    default String group() { return "general"; } // rubric + name prefix convention
+    Set<String> toolNames();
+    default String group() { return ToolFactory.DEFAULT_GROUP; }
     default void bind(ToolEnvironment env) {}
-    default boolean isAvailable() { return true; } // false hides the whole bundle
+    default boolean isAvailable() { return true; }
     Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller);
 }
 ```
 
-The lifecycle mirrors `ToolFactory` (no-arg constructor → `bind` →
-`isAvailable` → `create` per resolution), and registration is the same
-ServiceLoader mechanism with
-`META-INF/services/ai.mindconnect.agent.tool.port.out.MultiToolProvider`.
+It registers in `META-INF/services/ai.mindconnect.agent.tool.port.out.MultiToolProvider` and has
+the same lifecycle as a factory. What differs:
 
-**`bind` runs off the startup path, after the host is up.** A provider may have to reach outside the
-process — spawn a container, ask a remote catalog — and that is no reason for
-an application to wait. The registry starts every provider's `bind` on its own
-virtual thread and gives the first round a couple of hundred milliseconds
-before it carries on, which is plenty for the in-process providers and not
-enough for the others. Whoever misses that window joins the catalog the moment
-`isAvailable()` turns true; `toolNames()` and `isAvailable()` are asked live on
-every lookup, so nothing has to be told. A `bind` that throws, or one that
-leaves the provider unavailable, is tried again a few times over about a
-minute — the case worth catching is a container runtime that starts alongside
-the application rather than before it. Two consequences for a provider author:
-`bind` may run concurrently with the first lookups, so publish your state
-safely, and it may run more than once, so make it repeatable. `ToolRegistryPlugin` starts the warm-up
-when the runtime starts. A host that starts in phases can take it into its own
-hands: with `ToolRegistryPlugin.WARM_UP_AT_START` (`tools.warm-up-at-start`) set
-to `false` it calls `warmUp()` itself — the Spring runtime does that when the
-context is refreshed, so a provider asking the container for a service never
-queues behind the container's own startup.
-
-Two things are specific to providers:
-
-- **`toolNames()` and `isAvailable()` are consulted on every lookup** (catalog,
-  admin-UI dropdown, name resolution), so a provider backed by mutable data
-  re-reads its source there instead of caching in `bind` — keep both cheap (an
-  in-memory map or a directory listing, not a network round-trip, and
-  certainly not a health check). A provider that throws from `isAvailable()`
-  is taken as unavailable and logged, rather than failing the lookup for
-  everyone else.
-- **`group()` doubles as the name namespace**: by convention a provider's tool
-  names compose as `group() + "_" + localName` — group `workflow`, workflow
-  `pipeline` → tool `workflow_pipeline`; group `gmail` →
-  `gmail_search_messages`.
-
-`create` returns `Optional.empty()` for names it doesn't serve; the registry
-then asks the next provider. `isAvailable() == false` (e.g. credentials
-missing) makes the entire bundle disappear.
-
+- `toolNames()` and `isAvailable()` are asked on every lookup, so read the source there and keep
+  them cheap (no network). `isAvailable() == false`, or an exception from it, hides the whole bundle.
+- `bind` runs on its own virtual thread after startup and is retried for about a minute when it
+  fails, so it may run alongside the first lookups and more than once. A host that starts in phases
+  sets `tools.warm-up-at-start` to `false` and calls `ToolRegistryPlugin.warmUp()` itself, as the
+  Spring runtime does.
+- Tool names are `group() + "_" + localName` by convention (`gmail_search_messages`); `create`
+  returns `Optional.empty()` for a name it does not serve.

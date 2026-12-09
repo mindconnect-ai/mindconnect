@@ -9,6 +9,8 @@ import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.IndexedEntity;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
 import ai.mindconnect.vectorstore.tools.DirectIngestion;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.vectorstore.tools.IndexDefinition;
 import ai.mindconnect.vectorstore.tools.EntitySelector;
 import ai.mindconnect.vectorstore.tools.FileTextReader;
@@ -71,7 +73,7 @@ public class VectorStoreService {
     /** Where a call works — every store call names the namespace. */
     private final ai.mindconnect.common.env.EnvVarResolver environment;
     /** The host's mapper factory, for an ingest workflow's JSON support. */
-    private final JsonMapperFactory json;
+    private final PluginRegistry pluginRegistry;
     /** How an upload becomes the text that is ingested, as {@code vector_ingest_file} reads a file. */
     private final FileTextReader fileText;
 
@@ -81,9 +83,9 @@ public class VectorStoreService {
                               @Value("${mindconnect.tools.base-dir:#{systemProperties['user.home']}}")
                               String toolsBaseDir,
                               ObjectProvider<ai.mindconnect.common.env.EnvVarResolver> environment,
-                              JsonMapperFactory json,
+                              PluginRegistry pluginRegistry,
                               ObjectProvider<DocumentTextReader> documentReader) {
-        this.json = json;
+        this.pluginRegistry = pluginRegistry;
         // The app's own reader, if it has one, before the ones on the class path: Tika's where
         // mc-agent-tools-document is there, plain text otherwise.
         this.fileText = FileTextReader.chained(Optional.ofNullable(documentReader.getIfAvailable()));
@@ -321,15 +323,17 @@ public class VectorStoreService {
             if (stored != null) {
                 params.put("file_id", stored.id().value());
             }
-            WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(json))
+            WorkflowResult result = new WorkflowExecutorService(SpiWorkflowContextFactory.create(pluginRegistry.get(JsonMapperFactory.class)))
                     .withEnvironment(environment.shared()::asMap)
                     .executeWorkflow(workflow, params);
             return safeName + ": " + summarize(result);
         }
         String text = fileText.read(target);
         String owner = store.settings().owner();
-        return DirectIngestion.ingest(store, ref, owner == null ? null : UserId.of(owner),
-                stored != null ? "1" : VectorTools.version(List.of(new VectorStore.TextChunk(text, Map.of()))), safeName, text);
+        DirectIngestion ingestion = DirectIngestion.countingWith(pluginRegistry.find(TokenCounter.class));
+        // A stored file never changes: embedded again only when the chunker does; an upload whenever its text does too.
+        return ingestion.ingest(store, ref, owner == null ? null : UserId.of(owner),
+                stored != null ? ingestion.version() : ingestion.version(text), safeName, text);
     }
 
     /**

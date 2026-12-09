@@ -49,6 +49,11 @@ public record MetadataField(EntityType type, String key, Kind kind) {
         }
     }
 
+    /** The field {@code key} of {@code type}'s entities, compared as {@code kind} says. */
+    public static MetadataField of(EntityType type, String key, Kind kind) {
+        return new MetadataField(type, key, kind);
+    }
+
     /**
      * The value as it is stored: a number as written, an instant in the fixed
      * UTC form.

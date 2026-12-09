@@ -62,118 +62,61 @@ private static LlmPrompt inGerman(LlmPrompt prompt) {
 }
 ```
 
+`MODEL_CALL` runs for every model call the session makes, not only the rounds of a turn: the
+session title, the summary memory makes of a history, a response reviewer. `ModelCall.purpose()`
+says which — `ModelCall.TURN` or the name of the plugin that asks — and the context names no turn for
+a call that belongs to none. A hook that keeps data from the model therefore keeps it from every
+call; one that shapes the agent's conversation checks the purpose. `call.prompt().withLastUserMessage(…)`,
+`withHistory(…)`, `TurnMessage.withText(…)` and `LlmAnswer.withMessages(…)` change a prompt or an
+answer without rebuilding it.
+
 `RedactionDemo` goes further with a plugin of its own, `RedactionPlugin`: names, e-mail addresses and
 phone numbers are replaced by placeholders on the way to the model — in the streamed pieces too — and
-put back on the way out, so the tool and the user see the originals.
+put back on the way out, so the tool and the user see the originals. It is an `around` hook, which
+reaches what is streamed as well: `call.listener()` is where the pieces of the answer go, and
+`next.apply(call.with(listener))` hands the model a listener that changes them on their way. A piece
+may end in the middle of a word the hook replaces; the hook holds such a tail back until the next
+piece completes it, and hands on what is left once `next.apply` returns.
 
 ## Writing a plugin
 
-A plugin provides services, contributes to the lists the runtime collects, and
-hooks into what the runtime does:
+What a plugin is, the registry it is installed in and the order of installation are on
+[Plugins and the plugin registry](./plugins.md); every point a hook can attach to is on
+[Hook points](./hook-points.md). The steps:
 
-```java
-public final class AuditPlugin implements Plugin {
+1. **Write a class implementing `Plugin`**, with a stable name and an `install` that registers what
+   it brings. From `RedactionPlugin` (excerpt):
 
-    @Override public String name() { return "audit"; }
+   ```java
+   @Override
+   public String name() {
+       return "redaction";
+   }
 
-    @Override public void install(PluginRegistry registry) {
-        registry.provide(AuditLog.class, () -> new FileAuditLog(dir));          // one answer per type, made on first use
-        registry.contribute(SessionToolResolver.class, new AuditTools());        // many of a kind: every plugin's is kept
-        registry.listen(SessionHook.TOOL_CALL, (invocation, output) ->           // heard, without a say
-                registry.get(AuditLog.class).called(invocation.call().toolName()));
-        registry.after(SessionHook.INSTRUCTIONS, (context, text) -> text + "\n\nEvery tool call is logged.");
-    }
-}
-```
+   @Override
+   public void install(PluginRegistry registry) {
+       registry.around(SessionHook.MODEL_CALL, (call, next) -> {
+   ```
 
-- Services are **lazy singletons**: `provide` takes a supplier, `get` and
-  `find` resolve it once. Providing a type again replaces the earlier answer;
-  to decorate one, ask for it first and provide your wrapper around it.
-- The hook points are in `SessionHook`: `INSTRUCTIONS`, `TOOL_OFFER`,
-  `TOOL_CALL`, `MODEL_CALL`, `ANSWER`, `TURN_INPUT`, `TURN_AGENT`, `TURN_END` — each with
-  `before`, `after`, `around` and `listen` — and `INTERRUPTION_ANSWER`, told once for the answer
-  that counts to a call's question (approval, rejection, reply or the time limit's rejection), with
-  who gave it and when; it observes and cannot change the answer. One hook needs no class of its
-  own: `builder.plugin(Plugin.before(SessionHook.MODEL_CALL, call -> …))`, and
-  likewise `Plugin.around(…)` and `Plugin.after(…)`.
-- **Order.** Contributions and hooks are kept in their order: a number, the
-  lower first. One that states none stands at `Ordered.DEFAULT` (0), and of one
-  order the one installed first stays first — so nothing moves where nobody
-  states an order. A class states it by implementing `Ordered`; a lambda gets
-  it from `contribute(type, contribution, order)`, `before/after/around(point,
-  hook, order)` or `Plugin.before/after/around(point, hook, order)`, the given
-  number counting in place of one the object states. `Ordered.FIRST` (-1000)
-  and `Ordered.LAST` (1000) leave room on both sides (`FIRST - 1` still comes
-  before). What "first" means is the type's business: the first resolver that
-  knows a tool, skill or agent name wins; the first `ModelSettingsResolver`'s
-  layers are the strongest (the default model stands at `LAST`, the weakest);
-  listeners and guards are told in order; before-hooks run in order, the
-  around-hooks nest with the first outermost, the after-hooks run in reverse.
-  Two things have no order: a service, where the later `provide` replaces the
-  earlier, and a permission rule's effect, where the strongest rule of every
-  source holds ([which calls ask](./approvals.md#which-calls-ask)).
-  `INSTRUCTIONS`, `TOOL_OFFER` and `MODEL_CALL` run in a wrapper the runtime
-  puts around the one `ModelGateway` for each turn; the same port a bare loop
-  asks, so a loop never sees a hook.
-- `MODEL_CALL` runs for every model call the session makes, not only the rounds
-  of a turn: the session title, the summary memory makes of a history, a
-  response reviewer. `ModelCall.purpose()` says which — `ModelCall.TURN`, or the
-  name of the plugin that asks (`session-title`, `memory`, `response-review`) —
-  and the context names no turn for a call that belongs to none. A hook that
-  keeps data from the model therefore keeps it from every call; one that shapes
-  the agent's conversation checks the purpose. `call.prompt().withLastUserMessage(…)`,
-  `withHistory(…)`, `TurnMessage.withText(…)` and `LlmAnswer.withMessages(…)`
-  change a prompt or an answer without rebuilding it.
-- An `around` hook on `MODEL_CALL` reaches what is streamed as well:
-  `call.listener()` is where the pieces of the answer go, and
-  `next.apply(call.with(listener))` hands the model a listener that changes them
-  on their way. A piece may end in the middle of a word the hook replaces; the
-  hook holds such a tail back until the next piece completes it, and hands on
-  what is left once `next.apply` returns (`RedactionPlugin` in the session demos).
-- What a plugin needs of another it asks the registry for, on first use — so
-  the order of installation matters only where one replaces another's service
-  or adds to the prompt after it.
+   One hook or a few services need no class: `Plugin.before(point, hook)` as above, or
+   `Plugin.of(name, registry -> …)`.
 
-### Settings a plugin reads
+2. **Hand it to the builder** with `plugin(…)`, as `RedactionDemo` does:
 
-A plugin reads named settings instead of taking them in its constructor. It
-declares them, so the host knows which exist:
+   ```java
+   .plugin(redaction)
+   ```
 
-```java
-public final class AuditPlugin implements Plugin {
+   A plugin in a jar of its own can instead be listed in
+   `META-INF/services/ai.mindconnect.plugin.Plugin`
+   ([found on the class path](./plugins.md#plugins-found-on-the-class-path)); in Spring Boot it is
+   a `Plugin` bean.
 
-    static final Setting<Path> DIR = Setting.path("audit.dir", "where the audit log is written");
-    static final Setting<String> PERSISTENCE =
-            Setting.text("audit.persistence", "where audit records are kept")
-                    .sharedWith("persistence").defaultsTo("file");
+3. **Declare the settings it reads** in `settings()`
+   ([settings a plugin declares](./plugins.md#settings-a-plugin-declares)), and give their values
+   as below.
 
-    @Override public List<Setting<?>> settings() { return List.of(DIR, PERSISTENCE); }
-
-    @Override public void install(PluginRegistry registry) {
-        registry.provide(AuditLog.class, () -> new FileAuditLog(registry.setting(DIR)));
-    }
-}
-```
-
-- A setting **has a default or is required**. A required one that is not set,
-  or one set to text that cannot be read, stops the host when it starts — all
-  of them named at once, each with its plugin.
-- `sharedWith` makes a setting stand in for a shared one: `audit.persistence`
-  where it is set, `persistence` otherwise, then the default.
-- `whenNeeded()` is for a setting one case needs — a directory only when
-  things are kept on files. It is not checked at the start and is an error
-  where it is read and missing.
-- The values come from a `SettingSource` the host provides before it installs
-  its plugins: `registry.provide(SettingSource.class, () -> SettingSource.of(map))`.
-  Without one every setting has its default. A key that is set and that no
-  installed plugin declared is logged as a warning when the host starts.
-- A tool reads settings too, typed constants of the tool such as
-  `WebSearchToolFactory.API_KEY` (`tools.tavily-api-key`), through
-  `ToolEnvironment.setting(…)`; with `builtInTools(BuiltInTools.in(workspace))` the
-  builder's `setting(…)` and the `SettingSource` reach them like any plugin's.
-  `registry.settings()` lists every setting a plugin declared or a tool read.
-- Settings are text, numbers, switches and paths, fixed when the host starts.
-  An object — a data source, a clock — is a service, not a setting.
+### Giving a plugin its settings
 
 `SettingsDemo` provides a source, sets one value in code ahead of it, and lists every setting of the
 runtime:
@@ -195,6 +138,10 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
     .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
     .build()) {
 ```
+
+The `SettingSource` is provided in the registry before the runtime installs its plugins; the
+builder's `setting(…)` counts ahead of it, and `registry.settings()` lists every setting a plugin
+declared or a tool read. With `builtInTools(…)` the same values reach the built-in tools.
 
 Permission rules — which tools may run, ask or are refused — are on
 [Approvals and questions](./approvals.md#which-calls-ask); rules and model settings from

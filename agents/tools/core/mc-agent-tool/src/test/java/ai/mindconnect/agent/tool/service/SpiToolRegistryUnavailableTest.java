@@ -72,6 +72,31 @@ class SpiToolRegistryUnavailableTest {
     }
 
     @Test
+    void two_registries_of_one_runtime_say_it_once_and_another_runtime_says_it_again() {
+        UnavailableToolWarning runtimes = new UnavailableToolWarning();
+        MapToolEnvironment environment = MapToolEnvironment.builder()
+                .service(UnavailableToolWarning.class, runtimes).build();
+        try (SpiToolRegistry builtIn = keyless(environment); SpiToolRegistry toolRegistry = keyless(environment)) {
+            builtIn.resolve(ToolBinding.of("keyless_search"), Optional.empty());
+            toolRegistry.resolve(ToolBinding.of("keyless_search"), Optional.empty());
+
+            assertThat(lines("WARN")).as("one runtime").hasSize(1);
+        }
+        MapToolEnvironment another = MapToolEnvironment.builder()
+                .service(UnavailableToolWarning.class, new UnavailableToolWarning()).build();
+        try (SpiToolRegistry registry = keyless(another)) {
+            registry.resolve(ToolBinding.of("keyless_search"), Optional.empty());
+
+            assertThat(lines("WARN")).as("another runtime").hasSize(2);
+        }
+    }
+
+    private static SpiToolRegistry keyless(MapToolEnvironment environment) {
+        return new SpiToolRegistry(environment, new ServicesClassLoader(ToolFactory.class.getName(),
+                KeylessSearch.class.getName()));
+    }
+
+    @Test
     void a_tool_that_needs_a_user_is_made_for_none_without_an_error_and_a_provider_that_fails_one_is_an_error() {
         try (SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
                 MultiToolProvider.class.getName(), UsersMail.class.getName()))) {

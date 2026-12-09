@@ -39,20 +39,20 @@ try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
         .build()) {
 ```
 
-The program writes the staff handbook into the store `handbook`, one chunk per paragraph.
-`VectorStores.fromEnvironment(…)` opens the same stores the tools use; `put` embeds the chunks and
-lists the document in the store:
+The program writes the staff handbook into the store `handbook`, in chunks of up to 60 tokens
+([Splitting text](#splitting-text)). `VectorStores.fromEnvironment(…)` opens the same stores the
+tools use; `put` embeds the chunks and lists the document in the store:
 
 ```java
 static long index(ManagementRuntime runtime) {
     VectorStores stores = VectorStores.fromEnvironment(runtime.get(ToolEnvironment.class)).orElseThrow();
     VectorStore handbook = stores.open(STORE, VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);
-    List<VectorStore.TextChunk> paragraphs = Arrays.stream(resource("/handbook.md").split("\n\\s*\n"))
-            .map(String::strip)
-            .filter(paragraph -> !paragraph.isEmpty())
-            .map(paragraph -> new VectorStore.TextChunk(paragraph, Map.of("source", "handbook.md")))
+    // The runtime's counter: JTokkit's with mc-agent-plugin-jtokkit, else the estimate of four characters a token.
+    TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMaxTokens(60).withOverlapTokens(0);
+    List<VectorStore.TextChunk> chunks = chunker.chunk(resource("/handbook.md")).stream()
+            .map(text -> VectorStore.TextChunk.of(text).withMetadata(Map.of("source", "handbook.md")))
             .toList();
-    return handbook.put(handbook.documentRef("handbook.md"), null, "1", paragraphs);
+    return handbook.put(handbook.documentRef("handbook.md"), null, "1", chunks);
 }
 ```
 
@@ -67,11 +67,45 @@ static final AgentDefinition HELPDESK = AgentDefinition.of("helpdesk", "gpt-6-lu
 ```
 
 Asked how long before a holiday it must be booked, the agent searches the store and answers from
-the paragraph it finds. On file persistence the index is kept under the data directory, so a new
+the chunk it finds. On file persistence the index is kept under the data directory, so a new
 runtime over it finds the handbook again. `KnowledgeDemoTest` runs the same with a scripted model and
 an embedding model of its own, without a network. An agent can also index for itself with
 `vector_upsert` or `vector_ingest_file` ([The knowledge tools](#the-knowledge-tools)); in the Admin UI
 the **[Vector Stores](./admin-ui/vector-stores.md)** section uploads files and runs searches.
+
+## Splitting text
+
+A document is embedded in pieces: a search finds the piece that answers, not the whole document. A
+`TextChunker` splits a text — one method, `List<String> chunk(String text)` — and a program that cuts
+its own way, by headings or pages, implements it. The one that comes with `mc-vector-store-tools` is
+`DefaultChunker`: chunks of at most `maxTokens` tokens, each beginning with up to `overlapTokens`
+tokens of the one before — by default 800 and 400, as OpenAI's vector stores have it; an overlap not
+set is half the maximum, and the two may be set in either order: an overlap not less than the maximum
+is refused when the chunker is used. A chunk ends where a paragraph, a sentence, a line or a word
+ends: the text is cut into paragraphs, a paragraph too long for a chunk into sentences (`。！？` end
+one too), a sentence too long into lines, a line too long into words, and only a word longer than a
+chunk is cut inside, never inside a character; then the pieces are packed into chunks in order,
+joined by a line break where one was between them, so lists and tables keep their lines. Where the
+pieces' counts add up to more than the maximum, the joined text is counted, so that many short words
+still fill a chunk. The maximum is approximate below that: a tokenizer may count the joined text a
+few tokens higher than its pieces.
+
+Tokens are counted by a `TokenCounter`. The runtime has one: four characters a token by estimate, or
+real counts with `JtokkitTokenizerPlugin` from `mc-agent-plugin-jtokkit` (`.plugin(new
+JtokkitTokenizerPlugin())`; the Spring starters add it). `TokenCounter.ESTIMATE` is the estimate
+for a program without a runtime. `KnowledgeDemo` takes the runtime's and makes the chunks small, since
+the handbook is short:
+
+```java
+// The runtime's counter: JTokkit's with mc-agent-plugin-jtokkit, else the estimate of four characters a token.
+TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMaxTokens(60).withOverlapTokens(0);
+```
+
+`vector_ingest_file`, and the Admin UI where a store names no ingestion workflow, chunk with
+`DefaultChunker`'s defaults, counted by the runtime's `TokenCounter`. A file is embedded again when
+its text changes or the chunker does — another tokenizer, another chunk size; a stored file, whose
+text never changes, when the chunker does. A counter of its own names itself in `TokenCounter.name()`,
+which the chunker's version carries; one that can count in more than one way names the way it counts.
 
 ## The embedding index
 
@@ -83,7 +117,7 @@ owner and a version beside them, so an entity is embedded once per model and
 only again when its version changes:
 
 ```java
-EntityRef mail = new EntityRef(EntityType.MAIL, "email.freemail", "INBOX", "1712345678-42");
+EntityRef mail = EntityRef.of(EntityType.MAIL, "email.freemail", "1712345678-42").withContainer("INBOX");
 index.replace(mail, alice, etag, model, chunks);             // atomic, serialised per entity
 index.relocate(mail, mail.movedTo("Archive", "1712345699-7")); // moved, not re-embedded
 EntityRef file = EntityRef.file(storedFile.id());            // the same ref in every store that lists it
@@ -119,8 +153,8 @@ on equality, on any key. Ranges and lists need the key declared for its entity
 type, once, at startup:
 
 ```java
-index.declareField(new MetadataField(EntityType.MAIL, "received_at", MetadataField.Kind.TIMESTAMP));
-index.declareField(new MetadataField(EntityType.TODO, "priority", MetadataField.Kind.NUMBER));
+index.declareField(MetadataField.of(EntityType.MAIL, "received_at", MetadataField.Kind.TIMESTAMP));
+index.declareField(MetadataField.of(EntityType.TODO, "priority", MetadataField.Kind.NUMBER));
 
 index.search(EmbeddingQuery.ofTypes(model, EntityType.MAIL).owner(alice)
         .atLeast("received_at", "2026-09-01T00:00:00Z")
@@ -163,7 +197,7 @@ index, and a file listed by three stores, or attached to three chats, is
 embedded once. `VectorStores.open(…)` returns a `VectorStore` handle:
 
 ```java
-VectorStore store = stores.open("handbook", "knowledge", VectorStoreInstance.Scope.GLOBAL, null);   // name, template, scope, scope ref
+VectorStore store = stores.open("handbook", VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);   // name, template, scope, scope ref
 store.put(EntityRef.file(fileId), owner, "1", chunks);   // embeds unless indexed already, then lists it
 store.add(EntityRef.file(otherFileId));                  // lists an entity that is indexed
 store.search("cancellation period", 5, onlyTheseFiles, List.of(filter));
@@ -244,7 +278,7 @@ All four tools take a `store` name and speak **text only**:
 | `vector_upsert` | Embeds one file's or document's chunks and lists it in the store, replacing what it had — unless the text is the same, which is not embedded again. `type: file` names a stored file by its id (shared with every store that lists it — once indexed, it is only listed and its text is never replaced), `document` (default) text of this store alone. |
 | `vector_search` | Embeds the query, returns the top chunks of the store's entries with score and provenance — optionally among some `entities` only — by id, plus type, source or container where the id alone is ambiguous, as each hit names its entry — and `where` metadata has given values. |
 | `vector_delete_file` | Takes one file or document off the store. A stored file stays searchable in the other stores and chats that list it. |
-| `vector_ingest_file` | Path in, searchable content out: reads the file (docx/PDF/markdown via the document reader when `mc-agent-tools-document` is present, else plain text), chunks OpenAI-style (800/400) and embeds — the one-call ingestion for workflows (`glob → ForEach → vector_ingest_file`). |
+| `vector_ingest_file` | Path in, searchable content out: reads the file (docx/PDF/markdown via the document reader when `mc-agent-tools-document` is present, else plain text), chunks with `DefaultChunker` (800/400, [Splitting text](#splitting-text)) and embeds — the one-call ingestion for workflows (`glob → ForEach → vector_ingest_file`). |
 
 The seeded `file-ingestion` workflow takes an optional `file_id`: the upload
 paths pass the stored file's id, so an attached file is indexed once under it.

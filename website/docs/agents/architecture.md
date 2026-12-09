@@ -121,7 +121,7 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
 | `dataDirectory(Path)` / `setting(PersistenceSetting…)` | the sessions on files under the directory, or where the `PersistenceSetting` says — memory, files or Postgres, for every store or one ([Choosing where data is stored](./persistence/index.md)); the turns' task queue stays in memory unless a plugin such as `FileTaskQueuePlugin` provides another |
 | `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`) provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
 | `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.of(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence/custom-store.md)), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
-| `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what the plugins provide; started and closed by the runtime |
+| `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what the plugins provide; started and closed by the runtime ([the registry of a runtime](./plugins.md#the-registry-of-a-runtime)) |
 | `without(Class)` | leaves a default capability out |
 
 An agent is offered only the tools it names, so a tool handed to `tool(…)` that no agent names would
@@ -133,10 +133,9 @@ The default capabilities, each a plugin: skills, tool search, sub-agents
 guards from the session core, `mc-agent-session`, which also gives every template
 the plain facts (`agent_name`, `user_id`, `session_id`, `tools`); the date and time
 (`DateTimePlugin`), [memory](./memory.md), response reviewers and session
-titles from `mc-agent-plugins-standard`. **A plugin of a kind
-the builder installs itself takes that one's place**, in the same position —
-`.plugin(new SubAgentPlugin())` with its settings configures the sub-agents instead
-of adding a second set — and every other plugin comes after the defaults.
+titles from `mc-agent-plugins-standard`. The order they are installed in, and how a plugin of the
+program takes the place of a default of its class, is on
+[Plugins and the plugin registry](./plugins.md#install-order).
 
 ## What an installation adds
 
@@ -191,5 +190,7 @@ memories, tool settings, the migration log), `NamespacePlugin` with `FileNamespa
 its folder below the data directory, as on a server. The data of each namespace is migrated to the
 library's version the first time the namespace is bound after the build (`migrations.enabled`).
 
-How a plugin is written — services, contributions, hooks and settings — is on
+What a plugin is and the registry it is installed in — services, contributions, hooks, settings,
+start and close — is on [Plugins and the plugin registry](./plugins.md); every hook point on
+[Hook points](./hook-points.md); the steps of writing one on
 [Guards and hooks](./guards-and-hooks.md#writing-a-plugin).

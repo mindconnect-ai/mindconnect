@@ -52,14 +52,26 @@ answered are messages of the session, but the turn that waits for the answer, or
 another, lives in the task queue, and the queue keeps its tasks in memory unless a plugin brings
 another one. `FileTaskQueuePlugin` (module `mc-agent-session-taskqueue-file`) is that plugin for
 files: beside the sessions on files, it provides a queue over `mc-task-queue-file`'s stores under the
-same data directory:
+same data directory. `RestartDemo` in `agents/demo/mc-agent-session-demo` builds its runtime that way:
 
 ```java
-new SessionRuntimeBuilder()
-        .dataDirectory(dataDirectory)              // the sessions on files
-        .plugin(new FileTaskQueuePlugin())          // the turns on files too
-        // …
+private static SessionRuntime runtimeOver(Path dataDirectory) {
+    return new SessionRuntimeBuilder()
+        .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+            .withApiKey(System.getenv("OPENAI_API_KEY")))
+        .tool(Tool.of("deploy", "Deploys a version of the application to an environment.", Schema.object()
+                .prop("version", Schema.string().description("The version, such as 1.2"))
+                .prop("environment", Schema.string().description("staging or production"))
+                .require("version", "environment"),
+            arguments -> "Deployed " + arguments.get("version") + " to " + arguments.get("environment") + "."))
+        // Every deploy waits for a person's approval: the turn stops and asks.
+        .permissionRule(PermissionRule.ask("deploy"))
+        // Sessions and their messages on files under the directory: they survive a restart.
+        .dataDirectory(dataDirectory)
+        // The turns' tasks on files too (by default in memory), so a waiting turn survives a restart.
+        .plugin(new FileTaskQueuePlugin())
         .build();
+}
 ```
 
 ```

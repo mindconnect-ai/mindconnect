@@ -95,15 +95,27 @@ final class PluginManagementRuntime implements ManagementRuntime {
         return listening.start();
     }
 
-    /** A handle on a session of {@code where}, held until it or the runtime is closed. */
+    /**
+     * A handle on a session of {@code where}, held until it or the runtime is closed.
+     *
+     * @throws IllegalArgumentException for an id no session {@code where} {@link #sees sees} has
+     */
     ManagedSessionHandle handOut(Scope where, SessionId sessionId) {
-        return callIn(where, () -> handOut(where, sessionService().findSession(sessionId).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + sessionId.value()))));
+        return callIn(where, () -> handOut(where, sessionService().findSession(sessionId)
+                .filter(session -> sees(where, session))
+                .orElseThrow(() -> new IllegalArgumentException("There is no session " + sessionId.value()))));
     }
 
-    /** A handle on {@code session} of {@code where}; the listeners of its user hear it from its first turn on. */
+    /**
+     * A handle on {@code session} of {@code where}; the listeners of its user hear it from its first turn on.
+     *
+     * @throws IllegalArgumentException for a session {@code where} does not {@link #sees see}, as for none
+     */
     ManagedSessionHandle handOut(Scope where, Session session) {
         requireOpen();
+        if (!sees(where, session)) {
+            throw new IllegalArgumentException("There is no session " + session.id().value());
+        }
         listenings.forEach(listening -> listening.opened(where, session));
         ManagedSessionHandle handle = new RuntimeManagedSessionHandle(this, scope, where, session, handles::remove);
         handles.add(handle);
@@ -112,6 +124,14 @@ final class PluginManagementRuntime implements ManagementRuntime {
             requireOpen();
         }
         return handle;
+    }
+
+    /**
+     * Whether {@code where} sees {@code session} of its namespace: a scope with a user only that user's
+     * sessions, one without — the namespace's, as an admin or a job acts — every one.
+     */
+    static boolean sees(Scope where, Session session) {
+        return where.userIfAny().map(user -> user.equals(session.userId())).orElse(true);
     }
 
     private void requireOpen() {

@@ -13,19 +13,21 @@ so a program can keep its data where it already keeps everything else.
 ## Sessions in your own database
 
 A program that keeps sessions in a database of its own implements the two session ports — often in
-one object — and hands them to `SessionRuntimeBuilder` in a plugin without a class of its own:
+one object — and hands them to `SessionRuntimeBuilder` in a plugin without a class of its own.
+`OwnStorageDemo` keeps them in a few maps, its `UserStore`, which implements `SessionRepository` and
+`SessionMessageRepository`:
 
 ```java
-UserStore store = new UserStore();     // implements SessionRepository, SessionMessageRepository
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
-        .model(config)
-        .plugin(Plugin.of("user-store", registry -> {
-            registry.provide(SessionRepository.class, () -> store);
-            registry.provide(SessionMessageRepository.class, () -> store);
-        }))
-        .build()) {
-    // …
-}
+    .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+        .withApiKey(System.getenv("OPENAI_API_KEY")))
+    // In place of the sessions in memory: the program's own store, for both ports.
+    .plugin(Plugin.of("user-store", registry -> {
+        registry.provide(SessionRepository.class, () -> store);
+        registry.provide(SessionMessageRepository.class, () -> store);
+    }))
+    .build();
+     SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
 ```
 
 That is thirteen methods: seven of `SessionRepository` (`create`, `find`, `update`, `findAll`,
