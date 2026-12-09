@@ -1,0 +1,212 @@
+---
+title: Plugins and the plugin registry
+description: What a plugin is, the registry as the container of services, contributions and hooks, the order plugins are installed in, discovery through ServiceLoader, start and close, and the settings a plugin declares.
+---
+
+# Plugins and the plugin registry
+
+Every capability of the session and management runtimes is a plugin: the stores, the model, skills,
+sub-agents, permissions, memory, guards. This page explains what a plugin is and the registry it is
+installed in. The practical steps are on [Guards and hooks](./guards-and-hooks.md#writing-a-plugin);
+every place a plugin can step in is on [Hook points](./hook-points.md).
+
+The types live in `mc-plugin` (package `ai.mindconnect.plugin`); a bare `AgentLoop` has no registry.
+
+## What a plugin is
+
+A plugin is a class implementing `Plugin`: a stable `name()` and an `install(PluginRegistry)`. In
+`install` it does three kinds of things — it provides **services**, adds **contributions** and
+registers **hooks**. From the extension demo's `DemoPlugin` (excerpt):
+
+```java
+@Override
+public String name() {
+    return "demo-dungeon";
+}
+
+@Override
+public void install(PluginRegistry registry) {
+    LlmCallCounter counter = new LlmCallCounter();
+    registry.provide(LlmCallCounter.class, () -> counter);
+    registry.provide(DiceRollRepository.class, () -> rolls(registry));
+```
+
+A plugin without a class of its own is `Plugin.of(name, install)`. `OwnStorageDemo` provides its
+own store that way:
+
+```java
+.plugin(Plugin.of("user-store", registry -> {
+    registry.provide(SessionRepository.class, () -> store);
+    registry.provide(SessionMessageRepository.class, () -> store);
+}))
+```
+
+One hook needs no class either: `Plugin.before(point, hook)`, `Plugin.after(…)` and
+`Plugin.around(…)`, each optionally with an order. Each such plugin gets a name of its own, so two of
+them at one point are two plugins. From `ToolBindingDemo`:
+
+```java
+static Plugin offeredTools() {
+    return Plugin.after(SessionHook.TOOL_OFFER, (context, tools) -> {
+        tools.forEach(tool -> System.out.printf("[offered] %s: %s %s%n", tool.name(), tool.description(),
+                tool.parametersSchema()));
+        return tools;
+    });
+}
+```
+
+## Services: one answer per type
+
+A service has exactly one answer per type: the model gateway, the session store.
+
+- `provide(type, factory)` offers a **lazy singleton**. The factory runs once, on the thread that
+  first asks for it; another thread asking meanwhile waits. It may ask for other services; a factory
+  that needs its own service is an error that names the chain.
+- **The later `provide` wins.** Providing a type again replaces the earlier answer, whatever order
+  either states. When the host starts, the registry logs which plugin's service replaced which.
+- `provideDefault(type, factory)` offers a service only for the case that nobody provides the type,
+  before or after: sessions in memory until a store plugin keeps them elsewhere. Of two defaults the
+  first stays.
+- `get(type)` returns the service and fails if none is provided; `find(type)` returns an `Optional`.
+  `provides(type)` asks without making it; `supplier(type)` looks it up only when called, for a class
+  built before its service is provided or one whose service may be replaced later.
+
+To decorate a service, ask for it first and provide your wrapper around it. `DemoPlugin` does this
+with the trace store:
+
+```java
+registry.find(LlmCallTraceRepository.class).ifPresent(llmCallTraceRepository ->
+        registry.provide(LlmCallTraceRepository.class, () -> new CountingTraceRepository(llmCallTraceRepository, counter)));
+```
+
+## Contributions: one of many
+
+A contribution is one of many under a type — a tool resolver, a permission rule source, a prompt
+variable provider — and every plugin's is kept. `contribute(type, value)` adds one, `all(type)` lists
+them. From `CompanyPolicyDemo`:
+
+```java
+return Plugin.of("company-policy", registry -> registry.contribute(PermissionRuleSource.class, session -> rules));
+```
+
+Contributions and hooks stand in an **order**: a number, the lower first, and of one number the one
+installed first. One that states none stands at `Ordered.DEFAULT` (0). A class states its order by
+implementing `Ordered`; a lambda gets it from `contribute(type, value, order)` or the hook methods
+that take an `order`, and that number counts in place of one the object states. `Ordered.FIRST`
+(-1000) and `Ordered.LAST` (1000) leave room on both sides. What "first" means is the type's
+business: the first resolver that knows a tool, skill or agent name wins; the first
+`ModelSettingsResolver`'s layers are the strongest (the default model stands at `LAST`). A
+permission rule's effect has no order: the strongest rule of every source holds
+([which calls ask](./approvals.md#which-calls-ask)).
+
+## Hooks
+
+A hook steps in at a named `HookPoint`: `before` (change what goes in, or stop), `around` (wrap the
+work), `after` (change what comes out) and `listen` (observe only). The points of a turn are the
+constants of `SessionHook`; the table and how hooks of several plugins compose are on
+[Hook points](./hook-points.md).
+
+## Install order
+
+The builder installs the plugins in one list, each name once (the first of a name stays). For
+`SessionRuntimeBuilder` the order is (from `SessionPluginList`):
+
+1. the host's task queue default, the JSON mappers, `SessionPlugin`, the data directory;
+2. the plugins found on the class path (below);
+3. the model, the task queue, what was handed over in code (agents, skills, tools, guards), the
+   prompt renderer;
+4. the defaults, in the order they add to a prompt: `DateTimePlugin`, `SkillPlugin`,
+   `ToolSearchPlugin`, `SubAgentPlugin`, `PermissionPlugin`, `MemoryPlugin`, `InputGuardPlugin`,
+   `OutputGuardPlugin`, `ResponseReviewPlugin`, `SessionTitleGeneratorPlugin`;
+5. the program's own `plugin(…)`.
+
+A program's plugin **of a class the builder installs itself takes that one's place**, in the same
+position: `.plugin(new SubAgentPlugin())` configures the sub-agents instead of adding a second set.
+`without(Class)` leaves a default out. Since the program's plugins come after the stores, their
+services win over the stores'. Order matters only where one plugin replaces another's service or adds
+to the prompt after it; what a plugin needs of another it asks the registry for on first use.
+
+`ManagementRuntimeBuilder` builds on the same list and adds the installation's plugins; their order
+is on [Architecture](./architecture.md#what-an-installation-adds).
+
+## Plugins found on the class path
+
+The builders load every plugin a jar lists in `META-INF/services/ai.mindconnect.plugin.Plugin`,
+through `ServiceLoader`, sorted by name so that a run does not depend on the class path order. A
+plugin the program hands over under the same name is used instead. The extension demo's file:
+
+```text
+ai.mindconnect.extension.demo.DemoPlugin
+```
+
+The store plugins are found this way and each provides its store only where the persistence setting
+names its kind ([how a store is chosen](./persistence/how-it-works.md#how-a-store-is-chosen)). In a
+Spring Boot application a `Plugin` bean is installed as well.
+
+## Start and close
+
+- `dependsOn()` names plugin classes that must be installed before this one; a missing one fails the
+  install.
+- `requires()` names services the plugin cannot work without. Whoever provides them may come before
+  or after; when the registry starts, every missing one is named at once.
+- `start()` runs once every plugin is installed, in installation order, after the registry checked
+  the required plugins, services and settings.
+- `startWork()` runs after every plugin has started: here a plugin takes up work that runs by itself,
+  on a queue say. The builder calls it at once unless `workLater()` was given; then the host calls
+  `registry.startWork()` when its own services are ready.
+- `close()` runs when the runtime closes, in reverse installation order; one plugin that fails to
+  close does not keep the others open.
+
+## Settings a plugin declares
+
+A plugin reads named settings instead of taking them in its constructor, and declares them in
+`settings()`, so the host knows which exist. From `SubAgentPlugin` (excerpt):
+
+```java
+public static final Setting<Integer> MAX_DEPTH = Setting.number("agent.sub-agents.max-depth",
+        "how many sessions deep a sub-agent may be").defaultsTo(DEFAULT_MAX_DEPTH);
+
+@Override
+public List<Setting<?>> settings() {
+    return List.of(MAX_DEPTH);
+}
+```
+
+- A setting is made with `Setting.text`, `number`, `flag`, `path` or `duration`, and **has a default
+  or is required**. A required one that is not set, or one set to text that cannot be read, stops the
+  host when it starts — all of them named at once, each with its plugin.
+- `sharedWith(key)` makes a setting stand in for a shared one: its own key where set, the shared key
+  otherwise, then the default.
+- `whenNeeded()` is for a setting only one case needs. It is not checked at the start and is an error
+  where it is read and missing; `findSetting` reads it as an `Optional`.
+- `asSecret()` marks a key, password or token: a listing says that it is set, not what it is.
+- `registry.setting(setting)` reads a value: one set in code with `registry.set(setting, value)` (the builder's
+  `setting(…)`), else the `SettingSource` service under the setting's keys, else the default. Without
+  a `SettingSource` every setting has its default.
+- A key that is set and that no installed plugin declared is logged as a warning at the start.
+- A tool reads settings through `ToolEnvironment.setting(…)`, such as `WebSearchToolFactory.API_KEY`;
+  `registry.settings()` lists every setting a plugin declared or a tool read.
+- Settings are text, numbers, switches, paths and durations, fixed when the host starts. An object —
+  a data source, a clock — is a service, not a setting.
+
+How a program gives the values is on [Guards and hooks](./guards-and-hooks.md#giving-a-plugin-its-settings).
+
+## The registry of a runtime
+
+Each runtime has one registry, a `DefaultPluginRegistry` the builder makes. A host that wants more
+than the runtime hands out makes its own and passes it with `registry(…)`; what it installed or
+provided there before comes first, and the runtime starts and closes it. From `SessionStatusDemo`:
+
+```java
+PluginRegistry registry = new DefaultPluginRegistry();
+try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        .registry(registry)
+```
+
+```java
+TurnService turnService = registry.get(TurnService.class);
+```
+
+Without a registry of its own, a program asks the runtime: `runtime.get(Class)` on `SessionRuntime`
+and `ManagementRuntime` returns what a plugin provides — the `LlmCallTraceRepository` of the trace
+plugin, say — and fails if nothing does.

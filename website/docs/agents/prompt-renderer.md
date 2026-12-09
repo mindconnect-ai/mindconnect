@@ -38,7 +38,7 @@ Your current plan:
 
 Variables are contributed by **`PromptVariableProvider`**s. Each one returns
 a map of entries for the agent and the session at hand; a
-[plugin](./guards-and-hooks.md#writing-a-plugin) contributes one to the runtime, so
+[plugin](./plugins.md) contributes one to the runtime, so
 adding a new variable means adding a provider — no change to existing code.
 
 What ships:
