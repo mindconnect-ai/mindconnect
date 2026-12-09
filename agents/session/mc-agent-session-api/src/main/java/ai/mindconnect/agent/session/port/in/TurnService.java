@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.port.in;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -43,13 +44,63 @@ public interface TurnService {
      * runs out of output tokens or is cancelled — is not passed off as an empty answer: it is thrown
      * as a {@link TurnNotCompletedException}, whose outcome says which and lists what the turn asks;
      * a turn that failed is thrown as a {@link TurnFailedException}, whose failure says what went
-     * wrong. A program whose turns may ask, or that says more than text, uses {@link #run}.
+     * wrong. A program whose turns may ask answers on the spot with
+     * {@link #ask(SessionId, String, Function)}, or uses {@link #run} to answer later.
      *
      * @throws IllegalArgumentException if there is no such session, or it has no agent
      * @throws TurnRefusedException if a guard refuses the message
      */
     default String ask(SessionId sessionId, String message) {
         return run(TurnRequest.text(sessionId, message)).answered().text();
+    }
+
+    /**
+     * As {@link #ask(SessionId, String)}, with what the turn asks answered on the spot: each time
+     * the turn stops to ask, {@code answerer} answers every interruption — a tool that may not run
+     * unasked ({@link Interruption#toolApproval()}) or a question to the user — and the turn goes
+     * on, until it has an answer. The answerer runs in the calling thread, which waits for it.
+     * An answer the turn does not take, so that it still asks the same, is thrown as a
+     * {@link TurnNotCompletedException}, as is a turn that runs out of output tokens or is cancelled.
+     *
+     * @param answerer what to answer to an interruption: {@link InterruptionAnswer#approve},
+     *                 {@link InterruptionAnswer#reject}, {@link InterruptionAnswer#text} and the like
+     * @throws IllegalArgumentException if there is no such session, or it has no agent
+     * @throws TurnRefusedException if a guard refuses the message
+     */
+    default String ask(SessionId sessionId, String message,
+                       Function<Interruption, InterruptionAnswer> answerer) {
+        return answerUntilStill(run(TurnRequest.text(sessionId, message)), answerer).answered().text();
+    }
+
+    /**
+     * As {@link #ask(SessionId, String, Function)}, with the answer as a value of {@code answerType}
+     * ({@link TurnRequest#answerAs}): a record or class of strings, numbers, booleans, enums and lists.
+     *
+     * @throws IllegalArgumentException if there is no such session, it has no agent, or no schema
+     *                                  describes {@code answerType}
+     * @throws TurnFailedException if the turn failed, also when it gives no answer that fits the type
+     * @throws TurnNotCompletedException as {@link #ask(SessionId, String, Function)} throws it
+     * @throws TurnRefusedException if a guard refuses the message
+     */
+    default <T> T ask(SessionId sessionId, String message, Class<T> answerType,
+                      Function<Interruption, InterruptionAnswer> answerer) {
+        return answerUntilStill(run(TurnRequest.text(sessionId, message).answerAs(answerType)), answerer)
+                .answer(answerType);
+    }
+
+    /**
+     * Answers each stop of {@code turn} with {@code answerer} until it no longer waits, or still asks
+     * the same after an answer: then it is returned as it stands, for its caller to throw.
+     */
+    private Turn answerUntilStill(Turn turn, Function<Interruption, InterruptionAnswer> answerer) {
+        while (turn.waitsForAnswer()) {
+            Turn next = resume(turn.id(), turn.interruptions().stream().map(answerer).toList());
+            if (next.waitsForAnswer() && next.interruptions().equals(turn.interruptions())) {
+                break;
+            }
+            turn = next;
+        }
+        return turn;
     }
 
     /**

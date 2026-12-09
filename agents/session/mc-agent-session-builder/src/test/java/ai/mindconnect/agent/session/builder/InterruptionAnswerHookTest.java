@@ -17,7 +17,6 @@ import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -50,8 +49,14 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Timeout(30)
 class InterruptionAnswerHookTest {
 
-    private static final AgentDefinition AGENT = new AgentDefinition("operator", "Runs commands.", "You operate.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("operator")
+            .description("Runs commands.")
+            .instructions("You operate.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
     private static final UserId ADA = UserId.of("ada");
     private static final Duration LONG_ENOUGH = Duration.ofSeconds(10);
 

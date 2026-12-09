@@ -64,7 +64,7 @@ final class SubAgentSessionFactory implements ChildSessionFactory {
                     new IllegalArgumentException("there is no agent named " + agentTask.agentName() + " you can call"));
             // What the sub-agent leaves open of its model settings — all of them, for an agent file that names no
             // model — it runs with its caller's, as a sub-agent in a bare loop runs on its caller's model.
-            called.add(named.withModelSettings(named.modelSettings().over(caller.modelSettings())));
+            called.add(named.toBuilder().modelSettings(named.modelSettings().over(caller.modelSettings())).build());
         }
         if (depthOf(callerSession) + 1 > maxDepth) {
             throw new IllegalArgumentException("Sub-agent depth limit (" + maxDepth + ") exceeded");

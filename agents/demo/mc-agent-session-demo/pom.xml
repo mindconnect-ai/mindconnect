@@ -29,7 +29,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-bundle</artifactId>
-            <version>${project.version}</version>
             <type>pom</type>
         </dependency>
         <dependency>
@@ -48,7 +47,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-scripted-model</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

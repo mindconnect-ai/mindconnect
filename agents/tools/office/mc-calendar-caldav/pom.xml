@@ -25,7 +25,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-calendar-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -34,7 +33,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-schema</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

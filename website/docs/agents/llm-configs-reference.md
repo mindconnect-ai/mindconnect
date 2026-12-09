@@ -147,7 +147,7 @@ key but the provider and the model is optional and has the same default as in `L
 ```yaml title="application.yaml"
 mindconnect:
   llm:
-    # The config an agent runs on when it names none (optional, see below).
+    # The config a new agent gets when none is chosen (optional, see below).
     default-config: luna
     configs:
       luna:
@@ -198,9 +198,10 @@ mindconnect:
   declares as beans: an `LlmModelProvider` with its id and defaults, and an `LlmModelBundle` that serves
   its chat model under that id. `mc-agent-starter-scripted-model` is one: the provider `scripted`, for
   testing a running server without a model.
-- **The default config.** An agent whose model settings name no config runs on the one
-  `mindconnect.llm.default-config` names, stored or stated in the file; without it, on the one config of
-  `mindconnect.llm.configs` when there is exactly one. Otherwise an agent names its config.
+- **The default config.** Every agent names its config. A new agent created in the admin UI, through
+  the REST API or by a workflow step without one gets the config `mindconnect.llm.default-config`
+  names, stored or stated in the file; without it, the one config of `mindconnect.llm.configs` when
+  there is exactly one. Otherwise the config has to be chosen.
 - **Mistakes stop the start**, naming the property: an unknown provider
   (`mindconnect.llm.configs.luna.provider 'openia' is no provider; one of …`), a missing provider or
   model, a missing base URL for Azure OpenAI, an alias with more than `delegates-to`. A name with

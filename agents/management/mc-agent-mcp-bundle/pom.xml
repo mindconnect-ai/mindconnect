@@ -27,28 +27,23 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-mcp</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-gateway</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-toolregistry</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- A user's row group:mcp/<server> switches a server's tools on for that user. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-user</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-user-file</artifactId>
-            <version>${project.version}</version>
         </dependency>
     </dependencies>
 </project>

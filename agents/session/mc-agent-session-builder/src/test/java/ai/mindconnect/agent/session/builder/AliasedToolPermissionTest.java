@@ -103,7 +103,13 @@ class AliasedToolPermissionTest {
     }
 
     private static AgentDefinition agent(ToolBinding... bindings) {
-        return AgentDefinition.of("operator", "Operates.", "You operate.").withToolBindings(bindings);
+        return AgentDefinition.builder()
+                .name("operator")
+                .description("Operates.")
+                .instructions("You operate.")
+                .model("any")
+                .toolBindings(bindings)
+                .build();
     }
 
     /** One turn in which the model calls the tool; the turn as it stands once it ended or waits. */

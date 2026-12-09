@@ -24,24 +24,20 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-gateway-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- LlmModelRequestMapper, for SingleConfigLlmChatGateway. Our modules only (mc-plugin, mc-common). -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-gateway</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- LlmChatModel and LlmConfig, for asking one chat model without the routing gateway. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <dependency>

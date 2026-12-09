@@ -31,16 +31,21 @@ class AgentFormReviewerOptionsTest {
     private static ManagedAgent agent(String name, String group, List<String> reviewers,
                                       ManagedAgent.Status status) {
         return new ManagedAgent(AgentId.random(),
-                new ai.mindconnect.agent.loop.domain.AgentDefinition(name, "d", "prompt",
-                        ai.mindconnect.agent.loop.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
-                        java.util.Map.of(ResponseReviewPlugin.REVIEWERS, reviewers)),
+                ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
+                        .name(name)
+                        .description("d")
+                        .instructions("prompt")
+                        .model("cfg")
+                        .maxRounds(5)
+                        .metadata(ResponseReviewPlugin.REVIEWERS, reviewers)
+                        .build(),
                 Optional.ofNullable(group), Optional.empty(), Optional.empty(), status, Optional.empty(),
                 Optional.empty(), 0);
     }
 
     /** The values the picker offers, read off the rendered form. */
     private static List<String> reviewerOptions(ManagedAgent edited, ManagedAgent... all) {
-        var rendered = (UiStack) new AgentFormComponent(edited, new InMemoryLlmConfigRepository(LlmScopeSupplier.local()),
+        var rendered = (UiStack) new AgentFormComponent(edited, new InMemoryLlmConfigRepository(LlmScopeSupplier.local()), null,
                 List.of(all), new ObjectMapper(), null).render();
         UiForm form = rendered.getChildren().stream()
                 .filter(UiForm.class::isInstance).map(UiForm.class::cast).findFirst().orElseThrow();

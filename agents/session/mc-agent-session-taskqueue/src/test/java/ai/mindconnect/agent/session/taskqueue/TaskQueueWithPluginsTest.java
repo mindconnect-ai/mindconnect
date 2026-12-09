@@ -30,7 +30,6 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -126,12 +125,22 @@ class TaskQueueWithPluginsTest {
         }
     }
 
-    private static final AgentDefinition RESEARCHER = new AgentDefinition("researcher", "Looks things up.",
-            "You research.", ModelSettings.ofModel("small"), List.of(), 5, Map.of());
-    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Leads.", "You lead.",
-            ModelSettings.ofModel("big"),
-            List.of(ToolBinding.of("bash"), ToolBinding.of("ask_user"), ToolBinding.deferred("read_pdf")),
-            10, Map.of()).withSubAgents(List.of("researcher"));
+    private static final AgentDefinition RESEARCHER = AgentDefinition.builder()
+            .name("researcher")
+            .description("Looks things up.")
+            .instructions("You research.")
+            .model("small")
+            .maxRounds(5)
+            .build();
+    private static final AgentDefinition LEAD = AgentDefinition.builder()
+            .name("lead")
+            .description("Leads.")
+            .instructions("You lead.")
+            .model("big")
+            .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.of("ask_user"), ToolBinding.deferred("read_pdf")))
+            .maxRounds(10)
+            .subAgents(List.of("researcher"))
+            .build();
 
     private final ScriptedGateway model = new ScriptedGateway();
     /** What a hook around the model and tool calls saw of each: which kind, and whether it went through. */
@@ -448,8 +457,13 @@ class TaskQueueWithPluginsTest {
     @Test
     void instructions_are_a_template_rendered_with_what_plugins_contribute() throws InterruptedException {
         registry.contribute(PromptVariableProvider.class, (agent, in) -> Map.of("user", in.userId().value()));
-        AgentDefinition greeter = new AgentDefinition("greeter", "Greets.",
-                "You talk to {{ user }}.{% if missing %} Never shown.{% endif %}", ModelSettings.NONE, List.of(), 5, Map.of());
+        AgentDefinition greeter = AgentDefinition.builder()
+                .name("greeter")
+                .description("Greets.")
+                .instructions("You talk to {{ user }}.{% if missing %} Never shown.{% endif %}")
+                .model("any")
+                .maxRounds(5)
+                .build();
         model.script.add(TurnMessage.assistant("Hello."));
 
         awaitRest(turns.submit(TurnRequest.text(sessions.changeAgent(session.id(), greeter).id(), "Hi"), TurnListener.NOBODY));
@@ -609,11 +623,23 @@ class TaskQueueWithPluginsTest {
     @Test
     void a_message_for_a_sub_agent_whose_turn_runs_is_steered_into_it_and_the_call_does_not_wait()
             throws InterruptedException {
-        AgentDefinition operator = new AgentDefinition("operator", "Runs commands.", "You operate.",
-                ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
+        AgentDefinition operator = AgentDefinition.builder()
+                .name("operator")
+                .description("Runs commands.")
+                .instructions("You operate.")
+                .model("any")
+                .toolBindings(ToolBinding.allOf("bash"))
+                .maxRounds(5)
+                .build();
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(operator)));
-        AgentDefinition boss = new AgentDefinition("boss", "Delegates.", "You delegate.", ModelSettings.NONE,
-                List.of(), 5, Map.of()).withSubAgents(List.of("operator"));
+        AgentDefinition boss = AgentDefinition.builder()
+                .name("boss")
+                .description("Delegates.")
+                .instructions("You delegate.")
+                .model("any")
+                .maxRounds(5)
+                .subAgents(List.of("operator"))
+                .build();
         Session lead = sessions.changeAgent(session.id(), boss);
         // The sub-agent's session with a turn that waits for an approval: it has not ended.
         Session child = registry.get(ChildSessionFactory.class)
@@ -676,10 +702,22 @@ class TaskQueueWithPluginsTest {
     @Test
     void an_approval_a_sub_agent_needs_comes_back_on_the_callers_turn() throws InterruptedException {
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(
-                new AgentDefinition("operator", "Runs commands.",
-                        "You operate.", ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of()))));
-        AgentDefinition boss = new AgentDefinition("boss", "Delegates.", "You delegate.", ModelSettings.NONE,
-                List.of(), 5, Map.of()).withSubAgents(List.of("operator"));
+                AgentDefinition.builder()
+                        .name("operator")
+                        .description("Runs commands.")
+                        .instructions("You operate.")
+                        .model("any")
+                        .toolBindings(ToolBinding.allOf("bash"))
+                        .maxRounds(5)
+                        .build())));
+        AgentDefinition boss = AgentDefinition.builder()
+                .name("boss")
+                .description("Delegates.")
+                .instructions("You delegate.")
+                .model("any")
+                .maxRounds(5)
+                .subAgents(List.of("operator"))
+                .build();
         model.script.add(call("c1", "run_agent", Map.of("name", "operator", "message", "Run it.")));
         model.script.add(call("c2", "bash", Map.of()));
         model.script.add(TurnMessage.assistant("Ran."));
@@ -776,15 +814,29 @@ class TaskQueueWithPluginsTest {
     @Test
     void reviewers_read_the_answer_one_after_the_other_and_the_session_keeps_what_they_left()
             throws InterruptedException {
-        AgentDefinition advisor = new AgentDefinition("advisor", "Advises.", "You advise.",
-                ModelSettings.ofModel("big"), List.of(), 5,
-                Map.of(ResponseReviewPlugin.REVIEWERS, List.of("lenient", "missing", "editor")));
+        AgentDefinition advisor = AgentDefinition.builder()
+                .name("advisor")
+                .description("Advises.")
+                .instructions("You advise.")
+                .model("big")
+                .maxRounds(5)
+                .metadata(ResponseReviewPlugin.REVIEWERS, List.of("lenient", "missing", "editor"))
+                .build();
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(
-                new AgentDefinition("lenient", "Lets things pass.", "Pass what is fine.",
-                        ModelSettings.ofModel("small"), List.of(), 1, Map.of()),
-                new AgentDefinition("editor", "Adds the disclaimer.",
-                        "The user asked: {{ user_message }}. The draft: {{ agent_response }}.",
-                        ModelSettings.ofModel("small"), List.of(), 1, Map.of()))));
+                AgentDefinition.builder()
+                        .name("lenient")
+                        .description("Lets things pass.")
+                        .instructions("Pass what is fine.")
+                        .model("small")
+                        .maxRounds(1)
+                        .build(),
+                AgentDefinition.builder()
+                        .name("editor")
+                        .description("Adds the disclaimer.")
+                        .instructions("The user asked: {{ user_message }}. The draft: {{ agent_response }}.")
+                        .model("small")
+                        .maxRounds(1)
+                        .build())));
         model.script.add(TurnMessage.assistant("Buy."));
         model.script.add(TurnMessage.assistant("`PASS`"));
         model.script.add(TurnMessage.assistant("Buy. This is not investment advice."));
@@ -813,9 +865,14 @@ class TaskQueueWithPluginsTest {
 
     @Test
     void a_reviewer_that_blocks_replaces_the_answer_and_ends_the_review() throws InterruptedException {
-        AgentDefinition advisor = new AgentDefinition("advisor", "Advises.", "You advise.",
-                ModelSettings.ofModel("big"), List.of(), 5,
-                Map.of(ResponseReviewPlugin.REVIEWERS, List.of("researcher", "researcher")));
+        AgentDefinition advisor = AgentDefinition.builder()
+                .name("advisor")
+                .description("Advises.")
+                .instructions("You advise.")
+                .model("big")
+                .maxRounds(5)
+                .metadata(ResponseReviewPlugin.REVIEWERS, List.of("researcher", "researcher"))
+                .build();
         model.script.add(TurnMessage.assistant("Buy."));
         model.script.add(TurnMessage.assistant("BLOCK: I cannot advise on that."));
 
@@ -828,9 +885,14 @@ class TaskQueueWithPluginsTest {
 
     @Test
     void a_review_that_came_back_cut_off_leaves_the_answer_as_it_was() throws InterruptedException {
-        AgentDefinition advisor = new AgentDefinition("advisor", "Advises.", "You advise.",
-                ModelSettings.ofModel("big"), List.of(), 5,
-                Map.of(ResponseReviewPlugin.REVIEWERS, List.of("researcher")));
+        AgentDefinition advisor = AgentDefinition.builder()
+                .name("advisor")
+                .description("Advises.")
+                .instructions("You advise.")
+                .model("big")
+                .maxRounds(5)
+                .metadata(ResponseReviewPlugin.REVIEWERS, List.of("researcher"))
+                .build();
         model.script.add(TurnMessage.assistant("Buy."));
         model.script.add(TurnMessage.assistant("Buy. This is"));
         model.cutOff.add("Buy. This is");

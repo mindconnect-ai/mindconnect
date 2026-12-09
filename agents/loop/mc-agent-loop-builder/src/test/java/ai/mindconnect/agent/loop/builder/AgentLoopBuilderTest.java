@@ -87,7 +87,12 @@ class AgentLoopBuilderTest {
         AgentLoop loop = new AgentLoopBuilder().modelGateway(echo).instructions("Go.")
                 .tool(tool("clock"))
                 .skill(SkillDefinition.of("citations", "How to cite.", "Cite like this."))
-                .agent(AgentDefinition.of("helper", "Helps.", "You help."))
+                .agent(AgentDefinition.builder()
+                        .name("helper")
+                        .description("Helps.")
+                        .instructions("You help.")
+                        .model("any")
+                        .build())
                 .permissionRule(PermissionRule.deny("skill"), PermissionRule.deny("run_agent"))
                 .build();
 
@@ -133,7 +138,13 @@ class AgentLoopBuilderTest {
             }
         };
         AgentLoop loop = new AgentLoopBuilder().modelGateway(echo)
-                .turnAgent(ai.mindconnect.agent.loop.domain.AgentDefinition.of("a", "A.", "Go.").withTools(List.of("ask_user", "bash")))
+                .turnAgent(ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
+                        .name("a")
+                        .description("A.")
+                        .instructions("Go.")
+                        .model("any")
+                        .tools(List.of("ask_user", "bash"))
+                        .build())
                 .toolResolver(registry)
                 .tool(tool("ask_user"))
                 .build();

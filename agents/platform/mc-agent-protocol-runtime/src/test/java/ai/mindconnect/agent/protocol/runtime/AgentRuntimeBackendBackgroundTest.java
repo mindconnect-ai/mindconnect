@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Timeout;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -64,10 +63,22 @@ class AgentRuntimeBackendBackgroundTest {
 
     @Test
     void a_background_sub_agent_that_asks_does_not_settle_the_response_of_the_turn_above_it() throws Exception {
-        fixture.agent(new AgentDefinition("operator", "Operates.", OPERATES, ModelSettings.ofModel("any"),
-                List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))), 5, Map.of()));
-        fixture.agent(new AgentDefinition("lead", "Delegates.", LEADS, ModelSettings.ofModel("any"),
-                List.of(), 5, Map.of()).withSubAgents(List.of("operator")));
+        fixture.agent(AgentDefinition.builder()
+                .name("operator")
+                .description("Operates.")
+                .instructions(OPERATES)
+                .model("any")
+                .toolBindings(List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))))
+                .maxRounds(5)
+                .build());
+        fixture.agent(AgentDefinition.builder()
+                .name("lead")
+                .description("Delegates.")
+                .instructions(LEADS)
+                .model("any")
+                .maxRounds(5)
+                .subAgents(List.of("operator"))
+                .build());
         AgentRuntimeBackend backend = fixture.backend(() -> UserId.of("alice"));
         Session session = backend.sessions().open("lead");
         CompletableFuture<Void> operatorWaits = new CompletableFuture<>();
@@ -93,10 +104,23 @@ class AgentRuntimeBackendBackgroundTest {
     @Test
     void a_response_whose_turn_waits_lists_only_what_its_turn_waits_for() throws Exception {
         ToolBinding asking = new ToolBinding(ECHO, false, Map.of("needsApproval", true));
-        fixture.agent(new AgentDefinition("operator", "Operates.", OPERATES, ModelSettings.ofModel("any"),
-                List.of(asking), 5, Map.of()));
-        fixture.agent(new AgentDefinition("lead", "Delegates.", LEADS, ModelSettings.ofModel("any"),
-                List.of(asking), 5, Map.of()).withSubAgents(List.of("operator")));
+        fixture.agent(AgentDefinition.builder()
+                .name("operator")
+                .description("Operates.")
+                .instructions(OPERATES)
+                .model("any")
+                .toolBindings(List.of(asking))
+                .maxRounds(5)
+                .build());
+        fixture.agent(AgentDefinition.builder()
+                .name("lead")
+                .description("Delegates.")
+                .instructions(LEADS)
+                .model("any")
+                .toolBindings(List.of(asking))
+                .maxRounds(5)
+                .subAgents(List.of("operator"))
+                .build());
         AgentRuntimeBackend backend = fixture.backend(() -> UserId.of("alice"));
         Session session = backend.sessions().open("lead");
         CompletableFuture<Void> operatorWaits = new CompletableFuture<>();

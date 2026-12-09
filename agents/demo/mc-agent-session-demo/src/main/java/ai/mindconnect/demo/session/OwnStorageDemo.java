@@ -145,7 +145,12 @@ public final class OwnStorageDemo {
 
     public static void main(String[] args) {
         UserStore store = new UserStore();
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Answers briefly.")
+                .instructions("You answer in one sentence.")
+                .model("gpt-6-luna")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

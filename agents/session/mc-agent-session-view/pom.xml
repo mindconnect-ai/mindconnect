@@ -25,7 +25,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <dependency>

@@ -41,7 +41,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -64,7 +63,12 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 class DirectorySessionRuntimeBuilderTest {
 
     private static final String ANSWER = "Answered.";
-    private static final AgentDefinition CODER = AgentDefinition.of("coder", "Codes.", "You code.");
+    private static final AgentDefinition CODER = AgentDefinition.builder()
+            .name("coder")
+            .description("Codes.")
+            .instructions("You code.")
+            .model("any")
+            .build();
 
     @TempDir
     Path home;
@@ -102,8 +106,14 @@ class DirectorySessionRuntimeBuilderTest {
                 {"model": "home-model", "temperature": 0.3, "permissions": {"deny": ["bash"]}}""");
         write(project.resolve(".mindconnect/settings.json"), """
                 {"model": "project-model", "permissions": {"allow": ["bash"], "deny": ["grep"]}}""");
-        AgentDefinition searcher = new AgentDefinition("searcher", "Searches.", "You search.", ModelSettings.NONE,
-                ToolBinding.allOf("grep", "bash"), 5, Map.of());
+        AgentDefinition searcher = AgentDefinition.builder()
+                .name("searcher")
+                .description("Searches.")
+                .instructions("You search.")
+                .model("any")
+                .toolBindings(ToolBinding.allOf("grep", "bash"))
+                .maxRounds(5)
+                .build();
         ScriptedModel model = answering();
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home).build()) {
@@ -113,7 +123,8 @@ class DirectorySessionRuntimeBuilderTest {
 
         ScriptedModel.Request asked = model.requests().get(0);
         assertThat(asked.tools()).extracting(ToolDefinition::name).doesNotContain("bash", "grep");
-        assertThat(asked.prompt().modelSettings().model()).isEqualTo("home-model");
+        assertThat(asked.prompt().modelSettings().model()).as("the agent's own model over the settings'")
+                .isEqualTo("any");
         assertThat(asked.prompt().modelSettings().temperature()).isEqualTo(0.3);
     }
 
@@ -158,8 +169,14 @@ class DirectorySessionRuntimeBuilderTest {
 
     @Test
     void an_approval_for_the_session_holds_in_it_and_writes_nothing_into_the_homes_settings() throws IOException {
-        AgentDefinition writer = new AgentDefinition("writer", "Writes.", "You write.", ModelSettings.NONE,
-                ToolBinding.allOf("file_write"), 5, Map.of());
+        AgentDefinition writer = AgentDefinition.builder()
+                .name("writer")
+                .description("Writes.")
+                .instructions("You write.")
+                .model("any")
+                .toolBindings(ToolBinding.allOf("file_write"))
+                .maxRounds(5)
+                .build();
         List<Integer> calls = new CopyOnWriteArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
@@ -220,7 +237,7 @@ class DirectorySessionRuntimeBuilderTest {
     void an_own_tool_is_offered_beside_the_built_in_tools_and_wins_a_name_it_shares_with_one() throws IOException {
         Tool ticket = Tool.of("look_up_ticket", "Looks a ticket up.", Schema.object(), arguments -> "Ticket open.");
         Tool bash = Tool.of("bash", "Our own shell.", Schema.object(), arguments -> "Our own bash ran.");
-        AgentDefinition coder = CODER.withTools(List.of("look_up_ticket", "bash", "file_read"));
+        AgentDefinition coder = CODER.toBuilder().tools(List.of("look_up_ticket", "bash", "file_read")).build();
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
         ModelGateway model = callingFirst(ToolCall.of("c1", "bash", Map.of("command", "ls")), asked);
 
@@ -327,7 +344,7 @@ class DirectorySessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .plugin(company).setting(houseRule, "Name the ticket.").build()) {
-            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("file_read"))).inDirectory(project)).id(),
+            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER.toBuilder().tools(List.of("file_read")).build()).inDirectory(project)).id(),
                     "Read the notes.");
         }
 
@@ -370,7 +387,7 @@ class DirectorySessionRuntimeBuilderTest {
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .permissionMode(PermissionMode.DENY).build()) {
-            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER.withTools(List.of("grep", "bash")))
+            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(CODER.toBuilder().tools(List.of("grep", "bash")).build())
                     .inDirectory(project)).id(), "Hello?");
         }
 

@@ -35,9 +35,15 @@ class AgentJsonTest {
     @Test
     void whatIsWrittenIsReadBackTheSame() {
         ManagedAgent owl = new ManagedAgent(AgentId.of("a1"),
-                new AgentDefinition("owl", "Knows owls.", "You know owls.", ModelSettings.ofModel("small"),
-                        List.of(new ToolBinding("bash", true, Map.of("needsApproval", true))), 7,
-                        Map.of("subAgents", List.of("mouse"))),
+                AgentDefinition.builder()
+                        .name("owl")
+                        .description("Knows owls.")
+                        .instructions("You know owls.")
+                        .model("small")
+                        .toolBindings(List.of(new ToolBinding("bash", true, Map.of("needsApproval", true))))
+                        .maxRounds(7)
+                        .metadata("subAgents", List.of("mouse"))
+                        .build(),
                 Optional.of("birds"), Optional.of("feather"), Optional.of("Hoot."), ManagedAgent.Status.DRAFT,
                 Optional.of(Instant.parse("2026-01-01T00:00:00Z")), Optional.of(Instant.parse("2026-02-01T00:00:00Z")),
                 3);
@@ -50,7 +56,7 @@ class AgentJsonTest {
     @Test
     void what_an_agent_does_not_say_is_written_as_null_and_read_as_empty_also_when_it_is_missing() {
         ManagedAgent plain = new ManagedAgent(AgentId.of("a1"),
-                new AgentDefinition("plain", "", "", ModelSettings.NONE, List.of(), 5, Map.of()),
+                AgentDefinition.builder().name("plain").model("any").maxRounds(5).build(),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE,
                 Optional.empty(), Optional.empty(), 1);
 
@@ -65,8 +71,7 @@ class AgentJsonTest {
 
     @Test
     void anIdIsItsPlainValue_andTheWrappedOneOfAnOlderStoreIsStillRead() {
-        ManagedAgent owl = ManagedAgent.of(new AgentDefinition("owl", "", "", ModelSettings.NONE, List.of(), 5,
-                Map.of()));
+        ManagedAgent owl = ManagedAgent.of(AgentDefinition.builder().name("owl").model("any").maxRounds(5).build());
         String written = files.write(new ManagedAgent(AgentId.of("a1"), owl.definition(), Optional.empty(),
                 Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 1));
 
@@ -123,7 +128,7 @@ class AgentJsonTest {
     @Test
     void anEarlierAgentThatEvictedToolResultsPrunesThemAfterTheTurn() {
         ManagedAgent read = files.read("""
-                {"name": "reader", "memoryConfig": {"kind": "auto_compact",
+                {"name": "reader", "llmConfigName": "any", "memoryConfig": {"kind": "auto_compact",
                  "toolResultEviction": {"afterTurns": 1, "aboveTokens": 500}}}""");
 
         assertThat(read.definition().metadata().get("memory")).isEqualTo(
@@ -132,7 +137,7 @@ class AgentJsonTest {
 
     @Test
     void anEarlierAgentOtherAgentsMayNotCallStaysSo() {
-        ManagedAgent read = files.read("{\"name\": \"titles\", \"callableByAgents\": false}");
+        ManagedAgent read = files.read("{\"name\": \"titles\", \"llmConfigName\": \"any\", \"callableByAgents\": false}");
 
         assertThat(read.definition().metadata()).containsEntry("callable", false);
         assertThat(files.read(files.write(read)).definition().metadata()).containsEntry("callable", false);
@@ -140,12 +145,12 @@ class AgentJsonTest {
 
     @Test
     void anEarlierAgentThatSaysLittleGetsTheDefaults() {
-        ManagedAgent read = files.read("{\"name\": \"plain\"}");
+        ManagedAgent read = files.read("{\"name\": \"plain\", \"llmConfigName\": \"any\"}");
 
         assertThat(read.id().value()).isNotBlank();
         assertThat(read.status()).isEqualTo(ManagedAgent.Status.ACTIVE);
         assertThat(read.definition().maxRounds()).isEqualTo(10);
-        assertThat(read.definition().modelSettings()).isEqualTo(ModelSettings.NONE);
+        assertThat(read.definition().modelSettings()).isEqualTo(ModelSettings.ofModel("any"));
         assertThat(read.definition().metadata()).as("every skill, no memory setting")
                 .doesNotContainKeys("skills", "memory", "reviewers");
     }
@@ -156,5 +161,7 @@ class AgentJsonTest {
         assertThatThrownBy(() -> files.read("{\"description\": \"nameless\"}"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> files.read("not json")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> files.read("{\"name\": \"plain\"}")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("names no model");
     }
 }

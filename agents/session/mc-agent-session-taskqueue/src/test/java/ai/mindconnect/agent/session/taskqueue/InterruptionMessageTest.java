@@ -29,7 +29,6 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
@@ -133,10 +132,23 @@ class InterruptionMessageTest {
 
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
-    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
-            ModelSettings.NONE, ToolBinding.allOf("bash", "hold"), 5, Map.of());
-    private static final AgentDefinition BOSS = new AgentDefinition("boss", "Delegates.", LEADS, ModelSettings.NONE,
-            ToolBinding.allOf("bash", "echo", "hold", "crash", "stubborn", "twice", "ask_user"), 8, Map.of()).withSubAgents(List.of("operator"));
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Runs commands.")
+            .instructions(OPERATES)
+            .model("any")
+            .toolBindings(ToolBinding.allOf("bash", "hold"))
+            .maxRounds(5)
+            .build();
+    private static final AgentDefinition BOSS = AgentDefinition.builder()
+            .name("boss")
+            .description("Delegates.")
+            .instructions(LEADS)
+            .model("any")
+            .toolBindings(ToolBinding.allOf("bash", "echo", "hold", "crash", "stubborn", "twice", "ask_user"))
+            .maxRounds(8)
+            .subAgents(List.of("operator"))
+            .build();
 
     private final ScriptedGateway model = new ScriptedGateway();
     /** What outlives a runtime: the tasks, the sessions and their messages. */

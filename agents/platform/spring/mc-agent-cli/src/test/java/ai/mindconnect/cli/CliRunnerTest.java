@@ -75,8 +75,13 @@ class CliRunnerTest {
     private String typed(String... lines) {
         Tool deploy = Tool.needingApproval(Tool.of("deploy", "Deploys.",
                 Schema.object().prop("target", Schema.string()), arguments -> "deployed"));
-        AgentDefinition agent = AgentDefinition.of("planner", "Plans.", "You plan.").withToolBindings(
-                ToolBinding.of("ask_user"), ToolBinding.of("deploy").withFixedParameter("target", "production"));
+        AgentDefinition agent = AgentDefinition.builder()
+                .name("planner")
+                .description("Plans.")
+                .instructions("You plan.")
+                .model("any")
+                .toolBindings(ToolBinding.of("ask_user"), ToolBinding.of("deploy").withFixedParameter("target", "production"))
+                .build();
         PluginRegistry registry = new DefaultPluginRegistry();
         InputStream in = System.in;
         PrintStream out = System.out;

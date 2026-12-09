@@ -87,8 +87,13 @@ class SessionDeleteCleanupTest {
     }
 
     private static final UserId ADA = UserId.of("ada");
-    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "Deploys.", "You operate.")
-            .withTools(List.of("deploy", "wait", "clean"));
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Deploys.")
+            .instructions("You operate.")
+            .model("any")
+            .tools(List.of("deploy", "wait", "clean"))
+            .build();
 
     @TempDir
     Path data;

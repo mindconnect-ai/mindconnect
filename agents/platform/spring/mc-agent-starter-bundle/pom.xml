@@ -27,46 +27,38 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-session</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-file</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- Optional in the session starter, so the default experience keeps them: stored agents'
              instructions as Pebble templates, and token counts by JTokkit. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-pebble</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-jtokkit</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The built-in tools, found through the tool SPI. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools</artifactId>
-            <version>${project.version}</version>
+            <artifactId>mc-agent-tools-builtin</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-web</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The tools of MCP servers and the gateway that starts and registers them. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-mcp</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-mcp</artifactId>
-            <version>${project.version}</version>
         </dependency>
     </dependencies>
 </project>

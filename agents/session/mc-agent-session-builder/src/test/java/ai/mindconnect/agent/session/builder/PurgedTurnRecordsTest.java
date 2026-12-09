@@ -21,7 +21,6 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -77,8 +76,14 @@ class PurgedTurnRecordsTest {
         }
     }
 
-    private static final AgentDefinition AGENT = new AgentDefinition("worker", "Works.", "You work.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("worker")
+            .description("Works.")
+            .instructions("You work.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
     private static final Duration LONG_ENOUGH = Duration.ofSeconds(10);
 
     private final ScriptedGateway model = new ScriptedGateway();

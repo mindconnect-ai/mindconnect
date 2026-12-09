@@ -27,61 +27,50 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-builder</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-builder</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- model(LlmConfig...): the loop's model on the LLM gateway, the gateway put together, our providers. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-llm</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-builder</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-standard</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- tools(BuiltInTools): the tool SPI in the loop and the shipped files, bash and web tools. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools</artifactId>
-            <version>${project.version}</version>
+            <artifactId>mc-agent-tools-builtin</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-web</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- Tools written as annotated methods: @ToolMethod, MethodTool, MethodToolResolver. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tool-annotation</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- Sessions kept on files (FileSessionRepositoryPlugin) and the turns (FileTaskQueuePlugin). -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-file</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-taskqueue-file</artifactId>
-            <version>${project.version}</version>
         </dependency>
     </dependencies>
 </project>

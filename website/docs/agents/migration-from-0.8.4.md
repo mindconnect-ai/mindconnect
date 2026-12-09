@@ -84,6 +84,7 @@ bundle brings.
 | `mc-agent-runtime-pg` | `mc-agent-session-pg`, `mc-agent-management-pg` |
 | `mc-agent-starter-runtime` | `mc-agent-starter-session` |
 | `mc-agent-protocol-mc-runtime` | `mc-agent-protocol-runtime` |
+| `mc-agent-tools` | `mc-agent-tools-builtin` |
 | `mc-agent-tool-spi` | `mc-agent-tool-api` (ports), `mc-agent-tool` (registries) |
 | `mc-message-repository-core`, `mc-message-repository`, `mc-message-repository-pg` | `mc-conversation-api`, `mc-conversation`, `mc-conversation-pg` (plus `mc-conversation-file`) |
 | `mc-llm-gateway-core` | `mc-llm-model-api` (models, messages), `mc-llm-gateway-api` (gateways), `mc-llm-management-api` (`LlmConfig`, repositories) |

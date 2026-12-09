@@ -22,6 +22,8 @@
     <modules>
         <!-- the area parent itself, so this area builds standalone -->
         <module>../common/mc-arch-rules</module>
+        <!-- the parent imports it: the versions of the mindconnect modules -->
+        <module>../mc-bom</module>
         <module>mc-agents-parent</module>
         <!-- shared modules pulled in so this area builds standalone -->
         <module>../common/mc-common</module>
@@ -127,7 +129,7 @@
         <module>platform/mc-agent-command-app</module>
         <module>platform/spring/mc-agent-cli</module>
 
-        <module>tools/core/mc-agent-tools</module>
+        <module>tools/core/mc-agent-tools-builtin</module>
         <module>tools/core/mc-agent-tools-code</module>
         <module>tools/core/mc-agent-tools-virtual-env</module>
         <module>tools/core/mc-agent-tools-document</module>

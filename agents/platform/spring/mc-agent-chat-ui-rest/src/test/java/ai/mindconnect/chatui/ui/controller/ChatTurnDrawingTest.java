@@ -32,7 +32,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -73,14 +72,30 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 class ChatTurnDrawingTest {
 
     private static final UserId ALICE = UserId.of("alice");
-    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", "You operate.",
-            ModelSettings.ofModel("any"),
-            List.of(ToolBinding.of("slow"), ToolBinding.of("echo"), ToolBinding.of("hold"), ToolBinding.of("ask_user")),
-            5, Map.of());
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("slow")), 5, Map.of());
-    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", "You delegate.",
-            ModelSettings.ofModel("any"), List.of(), 5, Map.of()).withSubAgents(List.of("helper"));
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Runs commands.")
+            .instructions("You operate.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("slow"), ToolBinding.of("echo"), ToolBinding.of("hold"), ToolBinding.of("ask_user")))
+            .maxRounds(5)
+            .build();
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("slow")))
+            .maxRounds(5)
+            .build();
+    private static final AgentDefinition LEAD = AgentDefinition.builder()
+            .name("lead")
+            .description("Delegates.")
+            .instructions("You delegate.")
+            .model("any")
+            .maxRounds(5)
+            .subAgents(List.of("helper"))
+            .build();
 
     @TempDir
     Path dir;

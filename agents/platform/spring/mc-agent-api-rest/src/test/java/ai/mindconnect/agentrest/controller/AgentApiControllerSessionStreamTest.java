@@ -39,7 +39,6 @@ import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -84,8 +83,14 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Timeout(60)
 class AgentApiControllerSessionStreamTest {
 
-    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", "You operate.",
-            ModelSettings.ofModel("any"), ToolBinding.allOf("bash", "ask_user"), 5, Map.of());
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Runs commands.")
+            .instructions("You operate.")
+            .model("any")
+            .toolBindings(ToolBinding.allOf("bash", "ask_user"))
+            .maxRounds(5)
+            .build();
 
     @TempDir
     Path dir;

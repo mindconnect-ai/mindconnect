@@ -24,7 +24,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mail-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -33,7 +32,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-schema</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -52,7 +50,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mail</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

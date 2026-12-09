@@ -13,7 +13,6 @@ import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.NewMemory;
@@ -43,8 +42,13 @@ class UserMemoryUiControllerTest {
 
     @Test
     void theTabListsTheUsersOwnEntriesWithTheAgentByName() throws Exception {
-        AgentId secretary = AgentId.of(agents.create(ManagedAgent.of(new AgentDefinition("secretary", "d", "p",
-                ModelSettings.NONE, java.util.List.of(), 5, java.util.Map.of()))).id().value());
+        AgentId secretary = AgentId.of(agents.create(ManagedAgent.of(AgentDefinition.builder()
+                .name("secretary")
+                .description("d")
+                .instructions("p")
+                .model("any")
+                .maxRounds(5)
+                .build())).id().value());
         memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
                 .content("Leads purchasing.").build());
         memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Books via Egencia")

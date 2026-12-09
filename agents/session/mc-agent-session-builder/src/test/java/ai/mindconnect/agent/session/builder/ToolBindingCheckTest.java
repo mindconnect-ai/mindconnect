@@ -35,9 +35,16 @@ import ai.mindconnect.schema.Schema;
 class ToolBindingCheckTest {
 
     private static final Tool LOOKUP = Tool.of("lookup", "Looks up.", Schema.object(), arguments -> "found");
-    private static final AgentDefinition AGENT = AgentDefinition.of("clerk", "Looks up.", "You look up.")
-            .withToolBindings(ToolBinding.of("lookup"), ToolBinding.of("fetch_tool_result"),
-                    ToolBinding.of("mail_send").withDescription("Sends a mail."));
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("clerk")
+            .description("Looks up.")
+            .instructions("You look up.")
+            .model("any")
+            .toolBindings(
+                    ToolBinding.of("lookup"),
+                    ToolBinding.of("fetch_tool_result"),
+                    ToolBinding.of("mail_send").withDescription("Sends a mail."))
+            .build();
     private static final List<ToolDefinition> OFFERED = List.of(LOOKUP.definition(),
             Tool.of("fetch_tool_result", "Reads on.", Schema.object(), arguments -> "").definition());
 
@@ -71,9 +78,9 @@ class ToolBindingCheckTest {
                 Set::of, logger());
 
         for (int rounds = 1; rounds <= 5; rounds++) {
-            check.check(new AgentContext(null, AGENT.withMaxRounds(rounds), null), OFFERED);
+            check.check(new AgentContext(null, AGENT.toBuilder().maxRounds(rounds).build(), null), OFFERED);
         }
-        check.check(new AgentContext(null, AGENT.withToolBindings(ToolBinding.of("lookup")), null), OFFERED);
+        check.check(new AgentContext(null, AGENT.toBuilder().toolBindings(ToolBinding.of("lookup")).build(), null), OFFERED);
 
         assertThat(asked).as("once for the five variants, once for the changed bindings").hasValue(2);
     }
@@ -92,7 +99,7 @@ class ToolBindingCheckTest {
                 Set::of, logger());
 
         check.check(new AgentContext(null, AGENT, null), OFFERED);
-        check.check(new AgentContext(null, AGENT.withMaxRounds(3), null), OFFERED);
+        check.check(new AgentContext(null, AGENT.toBuilder().maxRounds(3).build(), null), OFFERED);
 
         assertThat(lines).singleElement().asString().contains("clerk, mail_send");
     }
@@ -109,7 +116,7 @@ class ToolBindingCheckTest {
 
     @Test
     void a_binding_of_a_tool_a_plugin_brings_is_left_to_the_plugin() {
-        AgentDefinition lead = AGENT.withToolBindings(ToolBinding.of("delegate").forTool("run_agent"));
+        AgentDefinition lead = AGENT.toBuilder().toolBindings(ToolBinding.of("delegate").forTool("run_agent")).build();
 
         new ToolBindingCheck(() -> List.of(resolver), Optional::empty, () -> Set.of("run_agent"), logger())
                 .check(new AgentContext(null, lead, null), OFFERED);

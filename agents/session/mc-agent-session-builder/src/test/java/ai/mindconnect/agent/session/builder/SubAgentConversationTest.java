@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolChoice;
@@ -44,8 +43,14 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 class SubAgentConversationTest {
 
     private static final String OPERATES = "You operate.";
-    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", "You lead.",
-            ModelSettings.ofModel("any"), List.of(), 5, Map.of()).withSubAgents(List.of("operator"));
+    private static final AgentDefinition LEAD = AgentDefinition.builder()
+            .name("lead")
+            .description("Delegates.")
+            .instructions("You lead.")
+            .model("any")
+            .maxRounds(5)
+            .subAgents(List.of("operator"))
+            .build();
 
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final ScriptedModel operator = new ScriptedModel();
@@ -156,9 +161,15 @@ class SubAgentConversationTest {
     }
 
     private SessionRuntime runtime(String memory, int maxRounds) {
-        AgentDefinition operatorAgent = new AgentDefinition("operator", "Runs commands.", OPERATES,
-                ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash"), ToolBinding.of("date")), maxRounds,
-                Map.of("memory", Map.of("strategy", memory)));
+        AgentDefinition operatorAgent = AgentDefinition.builder()
+                .name("operator")
+                .description("Runs commands.")
+                .instructions(OPERATES)
+                .model("any")
+                .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.of("date")))
+                .maxRounds(maxRounds)
+                .metadata("memory", Map.of("strategy", memory))
+                .build();
         return new SessionRuntimeBuilder().registry(registry).modelGateway(model).agent(operatorAgent)
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .tool(Tool.of(new ToolDefinition("date", "Tells the date.", Map.of("type", "object")),

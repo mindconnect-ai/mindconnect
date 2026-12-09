@@ -54,7 +54,7 @@ public record ModelChoice(List<LlmConfig> configs, LlmChatGateway chatGateway, S
         }
     }
 
-    /** The config an agent that names none runs on: the one {@code defaultModel} names, else the first given. */
+    /** The default config: the one {@code defaultModel} names, else the first given. */
     public String defaultConfig() {
         return defaultModel != null || configs.isEmpty() ? defaultModel : configs.get(0).name();
     }

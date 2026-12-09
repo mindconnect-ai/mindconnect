@@ -51,16 +51,24 @@ public final class BackgroundApprovalDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition operator = AgentDefinition.of("operator", "Operates the production server.",
-                "You restart services with restart_service and answer in one sentence.")
-                .withTools("restart_service");
-        AgentDefinition lead = AgentDefinition.of("lead", "Answers the user and has operations done.",
-                """
-                You answer the user. Work on the server goes to the sub-agent operator: start it with run_agent
-                and "background": true, and tell the user it is under way. When a message
-                "[sub-agent session ...]" arrives, report it to the user in one sentence.
-                """)
-                .withSubAgents("operator");
+        AgentDefinition operator = AgentDefinition.builder()
+                .name("operator")
+                .description("Operates the production server.")
+                .instructions("You restart services with restart_service and answer in one sentence.")
+                .model("gpt-6-luna")
+                .tools("restart_service")
+                .build();
+        AgentDefinition lead = AgentDefinition.builder()
+                .name("lead")
+                .description("Answers the user and has operations done.")
+                .instructions("""
+                        You answer the user. Work on the server goes to the sub-agent operator: start it with run_agent
+                        and "background": true, and tell the user it is under way. When a message
+                        "[sub-agent session ...]" arrives, report it to the user in one sentence.
+                        """)
+                .model("gpt-6-luna")
+                .subAgents("operator")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

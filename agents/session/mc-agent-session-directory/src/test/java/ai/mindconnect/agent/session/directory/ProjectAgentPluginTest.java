@@ -31,7 +31,12 @@ import ai.mindconnect.plugin.PluginRegistry;
 class ProjectAgentPluginTest {
 
     /** Names no sub-agent. */
-    private static final AgentDefinition CODER = AgentDefinition.of("coder", "Codes.", "You code.");
+    private static final AgentDefinition CODER = AgentDefinition.builder()
+            .name("coder")
+            .description("Codes.")
+            .instructions("You code.")
+            .model("any")
+            .build();
 
     @TempDir
     Path project;

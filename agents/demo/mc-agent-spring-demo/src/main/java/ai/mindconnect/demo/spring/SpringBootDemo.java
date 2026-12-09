@@ -23,8 +23,8 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
  * {@code application.yaml}: no web server, the stores in memory, a data directory outside the working
  * directory, and the model under {@code mindconnect.llm.configs}, its key a reference to
  * {@code OPENAI_API_KEY}; and one tool, a bean with a {@code @ToolMethod}, which the starter puts into
- * the tool registry. The agent, defined in code, names the tool and no model: it runs on the one config
- * there is. The runner opens a session, asks one question and prints the answer.
+ * the tool registry. The agent, defined in code, names the tool and its model, the config
+ * {@code openai}. The runner opens a session, asks one question and prints the answer.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-spring-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.spring.SpringBootDemo}
@@ -55,8 +55,13 @@ public class SpringBootDemo {
     @Bean
     CommandLineRunner askOnce(SessionRuntime runtime) {
         return args -> {
-            AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
-                    .withTools("current_time");
+            AgentDefinition assistant = AgentDefinition.builder()
+                    .name("assistant")
+                    .description("Answers briefly.")
+                    .instructions("You answer in one sentence.")
+                    .model("openai")
+                    .tools("current_time")
+                    .build();
             Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String question = "What time is it in Canberra?";
             System.out.println("> " + question);

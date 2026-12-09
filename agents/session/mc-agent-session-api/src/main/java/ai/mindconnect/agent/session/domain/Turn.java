@@ -80,6 +80,9 @@ public record Turn(
         if (failure.isPresent()) {
             throw new TurnFailedException(failure.get(), null);
         }
+        if (status == TurnStatus.INTERRUPTED) {
+
+        }
         if (status != TurnStatus.COMPLETED) {
             // A turn read from the queue keeps no outcome while it waits, nor when cancelled during a model call.
             throw new TurnNotCompletedException(outcome.orElseGet(() -> waitsForAnswer()

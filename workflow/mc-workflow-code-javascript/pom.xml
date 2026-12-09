@@ -28,7 +28,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <!--

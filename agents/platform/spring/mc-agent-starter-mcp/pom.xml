@@ -40,7 +40,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-initial-data-spring</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

@@ -12,7 +12,7 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.chatui.service.SessionOwnership;
 import ai.mindconnect.chatui.ui.controller.FormBody;
@@ -27,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -36,6 +37,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 @RequestMapping("/admin/api/agents")
 public class AgentUiController {
 
+    private final PluginRegistry registry;
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
     private final LlmConfigRepository llmConfigRepository;
@@ -50,6 +52,7 @@ public class AgentUiController {
                              ObjectMapper objectMapper,
                              ObjectProvider<SkillRepository> skillCatalog,
                              AgentDetailView detail) {
+        this.registry = registry;
         this.agentManagement = registry.get(AgentManagement.class);
         this.sessionManagement = registry.get(SessionManagement.class);
         this.llmConfigRepository = llmConfigRepository;
@@ -85,7 +88,8 @@ public class AgentUiController {
 
     /** The form of an agent, or of a new one for {@code null}, with every agent there is to pick from. */
     private AgentFormPage formPage(ManagedAgent agent) {
-        return new AgentFormPage(agent, llmConfigRepository, agentManagement.getAgents(), objectMapper, skills());
+        return new AgentFormPage(agent, llmConfigRepository, defaultModel(), agentManagement.getAgents(), objectMapper,
+                skills());
     }
 
     @GetMapping("/{id}")
@@ -130,11 +134,19 @@ public class AgentUiController {
         if (agentManagement.findByName(name).isPresent()) {
             return ResponseEntity.ok(VersionedForms.nameTaken("Agent", name));
         }
+        // The model chosen, else the installation's default config; with neither the form stays with a toast.
+        String model = Optional.ofNullable(body.str("llmConfigName")).filter(chosen -> !chosen.isBlank())
+                .orElseGet(this::defaultModel);
+        if (model == null) {
+            return ResponseEntity.ok(VersionedForms.noModel("Agent"));
+        }
         ManagedAgent created;
         try {
-            // Compared with the form of a new agent: what the user left as shown stays unset.
-            created = agentManagement.create(form.agent(ManagedAgent.of(new AgentDefinition(name, "", "",
-                    ModelSettings.NONE, List.of(), AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of())),
+            // Compared with the form of a new agent: what the user left as shown stays as it starts.
+            created = agentManagement.create(form.agent(ManagedAgent.of(AgentDefinition.builder()
+                    .name(name)
+                    .model(model)
+                    .build()),
                     formComponent(null).render(), body));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
@@ -154,6 +166,10 @@ public class AgentUiController {
         ManagedAgent existing = agentManagement.findAgent(id).orElse(null);
         if (existing == null) {
             return ResponseEntity.notFound().build();
+        }
+        String model = body.str("llmConfigName");
+        if (model != null && model.isBlank()) {
+            return ResponseEntity.ok(VersionedForms.noModel("Agent"));
         }
         ManagedAgent changed;
         try {
@@ -190,7 +206,13 @@ public class AgentUiController {
 
     /** The form of {@code agent} as the edit page shows it; {@code null} for a new one. */
     private AgentFormComponent formComponent(ManagedAgent agent) {
-        return new AgentFormComponent(agent, llmConfigRepository, agentManagement.getAgents(), objectMapper, skills());
+        return new AgentFormComponent(agent, llmConfigRepository, defaultModel(), agentManagement.getAgents(),
+                objectMapper, skills());
+    }
+
+    /** The config a new agent starts on; {@code null} where the installation has none. */
+    private String defaultModel() {
+        return registry.find(DefaultModel.class).map(DefaultModel::configName).orElse(null);
     }
 
     private SkillRepository skills() {

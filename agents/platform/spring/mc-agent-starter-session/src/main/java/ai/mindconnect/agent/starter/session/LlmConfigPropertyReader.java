@@ -27,7 +27,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * The LLM configs an application states in its properties, one under
- * {@code mindconnect.llm.configs.<name>} each, and the config an agent that names none runs on.
+ * {@code mindconnect.llm.configs.<name>} each, and the default config a new agent is given.
  *
  * <p>The properties are read as written: a {@code ${NAME}} in a text field stays in the config and is
  * resolved by the gateway at each call, as in a stored config — so the key itself never sits in a config
@@ -87,7 +87,7 @@ final class LlmConfigPropertyReader {
     }
 
     /**
-     * The config an agent runs on when its model settings name none: the one {@link #DEFAULT_CONFIG} names,
+     * The default config, the one a new agent is given when none is chosen: the one {@link #DEFAULT_CONFIG} names,
      * stored or stated; unset, the one config of {@code configs} when there is exactly one; else none.
      */
     static Optional<String> defaultConfig(Environment environment, List<LlmConfig> configs) {

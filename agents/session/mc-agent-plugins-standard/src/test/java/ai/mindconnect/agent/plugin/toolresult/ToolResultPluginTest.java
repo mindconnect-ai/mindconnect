@@ -43,11 +43,16 @@ import ai.mindconnect.plugin.PluginRegistry;
 class ToolResultPluginTest {
 
     /** Shown 20 characters of a result at a time, 10 of what bash returns. */
-    private static final AgentDefinition AGENT = new AgentDefinition("analyst", "Analyses.", "You analyse.",
-            ModelSettings.NONE,
-            List.of(new ToolBinding("bash", false, Map.of(ToolResultPlugin.MAX_RESULT_CHARS, 10)),
-                    ToolBinding.of("web_search")),
-            5, Map.of(ToolResultPlugin.MAX_RESULT_CHARS, 20));
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("analyst")
+            .description("Analyses.")
+            .instructions("You analyse.")
+            .model("any")
+            .toolBindings(List.of(new ToolBinding("bash", false, Map.of(ToolResultPlugin.MAX_RESULT_CHARS, 10)),
+                    ToolBinding.of("web_search")))
+            .maxRounds(5)
+            .metadata(ToolResultPlugin.MAX_RESULT_CHARS, 20)
+            .build();
     private static final Session SESSION = new Session(SessionId.of("s1"), null, Optional.empty(), AGENT, Map.of(),
             Instant.EPOCH);
     private static final String LONG = "0123456789abcdefghijklmnopqrstuvwxyz";
@@ -86,8 +91,12 @@ class ToolResultPluginTest {
 
     @Test
     void an_agent_that_names_no_limit_is_shown_the_default_page() {
-        AgentDefinition plain = new AgentDefinition("plain", "", "", ModelSettings.NONE,
-                List.of(ToolBinding.of("web_search")), 5, Map.of());
+        AgentDefinition plain = AgentDefinition.builder()
+                .name("plain")
+                .model("any")
+                .toolBindings(List.of(ToolBinding.of("web_search")))
+                .maxRounds(5)
+                .build();
 
         assertThat(ToolResultPlugin.pageChars(plain, "web_search")).isEqualTo(ToolResultPlugin.DEFAULT_PAGE_CHARS);
     }
@@ -118,7 +127,7 @@ class ToolResultPluginTest {
 
     @Test
     void whoever_has_tools_is_offered_the_fetch_tool_and_an_agent_without_tools_is_not() {
-        AgentDefinition bare = new AgentDefinition("bare", "", "", ModelSettings.NONE, List.of(), 5, Map.of());
+        AgentDefinition bare = AgentDefinition.builder().name("bare").model("any").maxRounds(5).build();
 
         assertThat(offered(AGENT)).extracting(ToolDefinition::name).containsExactly(ToolResultPlugin.FETCH_TOOL);
         assertThat(offered(bare)).isEmpty();

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Timeout;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.TurnFailedException;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
@@ -34,8 +36,13 @@ class SessionTypedAskTest {
 
     record Stock(String item, int count, List<String> warehouses) { }
 
-    private static final AgentDefinition CLERK = AgentDefinition.of("clerk", "Knows the stock.",
-            "You answer questions about the warehouse.").withTools("in_stock");
+    private static final AgentDefinition CLERK = AgentDefinition.builder()
+            .name("clerk")
+            .description("Knows the stock.")
+            .instructions("You answer questions about the warehouse.")
+            .model("any")
+            .tools("in_stock")
+            .build();
 
     private final ScriptedModel model = new ScriptedModel();
 
@@ -123,7 +130,7 @@ class SessionTypedAskTest {
     @Test
     void a_turn_that_waits_for_an_approval_is_thrown_as_the_untyped_ask_throws_it() {
         model.callTool("in_stock", Map.of("item", "desk"));
-        AgentDefinition careful = CLERK.withToolBindings(ToolBinding.of("in_stock").withNeedsApproval(true));
+        AgentDefinition careful = CLERK.toBuilder().toolBindings(ToolBinding.of("in_stock").withNeedsApproval(true)).build();
 
         try (SessionRuntime runtime = runtime()) {
             TurnNotCompletedException waiting = catchThrowableOfType(TurnNotCompletedException.class,
@@ -136,12 +143,32 @@ class SessionTypedAskTest {
     }
 
     @Test
+    void ask_with_a_type_and_an_answerer_answers_the_approval_and_returns_the_value() {
+        model.callTool("in_stock", Map.of("item", "desk"))
+                .callTool(TurnHistory.ANSWER_TOOL, Map.of("item", "desk", "count", 3, "warehouses", List.of("Bremen")));
+        AgentDefinition careful = CLERK.toBuilder().toolBindings(ToolBinding.of("in_stock").withNeedsApproval(true)).build();
+        List<String> asked = new ArrayList<>();
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(careful));
+
+            Stock stock = runtime.turnService().ask(session.id(), "How many desks?", Stock.class, interruption -> {
+                asked.add(interruption.toolApproval().orElseThrow().toolName());
+                return InterruptionAnswer.approve(interruption.id());
+            });
+
+            assertThat(stock).isEqualTo(new Stock("desk", 3, List.of("Bremen")));
+            assertThat(asked).containsExactly("in_stock");
+        }
+    }
+
+    @Test
     void a_turn_at_the_round_cap_is_thrown_as_incomplete() {
         model.callTool(TurnHistory.ANSWER_TOOL, Map.of()).callTool(TurnHistory.ANSWER_TOOL, Map.of());
 
         try (SessionRuntime runtime = runtime()) {
             TurnNotCompletedException capped = catchThrowableOfType(TurnNotCompletedException.class,
-                    () -> runtime.turnService().run(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(CLERK.withMaxRounds(1))).id(), "How many?")
+                    () -> runtime.turnService().run(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(CLERK.toBuilder().maxRounds(1).build())).id(), "How many?")
                             .answerAs(Stock.class)).answer(Stock.class));
 
             assertThat(capped.outcome().incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_ROUNDS);

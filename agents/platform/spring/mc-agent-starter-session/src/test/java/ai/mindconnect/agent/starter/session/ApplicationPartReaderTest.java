@@ -3,8 +3,6 @@ package ai.mindconnect.agent.starter.session;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,7 +14,6 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -41,8 +38,13 @@ import ai.mindconnect.plugin.PluginRegistry;
 /** Each kind of part an application declares as a bean reaches the runtime the starter builds. */
 class ApplicationPartReaderTest {
 
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(), 5, Map.of());
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     @TempDir
     Path dataDirectory;
@@ -75,7 +77,12 @@ class ApplicationPartReaderTest {
                 .withBean(Tool.class, () -> MethodToolResolver.of(new Echo()).resolve("echo").orElseThrow())
                 .withBean(PermissionRule.class, () -> rule)
                 .withBean(SkillDefinition.class, () -> SkillDefinition.of("stocktaking", "Counts stock.", "Count."))
-                .withBean(AgentDefinition.class, () -> AgentDefinition.of("counter", "Counts.", "You count."))
+                .withBean(AgentDefinition.class, () -> AgentDefinition.builder()
+                        .name("counter")
+                        .description("Counts.")
+                        .instructions("You count.")
+                        .model("any")
+                        .build())
                 .run(context -> {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
                     Session session = context.getBean(SessionService.class).open(SessionSpec.of(UserId.of("ada"), HELPER));

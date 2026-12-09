@@ -54,6 +54,12 @@ class VersionedForms {
                 .title(what + " not saved"));
     }
 
+    /** What the save answers to {@code what} without a model, which every agent names. */
+    static UiPatch noModel(String what) {
+        return UiPatch.of().toast(UiToast.error("Choose the LLM config the agent runs on: every agent names one.")
+                .title(what + " not saved"));
+    }
+
     /** What a save answers on a host that wires no store for what it is saving. */
     static UiPatch noStore() {
         return UiPatch.of().toast(UiToast.error("This installation stores no skills. A project or a "

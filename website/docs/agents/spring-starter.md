@@ -89,8 +89,13 @@ WorldClock worldClock() {
 @Bean
 CommandLineRunner askOnce(SessionRuntime runtime) {
     return args -> {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Answers briefly.", "You answer in one sentence.")
-                .withTools("current_time");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Answers briefly.")
+                .instructions("You answer in one sentence.")
+                .model("openai")
+                .tools("current_time")
+                .build();
         Session session = runtime.sessionService().open(SessionSpec.of(assistant));
         System.out.println(runtime.turnService().ask(session.id(), "What time is it in Canberra?"));
     };
@@ -135,7 +140,8 @@ mindconnect:
 - The configs of the file are read beside the stored ones and never written to the store. **A stored
   config of the same name wins**, so a change made in the admin UI is not undone at the next start. A
   config of the file is read-only: it can be neither changed nor deleted.
-- An agent that names no model runs on `mindconnect.llm.default-config`, else on the only config of the
-  file, if there is exactly one.
+- Every agent names its model. The default config — `mindconnect.llm.default-config`, else the only
+  config of the file, if there is exactly one — is the one a new agent gets in the admin UI and the
+  REST API when none is chosen.
 
 Every key: [LLM configuration reference](./llm-configs-reference.md#in-a-spring-boot-application).

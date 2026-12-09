@@ -22,8 +22,8 @@ It is 9:41 in Canberra.
 | `spring.main.web-application-type: none` | no web server: the application asks once and ends |
 | `mindconnect.persistence: memory` | sessions and agents in memory: nothing outlives the run |
 | `mindconnect.data.base-dir` | the runtime's files under the temporary directory, not `./data` in the working directory |
-| `mindconnect.llm.configs.openai` | the model: provider, `gpt-6-luna`, and the key as the reference `${OPENAI_API_KEY}`, which the gateway resolves at each call. A config of the properties is never stored, so no key lands anywhere; the agent names no model and runs on the only config there is |
-| the `WorldClock` bean with `@ToolMethod` | the agent's one tool, `current_time`, which the agent names with `withTools(...)`. It only reads the clock: a tool which changes things asks by default, and nobody answers in a runner |
+| `mindconnect.llm.configs.openai` | the model: provider, `gpt-6-luna`, and the key as the reference `${OPENAI_API_KEY}`, which the gateway resolves at each call. A config of the properties is never stored, so no key lands anywhere; the agent names it as its model, `openai` |
+| the `WorldClock` bean with `@ToolMethod` | the agent's one tool, `current_time`, which the agent names with `tools(...)`. It only reads the clock: a tool which changes things asks by default, and nobody answers in a runner |
 
 No encryption key is needed: nothing is stored that carries a key.
 

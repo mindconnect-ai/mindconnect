@@ -41,8 +41,13 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 class StoredTurnShapeTest {
 
     private static final ObjectMapper JSON = new JsonMapperFactory(List.of()).create();
-    private static final AgentDefinition AGENT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     /** The state of a turn task that reached its round cap. */
     private static final String STORED_INCOMPLETE = """
@@ -169,11 +174,17 @@ class StoredTurnShapeTest {
         AgentDefinition agent = turns.turn(TaskRecord.queued("t1", TaskSubmission.of(TurnTaskMapper.TYPE, payload))
                 .claimed("node")).agent();
 
-        assertThat(agent).isEqualTo(new AgentDefinition("researcher", "Finds sources.", "You research.",
-                new ModelSettings("large", 0.2, 4000, "high", Map.of("top_p", 0.9)),
-                List.of(new ToolBinding("web_search", false, Map.of("maxResultChars", 5000)),
-                        new ToolBinding("file_read", true, Map.of())),
-                12, Map.of("id", "a-1", "subAgents", List.of("fact-checker"))));
+        assertThat(agent).isEqualTo(AgentDefinition.builder()
+                .name("researcher")
+                .description("Finds sources.")
+                .instructions("You research.")
+                .modelSettings(new ModelSettings("large", 0.2, 4000, "high", Map.of("top_p", 0.9)))
+                .toolBindings(List.of(new ToolBinding("web_search", false, Map.of("maxResultChars", 5000)),
+                        new ToolBinding("file_read", true, Map.of())))
+                .maxRounds(12)
+                .metadata("id", "a-1")
+                .metadata("subAgents", List.of("fact-checker"))
+                .build());
         assertThat(JSON.convertValue(agent, new TypeReference<Map<String, Object>>() { }))
                 .isEqualTo(JSON.readValue(stored, new TypeReference<Map<String, Object>>() { }));
     }

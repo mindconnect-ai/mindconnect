@@ -40,39 +40,36 @@ final class AgentForm {
      * agent's value exactly, whatever the form could show of it; the tools are not the form's.
      *
      * @throws IllegalArgumentException for a changed memory setting that is no JSON object or names a
-     *         strategy there is none of
+     *         strategy there is none of, and for an agent left without a name or a model
      */
     ManagedAgent agent(ManagedAgent agent, UiNode shown, FormBody body) {
         Set<String> changed = FormChanges.changed(shown, body);
-        AgentDefinition definition = agent.definition();
-        if (changed.contains("name")) {
-            definition = new AgentDefinition(text(body, "name"), definition.description(), definition.instructions(),
-                    definition.modelSettings(), definition.tools(), definition.maxRounds(), definition.metadata());
+        AgentDefinition.Builder builder = agent.definition().toBuilder();
+        if (changed.contains("name")) builder.name(text(body, "name"));
+        if (changed.contains("description")) builder.description(text(body, "description"));
+        if (changed.contains("systemPrompt")) builder.instructions(text(body, "systemPrompt"));
+        // The name of an LLM configuration is the model's name to the gateway; blank is none, which build() refuses.
+        if (changed.contains("llmConfigName")) builder.model(text(body, "llmConfigName"));
+        if (changed.contains("maxIterations")) {
+            builder.maxRounds(body.num("maxIterations", agent.definition().maxRounds()));
         }
-        if (changed.contains("description")) definition = definition.withDescription(text(body, "description"));
-        if (changed.contains("systemPrompt")) definition = definition.withInstructions(text(body, "systemPrompt"));
-        if (changed.contains("llmConfigName")) {
-            // The name of an LLM configuration is the model's name to the gateway; blank is the installation's.
-            String llm = text(body, "llmConfigName");
-            definition = definition.withModel(llm.isBlank() ? null : llm);
-        }
-        if (changed.contains("maxIterations")) definition = definition.withMaxRounds(body.num("maxIterations", definition.maxRounds()));
         if (changed.contains(AgentFormComponent.MAX_TOOL_RESULT_CHARS)) {
             // Blank is the default page: no entry, so a later default reaches this agent too.
             Integer page = body.numOrNull(AgentFormComponent.MAX_TOOL_RESULT_CHARS);
-            definition = definition.withMetadata(ToolResultPlugin.MAX_RESULT_CHARS, page != null && page > 0 ? page : null);
+            builder.metadata(ToolResultPlugin.MAX_RESULT_CHARS, page != null && page > 0 ? page : null);
         }
         if (changed.contains(AgentFormComponent.MEMORY_CONFIG)) {
-            definition = definition.withMetadata(MemoryPlugin.MEMORY, memory(text(body, AgentFormComponent.MEMORY_CONFIG)));
+            builder.metadata(MemoryPlugin.MEMORY, memory(text(body, AgentFormComponent.MEMORY_CONFIG)));
         }
         if (changed.contains(AgentFormComponent.SKILLS_MODE) || changed.contains("skills")) {
-            definition = switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
-                case AgentSetting.NONE -> definition.withSkills(List.of());
-                case AgentSetting.SPECIFIC -> definition.withSkills(body.strList("skills"));
-                default -> definition.withEverySkill();
-            };
+            switch (AgentFormComponent.skillsMode(body.str(AgentFormComponent.SKILLS_MODE))) {
+                case AgentSetting.NONE -> builder.skills(List.of());
+                case AgentSetting.SPECIFIC -> builder.skills(body.strList("skills"));
+                default -> builder.everySkill();
+            }
         }
-        if (changed.contains("subAgents")) definition = definition.withSubAgents(body.strList("subAgents"));
+        if (changed.contains("subAgents")) builder.subAgents(body.strList("subAgents"));
+        AgentDefinition definition = builder.build();
         if (changed.contains(AgentMetadata.CALLABLE)) {
             definition = AgentMetadata.withCallable(definition, Boolean.TRUE.equals(body.bool(AgentMetadata.CALLABLE)));
         }

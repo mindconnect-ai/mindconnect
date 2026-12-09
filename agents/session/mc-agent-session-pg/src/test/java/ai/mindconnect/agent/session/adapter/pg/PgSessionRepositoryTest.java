@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -32,9 +31,15 @@ import ai.mindconnect.jdbc.Sql;
 class PgSessionRepositoryTest {
 
     private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
-            new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.ofModel("small"),
-                    List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")), 5,
-                    Map.of("memory", Map.of("strategy", "compact"))),
+            AgentDefinition.builder()
+                    .name("helper")
+                    .description("Helps.")
+                    .instructions("You help.")
+                    .model("small")
+                    .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")))
+                    .maxRounds(5)
+                    .metadata("memory", Map.of("strategy", "compact"))
+                    .build(),
             Map.of("cwd", "/tmp/project"), Instant.parse("2026-11-23T10:00:00Z"));
 
     private Sql sql;

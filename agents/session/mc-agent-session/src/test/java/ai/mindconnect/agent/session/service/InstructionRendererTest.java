@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
@@ -28,8 +27,14 @@ import ai.mindconnect.plugin.PluginRegistry;
 /** What every template has with no plugin at all, and what the core counts with when nobody counts better. */
 class InstructionRendererTest {
 
-    private static final AgentDefinition AGENT = new AgentDefinition("planner", "Plans.", "You plan.",
-            ModelSettings.NONE, List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("planner")
+            .description("Plans.")
+            .instructions("You plan.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
 
     /** The variables a template was rendered with. */
     private final Map<String, Object> seen = new HashMap<>();

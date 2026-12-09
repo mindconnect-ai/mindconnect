@@ -95,8 +95,13 @@ public final class SessionDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
-                "You answer questions about the warehouse in one sentence. Use the tools.").withTools("in_stock");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Knows the warehouse.")
+                .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
+                .model("gpt-6-luna")
+                .tools("in_stock")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

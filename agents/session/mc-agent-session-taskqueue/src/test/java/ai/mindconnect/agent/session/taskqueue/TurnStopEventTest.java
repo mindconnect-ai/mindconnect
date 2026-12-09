@@ -21,7 +21,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -73,8 +72,14 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 class TurnStopEventTest {
 
     private static final List<String> STOP = List.of("done", "error", "cancelled", "waiting");
-    private static final AgentDefinition AGENT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
 
     /** The model's next steps: an answer, one a supplier gives when the test lets it, or a failure to throw. */
     private final Deque<Object> script = new ArrayDeque<>();

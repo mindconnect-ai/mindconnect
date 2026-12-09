@@ -42,8 +42,13 @@ import ai.mindconnect.plugin.PluginRegistry;
 /** The title is asked of the model like every other call of the session: through its hooks. */
 class SessionTitleGeneratorPluginTest {
 
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     private final List<LlmPrompt> asked = new ArrayList<>();
     private final List<SessionLifecycleEvent> told = new ArrayList<>();
@@ -88,7 +93,7 @@ class SessionTitleGeneratorPluginTest {
     }
 
     @Test
-    void an_agent_that_names_no_model_has_its_title_asked_of_the_model_its_turn_ran_on() {
+    void a_title_is_asked_of_the_model_the_turn_ran_on_the_agents_own_over_the_default() {
         PluginRegistry registry = registry();
         // As the runtime contributes its default config: the weakest layer.
         registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel("luna")),
@@ -98,7 +103,7 @@ class SessionTitleGeneratorPluginTest {
         registry.all(BackgroundWorker.class).getFirst().run(Map.of("sessionId", "s1"));
 
         assertThat(asked).singleElement().satisfies(prompt ->
-                assertThat(prompt.modelSettings().model()).isEqualTo("luna"));
+                assertThat(prompt.modelSettings().model()).isEqualTo("any"));
     }
 
     @Test

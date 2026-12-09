@@ -15,7 +15,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -46,7 +45,13 @@ class AgentUiControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-11-01T00:00:00Z");
     private static final AgentDefinition SCOUT =
-            new AgentDefinition("Scout", "A test agent", "prompt", ModelSettings.NONE, List.of(), 5, Map.of());
+            AgentDefinition.builder()
+                    .name("Scout")
+                    .description("A test agent")
+                    .instructions("prompt")
+                    .model("any")
+                    .maxRounds(5)
+                    .build();
     private static final SessionId ALICES = SessionId.of("s1");
 
     private final ObjectMapper json = new ObjectMapper();
@@ -92,8 +97,11 @@ class AgentUiControllerTest {
 
     @Test
     void renamingAnAgentToATakenNameIsAnsweredWithAToastAndChangesNothing() throws Exception {
-        ManagedAgent poet = agents.create(ManagedAgent.of(new AgentDefinition("Poet", "", "", ModelSettings.NONE,
-                List.of(), 5, Map.of())));
+        ManagedAgent poet = agents.create(ManagedAgent.of(AgentDefinition.builder()
+                .name("Poet")
+                .model("any")
+                .maxRounds(5)
+                .build()));
 
         ResponseEntity<?> response = controller.update(poet.id().value(), Map.of("name", "Scout"), user("alice"));
 

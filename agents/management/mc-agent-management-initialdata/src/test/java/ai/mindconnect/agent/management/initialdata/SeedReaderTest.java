@@ -31,7 +31,7 @@ class SeedReaderTest {
                     entry("broken.json", "{ not json")),
             "agent-definitions/*.json", List.of(
                     entry("poet.json", """
-                            {"name": "Poet", "description": "writes poems", "systemPrompt": "Write a poem."}""")),
+                            {"name": "Poet", "description": "writes poems", "systemPrompt": "Write a poem.", "llmConfigName": "local"}""")),
             "skills/*.md", List.of(
                     entry("notes.md", """
                             ---

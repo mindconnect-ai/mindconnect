@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
@@ -22,7 +21,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,7 +45,13 @@ class SessionOwnershipTest {
         var id = SessionId.of(java.util.UUID.randomUUID().toString());
         new DefaultSessionStore(stored, messages).create(new Session(id,
                 ai.mindconnect.agent.UserId.of(user), Optional.empty(),
-                new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE, List.of(), 5, Map.of()),
+                AgentDefinition.builder()
+                        .name("helper")
+                        .description("Helps.")
+                        .instructions("You help.")
+                        .model("any")
+                        .maxRounds(5)
+                        .build(),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         return management.getSession(id);
     }

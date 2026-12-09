@@ -58,17 +58,25 @@ public final class BackgroundSubAgentDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition researcher = AgentDefinition.of("researcher", "Researches the company archive. Slow.",
-                "You research with archive_search and answer in two sentences.")
-                .withTools("archive_search");
-        AgentDefinition lead = AgentDefinition.of("lead", "Answers the user and has research done.",
-                """
-                You answer the user. Research about the company goes to the sub-agent researcher, which is slow:
-                start it with run_agent and "background": true, then answer whatever else the user asked at once,
-                in the same turn. When a message "[sub-agent session ...]" arrives with the research, report it to
-                the user in two sentences.
-                """)
-                .withSubAgents("researcher");
+        AgentDefinition researcher = AgentDefinition.builder()
+                .name("researcher")
+                .description("Researches the company archive. Slow.")
+                .instructions("You research with archive_search and answer in two sentences.")
+                .model("gpt-6-luna")
+                .tools("archive_search")
+                .build();
+        AgentDefinition lead = AgentDefinition.builder()
+                .name("lead")
+                .description("Answers the user and has research done.")
+                .instructions("""
+                        You answer the user. Research about the company goes to the sub-agent researcher, which is slow:
+                        start it with run_agent and "background": true, then answer whatever else the user asked at once,
+                        in the same turn. When a message "[sub-agent session ...]" arrives with the research, report it to
+                        the user in two sentences.
+                        """)
+                .model("gpt-6-luna")
+                .subAgents("researcher")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

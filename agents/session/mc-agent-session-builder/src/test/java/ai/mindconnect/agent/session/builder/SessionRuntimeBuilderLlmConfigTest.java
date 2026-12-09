@@ -2,7 +2,6 @@ package ai.mindconnect.agent.session.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -25,8 +24,8 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * A runtime given its models as configs: the LLM gateway's plugins over the configs, the first one for
- * an agent that names none, the one an agent names otherwise — and the models closed once with the runtime.
+ * A runtime given its models as configs: the LLM gateway's plugins over the configs, the one an agent
+ * names — and the models closed once with the runtime.
  */
 @Timeout(20)
 class SessionRuntimeBuilderLlmConfigTest {
@@ -56,12 +55,22 @@ class SessionRuntimeBuilderLlmConfigTest {
     };
 
     @Test
-    void an_agent_naming_no_model_runs_on_the_first_config_and_one_naming_the_second_on_that() {
+    void each_agent_runs_on_the_config_it_names() {
         PluginRegistry registry = new DefaultPluginRegistry();
         // The program's own models, in place of ours.
         registry.provide(LlmModelBundle.class, () -> models);
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.");
-        AgentDefinition expert = AgentDefinition.of("expert", "Knows more.", "You know.").withModel("big");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Helps.")
+                .instructions("You help.")
+                .model("fast")
+                .build();
+        AgentDefinition expert = AgentDefinition.builder()
+                .name("expert")
+                .description("Knows more.")
+                .instructions("You know.")
+                .model("big")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).model(FAST, BIG)
                 .without(SessionTitleGeneratorPlugin.class).build()) {

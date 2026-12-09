@@ -9,7 +9,6 @@ import ai.mindconnect.adminui.service.SessionServiceStub;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.management.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -72,8 +71,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SessionDialogAccessTest {
 
     private static final Namespace TEAM = new Namespace("team");
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
     private static final UserId ALICE = UserId.of("alice");
     private static final UserId BOB = UserId.of("bob");
     private static final UserId CAROL = UserId.of("carol");

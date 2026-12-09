@@ -56,7 +56,7 @@ final class ConfiguredModel implements ModelSource {
     }
 
     @Override
-    public void configure(ManagementRuntimeBuilder builder, Path home, boolean turn) {
+    public String configure(ManagementRuntimeBuilder builder, Path home, boolean turn) {
         List<LlmConfig> configs = configs(home);
         LlmConfig chosen = chosen(configs, home);
         if (turn) {
@@ -71,6 +71,7 @@ final class ConfiguredModel implements ModelSource {
                             into.provide(LlmModelBundle.class, LlmStandardModelBundle::create);
                         }),
                         new FileLlmRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin());
+        return chosen.name();
     }
 
     /** The configs of the home, by file name; the built-in one where the home has none. */

@@ -44,8 +44,12 @@ public final class UserToolDemo {
         Path data = Files.createTempDirectory("user-tool-demo");
         Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
         Scope bob = Scope.of(new Namespace("acme"), UserId.of("bob"));
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Answers questions about orders.",
-                "Look things up with your tools. Without a tool that fits, say in one sentence that you cannot.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Answers questions about orders.")
+                .instructions("Look things up with your tools. Without a tool that fits, say in one sentence that you cannot.")
+                .model("gpt-6-luna")
+                .build();
         String question = "What is the status of order A-1002?";
 
         UserToolId orderStatus;

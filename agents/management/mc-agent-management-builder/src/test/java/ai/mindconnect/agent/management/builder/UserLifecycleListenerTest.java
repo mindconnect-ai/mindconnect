@@ -50,10 +50,20 @@ class UserLifecycleListenerTest {
 
     private static final String LEADS = "You lead.";
     private static final String OPERATES = "You operate.";
-    private static final AgentDefinition LEAD = AgentDefinition.of("lead", "Delegates.", LEADS)
-            .withSubAgents(List.of("operator"));
-    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "Deploys.", OPERATES)
-            .withTools(List.of("deploy"));
+    private static final AgentDefinition LEAD = AgentDefinition.builder()
+            .name("lead")
+            .description("Delegates.")
+            .instructions(LEADS)
+            .model("any")
+            .subAgents(List.of("operator"))
+            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Deploys.")
+            .instructions(OPERATES)
+            .model("any")
+            .tools(List.of("deploy"))
+            .build();
     private static final UserId ADA = UserId.of("ada");
     private static final UserId BOB = UserId.of("bob");
 

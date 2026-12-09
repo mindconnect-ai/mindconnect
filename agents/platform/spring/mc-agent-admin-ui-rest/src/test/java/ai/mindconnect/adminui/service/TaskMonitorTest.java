@@ -18,7 +18,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
@@ -104,7 +103,13 @@ class TaskMonitorTest {
         new DefaultSessionStore(sessions, messages).create(new Session(
                 alices,
                 UserId.of("alice"), Optional.empty(),
-                new AgentDefinition("Scout", "A test agent", "prompt", ModelSettings.NONE, List.of(), 5, Map.of()),
+                AgentDefinition.builder()
+                        .name("Scout")
+                        .description("A test agent")
+                        .instructions("prompt")
+                        .model("any")
+                        .maxRounds(5)
+                        .build(),
                 Map.of(ManagedSession.TITLE, "Alice asks"), Instant.now()));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);

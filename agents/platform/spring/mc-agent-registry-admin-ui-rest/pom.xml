@@ -34,7 +34,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-semantic-ui-core</artifactId>
-            <version>${semantic-ui.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>

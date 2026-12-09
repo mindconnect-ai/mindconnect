@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -55,7 +54,13 @@ class ToolResultDownloadControllerTest {
                 new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 ChatFixture.lifecycleWithoutTurns(stored));
         store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(),
-                new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.NONE, List.of(), 5, Map.of()),
+                AgentDefinition.builder()
+                        .name("helper")
+                        .description("Helps.")
+                        .instructions("You help.")
+                        .model("any")
+                        .maxRounds(5)
+                        .build(),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         store.append(ALICES, List.of(TurnMessage.user(List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("list them"))),
                 TurnMessage.toolResult("c1", "bash", LONG, false)));

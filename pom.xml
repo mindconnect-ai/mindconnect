@@ -82,7 +82,7 @@
 
         <!-- semantic-ui lives in its own repo now (mindconnect-ai/mc-semantic-ui);
              the modules here consume its published artifacts — the version is
-             the semantic-ui.version property in mc-java-parent. -->
+             the semantic-ui.version property in mc-bom. -->
 
         <!-- workflow -->
         <module>workflow/mc-workflow</module>
@@ -203,7 +203,7 @@
         <module>agents/platform/spring/mc-agent-cli</module>
         <module>agents/platform/spring/mc-agent-starter-session</module>
 
-        <module>agents/tools/core/mc-agent-tools</module>
+        <module>agents/tools/core/mc-agent-tools-builtin</module>
         <module>agents/tools/core/mc-agent-tools-code</module>
         <module>agents/tools/core/mc-agent-tools-virtual-env</module>
         <module>agents/tools/core/mc-agent-tools-document</module>

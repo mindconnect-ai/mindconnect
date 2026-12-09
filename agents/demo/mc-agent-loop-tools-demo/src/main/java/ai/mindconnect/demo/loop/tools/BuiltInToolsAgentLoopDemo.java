@@ -18,7 +18,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * An agent loop with the tools mindconnect ships: {@code BuiltInTools} finds them on the classpath
- * ({@code mc-agent-tools}), and {@code only} lets through the ones named, since the loop names no agent; files and bash work in a fresh temporary
+ * ({@code mc-agent-tools-builtin}), and {@code only} lets through the ones named, since the loop names no agent; files and bash work in a fresh temporary
  * directory, which stays for a look.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):

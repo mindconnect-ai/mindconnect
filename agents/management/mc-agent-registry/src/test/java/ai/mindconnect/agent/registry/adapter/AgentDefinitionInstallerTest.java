@@ -12,15 +12,12 @@ import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -106,7 +103,7 @@ class AgentDefinitionInstallerTest {
     @Test
     void references_are_the_agents_running_on_a_config_or_calling_an_agent() {
         agent("web-researcher", "", "p", "default", agent -> agent);
-        agent("lead", "", "p", "other", agent -> agent.withSubAgents(List.of("web-researcher")));
+        agent("lead", "", "p", "other", agent -> agent.toBuilder().subAgents(List.of("web-researcher")).build());
 
         assertThat(installer.referencesTo(RegistryItemType.LLM_CONFIG, "default")).containsExactly("web-researcher");
         assertThat(installer.referencesTo(RegistryItemType.AGENT, "web-researcher")).containsExactly("lead");
@@ -115,7 +112,7 @@ class AgentDefinitionInstallerTest {
 
     @Test
     void references_to_a_skill_are_the_agents_naming_it_not_the_ones_loading_all() {
-        agent("writer", "", "p", "default", agent -> agent.withSkills(List.of("weekly-report")));
+        agent("writer", "", "p", "default", agent -> agent.toBuilder().skills(List.of("weekly-report")).build());
         agent("everything", "", "p", "default", agent -> agent);
 
         assertThat(installer.referencesTo(RegistryItemType.SKILL, "weekly-report")).containsExactly("writer");
@@ -133,7 +130,12 @@ class AgentDefinitionInstallerTest {
 
     private ManagedAgent agent(String name, String description, String prompt, String model,
                                UnaryOperator<AgentDefinition> setting) {
-        return repository.create(ManagedAgent.of(setting.apply(new AgentDefinition(name, description, prompt,
-                ModelSettings.ofModel(model), List.of(), 10, Map.of()))));
+        return repository.create(ManagedAgent.of(setting.apply(AgentDefinition.builder()
+                .name(name)
+                .description(description)
+                .instructions(prompt)
+                .model(model)
+                .maxRounds(10)
+                .build())));
     }
 }

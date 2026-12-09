@@ -38,7 +38,12 @@ class ResponseAssemblerTest {
     private static final String TURN = "turn-1";
 
     private final ResponseAssembler assembler =
-            new ResponseAssembler("resp_1", "conv_1", "sess_1", AgentDefinition.of("test-agent", "Tests.", "You test."));
+            new ResponseAssembler("resp_1", "conv_1", "sess_1", AgentDefinition.builder()
+                    .name("test-agent")
+                    .description("Tests.")
+                    .instructions("You test.")
+                    .model("any")
+                    .build());
 
     private static <T extends StreamEvent> TurnEvent said(EventType<T> type, T payload) {
         return TurnEvent.of(SessionId.of("sess_1"), Optional.of(TurnId.of(TURN)), Optional.empty(), payload);
@@ -203,7 +208,12 @@ class ResponseAssemblerTest {
     @Test
     void theCallThatHandsATaskToAnAgentUnderAnAliasIsNotAFunctionCallEither() {
         ResponseAssembler aliasing = new ResponseAssembler("resp_2", "conv_1", "sess_1",
-                AgentDefinition.of("lead", "Leads.", "You lead."));
+                AgentDefinition.builder()
+                        .name("lead")
+                        .description("Leads.")
+                        .instructions("You lead.")
+                        .model("any")
+                        .build());
         aliasing.accept(written(TurnMessage.toolCalls(List.of(new ToolCall("c1", "delegate",
                 Map.of("name", "researcher", "message", "find X"), "run_agent")))));
         aliasing.subAgentStarted("turn-2", "researcher", "sub-session");
@@ -290,7 +300,12 @@ class ResponseAssemblerTest {
     @Test
     void liveEventsNeverOvertakeTheReplayedBacklog() throws Exception {
         for (int run = 0; run < 50; run++) {
-            ResponseAssembler a = new ResponseAssembler("resp_" + run, "conv", "sess", AgentDefinition.of("agent", "Tests.", "You test."));
+            ResponseAssembler a = new ResponseAssembler("resp_" + run, "conv", "sess", AgentDefinition.builder()
+                    .name("agent")
+                    .description("Tests.")
+                    .instructions("You test.")
+                    .model("any")
+                    .build());
             for (int i = 0; i < 200; i++) {
                 a.accept(text("t" + i));
             }

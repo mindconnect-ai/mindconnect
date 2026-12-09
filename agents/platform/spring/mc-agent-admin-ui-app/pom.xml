@@ -28,29 +28,24 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The OpenAI Responses API, served by the same process as the admin UI. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-api-responses-rest</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-session</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- Optional in the session starter: stored agents' instructions as Pebble templates, token counts by JTokkit. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-pebble</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-jtokkit</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -63,7 +58,7 @@
              the admin UI so one process answers both. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools</artifactId>
+            <artifactId>mc-agent-tools-builtin</artifactId>
             <scope>runtime</scope>
         </dependency>
         <dependency>
@@ -138,7 +133,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-code-javascript</artifactId>
-            <version>${project.version}</version>
             <scope>runtime</scope>
         </dependency>
         <!-- persistence: one starter per backend, mindconnect.persistence picks -->
@@ -154,7 +148,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-persistence-pg</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -163,18 +156,18 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-admin-ui-rest</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The seeds the app shares with the CLI; its own extra ones are in src/main/resources/initial-data. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-seeds</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The worked example of an extension, shipped switched off: Install → Extensions turns it on per namespace. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-extension-demo</artifactId>
+            <!-- a demo, not published, so not in mc-bom -->
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -299,7 +292,6 @@
                 <dependency>
                     <groupId>ai.mindconnect</groupId>
                     <artifactId>mc-agent-starter-scripted-model</artifactId>
-                    <version>${project.version}</version>
                 </dependency>
             </dependencies>
         </profile>

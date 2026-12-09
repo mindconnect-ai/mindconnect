@@ -47,7 +47,8 @@ final class CommandLine {
                     options.rest().subList(entry.words().size(), options.rest().size())));
             RuntimeOpener opener = new RuntimeOpener(model, options.approvalTimeLimit());
             try (ManagementRuntime runtime = opener.open(options.home(), options.lockWait(), command.runsTurn())) {
-                CommandResult result = command.execute(new CommandContext(runtime, opener.registry(), options.home(), workingDirectory,
+                CommandResult result = command.execute(new CommandContext(runtime, opener.registry(), opener.defaultModel(),
+                        options.home(), workingDirectory,
                         options.json(), out, options.backgroundWait()));
                 print(result, options.json());
                 if (result.problem() != null) {

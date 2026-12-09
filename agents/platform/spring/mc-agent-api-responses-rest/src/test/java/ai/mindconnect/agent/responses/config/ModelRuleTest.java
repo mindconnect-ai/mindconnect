@@ -2,7 +2,6 @@ package ai.mindconnect.agent.responses.config;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.responses.ModelResolver;
@@ -18,8 +17,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
-import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,8 +52,13 @@ class ModelRuleTest {
     private static ModelResolver resolver(boolean namespaces) {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> proxy(AgentManagement.class, "findByName",
-                name -> "web-researcher".equals(name) ? Optional.of(ManagedAgent.of(new AgentDefinition(
-                        "web-researcher", "Researches.", "You research.", ModelSettings.NONE, List.of(), 5, Map.of())))
+                name -> "web-researcher".equals(name) ? Optional.of(ManagedAgent.of(AgentDefinition.builder()
+                        .name("web-researcher")
+                        .description("Researches.")
+                        .instructions("You research.")
+                        .model("any")
+                        .maxRounds(5)
+                        .build()))
                         : Optional.empty()));
         registry.provide(LlmConfigRepository.class, () -> InMemoryLlmConfigRepository.of(LlmConfig.builder()
                 .name("mini").provider(StandardLlmModelProvider.OPENAI).model("gpt-5.4-mini").build()));

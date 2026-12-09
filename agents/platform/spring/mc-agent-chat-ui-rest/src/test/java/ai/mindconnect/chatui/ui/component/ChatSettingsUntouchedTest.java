@@ -14,12 +14,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Apply on the chat's settings as they were opened changes nothing: the installation's model, which an
- * agent that names none runs on, is not written into the chat's copy of its agent.
+ * Apply on the chat's settings as they were opened changes nothing: the agent's own model is not written
+ * into the chat's copy of its agent.
  */
 class ChatSettingsUntouchedTest {
 
-    private static final ManagedAgent ON_THE_DEFAULT = ChatFixture.agent("helper", "d", "You help.", null);
+    private static final ManagedAgent ON_CHEAP = ChatFixture.agent("helper", "d", "You help.", "cheap");
     private static final LlmConfig CHEAP = LlmConfig.builder().name("cheap")
             .provider(StandardLlmModelProvider.ANTHROPIC).model("m").apiKey("k").build();
 
@@ -32,11 +32,11 @@ class ChatSettingsUntouchedTest {
     }
 
     @Test
-    void anAgentOnTheInstallationsModelIsUnchangedAfterAnUntouchedApply() {
-        var dialog = new ChatSettingsComponent(SessionId.of("s-1"), List.of(CHEAP), List.of(ON_THE_DEFAULT),
-                ChatAgent.model(ON_THE_DEFAULT), ChatAgent.id(ON_THE_DEFAULT), "You help.");
+    void anAgentOnItsOwnModelIsUnchangedAfterAnUntouchedApply() {
+        var dialog = new ChatSettingsComponent(SessionId.of("s-1"), List.of(CHEAP), List.of(ON_CHEAP),
+                ChatAgent.model(ON_CHEAP), ChatAgent.id(ON_CHEAP), "You help.");
 
-        var applied = ChatSettingsComponent.applied(ON_THE_DEFAULT, ChatAgent.id(ON_THE_DEFAULT), ON_THE_DEFAULT,
+        var applied = ChatSettingsComponent.applied(ON_CHEAP, ChatAgent.id(ON_CHEAP), ON_CHEAP,
                 new Values(sentModel(dialog), "You help."));
 
         assertThat(applied).isEqualTo(new ChatSettingsComponent.Applied(null, null));

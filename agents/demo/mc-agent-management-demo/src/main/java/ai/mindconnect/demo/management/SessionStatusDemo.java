@@ -49,9 +49,13 @@ public final class SessionStatusDemo {
 
     public static void main(String[] args) throws IOException {
         UserId ada = UserId.of("ada");
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Helps with operations.",
-                "Use your tools. Ask the user with ask_user only when the task tells you to ask. Answer in one sentence.")
-                .withTools("restart_service", "ask_user");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Helps with operations.")
+                .instructions("Use your tools. Ask the user with ask_user only when the task tells you to ask. Answer in one sentence.")
+                .model("gpt-6-luna")
+                .tools("restart_service", "ask_user")
+                .build();
 
         // What waits in a session, answered by session, is a host's matter: the TurnService of this registry does it.
         PluginRegistry registry = new DefaultPluginRegistry();

@@ -69,13 +69,21 @@ public final class SubAgentDemo {
                 You keep the warehouse. Call in_stock for every item you are asked about, then answer with
                 one line per item: the item and how many pieces are in stock.
                 """);
-        AgentDefinition researcher = AgentDefinition.of("web-researcher", "Reads the web and reports what it says.",
-                "Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
-                .withTools("web_search", "web_read");
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Delegates what it cannot do itself.",
-                "You have no web access and no stock list yourself. Hand the web to the web-researcher and "
+        AgentDefinition researcher = AgentDefinition.builder()
+                .name("web-researcher")
+                .description("Reads the web and reports what it says.")
+                .instructions("Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
+                .model("gpt-6-luna")
+                .tools("web_search", "web_read")
+                .build();
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Delegates what it cannot do itself.")
+                .instructions("You have no web access and no stock list yourself. Hand the web to the web-researcher and "
                         + "the stock to the stock-keeper, then answer in two sentences.")
-                .withSubAgents("web-researcher", "stock-keeper");
+                .model("gpt-6-luna")
+                .subAgents("web-researcher", "stock-keeper")
+                .build();
 
         // Whether a whole session tree has come to rest is a host's question: the TurnService of this registry answers it.
         PluginRegistry registry = new DefaultPluginRegistry();

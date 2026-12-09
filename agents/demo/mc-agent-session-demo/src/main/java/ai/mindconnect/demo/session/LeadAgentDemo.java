@@ -73,29 +73,41 @@ public final class LeadAgentDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition copywriter = AgentDefinition.of("copywriter", "Writes short English product texts.",
-                "You write short English product texts from what you are given. Before your first text, tell "
+        AgentDefinition copywriter = AgentDefinition.builder()
+                .name("copywriter")
+                .description("Writes short English product texts.")
+                .instructions("You write short English product texts from what you are given. Before your first text, tell "
                         + "the lead in one sentence with send_to_parent which angle you chose; not again for a "
-                        + "rework. Then answer with the text only.");
-        AgentDefinition translator = AgentDefinition.of("translator", "Translates English texts into German.",
-                "You translate the text you are given into German. Answer with the translation only.");
-        AgentDefinition lead = AgentDefinition.of("lead", "Plans the work and has it done by sub-agents.",
-                """
-                You lead a small team: the sub-agents copywriter and translator. You write no text yourself.
-                For a task:
-                1. Start your answer with "PLAN:" and the steps, one per line.
-                2. Hand the English text to the copywriter with run_agent and session "copywriter-1".
-                3. Check the copywriter's text with house_rule_violations. Write "CHECK:" and what it says.
-                4. REWORK STEP: while the check finds something, call send_to_agent with session
-                   "copywriter-1". The copywriter still has its earlier text, so do not repeat it: say only
-                   what the check found. Then check the new text as in step 3.
-                5. Once the check says none, hand the English text to the translator with run_agent and
-                   session "translator-1".
-                6. Answer with "FINAL:", the English and the German text.
-                For a message from a sub-agent: answer with the one word "Noted."; do not plan or hand out again.
-                """)
-                .withTools("house_rule_violations")
-                .withSubAgents("copywriter", "translator");
+                        + "rework. Then answer with the text only.")
+                .model("gpt-6-luna")
+                .build();
+        AgentDefinition translator = AgentDefinition.builder()
+                .name("translator")
+                .description("Translates English texts into German.")
+                .instructions("You translate the text you are given into German. Answer with the translation only.")
+                .model("gpt-6-luna")
+                .build();
+        AgentDefinition lead = AgentDefinition.builder()
+                .name("lead")
+                .description("Plans the work and has it done by sub-agents.")
+                .instructions("""
+                        You lead a small team: the sub-agents copywriter and translator. You write no text yourself.
+                        For a task:
+                        1. Start your answer with "PLAN:" and the steps, one per line.
+                        2. Hand the English text to the copywriter with run_agent and session "copywriter-1".
+                        3. Check the copywriter's text with house_rule_violations. Write "CHECK:" and what it says.
+                        4. REWORK STEP: while the check finds something, call send_to_agent with session
+                           "copywriter-1". The copywriter still has its earlier text, so do not repeat it: say only
+                           what the check found. Then check the new text as in step 3.
+                        5. Once the check says none, hand the English text to the translator with run_agent and
+                           session "translator-1".
+                        6. Answer with "FINAL:", the English and the German text.
+                        For a message from a sub-agent: answer with the one word "Noted."; do not plan or hand out again.
+                        """)
+                .model("gpt-6-luna")
+                .tools("house_rule_violations")
+                .subAgents("copywriter", "translator")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

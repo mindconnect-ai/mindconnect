@@ -53,7 +53,7 @@ installation — `todo_write`/`todo_read`, `memory_write`/`memory_read`/`memory_
 A workflow's tool step calls its tool directly, as the workflow's author configured
 it: the approval is a matter of an agent's tool call, not of a workflow step.
 
-## Core tools (`mc-agent-tools`)
+## Core tools (`mc-agent-tools-builtin`)
 
 Always available; no API keys required.
 

@@ -19,7 +19,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -48,10 +47,16 @@ class SessionStateAfterRestartTest {
 
     private static final String SUMMARY = "Ada ran bash and found the PDF reader.";
     private static final String LONG = "Here is a long answer that fills the little room the memory leaves. ".repeat(4);
-    private static final AgentDefinition AGENT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")), 10,
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")))
+            .maxRounds(10)
             // Compacted early: a budget of a few dozen tokens.
-            Map.of("memory", Map.of("strategy", "compact", "maxConversationRatio", 0.0004)));
+            .metadata("memory", Map.of("strategy", "compact", "maxConversationRatio", 0.0004))
+            .build();
 
     /** The model's answers to the turns, in order; a request to summarise is answered with the summary. */
     private final Deque<TurnMessage> answers = new ArrayDeque<>();

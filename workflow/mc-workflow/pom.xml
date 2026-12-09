@@ -36,22 +36,18 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-schema</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-common</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-pathaccessor</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-script-mini</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <!-- TEST -->

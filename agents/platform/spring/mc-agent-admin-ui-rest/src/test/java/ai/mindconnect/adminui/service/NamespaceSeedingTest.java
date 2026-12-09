@@ -208,9 +208,13 @@ class NamespaceSeedingTest {
     @Test
     void a_record_that_is_there_is_left_as_it_is_and_counted_as_got() {
         agentStores.computeIfAbsent(ERNI, n -> agentStore()).create(ManagedAgent.of(
-                new ai.mindconnect.agent.loop.domain.AgentDefinition("crm-assistant", "Our own, edited",
-                        "Be terse.", ai.mindconnect.agent.loop.domain.ModelSettings.ofModel("x"), List.of(), 10,
-                        Map.of())));
+                ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
+                        .name("crm-assistant")
+                        .description("Our own, edited")
+                        .instructions("Be terse.")
+                        .model("x")
+                        .maxRounds(10)
+                        .build()));
 
         use(ERNI);
 

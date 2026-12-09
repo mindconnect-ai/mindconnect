@@ -85,9 +85,20 @@ class SessionStatusTest {
     private static final UserId ADA = UserId.of("ada");
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
-    private static final AgentDefinition OPERATOR = askingToDeploy(AgentDefinition.of("operator", "Deploys.", OPERATES));
-    private static final AgentDefinition LEAD = askingToDeploy(AgentDefinition.of("lead", "Delegates.", LEADS)
-            .withTools(List.of("hold")).withSubAgents(List.of("operator")));
+    private static final AgentDefinition OPERATOR = askingToDeploy(AgentDefinition.builder()
+            .name("operator")
+            .description("Deploys.")
+            .instructions(OPERATES)
+            .model("any")
+            .build());
+    private static final AgentDefinition LEAD = askingToDeploy(AgentDefinition.builder()
+            .name("lead")
+            .description("Delegates.")
+            .instructions(LEADS)
+            .model("any")
+            .tools(List.of("hold"))
+            .subAgents(List.of("operator"))
+            .build());
 
     @TempDir
     Path data;
@@ -194,8 +205,15 @@ class SessionStatusTest {
     private static AgentDefinition askingToDeploy(AgentDefinition agent) {
         List<ToolBinding> tools = new ArrayList<>(agent.tools());
         tools.add(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true)));
-        return new AgentDefinition(agent.name(), agent.description(), agent.instructions(), agent.modelSettings(),
-                tools, agent.maxRounds(), agent.metadata());
+        return AgentDefinition.builder()
+                .name(agent.name())
+                .description(agent.description())
+                .instructions(agent.instructions())
+                .modelSettings(agent.modelSettings())
+                .toolBindings(tools)
+                .maxRounds(agent.maxRounds())
+                .metadata(agent.metadata())
+                .build();
     }
 
     private static TurnMessage call(String callId, String toolName) {

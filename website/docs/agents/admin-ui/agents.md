@@ -37,9 +37,11 @@ object instead of dropping them.
 - **System prompt** — the agent's role and instructions — and an optional
   **Welcome Message**.
 - **LLM Config** — which model it uses, picked from your
-  [LLM Configs](./llm-configs.md) (e.g. `agent-default`, `claude-default`), or
-  **Installation default** for the installation's model; a config the agent
-  names that no longer exists is shown as missing.
+  [LLM Configs](./llm-configs.md) (e.g. `agent-default`, `claude-default`). Every
+  agent names one: a new agent starts on the installation's default config
+  (`mindconnect.llm.default-config`), where there is none on nothing, and saving
+  it without a config is refused. A config the agent names that no longer exists
+  is shown as missing.
 - **Max Iterations** — the tool-loop budget per turn: how many times the model
   may ask for tools before it has to answer. When the cap hits, the agent answers
   in one last call without tools and a note under the answer says so (a lead

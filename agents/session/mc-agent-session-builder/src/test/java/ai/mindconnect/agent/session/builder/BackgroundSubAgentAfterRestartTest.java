@@ -15,7 +15,6 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -45,10 +44,22 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 @Timeout(60)
 class BackgroundSubAgentAfterRestartTest {
 
-    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", "You operate.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
-    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", "You lead.",
-            ModelSettings.ofModel("any"), List.of(), 5, Map.of()).withSubAgents(List.of("operator"));
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Runs commands.")
+            .instructions("You operate.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
+    private static final AgentDefinition LEAD = AgentDefinition.builder()
+            .name("lead")
+            .description("Delegates.")
+            .instructions("You lead.")
+            .model("any")
+            .maxRounds(5)
+            .subAgents(List.of("operator"))
+            .build();
 
     @TempDir
     Path directory;

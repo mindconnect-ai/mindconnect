@@ -29,7 +29,10 @@ class DataDirectoryLockTest {
     Path project;
 
     private final ScriptedModel model = new ScriptedModel();
-    private final ModelSource scripted = (builder, any, turn) -> builder.modelGateway(model);
+    private final ModelSource scripted = (builder, any, turn) -> {
+        builder.modelGateway(model);
+        return "scripted";
+    };
 
     @Test
     void a_data_directory_held_by_another_runtime_ends_the_call_with_exit_three_before_any_work() {

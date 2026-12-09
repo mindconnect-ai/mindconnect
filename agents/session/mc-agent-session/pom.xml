@@ -32,24 +32,20 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The loop's skill and sub-agent tools, which the session's skills and sub-agents offer. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The channels session events travel on. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-task-queue</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>

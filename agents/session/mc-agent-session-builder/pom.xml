@@ -41,77 +41,64 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The channels a user's listeners hear all their sessions on. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-task-queue</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-taskqueue</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-llm</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugins-standard</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-builder</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <!-- Optional: taken when the program adds them, see SessionAdapterFactory and LoopAdapterFactory of mc-agent-loop-builder. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>
-            <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-mcp</artifactId>
-            <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
 
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-file</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-taskqueue-file</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
         <!-- The file tools, for the test of the built-in tools in a session (SessionRuntimeWithBuiltInToolsTest). -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-tools</artifactId>
-            <version>${project.version}</version>
+            <artifactId>mc-agent-tools-builtin</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-scripted-model</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -144,7 +131,7 @@
                             </excludes>
                             <classpathDependencyExcludes>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-loop-tools</classpathDependencyExclude>
-                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tools</classpathDependencyExclude>
+                                <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-builtin</classpathDependencyExclude>
                                 <classpathDependencyExclude>ai.mindconnect:mc-agent-tools-mcp</classpathDependencyExclude>
                             </classpathDependencyExcludes>
                         </configuration>

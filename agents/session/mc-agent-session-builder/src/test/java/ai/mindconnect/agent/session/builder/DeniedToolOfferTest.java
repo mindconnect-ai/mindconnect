@@ -68,7 +68,12 @@ class DeniedToolOfferTest {
     @Test
     void a_plugin_that_adds_a_denied_tool_after_every_other_hook_does_not_bring_it_into_the_offer()
             throws InterruptedException {
-        AgentDefinition agent = AgentDefinition.of("operator", "Operates.", "You operate.");
+        AgentDefinition agent = AgentDefinition.builder()
+                .name("operator")
+                .description("Operates.")
+                .instructions("You operate.")
+                .model("any")
+                .build();
         Plugin lateAdder = Plugin.after(SessionHook.TOOL_OFFER,
                 (context, tools) -> ToolOffer.adding(tools, clock.definition()), Ordered.FIRST - 1);
         PluginRegistry registry = new DefaultPluginRegistry();

@@ -70,9 +70,13 @@ public final class CompanyPolicyDemo {
         System.out.println("company " + Files.readString(companyFile));
         System.out.println("home    " + Files.readString(home.resolve("settings.json")));
 
-        AgentDefinition coder = AgentDefinition.of("coder", "Writes files and runs commands.",
-                "You work in the project with your tools. Answer in one sentence.")
-                .withTools("file_write", "file_read", "bash");
+        AgentDefinition coder = AgentDefinition.builder()
+                .name("coder")
+                .description("Writes files and runs commands.")
+                .instructions("You work in the project with your tools. Answer in one sentence.")
+                .model("gpt-6-luna")
+                .tools("file_write", "file_read", "bash")
+                .build();
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
                 .model(LlmConfig.builder()

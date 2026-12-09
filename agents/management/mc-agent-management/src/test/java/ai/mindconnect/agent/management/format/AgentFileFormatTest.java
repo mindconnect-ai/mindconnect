@@ -72,8 +72,8 @@ class AgentFileFormatTest {
         String stored = resource(agent + ".stored.json");
         ManagedAgent read = files.read(stored);
         AgentDefinition definition = read.definition();
-        AgentDefinition again = definition.withSubAgents(definition.subAgents());
-        again = definition.skills().map(again::withSkills).orElseGet(again::withEverySkill);
+        AgentDefinition.Builder builder = definition.toBuilder().subAgents(definition.subAgents());
+        AgentDefinition again = definition.skills().map(builder::skills).orElseGet(builder::everySkill).build();
 
         assertThat(json.readTree(files.write(read.withDefinition(again)))).isEqualTo(json.readTree(stored));
     }

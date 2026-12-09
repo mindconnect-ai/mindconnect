@@ -49,8 +49,12 @@ public final class SkillDemo {
                 no type prefix, no period. Then a blank line and one short paragraph that says why. End
                 with the line `Reviewed-by-skill: commit-message`.
                 """);
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Helps a software team.",
-                "You are a helpful assistant for a software team.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Helps a software team.")
+                .instructions("You are a helpful assistant for a software team.")
+                .model("gpt-6-luna")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

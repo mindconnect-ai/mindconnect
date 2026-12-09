@@ -3,12 +3,10 @@ package ai.mindconnect.agent.command;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.loop.adapter.file.DirectoryAgentResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -39,18 +37,6 @@ final class LocalAgentResolver {
      */
     static final String SOURCE_METADATA = "agentSource";
 
-    /**
-     * The tools of a coding harness; sub-agent and skill tools need no naming, the runtime offers
-     * them once there is something to hand over.
-     */
-    private static final AgentDefinition BUILT_IN = new AgentDefinition(DEFAULT_AGENT,
-            "A coding assistant working in the project directory.",
-            "You are a coding assistant working in the user's project directory. Look at the files "
-                    + "before you answer questions about them, and say what you changed.",
-            ModelSettings.NONE,
-            ToolBinding.allOf("file_read", "file_write", "file_edit", "file_list", "grep", "glob", "bash",
-                    "ask_user"),
-            30, Map.of());
 
     /**
      * An agent as it was found.
@@ -64,20 +50,36 @@ final class LocalAgentResolver {
 
     private final Path home;
     private final AgentManagement agentManagement;
+    private final String defaultModel;
+    private final AgentDefinition builtIn;
 
-    LocalAgentResolver(Path home, AgentManagement agentManagement) {
+    /** @param defaultModel the config of the built-in agent and of an agent file that names none */
+    LocalAgentResolver(Path home, AgentManagement agentManagement, String defaultModel) {
         this.home = home;
         this.agentManagement = agentManagement;
+        this.defaultModel = defaultModel;
+        // The tools of a coding harness; sub-agent and skill tools need no naming, the runtime offers
+        // them once there is something to hand over.
+        this.builtIn = AgentDefinition.builder()
+                .name(DEFAULT_AGENT)
+                .description("A coding assistant working in the project directory.")
+                .instructions("You are a coding assistant working in the user's project directory. Look at the files "
+                        + "before you answer questions about them, and say what you changed.")
+                .model(defaultModel)
+                .toolBindings(ToolBinding.allOf("file_read", "file_write", "file_edit", "file_list", "grep", "glob",
+                        "bash", "ask_user"))
+                .maxRounds(30)
+                .build();
     }
 
     /** Every agent, in the order they are looked up in. */
     List<FoundAgent> all(Path workingDirectory) {
         List<FoundAgent> found = new ArrayList<>();
-        new DirectoryAgentResolver(workingDirectory.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
+        files(workingDirectory.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
                 .forEach(agent -> add(found, agent, PROJECT, null));
-        new DirectoryAgentResolver(home.resolve("agents")).all().forEach(agent -> add(found, agent, HOME, null));
+        files(home.resolve("agents")).all().forEach(agent -> add(found, agent, HOME, null));
         agentManagement.getAgents().forEach(stored -> add(found, stored.definition(), STORED, stored));
-        add(found, BUILT_IN, BUILT_IN_SOURCE, null);
+        add(found, builtIn, BUILT_IN_SOURCE, null);
         return found;
     }
 
@@ -105,13 +107,17 @@ final class LocalAgentResolver {
         Object source = session.metadata().get(SOURCE_METADATA);
         String name = session.agent().name();
         if (PROJECT.equals(source) && session.directories().workingDirectory().isPresent()) {
-            return new DirectoryAgentResolver(session.directories().workingDirectory().get().resolve(ProjectAgentPlugin.AGENT_DIRECTORY))
+            return files(session.directories().workingDirectory().get().resolve(ProjectAgentPlugin.AGENT_DIRECTORY))
                     .resolve(name);
         }
         if (HOME.equals(source)) {
-            return new DirectoryAgentResolver(home.resolve("agents")).resolve(name);
+            return files(home.resolve("agents")).resolve(name);
         }
-        return BUILT_IN_SOURCE.equals(source) ? Optional.of(BUILT_IN) : Optional.empty();
+        return BUILT_IN_SOURCE.equals(source) ? Optional.of(builtIn) : Optional.empty();
+    }
+
+    private DirectoryAgentResolver files(Path directory) {
+        return new DirectoryAgentResolver(directory, () -> defaultModel);
     }
 
     private static void add(List<FoundAgent> found, AgentDefinition agent, String source, ManagedAgent stored) {

@@ -82,6 +82,11 @@ final class PluginManagementRuntime implements ManagementRuntime {
     }
 
     @Override
+    public <T> T get(Class<T> type) {
+        return registry.get(type);
+    }
+
+    @Override
     public void close() {
         sessionRuntime.close();
     }

@@ -64,8 +64,10 @@ class BackgroundSubAgentCommandTest {
      * turn of its own.
      */
     private CommandRunner releasedAfterALeadTurn(String session, CompletableFuture<Void> release) {
-        return new CommandRunner(home, project, (builder, any, turn) -> builder.modelGateway(model)
-                .plugin(new TurnEndOf(session, release)));
+        return new CommandRunner(home, project, (builder, any, turn) -> {
+            builder.modelGateway(model).plugin(new TurnEndOf(session, release));
+            return "scripted";
+        });
     }
 
     private record TurnEndOf(String sessionId, CompletableFuture<Void> ended) implements Plugin {

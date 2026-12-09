@@ -49,8 +49,13 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Timeout(20)
 class PermissionRuleOfEverySourceTest {
 
-    private static final AgentDefinition CODER = AgentDefinition.of("coder", "Codes.", "You code.")
-            .withTools(List.of("file_write", "bash"));
+    private static final AgentDefinition CODER = AgentDefinition.builder()
+            .name("coder")
+            .description("Codes.")
+            .instructions("You code.")
+            .model("any")
+            .tools(List.of("file_write", "bash"))
+            .build();
 
     @TempDir
     Path home;
@@ -128,8 +133,8 @@ class PermissionRuleOfEverySourceTest {
         model.answers.add(TurnMessage.assistant("Done."));
         model.answers.add(writeNotes("c2"));
         model.answers.add(TurnMessage.assistant("Done again."));
-        AgentDefinition careful = CODER.withToolBindings(ToolBinding.of("file_write").withNeedsApproval(true),
-                ToolBinding.of("bash"));
+        AgentDefinition careful = CODER.toBuilder().toolBindings(ToolBinding.of("file_write").withNeedsApproval(true),
+                ToolBinding.of("bash")).build();
         try (SessionRuntime runtime = runtime(model, source(Ordered.DEFAULT))) {
             Session session = runtime.sessionService().open(SessionSpec.of(careful).inDirectory(project));
 

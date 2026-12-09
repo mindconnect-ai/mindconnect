@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.OptionalInt;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -43,8 +42,13 @@ class DefaultMemoryTest {
     private static final String SUMMARY = "Ada asked about planets one to four.";
     /** About 400 tokens a turn: question and answer together. */
     private static final String ANSWER = "An answer that takes room. ".repeat(50);
-    private static final AgentDefinition AGENT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("small-window"), List.of(), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("small-window")
+            .maxRounds(5)
+            .build();
 
     private final List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
     private final List<LlmPrompt> summaryRequests = new CopyOnWriteArrayList<>();

@@ -37,7 +37,11 @@ class TurnTest {
     @Test
     void the_text_is_the_answer_of_a_completed_turn_and_empty_for_any_other() {
         Turn completed = new Turn(TurnId.of("t1"), Optional.empty(), SessionId.of("s1"),
-                AgentDefinition.of("helper", "", "You help."), TurnStatus.COMPLETED, List.of(),
+                AgentDefinition.builder()
+                        .name("helper")
+                        .instructions("You help.")
+                        .model("any")
+                        .build(), TurnStatus.COMPLETED, List.of(),
                 Optional.of(TurnOutcome.completed(Usage.ZERO, 1, TurnMessage.assistant("Hello."))), Optional.empty());
 
         assertThat(completed.text()).isEqualTo("Hello.");
@@ -83,12 +87,20 @@ class TurnTest {
 
     private static Turn completed(TurnMessage answer) {
         return new Turn(TurnId.of("t1"), Optional.empty(), SessionId.of("s1"),
-                AgentDefinition.of("helper", "", "You help."), TurnStatus.COMPLETED, List.of(),
+                AgentDefinition.builder()
+                        .name("helper")
+                        .instructions("You help.")
+                        .model("any")
+                        .build(), TurnStatus.COMPLETED, List.of(),
                 Optional.of(TurnOutcome.completed(Usage.ZERO, 1, answer)), Optional.empty());
     }
 
     private static Turn turn(TurnStatus status) {
         return new Turn(TurnId.of("t1"), Optional.empty(), SessionId.of("s1"),
-                AgentDefinition.of("helper", "", "You help."), status, List.of(), Optional.empty(), Optional.empty());
+                AgentDefinition.builder()
+                        .name("helper")
+                        .instructions("You help.")
+                        .model("any")
+                        .build(), status, List.of(), Optional.empty(), Optional.empty());
     }
 }

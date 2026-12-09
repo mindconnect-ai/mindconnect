@@ -42,14 +42,19 @@ public final class StoredAgentDemo {
                         .build())
                 .dataDirectory(Files.createTempDirectory("stored-agent-demo"))
                 .build()) {
-            ManagedAgent agent = mgmtRuntime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
-                    "explainer", "Explains household things.", "Answer in one short sentence, in English.")));
+            ManagedAgent agent = mgmtRuntime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
+                    .name("explainer")
+                    .description("Explains household things.")
+                    .instructions("Answer in one short sentence, in English.")
+                    .model("gpt-6-luna")
+                    .build()));
             SessionId sessionId = mgmtRuntime.sessionManagement().openOn(ada, agent.id()).id();
 
             System.out.println("1. " + mgmtRuntime.turnService().ask(sessionId, question));
 
             mgmtRuntime.agentManagement().update(agent.id(), agent.version(), stored ->
-                    stored.withDefinition(stored.definition().withInstructions("Answer in one short sentence, in German.")));
+                    stored.withDefinition(stored.definition().toBuilder()
+                            .instructions("Answer in one short sentence, in German.").build()));
 
             System.out.println("2. same session: " + mgmtRuntime.turnService().ask(sessionId, question));
             System.out.println("   its agent: " + mgmtRuntime.sessionManagement().getSession(sessionId).agent()

@@ -2,7 +2,6 @@ package ai.mindconnect.demo.mcp;
 
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
@@ -28,8 +27,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Timeout(60)
 class DirectoryBuilderMcpTest {
 
-    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Answers questions about orders.",
-            "Look things up with your tools.", ModelSettings.NONE, ToolBinding.allOf("orders_order_status"), 5, Map.of());
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Answers questions about orders.")
+            .instructions("Look things up with your tools.")
+            .model("any")
+            .toolBindings(ToolBinding.allOf("orders_order_status"))
+            .maxRounds(5)
+            .build();
 
     @TempDir
     Path home;

@@ -40,7 +40,12 @@ public final class ModelCallHookDemo {
                         call -> BeforeOutcome.proceed(call.with(inGerman(call.prompt())))))
                 .build()) {
 
-            AgentDefinition assistant = AgentDefinition.of("assistant", "Answers questions.", "Answer in one sentence.");
+            AgentDefinition assistant = AgentDefinition.builder()
+                    .name("assistant")
+                    .description("Answers questions.")
+                    .instructions("Answer in one sentence.")
+                    .model("gpt-6-luna")
+                    .build();
             Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             runtime.turnService().run(TurnRequest.text(session.id(), "What is the capital of France?"));
             System.out.println("Stored in the session:");

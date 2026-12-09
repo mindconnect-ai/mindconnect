@@ -2,7 +2,6 @@ package ai.mindconnect.agent.management.initialdata;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -12,7 +11,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 
@@ -37,8 +35,14 @@ class AgentFieldMapperTest {
     }
 
     private static ManagedAgent agent(Map<String, Object> metadata) {
-        return new ManagedAgent(AgentId.of("a1"), new AgentDefinition("url-reader", "Reads a page.", "You read.",
-                ModelSettings.NONE, List.of(), 5, metadata), Optional.empty(), Optional.empty(), Optional.empty(),
+        return new ManagedAgent(AgentId.of("a1"), AgentDefinition.builder()
+                .name("url-reader")
+                .description("Reads a page.")
+                .instructions("You read.")
+                .model("any")
+                .maxRounds(5)
+                .metadata(metadata)
+                .build(), Optional.empty(), Optional.empty(), Optional.empty(),
                 ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0);
     }
 }

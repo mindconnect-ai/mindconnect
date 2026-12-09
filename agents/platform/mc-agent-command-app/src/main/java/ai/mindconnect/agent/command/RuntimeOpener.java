@@ -33,6 +33,7 @@ final class RuntimeOpener {
     private final ModelSource model;
     private final Duration approvalTimeLimit;
     private PluginRegistry registry;
+    private String defaultModel;
 
     /** @param approvalTimeLimit how long an approval waits for an answer, see {@link GlobalOptions#APPROVAL_TIME_LIMIT} */
     RuntimeOpener(ModelSource model, Duration approvalTimeLimit) {
@@ -70,6 +71,11 @@ final class RuntimeOpener {
         return registry;
     }
 
+    /** The config of the runtime {@link #open} returned that an agent runs on when its file names none. */
+    String defaultModel() {
+        return defaultModel;
+    }
+
     /**
      * A process that lives for one command: tools bind lazily and no title is generated in the
      * background, since the end of the process would cut those off; workers run only for a command
@@ -86,7 +92,7 @@ final class RuntimeOpener {
                 .without(SessionTitleGeneratorPlugin.class)
                 // Stored agents write their instructions as Pebble templates, as the Spring apps render them.
                 .promptRenderer(new PebblePromptRenderer());
-        model.configure(builder, home, turn);
+        defaultModel = model.configure(builder, home, turn);
         return builder.build();
     }
 

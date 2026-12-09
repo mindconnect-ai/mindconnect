@@ -61,8 +61,8 @@ public final class SessionRuntimeBuilder {
      * The models the configs describe, through the LLM gateway and our models, installed as a server
      * installs them ({@code LlmGatewayPlugin}, {@code ModelGatewayPlugin}) with the configs in the
      * configuration store the LLM area keeps in memory; the runtime closes the model bundle. An agent or
-     * sub-agent runs on the config its model settings name, one that names none on the first config, or
-     * on the one {@link #defaultModel} names. Needs {@code mc-llm-model-standard} on the class path,
+     * sub-agent runs on the config its model settings name; the runtime's own work without an agent on the
+     * first config, or on the one {@link #defaultModel} names. Needs {@code mc-llm-model-standard} on the class path,
      * unless a plugin of the program provides an {@code LlmModelBundle}.
      */
     public SessionRuntimeBuilder model(LlmConfig... config) {
@@ -73,7 +73,7 @@ public final class SessionRuntimeBuilder {
 
     /**
      * The model through an LLM chat gateway built elsewhere, over a store of configs, say; an agent
-     * runs on the config its model settings name, one that names none on {@link #defaultModel}.
+     * runs on the config its model settings name, work without an agent on {@link #defaultModel}.
      * Needs nothing more: the gateway's adapter comes with this module.
      */
     public SessionRuntimeBuilder chatGateway(LlmChatGateway gateway) {
@@ -82,8 +82,9 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
-     * The config an agent runs on when its model settings name none — the model stated once, for every
-     * agent — with {@link #chatGateway}, {@link #model} or a model a plugin provides.
+     * The default config, with {@link #chatGateway}, {@link #model} or a model a plugin provides: the model of
+     * an agent file that names none, the one a host gives a new agent its creator names none for
+     * ({@code DefaultModel}), and what the runtime's work without an agent runs on.
      */
     public SessionRuntimeBuilder defaultModel(String configName) {
         part.defaultModel = configName;
@@ -184,9 +185,9 @@ public final class SessionRuntimeBuilder {
         return this;
     }
 
-    /** Agents from a directory of agent files. */
+    /** Agents from a directory of agent files; one whose file names no model runs on the default model. */
     public SessionRuntimeBuilder agentDirectory(Path directory) {
-        return agentResolver(SessionAdapterFactory.agentDirectory(directory));
+        return agentResolver(SessionAdapterFactory.agentDirectory(directory, () -> part.modelChoice().defaultConfig()));
     }
 
     public SessionRuntimeBuilder inputGuard(InputGuard guard) {

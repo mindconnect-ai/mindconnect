@@ -72,7 +72,7 @@ public final class SessionBinder {
                         + "' does not exist; a request naming an llm-config has nothing to run on."))
                 .definition();
         // The session keeps a definition of its own from here on: the default agent, on the model asked for.
-        sessionManagement.changeAgent(SessionId.of(session.id()), definition.withModelSettings(
-                ModelSettings.ofModel(resolution.llmConfigOverride()).over(definition.modelSettings())));
+        sessionManagement.changeAgent(SessionId.of(session.id()), definition.toBuilder().modelSettings(
+                ModelSettings.ofModel(resolution.llmConfigOverride()).over(definition.modelSettings())).build());
     }
 }

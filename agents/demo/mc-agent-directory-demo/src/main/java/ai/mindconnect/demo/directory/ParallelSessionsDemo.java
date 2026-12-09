@@ -34,8 +34,12 @@ public final class ParallelSessionsDemo {
     }
 
     public static void main(String[] args) throws IOException, InterruptedException {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Answers questions.",
-                "You answer in two sentences at most.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Answers questions.")
+                .instructions("You answer in two sentences at most.")
+                .model("gpt-6-luna")
+                .build();
         List<String> questions = List.of("Why is the sky blue?", "What is a prime number?",
                 "Who wrote Don Quixote?");
         CountDownLatch answered = new CountDownLatch(questions.size());

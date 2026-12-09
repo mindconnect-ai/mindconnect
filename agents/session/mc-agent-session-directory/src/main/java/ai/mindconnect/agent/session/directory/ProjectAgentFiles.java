@@ -46,8 +46,10 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
     @Override
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
         return session.directories().workingDirectory()
-                .map(working -> new DirectoryAgentResolver(working.resolve(ProjectAgentPlugin.AGENT_DIRECTORY)).all()
-                        .stream().map(file -> narrowed(file, caller).withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
+                .map(working -> new DirectoryAgentResolver(working.resolve(ProjectAgentPlugin.AGENT_DIRECTORY),
+                        () -> caller.modelSettings().model()).all()
+                        .stream()
+                        .map(file -> narrowed(file, caller).toBuilder().metadata(SubAgentToolResolver.ORIGIN, ORIGIN).build())
                         .toList())
                 .orElse(List.of());
     }
@@ -65,15 +67,18 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
         if (caller.metadata().containsKey(AgentDefinition.AGENT_ID)) {
             metadata.put(AgentDefinition.AGENT_ID, caller.metadata().get(AgentDefinition.AGENT_ID));
         }
-        return new AgentDefinition(file.name(), file.description(), file.instructions(),
-                model == null ? callers : new ModelSettings(model, callers.temperature(),
-                        callers.maxOutputTokens(), callers.reasoningEffort(), callers.extra()),
-                narrowed(caller.tools(), listed(file, "tools"), listed(file, "disallowedtools")),
-                caller.maxRounds(), metadata)
-                // An agent limited to two others cannot reach a third by way of a file in the repository;
-                // nor does the file's agent reach itself by its caller's list.
-                .withSubAgents(caller.subAgents().stream()
-                        .filter(name -> !name.equalsIgnoreCase(file.name())).toList());
+        return AgentDefinition.builder()
+                .name(file.name())
+                .description(file.description())
+                .instructions(file.instructions())
+                .modelSettings(new ModelSettings(model, callers.temperature(), callers.maxOutputTokens(),
+                        callers.reasoningEffort(), callers.extra()))
+                .toolBindings(narrowed(caller.tools(), listed(file, "tools"), listed(file, "disallowedtools")))
+                .maxRounds(caller.maxRounds())
+                .metadata(metadata)
+                .subAgents(caller.subAgents().stream()
+                        .filter(name -> !name.equalsIgnoreCase(file.name())).toList())
+                .build();
     }
 
     /** A list field of the file as it was written; {@code null} when the file has no such field. */

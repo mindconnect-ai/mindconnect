@@ -11,7 +11,6 @@ import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
@@ -34,7 +33,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -48,8 +46,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SessionFilesUiControllerTest {
 
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     @TempDir
     Path tmp;

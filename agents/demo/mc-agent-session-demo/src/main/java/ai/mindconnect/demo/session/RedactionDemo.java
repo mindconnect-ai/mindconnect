@@ -60,10 +60,14 @@ public final class RedactionDemo {
                 .build()) {
             // The session's owner is kept from the model too: her login is a name the plugin was not given.
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("alovelace"),
-                    AgentDefinition.of("assistant", "Confirms contact details.",
-                            "Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
+                    AgentDefinition.builder()
+                            .name("assistant")
+                            .description("Confirms contact details.")
+                            .instructions("Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
                                     + "Keep placeholders in square brackets exactly as written.")
-                            .withTools("send_confirmation")));
+                            .model("gpt-6-luna")
+                            .tools("send_confirmation")
+                            .build()));
 
             String message = "I am Ada Lovelace, login alovelace, e-mail ada@example.com, phone +44 20 7946 0018. "
                     + "Please confirm.";

@@ -60,7 +60,7 @@ The modules lie in one directory per level:
 | `shared/` | The ids, the scope and their JSON form | `mc-agent-domain`, `mc-agent-scope` |
 | `loop/` | The agent loop on its own: rounds of model calls and tool calls, no storage | `mc-agent-loop-builder` (`AgentLoopBuilder`) |
 | `session/` | Sessions around the loop: the runtime API, turns on the task queue, session stores, the capabilities as plugins | `mc-agent-session-builder` (`SessionRuntimeBuilder` → `SessionRuntime`, which hands out `SessionService` and `TurnService`) |
-| `tools/` | The tool SPI (`core/mc-agent-tool-api`) and the tools: built-in in `core/`, mail and calendar in `office/`, MCP servers in `mcp/`, knowledge in `vector/` | `mc-agent-tools`, `mc-agent-tools-web` |
+| `tools/` | The tool SPI (`core/mc-agent-tool-api`) and the tools: built-in in `core/`, mail and calendar in `office/`, MCP servers in `mcp/`, knowledge in `vector/` | `mc-agent-tools-builtin`, `mc-agent-tools-web` |
 | `vectorstore/` | The embedding index the knowledge tools and uploaded files are indexed in, on files or on pgvector | `mc-vector-store` |
 | `management/` | The product core without Spring: stored agents and sessions, skills, migration, users, namespaces, credentials, extensions, the registry | `mc-agent-management-builder` (`ManagementRuntimeBuilder`) |
 | `platform/` | Delivery: the protocol and `mc` (`mc-agent-command-app`) in plain Java; under `platform/spring/` the starters, the REST and screen libraries, security and the applications | `mc-agent-command-app`, `mc-agent-starter-session` |

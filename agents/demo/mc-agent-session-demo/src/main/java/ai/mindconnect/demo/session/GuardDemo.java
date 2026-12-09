@@ -27,8 +27,12 @@ public final class GuardDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition advisor = AgentDefinition.of("advisor", "Explains savings products.",
-                "You explain savings products in one sentence.");
+        AgentDefinition advisor = AgentDefinition.builder()
+                .name("advisor")
+                .description("Explains savings products.")
+                .instructions("You explain savings products in one sentence.")
+                .model("gpt-6-luna")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

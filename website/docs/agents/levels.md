@@ -67,7 +67,7 @@ System.out.println(turn.text());
 | What of the conversation a model call is sent | all of it but what its calls asked, every call: the loop has no memory plugin, so a long conversation grows until it no longer fits the model's window | the [memory](./memory.md) plugin fits it into the model's window: `compact` unless the agent's `memory` setting says otherwise | same | same | same |
 | Models | `model(LlmConfig...)`, one or several; or `chatGateway(...)`, `modelGateway(...)` | same | same | same | `mindconnect.llm.configs.<name>` beside the stored configs; a stored one of the same name wins |
 | Default model | `defaultModel(name)`, else the first config | same | same; the `model` of `<home>/settings.json` lies over it | same as session | `mindconnect.llm.default-config`, else the only config of the file |
-| Model per agent | `AgentDefinition.withModel(configName)` | same | same | same | same |
+| Model per agent (required) | `AgentDefinition.builder().model(configName)` | same | same | same | same |
 | Instructions as templates | `promptRenderer(...)`, `promptVariable(...)` | same | same | same | Pebble, with `mc-agent-loop-pebble` (in the bundle) |
 
 ## Tools
@@ -81,7 +81,7 @@ System.out.println(turn.text());
 | MCP servers | `mcpServer(McpServer...)` | same | `toolResolver(McpToolResolver.of(...))` | `plugin(new McpGatewayPlugin())`: registered once, switched on per user | `mc-agent-starter-mcp` (in the bundle) |
 | Tool registry with operator settings | — | with `plugin(new ToolRegistryPlugin())` | not wired by this builder | yes: settings on files, `tools.disabled` | yes; the Admin UI's tool pages |
 | Tools per user | — | with plugins (`ToolRegistryPlugin`, `UserPlugin`; `UserMcpDemo`) | not wired by this builder | `userToolService()` | where the application has a `UserToolService` bean; the Admin UI's tool tab |
-| How an agent names its tools | `withTools(...)` / `withToolBindings(...)` on the `turnAgent(...)`; with `instructions(...)` instead, every tool | `withTools(...)` on the agent a session is opened with | same | same, also on stored agents | same |
+| How an agent names its tools | `tools(...)` / `toolBindings(...)` of `AgentDefinition.builder()` for the `turnAgent(...)`; with `instructions(...)` instead, every tool | `tools(...)` for the agent a session is opened with | same | same, also on stored agents | same |
 | An agent with no tool list gets | none of the program's tools; the skill and sub-agent tools where it has skills or sub-agents | same, and `tool_search` where it has deferred tools | same | same, plus the user's own tools and `view_attachment` once a file is attached | same as management |
 
 ## Tool bindings
@@ -108,7 +108,7 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Sub-agents (`withSubAgents(...)`, tool `run_agent`) | `agent(...)`, `agentDirectory(...)`, `agentResolver(...)`; each runs as a loop of its own, its conversation in memory | same, each in a session of its own under the caller's; `send_to_agent` continues it | same, plus `<home>/agents` and the project's `.mindconnect/agents` | `agent(...)`, stored agents, `userAgents(dir)`, `projectAgents()` | stored agents, `AgentDefinition` beans |
+| Sub-agents (`subAgents(...)` of the agent's builder, tool `run_agent`) | `agent(...)`, `agentDirectory(...)`, `agentResolver(...)`; each runs as a loop of its own, its conversation in memory | same, each in a session of its own under the caller's; `send_to_agent` continues it | same, plus `<home>/agents` and the project's `.mindconnect/agents` | `agent(...)`, stored agents, `userAgents(dir)`, `projectAgents()` | stored agents, `AgentDefinition` beans |
 | Sub-agents in the background (`"background": true`) | — | yes | yes | yes | yes |
 | Reviewer of the final answer | — (the program may pass an `AgentRoundAdvisor` in `TurnContext`) | agents named in the metadata `reviewers` (`ResponseReviewPlugin`, default) | same | same | same; the Admin UI's agent form |
 
@@ -302,8 +302,13 @@ public final class SessionDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
-                "You answer questions about the warehouse in one sentence. Use the tools.").withTools("in_stock");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Knows the warehouse.")
+                .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
+                .model("gpt-6-luna")
+                .tools("in_stock")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()
@@ -335,14 +340,19 @@ tool registry applies:
 public final class ToolBindingDemo {
 
     static final UserId ADA = UserId.of("ada");
-    static final AgentDefinition CLERK = AgentDefinition.of("clerk", "Finds contracts and invoices.",
-            "Answer from what the searches return, in one sentence.").withToolBindings(
-            ToolBinding.of("search_contracts").forTool("search_archive")
-                    .withFixedParameter("collection", "contracts")
-                    .withDescription("Searches the company's contracts."),
-            ToolBinding.of("search_invoices").forTool("search_archive")
-                    .withFixedParameter("collection", "invoices")
-                    .withRequiredParameter("year"));
+    static final AgentDefinition CLERK = AgentDefinition.builder()
+            .name("clerk")
+            .description("Finds contracts and invoices.")
+            .instructions("Answer from what the searches return, in one sentence.")
+            .model("gpt-6-luna")
+            .toolBindings(
+                    ToolBinding.of("search_contracts").forTool("search_archive")
+                            .withFixedParameter("collection", "contracts")
+                            .withDescription("Searches the company's contracts."),
+                    ToolBinding.of("search_invoices").forTool("search_archive")
+                            .withFixedParameter("collection", "invoices")
+                            .withRequiredParameter("year"))
+            .build();
     static final String QUESTION = "When does the office lease end, and what did we pay Nordlicht in 2025?";
 
     private static final Map<String, List<String>> ARCHIVE = Map.of(

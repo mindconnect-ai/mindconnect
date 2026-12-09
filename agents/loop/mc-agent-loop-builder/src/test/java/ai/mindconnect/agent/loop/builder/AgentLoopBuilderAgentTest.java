@@ -53,11 +53,28 @@ class AgentLoopBuilderAgentTest {
 
     @Test
     void the_agent_takes_the_tools_and_skills_it_names_and_calls_only_the_sub_agents_it_names() {
-        AgentDefinition lead = AgentDefinition.of("lead", "Leads.", "You lead.").withModel("big")
-                .withTools(List.of("search")).withSkills(List.of("citations")).withSubAgents(List.of("researcher"));
-        AgentDefinition researcher = AgentDefinition.of("researcher", "Looks things up.", "You research.")
-                .withModel("small").withTools(List.of("bash"));
-        AgentDefinition stranger = AgentDefinition.of("stranger", "Nobody called.", "You lurk.");
+        AgentDefinition lead = AgentDefinition.builder()
+                .name("lead")
+                .description("Leads.")
+                .instructions("You lead.")
+                .model("big")
+                .tools(List.of("search"))
+                .skills(List.of("citations"))
+                .subAgents(List.of("researcher"))
+                .build();
+        AgentDefinition researcher = AgentDefinition.builder()
+                .name("researcher")
+                .description("Looks things up.")
+                .instructions("You research.")
+                .model("small")
+                .tools(List.of("bash"))
+                .build();
+        AgentDefinition stranger = AgentDefinition.builder()
+                .name("stranger")
+                .description("Nobody called.")
+                .instructions("You lurk.")
+                .model("any")
+                .build();
 
         TurnOutcome outcome = new AgentLoopBuilder()
                 .modelGateway(model)

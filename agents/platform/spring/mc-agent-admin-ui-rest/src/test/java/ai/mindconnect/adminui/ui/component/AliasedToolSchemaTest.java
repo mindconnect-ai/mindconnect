@@ -13,7 +13,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
@@ -30,8 +29,14 @@ class AliasedToolSchemaTest {
 
     private static ManagedAgent agent() {
         return new ManagedAgent(AgentId.of("11111111-2222-3333-4444-555555555555"),
-                new AgentDefinition("Lead", "Leads.", "You lead.", ModelSettings.ofModel("cfg"), List.of(DELEGATE), 5,
-                        Map.of()),
+                AgentDefinition.builder()
+                        .name("Lead")
+                        .description("Leads.")
+                        .instructions("You lead.")
+                        .model("cfg")
+                        .toolBindings(List.of(DELEGATE))
+                        .maxRounds(5)
+                        .build(),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE,
                 Optional.empty(), Optional.empty(), 0);
     }

@@ -23,8 +23,12 @@ public final class ForkDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Remembers what it is told.",
-                "You remember what the user tells you. Answer in one short sentence.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Remembers what it is told.")
+                .instructions("You remember what the user tells you. Answer in one short sentence.")
+                .model("gpt-6-luna")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

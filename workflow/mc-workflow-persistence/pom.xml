@@ -35,7 +35,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-plugin</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -45,14 +44,12 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <!-- Existing Jackson serializer + ObjectMapper factory for WorkflowData. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-jackson</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <!-- Jackson — execution-state serialization goes via WorkflowObjectMapperFactory. -->

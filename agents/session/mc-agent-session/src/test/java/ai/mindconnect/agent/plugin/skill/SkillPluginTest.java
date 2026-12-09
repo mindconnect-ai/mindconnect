@@ -36,7 +36,12 @@ class SkillPluginTest {
     private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null,
             Map.of(), Instant.EPOCH);
     private static final AgentContext CODER = new AgentContext(SESSION,
-            AgentDefinition.of("coder", "Codes.", "You code."), TurnId.of("t1"));
+            AgentDefinition.builder()
+                    .name("coder")
+                    .description("Codes.")
+                    .instructions("You code.")
+                    .model("any")
+                    .build(), TurnId.of("t1"));
 
     private final List<TurnEvent> told = new CopyOnWriteArrayList<>();
     private final SessionEventPublisher publisher = new SessionEventPublisher() {
@@ -77,8 +82,13 @@ class SkillPluginTest {
         registry.provide(SessionEventPublisher.class, () -> publisher);
         registry.install(new SkillPlugin());
         registry.start();
-        AgentContext reader = new AgentContext(SESSION, AgentDefinition.of("coder", "Codes.", "You code.")
-                .withToolBindings(ToolBinding.of("read_howto").forTool("skill").withFixedParameter("name", "java-test")),
+        AgentContext reader = new AgentContext(SESSION, AgentDefinition.builder()
+                .name("coder")
+                .description("Codes.")
+                .instructions("You code.")
+                .model("any")
+                .toolBindings(ToolBinding.of("read_howto").forTool("skill").withFixedParameter("name", "java-test"))
+                .build(),
                 TurnId.of("t1"));
 
         registry.run(SessionHook.TOOL_CALL, new ToolInvocation(reader,

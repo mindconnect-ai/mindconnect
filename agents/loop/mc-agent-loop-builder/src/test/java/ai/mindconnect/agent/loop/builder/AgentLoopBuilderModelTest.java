@@ -66,14 +66,24 @@ class AgentLoopBuilderModelTest {
     };
 
     @Test
-    void an_agent_naming_no_model_runs_on_the_default_config_and_its_sub_agent_on_the_second() {
-        AgentDefinition lead = AgentDefinition.of("lead", "Leads.", "You lead.").withSubAgents(List.of("researcher"));
-        AgentDefinition researcher = AgentDefinition.of("researcher", "Looks things up.", "You research.")
-                .withModel("big");
+    void an_agent_runs_on_its_model_and_its_sub_agent_on_its_own() {
+        AgentDefinition lead = AgentDefinition.builder()
+                .name("lead")
+                .description("Leads.")
+                .instructions("You lead.")
+                .model("fast")
+                .subAgents(List.of("researcher"))
+                .build();
+        AgentDefinition researcher = AgentDefinition.builder()
+                .name("researcher")
+                .description("Looks things up.")
+                .instructions("You research.")
+                .model("big")
+                .build();
 
         String answer = new AgentLoopBuilder()
                 .chatGateway(chatGateway)
-                .defaultModel("fast")
+                .defaultModel("default")
                 .turnAgent(lead)
                 .agentResolver(AgentResolver.of(researcher))
                 .build()
@@ -81,6 +91,19 @@ class AgentLoopBuilderModelTest {
 
         assertThat(routedTo).containsExactly("fast", "big", "fast");
         assertThat(answer).isEqualTo("answered on fast");
+    }
+
+    @Test
+    void a_loop_without_an_agent_runs_on_the_default_config() {
+        String answer = new AgentLoopBuilder()
+                .chatGateway(chatGateway)
+                .defaultModel("default")
+                .instructions("You answer.")
+                .build()
+                .ask(new InMemoryTurnJournal(), "Go.");
+
+        assertThat(routedTo).containsExactly("default");
+        assertThat(answer).isEqualTo("answered on default");
     }
 
     @Test

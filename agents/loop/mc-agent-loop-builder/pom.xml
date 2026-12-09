@@ -27,12 +27,10 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
@@ -41,13 +39,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-common</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- setting(Setting, value) names the plugin API's type. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-plugin</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- model(LlmConfig...) and chatGateway(LlmChatGateway) name the APIs' types; neither brings a foreign jar. -->
         <dependency>
@@ -63,32 +59,27 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-llm</artifactId>
-            <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-builder</artifactId>
-            <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-tools</artifactId>
-            <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-mcp</artifactId>
-            <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
 
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-scripted-model</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

@@ -26,7 +26,6 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -69,14 +68,32 @@ class TurnFollowTest {
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
     private static final String MANAGES = "You manage.";
-    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
-    private static final AgentDefinition MANAGER = new AgentDefinition("manager", "Hands on.", MANAGES,
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of())
-            .withSubAgents(List.of("operator"));
-    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", LEADS,
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of())
-            .withSubAgents(List.of("operator", "manager"));
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Runs commands.")
+            .instructions(OPERATES)
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
+    private static final AgentDefinition MANAGER = AgentDefinition.builder()
+            .name("manager")
+            .description("Hands on.")
+            .instructions(MANAGES)
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .subAgents(List.of("operator"))
+            .build();
+    private static final AgentDefinition LEAD = AgentDefinition.builder()
+            .name("lead")
+            .description("Delegates.")
+            .instructions(LEADS)
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .subAgents(List.of("operator", "manager"))
+            .build();
 
     /** Each agent answers from a script of its own; a step may block until the test lets it go. */
     private final Map<String, Deque<Supplier<TurnMessage>>> scripts = new ConcurrentHashMap<>();

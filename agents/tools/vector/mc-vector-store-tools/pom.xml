@@ -44,7 +44,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-gateway</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -55,7 +54,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-vector-store-pgvector</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

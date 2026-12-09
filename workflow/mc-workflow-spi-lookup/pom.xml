@@ -34,7 +34,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- JSON expressions and definitions, applied with the caller's mapper factory -->
         <dependency>
@@ -50,13 +49,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-code-javascript</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-code-groovy</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
 

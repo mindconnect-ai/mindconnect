@@ -15,7 +15,6 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -50,8 +49,14 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 @Timeout(30)
 class SessionRuntimeRestartTest {
 
-    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
 
     @TempDir
     Path directory;

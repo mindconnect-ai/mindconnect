@@ -6,7 +6,6 @@ import ai.mindconnect.adminui.service.SessionCostService;
 import ai.mindconnect.adminui.service.SessionServiceStub;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -29,7 +28,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
@@ -86,8 +84,13 @@ class SignedOutCallerTest {
 
     private static ManagedAgent agent() {
         return new ManagedAgent(AGENT_ID,
-                new AgentDefinition("Scout", "A test agent", "prompt", ModelSettings.ofModel("cfg"), List.of(), 5,
-                        Map.of()),
+                AgentDefinition.builder()
+                        .name("Scout")
+                        .description("A test agent")
+                        .instructions("prompt")
+                        .model("cfg")
+                        .maxRounds(5)
+                        .build(),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE,
                 Optional.empty(), Optional.empty(), 0);
     }

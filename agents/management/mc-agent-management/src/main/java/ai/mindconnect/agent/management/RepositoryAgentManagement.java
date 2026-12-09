@@ -75,9 +75,15 @@ public final class RepositoryAgentManagement implements AgentManagement {
         ManagedAgent original = agentRepository.find(id).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + id.value()));
         AgentDefinition definition = original.definition();
-        return create(new ManagedAgent(null, new AgentDefinition(freeNameLike(definition.name()),
-                definition.description(), definition.instructions(), definition.modelSettings(),
-                definition.tools(), definition.maxRounds(), definition.metadata()),
+        return create(new ManagedAgent(null, AgentDefinition.builder()
+                .name(freeNameLike(definition.name()))
+                .description(definition.description())
+                .instructions(definition.instructions())
+                .modelSettings(definition.modelSettings())
+                .toolBindings(definition.tools())
+                .maxRounds(definition.maxRounds())
+                .metadata(definition.metadata())
+                .build(),
                 original.group(), original.icon(), original.welcomeMessage(), original.status(), Optional.empty(),
                 Optional.empty(), 0));
     }
@@ -96,7 +102,8 @@ public final class RepositoryAgentManagement implements AgentManagement {
                 && !definition.metadata().containsKey(EARLIER_COPY)) {
             return definition;
         }
-        return definition.withMetadata(AgentDefinition.AGENT_ID, id.value()).withMetadata(EARLIER_COPY, null);
+        return definition.toBuilder().metadata(AgentDefinition.AGENT_ID, id.value()).metadata(EARLIER_COPY, null)
+                .build();
     }
 
     private void requireFreeName(String name, AgentId owner) {

@@ -49,8 +49,12 @@ class UserMcpToolsTest {
 
     private static final UserId ADA = UserId.of("ada");
     private static final UserId BOB = UserId.of("bob");
-    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "Answers questions about orders.",
-            "Look things up with your tools.");
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Answers questions about orders.")
+            .instructions("Look things up with your tools.")
+            .model("any")
+            .build();
 
     @TempDir
     Path data;

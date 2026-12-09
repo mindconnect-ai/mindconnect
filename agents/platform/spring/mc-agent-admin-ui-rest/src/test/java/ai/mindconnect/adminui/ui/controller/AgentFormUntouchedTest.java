@@ -56,11 +56,18 @@ class AgentFormUntouchedTest {
     }
 
     private static ManagedAgent agent(ModelSettings model, Map<String, Object> metadata) {
-        return agent(new AgentDefinition("scout", "d", "prompt", model, List.of(), 5, metadata));
+        return agent(AgentDefinition.builder()
+                .name("scout")
+                .description("d")
+                .instructions("prompt")
+                .modelSettings(model)
+                .maxRounds(5)
+                .metadata(metadata)
+                .build());
     }
 
     private UiNode form(ManagedAgent agent, List<ManagedAgent> all) {
-        return new AgentFormComponent(agent, llmConfigs, all, json, null).render();
+        return new AgentFormComponent(agent, llmConfigs, null, all, json, null).render();
     }
 
     /** What a browser sends for the form as rendered, untouched. */
@@ -90,12 +97,13 @@ class AgentFormUntouchedTest {
     }
 
     @Test
-    void a_new_agent_saved_as_shown_runs_on_the_installations_model_and_names_nothing_it_was_not_given() {
+    void a_new_agent_saved_as_shown_runs_on_the_default_config_and_names_nothing_it_was_not_given() {
         llmConfigs.save(LlmConfig.builder().name("cheap")
                 .provider(StandardLlmModelProvider.ANTHROPIC).model("m").apiKey("k").build());
-        ManagedAgent blank = ManagedAgent.of(new AgentDefinition("scout", "", "", ModelSettings.NONE, List.of(),
-                AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of()));
-        UiNode newForm = new AgentFormComponent(null, llmConfigs, List.of(), json, null).render();
+        llmConfigs.save(LlmConfig.builder().name("default")
+                .provider(StandardLlmModelProvider.ANTHROPIC).model("m").apiKey("k").build());
+        ManagedAgent blank = ManagedAgent.of(AgentDefinition.builder().name("scout").model("default").build());
+        UiNode newForm = new AgentFormComponent(null, llmConfigs, "default", List.of(), json, null).render();
         Map<String, Object> body = untouched(newForm);
         body.put("name", "scout");
 
@@ -106,10 +114,15 @@ class AgentFormUntouchedTest {
 
     @Test
     void what_the_form_cannot_show_is_kept_by_an_untouched_save() {
-        ManagedAgent agent = agent(new AgentDefinition("scout", "Finds things.\nCarefully.", "prompt",
-                ModelSettings.ofModel("deleted-config"), List.of(), 5, Map.of()))
+        ManagedAgent agent = agent(AgentDefinition.builder()
+                .name("scout")
+                .description("Finds things.\nCarefully.")
+                .instructions("prompt")
+                .model("deleted-config")
+                .maxRounds(5)
+                .build())
                 .shownAs(Optional.empty(), Optional.of("TelescopeBig"), Optional.of("Hello!\nWhat shall I find?"));
-        AgentDefinition named = agent.definition().withSkills(List.of("zeta", "alpha")).withSubAgents(List.of("gone"));
+        AgentDefinition named = agent.definition().toBuilder().skills(List.of("zeta", "alpha")).subAgents(List.of("gone")).build();
         agent = agent.withDefinition(ResponseReviewPlugin.withReviewers(named, List.of("gone-critic")));
 
         assertThat(savedUntouched(agent, List.of(agent))).isEqualTo(agent);
@@ -117,8 +130,12 @@ class AgentFormUntouchedTest {
 
     @Test
     void an_agent_without_sub_agents_reviewers_welcome_or_description_keeps_none() {
-        ManagedAgent agent = agent(new AgentDefinition("scout", "", "prompt", ModelSettings.NONE, List.of(), 5,
-                Map.of()));
+        ManagedAgent agent = agent(AgentDefinition.builder()
+                .name("scout")
+                .instructions("prompt")
+                .model("any")
+                .maxRounds(5)
+                .build());
 
         ManagedAgent saved = savedUntouched(agent, List.of(agent));
 
@@ -165,7 +182,7 @@ class AgentFormUntouchedTest {
         ToolBinding stored = ToolBinding.of("web_search").withMetadata(ToolBindingId.METADATA_KEY, "t1")
                 .withOverrides(Map.of("params", Map.of("count", 3))).withDescription("Search.\nThe web.")
                 .withMetadata("note", "kept although no field shows it").withNeedsApproval(true);
-        ManagedAgent agent = agent(ModelSettings.NONE, Map.of());
+        ManagedAgent agent = agent(ModelSettings.ofModel("default"), Map.of());
         UiNode toolForm = new ToolFormComponent(agent, stored, registry, Set.of(), json).render();
 
         ToolBinding saved = new AgentForm(json).tool(stored, toolForm, new FormBody(untouched(toolForm)));
@@ -177,7 +194,7 @@ class AgentFormUntouchedTest {
     void overrides_that_are_no_json_are_refused_with_a_message_instead_of_emptied() {
         ToolRegistry registry = (binding, caller) -> Optional.empty();
         ToolBinding stored = ToolBinding.of("web_search").withOverrides(Map.of("params", Map.of("count", 3)));
-        ManagedAgent agent = agent(ModelSettings.NONE, Map.of());
+        ManagedAgent agent = agent(ModelSettings.ofModel("default"), Map.of());
         UiNode toolForm = new ToolFormComponent(agent, stored, registry, Set.of(), json).render();
         Map<String, Object> body = untouched(toolForm);
         body.put("overrides", "{ not json");

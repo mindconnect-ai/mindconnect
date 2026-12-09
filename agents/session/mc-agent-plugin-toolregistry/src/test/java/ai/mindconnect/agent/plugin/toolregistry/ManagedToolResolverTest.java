@@ -17,7 +17,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -30,10 +29,14 @@ import ai.mindconnect.agent.tool.port.out.UserToolSource;
  */
 class ManagedToolResolverTest {
 
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.NONE,
-            List.of(ToolBindingId.entry("bash"), ToolBindingId.entry("web_search")),
-            5, Map.of());
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(List.of(ToolBindingId.entry("bash"), ToolBindingId.entry("web_search")))
+            .maxRounds(5)
+            .build();
     private static final Session CHAT = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), HELPER, Map.of(),
             Instant.EPOCH);
     private static final Session UNDER_A_CHAT = new Session(SessionId.of("s2"), UserId.of("ada"), Optional.of(SessionId.of("s1")),

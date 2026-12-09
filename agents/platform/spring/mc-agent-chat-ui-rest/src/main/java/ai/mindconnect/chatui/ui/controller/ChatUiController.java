@@ -1,6 +1,7 @@
 package ai.mindconnect.chatui.ui.controller;
 
 import java.util.Optional;
+import ai.mindconnect.common.DomainException;
 import java.nio.file.Path;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
@@ -683,20 +684,29 @@ public class ChatUiController {
 
     private static final int FALLBACK_MAX_ROUNDS = 10;
 
-    /** The standard model, the standard tools, nobody to delegate to. */
+    /**
+     * The standard model, the standard tools, nobody to delegate to.
+     *
+     * @throws DomainException where there is no LLM config to chat with
+     */
     private ai.mindconnect.agent.loop.domain.AgentDefinition fallbackChatAgent() {
         var known = allToolNames();
         String model = defaultLlmConfigName();
-        return new ai.mindconnect.agent.loop.domain.AgentDefinition("Chat", "", CHAT_SYSTEM_PROMPT,
-                model == null ? ai.mindconnect.agent.loop.domain.ModelSettings.NONE
-                        : ai.mindconnect.agent.loop.domain.ModelSettings.ofModel(model),
-                DEFAULT_TOOLS.stream().filter(known::contains)
+        if (model == null) {
+            throw DomainException.invalid("There is no LLM config to chat with");
+        }
+        return ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
+                .name("Chat")
+                .instructions(CHAT_SYSTEM_PROMPT)
+                .model(model)
+                .toolBindings(DEFAULT_TOOLS.stream().filter(known::contains)
                         .map(name -> ToolBindingId.entry(name))
-                        .toList(),
-                FALLBACK_MAX_ROUNDS,
+                        .toList())
+                .maxRounds(FALLBACK_MAX_ROUNDS)
                 // Its own id, as every agent has one: the tools read whose agent calls them.
-                Map.of(AgentDefinition.AGENT_ID, java.util.UUID.randomUUID().toString()))
-                .withSubAgents(List.of());
+                .metadata(AgentDefinition.AGENT_ID, java.util.UUID.randomUUID().toString())
+                .subAgents(List.of())
+                .build();
     }
 
     private static final String CHAT_SYSTEM_PROMPT = """
@@ -1109,7 +1119,7 @@ public class ChatUiController {
         var effective = effective(session);
         var changed = ChatAgent.withTools(effective.definition(), pickTools(effective, chosen));
         if (subAgents != null) {
-            changed = changed.withSubAgents(subAgents);
+            changed = changed.toBuilder().subAgents(subAgents).build();
         }
         if (!changed.equals(effective.definition())) {
             change(session, effective, changed);

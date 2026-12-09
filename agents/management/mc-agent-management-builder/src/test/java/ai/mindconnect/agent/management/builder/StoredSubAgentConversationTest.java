@@ -20,7 +20,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -150,15 +149,27 @@ class StoredSubAgentConversationTest {
                 .permissionRule(PermissionRule.ask("web_search"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        runtime.agentManagement().create(ManagedAgent.of(new AgentDefinition("researcher", "Researches.",
-                RESEARCHES, ModelSettings.NONE, List.of(ToolBinding.of("web_search"), ToolBinding.of("web_page")),
-                maxRounds, Map.of("memory", Map.of("strategy", "none")))));
+        runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
+                .name("researcher")
+                .description("Researches.")
+                .instructions(RESEARCHES)
+                .model("any")
+                .toolBindings(List.of(ToolBinding.of("web_search"), ToolBinding.of("web_page")))
+                .maxRounds(maxRounds)
+                .metadata("memory", Map.of("strategy", "none"))
+                .build()));
         return runtime;
     }
 
     private static ManagedSession leadSession(ManagementRuntime runtime) {
         ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(
-                AgentDefinition.of("lead", "Leads.", "Lead instructions.").withSubAgents(List.of("researcher"))));
+                AgentDefinition.builder()
+                        .name("lead")
+                        .description("Leads.")
+                        .instructions("Lead instructions.")
+                        .model("any")
+                        .subAgents(List.of("researcher"))
+                        .build()));
         return runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
     }
 

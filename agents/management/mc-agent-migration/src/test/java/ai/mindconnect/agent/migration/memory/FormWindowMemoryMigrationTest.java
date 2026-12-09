@@ -14,7 +14,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.migration.adapter.file.FileStoredDocuments;
@@ -47,8 +46,13 @@ class FormWindowMemoryMigrationTest {
     }
 
     private static AgentDefinition agent(String name, Object memory) {
-        return new AgentDefinition(name, "", "Hoots.", ModelSettings.NONE, List.of(), 10,
-                memory == null ? Map.of("id", name) : Map.of("id", name, "memory", memory));
+        return AgentDefinition.builder()
+                .name(name)
+                .instructions("Hoots.")
+                .model("any")
+                .maxRounds(10)
+                .metadata(memory == null ? Map.of("id", name) : Map.of("id", name, "memory", memory))
+                .build();
     }
 
     private void stored(String name, Object memory) {

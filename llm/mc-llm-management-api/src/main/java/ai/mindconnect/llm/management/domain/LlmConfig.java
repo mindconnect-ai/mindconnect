@@ -327,6 +327,10 @@ public record LlmConfig(
                     contextWindowTokensSet ? contextWindowTokens : chat ? provider.defaultContextWindowTokens() : null,
                     false, null, retry, rateLimit, effectiveType, capabilities, fallbackModels, null);
         }
+
+        public Builder hom() {
+            return null;
+        }
     }
 
     /** Guards against runaway / circular alias chains. */

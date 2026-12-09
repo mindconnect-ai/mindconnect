@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
@@ -26,8 +25,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 class DirectoryPromptPluginTest {
 
-    private static final AgentDefinition AGENT = new AgentDefinition("coder", "Codes.", "You code.",
-            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("coder")
+            .description("Codes.")
+            .instructions("You code.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     @TempDir
     Path home;

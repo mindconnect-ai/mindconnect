@@ -46,8 +46,13 @@ public final class LoopAndSessionDemo {
                 .model("gpt-6-luna")
                 .apiKey(System.getenv("OPENAI_API_KEY"))
                 .build();
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Knows the warehouse.",
-                "You answer questions about the warehouse in one sentence. Use the tools.").withTools("in_stock");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Knows the warehouse.")
+                .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
+                .model("gpt-6-luna")
+                .tools("in_stock")
+                .build();
         MethodTool inStock = MethodTool.of(new Warehouse()::inStock);
         String question = "How many desks are in stock?";
 

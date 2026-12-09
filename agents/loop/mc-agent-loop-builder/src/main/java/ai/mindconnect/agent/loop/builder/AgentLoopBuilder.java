@@ -87,8 +87,8 @@ public final class AgentLoopBuilder {
 
     /**
      * The models the configs describe, through our models on an LLM runtime of its own that the
-     * loop closes: an agent or sub-agent runs on the config its model settings name, one that names
-     * none on the first config, or on the one {@link #defaultModel} names. Any provider's config fits.
+     * loop closes: an agent or sub-agent runs on the config its model settings name, a loop without an
+     * agent on the first config, or on the one {@link #defaultModel} names. Any provider's config fits.
      * Needs {@code mc-agent-loop-llm}, {@code mc-llm-builder} and {@code mc-llm-model-standard} on the class path.
      */
     public AgentLoopBuilder model(LlmConfig... config) {
@@ -99,7 +99,7 @@ public final class AgentLoopBuilder {
 
     /**
      * The model through an LLM chat gateway built elsewhere, over a store of configs, say; an agent
-     * runs on the config its model settings name, one that names none on {@link #defaultModel}.
+     * runs on the config its model settings name, a loop without an agent on {@link #defaultModel}.
      * Needs {@code mc-agent-loop-llm} on the class path.
      */
     public AgentLoopBuilder chatGateway(LlmChatGateway gateway) {
@@ -108,7 +108,10 @@ public final class AgentLoopBuilder {
         return this;
     }
 
-    /** The config an agent runs on when its model settings name none, with {@link #chatGateway} or {@link #model}. */
+    /**
+     * The default config, with {@link #chatGateway} or {@link #model}: what a loop without an agent runs on,
+     * and the model of an agent file that names none.
+     */
     public AgentLoopBuilder defaultModel(String configName) {
         this.defaultModel = configName;
         return this;
@@ -215,9 +218,10 @@ public final class AgentLoopBuilder {
         return this;
     }
 
-    /** Agents from a directory of agent files. */
+    /** Agents from a directory of agent files; one whose file names no model runs on the default model. */
     public AgentLoopBuilder agentDirectory(Path directory) {
-        return agentResolver(new DirectoryAgentResolver(directory));
+        return agentResolver(new DirectoryAgentResolver(directory,
+                () -> new ModelChoice(configs, chatGateway, defaultModel, modelGateway).defaultConfig()));
     }
 
     /**

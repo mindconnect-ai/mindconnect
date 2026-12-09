@@ -51,8 +51,14 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 @Timeout(20)
 class TurnRunAndResumeTest {
 
-    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
 
     /** The model's next steps: an answer, or a failure to throw; each after a pause, so the wait begins first. */
     private final Deque<Object> script = new ArrayDeque<>();
@@ -210,6 +216,40 @@ class TurnRunAndResumeTest {
             assertThatThrownBy(() -> runtime.turnService().ask(session.id(), "Run it"))
                     .isInstanceOf(TurnNotCompletedException.class);
             assertThat(runtime.turnService().getOpenInterruptions(session.id())).hasSize(1);
+        }
+    }
+
+    @Test
+    void ask_with_an_answerer_answers_every_stop_and_returns_the_answer() {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "bash", Map.of()))));
+        script.add(TurnMessage.assistant("Ran it twice."));
+        List<String> asked = new CopyOnWriteArrayList<>();
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+
+            String answer = runtime.turnService().ask(session.id(), "Run it twice", interruption -> {
+                asked.add(interruption.toolApproval().orElseThrow().toolName() + " " + interruption.id());
+                return InterruptionAnswer.approve(interruption.id());
+            });
+
+            assertThat(answer).isEqualTo("Ran it twice.");
+            assertThat(asked).containsExactly("bash c1", "bash c2");
+        }
+    }
+
+    @Test
+    void ask_with_an_answerer_whose_answer_the_turn_does_not_take_throws_instead_of_asking_forever() {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
+
+        try (SessionRuntime runtime = runtime()) {
+            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+
+            // Words answer no approval: the turn still asks the same.
+            assertThatThrownBy(() -> runtime.turnService().ask(session.id(), "Run it",
+                    interruption -> InterruptionAnswer.text(interruption.id(), "Go ahead.")))
+                    .isInstanceOf(TurnNotCompletedException.class);
         }
     }
 

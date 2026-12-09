@@ -2,7 +2,6 @@ package ai.mindconnect.agent.command;
 
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -45,8 +44,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Timeout(120)
 class SharedDataDirectoryTest {
 
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     @TempDir
     Path home;
@@ -123,7 +127,10 @@ class SharedDataDirectoryTest {
         call[0] = "--home";
         call[1] = home.toString();
         System.arraycopy(args, 0, call, 2, args.length);
-        int exitCode = new CommandLine((builder, any, turn) -> builder.modelGateway(model), Map.of(), project,
+        int exitCode = new CommandLine((builder, any, turn) -> {
+                    builder.modelGateway(model);
+                    return "scripted";
+                }, Map.of(), project,
                 new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8))
                 .run(call);
         return new CommandRunnerOutcome(exitCode, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));

@@ -53,10 +53,15 @@ public final class CompanyHarnessDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        AgentDefinition companyCoder = AgentDefinition.of("company-coder", "The company's coding agent.", """
+        AgentDefinition companyCoder = AgentDefinition.builder()
+                .name("company-coder")
+                .description("The company's coding agent.")
+                .instructions("""
                         You are the coding agent of ACME. House rules: look up every ticket a request names before
                         you answer, never guess its state, and load a skill before doing what it is for.""")
-                .withTools("look_up_ticket", "bash", "file_read", "file_list", "grep");
+                .model("gpt-6-luna")
+                .tools("look_up_ticket", "bash", "file_read", "file_list", "grep")
+                .build();
 
         Path workingDirectory = Files.createTempDirectory("project");
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()

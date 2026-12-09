@@ -44,7 +44,12 @@ class SessionRuntimeContentTest {
         model.answer("A rising line.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "Looks", "Look.")));
+            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.builder()
+                    .name("a")
+                    .description("Looks")
+                    .instructions("Look.")
+                    .model("any")
+                    .build()));
 
             String answer = runtime.turnService().run(new TurnRequest(session.id(),
                     List.of(new ContentPart.Text("What does the chart show?"), ContentPart.Image.of(chart)), Map.of()))
@@ -67,7 +72,12 @@ class SessionRuntimeContentTest {
         model.answer("Two pages.");
 
         try (SessionRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("a", "Reads", "Read.")));
+            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.builder()
+                    .name("a")
+                    .description("Reads")
+                    .instructions("Read.")
+                    .model("any")
+                    .build()));
 
             Turn turn = runtime.turnService().run(new TurnRequest(session.id(),
                     List.of(ContentPart.text("How long is it?"), ContentPart.Document.of(report)), Map.of()));

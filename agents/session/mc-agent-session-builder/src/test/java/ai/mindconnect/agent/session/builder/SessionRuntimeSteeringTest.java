@@ -20,7 +20,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -54,9 +53,14 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Timeout(30)
 class SessionRuntimeSteeringTest {
 
-    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"),
-            List.of(ToolBinding.of("lookup"), ToolBinding.of("slow"), ToolBinding.of("bash")), 10, Map.of());
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("lookup"), ToolBinding.of("slow"), ToolBinding.of("bash")))
+            .maxRounds(10)
+            .build();
 
     private final ScriptedModel model = new ScriptedModel();
     private final CountDownLatch slowToolStarted = new CountDownLatch(1);

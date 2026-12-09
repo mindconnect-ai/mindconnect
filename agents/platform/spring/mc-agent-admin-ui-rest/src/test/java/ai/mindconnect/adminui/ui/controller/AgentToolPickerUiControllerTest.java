@@ -2,7 +2,6 @@ package ai.mindconnect.adminui.ui.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.RepositoryAgentManagement;
@@ -49,8 +48,13 @@ class AgentToolPickerUiControllerTest {
     @BeforeEach
     void setUp() {
         agents = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))));
-        scout = agents.create(ManagedAgent.of(new AgentDefinition("Scout", "A test agent", "prompt",
-                ModelSettings.NONE, List.of(), 5, Map.of())));
+        scout = agents.create(ManagedAgent.of(AgentDefinition.builder()
+                .name("Scout")
+                .description("A test agent")
+                .instructions("prompt")
+                .model("any")
+                .maxRounds(5)
+                .build()));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, NoSessionManagement::new);
@@ -88,7 +92,7 @@ class AgentToolPickerUiControllerTest {
 
     private void bind(ToolBinding... tools) {
         agents.update(scout.id(), agents.findAgent(scout.id()).orElseThrow().version(),
-                a -> a.withDefinition(a.definition().withToolBindings(List.of(tools))));
+                a -> a.withDefinition(a.definition().toBuilder().toolBindings(List.of(tools)).build()));
     }
 
     @Test

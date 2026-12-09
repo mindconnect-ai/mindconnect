@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.AgentTask;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -17,8 +16,13 @@ import ai.mindconnect.agent.loop.port.out.AgentResolver;
 
 class SubAgentToolResolverTest {
 
-    private static final AgentDefinition RESEARCHER = new AgentDefinition("researcher", "Looks things up.",
-            "You research.", ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition RESEARCHER = AgentDefinition.builder()
+            .name("researcher")
+            .description("Looks things up.")
+            .instructions("You research.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     private final SubAgentToolResolver tools = new SubAgentToolResolver(AgentResolver.of(RESEARCHER), false);
     private final SubAgentToolResolver inSessions = new SubAgentToolResolver(AgentResolver.of(RESEARCHER), true);

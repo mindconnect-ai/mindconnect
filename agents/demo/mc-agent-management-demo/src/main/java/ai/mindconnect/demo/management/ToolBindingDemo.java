@@ -37,14 +37,19 @@ import ai.mindconnect.plugin.Plugin;
 public final class ToolBindingDemo {
 
     static final UserId ADA = UserId.of("ada");
-    static final AgentDefinition CLERK = AgentDefinition.of("clerk", "Finds contracts and invoices.",
-            "Answer from what the searches return, in one sentence.").withToolBindings(
-            ToolBinding.of("search_contracts").forTool("search_archive")
-                    .withFixedParameter("collection", "contracts")
-                    .withDescription("Searches the company's contracts."),
-            ToolBinding.of("search_invoices").forTool("search_archive")
-                    .withFixedParameter("collection", "invoices")
-                    .withRequiredParameter("year"));
+    static final AgentDefinition CLERK = AgentDefinition.builder()
+            .name("clerk")
+            .description("Finds contracts and invoices.")
+            .instructions("Answer from what the searches return, in one sentence.")
+            .model("gpt-6-luna")
+            .toolBindings(
+                    ToolBinding.of("search_contracts").forTool("search_archive")
+                            .withFixedParameter("collection", "contracts")
+                            .withDescription("Searches the company's contracts."),
+                    ToolBinding.of("search_invoices").forTool("search_archive")
+                            .withFixedParameter("collection", "invoices")
+                            .withRequiredParameter("year"))
+            .build();
     static final String QUESTION = "When does the office lease end, and what did we pay Nordlicht in 2025?";
 
     private static final Map<String, List<String>> ARCHIVE = Map.of(

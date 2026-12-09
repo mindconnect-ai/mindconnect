@@ -18,7 +18,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -50,8 +49,14 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 class SessionForkTest {
 
     private static final UserId ADA = UserId.of("ada");
-    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 10, Map.of());
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(10)
+            .build();
 
     private final ScriptedModel model = new ScriptedModel();
     private final PluginRegistry registry = new DefaultPluginRegistry();

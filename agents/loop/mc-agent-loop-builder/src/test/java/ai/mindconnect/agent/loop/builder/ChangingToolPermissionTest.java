@@ -89,10 +89,21 @@ class ChangingToolPermissionTest {
 
     @Test
     void an_agent_binding_that_needs_approval_asks_for_a_tool_that_only_reads() {
-        AgentDefinition plain = AgentDefinition.of("a", "A.", "Go.");
-        AgentDefinition agent = new AgentDefinition(plain.name(), plain.description(), plain.instructions(),
-                plain.modelSettings(), List.of(new ToolBinding("clock", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
-                plain.maxRounds(), plain.metadata());
+        AgentDefinition plain = AgentDefinition.builder()
+                .name("a")
+                .description("A.")
+                .instructions("Go.")
+                .model("any")
+                .build();
+        AgentDefinition agent = AgentDefinition.builder()
+                .name(plain.name())
+                .description(plain.description())
+                .instructions(plain.instructions())
+                .modelSettings(plain.modelSettings())
+                .toolBindings(List.of(new ToolBinding("clock", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))))
+                .maxRounds(plain.maxRounds())
+                .metadata(plain.metadata())
+                .build();
         var loop = new AgentLoopBuilder().tool(clock).permissionMode(PermissionMode.ALLOW)
                 .modelGateway(new CallingModel("clock")).turnAgent(agent).build();
 

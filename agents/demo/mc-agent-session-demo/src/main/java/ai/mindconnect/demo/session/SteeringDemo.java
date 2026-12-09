@@ -59,11 +59,15 @@ public final class SteeringDemo {
     }
 
     public static void main(String[] args) throws InterruptedException {
-        AgentDefinition buyer = AgentDefinition.of("buyer", "Compares vendors.",
-                "You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
+        AgentDefinition buyer = AgentDefinition.builder()
+                .name("buyer")
+                .description("Compares vendors.")
+                .instructions("You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
                         + "answer, never several at once. What the user says while you work changes the task. "
                         + "Then name the cheapest vendor in one sentence.")
-                .withTools("price_of");
+                .model("gpt-6-luna")
+                .tools("price_of")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

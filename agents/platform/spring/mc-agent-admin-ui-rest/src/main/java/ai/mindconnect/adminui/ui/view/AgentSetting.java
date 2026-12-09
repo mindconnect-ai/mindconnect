@@ -5,10 +5,8 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -68,9 +66,9 @@ public final class AgentSetting {
      * such a tool a description, an alias, parameters or an approval is the user's shaping and stays.
      */
     public static ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools, Set<String> derived) {
-        return agent.withDefinition(agent.definition().withToolBindings(
+        return agent.withDefinition(agent.definition().toBuilder().toolBindings(
                 tools.stream().filter(tool -> !derived.contains(tool.name()) || shaped(tool))
-                        .map(ToolBindingId::entry).toList()));
+                        .map(ToolBindingId::entry).toList()).build());
     }
 
     private static boolean shaped(ToolBinding tool) {

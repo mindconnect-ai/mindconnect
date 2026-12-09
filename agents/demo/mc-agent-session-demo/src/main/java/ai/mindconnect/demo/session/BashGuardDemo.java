@@ -47,10 +47,14 @@ public final class BashGuardDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        AgentDefinition operator = AgentDefinition.of("operator", "Runs shell commands.",
-                "You run what you are asked with bash, one command per call, never chained with ; or &&. When "
+        AgentDefinition operator = AgentDefinition.builder()
+                .name("operator")
+                .description("Runs shell commands.")
+                .instructions("You run what you are asked with bash, one command per call, never chained with ; or &&. When "
                         + "a command is refused, do not try another way: go on with the rest. Answer in two sentences.")
-                .withTools("bash");
+                .model("gpt-6-luna")
+                .tools("bash")
+                .build();
         List<String> forbidden = List.of("rm -rf", "sudo ");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()

@@ -225,7 +225,9 @@ short fantasy adventure with the LLM as game master:
   statistics** (Data group) with a chart of how often each face came up per
   day and the day's most frequent face. The chart is the `chart` node of
   `mc-semantic-ui-ext-chart`, whose renderer reaches the page through the
-  asset registry.
+  asset registry. Its version, like that of every `mc-semantic-ui-*`
+  artifact, comes from `mc-bom`: an extension that imports the BOM gets the
+  semantic-ui its mindconnect release is built against.
 
 The admin UI app ships it **switched off** (`enabledByDefault: false`): it
 is listed under Install → Extensions, and an admin switches it on for the

@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.session.port.in;
 
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.common.Facade;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Sessions and their turns as one piece a program holds. A runtime is a container, a service is
@@ -27,4 +30,11 @@ public interface SessionRuntime extends AutoCloseable {
      */
     @Override
     void close();
+
+    <T> T get(Class<T> type);
+
+    default SessionHandle openSession(SessionSpec sessionSpec) {
+        Session session = sessionService().open(sessionSpec);
+        return new SessionHandle(sessionService(),turnService(),session);
+    }
 }

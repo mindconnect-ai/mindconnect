@@ -34,7 +34,10 @@ class SessionUsageCommandTest {
     private final ScriptedModel model = new ScriptedModel().usage(1_000_000, 100_000);
 
     private CommandRunner mc() {
-        return new CommandRunner(home, project, (builder, any, turn) -> builder.modelGateway(model));
+        return new CommandRunner(home, project, (builder, any, turn) -> {
+            builder.modelGateway(model);
+            return "scripted";
+        });
     }
 
     @BeforeEach

@@ -28,7 +28,6 @@ import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -53,8 +52,14 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 /** The session runtime the way a program would use it: build, open a session, submit a turn. */
 class SessionRuntimeBuilderTest {
 
-    private static final AgentDefinition ASSISTANT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), ToolBinding.allOf("get_weather"), 5, Map.of());
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .toolBindings(ToolBinding.allOf("get_weather"))
+            .maxRounds(5)
+            .build();
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final ModelGateway model = new ModelGateway() {
@@ -159,10 +164,21 @@ class SessionRuntimeBuilderTest {
                 Map.of("name", "researcher", "message", "Capital of France?")))));
         script.add(TurnMessage.assistant("Paris."));
         script.add(TurnMessage.assistant("It is Paris."));
-        AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",
-                ModelSettings.ofModel("any"), List.of(), 5, Map.of());
-        AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.ofModel("any"),
-                List.of(), 5, Map.of()).withSubAgents(List.of("researcher"));
+        AgentDefinition researcher = AgentDefinition.builder()
+                .name("researcher")
+                .description("Looks things up.")
+                .instructions("You research.")
+                .model("any")
+                .maxRounds(5)
+                .build();
+        AgentDefinition lead = AgentDefinition.builder()
+                .name("lead")
+                .description("Leads.")
+                .instructions("You lead.")
+                .model("any")
+                .maxRounds(5)
+                .subAgents(List.of("researcher"))
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
@@ -255,10 +271,22 @@ class SessionRuntimeBuilderTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("Sunny, says the tool."));
         script.add(TurnMessage.assistant("It is sunny."));
-        AgentDefinition researcher = new AgentDefinition("researcher", "Looks things up.", "You research.",
-                ModelSettings.ofModel("any"), ToolBinding.allOf("get_weather"), 5, Map.of());
-        AgentDefinition lead = new AgentDefinition("lead", "Leads.", "You lead.", ModelSettings.ofModel("any"),
-                List.of(), 5, Map.of()).withSubAgents(List.of("researcher"));
+        AgentDefinition researcher = AgentDefinition.builder()
+                .name("researcher")
+                .description("Looks things up.")
+                .instructions("You research.")
+                .model("any")
+                .toolBindings(ToolBinding.allOf("get_weather"))
+                .maxRounds(5)
+                .build();
+        AgentDefinition lead = AgentDefinition.builder()
+                .name("lead")
+                .description("Leads.")
+                .instructions("You lead.")
+                .model("any")
+                .maxRounds(5)
+                .subAgents(List.of("researcher"))
+                .build();
         List<String> said = new ArrayList<>();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()

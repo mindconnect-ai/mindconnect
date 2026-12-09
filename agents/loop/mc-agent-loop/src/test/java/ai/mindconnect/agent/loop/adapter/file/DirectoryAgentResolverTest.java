@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.loop.adapter.file;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,7 +32,7 @@ class DirectoryAgentResolverTest {
                 You verify.
                 """);
 
-        AgentDefinition verifier = new DirectoryAgentResolver(dir).resolve("Verifier").orElseThrow();
+        AgentDefinition verifier = new DirectoryAgentResolver(dir, () -> "default").resolve("Verifier").orElseThrow();
 
         assertThat(verifier.name()).isEqualTo("verifier");
         assertThat(verifier.description()).isEqualTo("Checks that a change builds");
@@ -50,10 +50,21 @@ class DirectoryAgentResolverTest {
         Files.writeString(dir.resolve("empty.md"), "---\ndescription: nothing\n---\n");
         Files.writeString(dir.resolve("reader.md"), "You read.");
 
-        assertThat(new DirectoryAgentResolver(dir).all()).extracting(AgentDefinition::name).containsExactly("reader");
-        assertThat(new DirectoryAgentResolver(dir).resolve("reader").orElseThrow().maxRounds())
+        assertThat(new DirectoryAgentResolver(dir, () -> "default").all()).extracting(AgentDefinition::name).containsExactly("reader");
+        assertThat(new DirectoryAgentResolver(dir, () -> "default").resolve("reader").orElseThrow().maxRounds())
                 .isEqualTo(AgentDefinition.DEFAULT_MAX_ROUNDS);
-        assertThat(new DirectoryAgentResolver(dir.resolve("nope")).all()).isEmpty();
-        assertThat(new DirectoryAgentResolver(null).all()).isEmpty();
+        assertThat(new DirectoryAgentResolver(dir.resolve("nope"), () -> "default").all()).isEmpty();
+        assertThat(new DirectoryAgentResolver(null, () -> "default").all()).isEmpty();
+    }
+
+    @Test
+    void a_file_without_a_model_runs_on_the_default_and_is_refused_where_there_is_none() throws Exception {
+        Files.writeString(dir.resolve("reader.md"), "You read.");
+
+        assertThat(new DirectoryAgentResolver(dir, () -> "default").resolve("reader").orElseThrow()
+                .modelSettings().model()).isEqualTo("default");
+        assertThat(new DirectoryAgentResolver(dir, () -> null).all()).isEmpty();
+        assertThatThrownBy(() -> DirectoryAgentResolver.parse("reader", "You read.", null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("reader.md names no model");
     }
 }

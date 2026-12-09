@@ -29,14 +29,12 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-bundle</artifactId>
-            <version>${project.version}</version>
             <type>pom</type>
         </dependency>
         <!-- What happened in a turn, for display: the REPL draws it. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session-view</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -50,17 +48,14 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-seeds</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-initialdata</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-initial-data-spring</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -87,7 +82,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-scripted-model</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -13,7 +13,6 @@ import java.util.Set;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -71,8 +70,14 @@ class ToolSearchToolTest {
     }
 
     private ToolOutput search(List<Tool> tools, String query) {
-        AgentDefinition agent = new AgentDefinition("assistant", "Assists.", "You assist.", ModelSettings.NONE,
-                tools.stream().map(tool -> ToolBinding.deferred(tool.definition().name())).toList(), 5, Map.of());
+        AgentDefinition agent = AgentDefinition.builder()
+                .name("assistant")
+                .description("Assists.")
+                .instructions("You assist.")
+                .model("any")
+                .toolBindings(tools.stream().map(tool -> ToolBinding.deferred(tool.definition().name())).toList())
+                .maxRounds(5)
+                .build();
         ToolActivation activation = new ToolActivation() {
             @Override
             public Set<String> activated(SessionId sessionId) {

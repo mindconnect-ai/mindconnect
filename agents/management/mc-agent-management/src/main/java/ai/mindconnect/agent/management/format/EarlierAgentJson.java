@@ -19,7 +19,6 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
@@ -71,16 +70,20 @@ final class EarlierAgentJson {
         }
         int rounds = agent.path("maxIterations").asInt(0);
         String model = text(agent, "llmConfigName");
-        AgentDefinition definition = new AgentDefinition(
-                name,
-                text(agent, "description") == null ? "" : text(agent, "description"),
-                text(agent, "systemPrompt") == null ? "" : text(agent, "systemPrompt"),
+        if (model == null || model.isBlank()) {
+            throw new IllegalArgumentException("The agent file of " + name + " names no model (llmConfigName)");
+        }
+        AgentDefinition.Builder builder = AgentDefinition.builder()
+                .name(name)
+                .description(text(agent, "description") == null ? "" : text(agent, "description"))
+                .instructions(text(agent, "systemPrompt") == null ? "" : text(agent, "systemPrompt"))
                 // The name of an LLM configuration is the model's name to the gateway.
-                model == null ? ModelSettings.NONE : ModelSettings.ofModel(model),
-                tools,
-                rounds > 0 ? rounds : DEFAULT_MAX_ROUNDS,
-                metadata);
-        definition = withSkills(agent.get("skills"), definition.withSubAgents(names(agent.get("callableAgents"))));
+                .model(model)
+                .toolBindings(tools)
+                .maxRounds(rounds > 0 ? rounds : DEFAULT_MAX_ROUNDS)
+                .metadata(metadata)
+                .subAgents(names(agent.get("callableAgents")));
+        AgentDefinition definition = withSkills(agent.get("skills"), builder).build();
         return new ManagedAgent(AgentId.of(id), definition,
                 Optional.ofNullable(text(agent, "group")), Optional.ofNullable(text(agent, "icon")),
                 Optional.ofNullable(text(agent, "welcomeMessage")),
@@ -131,7 +134,7 @@ final class EarlierAgentJson {
      * read: on with names is the ones named, on without is every skill, off
      * is none.
      */
-    private static AgentDefinition withSkills(JsonNode skills, AgentDefinition agent) {
+    private static AgentDefinition.Builder withSkills(JsonNode skills, AgentDefinition.Builder agent) {
         if (skills == null || skills.isNull()) {
             return agent;
         }
@@ -141,8 +144,8 @@ final class EarlierAgentJson {
                 : !skills.get("enabled").asBoolean() ? "NONE"
                 : names.isEmpty() ? "ALL" : "SPECIFIC";
         return switch (mode) {
-            case "NONE" -> agent.withSkills(List.of());
-            case "SPECIFIC" -> agent.withSkills(names);
+            case "NONE" -> agent.skills(List.of());
+            case "SPECIFIC" -> agent.skills(names);
             default -> agent;
         };
     }

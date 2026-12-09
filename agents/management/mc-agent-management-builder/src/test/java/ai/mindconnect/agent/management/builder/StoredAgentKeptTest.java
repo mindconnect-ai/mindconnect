@@ -67,7 +67,12 @@ class StoredAgentKeptTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {
             ManagedAgent stored = runtime.agentManagement().create(ManagedAgent.of(
-                    AgentDefinition.of("helper", "Helps.", "First instructions.")));
+                    AgentDefinition.builder()
+                            .name("helper")
+                            .description("Helps.")
+                            .instructions("First instructions.")
+                            .model("any")
+                            .build()));
             ManagedSession session = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ADA, stored.id()));
             TurnService turns = registry.get(TurnService.class);
 
@@ -90,14 +95,19 @@ class StoredAgentKeptTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             ManagedAgent stored = runtime.agentManagement().create(ManagedAgent.of(
-                    AgentDefinition.of("helper", "Helps.", "First instructions.").withModel("model-one")));
+                    AgentDefinition.builder()
+                            .name("helper")
+                            .description("Helps.")
+                            .instructions("First instructions.")
+                            .model("model-one")
+                            .build()));
             ManagedSession opened = runtime.sessionManagement().open(runtime.sessionManagement().specOn(ADA, stored.id()));
             Session session = runtime.sessionRuntime().sessionService().findSession(opened.id()).orElseThrow();
 
             runtime.turnService().run(TurnRequest.text(session.id(), "One."));
             ManagedAgent current = runtime.agentManagement().findAgent(stored.id()).orElseThrow();
             runtime.agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
-                    agent.definition().withInstructions("Second instructions.").withModel("model-two")));
+                    agent.definition().toBuilder().instructions("Second instructions.").model("model-two").build()));
             runtime.turnService().run(TurnRequest.text(session.id(), "Two."));
 
             assertThat(model.instructions()).hasSize(2);
@@ -114,7 +124,13 @@ class StoredAgentKeptTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {
             ManagedAgent stored = runtime.agentManagement().create(ManagedAgent.of(
-                    AgentDefinition.of("helper", "Helps.", "You help.").withToolBindings(ToolBinding.of("lookup"))));
+                    AgentDefinition.builder()
+                            .name("helper")
+                            .description("Helps.")
+                            .instructions("You help.")
+                            .model("any")
+                            .toolBindings(ToolBinding.of("lookup"))
+                            .build()));
             SessionId session = runtime.sessionManagement().openOn(ADA, stored.id()).id();
 
             runtime.turnService().run(TurnRequest.text(session, "One."));
@@ -133,14 +149,19 @@ class StoredAgentKeptTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             ManagedAgent stored = runtime.agentManagement().create(ManagedAgent.of(
-                    AgentDefinition.of("helper", "Helps.", "Current instructions.")));
+                    AgentDefinition.builder()
+                            .name("helper")
+                            .description("Helps.")
+                            .instructions("Current instructions.")
+                            .model("any")
+                            .build()));
             // As 0.9.0 kept such a session: the definition its last turn ran on, and the reference.
             Path file = data.resolve("local/sessions/old-chat/runtime-session.json");
             Files.createDirectories(file.getParent());
             Files.writeString(file, """
                     {"id": "old-chat", "userId": "ada", "parentId": null,
                      "agent": {"name": "helper", "description": "Helps.", "instructions": "Earlier instructions.",
-                               "modelSettings": {"model": null, "temperature": null, "maxOutputTokens": null,
+                               "modelSettings": {"model": "any", "temperature": null, "maxOutputTokens": null,
                                                  "reasoningEffort": null, "extra": {}},
                                "tools": [], "maxRounds": 20, "metadata": {"id": "%s"}},
                      "metadata": {"agentId": "%s", "agent": "ref", "title": "Old chat"},
@@ -185,7 +206,7 @@ class StoredAgentKeptTest {
     private static void edit(ManagementRuntime runtime, ManagedAgent stored, String instructions) {
         ManagedAgent current = runtime.agentManagement().findAgent(stored.id()).orElseThrow();
         runtime.agentManagement().update(stored.id(), current.version(), agent -> agent.withDefinition(
-                agent.definition().withInstructions(instructions)));
+                agent.definition().toBuilder().instructions(instructions).build()));
     }
 
     private static void awaitEnd(TurnService turns, TurnId id) throws InterruptedException {

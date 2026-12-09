@@ -17,6 +17,7 @@ import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agentrest.dto.AgentToolJson;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
@@ -126,15 +127,21 @@ public class AgentApiController {
     }
 
     @Operation(tags = "Agents", summary = "Create an agent",
-            description = "Creates an agent; it starts with no tools.")
+            description = "Creates an agent; it starts with no tools. Without `llmConfigName` it runs on the "
+                    + "installation's default config; where there is none, the request is refused with 400.")
     @PostMapping("/agents")
     public ManagedAgent createAgent(@RequestBody CreateAgentRequest req) {
         log.info("POST /api/agents name={}", req.name());
-        ManagedAgent agent = agents().create(ManagedAgent.of(new AgentDefinition(req.name(),
-                        req.description() == null ? "" : req.description(),
-                        req.systemPrompt() == null ? "" : req.systemPrompt(),
-                        req.llmConfigName() == null ? ModelSettings.NONE : ModelSettings.ofModel(req.llmConfigName()),
-                        List.of(), AgentDefinition.DEFAULT_MAX_ROUNDS, Map.of()))
+        String model = req.llmConfigName() != null && !req.llmConfigName().isBlank() ? req.llmConfigName()
+                : registry.find(DefaultModel.class).map(DefaultModel::configName).orElseThrow(() ->
+                        new IllegalArgumentException("Name the LLM config the agent runs on in llmConfigName: "
+                                + "this installation has no default config to give it"));
+        ManagedAgent agent = agents().create(ManagedAgent.of(AgentDefinition.builder()
+                .name(req.name())
+                .description(req.description() == null ? "" : req.description())
+                .instructions(req.systemPrompt() == null ? "" : req.systemPrompt())
+                .model(model)
+                .build())
                 .shownAs(Optional.empty(), Optional.empty(), Optional.ofNullable(req.welcomeMessage())));
         log.info("Created agent: {} ({})", agent.definition().name(), agent.id());
         return agent;
@@ -163,33 +170,26 @@ public class AgentApiController {
                                     @RequestBody UpdateAgentRequest req) {
         log.info("PUT /api/agents/{}", agentId);
         return changeAgent(agentId, req.version(), stored -> {
-            AgentDefinition definition = stored.definition();
-            AgentDefinition agentDefinition = definition;
-            if (req.responseReviewers() != null) {
-                agentDefinition = ResponseReviewPlugin.withReviewers(agentDefinition, req.responseReviewers());
-            }
-            if (req.callableAgents() != null) {
-                agentDefinition = agentDefinition.withSubAgents(req.callableAgents());
-            }
+            AgentDefinition.Builder builder = stored.definition().toBuilder();
+            if (req.name() != null) builder.name(req.name());
+            if (req.description() != null) builder.description(req.description());
+            if (req.systemPrompt() != null) builder.instructions(req.systemPrompt());
+            if (req.llmConfigName() != null) builder.modelSettings(ModelSettings.ofModel(req.llmConfigName()));
+            if (req.maxIterations() != null) builder.maxRounds(req.maxIterations());
+            if (req.callableAgents() != null) builder.subAgents(req.callableAgents());
             if (req.skills() != null) {
-                agentDefinition = switch (req.skills().mode() == null ? "ALL"
-                        : req.skills().mode().toUpperCase(java.util.Locale.ROOT)) {
-                    case "NONE" -> agentDefinition.withSkills(List.of());
-                    case "SPECIFIC" -> agentDefinition.withSkills(
-                            req.skills().names() == null ? List.of() : req.skills().names());
-                    case "ALL" -> agentDefinition.withEverySkill();
+                switch (req.skills().mode() == null ? "ALL" : req.skills().mode().toUpperCase(java.util.Locale.ROOT)) {
+                    case "NONE" -> builder.skills(List.of());
+                    case "SPECIFIC" -> builder.skills(req.skills().names() == null ? List.of() : req.skills().names());
+                    case "ALL" -> builder.everySkill();
                     default -> throw new IllegalArgumentException("There is no skills mode " + req.skills().mode());
-                };
+                }
             }
-            return stored.withDefinition(new AgentDefinition(
-                            req.name() != null ? req.name() : definition.name(),
-                            req.description() != null ? req.description() : definition.description(),
-                            req.systemPrompt() != null ? req.systemPrompt() : definition.instructions(),
-                            req.llmConfigName() != null ? ModelSettings.ofModel(req.llmConfigName())
-                                    : definition.modelSettings(),
-                            definition.tools(),
-                            req.maxIterations() != null ? req.maxIterations() : definition.maxRounds(),
-                            agentDefinition.metadata()))
+            AgentDefinition definition = builder.build();
+            if (req.responseReviewers() != null) {
+                definition = ResponseReviewPlugin.withReviewers(definition, req.responseReviewers());
+            }
+            return stored.withDefinition(definition)
                     .shownAs(stored.group(), stored.icon(),
                             Optional.ofNullable(req.welcomeMessage()).or(stored::welcomeMessage));
         });
@@ -223,7 +223,8 @@ public class AgentApiController {
         log.info("PUT /api/agents/{}/tools count={}", agentId, req.tools().size());
         // A tool sent switched off is one the agent does not have.
         List<ToolBinding> tools = AgentToolJson.bindings(req.tools());
-        return changeAgent(agentId, null, stored -> stored.withDefinition(stored.definition().withToolBindings(tools)));
+        return changeAgent(agentId, null,
+                stored -> stored.withDefinition(stored.definition().toBuilder().toolBindings(tools).build()));
     }
 
     @Operation(tags = "Agents", summary = "List agents")

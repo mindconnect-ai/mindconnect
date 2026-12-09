@@ -21,7 +21,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -59,11 +58,23 @@ class SessionListenerTest {
     private static final String LEADS = "You lead.";
     private static final String OPERATES = "You operate.";
     private static final String NAMES = "You name conversations.";
-    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Delegates.", LEADS,
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash")), 5, Map.of())
-            .withSubAgents(List.of("operator"));
-    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
-            ModelSettings.ofModel("any"), List.of(ToolBinding.of("bash"), ToolBinding.of("ask_user")), 5, Map.of());
+    private static final AgentDefinition LEAD = AgentDefinition.builder()
+            .name("lead")
+            .description("Delegates.")
+            .instructions(LEADS)
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .subAgents(List.of("operator"))
+            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Runs commands.")
+            .instructions(OPERATES)
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.of("ask_user")))
+            .maxRounds(5)
+            .build();
     private static final Duration LONG_ENOUGH = Duration.ofSeconds(10);
 
     private final ScriptedModel operator = new ScriptedModel();

@@ -84,18 +84,24 @@ public final class ManagedSubAgentDemo {
                 .dataDirectory(Files.createTempDirectory("managed-sub-agent-demo"))
                 .tool(MethodTool.of(ManagedSubAgentDemo::archiveSearch))
                 .build()) {
-            runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher",
-                    "Looks things up in the archive of the company Nordlicht.",
-                    "Search the archive with a few keywords, then answer in one sentence from what it returns.")
-                    .withTools("archive_search")));
-            ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("lead",
-                    "Answers questions about the company Nordlicht.",
-                    "You have no archive: hand every question about Nordlicht to the researcher with run_agent, "
+            runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
+                    .name("researcher")
+                    .description("Looks things up in the archive of the company Nordlicht.")
+                    .instructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")
+                    .model("gpt-6-luna")
+                    .tools("archive_search")
+                    .build()));
+            ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
+                    .name("lead")
+                    .description("Answers questions about the company Nordlicht.")
+                    .instructions("You have no archive: hand every question about Nordlicht to the researcher with run_agent, "
                             + "without a session name. A Nordlicht question on its own: wait for the answer. A Nordlicht "
                             + "question that comes with other questions: start the researcher with background: true, "
                             + "answer the other questions at once, and pass the researcher's answer on when it arrives. "
                             + "Answer in one sentence.")
-                    .withSubAgents("researcher")));
+                    .model("gpt-6-luna")
+                    .subAgents("researcher")
+                    .build()));
 
             SessionRuntime sessionRuntime = runtime.sessionRuntime();
             SessionId sessionId = runtime.sessionManagement().openOn(UserId.of("ada"), lead.id()).id();

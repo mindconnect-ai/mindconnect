@@ -13,7 +13,6 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -26,11 +25,17 @@ import org.junit.jupiter.api.io.TempDir;
 class ProjectAgentFilesTest {
 
     private static final ToolBinding BASH = new ToolBinding("bash", false, Map.of("needsApproval", true));
-    private static final AgentDefinition CALLER = new AgentDefinition("coder", "Codes.", "You code.",
-            ModelSettings.ofModel("big"),
-            List.of(BASH, ToolBinding.of("file_read"), ToolBinding.deferred("read_pdf")), 12,
-            Map.of(AgentDefinition.AGENT_ID, "a1", "reviewers", List.of("checker")))
-            .withSubAgents(List.of("explorer"));
+    private static final AgentDefinition CALLER = AgentDefinition.builder()
+            .name("coder")
+            .description("Codes.")
+            .instructions("You code.")
+            .model("big")
+            .toolBindings(List.of(BASH, ToolBinding.of("file_read"), ToolBinding.deferred("read_pdf")))
+            .maxRounds(12)
+            .metadata(AgentDefinition.AGENT_ID, "a1")
+            .metadata("reviewers", List.of("checker"))
+            .subAgents(List.of("explorer"))
+            .build();
 
     @TempDir
     Path project;

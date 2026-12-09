@@ -12,7 +12,6 @@ import java.util.Map;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -75,8 +74,15 @@ class UserMemoryPluginTest {
     }
 
     private String instructions(List<ToolBinding> tools) {
-        AgentDefinition agent = new AgentDefinition("secretary", "Helps.", "You help.", ModelSettings.NONE, tools, 5,
-                Map.of(UserMemoryPlugin.AGENT_ID, SECRETARY));
+        AgentDefinition agent = AgentDefinition.builder()
+                .name("secretary")
+                .description("Helps.")
+                .instructions("You help.")
+                .model("any")
+                .toolBindings(tools)
+                .maxRounds(5)
+                .metadata(UserMemoryPlugin.AGENT_ID, SECRETARY)
+                .build();
         Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
         return registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, agent, TurnId.of("t1")),
                 ignored -> "You help.");

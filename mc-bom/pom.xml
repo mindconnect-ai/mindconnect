@@ -19,9 +19,18 @@
     <packaging>pom</packaging>
     <description>
         The versions of every mindconnect module a program may depend on, to import with scope
-        import: the entry bundles first, then the fine modules by area. Manages nothing else - no
+        import: the entry bundles first, then the fine modules by area, and last the mc-semantic-ui
+        artifacts this release is built against, for UI extensions. Manages nothing else - no
         foreign library, no plugin.
     </description>
+
+    <properties>
+        <!-- The one place for the version of the mc-semantic-ui artifacts (their own repo,
+             mindconnect-ai/mc-semantic-ui). Kept here rather than in mc-java-parent: the flatten
+             step below resolves only this POM's own properties, so the published BOM carries the
+             literal version. -->
+        <semantic-ui.version>0.4.5</semantic-ui.version>
+    </properties>
 
     <dependencyManagement>
         <dependencies>
@@ -674,7 +683,7 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-agent-tools</artifactId>
+                <artifactId>mc-agent-tools-builtin</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -901,6 +910,35 @@
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-vector-store-tools</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+
+            <!-- mc-semantic-ui: not built here but in its own repo (mindconnect-ai/mc-semantic-ui),
+                 managed so that a UI extension gets the semantic-ui version this mindconnect release
+                 is built against. The version is the semantic-ui.version property above. -->
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-core</artifactId>
+                <version>${semantic-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-ext-chart</artifactId>
+                <version>${semantic-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-ext-diagram</artifactId>
+                <version>${semantic-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-ext-json</artifactId>
+                <version>${semantic-ui.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-semantic-ui-ext-markdown</artifactId>
+                <version>${semantic-ui.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -3,11 +3,11 @@ package ai.mindconnect.agent.loop.adapter.file;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -37,8 +37,9 @@ import ai.mindconnect.agent.loop.port.out.AgentResolver;
  * You verify. Run the build and the tests, then say what you ran.
  * </pre>
  *
- * <p>Everything but the body is optional; the name defaults to the file's.
- * Every field of the header also stands in the agent's metadata, as written,
+ * <p>Everything but the body is optional; the name defaults to the file's,
+ * the model to the one the resolver is given, and a file without a model
+ * where there is none to take is refused. Every field of the header also stands in the agent's metadata, as written,
  * so whoever reads the agent can take what is theirs — the tools a session
  * narrows a project's agent to, say. Read anew on every call, so an edit
  * holds from the next call on; a file that cannot be read is logged and
@@ -54,10 +55,16 @@ public final class DirectoryAgentResolver implements AgentResolver {
     private static final int MAX_BYTES = 100_000;
 
     private final Path directory;
+    private final Supplier<String> defaultModel;
 
-    /** @param directory where the agent files are; {@code null}, absent or unreadable is no agents */
-    public DirectoryAgentResolver(Path directory) {
+    /**
+     * @param directory    where the agent files are; {@code null}, absent or unreadable is no agents
+     * @param defaultModel the model of an agent whose file names none, asked as the file is read;
+     *                     {@code null} where there is none
+     */
+    public DirectoryAgentResolver(Path directory, Supplier<String> defaultModel) {
         this.directory = directory;
+        this.defaultModel = defaultModel;
     }
 
     /** Every agent in the directory, in file-name order. */
@@ -68,7 +75,7 @@ public final class DirectoryAgentResolver implements AgentResolver {
             return files.filter(Files::isRegularFile)
                     .filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(SUFFIX))
                     .sorted()
-                    .map(DirectoryAgentResolver::read)
+                    .map(this::read)
                     .flatMap(Optional::stream)
                     .toList();
         } catch (IOException | RuntimeException e) {
@@ -77,22 +84,28 @@ public final class DirectoryAgentResolver implements AgentResolver {
         }
     }
 
-    private static Optional<AgentDefinition> read(Path file) {
+    private Optional<AgentDefinition> read(Path file) {
         try {
             if (Files.size(file) > MAX_BYTES) {
                 log.info("Agent {} is too large to read", file);
                 return Optional.empty();
             }
             String fileName = file.getFileName().toString();
-            return parse(fileName.substring(0, fileName.length() - SUFFIX.length()), Files.readString(file));
+            return parse(fileName.substring(0, fileName.length() - SUFFIX.length()), Files.readString(file),
+                    defaultModel.get());
         } catch (IOException | RuntimeException e) {
             log.info("Agent {} could not be read: {}", file, e.toString());
             return Optional.empty();
         }
     }
 
-    /** One agent file; empty when it has no instructions, since an agent without them has nothing to run on. */
-    static Optional<AgentDefinition> parse(String fileName, String content) {
+    /**
+     * One agent file; empty when it has no instructions, since an agent without them has nothing to run on.
+     *
+     * @param defaultModel the model when the file names none; {@code null} where there is none
+     * @throws IllegalArgumentException for a file that names no model where there is no default
+     */
+    static Optional<AgentDefinition> parse(String fileName, String content, String defaultModel) {
         FrontMatter.Parsed file = FrontMatter.parse(content);
         String instructions = file.body().strip();
         if (instructions.isEmpty()) {
@@ -100,15 +113,23 @@ public final class DirectoryAgentResolver implements AgentResolver {
         }
         String name = file.get("name", "").isBlank() ? fileName : file.get("name", "").strip();
         String model = file.get("model", "").strip();
+        if (model.isEmpty() && (defaultModel == null || defaultModel.isBlank())) {
+            throw new IllegalArgumentException("The agent file " + fileName + SUFFIX
+                    + " names no model, and there is no default model to run it on");
+        }
         String reasoningEffort = file.get("reasoningeffort", "").strip();
         List<String> tools = file.list("tools");
         List<String> subAgents = file.list("agents");
-        AgentDefinition agent = new AgentDefinition(name, file.get("description", ""), instructions,
-                new ModelSettings(model.isEmpty() ? null : model, null, null,
-                        reasoningEffort.isEmpty() ? null : reasoningEffort, Map.of()),
-                tools == null ? List.of() : tools.stream().map(ToolBinding::of).toList(),
-                Integer.parseInt(file.get("maxrounds", String.valueOf(AgentDefinition.DEFAULT_MAX_ROUNDS)).strip()),
-                new HashMap<>(file.fields()));
-        return Optional.of(subAgents == null ? agent : agent.withSubAgents(subAgents));
+        AgentDefinition.Builder agent = AgentDefinition.builder()
+                .name(name)
+                .description(file.get("description", ""))
+                .instructions(instructions)
+                .modelSettings(new ModelSettings(model.isEmpty() ? defaultModel : model, null, null,
+                        reasoningEffort.isEmpty() ? null : reasoningEffort, Map.of()))
+                .toolBindings(tools == null ? List.of() : tools.stream().map(ToolBinding::of).toList())
+                .maxRounds(Integer.parseInt(
+                        file.get("maxrounds", String.valueOf(AgentDefinition.DEFAULT_MAX_ROUNDS)).strip()))
+                .metadata(file.fields());
+        return Optional.of((subAgents == null ? agent : agent.subAgents(subAgents)).build());
     }
 }

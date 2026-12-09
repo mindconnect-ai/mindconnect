@@ -39,8 +39,12 @@ class ManagementBundleTest {
                         .apiKey("not-used").build())
                 .dataDirectory(data)
                 .build()) {
-            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
-                    "assistant", "Answers for Acme.", "You work for Acme."))));
+            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
+                    .name("assistant")
+                    .description("Answers for Acme.")
+                    .instructions("You work for Acme.")
+                    .model("any")
+                    .build())));
             runtime.runIn(acme, () -> {
                 AgentDefinition assistant = runtime.agentManagement().findByName("assistant").orElseThrow().definition();
                 runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna, assistant));

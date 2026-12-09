@@ -58,7 +58,7 @@ mvn -q -f agents/demo/mc-agent-loop-tools-demo/pom.xml compile exec:java -Dexec.
 ## What it pulls in
 
 One dependency, `mc-agent-bundle` (type pom, version from `mc-bom`): the loop of
-`mc-agent-loop-demo` with `mc-agent-loop-tools` (the tools from the tool SPI), `mc-agent-tools`
+`mc-agent-loop-demo` with `mc-agent-loop-tools` (the tools from the tool SPI), `mc-agent-tools-builtin`
 (files, bash) and `mc-agent-tools-web` (web search and read; it brings the document converter, see
 `doc/known-gaps.md`).
 

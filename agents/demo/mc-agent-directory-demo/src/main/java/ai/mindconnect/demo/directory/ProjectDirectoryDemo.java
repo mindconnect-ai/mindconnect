@@ -95,10 +95,14 @@ public final class ProjectDirectoryDemo {
                 }
                 """);
 
-        AgentDefinition coder = AgentDefinition.of("coder", "Changes code in the working directory.",
-                        "You are a coding agent. Follow the instructions of the user and of the project, and load "
-                                + "a skill before doing what it is for.")
-                .withTools("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob");
+        AgentDefinition coder = AgentDefinition.builder()
+                .name("coder")
+                .description("Changes code in the working directory.")
+                .instructions("You are a coding agent. Follow the instructions of the user and of the project, and load "
+                        + "a skill before doing what it is for.")
+                .model("gpt-6-luna")
+                .tools("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob")
+                .build();
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
                 .model(LlmConfig.builder()

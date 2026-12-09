@@ -22,7 +22,13 @@ for several users as `mc-agent-management-bundle` (see
 Tool weather = Tool.of("get_weather", "The weather in a city.",
         Schema.object().prop("city", Schema.string()).require("city"),
         arguments -> "Sunny in " + arguments.get("city"));
-AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.").withTools("get_weather");
+AgentDefinition assistant = AgentDefinition.builder()
+        .name("assistant")
+        .description("Helps.")
+        .instructions("You help.")
+        .model("gpt-6-luna")                  // the name of an LLM config; required, as the name is
+        .tools("get_weather")
+        .build();
 
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
         .model(LlmConfig.builder()
@@ -37,6 +43,11 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
     System.out.println(runtime.turnService().ask(session, "And in Rome?"));      // the same conversation
 }
 ```
+
+A value type starts its builder on the type — `AgentDefinition.builder()`, `LlmConfig.builder()`,
+and `toBuilder()` for a changed copy — and `build()` refuses it, naming every required field that
+is missing. A runtime is built with a builder class of its own — `new SessionRuntimeBuilder()` —
+because that builder lives in a module of its own, apart from the runtime's API.
 
 `turnService().ask(sessionId, message)` says the message, waits for the turn and returns
 the answer. A turn that ends without one — it stops to ask, runs out of output
@@ -53,7 +64,21 @@ the config its model settings name, one that names none on the first; it needs
 `mc-llm-builder` and `mc-llm-model-standard`, optional in the builder, and closing the
 runtime ends the model's HTTP client.
 
-A program whose turns may ask, or that says more than text, takes
+A program that answers what a turn asks on the spot — a tool that may not run unasked, or a
+question to the user — gives `ask` an answerer. Each time the turn stops to ask, it answers every
+interruption, and the turn goes on until it has an answer:
+
+```java
+String answer = runtime.turnService().ask(session, "Delete the tmp files", interruption ->
+        interruption.toolApproval().isPresent()
+                ? InterruptionAnswer.approve(interruption.id())      // or reject(id, "Not now")
+                : InterruptionAnswer.text(interruption.id(), "Yes")); // what the agent asked
+```
+
+The answerer runs in the calling thread, which waits for it. An answer the turn does not take, so
+that it still asks the same, is thrown as a `TurnNotCompletedException`.
+
+A program that answers later, or that says more than text, takes
 `turnService().run(TurnRequest)`: it waits until the turn stands still — completed, failed,
 cancelled, or waiting for an answer with nothing of it working any more, so that it lists all it
 asks — and returns the `Turn` as it stands then. What it asks is in `turn.interruptions()`, and

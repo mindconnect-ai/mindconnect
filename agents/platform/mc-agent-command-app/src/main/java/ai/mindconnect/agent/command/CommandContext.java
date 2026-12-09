@@ -19,11 +19,12 @@ import ai.mindconnect.plugin.PluginRegistry;
  *
  * @param registry       the registry the runtime is installed in: what a command asks beyond the
  *                       runtime's own verbs it asks the services there
+ * @param defaultModel   the config an agent runs on when its file names none, the built-in agent's
  * @param backgroundWait how long {@code ask} and {@code resume} wait for the session tree to rest
  *                       once their turn has stopped; {@code null} for no limit
  */
-record CommandContext(ManagementRuntime runtime, PluginRegistry registry, Path home, Path workingDirectory, boolean json, PrintStream out,
-                      Duration backgroundWait) {
+record CommandContext(ManagementRuntime runtime, PluginRegistry registry, String defaultModel, Path home,
+                      Path workingDirectory, boolean json, PrintStream out, Duration backgroundWait) {
 
     /** @throws CommandException if there is no such session */
     ManagedSession managedSession(String id) {
@@ -66,7 +67,7 @@ record CommandContext(ManagementRuntime runtime, PluginRegistry registry, Path h
 
     /** Where the agents a session can be opened with are found: one lookup for {@code session open} and {@code agent}. */
     LocalAgentResolver agents() {
-        return new LocalAgentResolver(home, runtime.agentManagement());
+        return new LocalAgentResolver(home, runtime.agentManagement(), defaultModel);
     }
 
     private static CommandException noSession(String id) {

@@ -14,7 +14,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.adapter.file.FileAgentRepository;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -59,8 +58,16 @@ class StoredKeysMigrationTest {
     private static AgentDefinition agent() {
         ToolBinding binding = ToolBinding.of("web_read").withMetadata("toolBindingId", "t7")
                 .withFixedParameter("site", "example.org").withRequiredParameter("query");
-        return new AgentDefinition("owl", "", "Hoots.", ModelSettings.NONE, List.of(binding), 10,
-                Map.of("callable", false, "reviewers", List.of("checker"), "id", "a1"));
+        return AgentDefinition.builder()
+                .name("owl")
+                .instructions("Hoots.")
+                .model("any")
+                .toolBindings(List.of(binding))
+                .maxRounds(10)
+                .metadata("callable", false)
+                .metadata("reviewers", List.of("checker"))
+                .metadata("id", "a1")
+                .build();
     }
 
     /** The file as the current code writes it, then put back into the form before the rename. */

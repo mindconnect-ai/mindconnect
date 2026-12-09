@@ -38,7 +38,6 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.scope.Namespace;
@@ -139,10 +138,22 @@ class RuntimeAgentInvokerTest {
 
     @Test
     void a_sub_agent_in_the_background_that_asks_for_an_approval_does_not_stop_the_step() {
-        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(new AgentDefinition("operator", "Operates.",
-                "You operate.", ModelSettings.ofModel("any"), ToolBinding.allOf("mail_send"), 5, Map.of())));
-        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(new AgentDefinition("lead", "Delegates.",
-                "You delegate.", ModelSettings.ofModel("any"), List.of(), 5, Map.of()).withSubAgents(List.of("operator"))));
+        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("operator")
+                .description("Operates.")
+                .instructions("You operate.")
+                .model("any")
+                .toolBindings(ToolBinding.allOf("mail_send"))
+                .maxRounds(5)
+                .build()));
+        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("lead")
+                .description("Delegates.")
+                .instructions("You delegate.")
+                .model("any")
+                .maxRounds(5)
+                .subAgents(List.of("operator"))
+                .build()));
         says("You delegate.", session -> TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                 Map.of("name", "operator", "message", "Send it.", "background", true)))));
         says("You operate.", session -> TurnMessage.toolCalls(List.of(ToolCall.of("b1", "mail_send", Map.of()))));
@@ -177,10 +188,16 @@ class RuntimeAgentInvokerTest {
 
     @Test
     void an_inline_agent_gets_the_default_round_limit() {
-        invoker.upsertAgent(Map.of("name", "rounds", "systemPrompt", "Work."));
+        invoker.upsertAgent(Map.of("name", "rounds", "systemPrompt", "Work.", "llmConfigName", "small"));
 
         assertThat(pluginRegistry.get(AgentManagement.class).findByName("rounds").orElseThrow()
                 .definition().maxRounds()).isEqualTo(AgentDefinition.DEFAULT_MAX_ROUNDS).isEqualTo(20);
+    }
+
+    @Test
+    void a_new_inline_agent_naming_no_model_is_refused_where_there_is_no_default_config() {
+        assertThatThrownBy(() -> invoker.upsertAgent(Map.of("name", "modelless", "systemPrompt", "Work.")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("llmConfigName");
     }
 
     private void says(String instructions, Function<SessionId, TurnMessage> answer) {
@@ -203,7 +220,13 @@ class RuntimeAgentInvokerTest {
     }
 
     private static AgentDefinition agent(String name, List<ToolBinding> tools) {
-        return new AgentDefinition(name, "", "You work.", ModelSettings.ofModel("any"), tools, 5, Map.of());
+        return AgentDefinition.builder()
+                .name(name)
+                .instructions("You work.")
+                .model("any")
+                .toolBindings(tools)
+                .maxRounds(5)
+                .build();
     }
 
     private static Tool sendMail() {

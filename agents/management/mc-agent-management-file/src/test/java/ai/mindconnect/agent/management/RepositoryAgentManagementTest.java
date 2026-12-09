@@ -25,7 +25,6 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -47,9 +46,15 @@ class RepositoryAgentManagementTest {
     }
 
     private static AgentDefinition definition(String name) {
-        return new AgentDefinition(name, "Looks things up.", "You research.", ModelSettings.ofModel("small"),
-                List.of(new ToolBinding("web_search", false, Map.of("needsApproval", true))), 6,
-                Map.of("subAgents", List.of("fact-checker")));
+        return AgentDefinition.builder()
+                .name(name)
+                .description("Looks things up.")
+                .instructions("You research.")
+                .model("small")
+                .toolBindings(List.of(new ToolBinding("web_search", false, Map.of("needsApproval", true))))
+                .maxRounds(6)
+                .metadata("subAgents", List.of("fact-checker"))
+                .build();
     }
 
     @ParameterizedTest
@@ -137,7 +142,14 @@ class RepositoryAgentManagementTest {
     private static AgentDefinition identified(AgentDefinition definition, AgentId id) {
         Map<String, Object> metadata = new java.util.HashMap<>(definition.metadata());
         metadata.put(AgentDefinition.AGENT_ID, id.value());
-        return new AgentDefinition(definition.name(), definition.description(), definition.instructions(),
-                definition.modelSettings(), definition.tools(), definition.maxRounds(), metadata);
+        return AgentDefinition.builder()
+                .name(definition.name())
+                .description(definition.description())
+                .instructions(definition.instructions())
+                .modelSettings(definition.modelSettings())
+                .toolBindings(definition.tools())
+                .maxRounds(definition.maxRounds())
+                .metadata(metadata)
+                .build();
     }
 }

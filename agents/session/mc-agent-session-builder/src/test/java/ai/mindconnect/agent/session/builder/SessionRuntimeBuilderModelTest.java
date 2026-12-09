@@ -52,11 +52,21 @@ class SessionRuntimeBuilderModelTest {
 
     @Test
     @Timeout(20)
-    void an_agent_naming_no_model_runs_on_the_default_config_and_a_second_agent_on_the_one_it_names() {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Helps.", "You help.");
-        AgentDefinition expert = AgentDefinition.of("expert", "Knows more.", "You know.").withModel("big");
+    void each_agent_runs_on_the_config_it_names_over_the_default() {
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Helps.")
+                .instructions("You help.")
+                .model("fast")
+                .build();
+        AgentDefinition expert = AgentDefinition.builder()
+                .name("expert")
+                .description("Knows more.")
+                .instructions("You know.")
+                .model("big")
+                .build();
 
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("fast")
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("default")
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             Session helped = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), assistant));
             Session advised = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), expert));
@@ -78,7 +88,7 @@ class SessionRuntimeBuilderModelTest {
 
     @Test
     void a_default_model_with_a_model_gateway_of_ones_own_is_refused() {
-        SessionRuntimeBuilder builder = new SessionRuntimeBuilder().modelGateway(modelGateway).defaultModel("fast");
+        SessionRuntimeBuilder builder = new SessionRuntimeBuilder().modelGateway(modelGateway).defaultModel("default");
 
         assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("defaultModel(String)");

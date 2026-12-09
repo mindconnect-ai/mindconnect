@@ -100,9 +100,15 @@ class ChangingToolPermissionTest {
     @Test
     void an_agent_binding_that_needs_approval_asks_for_a_tool_that_only_reads() throws InterruptedException {
         AgentDefinition plain = agentNaming("clock");
-        AgentDefinition asking = new AgentDefinition(plain.name(), plain.description(), plain.instructions(),
-                plain.modelSettings(), List.of(new ToolBinding("clock", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))),
-                plain.maxRounds(), plain.metadata());
+        AgentDefinition asking = AgentDefinition.builder()
+                .name(plain.name())
+                .description(plain.description())
+                .instructions(plain.instructions())
+                .modelSettings(plain.modelSettings())
+                .toolBindings(List.of(new ToolBinding("clock", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))))
+                .maxRounds(plain.maxRounds())
+                .metadata(plain.metadata())
+                .build();
         Turn turn = once(builder(clock).permissionMode(PermissionMode.ALLOW), asking, "clock");
 
         assertThat(turn.waitsForAnswer()).isTrue();
@@ -135,7 +141,13 @@ class ChangingToolPermissionTest {
     }
 
     private static AgentDefinition agentNaming(String toolName) {
-        return AgentDefinition.of("operator", "Operates.", "You operate.").withTools(List.of(toolName));
+        return AgentDefinition.builder()
+                .name("operator")
+                .description("Operates.")
+                .instructions("You operate.")
+                .model("any")
+                .tools(List.of(toolName))
+                .build();
     }
 
     /** One turn in which the model calls the tool; the turn as it stands once it ended or waits. */

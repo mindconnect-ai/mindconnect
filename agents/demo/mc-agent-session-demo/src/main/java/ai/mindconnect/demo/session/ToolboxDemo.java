@@ -49,12 +49,16 @@ public final class ToolboxDemo {
 
     public static void main(String[] args) throws IOException, URISyntaxException {
         Path workspace = Files.createTempDirectory("toolbox-demo");
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Keeps notes for the team.",
-                        "You keep notes in your working directory. You have no web access yourself: hand anything on "
-                                + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
-                                + "the user with ask_user whatever only the user knows.")
-                .withTools("bash", "file_read", "file_write", "ask_user")
-                .withSubAgents("web-researcher");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Keeps notes for the team.")
+                .instructions("You keep notes in your working directory. You have no web access yourself: hand anything on "
+                        + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
+                        + "the user with ask_user whatever only the user knows.")
+                .model("gpt-6-luna")
+                .tools("bash", "file_read", "file_write", "ask_user")
+                .subAgents("web-researcher")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

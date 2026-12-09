@@ -7,7 +7,6 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -29,7 +28,6 @@ import ai.mindconnect.agent.protocol.api.ResponseRequest;
 import ai.mindconnect.agent.protocol.api.SubscribeRequest;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.agent.jackson.IdJsonModule;
@@ -56,8 +54,13 @@ class AgentRuntimeBackendOwnershipTest {
     @BeforeEach
     void setUp() {
         fixture = new BackendFixture(List.of());
-        fixture.agent(new AgentDefinition("helper", "Helps.", "You help.", ModelSettings.ofModel("any"),
-                List.of(), 5, Map.of()));
+        fixture.agent(AgentDefinition.builder()
+                .name("helper")
+                .description("Helps.")
+                .instructions("You help.")
+                .model("any")
+                .maxRounds(5)
+                .build());
         fixture.says(TurnMessage.assistant("Hello."), TurnMessage.assistant("Hello again."));
         files = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
         backend = fixture.backend(caller::get).withFiles(files, (sessionId, stored) -> "attached");

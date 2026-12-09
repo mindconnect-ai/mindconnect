@@ -140,7 +140,7 @@ public final class ResponseReviewPlugin implements Plugin {
 
     /** The agent with these reviewers, in this order. */
     public static AgentDefinition withReviewers(AgentDefinition agent, List<String> names) {
-        return agent.withMetadata(EARLIER_REVIEWERS, null).withMetadata(REVIEWERS, List.copyOf(names));
+        return agent.toBuilder().metadata(EARLIER_REVIEWERS, null).metadata(REVIEWERS, List.copyOf(names)).build();
     }
 
     private static TurnMessage reviewed(PluginRegistry registry, AgentContext context, TurnMessage answer) {

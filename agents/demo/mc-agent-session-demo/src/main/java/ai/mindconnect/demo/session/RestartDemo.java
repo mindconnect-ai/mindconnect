@@ -38,9 +38,13 @@ public final class RestartDemo {
 
     public static void main(String[] args) throws IOException {
         Path dataDirectory = Files.createTempDirectory("restart-demo");
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Remembers the conversation and deploys.",
-                "You are a helpful assistant. When asked to deploy, call the deploy tool. Answer in one short sentence.")
-                .withTools("deploy");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Remembers the conversation and deploys.")
+                .instructions("You are a helpful assistant. When asked to deploy, call the deploy tool. Answer in one short sentence.")
+                .model("gpt-6-luna")
+                .tools("deploy")
+                .build();
 
         SessionId sessionId;
         TurnId waitingTurn;

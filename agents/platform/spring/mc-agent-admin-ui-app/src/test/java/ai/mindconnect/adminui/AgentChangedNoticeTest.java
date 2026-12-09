@@ -66,14 +66,19 @@ class AgentChangedNoticeTest {
             throws Exception {
         scope.callIn(Scope.local(), () -> {
             ManagedAgent agent = agents.create(ManagedAgent.of(
-                    AgentDefinition.of("notice-test", "Tests.", "First instructions.")));
+                    AgentDefinition.builder()
+                            .name("notice-test")
+                            .description("Tests.")
+                            .instructions("First instructions.")
+                            .model("any")
+                            .build()));
             ManagedSession chat = sessions.openOn(DEV_USER, agent.id());
             registry.get(SessionStore.class).append(chat.id(), List.of(TurnMessage.user("Hello.").inTurn(TurnId.of("t1")),
                     TurnMessage.assistant("Hi.").inTurn(TurnId.of("t1"))));
             assertThat(page(chat)).doesNotContain("chat-agent-notice");
 
             agents.update(agent.id(), agent.version(), stored -> stored.withDefinition(
-                    stored.definition().withInstructions("Second instructions.")));
+                    stored.definition().toBuilder().instructions("Second instructions.").build()));
             assertThat(page(chat)).contains("chat-agent-notice", "has changed since this session began",
                     "/start-on-current-agent");
 

@@ -36,9 +36,13 @@ class AgentFormActionUrlsTest {
 
     private static ManagedAgent agent() {
         return new ManagedAgent(AGENT_ID,
-                new ai.mindconnect.agent.loop.domain.AgentDefinition("Scout", "A test agent", "prompt",
-                        ai.mindconnect.agent.loop.domain.ModelSettings.ofModel("cfg"), List.of(), 5,
-                        java.util.Map.of()),
+                ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
+                        .name("Scout")
+                        .description("A test agent")
+                        .instructions("prompt")
+                        .model("cfg")
+                        .maxRounds(5)
+                        .build(),
                 Optional.of("assistants"), Optional.of("bot"), Optional.empty(), ManagedAgent.Status.ACTIVE,
                 Optional.empty(), Optional.empty(), 0);
     }
@@ -46,7 +50,7 @@ class AgentFormActionUrlsTest {
     private static String render(ManagedAgent agent) throws Exception {
         var mapper = new ObjectMapper();
         return mapper.writeValueAsString(
-                new AgentFormComponent(agent, NO_CONFIGS, List.of(), mapper, null).render());
+                new AgentFormComponent(agent, NO_CONFIGS, null, List.of(), mapper, null).render());
     }
 
     @Test

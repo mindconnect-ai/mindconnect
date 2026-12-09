@@ -50,7 +50,12 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 class PropertyLlmConfigTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "Answers.", "You answer.");
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Answers.")
+            .instructions("You answer.")
+            .model("luna")
+            .build();
 
     @TempDir
     Path dataDirectory;
@@ -94,7 +99,7 @@ class PropertyLlmConfigTest {
     }
 
     @Test
-    void an_agent_that_names_no_model_answers_on_the_config_of_the_properties_and_nothing_is_stored() {
+    void an_agent_naming_a_config_of_the_properties_answers_on_it_and_nothing_is_stored() {
         application().run(context -> {
             SessionRuntime runtime = context.getBean(SessionRuntime.class);
             Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));

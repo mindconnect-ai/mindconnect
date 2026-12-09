@@ -15,7 +15,7 @@ task queue, `llm` the LLM gateway and its configs, `filestore` the uploads,
 `conversation` the conversations between people and bots, `agents` the agent
 platform, which builds on the others. The server-driven UI framework lives
 in its own repository, [mindconnect-ai/mc-semantic-ui](https://github.com/mindconnect-ai/mc-semantic-ui),
-and is consumed as published artifacts (`semantic-ui.version` in `mc-java-parent/pom.xml`).
+and is consumed as published artifacts (`semantic-ui.version` in `mc-bom/pom.xml`, which manages them).
 
 Each area has its own README; read it before working there:
 [agents](../../agents/README.md), [workflow](../../workflow/README.md),
@@ -33,6 +33,10 @@ their dependencies.
   `release` profile). Each area's own parent lives inside that area
   (`agents/mc-agents-parent`, `workflow/mc-workflow-parent`) so an area can
   move to its own repo wholesale.
+
+- **`mc-bom/`** — the one list of the versions of mindconnect's own modules. Programs import it;
+  the area parents import it too, so a module states a mindconnect dependency without a version.
+  An area reactor (`agents/pom.xml`, `workflow/pom.xml`) lists it as a module for that reason.
 
 - **`common/`** — shared, dependency-light libraries
   - `mc-common`: domain primitives and shared types

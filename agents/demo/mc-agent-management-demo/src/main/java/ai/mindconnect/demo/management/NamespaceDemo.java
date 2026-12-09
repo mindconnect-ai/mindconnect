@@ -44,10 +44,18 @@ public final class NamespaceDemo {
                 .dataDirectory(Files.createTempDirectory("namespace-demo"))
                 .build()) {
             // The same name in both namespaces, with different instructions.
-            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
-                    "assistant", "Answers for Acme.", "You work for Acme, which makes rocket skates. One sentence."))));
-            runtime.runIn(globex, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of(
-                    "assistant", "Answers for Globex.", "You work for Globex, which makes doomsday devices. One sentence."))));
+            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
+                    .name("assistant")
+                    .description("Answers for Acme.")
+                    .instructions("You work for Acme, which makes rocket skates. One sentence.")
+                    .model("gpt-6-luna")
+                    .build())));
+            runtime.runIn(globex, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
+                    .name("assistant")
+                    .description("Answers for Globex.")
+                    .instructions("You work for Globex, which makes doomsday devices. One sentence.")
+                    .model("gpt-6-luna")
+                    .build())));
 
             for (Scope scope : List.of(acme, globex)) {
                 runtime.runIn(scope, () -> {

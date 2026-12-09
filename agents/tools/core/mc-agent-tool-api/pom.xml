@@ -27,7 +27,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- AgentTool carries Jackson annotations; nothing else of Jackson is needed here. -->
         <dependency>
@@ -42,13 +41,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-plugin</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- Schema: how a tool declares the form a user fills in to connect an account. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-schema</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

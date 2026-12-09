@@ -27,7 +27,6 @@ import ai.mindconnect.agent.protocol.api.ResponseRequest;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 /**
@@ -58,8 +57,14 @@ class AgentRuntimeBackendApprovalTest {
                 return ToolOutput.ok("ECHO");
             }
         }));
-        fixture.agent(new AgentDefinition("guarded", "Asks first.", "You ask first.", ModelSettings.ofModel("any"),
-                List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))), 5, Map.of()));
+        fixture.agent(AgentDefinition.builder()
+                .name("guarded")
+                .description("Asks first.")
+                .instructions("You ask first.")
+                .model("any")
+                .toolBindings(List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))))
+                .maxRounds(5)
+                .build());
         // Calls the guarded tool once, then answers "done".
         fixture.says(TurnMessage.toolCalls(List.of(ToolCall.of("c1", ECHO, Map.of("text", "hi")))),
                 TurnMessage.assistant("done"));
@@ -144,8 +149,14 @@ class AgentRuntimeBackendApprovalTest {
 
     @Test
     void aQuestionToTheUserEndsTheResponseIncompleteAndTheReplyInWordsIsTheCallsResult() {
-        fixture.agent(new AgentDefinition("asking", "Asks the user.", "You ask the user.", ModelSettings.ofModel("any"),
-                List.of(ToolBinding.of("ask_user")), 5, Map.of()));
+        fixture.agent(AgentDefinition.builder()
+                .name("asking")
+                .description("Asks the user.")
+                .instructions("You ask the user.")
+                .model("any")
+                .toolBindings(List.of(ToolBinding.of("ask_user")))
+                .maxRounds(5)
+                .build());
         fixture.says("You ask the user.", () -> TurnMessage.toolCalls(
                 List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
         fixture.says("You ask the user.", () -> TurnMessage.assistant("Berlin it is."));

@@ -19,7 +19,6 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.UserId;
@@ -39,8 +38,14 @@ public final class ChatFixture {
                                      List<ToolBinding> tools) {
         Optional<Instant> now = Optional.of(Instant.now());
         return new ManagedAgent(AgentId.of(UUID.randomUUID().toString()),
-                new AgentDefinition(name, description, prompt,
-                        model == null ? ModelSettings.NONE : ModelSettings.ofModel(model), tools, 5, Map.of()),
+                AgentDefinition.builder()
+                        .name(name)
+                        .description(description)
+                        .instructions(prompt)
+                        .model(model)
+                        .toolBindings(tools)
+                        .maxRounds(5)
+                        .build(),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, now, now, 1);
     }
 

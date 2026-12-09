@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
@@ -14,7 +13,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.command.CommandRunner.Outcome;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -49,8 +47,18 @@ class AgentResolutionTest {
         Files.createDirectories(home.resolve("agents"));
         Files.writeString(home.resolve("agents/reviewer.md"), "You review from home.");
         Files.writeString(home.resolve("agents/helper.md"), "You help from home.");
-        store(AgentDefinition.of("helper", "Helps.", "You help as stored."),
-                AgentDefinition.of("keeper", "Keeps.", "You keep as stored."));
+        store(AgentDefinition.builder()
+                .name("helper")
+                .description("Helps.")
+                .instructions("You help as stored.")
+                .model("any")
+                .build(),
+                AgentDefinition.builder()
+                        .name("keeper")
+                        .description("Keeps.")
+                        .instructions("You keep as stored.")
+                        .model("any")
+                        .build());
 
         assertThat(instructionsOf("reviewer")).startsWith("You review for the project.");
         assertThat(instructionsOf("helper")).startsWith("You help from home.");
@@ -60,7 +68,12 @@ class AgentResolutionTest {
 
     @Test
     void a_stored_agent_named_assistant_wins_over_the_built_in_and_session_open_defaults_to_it() {
-        store(AgentDefinition.of("assistant", "Assists.", "You assist as stored."));
+        store(AgentDefinition.builder()
+                .name("assistant")
+                .description("Assists.")
+                .instructions("You assist as stored.")
+                .model("any")
+                .build());
         model.answer(TurnMessage.assistant("Done."));
 
         mc().run("ask", mc().open(), "Hi.");
@@ -97,8 +110,18 @@ class AgentResolutionTest {
         Files.createDirectories(home.resolve("agents"));
         Files.writeString(home.resolve("agents/reviewer.md"), "You review from home.");
         Files.writeString(home.resolve("agents/writer.md"), "---\ndescription: Writes.\n---\nYou write.");
-        store(AgentDefinition.of("writer", "Writes as stored.", "You write as stored."),
-                AgentDefinition.of("keeper", "Keeps.", "You keep as stored."));
+        store(AgentDefinition.builder()
+                .name("writer")
+                .description("Writes as stored.")
+                .instructions("You write as stored.")
+                .model("any")
+                .build(),
+                AgentDefinition.builder()
+                        .name("keeper")
+                        .description("Keeps.")
+                        .instructions("You keep as stored.")
+                        .model("any")
+                        .build());
 
         Outcome listed = mc().run("--json", "agent", "list");
 
@@ -131,8 +154,14 @@ class AgentResolutionTest {
 
     @Test
     void an_edit_of_a_stored_agent_between_two_asks_does_not_reach_the_session() {
-        store(new AgentDefinition("keeper", "Keeps.", "You keep as stored.", ModelSettings.NONE,
-                ToolBinding.allOf("file_read"), 10, Map.of()));
+        store(AgentDefinition.builder()
+                .name("keeper")
+                .description("Keeps.")
+                .instructions("You keep as stored.")
+                .model("any")
+                .toolBindings(ToolBinding.allOf("file_read"))
+                .maxRounds(10)
+                .build());
         String session = mc().open("--agent", "keeper");
         model.answer(TurnMessage.assistant("Kept."), TurnMessage.assistant("Kept again."));
         mc().run("ask", session, "Hi.");
@@ -143,8 +172,14 @@ class AgentResolutionTest {
                 .dataDirectory(home.resolve("data")).build()) {
             ManagedAgent keeper = runtime.agentManagement().getAgents().getFirst();
             runtime.agentManagement().update(keeper.id(), keeper.version(), stored -> stored.withDefinition(
-                    new AgentDefinition("keeper", "Keeps.", "You keep as edited.", ModelSettings.NONE,
-                            ToolBinding.allOf("file_read", "grep"), 10, Map.of())));
+                    AgentDefinition.builder()
+                            .name("keeper")
+                            .description("Keeps.")
+                            .instructions("You keep as edited.")
+                            .model("any")
+                            .toolBindings(ToolBinding.allOf("file_read", "grep"))
+                            .maxRounds(10)
+                            .build()));
         }
         mc().run("ask", session, "Again.");
 

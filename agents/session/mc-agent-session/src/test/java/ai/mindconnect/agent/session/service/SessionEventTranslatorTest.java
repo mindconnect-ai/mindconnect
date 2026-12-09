@@ -15,7 +15,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
@@ -76,10 +75,15 @@ class SessionEventTranslatorTest {
     @Test
     void a_called_agent_is_told_with_its_origin_and_one_of_the_runtimes_without() {
         store.create(CHILD);
-        AgentDefinition verifier = new AgentDefinition("verifier", "Verifies.", "You verify.", ModelSettings.NONE,
-                List.of(), 5, Map.of());
+        AgentDefinition verifier = AgentDefinition.builder()
+                .name("verifier")
+                .description("Verifies.")
+                .instructions("You verify.")
+                .model("any")
+                .maxRounds(5)
+                .build();
 
-        assertThat(started(verifier.withMetadata(SubAgentToolResolver.ORIGIN, "this project")))
+        assertThat(started(verifier.toBuilder().metadata(SubAgentToolResolver.ORIGIN, "this project").build()))
                 .isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", Optional.of("this project")));
         assertThat(started(verifier)).isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", Optional.empty()));
     }

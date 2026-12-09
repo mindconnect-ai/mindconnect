@@ -143,7 +143,7 @@ ones do: [Built-in tools](./built-in-tools.md).
 | `mc-agent-tool-api` | The tool SPI: how a tool is bound and registered, `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, `WorkspaceFiles`. | — |
 | `mc-agent-tool` | Its implementation: `SpiToolRegistry`, the configured and overlay registries, the connection decorator, `LocalWorkspaceFiles`. | — |
 | `mc-agent-tool-file` | The operator's tool settings on files, one JSON document per namespace. | Jackson |
-| `mc-agent-tools` | Files, workspace and bash; no network. | — |
+| `mc-agent-tools-builtin` | Files, workspace and bash; no network. | — |
 | `mc-agent-tools-web` | HTTP fetch, web search, HTML to Markdown; documents only with `mc-agent-tools-document`. | jsoup, OkHttp, Jackson |
 | `mc-agent-tools-web-browser` | Headless Chromium for script-rendered sites (about 150 MB download). | Playwright |
 | `mc-agent-tools-document` | PDF, Word and text parsing, and the `DocumentTextReader` the web tools read documents with. | Tika, PDFBox, POI, jsoup, Jackson |

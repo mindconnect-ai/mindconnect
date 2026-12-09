@@ -17,7 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
 import ai.mindconnect.agent.session.domain.Session;
@@ -25,8 +24,14 @@ import ai.mindconnect.agent.session.domain.Session;
 /** The user's own agents are there in every session, with no tool the caller lacks. */
 class UserAgentFilesTest {
 
-    private static final AgentDefinition CALLER = new AgentDefinition("coder", "Codes.", "You code.",
-            ModelSettings.ofModel("big"), List.of(ToolBinding.of("file_read")), 12, Map.of());
+    private static final AgentDefinition CALLER = AgentDefinition.builder()
+            .name("coder")
+            .description("Codes.")
+            .instructions("You code.")
+            .model("big")
+            .toolBindings(List.of(ToolBinding.of("file_read")))
+            .maxRounds(12)
+            .build();
 
     @TempDir
     Path agents;

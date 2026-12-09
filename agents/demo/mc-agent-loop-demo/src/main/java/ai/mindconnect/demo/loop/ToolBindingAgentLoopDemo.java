@@ -40,13 +40,18 @@ public final class ToolBindingAgentLoopDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition clerk = AgentDefinition.of("clerk", "Finds contracts and invoices.",
-                "Answer from what the searches return, in one sentence.").withToolBindings(
-                ToolBinding.of("search_contracts").forTool("search_archive")
-                        .withFixedParameter("collection", "contracts")
-                        .withDescription("Searches the company's contracts."),
-                ToolBinding.of("search_invoices").forTool("search_archive")
-                        .withFixedParameter("collection", "invoices"));
+        AgentDefinition clerk = AgentDefinition.builder()
+                .name("clerk")
+                .description("Finds contracts and invoices.")
+                .instructions("Answer from what the searches return, in one sentence.")
+                .model("gpt-6-luna")
+                .toolBindings(
+                        ToolBinding.of("search_contracts").forTool("search_archive")
+                                .withFixedParameter("collection", "contracts")
+                                .withDescription("Searches the company's contracts."),
+                        ToolBinding.of("search_invoices").forTool("search_archive")
+                                .withFixedParameter("collection", "invoices"))
+                .build();
         try (AgentLoop loop = new AgentLoopBuilder()
                 .model(LlmConfig.builder()
                         .provider(StandardLlmModelProvider.OPENAI)

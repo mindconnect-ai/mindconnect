@@ -44,8 +44,13 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 class SessionRuntimeWithBuiltInToolsTest {
 
-    private static final AgentDefinition READER = AgentDefinition.of("reader", "Reads.", "You read.")
-            .withTools(List.of("file_read"));
+    private static final AgentDefinition READER = AgentDefinition.builder()
+            .name("reader")
+            .description("Reads.")
+            .instructions("You read.")
+            .model("any")
+            .tools(List.of("file_read"))
+            .build();
 
     private final ModelGateway silent = new ModelGateway() {
         @Override
@@ -102,8 +107,13 @@ class SessionRuntimeWithBuiltInToolsTest {
     void the_built_in_tools_that_change_things_need_approval_and_the_ones_that_read_do_not() {
         List<String> changing = List.of("bash", "file_write", "file_edit", "process_kill");
         List<String> reading = List.of("file_read", "file_list", "glob", "grep", "process_list");
-        AgentDefinition worker = AgentDefinition.of("worker", "Works.", "You work.")
-                .withTools(Stream.concat(changing.stream(), reading.stream()).toList());
+        AgentDefinition worker = AgentDefinition.builder()
+                .name("worker")
+                .description("Works.")
+                .instructions("You work.")
+                .model("any")
+                .tools(Stream.concat(changing.stream(), reading.stream()).toList())
+                .build();
         PluginRegistry registry = new DefaultPluginRegistry();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)
@@ -120,8 +130,13 @@ class SessionRuntimeWithBuiltInToolsTest {
     @Test
     void an_agents_binding_shapes_a_built_in_tool_as_it_does_one_handed_over_in_code() throws IOException {
         Files.writeString(fallback.resolve("notes.txt"), "from the notes");
-        AgentDefinition noteReader = AgentDefinition.of("notes", "Reads notes.", "You read notes.").withToolBindings(
-                ToolBinding.of("read_notes").forTool("file_read").withFixedParameter("path", "notes.txt"));
+        AgentDefinition noteReader = AgentDefinition.builder()
+                .name("notes")
+                .description("Reads notes.")
+                .instructions("You read notes.")
+                .model("any")
+                .toolBindings(ToolBinding.of("read_notes").forTool("file_read").withFixedParameter("path", "notes.txt"))
+                .build();
         PluginRegistry registry = new DefaultPluginRegistry();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(silent).registry(registry)

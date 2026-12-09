@@ -30,8 +30,12 @@ public final class FollowUpDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Compares vendors.",
-                "You compare vendors of office chairs. Vendor A sells at 120 euros, vendor B at 95, vendor C at 80.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Compares vendors.")
+                .instructions("You compare vendors of office chairs. Vendor A sells at 120 euros, vendor B at 95, vendor C at 80.")
+                .model("gpt-6-luna")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

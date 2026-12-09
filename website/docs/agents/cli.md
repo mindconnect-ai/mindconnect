@@ -183,7 +183,8 @@ in the data directory — the ones the Spring CLI keeps there; a stored config
 takes the place of a file's of the same name. Stored agents' instructions are
 rendered as Pebble templates, as the Spring apps render them. `${VAR}` placeholders are resolved from
 the environment when the model is called. The default is the `model` of
-`settings.json`, else the first config by file name. Without configs the model
+`settings.json`, else the first config by file name: the built-in `assistant`
+runs on it, and so does an agent file without a `model` line. Without configs the model
 is OpenAI's `gpt-6-luna` with the key from `OPENAI_API_KEY`. `ask` and `resume`
 check that the default config's key is set before a turn starts, and exit with
 2 if it is not.

@@ -37,6 +37,8 @@ public final class AgentFormComponent implements UiComponent {
     /** Null with {@link #agent}. */
     private final AgentDefinition definition;
     private final LlmConfigRepository llmConfigRepository;
+    /** The config a new agent starts on; null where the installation has none. */
+    private final String defaultModel;
     private final List<ManagedAgent> all;
     private final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
     /** Null when this host wires no skill store. */
@@ -44,12 +46,14 @@ public final class AgentFormComponent implements UiComponent {
 
     public AgentFormComponent(ManagedAgent agent,
                               LlmConfigRepository llmConfigRepository,
+                              String defaultModel,
                               List<ManagedAgent> all,
                               com.fasterxml.jackson.databind.ObjectMapper objectMapper,
                               SkillRepository skillRepository) {
         this.agent = agent;
         this.definition = agent == null ? null : agent.definition();
         this.llmConfigRepository = llmConfigRepository;
+        this.defaultModel = defaultModel;
         this.all = all;
         this.objectMapper = objectMapper;
         this.skillRepository = skillRepository;
@@ -64,12 +68,13 @@ public final class AgentFormComponent implements UiComponent {
     public UiNode render() {
         boolean isNew = agent == null;
 
-        // An agent that names no model runs on the installation's; one that names a config there is no
-        // longer still names it — each is an option, so the select shows what the agent has.
+        // An agent always names a model: a new one starts on the installation's default config, where there
+        // is none on nothing, which saving refuses. One that names a config there is no longer still names it
+        // — an option, so the select shows what the agent has.
         List<UiField.Option> llmOptions = new java.util.ArrayList<>();
-        llmOptions.add(UiField.Option.of("", "Installation default"));
+        String model = isNew ? defaultModel : definition.modelSettings().model();
+        if (model == null) llmOptions.add(UiField.Option.of("", "Choose a config"));
         llmConfigRepository.findAll().forEach(c -> llmOptions.add(UiField.Option.of(c.name(), c.label())));
-        String model = isNew ? null : definition.modelSettings().model();
         if (model != null && llmOptions.stream().noneMatch(option -> option.getValue().equals(model))) {
             llmOptions.add(UiField.Option.of(model, model + " (missing)"));
         }

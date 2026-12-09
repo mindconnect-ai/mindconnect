@@ -16,7 +16,8 @@ interface ModelSource {
      *
      * @param turn whether the call may start a turn; a model that cannot be reached then is refused
      *             before the runtime is built
+     * @return the config an agent runs on when its file names none, the built-in agent's
      * @throws CommandException with {@link ExitCode#WRONG_CALL} for a model that is not configured
      */
-    void configure(ManagementRuntimeBuilder builder, Path home, boolean turn);
+    String configure(ManagementRuntimeBuilder builder, Path home, boolean turn);
 }

@@ -110,6 +110,12 @@ take the flat fields they always took (`name`, `description`, `systemPrompt`,
 `responseReviewers`, `callableAgents` — the sub-agents, stored as `subAgents` —, `skills` as
 `{mode, names}`, `version`).
 
+Every agent names its model. A `POST` without `llmConfigName` gets the installation's default
+config (`mindconnect.llm.default-config`, else the only config of `mindconnect.llm.configs`); where
+there is none, it is refused with `400` and `{"error": "Name the LLM config the agent runs on in
+llmConfigName: …"}`. A seed file or registry entry of the earlier flat form without
+`llmConfigName` is refused as well.
+
 A session is answered as `{id, userId, parentId, agentId, title, type, status,
 workingDir, additionalDirs, createdAt, turnId, turnStatus, agentOutdated,
 agentChangedInSession}`. `status` says what goes on in it and in

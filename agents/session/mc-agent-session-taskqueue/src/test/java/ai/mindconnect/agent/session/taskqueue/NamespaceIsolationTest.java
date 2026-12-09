@@ -22,7 +22,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
@@ -67,10 +66,21 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 class NamespaceIsolationTest {
 
     private static final SessionId SAME_ID = SessionId.of("s1");
-    private static final AgentDefinition RESEARCHER = new AgentDefinition("researcher", "Looks things up.",
-            "You research.", ModelSettings.NONE, List.of(), 5, Map.of());
-    private static final AgentDefinition LEAD = new AgentDefinition("lead", "Leads.", "You lead.",
-            ModelSettings.NONE, List.of(), 5, Map.of()).withSubAgents(List.of("researcher"));
+    private static final AgentDefinition RESEARCHER = AgentDefinition.builder()
+            .name("researcher")
+            .description("Looks things up.")
+            .instructions("You research.")
+            .model("any")
+            .maxRounds(5)
+            .build();
+    private static final AgentDefinition LEAD = AgentDefinition.builder()
+            .name("lead")
+            .description("Leads.")
+            .instructions("You lead.")
+            .model("any")
+            .maxRounds(5)
+            .subAgents(List.of("researcher"))
+            .build();
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();

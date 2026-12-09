@@ -23,6 +23,8 @@
     <modules>
         <!-- the area parent itself, so this area builds standalone -->
         <module>../common/mc-arch-rules</module>
+        <!-- the parent imports it: the versions of the mindconnect modules -->
+        <module>../mc-bom</module>
         <module>mc-workflow-parent</module>
         <!-- common libs consumed by mc-workflow -->
         <module>../common/mc-pathaccessor</module>

@@ -105,9 +105,17 @@ class ProjectWorkflowPluginTest {
     }
 
     private static AgentDefinition lead() {
-        return AgentDefinition.of("lead", "Leads.", "You lead.").withToolBindings(
-                ToolBinding.of("lookup").withFixedParameter("store", "handbook"),
-                ToolBinding.of("file_write"), ToolBinding.of("ticket_open")).withSubAgents("writer");
+        return AgentDefinition.builder()
+                .name("lead")
+                .description("Leads.")
+                .instructions("You lead.")
+                .model("any")
+                .toolBindings(
+                        ToolBinding.of("lookup").withFixedParameter("store", "handbook"),
+                        ToolBinding.of("file_write"),
+                        ToolBinding.of("ticket_open"))
+                .subAgents("writer")
+                .build();
     }
 
     /** What run_workflow answered, as the model read it in the request after its call. */
@@ -152,8 +160,8 @@ class ProjectWorkflowPluginTest {
                   - set: {greeting: "Hello there"}
                 result: greeting
                 """);
-        AgentDefinition aliasing = lead().withToolBindings(ToolBinding.of("lookup"),
-                ToolBinding.of("workflows").forTool(ProjectWorkflowFiles.TOOL).withDescription("Runs a playbook."));
+        AgentDefinition aliasing = lead().toBuilder().toolBindings(ToolBinding.of("lookup"),
+                ToolBinding.of("workflows").forTool(ProjectWorkflowFiles.TOOL).withDescription("Runs a playbook.")).build();
 
         assertThat(runWorkflowAs("workflows", aliasing, "greet")).contains("Hello there");
         assertThat(model.requests().get(0).toolNames()).contains("workflows").doesNotContain(ProjectWorkflowFiles.TOOL);
@@ -201,8 +209,8 @@ class ProjectWorkflowPluginTest {
                   - tool: ask
                     args: {question: sure}
                 """);
-        AgentDefinition asking = lead().withToolBindings(ToolBinding.of("lookup"),
-                ToolBinding.of("ask").forTool("ask_user"));
+        AgentDefinition asking = lead().toBuilder().toolBindings(ToolBinding.of("lookup"),
+                ToolBinding.of("ask").forTool("ask_user")).build();
 
         assertThat(runWorkflow(asking, "ask")).contains("tool 'ask' is not one of the calling agent's tools");
     }
@@ -228,7 +236,12 @@ class ProjectWorkflowPluginTest {
 
     @Test
     void an_agent_step_reaches_a_sub_agent_the_agent_may_call() throws IOException {
-        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.of("writer", "Writes.", "You write.")));
+        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("writer")
+                .description("Writes.")
+                .instructions("You write.")
+                .model("any")
+                .build()));
         workflow("draft", """
                 steps:
                   - agent: writer

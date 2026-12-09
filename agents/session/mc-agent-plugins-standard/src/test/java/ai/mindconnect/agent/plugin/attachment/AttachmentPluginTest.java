@@ -41,8 +41,13 @@ import ai.mindconnect.plugin.PluginRegistry;
 /** Plays the turn service's part by hand: what a session's attachments do to a turn's input, instructions and model call. */
 class AttachmentPluginTest {
 
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
     private static final Map<String, Object> OWL = Map.of("id", "f-1", "name", "owl.png", "mediaType", "image/png",
             "sizeBytes", 3);
     private static final Map<String, Object> NOTES = Map.of("id", "f-2", "name", "notes.docx", "sizeBytes", 9);
@@ -229,7 +234,7 @@ class AttachmentPluginTest {
 
     @Test
     void a_file_asked_for_under_an_alias_of_the_viewer_follows_the_results_too() {
-        AgentDefinition aliasing = HELPER.withToolBindings(ToolBinding.of("show_file").forTool(AttachmentPlugin.VIEW_TOOL));
+        AgentDefinition aliasing = HELPER.toBuilder().toolBindings(ToolBinding.of("show_file").forTool(AttachmentPlugin.VIEW_TOOL)).build();
         history.add(TurnMessage.toolCalls(List.of(new ToolCall("c1", "show_file", Map.of("name", "owl.png"),
                 AttachmentPlugin.VIEW_TOOL))).inTurn(TurnId.of("t2")));
         history.add(TurnMessage.toolResult("c1", "show_file", "Showing 'owl.png'", false).inTurn(TurnId.of("t2")));

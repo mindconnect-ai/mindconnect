@@ -18,7 +18,6 @@ import ai.mindconnect.agent.management.RepositoryAgentManagement;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -53,9 +52,15 @@ class PgAgentRepositoryTest {
     }
 
     private static AgentDefinition definition(String name) {
-        return new AgentDefinition(name, "Looks things up.", "You research.", ModelSettings.ofModel("small"),
-                List.of(new ToolBinding("web_search", false, Map.of("needsApproval", true))), 6,
-                Map.of("subAgents", List.of("fact-checker")));
+        return AgentDefinition.builder()
+                .name(name)
+                .description("Looks things up.")
+                .instructions("You research.")
+                .model("small")
+                .toolBindings(List.of(new ToolBinding("web_search", false, Map.of("needsApproval", true))))
+                .maxRounds(6)
+                .metadata("subAgents", List.of("fact-checker"))
+                .build();
     }
 
     @Test
@@ -67,7 +72,7 @@ class PgAgentRepositoryTest {
 
         // The management stamps the agent's id into its definition, for the tools that keep something per agent.
         assertThat(agents.findAgent(created.id()).orElseThrow().definition())
-                .isEqualTo(definition("researcher").withMetadata(AgentDefinition.AGENT_ID, created.id().value()));
+                .isEqualTo(definition("researcher").toBuilder().metadata(AgentDefinition.AGENT_ID, created.id().value()).build());
         assertThat(agents.findAgent(created.id()).orElseThrow().group()).contains("assistants");
 
         ManagedAgent renamed = agents.update(created.id(), 1, agent -> agent.withDefinition(definition("scout")));
@@ -95,8 +100,14 @@ class PgAgentRepositoryTest {
 
     @Test
     void sub_agents_and_skills_set_through_the_definition_stand_in_the_document_where_stored_agents_have_them() {
-        ManagedAgent created = in("a").create(ManagedAgent.of(AgentDefinition.of("lead", "Leads.", "You lead.")
-                .withSubAgents(List.of("researcher")).withSkills(List.of())));
+        ManagedAgent created = in("a").create(ManagedAgent.of(AgentDefinition.builder()
+                .name("lead")
+                .description("Leads.")
+                .instructions("You lead.")
+                .model("any")
+                .subAgents(List.of("researcher"))
+                .skills(List.of())
+                .build()));
 
         assertThat(sql.scalar("SELECT doc->'definition'->'metadata'->>'subAgents' FROM mc_managed_agent WHERE id = ?",
                 String.class, created.id().value())).isEqualTo("[\"researcher\"]");

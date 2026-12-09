@@ -25,13 +25,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-bundle</artifactId>
-            <version>${project.version}</version>
             <type>pom</type>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-builder</artifactId>
-            <version>${project.version}</version>
         </dependency>
     </dependencies>
 </project>

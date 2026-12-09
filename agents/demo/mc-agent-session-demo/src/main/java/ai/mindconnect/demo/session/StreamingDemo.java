@@ -33,7 +33,12 @@ public final class StreamingDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Explains things.", "You explain things briefly.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Explains things.")
+                .instructions("You explain things briefly.")
+                .model("gpt-6-luna")
+                .build();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.builder()

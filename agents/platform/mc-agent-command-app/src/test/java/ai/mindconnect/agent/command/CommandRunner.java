@@ -44,7 +44,10 @@ final class CommandRunner {
 
     /** With a scripted model, which is ready for any call. */
     static CommandRunner scripted(Path home, Path workingDirectory, ScriptedModel model) {
-        return new CommandRunner(home, workingDirectory, (builder, any, turn) -> builder.modelGateway(model));
+        return new CommandRunner(home, workingDirectory, (builder, any, turn) -> {
+            builder.modelGateway(model);
+            return "scripted";
+        });
     }
 
     /** The calls from here on with these environment variables, as a shell that exported them. */

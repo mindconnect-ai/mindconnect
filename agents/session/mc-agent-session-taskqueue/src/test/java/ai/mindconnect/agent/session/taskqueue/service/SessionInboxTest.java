@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.scope.Namespace;
@@ -38,8 +37,13 @@ class SessionInboxTest {
 
     private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
     private static final SessionId SESSION = SessionId.of("s1");
-    private static final AgentDefinition AGENT = new AgentDefinition("assistant", "Helps.", "You help.",
-            ModelSettings.ofModel("any"), List.of(), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     private final InMemoryTaskStore tasks = new InMemoryTaskStore();
     private final LocalTaskQueue queue = new LocalTaskQueue(tasks);

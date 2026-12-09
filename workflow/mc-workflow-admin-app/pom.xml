@@ -26,7 +26,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-admin-rest</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -36,13 +35,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-initial-data-spring</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- Language modules so Code steps can run in the standalone app -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-code-javascript</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <dependency>

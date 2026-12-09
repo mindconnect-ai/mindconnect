@@ -36,7 +36,12 @@ public final class ImageDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Looks at pictures.", "You answer in one sentence.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Looks at pictures.")
+                .instructions("You answer in one sentence.")
+                .model("gpt-6-luna")
+                .build();
         ContentPart.Image triangle;
         try (InputStream png = ImageDemo.class.getResourceAsStream("/triangle.png")) {
             triangle = ContentPart.Image.of(png.readAllBytes(), "image/png");

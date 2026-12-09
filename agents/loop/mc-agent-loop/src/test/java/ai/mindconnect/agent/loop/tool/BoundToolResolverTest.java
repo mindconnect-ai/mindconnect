@@ -107,8 +107,13 @@ class BoundToolResolverTest {
 
     @Test
     void a_binding_that_shapes_a_tool_there_is_not_fails_naming_the_tools_there_are() {
-        AgentDefinition agent = AgentDefinition.of("clerk", "Searches.", "You search.").withToolBindings(
-                ToolBinding.of("from_elsewhere"), ToolBinding.of("search_project_docs").forTool("vector_search"));
+        AgentDefinition agent = AgentDefinition.builder()
+                .name("clerk")
+                .description("Searches.")
+                .instructions("You search.")
+                .model("any")
+                .toolBindings(ToolBinding.of("from_elsewhere"), ToolBinding.of("search_project_docs").forTool("vector_search"))
+                .build();
 
         assertThatThrownBy(() -> BoundToolResolver.requireTools(agent, ToolResolver.of(delegate("glob")), "the tools"))
                 .isInstanceOf(IllegalStateException.class)

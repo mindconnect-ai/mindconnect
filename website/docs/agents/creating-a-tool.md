@@ -164,14 +164,19 @@ parameters made required, and with a description of its own — the tool itself 
 agent says so in its `ToolBinding`s:
 
 ```java
-AgentDefinition clerk = AgentDefinition.of("clerk", "Finds contracts and invoices.",
-        "Answer from what the searches return, in one sentence.").withToolBindings(
-        ToolBinding.of("search_contracts").forTool("search_archive")
-                .withFixedParameter("collection", "contracts")
-                .withDescription("Searches the company's contracts."),
-        ToolBinding.of("search_invoices").forTool("search_archive")
-                .withFixedParameter("collection", "invoices")
-                .withRequiredParameter("year"));
+AgentDefinition clerk = AgentDefinition.builder()
+        .name("clerk")
+        .description("Finds contracts and invoices.")
+        .instructions("Answer from what the searches return, in one sentence.")
+        .model("gpt-6-luna")
+        .toolBindings(
+                ToolBinding.of("search_contracts").forTool("search_archive")
+                        .withFixedParameter("collection", "contracts")
+                        .withDescription("Searches the company's contracts."),
+                ToolBinding.of("search_invoices").forTool("search_archive")
+                        .withFixedParameter("collection", "invoices")
+                        .withRequiredParameter("year"))
+        .build();
 ```
 
 | Method | What the model sees | What the tool gets |
@@ -185,8 +190,8 @@ AgentDefinition clerk = AgentDefinition.of("clerk", "Finds contracts and invoice
 
 `tool()`, `fixedParameters()` and `requiredParameters()` read them back. They are stored under
 the binding's `overrides` (`tool`, `fixedParameters`, `requiredParameters`; `params` and
-`requiredParams` from before @mc.version@ are still read), so an agent written as JSON reads the same. `withTools("a", "b")` and
-`withToolBindings(…)` each set all of an agent's tools: a plain tool beside configured ones is
+`requiredParams` from before @mc.version@ are still read), so an agent written as JSON reads the same. `tools("a", "b")` and
+`toolBindings(…)` on `AgentDefinition.builder()` each set all of an agent's tools: a plain tool beside configured ones is
 `ToolBinding.of("glob")` in the same list.
 
 The name, the fixed and required parameters and the description take effect on every level, with the

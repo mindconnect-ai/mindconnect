@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -29,8 +28,14 @@ import org.junit.jupiter.api.Test;
 
 class DateTimePluginTest {
 
-    private static final AgentDefinition AGENT = new AgentDefinition("planner", "Plans.", "You plan.",
-            ModelSettings.NONE, List.of(ToolBinding.of("bash")), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("planner")
+            .description("Plans.")
+            .instructions("You plan.")
+            .model("any")
+            .toolBindings(List.of(ToolBinding.of("bash")))
+            .maxRounds(5)
+            .build();
     // 22:30 UTC on the 24th is half past midnight on the 25th in Zurich.
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-09-24T22:30:00Z"), ZoneOffset.UTC);
 
@@ -64,8 +69,14 @@ class DateTimePluginTest {
 
     @Test
     void the_time_of_day_is_left_to_the_tool_only_where_the_agent_has_it() {
-        AgentDefinition timed = new AgentDefinition("planner", "Plans.", "You plan.", ModelSettings.NONE,
-                List.of(ToolBinding.of("bash"), ToolBinding.of(DateTimePlugin.TIME_TOOL)), 5, Map.of());
+        AgentDefinition timed = AgentDefinition.builder()
+                .name("planner")
+                .description("Plans.")
+                .instructions("You plan.")
+                .model("any")
+                .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.of(DateTimePlugin.TIME_TOOL)))
+                .maxRounds(5)
+                .build();
 
         assertThat(instructions(timed)).endsWith(" For the time of day, call get_current_datetime.");
         assertThat(instructions(AGENT)).doesNotContain("get_current_datetime").endsWith("are in Europe/Zurich too.");

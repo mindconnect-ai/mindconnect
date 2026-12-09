@@ -25,13 +25,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-calendar-api</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <!-- The shared pieces: OfficeTool and Accounts. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-mail</artifactId>
-            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -40,7 +38,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool</artifactId>
-            <version>${project.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

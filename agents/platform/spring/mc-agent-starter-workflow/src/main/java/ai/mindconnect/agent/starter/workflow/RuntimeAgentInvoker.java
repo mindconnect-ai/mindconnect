@@ -17,6 +17,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
@@ -62,7 +63,8 @@ final class RuntimeAgentInvoker implements AgentInvoker {
     /**
      * Creates the agent a step describes inline, or brings the stored one of
      * that name up to the description: what the spec leaves out stays as it
-     * is, the tools are the ones it names.
+     * is, the tools are the ones it names. A new agent without a model runs
+     * on the installation's default config.
      */
     @Override
     public String upsertAgent(Map<String, Object> spec) {
@@ -77,18 +79,27 @@ final class RuntimeAgentInvoker implements AgentInvoker {
 
         Optional<ManagedAgent> stored = agents().findByName(name);
         if (stored.isEmpty()) {
-            agents().create(ManagedAgent.of(new AgentDefinition(name, description == null ? "" : description,
-                    instructions == null ? "" : instructions,
-                    model == null ? ModelSettings.NONE : ModelSettings.ofModel(model), tools, AgentDefinition.DEFAULT_MAX_ROUNDS,
-                    Map.of())));
+            agents().create(ManagedAgent.of(AgentDefinition.builder()
+                    .name(name)
+                    .description(description == null ? "" : description)
+                    .instructions(instructions == null ? "" : instructions)
+                    .model(model != null ? model : registry.find(DefaultModel.class).map(DefaultModel::configName)
+                            .orElseThrow(() -> new IllegalArgumentException("agentSpec of '" + name
+                                    + "' needs an 'llmConfigName': the installation has no default config")))
+                    .toolBindings(tools)
+                    .build()));
         } else {
             agents().update(stored.get().id(), stored.get().version(), current -> {
                 AgentDefinition before = current.definition();
-                return current.withDefinition(new AgentDefinition(name,
-                        description != null ? description : before.description(),
-                        instructions != null ? instructions : before.instructions(),
-                        model != null ? ModelSettings.ofModel(model) : before.modelSettings(), tools,
-                        before.maxRounds(), before.metadata()));
+                return current.withDefinition(AgentDefinition.builder()
+                        .name(name)
+                        .description(description != null ? description : before.description())
+                        .instructions(instructions != null ? instructions : before.instructions())
+                        .modelSettings(model != null ? ModelSettings.ofModel(model) : before.modelSettings())
+                        .toolBindings(tools)
+                        .maxRounds(before.maxRounds())
+                        .metadata(before.metadata())
+                        .build());
             });
         }
         return name;

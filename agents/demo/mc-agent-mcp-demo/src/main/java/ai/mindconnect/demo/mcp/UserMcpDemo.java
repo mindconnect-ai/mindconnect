@@ -62,8 +62,12 @@ public final class UserMcpDemo {
         Path dataDirectory = Files.createTempDirectory("user-mcp-demo");
         UserId ada = UserId.of("ada");
         UserId bob = UserId.of("bob");
-        AgentDefinition assistant = AgentDefinition.of("assistant", "Answers questions about orders.",
-                "Look things up with your tools, then answer in one short sentence.");
+        AgentDefinition assistant = AgentDefinition.builder()
+                .name("assistant")
+                .description("Answers questions about orders.")
+                .instructions("Look things up with your tools, then answer in one short sentence.")
+                .model("gpt-6-luna")
+                .build();
 
         String encryptionKey = encryptionKey();
 

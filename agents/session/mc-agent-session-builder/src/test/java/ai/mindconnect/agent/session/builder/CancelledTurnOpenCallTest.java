@@ -41,8 +41,13 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 @Timeout(30)
 class CancelledTurnOpenCallTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.of("operator", "Operates.", "You operate.")
-            .withToolBindings(ToolBinding.of("wait"), ToolBinding.of("deploy"));
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("operator")
+            .description("Operates.")
+            .instructions("You operate.")
+            .model("any")
+            .toolBindings(ToolBinding.of("wait"), ToolBinding.of("deploy"))
+            .build();
 
     private final ScriptedModel model = new ScriptedModel();
     private final CountDownLatch waiting = new CountDownLatch(1);

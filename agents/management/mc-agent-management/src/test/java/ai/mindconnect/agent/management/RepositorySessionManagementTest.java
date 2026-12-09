@@ -32,7 +32,6 @@ import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -45,8 +44,13 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 class RepositorySessionManagementTest {
 
     private static final UserId ADA = UserId.of("ada");
-    private static final AgentDefinition HELPER = new AgentDefinition("helper", "Helps.", "You help.",
-            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition HELPER = AgentDefinition.builder()
+            .name("helper")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .maxRounds(5)
+            .build();
 
     private final SessionRepository sessions = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
     private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
@@ -89,10 +93,20 @@ class RepositorySessionManagementTest {
 
     @Test
     void a_users_sessions_of_one_stored_agent_are_those_that_run_on_it() {
-        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
-                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
-        ManagedAgent lark = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("lark",
-                "Larks.", "You know larks.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("owl")
+                .description("Owls.")
+                .instructions("You know owls.")
+                .model("any")
+                .maxRounds(5)
+                .build()));
+        ManagedAgent lark = new RepositoryAgentManagement(agents).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("lark")
+                .description("Larks.")
+                .instructions("You know larks.")
+                .model("any")
+                .maxRounds(5)
+                .build()));
         management.useAgent(open("old-owl", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id(), owl.id());
         management.useAgent(open("lark", "ada", null, "2026-11-02T00:00:00Z", Map.of()).id(), lark.id());
         open("own", "ada", null, "2026-11-03T00:00:00Z", Map.of());
@@ -135,8 +149,13 @@ class RepositorySessionManagementTest {
     @Test
     void what_is_changed_here_is_what_the_runtime_finds() {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
-        AgentDefinition other = new AgentDefinition("other", "Else.", "You do else.", ModelSettings.NONE,
-                List.of(), 5, Map.of());
+        AgentDefinition other = AgentDefinition.builder()
+                .name("other")
+                .description("Else.")
+                .instructions("You do else.")
+                .model("any")
+                .maxRounds(5)
+                .build();
 
         management.rename(id, "Owls");
         management.changeDirectories(id, new SessionDirectories(Optional.of(Path.of("/srv/owls")), List.of()));
@@ -161,8 +180,13 @@ class RepositorySessionManagementTest {
     @Test
     void a_session_keeps_the_definition_of_its_stored_agent_and_tells_when_the_agent_changed() {
         RepositoryAgentManagement agentManagement = new RepositoryAgentManagement(agents);
-        ManagedAgent owl = agentManagement.create(ManagedAgent.of(new AgentDefinition("owl", "Owls.",
-                "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        ManagedAgent owl = agentManagement.create(ManagedAgent.of(AgentDefinition.builder()
+                .name("owl")
+                .description("Owls.")
+                .instructions("You know owls.")
+                .model("any")
+                .maxRounds(5)
+                .build()));
         SessionId id = management.openOn(ADA, owl.id()).id();
         assertThat(management.getSession(id).agent())
                 .contains(new SessionAgent(owl.definition(), false, Optional.empty()));
@@ -173,7 +197,7 @@ class RepositorySessionManagementTest {
         assertThat(management.getSession(id).agent().orElseThrow().outdated()).isEmpty();
 
         ManagedAgent edited = agentManagement.update(owl.id(), owl.version() + 1, agent -> agent.withDefinition(
-                agent.definition().withInstructions("You know barn owls.")));
+                agent.definition().toBuilder().instructions("You know barn owls.").build()));
 
         assertThat(management.findAgent(id)).as("the definition the session began with").contains(owl.definition());
         assertThat(management.getSession(id).agent())
@@ -187,10 +211,15 @@ class RepositorySessionManagementTest {
 
     @Test
     void a_session_that_changed_its_copy_is_changed_in_the_session_and_not_outdated() {
-        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
-                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("owl")
+                .description("Owls.")
+                .instructions("You know owls.")
+                .model("any")
+                .maxRounds(5)
+                .build()));
         SessionId id = management.openOn(ADA, owl.id()).id();
-        AgentDefinition changed = owl.definition().withModel("gpt-other");
+        AgentDefinition changed = owl.definition().toBuilder().model("gpt-other").build();
 
         ManagedSession after = management.changeAgent(id, changed);
 
@@ -202,14 +231,19 @@ class RepositorySessionManagementTest {
         // A session on a definition of its own is marked with that one.
         ManagedSession ofItsOwn = management.open(SessionSpec.of(ADA, HELPER));
         assertThat(ofItsOwn.agent()).contains(new SessionAgent(HELPER, false, Optional.empty()));
-        assertThat(management.changeAgent(ofItsOwn.id(), HELPER.withInstructions("Help more.")).agent()
+        assertThat(management.changeAgent(ofItsOwn.id(), HELPER.toBuilder().instructions("Help more.").build()).agent()
                 .orElseThrow().changedInSession()).isTrue();
     }
 
     @Test
     void a_session_whose_agent_was_deleted_says_so_and_keeps_running_on_its_copy() {
-        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
-                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("owl")
+                .description("Owls.")
+                .instructions("You know owls.")
+                .model("any")
+                .maxRounds(5)
+                .build()));
         SessionId id = management.openOn(ADA, owl.id()).id();
 
         agents.delete(owl.id());
@@ -223,9 +257,14 @@ class RepositorySessionManagementTest {
 
     @Test
     void a_session_stored_when_it_followed_its_agent_takes_the_agent_as_it_is_then_once() {
-        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
-                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
-        AgentDefinition edited = owl.definition().withInstructions("You know barn owls.");
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("owl")
+                .description("Owls.")
+                .instructions("You know owls.")
+                .model("any")
+                .maxRounds(5)
+                .build()));
+        AgentDefinition edited = owl.definition().toBuilder().instructions("You know barn owls.").build();
         agents.update(owl.id(), agent -> agent.withDefinition(edited));
         // As such a session was kept: the definition of its last turn, and the reference.
         open("old", "ada", null, "2026-11-01T00:00:00Z", Map.of(ManagedSession.AGENT_ID, owl.id().value(),
@@ -239,7 +278,7 @@ class RepositorySessionManagementTest {
         assertThat(kept.agent()).isEqualTo(edited);
         assertThat(kept.metadata()).doesNotContainKey(ManagedSession.AGENT).containsKey(ManagedSession.AGENT_DIGEST);
 
-        agents.update(owl.id(), agent -> agent.withDefinition(edited.withInstructions("You know eagle owls.")));
+        agents.update(owl.id(), agent -> agent.withDefinition(edited.toBuilder().instructions("You know eagle owls.").build()));
         assertThat(management.findAgent(SessionId.of("old"))).as("pinned from then on").contains(edited);
         assertThat(management.getSession(SessionId.of("old")).agent().orElseThrow().outdated())
                 .contains(SessionAgent.Outdated.AGENT_CHANGED);
@@ -257,8 +296,13 @@ class RepositorySessionManagementTest {
 
     @Test
     void a_session_opened_on_a_stored_agent_runs_on_its_definition() {
-        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
-                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("owl")
+                .description("Owls.")
+                .instructions("You know owls.")
+                .model("any")
+                .maxRounds(5)
+                .build()));
 
         ManagedSession opened = management.openOn(ADA, owl.id());
 
@@ -271,8 +315,13 @@ class RepositorySessionManagementTest {
 
     @Test
     void a_session_is_opened_on_an_agent_and_works_where_it_is_told_or_where_the_policy_puts_it() {
-        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(new AgentDefinition("owl",
-                "Owls.", "You know owls.", ModelSettings.NONE, List.of(), 5, Map.of())));
+        ManagedAgent owl = new RepositoryAgentManagement(agents).create(ManagedAgent.of(AgentDefinition.builder()
+                .name("owl")
+                .description("Owls.")
+                .instructions("You know owls.")
+                .model("any")
+                .maxRounds(5)
+                .build()));
         SessionDirectoryPolicy homes = new SessionDirectoryPolicy() {
             @Override
             public String admit(UserId user, String directory) {

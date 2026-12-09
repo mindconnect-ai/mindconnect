@@ -1,0 +1,1 @@
+- **bom:** **`mc-bom` also manages the `mc-semantic-ui-*` artifacts** in the version this release is built against (0.4.5), so a UI extension that imports the BOM writes no semantic-ui version.

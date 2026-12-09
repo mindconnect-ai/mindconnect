@@ -17,7 +17,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -98,10 +97,23 @@ class BackgroundSubAgentTest {
 
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
-    private static final AgentDefinition OPERATOR = new AgentDefinition("operator", "Runs commands.", OPERATES,
-            ModelSettings.NONE, ToolBinding.allOf("bash"), 5, Map.of());
-    private static final AgentDefinition BOSS = new AgentDefinition("boss", "Delegates.", LEADS, ModelSettings.NONE,
-            ToolBinding.allOf("bash"), 5, Map.of()).withSubAgents(List.of("operator"));
+    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
+            .name("operator")
+            .description("Runs commands.")
+            .instructions(OPERATES)
+            .model("any")
+            .toolBindings(ToolBinding.allOf("bash"))
+            .maxRounds(5)
+            .build();
+    private static final AgentDefinition BOSS = AgentDefinition.builder()
+            .name("boss")
+            .description("Delegates.")
+            .instructions(LEADS)
+            .model("any")
+            .toolBindings(ToolBinding.allOf("bash"))
+            .maxRounds(5)
+            .subAgents(List.of("operator"))
+            .build();
     private static final String REPORT = "[sub-agent session operator-1]\n\nRan it.";
 
     private final ScriptedGateway model = new ScriptedGateway();

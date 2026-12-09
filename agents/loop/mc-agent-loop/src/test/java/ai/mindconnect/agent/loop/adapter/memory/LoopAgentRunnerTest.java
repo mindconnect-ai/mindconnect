@@ -36,8 +36,14 @@ import ai.mindconnect.agent.loop.service.SynchronousToolExecutor;
 
 class LoopAgentRunnerTest {
 
-    private static final AgentDefinition RESEARCHER = new AgentDefinition("researcher", "Looks things up.",
-            "You research.", ModelSettings.NONE, ToolBinding.allOf("search"), 5, Map.of());
+    private static final AgentDefinition RESEARCHER = AgentDefinition.builder()
+            .name("researcher")
+            .description("Looks things up.")
+            .instructions("You research.")
+            .model("any")
+            .toolBindings(ToolBinding.allOf("search"))
+            .maxRounds(5)
+            .build();
 
     /** Answers with what it was told, which tools it got and what it was asked, so the test sees all three. */
     private static final ModelGateway ECHO = new ModelGateway() {

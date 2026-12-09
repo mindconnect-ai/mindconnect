@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
+import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
@@ -50,13 +51,15 @@ final class SessionRuntimeFactory {
         part.settingValues.forEach((setting, value) -> set(registry, setting, value));
         SessionPluginList.of(part, model, queue).forEach(registry::install);
 
-        // The config an agent that names none runs on — defaultModel's, else the first of model(LlmConfig...) —
-        // named in its settings, so whoever reads them (the trace, the cost) sees the model it ran on.
+        // The default model — defaultModel's, else the first of model(LlmConfig...): the config a new agent is
+        // given when its creator names none, and what work without an agent of its own runs on, named in its
+        // settings, so whoever reads them (the trace, the cost) sees the model it ran on.
         String defaultModel = part.modelChoice().defaultConfig();
         if (defaultModel != null) {
             // The weakest layer: an agent's own settings, the session's and every resolver's lie over it.
             registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel(defaultModel)),
                     Ordered.LAST);
+            registry.provide(DefaultModel.class, () -> new DefaultModel(defaultModel));
         }
         List<PermissionRule> given = List.copyOf(part.permissionRules);
         registry.contribute(PermissionRuleSource.class, session -> given);

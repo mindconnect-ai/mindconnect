@@ -18,7 +18,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -31,8 +30,13 @@ import org.junit.jupiter.api.Test;
 
 class TodoPluginTest {
 
-    private static final AgentDefinition AGENT = new AgentDefinition("planner", "Plans.", "You plan.",
-            ModelSettings.NONE, List.of(), 5, Map.of());
+    private static final AgentDefinition AGENT = AgentDefinition.builder()
+            .name("planner")
+            .description("Plans.")
+            .instructions("You plan.")
+            .model("any")
+            .maxRounds(5)
+            .build();
     private static final Session SESSION = new Session(SessionId.of("11111111-1111-1111-1111-111111111111"), null,
             Optional.empty(), null, Map.of(), Instant.EPOCH);
 

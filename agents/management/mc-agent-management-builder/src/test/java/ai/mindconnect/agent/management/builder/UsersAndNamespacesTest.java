@@ -35,7 +35,12 @@ import ai.mindconnect.user.domain.UserTool;
 @Timeout(30)
 class UsersAndNamespacesTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "Helps.", "You help.");
+    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
+            .name("assistant")
+            .description("Helps.")
+            .instructions("You help.")
+            .model("any")
+            .build();
     private static final UserId ANNA = UserId.of("anna");
     private static final UserId BOB = UserId.of("bob");
     private static final Namespace ACME = new Namespace("acme");
@@ -62,7 +67,7 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = runtime.sessionRuntime()
-                        .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
+                        .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.toBuilder().tools(List.of(ORDER_STATUS_NAME)).build()));
                 runtime.turnService().ask(session.id(), "What is the status of order A-1002?");
             });
 
