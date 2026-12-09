@@ -30,7 +30,9 @@ final class ManagementRuntimeFactory {
         }
         PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
         // One runtime for many namespaces: the scope is the calling thread's, the namespace local where none is bound.
-        ScopeSupplier scope = part.scope != null ? part.scope : ThreadBoundScopeSupplier.withFallback(Scope.local());
+        // One fixed to a namespace still binds the user a call acts for.
+        ScopeSupplier scope = part.scope != null ? FixedNamespaceScope.of(part.scope)
+                : ThreadBoundScopeSupplier.withFallback(Scope.local());
         registry.provide(ScopeSupplier.class, () -> scope);
         sessionRuntimeBuilder.registry(registry);
         if (!part.userHomes) {

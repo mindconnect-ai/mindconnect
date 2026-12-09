@@ -223,6 +223,46 @@ class ScopedManagementTest {
         }
     }
 
+    @Test
+    void a_runtime_fixed_to_one_namespace_works_there_for_any_user() throws InterruptedException {
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .scope(ScopeSupplier.fixed(Scope.local()))
+                .without(SessionTitleGeneratorPlugin.class).build()) {
+            Scope annas = Scope.local().withUser(ANNA);
+            ScopedManagement anna = runtime.in(annas);
+            anna.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            Ended ended = new Ended();
+            Subscription subscription = anna.listen(ended);
+
+            ManagedSessionHandle opened = anna.openSession("assistant");
+            opened.ask("Hello?", APPROVE);
+
+            assertThat(opened.getSession().userId()).isEqualTo(ANNA);
+            await(() -> !ended.turns.isEmpty());
+            assertThat(ended.turns).extracting(Turn::sessionId).containsExactly(opened.getSessionId());
+            ScopeSupplier scope = runtime.get(ScopeSupplier.class);
+            assertThat(runtime.runIn(annas, scope::get)).as("the user reaches what reads the scope").isEqualTo(annas);
+            assertThat(scope.get()).as("outside runIn").isEqualTo(Scope.local());
+            assertThatThrownBy(() -> runtime.in(Scope.of(ACME, ANNA))).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> runtime.runIn(Scope.of(ACME), () -> { }))
+                    .isInstanceOf(IllegalStateException.class);
+            subscription.close();
+        }
+    }
+
+    @Test
+    void a_session_opened_by_spec_in_a_scope_with_a_user_is_that_users() {
+        try (ManagementRuntime runtime = runtime()) {
+            ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
+
+            assertThat(acme.openSession(SessionSpec.of(ASSISTANT)).getSession().userId())
+                    .as("the local user becomes the scope's").isEqualTo(ANNA);
+            assertThat(acme.openSession(SessionSpec.of(ANNA, ASSISTANT)).getSession().userId()).isEqualTo(ANNA);
+            assertThatThrownBy(() -> acme.openSession(SessionSpec.of(UserId.of("bob"), ASSISTANT)))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
     /** The turns a listener was told had ended. */
     private static final class Ended implements SessionListener {
 

@@ -19,7 +19,8 @@ import ai.mindconnect.user.port.in.UserToolService;
  * in the scope the calling thread carries at that moment, and a handle it opens keeps that one.
  *
  * <p>It is a view, not a runtime of its own: the handles it opens are the runtime's and close with
- * it. Users and namespaces are kept for the whole installation and stay on the runtime.
+ * it. Users and namespaces are kept for the whole installation and stay on the runtime. Once the
+ * runtime is closed, opening, finding and listening throw {@link IllegalStateException}.
  */
 public interface ScopedManagement {
 
@@ -38,6 +39,12 @@ public interface ScopedManagement {
     /**
      * Opens a session in the scope's namespace, as {@code SessionService.open} does; the handle keeps
      * the scope for everything done through it. The runtime closes the handle when it is closed.
+     *
+     * <p>Where the scope has a user, the session is theirs: a spec that names no user, or the
+     * program's {@link SessionSpec#LOCAL_USER} as {@code SessionSpec.of(agent)}
+     * does, is opened for the scope's user. A scope without a user opens the spec as it is.
+     *
+     * @throws IllegalArgumentException if the scope has a user and the spec names another one
      */
     ManagedSessionHandle openSession(SessionSpec sessionSpec);
 

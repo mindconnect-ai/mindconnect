@@ -75,7 +75,23 @@ final class RuntimeScopedManagement implements ScopedManagement {
     @Override
     public ManagedSessionHandle openSession(SessionSpec sessionSpec) {
         Scope scope = getScope();
-        return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionService().open(sessionSpec)));
+        SessionSpec spec = forUserOf(scope, sessionSpec);
+        return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionService().open(spec)));
+    }
+
+    /**
+     * {@code spec} as the scope's user opens it: one that names nobody or the program's
+     * {@link SessionSpec#LOCAL_USER} becomes the user's; one of another user is refused.
+     */
+    private static SessionSpec forUserOf(Scope scope, SessionSpec spec) {
+        if (scope.userIfAny().isEmpty() || scope.user().equals(spec.userId())) {
+            return spec;
+        }
+        if (spec.userId() == null || SessionSpec.LOCAL_USER.equals(spec.userId())) {
+            return new SessionSpec(scope.user(), spec.parentId(), spec.agent(), spec.metadata(), spec.source());
+        }
+        throw new IllegalArgumentException("A session of " + spec.userId().value() + " cannot be opened for "
+                + scope.user().value());
     }
 
     @Override

@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.session.builder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
@@ -90,6 +91,31 @@ class SessionHandleLookupTest {
         runtime.close();
 
         assertThat(runtime.holds(found)).isFalse();
+    }
+
+    @Test
+    void a_closed_handle_does_nothing_more_but_still_names_its_session() {
+        SessionHandle handle = runtime.openSession(SessionSpec.of(ADA, ASSISTANT));
+        handle.close();
+
+        assertThatThrownBy(() -> handle.ask("Hi")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> handle.listen(SessionRecording.ofEvents(event -> { })))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(handle::getMessages).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(handle::cancel).isInstanceOf(IllegalStateException.class);
+        handle.close();     // a second close does nothing
+        assertThat(handle.getSession().id()).isEqualTo(handle.getSessionId());
+        assertThat(handle.getSession().userId()).isEqualTo(ADA);
+    }
+
+    @Test
+    void a_closed_runtime_hands_out_no_handle() {
+        SessionId id = runtime.openSession(SessionSpec.of(ASSISTANT)).getSessionId();
+
+        runtime.close();
+
+        assertThatThrownBy(() -> runtime.openSession(SessionSpec.of(ASSISTANT))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> runtime.findSession(id)).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

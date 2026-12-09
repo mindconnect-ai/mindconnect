@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management.builder;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
@@ -29,8 +30,9 @@ import ai.mindconnect.user.port.in.UserToolService;
 /**
  * A {@link ManagementRuntime} on the started registry of a session runtime: the management API is
  * what the registry's plugins provide, the scope is the one the registry's stores ask, and closing the
- * session runtime closes the registry. A call runs in another scope only where the scope is bound per
- * thread; a runtime fixed to one scope runs a call in that one alone.
+ * session runtime closes the registry. A call runs in another namespace only where the scope is bound
+ * per thread; a runtime fixed to one namespace runs a call in that one alone, for whichever user the
+ * call names ({@link FixedNamespaceScope}).
  *
  * <p>The per-namespace work is done through the views {@link #in} and {@link #current} hand out
  * ({@link RuntimeScopedManagement}); the runtime holds what they open — the session handles, which
@@ -44,6 +46,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
     private final ScopeSupplier scope;
     private final Set<SessionHandle> handles = ConcurrentHashMap.newKeySet();
     private final Set<UserSessionListening> listenings = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean closed = new AtomicBoolean();
 
     PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ScopeSupplier scope) {
         this.sessionRuntime = sessionRuntime;
@@ -81,8 +84,13 @@ final class PluginManagementRuntime implements ManagementRuntime {
      * runtime is closed ({@link UserSessionListening}).
      */
     Subscription listen(Scope where, SessionListener listener) {
+        requireOpen();
         UserSessionListening listening = new UserSessionListening(this, scope, where, listener, listenings::remove);
         listenings.add(listening);
+        if (closed.get()) {
+            listening.close();      // closed meanwhile: close() may have missed it
+            requireOpen();
+        }
         return listening.start();
     }
 
@@ -94,10 +102,21 @@ final class PluginManagementRuntime implements ManagementRuntime {
 
     /** A handle on {@code session} of {@code where}; the listeners of its user hear it from its first turn on. */
     ManagedSessionHandle handOut(Scope where, Session session) {
+        requireOpen();
         listenings.forEach(listening -> listening.opened(where, session));
         ManagedSessionHandle handle = new RuntimeSessionHandle(this, scope, where, session, handles::remove);
         handles.add(handle);
+        if (closed.get()) {
+            handle.close();         // closed meanwhile: close() may have missed it
+            requireOpen();
+        }
         return handle;
+    }
+
+    private void requireOpen() {
+        if (closed.get()) {
+            throw new IllegalStateException("The management runtime is closed");
+        }
     }
 
     /** Whether the handle is still held: open, and closed by neither itself nor the runtime. */
@@ -105,8 +124,12 @@ final class PluginManagementRuntime implements ManagementRuntime {
         return handles.contains(handle);
     }
 
-    /** Runs {@code body} in {@code where} as the scope supplier binds it; one fixed for good runs it as it is. */
+    /**
+     * Runs {@code body} in {@code where} as the scope supplier binds it; one fixed to a namespace binds
+     * its user. Fails once the runtime is closed, so a closed runtime opens and finds nothing more.
+     */
     <T> T callIn(Scope where, Supplier<T> body) {
+        requireOpen();
         try {
             return scope.callIn(where, body::get);
         } catch (RuntimeException e) {
@@ -128,10 +151,16 @@ final class PluginManagementRuntime implements ManagementRuntime {
 
     @Override
     public ScopedManagement in(Scope scope) {
-        if (!(this.scope instanceof ThreadBoundScopeSupplier) && !this.scope.get().equals(scope)) {
-            throw new IllegalStateException("This runtime works in " + this.scope.get() + " alone, not in " + scope);
-        }
+        requireNamespace(scope);
         return RuntimeScopedManagement.in(this, this.scope, scope);
+    }
+
+    /** Fails for a namespace a runtime fixed to another cannot work in; any user may act in its own. */
+    private void requireNamespace(Scope scope) {
+        if (!(this.scope instanceof ThreadBoundScopeSupplier) && !this.scope.namespace().equals(scope.namespace())) {
+            throw new IllegalStateException("This runtime works in the namespace " + this.scope.namespace().value()
+                    + " alone, not in " + scope);
+        }
     }
 
     @Override
@@ -149,13 +178,8 @@ final class PluginManagementRuntime implements ManagementRuntime {
 
     @Override
     public <T> T runIn(Scope scope, Supplier<T> body) {
-        if (this.scope instanceof ThreadBoundScopeSupplier bound) {
-            return bound.runIn(scope, body);
-        }
-        if (!this.scope.get().equals(scope)) {
-            throw new IllegalStateException("This runtime works in " + this.scope.get() + " alone, not in " + scope);
-        }
-        return body.get();
+        requireNamespace(scope);
+        return callIn(scope, body);
     }
 
     /** What the registry provides of {@code type}. */
@@ -166,6 +190,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
 
     @Override
     public void close() {
+        closed.set(true);
         List.copyOf(handles).forEach(SessionHandle::close);
         List.copyOf(listenings).forEach(UserSessionListening::close);
         sessionRuntime.close();

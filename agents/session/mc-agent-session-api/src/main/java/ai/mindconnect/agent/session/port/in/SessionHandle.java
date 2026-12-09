@@ -26,6 +26,8 @@ import ai.mindconnect.agent.session.domain.Turn;
  * session each time. Every method hands on to the {@link TurnService} or the {@link SessionService}
  * of the runtime that opened it ({@link SessionRuntime#openSession}); closing lets go of every
  * listener put on the session here, the session itself stays. Closing the runtime closes the handle.
+ * A closed handle does nothing more: each method that works in the session throws
+ * {@link IllegalStateException}, all but {@link #close}, {@link #getSessionId} and {@link #getSession}.
  *
  * <p>Open to be extended by a runtime that hands out more of a session than its turns; such a
  * handle passes what it does here on to the services it was given, as this one does.
@@ -53,16 +55,19 @@ public class SessionHandle implements AutoCloseable {
      * the answer; a turn that asks or fails is thrown as that says.
      */
     public String ask(String question) {
+        requireOpen();
         return turnService.ask(session.id(), question);
     }
 
     /** As {@link TurnService#ask(SessionId, String, Function)}, in this session. */
     public String ask(String question, Function<Interruption, InterruptionAnswer> answerer) {
+        requireOpen();
         return turnService.ask(session.id(), question, answerer);
     }
 
     /** As {@link TurnService#ask(SessionId, String, Class, Function)}, in this session. */
     public <T> T ask(String question, Class<T> responseType, Function<Interruption, InterruptionAnswer> answerer) {
+        requireOpen();
         return turnService.ask(session.id(), question, responseType, answerer);
     }
 
@@ -71,6 +76,7 @@ public class SessionHandle implements AutoCloseable {
      * with its answer, or with what it asks in its interruptions.
      */
     public Turn run(SessionTurnRequest request) {
+        requireOpen();
         return turnService.run(request.in(session.id()));
     }
 
@@ -79,11 +85,13 @@ public class SessionHandle implements AutoCloseable {
      * it as it happens, its {@link TurnListener#delta pieces} included; returns at once.
      */
     public TurnId submit(SessionTurnRequest request, TurnListener listener) {
+        requireOpen();
         return turnService.submit(request.in(session.id()), listener);
     }
 
     /** As {@link TurnService#submitResume(SessionId, List)}: answers what waits in this session's tree. */
     public AnswerDelivery submitResume(List<InterruptionAnswer> answers) {
+        requireOpen();
         return turnService.submitResume(session.id(), answers);
     }
 
@@ -98,6 +106,7 @@ public class SessionHandle implements AutoCloseable {
      *                               unfinished, or the waiting thread is interrupted
      */
     public Turn resume(List<InterruptionAnswer> answers) {
+        requireOpen();
         AnswerDelivery delivery = turnService.submitResume(session.id(), answers);
         TurnId turn = delivery.turns().stream().findFirst()
                 .or(() -> turnService.findUnfinishedTurn(session.id()).map(Turn::id))
@@ -107,6 +116,7 @@ public class SessionHandle implements AutoCloseable {
 
     /** As {@link #resume(List)}, for answers that are at hand one by one. */
     public Turn resume(InterruptionAnswer... answers) {
+        requireOpen();
         return resume(List.of(answers));
     }
 
@@ -115,6 +125,7 @@ public class SessionHandle implements AutoCloseable {
      * sub-agent's; empty for an unknown id and for a turn of any other session.
      */
     public Optional<Turn> findTurn(TurnId turnId) {
+        requireOpen();
         return turnService.findTurn(turnId).filter(turn -> isInTree(turn.sessionId()));
     }
 
@@ -132,6 +143,7 @@ public class SessionHandle implements AutoCloseable {
 
     /** The sessions this session's agent opened for its sub-agents, as {@link SessionService#getSubAgentSessions} lists them. */
     public List<Session> getSubAgentSessions() {
+        requireOpen();
         return sessionService.getSubAgentSessions(session.id());
     }
 
@@ -142,6 +154,7 @@ public class SessionHandle implements AutoCloseable {
      * @return the turn told to stop; empty when no turn was underway
      */
     public Optional<TurnId> cancel() {
+        requireOpen();
         Optional<TurnId> unfinished = turnService.findUnfinishedTurn(session.id()).map(Turn::id);
         unfinished.ifPresent(turnService::cancel);
         return unfinished;
@@ -155,6 +168,7 @@ public class SessionHandle implements AutoCloseable {
      *         {@link #ask(String) ask} or {@link #submit} it as a new turn instead
      */
     public Optional<TurnId> steer(String text) {
+        requireOpen();
         return turnService.findUnfinishedTurn(session.id()).map(Turn::id)
                 .filter(turn -> turnService.steer(turn, List.of(ContentPart.text(text))) == Steering.ACCEPTED);
     }
@@ -164,6 +178,7 @@ public class SessionHandle implements AutoCloseable {
      * something waits for an answer.
      */
     public SessionStatus awaitIdle() {
+        requireOpen();
         return turnService.awaitIdle(session.id());
     }
 
@@ -172,34 +187,64 @@ public class SessionHandle implements AutoCloseable {
      * {@code timeout}; {@link SessionStatus#BUSY} when the time limit passed first.
      */
     public SessionStatus awaitIdle(Duration timeout) {
+        requireOpen();
         return turnService.awaitIdle(session.id(), timeout);
     }
 
     /** What was said in this session, as {@link SessionService#getMessages} reads it. */
     public List<TurnMessage> getMessages() {
+        requireOpen();
         return sessionService.getMessages(session.id());
     }
 
     /** Hears this session and every session beneath it, as {@link SessionService#listen} says, until {@link #close}. */
     public void listen(SessionListener sessionListener) {
-        subscriptions.add(sessionService.listen(session.id(), sessionListener));
+        requireOpen();
+        Subscription subscription = sessionService.listen(session.id(), sessionListener);
+        subscriptions.add(subscription);
+        if (!open.get() && subscriptions.remove(subscription)) {
+            subscription.close();     // closed meanwhile: close() may have missed it
+        }
     }
 
     /** Lets go of every listener put on the session here; a second close does nothing. */
     @Override
     public void close() {
         if (open.compareAndSet(true, false)) {
-            subscriptions.forEach(Subscription::close);
-            subscriptions.clear();
+            subscriptions.forEach(subscription -> {
+                if (subscriptions.remove(subscription)) {
+                    subscription.close();
+                }
+            });
             closed.accept(this);
         }
     }
 
+    /**
+     * Fails once the handle is closed: every method that does something in the session calls it
+     * first, the ones a subclass adds too.
+     *
+     * @throws IllegalStateException if the handle is closed
+     */
+    protected void requireOpen() {
+        if (!open.get()) {
+            throw new IllegalStateException("The handle on session " + session.id().value() + " is closed");
+        }
+    }
+
+    /** The id of the session, as it was opened; works on a closed handle too. */
     public SessionId getSessionId() {
         return session.id();
     }
 
+    /**
+     * The session as it stands now, read from the {@link SessionService} — a rename or another agent
+     * included; works on a closed handle too.
+     *
+     * @throws IllegalStateException if the session no longer exists, such as after it was deleted
+     */
     public Session getSession() {
-        return session;
+        return sessionService.findSession(session.id()).orElseThrow(() ->
+                new IllegalStateException("The session " + session.id().value() + " no longer exists"));
     }
 }

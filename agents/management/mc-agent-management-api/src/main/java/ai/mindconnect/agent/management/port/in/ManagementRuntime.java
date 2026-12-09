@@ -31,7 +31,9 @@ public interface ManagementRuntime extends AutoCloseable {
      * This runtime seen from {@code scope}: what is got or done through the view works in its
      * namespace, on behalf of its user, on any thread. The usual way to work in a namespace.
      *
-     * @throws IllegalStateException if the runtime is fixed to another scope
+     * <p>A runtime fixed to one namespace works for any user there: the view acts for the scope's user.
+     *
+     * @throws IllegalStateException if the runtime is fixed to another namespace
      */
     ScopedManagement in(Scope scope);
 
@@ -55,6 +57,8 @@ public interface ManagementRuntime extends AutoCloseable {
      * Runs {@code body} on this thread in {@code scope}: in its namespace, on behalf of its user. For
      * ordinary work {@link #in(Scope)} reads better; this is for a body that needs the scope bound to
      * the thread.
+     *
+     * @throws IllegalStateException if the runtime is fixed to another namespace
      */
     void runIn(Scope scope, Runnable body);
 

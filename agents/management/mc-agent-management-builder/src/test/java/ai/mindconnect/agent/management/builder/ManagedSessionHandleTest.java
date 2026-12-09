@@ -211,6 +211,77 @@ class ManagedSessionHandleTest {
         }
     }
 
+    @Test
+    void a_closed_handle_does_nothing_more_to_its_session() {
+        try (ManagementRuntime runtime = runtime()) {
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            handle.close();
+
+            assertThatThrownBy(() -> handle.ask("Hello?")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> handle.listen(new Heard())).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(handle::fork).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> handle.rename("Too late")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> handle.useAgent("reviewer")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(handle::delete).isInstanceOf(IllegalStateException.class);
+            handle.close();
+            assertThat(handle.getSession().metadata()).as("not renamed").doesNotContainKey(ManagedSession.TITLE);
+            assertThat(runtime.in(Scope.of(ACME)).findManagedSession(handle.getSessionId())).as("not deleted").isPresent();
+        }
+    }
+
+    @Test
+    void a_handle_reads_its_session_as_it_stands_now() {
+        try (ManagementRuntime runtime = runtime()) {
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+
+            handle.rename("Renamed");
+            handle.useAgent("reviewer");
+
+            assertThat(handle.getSession().metadata()).containsEntry(ManagedSession.TITLE, "Renamed");
+            assertThat(handle.getSession().agent().name()).isEqualTo("reviewer");
+            SessionId id = handle.getSessionId();
+            handle.delete();
+            assertThat(handle.getSessionId()).isEqualTo(id);
+            assertThatThrownBy(handle::getSession).isInstanceOf(IllegalStateException.class);
+        }
+    }
+
+    @Test
+    void a_closed_runtime_hands_out_no_handle_and_no_listener() {
+        ManagementRuntime runtime = runtime();
+        ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
+        ManagedSessionHandle handle = acme.openSession("assistant");
+
+        runtime.close();
+
+        assertThatThrownBy(() -> acme.openSession("assistant")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> acme.findManagedSession(handle.getSessionId())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> acme.listen(new Heard())).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(handle::fork).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void a_users_listener_hears_a_fork_opened_as_a_child_once_with_its_parent()
+            throws InterruptedException {
+        try (ManagementRuntime runtime = runtime()) {
+            ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
+            ManagedSessionHandle parent = acme.openSession("assistant");
+            parent.ask("Hello?", APPROVE);
+            Heard heard = new Heard();
+            Subscription subscription = acme.listen(heard);
+
+            SessionId child = acme.sessionManagement().forkAsChild(parent.getSessionId()).id();
+            ManagedSessionHandle onChild = acme.findManagedSession(child).orElseThrow();
+            onChild.ask("And you?", APPROVE);
+
+            await(() -> heard.ended.stream().anyMatch(turn -> turn.sessionId().equals(child)));
+            Thread.sleep(200);      // a second telling, if there were one
+            assertThat(heard.ended).extracting(Turn::sessionId).containsExactly(child);
+            assertThat(heard.lifecycle).extracting(SessionLifecycleEvent::sessionId).doesNotContain(child);
+            subscription.close();
+        }
+    }
+
     /** What a user's listener was told. */
     private static final class Heard implements SessionListener {
 

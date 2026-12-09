@@ -20,7 +20,9 @@ import ai.mindconnect.agent.session.port.in.TurnService;
  * thread it is called.
  *
  * <p>The handle is the runtime's: closing the runtime closes every handle still open, the copies
- * {@link #fork()} hands out included. The runtime makes it; a program only holds it.
+ * {@link #fork()} hands out included. A closed handle does nothing more, as a {@link SessionHandle}:
+ * what is done to the session here throws {@link IllegalStateException} too. The runtime makes it; a
+ * program only holds it.
  */
 public abstract class ManagedSessionHandle extends SessionHandle {
 
@@ -55,11 +57,13 @@ public abstract class ManagedSessionHandle extends SessionHandle {
      * in the same scope.
      */
     public ManagedSessionHandle fork() {
+        requireOpen();
         return handOut(sessionManagement.fork(getSessionId()).id());
     }
 
     /** As {@link SessionManagement#rename}. */
     public ManagedSession rename(String title) {
+        requireOpen();
         return sessionManagement.rename(getSessionId(), title);
     }
 
@@ -70,6 +74,7 @@ public abstract class ManagedSessionHandle extends SessionHandle {
      * @throws IllegalArgumentException if there is no stored agent of that name
      */
     public ManagedSession useAgent(String agentName) {
+        requireOpen();
         AgentId agent = agentManagement.findByName(agentName).orElseThrow(() ->
                 new IllegalArgumentException("There is no agent " + agentName)).id();
         return sessionManagement.useAgent(getSessionId(), agent);
@@ -77,11 +82,13 @@ public abstract class ManagedSessionHandle extends SessionHandle {
 
     /** As {@link SessionManagement#attachFile}. */
     public ManagedSession attachFile(SessionAttachment file) {
+        requireOpen();
         return sessionManagement.attachFile(getSessionId(), file);
     }
 
     /** As {@link SessionManagement#delete}: the session and every session under it are gone, and the handle is closed. */
     public void delete() {
+        requireOpen();
         sessionManagement.delete(getSessionId());
         close();
     }

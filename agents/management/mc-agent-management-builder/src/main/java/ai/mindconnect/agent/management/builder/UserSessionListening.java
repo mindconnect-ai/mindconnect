@@ -25,7 +25,8 @@ import ai.mindconnect.agent.session.port.in.Subscription;
  * on each of the user's sessions at the top of a tree: the ones there are when it starts, each one
  * whose opening it is told, and — before the first turn can run — each one the runtime opens itself.
  * A session's lifecycle is told once, from the user's; the per-session listeners pass on the turns
- * alone.
+ * alone. A session beneath another — a sub-agent's, a fork opened as a child — is heard with its tree
+ * alone, so its turns are told once; what is told about such a session's lifecycle is not passed on.
  */
 final class UserSessionListening implements Subscription {
 
@@ -70,6 +71,9 @@ final class UserSessionListening implements Subscription {
 
     private void told(SessionLifecycleEvent event) {
         if (event instanceof SessionLifecycleEvent.Opened opened) {
+            if (opened.session().parentId().isPresent()) {
+                return;     // heard with the tree it stands in, as one of its sessions
+            }
             if (runtime.sessionService().findSession(opened.sessionId()).isEmpty()) {
                 return;     // of the user's sessions in another namespace
             }
@@ -80,16 +84,24 @@ final class UserSessionListening implements Subscription {
         }
         listener.session(event);
         if (event instanceof SessionLifecycleEvent.Deleted) {
-            Subscription gone = sessions.remove(event.sessionId());
-            if (gone != null) {
-                gone.close();
-            }
+            detach(event.sessionId());
         }
     }
 
     private void attach(SessionId sessionId) {
         if (open.get()) {
             sessions.computeIfAbsent(sessionId, id -> runtime.sessionService().listen(id, new TurnsOnly()));
+            if (!open.get()) {
+                detach(sessionId);      // closed meanwhile: close() may have missed it
+            }
+        }
+    }
+
+    /** Lets go of the listener on a session; whoever removes it closes it, so it is closed once. */
+    private void detach(SessionId sessionId) {
+        Subscription gone = sessions.remove(sessionId);
+        if (gone != null) {
+            gone.close();
         }
     }
 
@@ -105,8 +117,7 @@ final class UserSessionListening implements Subscription {
     public void close() {
         if (open.compareAndSet(true, false)) {
             lifecycle.close();
-            sessions.values().forEach(Subscription::close);
-            sessions.clear();
+            sessions.keySet().forEach(this::detach);
             closed.accept(this);
         }
     }
