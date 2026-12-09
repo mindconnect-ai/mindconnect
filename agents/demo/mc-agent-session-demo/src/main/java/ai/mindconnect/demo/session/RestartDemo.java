@@ -11,6 +11,7 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
@@ -45,8 +46,9 @@ public final class RestartDemo {
 
         SessionId sessionId;
         TurnId waitingTurn;
-        try (SessionRuntime runtime = runtimeOver(dataDirectory)) {
-            sessionId = runtime.sessionService().open(SessionSpec.of(assistant)).id();
+        try (SessionRuntime runtime = runtimeOver(dataDirectory);
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+            sessionId = session.getSessionId();
             String introduction = "My name is Ada and my favourite colour is teal.";
             System.out.println("> " + introduction + "\n" + runtime.turnService().ask(sessionId, introduction));
         }

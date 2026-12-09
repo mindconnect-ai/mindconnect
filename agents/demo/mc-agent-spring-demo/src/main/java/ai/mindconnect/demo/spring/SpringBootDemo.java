@@ -12,8 +12,8 @@ import org.springframework.context.annotation.Bean;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /**
@@ -59,10 +59,11 @@ public class SpringBootDemo {
                     .withDescription("Answers briefly.")
                     .withInstructions("You answer in one sentence.")
                     .withTools("current_time");
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-            String question = "What time is it in Canberra?";
-            System.out.println("> " + question);
-            System.out.println(runtime.turnService().ask(session.id(), question));
+            try (SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+                String question = "What time is it in Canberra?";
+                System.out.println("> " + question);
+                System.out.println(runtime.turnService().ask(session.getSessionId(), question));
+            }
         };
     }
 }

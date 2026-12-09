@@ -13,7 +13,6 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -21,12 +20,12 @@ import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -39,7 +38,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * lead which angle it chose while it works ({@code send_to_parent}).
  *
  * <p>Everything printed comes from one listener of the lead's session, which hears its sub-agents'
- * sessions too ({@code listen(session, …)}): the plan, each hand-out, the sub-agent's
+ * sessions too ({@code session.listen(…)}): the plan, each hand-out, the sub-agent's
  * message, each result, each check, the rework request and the final result.
  *
  * <p>Each {@code run_agent} call opens a new session for the sub-agent under a name the lead gives
@@ -107,16 +106,15 @@ public final class LeadAgentDemo {
                 .agent(translator)
                 // Offered only to the agent that names it: the lead.
                 .tool(MethodTool.of(LeadAgentDemo::houseRuleViolations))
-                .build()) {
-
-            Session session = runtime.sessionService().open(SessionSpec.of(lead));
-            Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.id(), "lead"));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(lead))) {
+            Map<SessionId, String> roleBySession = new ConcurrentHashMap<>(Map.of(session.getSessionId(), "lead"));
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             CompletableFuture<SessionStatus> idle = new CompletableFuture<>();
-            try (Subscription subscription = runtime.sessionService().listen(session.id(), new SessionListener() {
+            session.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
-                    boolean fromLead = event.sessionId().equals(session.id());
+                    boolean fromLead = event.sessionId().equals(session.getSessionId());
                     if (fromLead) {
                         event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
                             leadTurns.put(turnId, leadTurns.size() + 1);
@@ -152,14 +150,14 @@ public final class LeadAgentDemo {
 
                 @Override
                 public void delta(TurnDelta delta) {
-                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.id())) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.getSessionId())) {
                         System.out.print(delta.text());
                     }
                 }
 
                 @Override
                 public void ended(Turn turn) {
-                    if (turn.sessionId().equals(session.id())) {
+                    if (turn.sessionId().equals(session.getSessionId())) {
                         System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(turn.id()), turn.status());
                     }
                 }
@@ -172,14 +170,13 @@ public final class LeadAgentDemo {
                         idle.complete(changed.status());
                     }
                 }
-            })) {
-                String task = "Write a product text for our steel thermos bottle 'Polar' (keeps drinks hot for "
-                        + "12 hours, 0.5 litres, dishwasher-safe) and a German version of it.";
-                System.out.println("> " + task);
-                runtime.turnService().run(TurnRequest.text(session.id(), task));
-                // A sub-agent's message is a turn of its own for the lead: it follows the one above.
-                System.out.printf("%n[session %s]%n", idle.join());
-            }
+            });
+            String task = "Write a product text for our steel thermos bottle 'Polar' (keeps drinks hot for "
+                    + "12 hours, 0.5 litres, dishwasher-safe) and a German version of it.";
+            System.out.println("> " + task);
+            session.run(SessionTurnRequest.text(task));
+            // A sub-agent's message is a turn of its own for the lead: it follows the one above.
+            System.out.printf("%n[session %s]%n", idle.join());
         }
     }
 }

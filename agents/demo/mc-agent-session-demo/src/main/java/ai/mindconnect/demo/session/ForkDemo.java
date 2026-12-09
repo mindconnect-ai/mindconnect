@@ -3,6 +3,7 @@ package ai.mindconnect.demo.session;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -30,24 +31,24 @@ public final class ForkDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .build()) {
-            Session original = runtime.sessionService().open(SessionSpec.of(assistant));
-            System.out.println("[original] " + runtime.turnService().ask(original.id(), "Remember the code word: falcon."));
+                .build();
+             SessionHandle original = runtime.openSession(SessionSpec.of(assistant))) {
+            System.out.println("[original] " + runtime.turnService().ask(original.getSessionId(), "Remember the code word: falcon."));
 
-            Session fork = runtime.sessionService().open(SessionSpec.forkOf(original));
+            try (SessionHandle fork = runtime.openSession(SessionSpec.forkOf(original.getSession()))) {
+                System.out.println("[original] " + runtime.turnService().ask(original.getSessionId(), "Also remember the number 7."));
+                System.out.println("[fork]     " + runtime.turnService().ask(fork.getSessionId(), "Also remember the colour blue."));
 
-            System.out.println("[original] " + runtime.turnService().ask(original.id(), "Also remember the number 7."));
-            System.out.println("[fork]     " + runtime.turnService().ask(fork.id(), "Also remember the colour blue."));
+                String question = "List everything I asked you to remember.";
+                System.out.println("[original] " + runtime.turnService().ask(original.getSessionId(), question));
+                System.out.println("[fork]     " + runtime.turnService().ask(fork.getSessionId(), question));
 
-            String question = "List everything I asked you to remember.";
-            System.out.println("[original] " + runtime.turnService().ask(original.id(), question));
-            System.out.println("[fork]     " + runtime.turnService().ask(fork.id(), question));
-
-            System.out.println("Sessions, newest first:");
-            for (Session session : runtime.sessionService().getSessions(SessionSpec.LOCAL_USER)) {
-                String name = session.id().equals(fork.id()) ? "fork" : "original";
-                System.out.println("  " + session.id().value() + " (" + name + ", "
-                        + runtime.sessionService().getMessages(session.id()).size() + " messages)");
+                System.out.println("Sessions, newest first:");
+                for (Session session : runtime.sessionService().getSessions(SessionSpec.LOCAL_USER)) {
+                    String name = session.id().equals(fork.getSessionId()) ? "fork" : "original";
+                    System.out.println("  " + session.id().value() + " (" + name + ", "
+                            + runtime.sessionService().getMessages(session.id()).size() + " messages)");
+                }
             }
         }
     }

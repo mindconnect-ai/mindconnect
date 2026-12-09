@@ -12,9 +12,9 @@ import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -78,11 +78,11 @@ public final class CompanyHarnessDemo {
                             invocation.call().toolName(), invocation.call().arguments());
                     return BeforeOutcome.proceed(invocation);
                 }))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(companyCoder).inDirectory(workingDirectory));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(companyCoder).inDirectory(workingDirectory))) {
             String question = "A customer asks about SUP-42. What do I tell them?";
             System.out.println("> " + question);
-            System.out.println(runtime.turnService().ask(session.id(), question));
+            System.out.println(runtime.turnService().ask(session.getSessionId(), question));
         }
     }
 }

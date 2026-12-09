@@ -5,8 +5,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.tools.mcp.McpServer;
 import ai.mindconnect.agent.tools.mcp.McpToolResolver;
@@ -51,10 +51,9 @@ class DirectoryBuilderMcpTest {
                 .modelGateway(model)
                 .toolResolver(McpToolResolver.of(McpServer.process("orders", orderServer)))
                 .permissionRule(PermissionRule.allow("orders_order_status"))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT).inDirectory(project));
-
-            assertThat(runtime.turnService().ask(session.id(), "How is A-1002?")).isEqualTo("A-1002 is packed.");
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(ASSISTANT).inDirectory(project))) {
+            assertThat(runtime.turnService().ask(session.getSessionId(), "How is A-1002?")).isEqualTo("A-1002 is packed.");
         }
         assertThat(model.requests().getFirst().toolNames()).contains("orders_order_status");
         assertThat(model.requests().get(1).messages().getLast().text()).contains("packed, ships tomorrow");

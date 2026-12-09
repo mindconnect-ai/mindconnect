@@ -3,9 +3,9 @@ package ai.mindconnect.demo.session;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnAdmission;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -38,13 +38,13 @@ public final class GuardDemo {
                         ? TurnAdmission.refuse("please keep it polite")
                         : TurnAdmission.admit(input.request()))
                 .outputGuard((context, answer) -> answer.withText(answer.text() + " (This is not investment advice.)"))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(advisor));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(advisor))) {
 
             for (String question : List.of("What is a fixed-term deposit?", "Explain it again, you idiot.")) {
                 System.out.println("> " + question);
                 try {
-                    System.out.println(runtime.turnService().ask(session.id(), question));
+                    System.out.println(runtime.turnService().ask(session.getSessionId(), question));
                 } catch (TurnRefusedException refused) {
                     System.out.println("refused: " + refused.reason());
                 }

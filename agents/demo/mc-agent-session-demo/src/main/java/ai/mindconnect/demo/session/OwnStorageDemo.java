@@ -16,6 +16,7 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
@@ -157,14 +158,14 @@ public final class OwnStorageDemo {
                     registry.provide(SessionRepository.class, () -> store);
                     registry.provide(SessionMessageRepository.class, () -> store);
                 }))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "What is the capital of Australia?";
             System.out.println("> " + question);
-            System.out.println(runtime.turnService().ask(session.id(), question));
+            System.out.println(runtime.turnService().ask(session.getSessionId(), question));
 
             System.out.println("In my store: " + store.sessions.size() + " session, its messages:");
-            store.messages.get(session.id()).forEach(stored ->
+            store.messages.get(session.getSessionId()).forEach(stored ->
                     System.out.println("  " + stored.sequence() + " " + stored.message().type() + ": " + stored.message().text()));
         }
     }

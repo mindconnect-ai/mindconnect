@@ -13,9 +13,9 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
@@ -25,7 +25,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -91,18 +91,17 @@ public final class SubAgentDemo {
                 .builtInTools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
                 .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
                 .tool(MethodTool.of(new Warehouse()::inStock))
-                .build()) {
-
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "How many desks do we have in stock, and who invented the standing desk? "
                     + "Look the second up on the web.";
             System.out.println("> " + question);
             CompletableFuture<Turn> over = new CompletableFuture<>();
             // The turn's listener hears the sub-agents the turn waits for too, each in its own session.
-            runtime.turnService().submit(TurnRequest.text(session.id(), question), new TurnListener() {
+            session.submit(SessionTurnRequest.text(question), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
-                    boolean fromAssistant = event.sessionId().equals(session.id());
+                    boolean fromAssistant = event.sessionId().equals(session.getSessionId());
                     switch (event.event()) {
                         case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
                                 System.out.println("  calls " + call.toolName() + " " + call.arguments());
@@ -128,7 +127,7 @@ public final class SubAgentDemo {
                 }
             });
             System.out.printf("%n[turn %s, session %s]%n", over.join().status(),
-                    registry.get(TurnService.class).awaitIdle(session.id(), Duration.ofMinutes(2)));
+                    registry.get(TurnService.class).awaitIdle(session.getSessionId(), Duration.ofMinutes(2)));
         }
     }
 }

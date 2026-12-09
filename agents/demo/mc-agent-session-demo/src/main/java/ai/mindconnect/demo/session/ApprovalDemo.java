@@ -16,14 +16,14 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
@@ -53,14 +53,13 @@ public final class ApprovalDemo {
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .builtInTools(BuiltInTools.in(workspace))
                 .permissionRule(PermissionRule.ask("bash"))
-                .build()) {
-
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             Scanner console = new Scanner(System.in);
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String task = "Write hello.txt containing 'hello', then use bash to count the characters in it.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
+            session.submit(SessionTurnRequest.text(task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     print(event);
@@ -83,7 +82,7 @@ public final class ApprovalDemo {
                                 ? InterruptionAnswer.approve(waiting.id())
                                 : InterruptionAnswer.reject(waiting.id(), "the user said no"));
                     }
-                    runtime.turnService().submitResume(turn.id(), answers);
+                    session.submitResume(answers);
                 }
 
                 @Override

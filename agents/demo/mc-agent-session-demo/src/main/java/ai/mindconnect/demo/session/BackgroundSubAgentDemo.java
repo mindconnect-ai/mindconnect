@@ -10,19 +10,18 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -78,16 +77,15 @@ public final class BackgroundSubAgentDemo {
                 .agent(researcher)
                 // Offered only to the agent that names it: the researcher.
                 .tool(MethodTool.of(BackgroundSubAgentDemo::archiveSearch))
-                .build()) {
-
-            Session session = runtime.sessionService().open(SessionSpec.of(lead));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(lead))) {
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             long start = System.currentTimeMillis();
             CompletableFuture<SessionStatus> idle = new CompletableFuture<>();
-            try (Subscription subscription = runtime.sessionService().listen(session.id(), new SessionListener() {
+            session.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
-                    boolean fromLead = event.sessionId().equals(session.id());
+                    boolean fromLead = event.sessionId().equals(session.getSessionId());
                     if (fromLead) {
                         event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
                             leadTurns.put(turnId, leadTurns.size() + 1);
@@ -109,7 +107,7 @@ public final class BackgroundSubAgentDemo {
 
                 @Override
                 public void delta(TurnDelta delta) {
-                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.id())) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.getSessionId())) {
                         System.out.print(delta.text());
                     }
                 }
@@ -117,7 +115,7 @@ public final class BackgroundSubAgentDemo {
                 // Told for every turn of the tree: the researcher's in the background as well as the lead's.
                 @Override
                 public void ended(Turn turn) {
-                    if (turn.sessionId().equals(session.id())) {
+                    if (turn.sessionId().equals(session.getSessionId())) {
                         System.out.printf("%n%s [lead's turn %d %s]%n", at(), leadTurns.get(turn.id()), turn.status());
                     } else {
                         System.out.printf("%n%s [researcher's turn %s, session %s]%n", at(), turn.status(),
@@ -137,13 +135,12 @@ public final class BackgroundSubAgentDemo {
                 private String at() {
                     return String.format("%5.1fs", (System.currentTimeMillis() - start) / 1000.0);
                 }
-            })) {
-                String task = "Find out in our archive how the company started. Meanwhile: what is 17 times 23?";
-                System.out.println("> " + task);
-                runtime.turnService().run(TurnRequest.text(session.id(), task));
-                // The research arrives as a second lead turn: idle is once that one has ended too.
-                System.out.printf("%n[session %s]%n", idle.join());
-            }
+            });
+            String task = "Find out in our archive how the company started. Meanwhile: what is 17 times 23?";
+            System.out.println("> " + task);
+            session.run(SessionTurnRequest.text(task));
+            // The research arrives as a second lead turn: idle is once that one has ended too.
+            System.out.printf("%n[session %s]%n", idle.join());
         }
     }
 }

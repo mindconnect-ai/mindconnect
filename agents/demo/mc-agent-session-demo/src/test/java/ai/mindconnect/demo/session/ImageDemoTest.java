@@ -23,12 +23,12 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 
 /**
  * What {@link ImageDemo} claims, with a model that keeps what it was asked: the picture it ships as a
@@ -55,17 +55,17 @@ class ImageDemoTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
                 .without(SessionTitleGeneratorPlugin.class)
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("assistant", "any")
-                    .withDescription("Looks.")
-                    .withInstructions("You answer.")));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(AgentDefinition.of("assistant", "any")
+                     .withDescription("Looks.")
+                     .withInstructions("You answer.")))) {
 
             byte[] png;
             try (InputStream resource = ImageDemo.class.getResourceAsStream("/triangle.png")) {
                 png = resource.readAllBytes();
             }
 
-            Turn turn = runtime.turnService().run(new TurnRequest(session.id(),
+            Turn turn = session.run(new SessionTurnRequest(
                     List.of(ContentPart.text(ImageDemo.QUESTION), ContentPart.Image.of(png, "image/png")), Map.of()));
 
             assertThat(turn.status()).isEqualTo(TurnStatus.COMPLETED);

@@ -2,7 +2,6 @@ package ai.mindconnect.demo.session;
 
 import java.util.Map;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
@@ -10,6 +9,7 @@ import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -54,9 +54,9 @@ public final class LoopAndSessionDemo {
             System.out.println("loop:    " + loop.ask(new InMemoryTurnJournal(), question));
         }
 
-        try (SessionRuntime runtime = new SessionRuntimeBuilder().model(model).tool(inStock).build()) {
-            SessionId session = runtime.sessionService().open(SessionSpec.of(assistant)).id();
-            System.out.println("session: " + runtime.turnService().ask(session, question));
+        try (SessionRuntime runtime = new SessionRuntimeBuilder().model(model).tool(inStock).build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+            System.out.println("session: " + runtime.turnService().ask(session.getSessionId(), question));
         }
     }
 }

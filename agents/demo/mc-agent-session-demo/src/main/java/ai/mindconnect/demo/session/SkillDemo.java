@@ -10,14 +10,14 @@ import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
@@ -60,14 +60,13 @@ public final class SkillDemo {
                 .skillDirectory(skills)
                 .skill(SkillDefinition.of("release-notes", "How we write release notes for customers.",
                         "Group the changes under Added, Changed and Fixed, one line each, in plain words."))
-                .build()) {
-
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String task = "Write a commit message for this change: the config loader used to throw a "
                     + "NullPointerException when the file had no API key line; now it falls back to the environment.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
+            session.submit(SessionTurnRequest.text(task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     print(event);

@@ -6,7 +6,7 @@ import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -47,11 +47,10 @@ public final class SessionDemo {
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .tool(MethodTool.of(new Warehouse()::inStock))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-
-            System.out.println(runtime.turnService().ask(session.id(), "How many chairs and desks are in stock?"));
-            System.out.println(runtime.turnService().ask(session.id(), "And how many of both together?"));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+            System.out.println(runtime.turnService().ask(session.getSessionId(), "How many chairs and desks are in stock?"));
+            System.out.println(runtime.turnService().ask(session.getSessionId(), "And how many of both together?"));
         }
     }
 }

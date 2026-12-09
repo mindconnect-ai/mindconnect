@@ -19,6 +19,7 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.mcp.McpServer;
@@ -80,10 +81,12 @@ public final class UserMcpDemo {
                     + " under " + dataDirectory);
 
             UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders"));
-            Session adaSession = runtime.sessionService().open(SessionSpec.of(ada, assistant));
-            System.out.println("2. Switched on for ada; her session is offered " + offered(registry, adaSession, assistant));
-            String question = "What is the status of order A-1002?";
-            System.out.println("   > " + question + "\n   " + runtime.turnService().ask(adaSession.id(), question));
+            try (SessionHandle adaSession = runtime.openSession(SessionSpec.of(ada, assistant))) {
+                System.out.println("2. Switched on for ada; her session is offered "
+                        + offered(registry, adaSession.getSession(), assistant));
+                String question = "What is the status of order A-1002?";
+                System.out.println("   > " + question + "\n   " + runtime.turnService().ask(adaSession.getSessionId(), question));
+            }
 
             userToolService.setEnabled(ada, ordersForAda.id(), false);
             Session adaLater = runtime.sessionService().open(SessionSpec.of(ada, assistant));

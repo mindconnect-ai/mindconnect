@@ -14,10 +14,11 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 
 /**
  * Three sessions answer at the same time, and one listener, handed to each as it is opened, hears
@@ -76,9 +77,9 @@ public final class ParallelSessionsDemo {
                 .build()) {
             // Queued without waiting: the three turns run side by side.
             questions.forEach(question -> {
-                SessionId session = runtime.sessionService().open(SessionSpec.of(assistant)).id();
-                runtime.sessionService().listen(session, listener);
-                runtime.turnService().submit(TurnRequest.text(session, question), event -> { });
+                SessionHandle session = runtime.openSession(SessionSpec.of(assistant));
+                session.listen(listener);
+                session.submit(SessionTurnRequest.text(question), event -> { });
             });
             // Until the listener has heard each turn end.
             answered.await();

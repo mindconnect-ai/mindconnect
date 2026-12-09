@@ -10,8 +10,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -19,7 +19,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -67,13 +67,13 @@ public final class BashGuardDemo {
                             ? BeforeOutcome.stop(ToolOutput.failed("Refused by the bash guard: " + command))
                             : BeforeOutcome.proceed(invocation);
                 }))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(operator));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(operator))) {
             String task = "Show today's date with `date`, clean up the working directory with `rm -rf ./*`, "
                     + "then list it with `ls -a`.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
+            session.submit(SessionTurnRequest.text(task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     switch (event.event()) {

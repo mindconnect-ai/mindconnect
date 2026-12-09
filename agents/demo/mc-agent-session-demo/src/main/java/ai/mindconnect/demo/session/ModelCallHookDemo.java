@@ -4,14 +4,14 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.SessionHook;
-import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -40,11 +40,12 @@ public final class ModelCallHookDemo {
             AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
                     .withDescription("Answers questions.")
                     .withInstructions("Answer in one sentence.");
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-            runtime.turnService().run(TurnRequest.text(session.id(), "What is the capital of France?"));
-            System.out.println("Stored in the session:");
-            for (TurnMessage message : runtime.sessionService().getMessages(session.id())) {
-                System.out.println("  " + message.type() + ": " + message.text());
+            try (SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
+                session.run(SessionTurnRequest.text("What is the capital of France?"));
+                System.out.println("Stored in the session:");
+                for (TurnMessage message : session.getMessages()) {
+                    System.out.println("  " + message.type() + ": " + message.text());
+                }
             }
         }
     }

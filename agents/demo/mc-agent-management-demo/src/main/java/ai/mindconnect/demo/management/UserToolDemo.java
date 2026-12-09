@@ -11,8 +11,8 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.schema.Schema;
@@ -80,8 +80,9 @@ public final class UserToolDemo {
     /** The answer in a new session of the scope's user, opened and asked in the scope's namespace. */
     private static String ask(ManagementRuntime mgmtRuntime, Scope scope, AgentDefinition agent, String question) {
         return mgmtRuntime.runIn(scope, () -> {
-            Session session = mgmtRuntime.sessionService().open(SessionSpec.of(scope.user(), agent));
-            return mgmtRuntime.turnService().ask(session.id(), question);
+            try (SessionHandle session = mgmtRuntime.openSession(SessionSpec.of(scope.user(), agent))) {
+                return mgmtRuntime.turnService().ask(session.getSessionId(), question);
+            }
         });
     }
 }

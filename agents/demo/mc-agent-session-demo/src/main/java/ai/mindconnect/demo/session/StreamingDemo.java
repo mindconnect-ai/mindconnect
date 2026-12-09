@@ -4,14 +4,14 @@ import java.util.concurrent.CompletableFuture;
 
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -40,13 +40,12 @@ public final class StreamingDemo {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "Name the eight planets of the solar system in order from the sun, one per line.";
             System.out.println("> " + question);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.turnService().submit(TurnRequest.text(session.id(), question), new TurnListener() {
+            session.submit(SessionTurnRequest.text(question), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     // The whole steps come here: a tool call, its result, the complete message.

@@ -11,8 +11,8 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -51,9 +51,10 @@ public final class NamespaceDemo {
             for (Scope scope : List.of(acme, globex)) {
                 runtime.runIn(scope, () -> {
                     AgentDefinition assistant = runtime.agentManagement().findByName("assistant").orElseThrow().definition();
-                    Session session = runtime.sessionService().open(SessionSpec.of(anna, assistant));
-                    System.out.println(scope.namespace().value() + ": "
-                            + runtime.turnService().ask(session.id(), "Who do you work for, and what do you make?"));
+                    try (SessionHandle session = runtime.openSession(SessionSpec.of(anna, assistant))) {
+                        System.out.println(scope.namespace().value() + ": "
+                                + runtime.turnService().ask(session.getSessionId(), "Who do you work for, and what do you make?"));
+                    }
                 });
             }
             for (Scope scope : List.of(acme, globex, Scope.local())) {

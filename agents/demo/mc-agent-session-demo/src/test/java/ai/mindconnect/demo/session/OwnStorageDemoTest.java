@@ -11,8 +11,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.StoredMessage;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
@@ -52,15 +52,15 @@ class OwnStorageDemoTest extends SessionStoreContract {
                     registry.provide(SessionRepository.class, () -> store);
                     registry.provide(SessionMessageRepository.class, () -> store);
                 }))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("assistant", "any")
-                    .withDescription("Answers.")
-                    .withInstructions("You answer.")));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(AgentDefinition.of("assistant", "any")
+                     .withDescription("Answers.")
+                     .withInstructions("You answer.")))) {
 
-            assertThat(runtime.turnService().ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
+            assertThat(runtime.turnService().ask(session.getSessionId(), "What is the capital of Australia?")).isEqualTo("Canberra.");
 
-            assertThat(store.sessions).containsKey(session.id());
-            assertThat(store.messages.get(session.id())).extracting(StoredMessage::message)
+            assertThat(store.sessions).containsKey(session.getSessionId());
+            assertThat(store.messages.get(session.getSessionId())).extracting(StoredMessage::message)
                     .extracting(TurnMessage::type, TurnMessage::text)
                     .contains(tuple(TurnMessage.Type.USER, "What is the capital of Australia?"),
                             tuple(TurnMessage.Type.ASSISTANT, "Canberra."));

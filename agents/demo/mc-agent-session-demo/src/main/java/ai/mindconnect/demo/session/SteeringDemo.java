@@ -11,13 +11,13 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -70,15 +70,15 @@ public final class SteeringDemo {
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .tool(MethodTool.of(new PriceList()::priceOf))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(buyer));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(buyer))) {
             String task = "Look up vendors A, B and C and tell me which is the cheapest.";
             String correction = "Leave vendor C out, they went out of business.";
 
             System.out.println("> " + task);
             CountDownLatch firstLookup = new CountDownLatch(1);
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            TurnId turn = runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
+            TurnId turn = session.submit(SessionTurnRequest.text(task), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                     switch (event.event()) {

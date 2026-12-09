@@ -17,10 +17,10 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /**
@@ -62,17 +62,17 @@ class CompanyPolicyDemoTest {
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .without(SessionTitleGeneratorPlugin.class)
                 .permissionRule(PermissionRule.deny("bash"), PermissionRule.ask("file_write"))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(CODER).inDirectory(project))) {
 
-            Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Write notes.txt."));
+            Turn turn = session.run(SessionTurnRequest.text("Write notes.txt."));
 
             assertThat(model.requests().getFirst().toolNames()).contains("file_write").doesNotContain("bash");
             assertThat(turn.waitsForAnswer()).isTrue();
             turn = runtime.turnService().resume(turn.id(), InterruptionAnswer.approveForSession(turn.interruptions().getFirst().id()));
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
-            assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer())
+            assertThat(session.run(SessionTurnRequest.text("Write it again.")).waitsForAnswer())
                     .as("an approval for the session does not count for an ask rule").isTrue();
         }
     }
@@ -90,10 +90,10 @@ class CompanyPolicyDemoTest {
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(model).home(home)
                 .without(SessionTitleGeneratorPlugin.class)
                 .plugin(CompanyPolicyDemo.companyPolicy(companyFile))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(CODER).inDirectory(project));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(CODER).inDirectory(project))) {
 
-            Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), "Write notes.txt."));
+            Turn turn = session.run(SessionTurnRequest.text("Write notes.txt."));
 
             assertThat(model.requests().getFirst().toolNames()).contains("file_write").doesNotContain("bash");
             assertThat(turn.waitsForAnswer()).isTrue();
@@ -105,7 +105,7 @@ class CompanyPolicyDemoTest {
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(project.resolve("notes.txt")).hasContent("hello");
 
-            assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Write it again.")).waitsForAnswer()).isTrue();
+            assertThat(session.run(SessionTurnRequest.text("Write it again.")).waitsForAnswer()).isTrue();
         }
     }
 }

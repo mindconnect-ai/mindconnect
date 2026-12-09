@@ -18,15 +18,15 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.tool.AskUserTool;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
@@ -66,15 +66,14 @@ public final class ToolboxDemo {
                 .skillDirectory(resource("skills"))
                 .agentDirectory(resource("agents"))
                 .permissionRule(PermissionRule.ask("bash"))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(assistant));
-
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             for (String question : List.of(
                     "In which year was Java 1.0 released? Write a note about it to notes.md and show the file with bash.",
                     "Add to the note who created Java, then show the note with bash.")) {
                 System.out.println("> " + question);
                 CompletableFuture<Turn> over = new CompletableFuture<>();
-                runtime.turnService().submit(TurnRequest.text(session.id(), question), new TurnListener() {
+                session.submit(SessionTurnRequest.text(question), new TurnListener() {
                     @Override
                     public void event(TurnEvent event) {
                         print(event);
@@ -90,8 +89,7 @@ public final class ToolboxDemo {
                     // Told after everything the turn said up to its stop; the answers set it going again.
                     @Override
                     public void waiting(Turn turn) {
-                        runtime.turnService().submitResume(turn.id(), turn.interruptions().stream().map(ToolboxDemo::answer)
-                                .toList());
+                        session.submitResume(turn.interruptions().stream().map(ToolboxDemo::answer).toList());
                     }
 
                     @Override

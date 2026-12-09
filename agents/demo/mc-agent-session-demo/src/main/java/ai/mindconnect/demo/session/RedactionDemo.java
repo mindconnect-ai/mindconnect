@@ -9,13 +9,13 @@ import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -54,19 +54,19 @@ public final class RedactionDemo {
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .tool(MethodTool.of(new Mailer()::sendConfirmation))
                 .plugin(redaction)
-                .build()) {
-            // The session's owner is kept from the model too: her login is a name the plugin was not given.
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("alovelace"),
-                    AgentDefinition.of("assistant", "gpt-6-luna")
-                            .withDescription("Confirms contact details.")
-                            .withInstructions("Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
-                                    + "Keep placeholders in square brackets exactly as written.")
-                            .withTools("send_confirmation")));
+                .build();
+             // The session's owner is kept from the model too: her login is a name the plugin was not given.
+             SessionHandle session = runtime.openSession(SessionSpec.of(UserId.of("alovelace"),
+                     AgentDefinition.of("assistant", "gpt-6-luna")
+                             .withDescription("Confirms contact details.")
+                             .withInstructions("Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
+                                     + "Keep placeholders in square brackets exactly as written.")
+                             .withTools("send_confirmation")))) {
 
             String message = "I am Ada Lovelace, login alovelace, e-mail ada@example.com, phone +44 20 7946 0018. "
                     + "Please confirm.";
             System.out.println("user wrote:     " + message);
-            String answer = runtime.turnService().ask(session.id(), message);
+            String answer = runtime.turnService().ask(session.getSessionId(), message);
             System.out.println("model was sent: " + redaction.lastUserMessage());
             System.out.println("user sees:\n" + answer);
 
@@ -76,7 +76,7 @@ public final class RedactionDemo {
             System.out.println("\nuser wrote:     " + again);
             System.out.println("user sees, as it streams:");
             CompletableFuture<Turn> over = new CompletableFuture<>();
-            runtime.turnService().submit(TurnRequest.text(session.id(), again), new TurnListener() {
+            session.submit(SessionTurnRequest.text(again), new TurnListener() {
                 @Override
                 public void event(TurnEvent event) {
                 }
@@ -97,7 +97,7 @@ public final class RedactionDemo {
             System.out.println("\nmodel was sent: " + redaction.lastUserMessage());
 
             System.out.println("\nstored in the session:");
-            for (TurnMessage stored : runtime.sessionService().getMessages(session.id())) {
+            for (TurnMessage stored : session.getMessages()) {
                 // A tool call stores its calls rather than text; the dispatch marker stores nothing to show.
                 String shown = stored.toolCalls().isEmpty() ? stored.text() : stored.toolCalls().stream()
                         .map(call -> call.toolName() + " " + call.arguments()).toList().toString();

@@ -15,12 +15,12 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.domain.ModelCall;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
@@ -28,7 +28,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.BeforeOutcome;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
@@ -87,19 +87,19 @@ public final class CompanyPolicyDemo {
                     }
                     return BeforeOutcome.proceed(call);
                 }))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(coder)
-                    .inDirectory(Files.createTempDirectory("project")));
-            turn(runtime, session, "Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.");
-            turn(runtime, session, "Append ' again' to notes.txt.");
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(coder)
+                     .inDirectory(Files.createTempDirectory("project")))) {
+            turn(session, "Write notes.txt containing 'hello', then show it with `cat notes.txt` in bash.");
+            turn(session, "Append ' again' to notes.txt.");
         }
     }
 
     /** One turn; every approval it waits for is answered "allow always", which holds for nothing here. */
-    private static void turn(SessionRuntime runtime, Session session, String task) {
+    private static void turn(SessionHandle session, String task) {
         System.out.println("> " + task);
         CompletableFuture<Turn> over = new CompletableFuture<>();
-        runtime.turnService().submit(TurnRequest.text(session.id(), task), new TurnListener() {
+        session.submit(SessionTurnRequest.text(task), new TurnListener() {
             @Override
             public void event(TurnEvent event) {
                 print(event);
@@ -121,7 +121,7 @@ public final class CompanyPolicyDemo {
                             + " -> allow always (answered by the demo)");
                     answers.add(InterruptionAnswer.approveForSession(waiting.id()));
                 }
-                runtime.turnService().submitResume(turn.id(), answers);
+                session.submitResume(answers);
             }
 
             @Override

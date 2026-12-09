@@ -12,19 +12,18 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -32,8 +31,8 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * session's listener is told {@code waiting(turn)} for every turn of its tree. The lead hands a
  * restart to an operator with {@code "background": true} and its turn ends; the operator's
  * {@code restart_service} needs approval. No turn of the lead is under way then, and the listener
- * hears the operator's turn wait all the same, and answers it by its id with
- * {@code runtime.turnService().submitResume(turn.id(), …)}. The session's status says the rest: the demo is over
+ * hears the operator's turn wait all the same, and answers it on the lead's session with
+ * {@code session.submitResume(…)}, which finds the operator's turn in the tree. The session's status says the rest: the demo is over
  * when the tree is {@code IDLE} — the operator's result has arrived at the lead and the lead has
  * reported it. An approval nobody answers is rejected after the time limit set here.
  *
@@ -71,22 +70,21 @@ public final class BackgroundApprovalDemo {
                 .tool(MethodTool.of(BackgroundApprovalDemo::restartService))
                 .permissionRule(PermissionRule.ask("restart_service"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, Duration.ofMinutes(10))
-                .build()) {
-
-            Session session = runtime.sessionService().open(SessionSpec.of(lead));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(lead))) {
             CompletableFuture<Void> idle = new CompletableFuture<>();
-            try (Subscription subscription = runtime.sessionService().listen(session.id(), new SessionListener() {
+            session.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     if (event.event() instanceof TurnStreamEvent.ToolCallResult result
-                            && !event.sessionId().equals(session.id())) {
+                            && !event.sessionId().equals(session.getSessionId())) {
                         System.out.printf("[operator's %s] %s%n", result.toolName(), result.result());
                     }
                 }
 
                 @Override
                 public void delta(TurnDelta delta) {
-                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.id())) {
+                    if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.getSessionId())) {
                         System.out.print(delta.text());
                     }
                 }
@@ -102,7 +100,7 @@ public final class BackgroundApprovalDemo {
                         System.out.printf("%n[approval asked in session %s] %s %s%n", asked.sessionId(),
                                 asked.call().toolName(), asked.runsWith());
                     }
-                    runtime.turnService().submitResume(turn.id(), turn.interruptions().stream()
+                    session.submitResume(turn.interruptions().stream()
                             .map(asked -> InterruptionAnswer.approve(asked.id())).toList());
                     System.out.println("[approved]");
                 }
@@ -121,13 +119,12 @@ public final class BackgroundApprovalDemo {
                         }
                     }
                 }
-            })) {
-                String task = "Please restart the billing service.";
-                System.out.println("> " + task);
-                runtime.turnService().run(TurnRequest.text(session.id(), task));
-                // The operator works on in the background; its result arrives as a second lead turn.
-                idle.join();
-            }
+            });
+            String task = "Please restart the billing service.";
+            System.out.println("> " + task);
+            session.run(SessionTurnRequest.text(task));
+            // The operator works on in the background; its result arrives as a second lead turn.
+            idle.join();
         }
     }
 }

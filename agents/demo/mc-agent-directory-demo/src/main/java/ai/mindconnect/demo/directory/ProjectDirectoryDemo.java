@@ -12,17 +12,16 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.session.directory.builder.DirectorySessionRuntimeBuilder;
 import ai.mindconnect.agent.plugin.skill.SkillPlugin;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.TurnRequest;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -108,11 +107,11 @@ public final class ProjectDirectoryDemo {
                 // Commands and file changes ask unless allowed; this project is a temporary directory.
                 .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
                         PermissionRule.allow("file_edit"))
-                .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(coder).inDirectory(project));
+                .build();
+             SessionHandle session = runtime.openSession(SessionSpec.of(coder).inDirectory(project))) {
 
-            Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.id(), coder.name()));
-            try (Subscription subscription = runtime.sessionService().listen(session.id(), new SessionListener() {
+            Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.getSessionId(), coder.name()));
+            session.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
@@ -133,13 +132,12 @@ public final class ProjectDirectoryDemo {
                 public void session(SessionLifecycleEvent event) {
                     // Opened, renamed, status changed: what a list of sessions would show, not this demo.
                 }
-            })) {
-                String task = "A 25 % discount on 80 should give 60, but PriceCalculator gives 80. Fix it, add a "
-                        + "test and propose a commit message.";
-                System.out.println("> " + task);
-                Turn turn = runtime.turnService().run(TurnRequest.text(session.id(), task));
-                System.out.printf("%n%s%n[%s]%n", turn.text(), turn.status());
-            }
+            });
+            String task = "A 25 % discount on 80 should give 60, but PriceCalculator gives 80. Fix it, add a "
+                    + "test and propose a commit message.";
+            System.out.println("> " + task);
+            Turn turn = session.run(SessionTurnRequest.text(task));
+            System.out.printf("%n%s%n[%s]%n", turn.text(), turn.status());
         }
     }
 
