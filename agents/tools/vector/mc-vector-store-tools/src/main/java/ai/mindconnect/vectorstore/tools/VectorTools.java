@@ -57,15 +57,17 @@ public final class VectorTools {
 
     /** Shared bind/availability logic for the three factories. */
     abstract static class BaseFactory implements ToolFactory {
-        protected VectorStores stores;
+        // Set by bind() — on the thread that warms the tools up — and read on any other: volatile.
+        protected volatile VectorStores stores;
         /** What the environment lacked at the bind; said by the registry once an agent names the tool. */
-        private String lacking = "not bound yet";
+        private volatile String lacking = "not bound yet";
 
         @Override public String group() { return "knowledge"; }
 
+        /** One look at the environment: what it lacks, and the stores only where it lacks nothing. */
         @Override public void bind(ToolEnvironment env) {
-            this.stores = VectorStores.fromEnvironment(env).orElse(null);
             this.lacking = DefaultVectorStores.lacking(env).orElse(null);
+            this.stores = lacking == null ? VectorStores.fromEnvironment(env).orElse(null) : null;
         }
 
         @Override public boolean isAvailable() { return stores != null; }
@@ -171,7 +173,7 @@ public final class VectorTools {
                     Map<String, String> metadata = titles.get(i).isBlank()
                             ? Map.of("file", name)
                             : Map.of("file", name, "title", titles.get(i));
-                    chunks.add(new VectorStore.TextChunk(texts.get(i), metadata));
+                    chunks.add(VectorStore.TextChunk.of(texts.get(i)).withMetadata(metadata));
                 }
                 String scopeArg = str(arguments, "scope");
                 VectorStoreInstance.Scope scope = switch (scopeArg == null ? "global" : scopeArg) {

@@ -6,7 +6,6 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
-import ai.mindconnect.agent.session.service.EstimatingTokenCounter;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
@@ -32,7 +31,7 @@ public final class SessionPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provideDefault(ScopeSupplier.class, () -> ScopeSupplier.fixed(Scope.local()));
-        registry.provideDefault(TokenCounter.class, EstimatingTokenCounter::new);
+        registry.provideDefault(TokenCounter.class, () -> TokenCounter.ESTIMATE);
         registry.provideDefault(SessionRepository.class,
                 () -> new InMemorySessionRepository(registry.get(ScopeSupplier.class)));
         registry.provideDefault(SessionMessageRepository.class,

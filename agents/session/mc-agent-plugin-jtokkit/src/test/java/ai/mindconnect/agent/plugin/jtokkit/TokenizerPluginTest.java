@@ -28,5 +28,8 @@ class TokenizerPluginTest {
         assertThat(counter.count("Donaudampfschifffahrtsgesellschaftskapitän"))
                 .as("a long word is several tokens, not one").isGreaterThan(5);
         assertThat(estimated).as("the estimate it replaces goes by length").isNotEqualTo(2);
+        assertThat(counter.name()).as("named by its encoding, what a chunk's version says")
+                .isEqualTo("jtokkit:o200k_base");
+        assertThat(TokenCounter.ESTIMATE.name()).isEqualTo(TokenCounter.class.getName());
     }
 }

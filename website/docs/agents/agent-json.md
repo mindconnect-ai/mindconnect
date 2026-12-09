@@ -92,6 +92,31 @@ Each entry grants the agent one tool.
 | `deferred` | `true` keeps the tool out of the prompt until the agent finds it with `tool_search` — for large tool sets like MCP bundles. An agent gets `tool_search` as soon as one tool is deferred, and it finds only the deferred ones. Default `false`. |
 | `needsApproval` | `true` requires a human to approve every call before it runs (the turn waits for approval). Default `false`. |
 
+#### A tool under another name, with fixed and required parameters
+
+Three keys of `overrides` let an agent use one tool several ways; the tool itself stays as it is.
+`ToolBinding` sets them with `forTool`, `withFixedParameter` and `withRequiredParameter`, and reads
+them back with `tool()`, `fixedParameters()` and `requiredParameters()`.
+
+| Key in `overrides` | What the model sees | What the tool gets |
+| --- | --- | --- |
+| `tool` | the tool under the binding's `name` | the call, under the tool's own name |
+| `fixedParameters` | the parameters without these | these values, whatever the model sent |
+| `requiredParameters` | these among the required parameters | nothing when a call leaves one out: the model reads that it is required and calls again |
+
+```json
+{ "name": "search_invoices",
+  "overrides": { "tool": "search_archive",
+                 "fixedParameters": { "collection": "invoices" },
+                 "requiredParameters": ["year"] } }
+```
+
+`params` and `requiredParams`, the keys from before @mc.version@, are still read. The keys work the
+same on every level, also for the tools a session brings of its own (`skill`, the sub-agent tools,
+`fetch_tool_result`, …). What happens when a binding names a tool there is not depends on the level
+([Capabilities: tool bindings](./capabilities.md#tool-bindings)). Permission rules and remembered
+approvals name the tool, never the alias ([who may call a tool](./approvals.md#which-calls-ask)).
+
 :::tip Editing in the UI
 You don't have to hand-edit JSON — the [Admin UI → Agents](./admin-ui/agents.md)
 section creates, edits, copies and configures all of this. The JSON is the seed

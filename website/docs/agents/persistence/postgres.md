@@ -43,7 +43,8 @@ What happens on start:
 
 A store reaches its database through a data source from the `DataSourceService` (module
 `mc-jdbc-plugin`). The default one is `datasource.url`, `.username`, `.password` and `.pool-size`
-(default 10), formerly `postgres.*`; in code a `DataSourceSetting`:
+(default 10), formerly `postgres.*`; in code a `DataSourceSetting` (a fragment; the settings demo's
+tests make theirs the same way, in `DemoDatabase`):
 
 ```java
 DataSourceSetting.of("jdbc:postgresql://db/app", "app", password)

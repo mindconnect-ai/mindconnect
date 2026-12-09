@@ -114,6 +114,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
     public Optional<ManagedSessionHandle> findSession(SessionId sessionId) {
         Scope scope = getScope();
         return runtime.callIn(scope, () -> runtime.sessionService().findSession(sessionId)
+                .filter(session -> PluginManagementRuntime.sees(scope, session))
                 .map(session -> runtime.handOut(scope, session)));
     }
 

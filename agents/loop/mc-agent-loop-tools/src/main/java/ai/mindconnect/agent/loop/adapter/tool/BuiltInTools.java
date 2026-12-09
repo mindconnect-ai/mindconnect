@@ -9,6 +9,7 @@ import java.util.function.Predicate;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
+import ai.mindconnect.agent.tool.service.UnavailableToolWarning;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Setting;
 
@@ -63,8 +64,17 @@ public final class BuiltInTools {
      * builders call with the settings they were given. Closing the resolver closes the tools.
      */
     public ToolRegistryResolver resolver(Function<Setting<?>, Object> settings) {
+        return resolver(settings, new UnavailableToolWarning());
+    }
+
+    /**
+     * The same, saying an unavailable tool an agent names through {@code warning}: the runtime's, which
+     * its tool registry says through as well, so that the two say it once.
+     */
+    public ToolRegistryResolver resolver(Function<Setting<?>, Object> settings, UnavailableToolWarning warning) {
         ToolEnvironment environment = MapToolEnvironment.builder()
                 .service(JsonMapperFactory.class, new JsonMapperFactory(List.of()))
+                .service(UnavailableToolWarning.class, warning)
                 .string(ToolEnvironment.DEFAULT_BASE_DIR, workspace == null ? null : workspace.toString())
                 .settings(settings)
                 .build();

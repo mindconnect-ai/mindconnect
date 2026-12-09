@@ -25,7 +25,17 @@ public final class JtokkitTokenizerPlugin implements Plugin {
         registry.provide(TokenCounter.class, () -> {
             // Built once, on first use: loading an encoding's vocabulary is not cheap.
             Encoding encoding = Encodings.newDefaultEncodingRegistry().getEncoding(EncodingType.O200K_BASE);
-            return text -> text == null || text.isEmpty() ? 0 : encoding.countTokens(text);
+            return new TokenCounter() {
+                @Override
+                public int count(String text) {
+                    return text == null || text.isEmpty() ? 0 : encoding.countTokens(text);
+                }
+
+                @Override
+                public String name() {
+                    return "jtokkit:" + encoding.getName();
+                }
+            };
         });
     }
 }

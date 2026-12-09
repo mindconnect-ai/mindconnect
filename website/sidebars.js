@@ -101,6 +101,7 @@ const sidebars = {
           label: 'Concepts',
           items: [
             'agents/architecture',
+            'agents/plugins',
             'agents/prompt-renderer',
             'agents/how-it-compares',
           ],
@@ -112,6 +113,7 @@ const sidebars = {
             'agents/capabilities',
             'agents/modules',
             'agents/built-in-tools',
+            'agents/hook-points',
             'agents/bundled-agents',
             'agents/agent-json',
             'agents/llm-config-json',

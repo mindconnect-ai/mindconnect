@@ -122,7 +122,7 @@ ones do: [Built-in tools](./built-in-tools.md).
 | `mc-mcp-gateway-pg` | The gateway's registrations and discovery cache on Postgres. | — |
 | `mc-mcp-proxy` | One MCP server over stdio or streamable HTTP. | MCP Java SDK, Jackson |
 | `mc-agent-tools-mcp` | Every registered server's tools as agent tools, one `MultiToolProvider`. | — |
-| `mc-vector-store-tools` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, … | Jackson |
+| `mc-vector-store-tools` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, …; `TextChunker` and `DefaultChunker`, which splits text by the runtime's `TokenCounter`. | Jackson |
 
 ### `vectorstore/`
 

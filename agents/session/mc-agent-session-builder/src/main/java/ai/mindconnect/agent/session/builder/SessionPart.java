@@ -26,6 +26,7 @@ import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
+import ai.mindconnect.agent.tool.service.UnavailableToolWarning;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.session.port.out.InputGuard;
 import ai.mindconnect.agent.session.port.out.OutputGuard;
@@ -81,7 +82,9 @@ final class SessionPart {
      */
     void addTools(BuiltInTools tools) {
         builtInTools.add(registry -> {
-            ToolRegistryResolver resolver = tools.resolver(registry::setting);
+            // One warning per runtime for a tool an agent names and neither these nor the tool registry can make.
+            registry.provideDefault(UnavailableToolWarning.class, UnavailableToolWarning::new);
+            ToolRegistryResolver resolver = tools.resolver(registry::setting, registry.get(UnavailableToolWarning.class));
             own(resolver);
             return new BoundSessionToolResolver((agent, session) -> resolver.forCaller(ToolCallScope.ofSession(
                     session.userId(), session.id(), session.directories())));
