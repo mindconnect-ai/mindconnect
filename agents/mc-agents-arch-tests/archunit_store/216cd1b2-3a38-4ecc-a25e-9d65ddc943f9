@@ -1,9 +1,5 @@
-ai.mindconnect.adminui.ui.controller.LlmConfigUiController has more than 30 methods
-ai.mindconnect.adminui.ui.controller.VectorStoreUiController has more than 30 methods
-ai.mindconnect.agent.builder.AgentRuntime has more than 30 methods
-ai.mindconnect.agent.builder.AgentRuntimeBuilder has more than 30 methods
-ai.mindconnect.agent.runtime.service.AgentSessionService has more than 30 methods
-ai.mindconnect.agent.starter.runtime.AgentRuntimeAutoConfiguration has more than 30 methods
+ai.mindconnect.agent.starter.runtime.engine.RuntimeEngineAutoConfiguration has more than 30 methods
+ai.mindconnect.agentrest.controller.AgentApiController has more than 30 methods
 ai.mindconnect.calendar.caldav.ICalendar has more than 30 methods
 ai.mindconnect.chatui.ui.component.TaskCardComponent has more than 30 methods
 ai.mindconnect.chatui.ui.controller.ChatUiController has more than 30 methods
