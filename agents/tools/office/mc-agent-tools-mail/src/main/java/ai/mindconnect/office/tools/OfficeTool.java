@@ -89,20 +89,26 @@ public final class OfficeTool implements Tool {
         return new ToolDefinition(name, description, schema);
     }
 
+    /** A refusal or a fault is a failed output, with the same text the model reads either way. */
     @Override
     public ToolOutput execute(ToolCall call) {
-        return ToolOutput.ok(execute(call.arguments()));
+        return run(call.arguments());
     }
 
+    /** The text the model reads, whether the call worked or not. */
     public String execute(Map<String, Object> arguments) {
+        return run(arguments).text();
+    }
+
+    private ToolOutput.Completed run(Map<String, Object> arguments) {
         try {
-            return work.apply(arguments == null ? Map.of() : arguments);
+            return new ToolOutput.Completed(work.apply(arguments == null ? Map.of() : arguments), false);
         } catch (Refused e) {
-            return "Error: " + e.getMessage();
+            return new ToolOutput.Completed("Error: " + e.getMessage(), true);
         } catch (RuntimeException e) {
             log.warn("{} failed", name, e);
             String why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            return "Error: " + name + " failed: " + why;
+            return new ToolOutput.Completed("Error: " + name + " failed: " + why, true);
         }
     }
 

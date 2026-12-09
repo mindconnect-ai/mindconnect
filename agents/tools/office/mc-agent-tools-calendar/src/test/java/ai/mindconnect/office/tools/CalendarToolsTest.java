@@ -95,7 +95,7 @@ class CalendarToolsTest {
 
         private static CalendarEvent event(String id, EventDraft draft) {
             return new CalendarEvent(id, "main", draft.title(), draft.when(), draft.location(), null,
-                    draft.attendees(), draft.notes(), false, draft.reminders());
+                    draft.attendees(), draft.notes(), false, draft.reminders(), false);
         }
 
         EventDraft last() {

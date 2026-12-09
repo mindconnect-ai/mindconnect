@@ -333,6 +333,27 @@ class CalDavCalendarStoreTest {
                 .contains("<c:expand start=\"20260921T000000Z\" end=\"20261005T000000Z\"/>");
         assertThat(events).extracting(e -> e.when().start()).containsExactly(
                 Instant.parse("2026-09-23T08:00:00Z"), Instant.parse("2026-09-30T08:00:00Z"));
+        // Each occurrence carries the series' UID: deleting by it would take the whole series.
+        assertThat(events).allMatch(CalendarEvent::recurring);
+    }
+
+    @Test
+    void deleting_one_occurrence_writes_the_series_back_without_it_and_deletes_no_file() {
+        dav.answers("<d:multistatus xmlns:d=\"DAV:\"/>")
+                .answer(200, "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:weekly\r\nSUMMARY:Jour fixe\r\n"
+                        + "DTSTART;TZID=Europe/Zurich:20260923T100000\r\nDTEND;TZID=Europe/Zurich:20260923T110000\r\n"
+                        + "RRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n", "\"v1\"")
+                .answer(204, "", null);
+
+        store("/dav/me/calendar/").deleteOccurrence(null, "weekly",
+                EventTime.at(Instant.parse("2026-09-30T08:00:00Z"), Instant.parse("2026-09-30T09:00:00Z")));
+
+        assertThat(dav.calls()).isEqualTo(3);
+        assertThat(dav.call(2).method()).isEqualTo("PUT");
+        assertThat(dav.call(2).path()).endsWith("/weekly.ics");
+        assertThat(dav.call(2).ifMatch()).isEqualTo("\"v1\"");
+        assertThat(dav.call(2).body()).contains("RRULE:FREQ=WEEKLY")
+                .contains("EXDATE;TZID=Europe/Zurich:20260930T100000");
     }
 
     @Test

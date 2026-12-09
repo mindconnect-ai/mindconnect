@@ -4,6 +4,7 @@ import ai.mindconnect.calendar.domain.CalendarEvent;
 import ai.mindconnect.calendar.port.out.CalendarStore;
 import ai.mindconnect.calendar.domain.CalendarStoreException;
 import ai.mindconnect.calendar.domain.EventDraft;
+import ai.mindconnect.calendar.domain.EventTime;
 import ai.mindconnect.calendar.domain.ReminderSupport;
 import ai.mindconnect.calendar.domain.UserCalendar;
 
@@ -179,6 +180,18 @@ public final class CalDavCalendarStore implements CalendarStore {
         URI calendar = calendar(calendarId);
         CalDavClient.Resource file = locate(calendar, eventId);
         dav.delete(account, file.url(), file.etag());
+        read.remove(key(calendar, eventId));
+    }
+
+    /**
+     * The series' file again, with the occurrence excluded ({@link ICalendar#exclude}) —
+     * written with {@code If-Match}, as a change is.
+     */
+    @Override
+    public void deleteOccurrence(String calendarId, String eventId, EventTime occurrence) {
+        URI calendar = calendar(calendarId);
+        CalDavClient.Resource file = locate(calendar, eventId);
+        dav.put(account, file.url(), ICalendar.exclude(file.body(), occurrence, zone), file.etag());
         read.remove(key(calendar, eventId));
     }
 

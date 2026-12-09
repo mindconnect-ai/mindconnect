@@ -3,6 +3,7 @@ package ai.mindconnect.calendar.port.out;
 import ai.mindconnect.calendar.domain.CalendarEvent;
 import ai.mindconnect.calendar.domain.CalendarStoreException;
 import ai.mindconnect.calendar.domain.EventDraft;
+import ai.mindconnect.calendar.domain.EventTime;
 import ai.mindconnect.calendar.domain.ReminderSupport;
 import ai.mindconnect.calendar.domain.UserCalendar;
 
@@ -72,6 +73,16 @@ public interface CalendarStore extends AutoCloseable {
     /** Removes an entry; for a meeting the user organised, the provider tells the attendees. */
     default void delete(String calendarId, String eventId) {
         throw new CalendarStoreException("This calendar cannot delete entries.");
+    }
+
+    /**
+     * Removes one occurrence of a recurring entry and keeps the others, for an
+     * entry whose id names the whole series ({@link CalendarEvent#recurring()}).
+     *
+     * @param occurrence when the occurrence is, as {@link #events} listed it
+     */
+    default void deleteOccurrence(String calendarId, String eventId, EventTime occurrence) {
+        throw new CalendarStoreException("This calendar cannot delete one occurrence of a series.");
     }
 
     @Override

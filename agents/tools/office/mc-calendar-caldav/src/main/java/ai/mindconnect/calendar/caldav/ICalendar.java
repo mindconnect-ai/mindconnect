@@ -101,10 +101,13 @@ final class ICalendar {
         }
         String organiser = address(firstLine(own, "ORGANIZER"));
         boolean cancelled = "CANCELLED".equalsIgnoreCase(value(own, "STATUS"));
+        // The series itself, or one of its occurrences as the server expands them: either way the UID is the series'.
+        boolean recurring = value(own, "RRULE") != null || value(own, "RDATE") != null
+                || value(own, "RECURRENCE-ID") != null;
         return new CalendarEvent(uid == null || uid.isBlank() ? id : uid, calendarId,
                 summary == null || summary.isBlank() ? "(no title)" : text(summary),
                 when, text(value(own, "LOCATION")), organiser, attendees,
-                text(value(own, "DESCRIPTION")), cancelled, reminders(parts.alarms()));
+                text(value(own, "DESCRIPTION")), cancelled, reminders(parts.alarms()), recurring);
     }
 
     /** A {@code VEVENT}'s own lines, and apart from them each {@code VALARM} nested in it. */
@@ -409,6 +412,92 @@ final class ICalendar {
             if (!dropped.contains(i)) out.append(raw.get(i)).append("\r\n");
         }
         return out.toString();
+    }
+
+    /**
+     * The series without one occurrence: an {@code EXDATE} in the series'
+     * {@code VEVENT}, and the occurrence's own {@code VEVENT} taken out when
+     * it was changed on its own. Everything else stays as the server holds it.
+     *
+     * <p>An occurrence changed on its own is matched by where it is now or by
+     * the {@code RECURRENCE-ID} it replaces, and that {@code RECURRENCE-ID} is
+     * what is excluded; any other by its start, written as the series'
+     * {@code DTSTART} is — a day, UTC, in its {@code TZID}, or floating.
+     *
+     * @param occurrence the occurrence as the server listed it
+     * @throws CalDavException when the file holds no recurring series
+     */
+    static String exclude(String original, EventTime occurrence, ZoneId local) {
+        List<String> raw = logicalLines(original);
+        int masterStart = -1;
+        String exdate = null;
+        java.util.Set<Integer> dropped = new java.util.HashSet<>();
+        for (int i = 0; i < raw.size(); i++) {
+            if (!unfoldedName(raw.get(i)).equals("BEGIN") || !valueOf(unfold(raw.get(i))).equalsIgnoreCase("VEVENT")) {
+                continue;
+            }
+            int close = closing(raw, i);
+            if (close < 0) break;
+            StringBuilder flat = new StringBuilder();
+            String recurrenceId = null;
+            String start = null;
+            int startAt = -1;
+            boolean rule = false;
+            for (int n : topLevel(raw, i, close)) {
+                String line = unfold(raw.get(n));
+                flat.append(line).append('\n');
+                switch (unfoldedName(line)) {
+                    case "RECURRENCE-ID" -> recurrenceId = line;
+                    case "DTSTART" -> {
+                        start = line;
+                        startAt = n;
+                    }
+                    case "RRULE", "RDATE" -> rule = true;
+                    default -> { }
+                }
+            }
+            if (recurrenceId == null) {
+                if (rule && startAt >= 0) {
+                    masterStart = startAt;
+                    if (exdate == null) exdate = exdateLike(start, occurrence, local);
+                }
+            } else {
+                CalendarEvent changed = event(flat.toString(), "", "", local);
+                boolean replaces = isDate(recurrenceId) ? occurrence.allDay()
+                        && Objects.equals(day(valueOf(recurrenceId)), occurrence.startDate())
+                        : !occurrence.allDay() && Objects.equals(instant(recurrenceId, local), occurrence.start());
+                if (replaces || changed != null && changed.when().equals(occurrence)) {
+                    exdate = "EXDATE" + recurrenceId.substring("RECURRENCE-ID".length());
+                    for (int n = i; n <= close; n++) dropped.add(n);
+                }
+            }
+            i = close;
+        }
+        if (masterStart < 0) {
+            throw new CalDavException("The appointment on the server is not a recurring series.", 0, null);
+        }
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < raw.size(); i++) {
+            if (!dropped.contains(i)) out.append(raw.get(i)).append("\r\n");
+            if (i == masterStart) out.append(exdate).append("\r\n");
+        }
+        return out.toString();
+    }
+
+    /** An {@code EXDATE} for {@code occurrence} written the way {@code dtstart} writes the series' start. */
+    private static String exdateLike(String dtstart, EventTime occurrence, ZoneId local) {
+        if (isDate(dtstart)) {
+            return "EXDATE;VALUE=DATE:" + DAY.format(occurrence.allDay() ? occurrence.startDate()
+                    : occurrence.start().atZone(local).toLocalDate());
+        }
+        Instant start = occurrence.allDay() ? occurrence.startDate().atStartOfDay(local).toInstant() : occurrence.start();
+        if (valueOf(dtstart).endsWith("Z")) return "EXDATE:" + STAMP.format(start);
+        ZoneId zone = zoneOf(dtstart, local);
+        String name = dtstart.substring(0, dtstart.indexOf(':'));
+        int at = name.toUpperCase(Locale.ROOT).indexOf(";TZID=");
+        int end = at < 0 ? -1 : name.indexOf(';', at + 1);
+        String tzid = at < 0 ? "" : name.substring(at, end < 0 ? name.length() : end);
+        return "EXDATE" + tzid + ":" + LOCAL.format(start.atZone(zone));
     }
 
     /**
