@@ -138,6 +138,20 @@ class RepositoryAgentManagementTest {
         assertThat(resolver.all()).extracting(AgentDefinition::name).containsExactly("researcher");
     }
 
+    @org.junit.jupiter.api.Test
+    void an_agent_file_that_is_no_agent_any_more_is_left_out_and_the_others_are_listed() throws Exception {
+        Path base = directory.resolve(String.valueOf(System.nanoTime()));
+        AgentManagement agents = new RepositoryAgentManagement(new FileAgentRepository(base,
+                new JsonMapperFactory(List.of()).create().registerModule(new JavaTimeModule()), NAMESPACES));
+        ManagedAgent kept = agents.create(ManagedAgent.of(definition("researcher")));
+        Path stored = base.resolve("test").resolve("managed-agents").resolve(kept.id().value() + ".json");
+        // An agent stored before every agent had to name its model.
+        java.nio.file.Files.writeString(stored.resolveSibling("without-model.json"),
+                java.nio.file.Files.readString(stored).replaceAll("\"model\"\\s*:\\s*\"small\"", "\"model\" : null"));
+
+        assertThat(agents.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("researcher");
+    }
+
     /** The definition as it is stored: with its agent's id in its metadata. */
     private static AgentDefinition identified(AgentDefinition definition, AgentId id) {
         Map<String, Object> metadata = new java.util.HashMap<>(definition.metadata());

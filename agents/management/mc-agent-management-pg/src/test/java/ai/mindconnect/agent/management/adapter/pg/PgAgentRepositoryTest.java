@@ -117,4 +117,16 @@ class PgAgentRepositoryTest {
                 + " WHERE id = ?))", Long.class, created.id().value()))
                 .as("name, description, instructions, model settings, tools, rounds, metadata").isEqualTo(7L);
     }
+
+    @Test
+    void a_row_that_is_no_agent_any_more_is_left_out_and_the_others_are_listed() {
+        AgentManagement agents = in("a");
+        agents.create(ManagedAgent.of(definition("researcher")));
+        ManagedAgent broken = agents.create(ManagedAgent.of(definition("writer")));
+        // An agent stored before every agent had to name its model.
+        sql.update("UPDATE mc_managed_agent SET doc = jsonb_set(doc, '{definition,modelSettings,model}', 'null') "
+                + "WHERE id = ?", broken.id().value());
+
+        assertThat(agents.getAgents()).extracting(agent -> agent.definition().name()).containsExactly("researcher");
+    }
 }

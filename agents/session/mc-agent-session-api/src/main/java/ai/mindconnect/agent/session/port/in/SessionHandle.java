@@ -5,7 +5,8 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.session.domain.Session;
 
-import java.util.Optional;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 
 public class SessionHandle implements AutoCloseable{
@@ -13,7 +14,7 @@ public class SessionHandle implements AutoCloseable{
     private SessionService sessionService;
     private TurnService turnService;
     private Session session;
-    private Optional<Subscription> subscription = Optional.empty();
+    private final List<Subscription> subscriptions = new CopyOnWriteArrayList<>();
 
     public SessionHandle(SessionService sessionService, TurnService turnService, Session session) {
         this.sessionService = sessionService;
@@ -30,12 +31,13 @@ public class SessionHandle implements AutoCloseable{
     }
 
     public void listen(SessionListener sessionListener) {
-        this.subscription = Optional.ofNullable(this.sessionService.listen(this.session.id(), sessionListener));
+        this.subscriptions.add(this.sessionService.listen(this.session.id(), sessionListener));
     }
 
     @Override
     public void close() throws Exception {
-        this.subscription.ifPresent(Subscription::close);
+        this.subscriptions.forEach(Subscription::close);
+        this.subscriptions.clear();
     }
 
     public SessionId getSessionId() {
