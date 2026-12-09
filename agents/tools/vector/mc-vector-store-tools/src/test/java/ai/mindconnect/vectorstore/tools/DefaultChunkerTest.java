@@ -94,14 +94,107 @@ class DefaultChunkerTest {
     void the_overlap_must_be_less_than_the_maximum_whatever_order_they_are_set_in() {
         assertThat(DefaultChunker.of(WORDS).withMaxTokens(60).withOverlapTokens(0).chunk("a b")).containsExactly("a b");
         assertThat(DefaultChunker.of(WORDS).withOverlapTokens(0).withMaxTokens(60).chunk("a b")).containsExactly("a b");
+        assertThat(DefaultChunker.of(WORDS).withOverlapTokens(100).withMaxTokens(200).chunk("a b"))
+                .as("an overlap set before a maximum it is less than").containsExactly("a b");
 
-        assertThatThrownBy(() -> chunker(4, 4)).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("overlapTokens (4) must be less than maxTokens (4)");
-        assertThatThrownBy(() -> DefaultChunker.of(WORDS).withOverlapTokens(10).withMaxTokens(10))
-                .isInstanceOf(IllegalArgumentException.class);
+        DefaultChunker overlapFirst = DefaultChunker.of(WORDS).withOverlapTokens(100).withMaxTokens(60);
+        DefaultChunker maximumFirst = DefaultChunker.of(WORDS).withMaxTokens(60).withOverlapTokens(100);
+        for (DefaultChunker refused : java.util.List.of(overlapFirst, maximumFirst, chunker(4, 4))) {
+            assertThatThrownBy(() -> refused.chunk("a b")).isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("must be less than maxTokens");
+            assertThatThrownBy(refused::version).isInstanceOf(IllegalStateException.class);
+        }
+        assertThat(DefaultChunker.of(WORDS).withOverlapTokens(100).withMaxTokens(60).withMaxTokens(200).version())
+                .as("valid once the maximum is raised").endsWith(":200:100");
         assertThatThrownBy(() -> chunker(0, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> chunker(4, -1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DefaultChunker.of(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void a_sentence_too_long_for_a_chunk_is_cut_at_its_lines_before_its_words() {
+        String text = "one two\nthree four five\nsix";
+
+        assertThat(chunker(3, 0).chunk(text)).containsExactly("one two", "three four five", "six");
+    }
+
+    @Test
+    void cjk_sentences_end_at_their_full_stops_without_a_blank() {
+        TokenCounter characters = String::length;
+        DefaultChunker chunker = DefaultChunker.of(characters).withMaxTokens(8).withOverlapTokens(0);
+
+        assertThat(chunker.chunk("今天天气很好。我们去公园吧！你来吗？好．")).containsExactly("今天天气很好。", "我们去公园吧！", "你来吗？好．");
+    }
+
+    @Test
+    void a_cut_never_parts_the_two_chars_of_an_emoji() {
+        TokenCounter chars = String::length;
+        DefaultChunker chunker = DefaultChunker.of(chars).withMaxTokens(4).withOverlapTokens(0);
+        String emoji = "\uD83D\uDE00";
+
+        java.util.List<String> chunks = chunker.chunk("abc" + emoji + "def" + emoji);
+
+        assertThat(String.join("", chunks)).isEqualTo("abc" + emoji + "def" + emoji);
+        assertThat(chunks).allSatisfy(chunk -> {
+            assertThat(Character.isHighSurrogate(chunk.charAt(chunk.length() - 1))).as(chunk).isFalse();
+            assertThat(Character.isLowSurrogate(chunk.charAt(0))).as(chunk).isFalse();
+        });
+    }
+
+    @Test
+    @org.junit.jupiter.api.Timeout(10)
+    void a_megabyte_without_a_blank_is_cut_counting_windows_not_the_rest_each_time() {
+        java.util.concurrent.atomic.AtomicLong counted = new java.util.concurrent.atomic.AtomicLong();
+        TokenCounter counting = text -> {
+            counted.addAndGet(text.length());
+            return TokenCounter.ESTIMATE.count(text);
+        };
+        String text = "x".repeat(1 << 20);
+
+        java.util.List<String> chunks = DefaultChunker.of(counting).withMaxTokens(800).withOverlapTokens(0).chunk(text);
+
+        assertThat(String.join("", chunks)).isEqualTo(text);
+        assertThat(chunks).allSatisfy(chunk -> assertThat(TokenCounter.ESTIMATE.count(chunk)).isLessThanOrEqualTo(800));
+        assertThat(counted.get()).as("characters counted, a few times the text").isLessThan(20L << 20);
+    }
+
+    @Test
+    void the_estimate_fills_a_chunk_of_short_words_counting_them_joined() {
+        String text = ("a b c d e f g h i j ".repeat(100)).strip();      // 1999 characters: 500 tokens joined
+
+        java.util.List<String> chunks = DefaultChunker.of(TokenCounter.ESTIMATE).withMaxTokens(100).withOverlapTokens(0)
+                .chunk(text);
+
+        assertThat(chunks).allSatisfy(chunk -> assertThat(TokenCounter.ESTIMATE.count(chunk)).isLessThanOrEqualTo(100));
+        assertThat(chunks).as("about 500 / 100, not one word a token").hasSizeLessThanOrEqualTo(6);
+        assertThat(String.join(" ", chunks)).isEqualTo(text);
+    }
+
+    @Test
+    void the_overlap_of_short_words_is_counted_joined_too() {
+        java.util.List<String> words = new java.util.ArrayList<>();
+        for (char first = 'a'; first <= 'h'; first++) {
+            for (char second = 'a'; second <= 'z'; second++) {
+                words.add("" + first + second);
+            }
+        }
+        String text = String.join(" ", words);      // two letters and a blank: three quarters of a token each
+
+        java.util.List<String> chunks = DefaultChunker.of(TokenCounter.ESTIMATE).withMaxTokens(40).withOverlapTokens(20)
+                .chunk(text);
+
+        String first = chunks.get(0);
+        String second = chunks.get(1);
+        int shared = 0;
+        for (int length = 1; length <= second.length(); length++) {
+            if (first.endsWith(second.substring(0, length))) {
+                shared = length;
+            }
+        }
+        String overlap = second.substring(0, shared);
+        assertThat(TokenCounter.ESTIMATE.count(overlap)).isLessThanOrEqualTo(20);
+        assertThat(overlap.split(" ")).as("more words than one a token").hasSizeGreaterThan(20);
+        assertThat(chunks).allSatisfy(chunk -> assertThat(TokenCounter.ESTIMATE.count(chunk)).isLessThanOrEqualTo(40));
     }
 
     @Test

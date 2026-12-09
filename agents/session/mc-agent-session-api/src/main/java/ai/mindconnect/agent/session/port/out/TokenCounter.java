@@ -1,6 +1,9 @@
 package ai.mindconnect.agent.session.port.out;
 
+import java.lang.reflect.Proxy;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 
@@ -24,13 +27,20 @@ public interface TokenCounter {
 
     /**
      * Which counter this is, the same from run to run: what a chunk's version names, so that a text is
-     * cut again when the counter changes. By default the class — for a lambda the class that defines it;
-     * a counter that can count in more than one way names the way it counts, such as its encoding.
+     * cut again when the counter changes. By default the class; for a lambda the class that defines it,
+     * for a JDK proxy ({@link Proxy}) the interfaces it stands for — not the generated class, whose
+     * number changes from run to run. That default cannot tell two lambdas of one class or two proxies
+     * apart: a counter that can count in more than one way — an encoding, a model, a setting — must
+     * override this and name the way it counts.
      */
     default String name() {
-        String type = getClass().getName();
-        int lambda = type.indexOf("$$Lambda");
-        return lambda < 0 ? type : type.substring(0, lambda);
+        Class<?> type = getClass();
+        if (Proxy.isProxyClass(type)) {
+            return "proxy:" + Arrays.stream(type.getInterfaces()).map(Class::getName).collect(Collectors.joining(","));
+        }
+        String name = type.getName();
+        int lambda = name.indexOf("$$Lambda");
+        return lambda < 0 ? name : name.substring(0, lambda);
     }
 
     default int count(List<TurnMessage> messages) {

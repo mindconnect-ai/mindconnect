@@ -14,6 +14,7 @@ import ai.mindconnect.vectorstore.embedding.OwnerId;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -123,13 +124,22 @@ public final class VectorStore {
      * indexed nothing: false, and whoever goes on to embed gets the config's error.
      */
     public boolean indexed(EntityRef ref) {
+        return indexedVersion(ref).isPresent();
+    }
+
+    /** Like {@link #indexed(EntityRef)}, at {@code version}: what {@link #put} would embed nothing for. */
+    public boolean indexed(EntityRef ref, String version) {
+        return indexedVersion(ref).filter(version::equals).isPresent();
+    }
+
+    private Optional<String> indexedVersion(EntityRef ref) {
         String model;
         try {
             model = embeddingModel();
         } catch (IllegalStateException e) {
-            return false;
+            return Optional.empty();
         }
-        return index.indexedVersion(ref, model).isPresent();
+        return index.indexedVersion(ref, model);
     }
 
     /** Lists an entity that is — or will be — in the index, without embedding anything. */

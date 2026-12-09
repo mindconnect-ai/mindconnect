@@ -63,7 +63,14 @@ public interface ScopedManagement {
      */
     ManagedSessionHandle openSession(String agentName);
 
-    /** A handle on a session of the scope's namespace; empty for an id no session there has. */
+    /**
+     * A handle on a session of the scope's namespace. A scope with a user sees that user's sessions
+     * alone; one without a user — as an admin or a job acts for the whole namespace — every session
+     * of the namespace.
+     *
+     * @return empty for an id no session there has, and for another user's session where the scope
+     *         has a user — as for one that does not exist
+     */
     Optional<ManagedSessionHandle> findSession(SessionId sessionId);
 
     /**

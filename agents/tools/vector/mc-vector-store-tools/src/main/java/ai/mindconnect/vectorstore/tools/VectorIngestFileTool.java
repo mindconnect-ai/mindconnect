@@ -129,11 +129,12 @@ public final class VectorIngestFileTool implements Tool {
 
     /** Factory — same availability rules as the other knowledge tools. */
     public static final class Factory extends VectorTools.BaseFactory {
-        private String baseDir = System.getProperty("user.home");
+        // Set by bind() — on the thread that warms the tools up — and read by create() on any other: volatile.
+        private volatile String baseDir = System.getProperty("user.home");
         /** Plain text only until {@link #bind}. */
-        private FileTextReader reader = FileTextReader.plainText();
+        private volatile FileTextReader reader = FileTextReader.plainText();
         /** By the estimate until {@link #bind}. */
-        private DirectIngestion ingestion = DirectIngestion.of(Optional.empty());
+        private volatile DirectIngestion ingestion = DirectIngestion.of(DefaultChunker.of(TokenCounter.ESTIMATE));
 
         @Override public String name() { return "vector_ingest_file"; }
 
@@ -142,7 +143,7 @@ public final class VectorIngestFileTool implements Tool {
             super.bind(env);
             this.baseDir = env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
             this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
-            this.ingestion = DirectIngestion.of(env.get(TokenCounter.class));
+            this.ingestion = DirectIngestion.of(DefaultChunker.of(env.get(TokenCounter.class).orElse(TokenCounter.ESTIMATE)));
         }
 
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {

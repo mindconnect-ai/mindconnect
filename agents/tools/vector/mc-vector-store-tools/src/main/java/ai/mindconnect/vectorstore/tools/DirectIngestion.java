@@ -1,12 +1,10 @@
 package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Workflow-free ingestion: plain text in, embedded chunks in the index out —
@@ -22,16 +20,12 @@ public final class DirectIngestion {
         this.chunker = chunker;
     }
 
-    public static DirectIngestion of(TextChunker chunker) {
-        return new DirectIngestion(chunker);
-    }
-
     /**
-     * {@link DefaultChunker}'s 800/400 chunks, counted by {@code counter} — the runtime's tokenizer where
-     * it has one — else by {@link TokenCounter#ESTIMATE}.
+     * Ingestion that cuts with {@code chunker} — for the runtime's tokenizer
+     * {@code DefaultChunker.of(registry.find(TokenCounter.class).orElse(TokenCounter.ESTIMATE))}.
      */
-    public static DirectIngestion of(Optional<TokenCounter> counter) {
-        return of(DefaultChunker.of(counter.orElse(TokenCounter.ESTIMATE)));
+    public static DirectIngestion of(TextChunker chunker) {
+        return new DirectIngestion(java.util.Objects.requireNonNull(chunker, "chunker"));
     }
 
     /**
@@ -41,6 +35,14 @@ public final class DirectIngestion {
     public String version(String text) {
         return VectorTools.version(List.of(VectorStore.TextChunk.of(text)
                 .withMetadata(Map.of("chunker", chunker.version()))));
+    }
+
+    /**
+     * The version to {@link #ingest} a text at that never changes — a stored file, known by its id:
+     * changes with the chunker alone, so that the file is embedded once, and again when the chunker changes.
+     */
+    public String version() {
+        return "1:" + chunker.version();
     }
 
     /**

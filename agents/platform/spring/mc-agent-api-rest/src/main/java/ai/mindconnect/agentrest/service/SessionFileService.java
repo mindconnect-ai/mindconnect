@@ -14,6 +14,7 @@ import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
+import ai.mindconnect.vectorstore.tools.DefaultChunker;
 import ai.mindconnect.vectorstore.tools.DirectIngestion;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.vectorstore.tools.VectorStore;
@@ -371,16 +372,19 @@ public class SessionFileService {
             if (copy.isPresent()) {
                 attached = attached.withPath(copy.get().toString());
             }
-            if (store.indexed(ref)) {
+            // Chunks counted by the runtime's tokenizer, as vector_ingest_file counts them; a stored file
+            // never changes, so it is cut and embedded again only when the chunker does.
+            boolean direct = instance.ingestionWorkflow() == null || instance.ingestionWorkflow().isBlank();
+            DirectIngestion ingestion = DirectIngestion.of(DefaultChunker.of(
+                    pluginRegistry.find(TokenCounter.class).orElse(TokenCounter.ESTIMATE)));
+            if (direct ? store.indexed(ref, ingestion.version()) : store.indexed(ref)) {
                 store.add(ref);
-            } else if (instance.ingestionWorkflow() == null || instance.ingestionWorkflow().isBlank()) {
+            } else if (direct) {
                 String text;
                 try (InputStream content = fileStore.content(stored.id())) {
                     text = new String(content.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
                 }
-                // Chunks counted by the runtime's tokenizer, as vector_ingest_file counts them.
-                DirectIngestion.of(pluginRegistry.find(TokenCounter.class))
-                        .ingest(store, ref, session.userId(), "1", stored.name(), text);
+                ingestion.ingest(store, ref, session.userId(), ingestion.version(), stored.name(), text);
             } else {
                 WorkflowDataRepository workflowDataRepository = workflowsProvider.getIfAvailable();
                 if (workflowDataRepository == null) {

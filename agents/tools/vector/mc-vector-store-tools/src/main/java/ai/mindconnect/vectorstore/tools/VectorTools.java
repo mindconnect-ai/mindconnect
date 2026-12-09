@@ -57,9 +57,10 @@ public final class VectorTools {
 
     /** Shared bind/availability logic for the three factories. */
     abstract static class BaseFactory implements ToolFactory {
-        protected VectorStores stores;
+        // Set by bind() — on the thread that warms the tools up — and read on any other: volatile.
+        protected volatile VectorStores stores;
         /** What the environment lacked at the bind; said by the registry once an agent names the tool. */
-        private String lacking = "not bound yet";
+        private volatile String lacking = "not bound yet";
 
         @Override public String group() { return "knowledge"; }
 
