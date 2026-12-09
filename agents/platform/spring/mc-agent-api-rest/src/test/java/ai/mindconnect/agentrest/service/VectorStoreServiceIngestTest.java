@@ -1,6 +1,8 @@
 package ai.mindconnect.agentrest.service;
 
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -38,13 +40,14 @@ class VectorStoreServiceIngestTest {
         StoredFile alices = files.save("notes.txt", "text/plain",
                 new ByteArrayInputStream("secret".getBytes(StandardCharsets.UTF_8)), "alice");
         var beans = new StaticListableBeanFactory();
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         beans.addBean("files", files);
         VectorStoreService service = new VectorStoreService(beans.getBeanProvider(VectorStores.class),
                 beans.getBeanProvider(FileStore.class), beans.getBeanProvider(WorkflowDataRepository.class),
                 dir.resolve("tools").toString(),
                 beans.getBeanProvider(ai.mindconnect.common.env.EnvVarResolver.class),
-                new JsonMapperFactory(List.of(new IdJsonModule())),
-                beans.getBeanProvider(DocumentTextReader.class));
+                registry, beans.getBeanProvider(DocumentTextReader.class));
 
         assertThatThrownBy(() -> service.ingestStoredFile("handbook", alices.id().value(), UserId.of("bob")))
                 .isInstanceOf(IllegalArgumentException.class)
