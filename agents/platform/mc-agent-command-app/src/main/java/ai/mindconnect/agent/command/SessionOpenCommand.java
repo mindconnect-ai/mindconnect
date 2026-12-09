@@ -34,7 +34,7 @@ record SessionOpenCommand(String agent, String directory) implements Command {
     public CommandResult execute(CommandContext context) {
         Path working = context.directory(directory);
         LocalAgentResolver.FoundAgent found = context.agents().resolve(agent, working);
-        SessionManagement sessionManagement = context.runtime().sessionManagement();
+        SessionManagement sessionManagement = context.management().sessionManagement();
         ManagedSession session = found.stored() != null
                 ? sessionManagement.open(sessionManagement.specOn(SessionSpec.LOCAL_USER, found.stored().id()).inDirectory(working))
                 : sessionManagement.open(SessionSpec.of(found.definition()).inDirectory(working)

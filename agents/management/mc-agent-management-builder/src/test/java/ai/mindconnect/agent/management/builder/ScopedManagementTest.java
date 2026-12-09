@@ -21,13 +21,13 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -72,10 +72,10 @@ class ScopedManagementTest {
 
             assertThat(acme.getScope()).isEqualTo(Scope.of(ACME, ANNA));
             assertThat(acme.agentManagement().findByName("assistant")).isPresent();
-            assertThat(runtime.agentManagement().findByName("assistant")).as("not in local").isEmpty();
+            assertThat(runtime.in(Scope.local()).agentManagement().findByName("assistant")).as("not in local").isEmpty();
             SessionId id = acme.openSession("assistant").getSessionId();
             assertThat(acme.sessionManagement().findSession(id)).isPresent();
-            assertThat(runtime.sessionManagement().findSession(id)).as("not in local").isEmpty();
+            assertThat(runtime.in(Scope.local()).sessionManagement().findSession(id)).as("not in local").isEmpty();
             UserTool added = acme.userToolService().add(ANNA, NewUserTool.of("deploy"));
             assertThat(acme.userToolService().getUserTools(ANNA)).extracting(UserTool::id).contains(added.id());
         }
@@ -94,24 +94,22 @@ class ScopedManagementTest {
             assertThat(byName.getSession().userId()).isEqualTo(ANNA);
             assertThat(bySpec.getScope()).isEqualTo(Scope.of(ACME, ANNA));
             assertThat(byName.ask("Hello?", APPROVE)).isEqualTo("Answered.");
-            assertThat(acme.getSessions()).extracting(Session::id)
+            assertThat(acme.sessionManagement().getSessions(ANNA)).extracting(ManagedSession::id)
                     .containsExactlyInAnyOrder(byName.getSessionId(), bySpec.getSessionId());
             assertThat(acme.findManagedSession(byName.getSessionId())).get()
                     .extracting(ManagedSessionHandle::getScope).isEqualTo(Scope.of(ACME, ANNA));
-            assertThat(runtime.findManagedSession(byName.getSessionId())).as("not in local").isEmpty();
-            assertThat(runtime.in(Scope.local()).findManagedSession(byName.getSessionId())).isEmpty();
+            assertThat(runtime.in(Scope.local()).findManagedSession(byName.getSessionId())).as("not in local").isEmpty();
             assertThatThrownBy(() -> acme.openSession("nobody")).isInstanceOf(IllegalArgumentException.class);
         }
     }
 
     @Test
-    void a_view_without_a_user_opens_no_session_by_agent_name_lists_and_hears_nothing() {
+    void a_view_without_a_user_opens_no_session_by_agent_name_and_hears_nothing() {
         try (ManagementRuntime runtime = runtime()) {
             ScopedManagement nobody = runtime.in(Scope.of(ACME));
             nobody.agentManagement().create(ManagedAgent.of(ASSISTANT));
 
             assertThatThrownBy(() -> nobody.openSession("assistant")).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(nobody::getSessions).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() -> nobody.listen(new Ended())).isInstanceOf(IllegalStateException.class);
             assertThat(nobody.openSession(SessionSpec.of(ANNA, ASSISTANT)).getScope()).isEqualTo(Scope.of(ACME));
         }
@@ -126,7 +124,7 @@ class ScopedManagementTest {
             Subscription subscription = acme.listen(ended);
 
             ManagedSessionHandle annas = acme.openSession("assistant");
-            ManagedSessionHandle inLocal = runtime.openSession(SessionSpec.of(ANNA, ASSISTANT));
+            ManagedSessionHandle inLocal = runtime.in(Scope.local()).openSession(SessionSpec.of(ANNA, ASSISTANT));
             annas.ask("Hello?", APPROVE);
             inLocal.ask("Hello?", APPROVE);
 

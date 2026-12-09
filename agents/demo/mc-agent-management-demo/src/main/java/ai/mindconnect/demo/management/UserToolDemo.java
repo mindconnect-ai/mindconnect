@@ -51,7 +51,7 @@ public final class UserToolDemo {
 
         UserToolId orderStatus;
         try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
-            orderStatus = mgmtRt.userToolService()
+            orderStatus = mgmtRt.in(anna).userToolService()
                     .add(anna.user(), NewUserTool.of("order_status")).id();
             System.out.println("1. order_status switched on for anna, not for bob");
             System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
@@ -62,7 +62,7 @@ public final class UserToolDemo {
 
         try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
             System.out.println("2. anna: " + ask(mgmtRt, anna, assistant, question));
-            mgmtRt.userToolService().setEnabled(anna.user(), orderStatus, false);
+            mgmtRt.in(anna).userToolService().setEnabled(anna.user(), orderStatus, false);
             System.out.println("3. order_status switched off for anna");
             System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
         }

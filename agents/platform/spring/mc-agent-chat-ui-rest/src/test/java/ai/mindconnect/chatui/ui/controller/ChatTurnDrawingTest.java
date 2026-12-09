@@ -57,6 +57,7 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * The chat page draws every turn of its session the one way, on a real runtime: a turn that waits
@@ -173,7 +174,7 @@ class ChatTurnDrawingTest {
         controller = new ChatUiController(
                 ai.mindconnect.agent.management.directory.WorkingDirPolicy.unrestricted(),
                 sessionTurns, registry, mock(ai.mindconnect.agentrest.service.ChatOpening.class),
-                runtime.sessionManagement(), mock(ai.mindconnect.agent.tools.todo.TodoListService.class),
+                runtime.in(Scope.local()).sessionManagement(), mock(ai.mindconnect.agent.tools.todo.TodoListService.class),
                 json,
                 mock(ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository.class),
                 new ActiveStreams(), sessionStreams,
@@ -183,9 +184,9 @@ class ChatTurnDrawingTest {
                 mock(ai.mindconnect.agent.tool.port.out.ToolRegistry.class),
                 beans.getBeanProvider(ai.mindconnect.agent.management.directory.WorkingDirBrowser.class));
         controller.watchSessions();
-        turnActions = new RunningTurnUiController(runtime.sessionManagement(), sessionTurns, sessionStreams, json,
+        turnActions = new RunningTurnUiController(runtime.in(Scope.local()).sessionManagement(), sessionTurns, sessionStreams, json,
                 controller);
-        chat = runtime.sessionManagement().open(SessionSpec.of(ALICE, OPERATOR)).id();
+        chat = runtime.in(Scope.local()).sessionManagement().open(SessionSpec.of(ALICE, OPERATOR)).id();
     }
 
     @AfterEach
@@ -306,7 +307,7 @@ class ChatTurnDrawingTest {
         assertThat(controller.cancelChat(chat.value(), ALICE).getStatusCode().value()).isEqualTo(204);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
-        String notice = "turn-cancelled-" + runtime.sessionManagement().getMessages(chat).get(0).message().turnId().value();
+        String notice = "turn-cancelled-" + runtime.in(Scope.local()).sessionManagement().getMessages(chat).get(0).message().turnId().value();
         assertThat(page.since(stoppedAt)).as("the turn's end says it was cancelled and takes Stop away")
                 .anyMatch(frame -> frame.contains(notice) && frame.contains("The turn was cancelled.")
                         && frame.contains("\"cssClass\":\"chat-form\""));
@@ -406,7 +407,7 @@ class ChatTurnDrawingTest {
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         assertThat(page.since(stoppedAt)).as("drawn as stored, which says that the turn was cancelled")
                 .anyMatch(frame -> frame.contains("The turn was cancelled.") && frame.contains("Once upon a time"));
-        assertThat(runtime.sessionManagement().getMessages(chat)).extracting(message -> message.message().text())
+        assertThat(runtime.in(Scope.local()).sessionManagement().getMessages(chat)).extracting(message -> message.message().text())
                 .contains("Once upon a time");
     }
 
@@ -425,7 +426,7 @@ class ChatTurnDrawingTest {
                 .anyMatch(frame -> takesAway(frame, "interruption-c1"))
                 .anyMatch(frame -> frame.contains("The turn was cancelled."));
         // Whichever is told first, the turn's end or the result that closes its call: the last list is the stored one.
-        String notice = "turn-cancelled-" + runtime.sessionManagement().getMessages(chat).get(0).message().turnId().value();
+        String notice = "turn-cancelled-" + runtime.in(Scope.local()).sessionManagement().getMessages(chat).get(0).message().turnId().value();
         Predicate<String> stored = frame -> frame.contains("\"op\":\"REPLACE\"") && frame.contains(notice)
                 && frame.contains("Cancelled by user before the tool finished");
         page.waitFor(stored, stoppedAt);
@@ -682,7 +683,7 @@ class ChatTurnDrawingTest {
     @Test
     void a_sub_agent_in_the_background_is_drawn_running_until_its_own_turn_ends_and_asks_while_the_chat_is_idle()
             throws Exception {
-        chat = runtime.sessionManagement().open(SessionSpec.of(ALICE, LEAD)).id();
+        chat = runtime.in(Scope.local()).sessionManagement().open(SessionSpec.of(ALICE, LEAD)).id();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("r1", "run_agent",
                 Map.of("name", "helper", "message", "Run it.", "background", true)))));
         script.add(TurnMessage.assistant("Started it."));
@@ -824,12 +825,12 @@ class ChatTurnDrawingTest {
 
         var page = turnActions.branchOff(chat.value(), ALICE).getBody();
 
-        var children = runtime.sessionManagement().getChildren(chat);
+        var children = runtime.in(Scope.local()).sessionManagement().getChildren(chat);
         assertThat(children).hasSize(1);
         SessionId child = children.getFirst().id();
         String json = new ObjectMapper().writeValueAsString(page);
         assertThat(json).contains("\"/chat/sessions/" + child.value() + "\"", "↳ ");
-        assertThat(runtime.sessionManagement().getMessages(child)).extracting(message -> message.message().text())
+        assertThat(runtime.in(Scope.local()).sessionManagement().getMessages(child)).extracting(message -> message.message().text())
                 .contains("Write it up.");
         assertThat(registry.get(TurnService.class).findUnfinishedTurn(chat)).as("the turn runs on here").isPresent();
         assertThat(registry.get(TurnService.class).findUnfinishedTurn(child)).isEmpty();
@@ -842,7 +843,7 @@ class ChatTurnDrawingTest {
 
     /** The node of a call's card while it runs. */
     private String runningCard(String callId) {
-        return runtime.sessionManagement().getMessages(chat).stream()
+        return runtime.in(Scope.local()).sessionManagement().getMessages(chat).stream()
                 .map(ai.mindconnect.agent.management.domain.ManagedMessage::message)
                 .filter(message -> message.type() == TurnMessage.Type.TOOL_CALL)
                 .findFirst()

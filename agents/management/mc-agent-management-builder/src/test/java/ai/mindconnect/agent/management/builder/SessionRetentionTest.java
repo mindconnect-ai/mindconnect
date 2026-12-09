@@ -49,6 +49,8 @@ import ai.mindconnect.schema.Schema;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * Session trees nobody has used for longer than the retention are deleted with everything kept of
@@ -104,20 +106,20 @@ class SessionRetentionTest {
                 SkillRepository.class, () -> new InMemorySkillRepository(into.get(ScopeSupplier.class))))).build()) {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
-            runtime.turnService().ask(idle.id(), "Hi.");
-            Session child = runtime.sessionService().open(SessionSpec.forkOf(idle).childOf(idle.id()));
+            runtime.get(SessionRuntime.class).turnService().ask(idle.id(), "Hi.");
+            Session child = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.forkOf(idle).childOf(idle.id()));
             Session waiting = open(runtime);
             model.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of()))));
-            assertThat(runtime.turnService().run(TurnRequest.text(waiting.id(), "Deploy it.")).waitsForAnswer()).isTrue();
+            assertThat(runtime.get(SessionRuntime.class).turnService().run(TurnRequest.text(waiting.id(), "Deploy it.")).waitsForAnswer()).isTrue();
 
             assertThat(SessionRetentionPlugin.retention(registry)).isEqualTo(Duration.ofHours(24));
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofHours(23)))).isZero();
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofHours(25)))).isEqualTo(1);
 
-            assertThatThrownBy(() -> runtime.sessionManagement().getSession(idle.id())).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> runtime.sessionManagement().getSession(child.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(idle.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(child.id())).isInstanceOf(IllegalArgumentException.class);
             assertThat(registry.get(SessionService.class).findSession(idle.id())).isEmpty();
-            assertThat(runtime.sessionManagement().getSession(waiting.id())).isNotNull();
+            assertThat(runtime.in(Scope.local()).sessionManagement().getSession(waiting.id())).isNotNull();
             // The sweep of this hour was queued at the start, in the installation's namespace.
             long hour = Instant.now().getEpochSecond() / 3600;
             assertThat(registry.get(TaskQueue.class).get("session-retention/local/" + hour)).isPresent();
@@ -129,11 +131,11 @@ class SessionRetentionTest {
         try (ManagementRuntime runtime = installation().build()) {
             Session session = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
-            runtime.turnService().ask(session.id(), "Hi.");
+            runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hi.");
 
             assertThat(SessionRetentionPlugin.retention(registry)).isZero();
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofDays(3650)))).isZero();
-            assertThat(runtime.sessionManagement().getSession(session.id())).isNotNull();
+            assertThat(runtime.in(Scope.local()).sessionManagement().getSession(session.id())).isNotNull();
         }
     }
 
@@ -144,29 +146,29 @@ class SessionRetentionTest {
                 .setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1)).build()) {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
-            runtime.turnService().ask(idle.id(), "Hi.");
+            runtime.get(SessionRuntime.class).turnService().ask(idle.id(), "Hi.");
             Session root = open(runtime);
-            Session child = runtime.sessionService().open(SessionSpec.forkOf(root).childOf(root.id()));
+            Session child = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.forkOf(root).childOf(root.id()));
             Thread.sleep(50);
             model.add(TurnMessage.assistant("Still here."));
-            runtime.turnService().ask(child.id(), "Are you there?");
+            runtime.get(SessionRuntime.class).turnService().ask(child.id(), "Are you there?");
             Instant rootActive = root.createdAt();
-            Instant childActive = runtime.sessionManagement().getMessages(child.id()).stream()
+            Instant childActive = runtime.in(Scope.local()).sessionManagement().getMessages(child.id()).stream()
                     .map(ManagedMessage::sentAt).max(Instant::compareTo).orElseThrow();
             assertThat(childActive).isAfter(rootActive.plusMillis(40));
 
             // An hour after the root's own last activity, but not after its child's.
             int deleted = sweep().sweep(rootActive.plus(Duration.ofHours(1)).plusMillis(20));
 
-            assertThat(runtime.sessionManagement().getSession(root.id())).isNotNull();
-            assertThat(runtime.sessionManagement().getSession(child.id())).isNotNull();
+            assertThat(runtime.in(Scope.local()).sessionManagement().getSession(root.id())).isNotNull();
+            assertThat(runtime.in(Scope.local()).sessionManagement().getSession(child.id())).isNotNull();
             assertThat(deleted).isEqualTo(1);
-            assertThatThrownBy(() -> runtime.sessionManagement().getSession(idle.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(idle.id())).isInstanceOf(IllegalArgumentException.class);
             assertThat(registry.get(SessionService.class).findSession(idle.id())).isEmpty();
 
             assertThat(sweep().sweep(childActive.plus(Duration.ofHours(1)).plusMillis(1))).isEqualTo(1);
-            assertThatThrownBy(() -> runtime.sessionManagement().getSession(root.id())).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> runtime.sessionManagement().getSession(child.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(root.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(child.id())).isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -229,6 +231,6 @@ class SessionRetentionTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return runtime.sessionService().open(SessionSpec.of(ADA, OPERATOR));
+        return runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, OPERATOR));
     }
 }

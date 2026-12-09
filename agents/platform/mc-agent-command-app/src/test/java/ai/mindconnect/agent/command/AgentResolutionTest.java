@@ -19,6 +19,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * {@code session open --agent NAME} finds the agent in the project's {@code .mindconnect/agents},
@@ -152,8 +153,8 @@ class AgentResolutionTest {
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
                 .dataDirectory(home.resolve("data")).build()) {
-            ManagedAgent keeper = runtime.agentManagement().getAgents().getFirst();
-            runtime.agentManagement().update(keeper.id(), keeper.version(), stored -> stored.withDefinition(
+            ManagedAgent keeper = runtime.in(Scope.local()).agentManagement().getAgents().getFirst();
+            runtime.in(Scope.local()).agentManagement().update(keeper.id(), keeper.version(), stored -> stored.withDefinition(
                     AgentDefinition.of("keeper", "any")
                             .withDescription("Keeps.")
                             .withInstructions("You keep as edited.")
@@ -212,7 +213,7 @@ class AgentResolutionTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
                 .dataDirectory(home.resolve("data")).build()) {
             for (AgentDefinition agent : agents) {
-                runtime.agentManagement().create(ManagedAgent.of(agent));
+                runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(agent));
             }
         }
     }

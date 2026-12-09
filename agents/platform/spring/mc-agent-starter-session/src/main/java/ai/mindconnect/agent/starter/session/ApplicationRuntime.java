@@ -12,8 +12,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 public record ApplicationRuntime(ManagementRuntime managementRuntime, PluginRegistry registry) implements AutoCloseable {
 
+    /** The session runtime underneath the management runtime: sessions and turns in the calling thread's scope. */
     public SessionRuntime sessionRuntime() {
-        return managementRuntime;
+        return managementRuntime.get(SessionRuntime.class);
     }
 
     /** Closes the runtime, and with it the registry. */

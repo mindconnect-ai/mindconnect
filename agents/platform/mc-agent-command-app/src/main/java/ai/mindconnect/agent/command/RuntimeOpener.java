@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
@@ -99,7 +100,7 @@ final class RuntimeOpener {
     /** Uses every store the commands use and the start did not once, which takes its lock; closes the runtime when one is held elsewhere. */
     private ManagementRuntime claimed(ManagementRuntime runtime) {
         try {
-            runtime.sessionManagement().getSessions(SessionSpec.LOCAL_USER);
+            runtime.in(Scope.local()).sessionManagement().getSessions(SessionSpec.LOCAL_USER);
             runtime.namespaceService().getNamespaces();
             return runtime;
         } catch (RuntimeException e) {

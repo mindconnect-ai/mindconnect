@@ -185,7 +185,7 @@ See [Vector store & file store](./vector-store.md).
 |--------|---------------|--------|
 | `mc-agent-management-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
 | `mc-agent-mcp-bundle` | Add-on bundle for MCP servers, no code: see [above](#dependencies--one-per-use-case). | — |
-| `mc-agent-management-api` | What a screen or an operator does beside running turns: `AgentManagement`, `SessionManagement`, `ManagementRuntime` with users, their tools, namespaces and `runIn(scope, …)`; `ManagedSessionHandle`, a session handle that keeps its scope. | — |
+| `mc-agent-management-api` | What a screen or an operator does beside running turns: `AgentManagement`, `SessionManagement`, `ManagementRuntime` with users and namespaces, and `in(scope)`, a `ScopedManagement` that works in one namespace for one user; `ManagedSessionHandle`, a session handle that keeps its scope. | — |
 | `mc-agent-management` | That API on stores (`ManagementPlugin`), `DirectoryPlugin`, `SkillSourcePlugin`, `AgentJson`. | Jackson |
 | `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Embedding](./embedding.md). | — |
 | `mc-agent-management-file` | Stored agents on files. | Jackson |

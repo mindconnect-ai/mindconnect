@@ -84,7 +84,7 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
 
     @Override
     public CommandResult execute(CommandContext context) {
-        SessionManagement sessionManagement = context.runtime().sessionManagement();
+        SessionManagement sessionManagement = context.management().sessionManagement();
         ManagedSession session = context.managedSession(sessionId);
         SessionSummary summary = SessionSummary.of(session, sessionManagement);
         List<SessionSummary> children = sessionManagement.getChildren(session.id()).stream()

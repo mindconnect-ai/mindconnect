@@ -13,7 +13,7 @@ record SessionDeleteCommand(String sessionId) implements Command {
 
     @Override
     public CommandResult execute(CommandContext context) {
-        context.runtime().sessionManagement().delete(context.managedSession(sessionId).id());
+        context.management().sessionManagement().delete(context.managedSession(sessionId).id());
         return CommandResult.done("deleted " + sessionId, Map.of("sessionId", sessionId, "deleted", true));
     }
 }

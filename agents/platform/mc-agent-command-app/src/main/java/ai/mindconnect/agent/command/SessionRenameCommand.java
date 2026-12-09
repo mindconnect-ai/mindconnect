@@ -14,7 +14,7 @@ record SessionRenameCommand(String sessionId, String title) implements Command {
 
     @Override
     public CommandResult execute(CommandContext context) {
-        SessionManagement sessionManagement = context.runtime().sessionManagement();
+        SessionManagement sessionManagement = context.management().sessionManagement();
         ManagedSession renamed = sessionManagement.rename(context.managedSession(sessionId).id(), title);
         return CommandResult.done(renamed.id().value() + "  " + renamed.title().orElse(""), SessionSummary.of(renamed, sessionManagement));
     }

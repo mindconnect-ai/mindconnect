@@ -20,6 +20,8 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * One tool, two uses. The archive has one search tool, {@code search_archive}, with a {@code collection}
@@ -82,8 +84,9 @@ public final class ToolBindingDemo {
 
     /** The demo on a managementRuntime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
     static String run(ManagementRuntime managementRuntime) {
-        managementRuntime.agentManagement().create(ManagedAgent.of(CLERK));
-        try (ManagedSessionHandle session = managementRuntime.openSession(ADA, CLERK.name())) {
+        ScopedManagement ada = managementRuntime.in(Scope.local().withUser(ADA));
+        ada.agentManagement().create(ManagedAgent.of(CLERK));
+        try (ManagedSessionHandle session = ada.openSession(CLERK.name())) {
             System.out.println("> " + QUESTION);
             return session.ask(QUESTION);
         }

@@ -26,6 +26,8 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.scope.Scope;
 
 /** A stored agent asked for its answer as a Java value, on files: the answer is kept as the turn's JSON text. */
 @Timeout(30)
@@ -59,20 +61,20 @@ class StoredAgentTypedAskTest {
         ManagedSession session;
 
         try (ManagementRuntime runtime = runtime()) {
-            ManagedAgent clerk = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
+            ManagedAgent clerk = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
                     .withDescription("Finds invoices.")
                     .withInstructions("Answer from the invoices.")
                     .withTools("search_invoices")));
-            session = runtime.sessionManagement().openOn(ADA, clerk.id());
+            session = runtime.in(Scope.local()).sessionManagement().openOn(ADA, clerk.id());
 
-            Invoice invoice = runtime
+            Invoice invoice = runtime.get(SessionRuntime.class)
                     .turnService().run(TurnRequest.text(session.id(), "Did we pay Nordlicht?").answerAs(Invoice.class))
                     .answer(Invoice.class);
 
             assertThat(invoice).isEqualTo(new Invoice("Nordlicht", Verdict.PAID));
         }
         try (ManagementRuntime restarted = runtime()) {
-            List<TurnMessage> messages = restarted.sessionService().getMessages(session.id());
+            List<TurnMessage> messages = restarted.get(SessionRuntime.class).sessionService().getMessages(session.id());
 
             assertThat(messages.getLast().text()).isEqualTo("{\"supplier\":\"Nordlicht\",\"verdict\":\"PAID\"}");
             assertThat(messages.getFirst().metadata()).containsKey(TurnHistory.ANSWER_SCHEMA);
@@ -84,13 +86,13 @@ class StoredAgentTypedAskTest {
         model.answer("Paid, I think.").answer("Paid.");
 
         try (ManagementRuntime runtime = runtime()) {
-            ManagedAgent clerk = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
+            ManagedAgent clerk = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
                     .withDescription("Finds invoices.")
                     .withInstructions("Answer from the invoices.")));
-            ManagedSession session = runtime.sessionManagement().openOn(ADA, clerk.id());
+            ManagedSession session = runtime.in(Scope.local()).sessionManagement().openOn(ADA, clerk.id());
 
             TurnFailedException failed = catchThrowableOfType(TurnFailedException.class,
-                    () -> runtime
+                    () -> runtime.get(SessionRuntime.class)
                             .turnService().run(TurnRequest.text(session.id(), "Did we pay Nordlicht?").answerAs(Invoice.class))
                             .answer(Invoice.class));
 

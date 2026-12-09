@@ -35,6 +35,7 @@ import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * Stored agents, as the admin UI runs them: a stored sub-agent whose memory keeps nothing of
@@ -60,7 +61,7 @@ class StoredSubAgentConversationTest {
     @Test
     void a_message_steered_into_the_running_turn_comes_after_the_brief_and_the_search() throws InterruptedException {
         try (ManagementRuntime runtime = runtime(5)) {
-            SessionRuntime sessions = runtime;
+            SessionRuntime sessions = runtime.get(SessionRuntime.class);
             ManagedSession lead = leadSession(runtime);
             List<Turn> waits = new CopyOnWriteArrayList<>();
             sessions.sessionService().listen(lead.id(), new SessionListener() {
@@ -101,7 +102,7 @@ class StoredSubAgentConversationTest {
     @Test
     void a_follow_up_after_the_turn_ended_sees_the_earlier_turn() {
         try (ManagementRuntime runtime = runtime(5)) {
-            SessionRuntime sessions = runtime;
+            SessionRuntime sessions = runtime.get(SessionRuntime.class);
             ManagedSession lead = leadSession(runtime);
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
                     .answer("Done.");
@@ -121,7 +122,7 @@ class StoredSubAgentConversationTest {
     @Test
     void a_sub_agent_continued_after_its_round_cap_sees_the_turn_the_cap_ended() {
         try (ManagementRuntime runtime = runtime(1)) {
-            SessionRuntime sessions = runtime;
+            SessionRuntime sessions = runtime.get(SessionRuntime.class);
             ManagedSession lead = leadSession(runtime);
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
                     .answer("It stopped.");
@@ -149,7 +150,7 @@ class StoredSubAgentConversationTest {
                 .permissionRule(PermissionRule.ask("web_search"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher", "any")
+        runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher", "any")
                 .withDescription("Researches.")
                 .withInstructions(RESEARCHES)
                 .withToolBindings(List.of(ToolBinding.of("web_search"), ToolBinding.of("web_page")))
@@ -159,12 +160,12 @@ class StoredSubAgentConversationTest {
     }
 
     private static ManagedSession leadSession(ManagementRuntime runtime) {
-        ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(
+        ManagedAgent lead = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(
                 AgentDefinition.of("lead", "any")
                         .withDescription("Leads.")
                         .withInstructions("Lead instructions.")
                         .withSubAgents(List.of("researcher"))));
-        return runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
+        return runtime.in(Scope.local()).sessionManagement().open(runtime.in(Scope.local()).sessionManagement().specOn(UserId.of("ada"), lead.id()));
     }
 
     private static void await(BooleanSupplier condition) throws InterruptedException {

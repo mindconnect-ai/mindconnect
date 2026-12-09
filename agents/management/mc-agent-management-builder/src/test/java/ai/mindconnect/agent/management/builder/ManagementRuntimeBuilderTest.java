@@ -31,6 +31,8 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.scope.Scope;
 
 /** An installation on files, put together by the builder alone, with a model the test speaks for. */
 @Timeout(20)
@@ -51,10 +53,10 @@ class ManagementRuntimeBuilderTest {
     @Test
     void a_built_runtime_answers_in_a_session() {
         try (ManagementRuntime runtime = runtime()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
+            Session session = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ASSISTANT));
 
-            assertThat(runtime.turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
-            assertThat(runtime.sessionManagement().getSession(session.id())).isNotNull();
+            assertThat(runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
+            assertThat(runtime.in(Scope.local()).sessionManagement().getSession(session.id())).isNotNull();
         }
     }
 
@@ -62,12 +64,12 @@ class ManagementRuntimeBuilderTest {
     void an_agent_created_through_the_management_is_found_after_a_rebuild_on_the_same_data_directory() {
         ManagedAgent created;
         try (ManagementRuntime before = runtime()) {
-            created = before.agentManagement().create(ManagedAgent.of(ASSISTANT));
-            assertThat(before.agentManagement().findByName("assistant")).map(ManagedAgent::id).contains(created.id());
+            created = before.in(Scope.local()).agentManagement().create(ManagedAgent.of(ASSISTANT));
+            assertThat(before.in(Scope.local()).agentManagement().findByName("assistant")).map(ManagedAgent::id).contains(created.id());
         }
 
         try (ManagementRuntime after = runtime()) {
-            assertThat(after.agentManagement().findAgent(created.id())).map(agent -> agent.definition().name()).contains("assistant");
+            assertThat(after.in(Scope.local()).agentManagement().findAgent(created.id())).map(agent -> agent.definition().name()).contains("assistant");
         }
     }
 
@@ -92,9 +94,9 @@ class ManagementRuntimeBuilderTest {
         ScriptedModel model = new ScriptedModel().alwaysAnswer(ANSWER);
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
-            Session session = runtime
+            Session session = runtime.get(SessionRuntime.class)
                     .sessionService().open(SessionSpec.of(ASSISTANT).inDirectory(project));
-            runtime.turnService().ask(session.id(), "Hello?");
+            runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hello?");
         }
 
         LlmPrompt asked = model.requests().stream().filter(request -> request.instructions().startsWith("You help."))
@@ -132,12 +134,12 @@ class ManagementRuntimeBuilderTest {
         };
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
-            assertThat(runtime.turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
+            Session session = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ASSISTANT));
+            assertThat(runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
             Thread.sleep(300);
 
             assertThat(titleCalls).hasValue(0);
-            assertThat(runtime.sessionManagement().getSession(session.id()).title()).isEmpty();
+            assertThat(runtime.in(Scope.local()).sessionManagement().getSession(session.id()).title()).isEmpty();
         }
     }
 

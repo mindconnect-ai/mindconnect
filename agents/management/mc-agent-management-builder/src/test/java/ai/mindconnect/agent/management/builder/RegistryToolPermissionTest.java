@@ -45,6 +45,7 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.user.domain.NewUserTool;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * A rule the program states about a tool of the registry holds: the registry switches its tools on
@@ -96,7 +97,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_the_builder_says_to_ask_about_waits_for_a_person() {
         try (ManagementRuntime runtime = installation(PermissionRule.ask("deploy"))) {
-            Turn turn = deployOnce(runtime);
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
@@ -106,7 +107,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_the_builder_denies_is_not_offered() {
         try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
-            deployOnce(runtime);
+            deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
             assertThat(deployed).hasValue(0);
@@ -116,7 +117,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_the_builder_denies_is_not_offered_although_a_rule_allows_every_tool() {
         try (ManagementRuntime runtime = installation(PermissionRule.allow(PermissionRule.ANY), PermissionRule.deny("deploy"))) {
-            deployOnce(runtime);
+            deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
             assertThat(deployed).hasValue(0);
@@ -130,7 +131,7 @@ class RegistryToolPermissionTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .settingsFiles(home).tool(deploy).agent(OPERATOR)
                 .permissionRule(PermissionRule.ask("deploy")).build()) {
-            Turn turn = deployOnce(runtime);
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
@@ -140,7 +141,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_no_rule_names_runs() {
         try (ManagementRuntime runtime = installation()) {
-            Turn turn = deployOnce(runtime);
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(deployed).hasValue(1);
@@ -154,7 +155,7 @@ class RegistryToolPermissionTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .settingsFiles(home).tool(deploy).agent(OPERATOR)
                 .permissionRule(PermissionRule.allow("deploy")).build()) {
-            Turn turn = deployOnce(runtime);
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
@@ -178,7 +179,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_that_changes_things_no_rule_names_waits_for_a_person() {
         try (ManagementRuntime runtime = installationOf(changingDeploy()).build()) {
-            Turn turn = deployOnce(runtime);
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
@@ -189,7 +190,7 @@ class RegistryToolPermissionTest {
     void a_registry_tool_that_changes_things_runs_where_a_rule_allows_it() {
         try (ManagementRuntime runtime = installationOf(changingDeploy())
                 .permissionRule(PermissionRule.allow("deploy")).build()) {
-            Turn turn = deployOnce(runtime);
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(deployed).hasValue(1);
@@ -200,7 +201,7 @@ class RegistryToolPermissionTest {
     void a_registry_tool_that_changes_things_runs_where_unruled_tools_are_allowed() {
         try (ManagementRuntime runtime = installationOf(changingDeploy())
                 .permissionMode(PermissionMode.ALLOW).build()) {
-            Turn turn = deployOnce(runtime);
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(turn.waitsForAnswer()).isFalse();
             assertThat(deployed).hasValue(1);
@@ -210,7 +211,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_the_agent_names_is_refused_where_unruled_tools_are_denied() {
         try (ManagementRuntime runtime = installationOf(deploy).permissionMode(PermissionMode.DENY).build()) {
-            deployOnce(runtime);
+            deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
             assertThat(deployed).hasValue(0);
@@ -223,8 +224,8 @@ class RegistryToolPermissionTest {
                 List.of(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.ALLOW).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ADA, asking));
-            Turn turn = deployOnce(runtime, session);
+            Session session = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, asking));
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class), session);
 
             assertThat(turn.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
@@ -235,8 +236,8 @@ class RegistryToolPermissionTest {
     void a_users_own_alias_of_a_tool_a_rule_denies_is_neither_offered_nor_run() {
         model.called = "ship";
         try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
-            runtime.userToolService().add(ADA, NewUserTool.of("deploy").withAlias("ship"));
-            deployOnce(runtime);
+            runtime.in(Scope.local()).userToolService().add(ADA, NewUserTool.of("deploy").withAlias("ship"));
+            deployOnce(runtime.get(SessionRuntime.class));
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name)
                     .doesNotContain("deploy", "ship");
@@ -249,8 +250,8 @@ class RegistryToolPermissionTest {
         AgentDefinition asking = OPERATOR.withToolBindings(ToolBinding.of("deploy").withNeedsApproval(true));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.DENY).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(ADA, asking));
-            Turn turn = deployOnce(runtime, session);
+            Session session = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, asking));
+            Turn turn = deployOnce(runtime.get(SessionRuntime.class), session);
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name).doesNotContain("deploy");
             assertThat(turn.waitsForAnswer()).isFalse();

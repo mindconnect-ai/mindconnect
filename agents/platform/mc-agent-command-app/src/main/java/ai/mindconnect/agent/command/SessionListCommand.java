@@ -24,7 +24,7 @@ record SessionListCommand(String parentId) implements Command {
 
     @Override
     public CommandResult execute(CommandContext context) {
-        SessionManagement sessionManagement = context.runtime().sessionManagement();
+        SessionManagement sessionManagement = context.management().sessionManagement();
         List<ManagedSession> found = parentId == null ? sessionManagement.getSessions(SessionSpec.LOCAL_USER)
                 : sessionManagement.getChildren(context.managedSession(parentId).id());
         List<SessionSummary> listed = found.stream().map(session -> SessionSummary.of(session, sessionManagement)).toList();

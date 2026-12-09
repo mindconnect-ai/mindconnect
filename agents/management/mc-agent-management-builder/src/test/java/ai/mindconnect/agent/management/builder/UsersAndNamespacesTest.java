@@ -30,6 +30,9 @@ import ai.mindconnect.schema.Schema;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.user.port.in.UserToolService;
 
 /** One runtime on files for several users and namespaces, with a model the test speaks for. */
 @Timeout(30)
@@ -63,9 +66,9 @@ class UsersAndNamespacesTest {
     void a_registry_tool_is_offered_to_an_agent_that_names_it() {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
-                Session session = runtime
+                Session session = runtime.get(SessionRuntime.class)
                         .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
-                runtime.turnService().ask(session.id(), "What is the status of order A-1002?");
+                runtime.get(SessionRuntime.class).turnService().ask(session.id(), "What is the status of order A-1002?");
             });
 
             assertThat(model.requests().getLast().tools()).extracting(ToolDefinition::name).contains(ORDER_STATUS_NAME);
@@ -84,7 +87,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
         try (ManagementRuntime runtime = runtime()) {
-            runtime.userToolService().add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
+            runtime.get(UserToolService.class).add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
             assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
             assertThat(offered(runtime, Scope.of(ACME, BOB))).doesNotContain(ORDER_STATUS_NAME);
@@ -94,10 +97,10 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_the_user_disabled_is_no_longer_offered() {
         try (ManagementRuntime runtime = runtime()) {
-            UserTool orderStatus = runtime.userToolService()
+            UserTool orderStatus = runtime.get(UserToolService.class)
                     .add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
-            runtime.userToolService().setEnabled(ANNA, orderStatus.id(), false);
+            runtime.get(UserToolService.class).setEnabled(ANNA, orderStatus.id(), false);
 
             assertThat(offered(runtime, Scope.of(ACME, ANNA))).doesNotContain(ORDER_STATUS_NAME);
         }
@@ -106,7 +109,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
         try (ManagementRuntime before = runtime()) {
-            before.userToolService().add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
+            before.get(UserToolService.class).add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
         }
 
         try (ManagementRuntime after = runtime()) {
@@ -120,9 +123,9 @@ class UsersAndNamespacesTest {
             Session inAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> open(runtime, ANNA));
 
             assertThatThrownBy(() -> runtime.runIn(Scope.of(GLOBEX, ANNA),
-                    () -> runtime.sessionManagement().getSession(inAcme.id())))
+                    () -> runtime.get(SessionManagement.class).getSession(inAcme.id())))
                     .isInstanceOf(IllegalArgumentException.class);
-            assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.sessionManagement().getSession(inAcme.id())))
+            assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.get(SessionManagement.class).getSession(inAcme.id())))
                     .isNotNull();
         }
     }
@@ -133,7 +136,7 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             sameId = runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = open(runtime, ANNA);
-                runtime.turnService().ask(session.id(), "Question in acme");
+                runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Question in acme");
                 return session.id();
             });
         }
@@ -142,7 +145,7 @@ class UsersAndNamespacesTest {
 
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(GLOBEX, ANNA), () -> {
-                runtime.turnService().ask(sameId, "Question in globex");
+                runtime.get(SessionRuntime.class).turnService().ask(sameId, "Question in globex");
             });
 
             assertThat(runtime.runIn(Scope.of(ACME, ANNA), () -> said(runtime, sameId)))
@@ -157,10 +160,10 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             Session unscoped = open(runtime, ANNA);
 
-            assertThat(runtime.runIn(Scope.local(), () -> runtime.sessionManagement().getSession(unscoped.id())))
+            assertThat(runtime.runIn(Scope.local(), () -> runtime.get(SessionManagement.class).getSession(unscoped.id())))
                     .isNotNull();
             assertThatThrownBy(() -> runtime.runIn(Scope.of(ACME),
-                    () -> runtime.sessionManagement().getSession(unscoped.id())))
+                    () -> runtime.get(SessionManagement.class).getSession(unscoped.id())))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -169,7 +172,7 @@ class UsersAndNamespacesTest {
     void a_subscriber_hears_the_sessions_of_its_user_in_every_namespace_and_nobody_elses() throws InterruptedException {
         try (ManagementRuntime runtime = runtime()) {
             List<SessionId> heard = new CopyOnWriteArrayList<>();
-            try (Subscription subscription = runtime.sessionManagement().listen(ANNA,
+            try (Subscription subscription = runtime.get(SessionManagement.class).listen(ANNA,
                     event -> heard.add(event.sessionId()))) {
                 Session annaInAcme = runtime.runIn(Scope.of(ACME, ANNA), () -> asked(runtime, ANNA));
                 Session annaInGlobex = runtime.runIn(Scope.of(GLOBEX, ANNA), () -> asked(runtime, ANNA));
@@ -225,16 +228,16 @@ class UsersAndNamespacesTest {
 
     private static Session asked(ManagementRuntime runtime, UserId user) {
         Session session = open(runtime, user);
-        runtime.turnService().ask(session.id(), "What is the status of order A-1002?");
+        runtime.get(SessionRuntime.class).turnService().ask(session.id(), "What is the status of order A-1002?");
         return session;
     }
 
     private static Session open(ManagementRuntime runtime, UserId user) {
-        return runtime.sessionService().open(SessionSpec.of(user, ASSISTANT));
+        return runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(user, ASSISTANT));
     }
 
     private static List<String> said(ManagementRuntime runtime, SessionId session) {
-        return runtime.sessionManagement().getMessages(session).stream().map(message -> message.message().text()).toList();
+        return runtime.get(SessionManagement.class).getMessages(session).stream().map(message -> message.message().text()).toList();
     }
 
     private static void awaitHeard(List<SessionId> heard, SessionId... expected) throws InterruptedException {

@@ -41,6 +41,7 @@ import ai.mindconnect.cli.agentclient.AgentClient;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
+import ai.mindconnect.agent.scope.Scope;
 
 /** The prompt, typed at and read as a person does, over a runtime with a model the test speaks for. */
 @Timeout(value = 30, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
@@ -85,7 +86,7 @@ class CliRunnerTest {
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).tool(deploy).without(SessionTitleGeneratorPlugin.class).build()) {
-            runtime.agentManagement().create(ManagedAgent.of(agent));
+            runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(agent));
             System.setIn(new ByteArrayInputStream(("1\n" + String.join("\n", lines) + "\n/quit\n")
                     .getBytes(StandardCharsets.UTF_8)));
             System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));

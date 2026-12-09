@@ -13,7 +13,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
@@ -41,10 +40,9 @@ final class TurnFollower {
      *                 background, which goes on by itself
      */
     CommandResult follow(Supplier<Optional<TurnId>> starting) {
-        SessionRuntime runtime = context.runtime();
         TurnService turnService = context.turnService();
         TextStream stream = new TextStream(session.id(), context.out(), !context.json());
-        int said = runtime.sessionService().getMessages(session.id()).size();
+        int said = context.sessionService().getMessages(session.id()).size();
         try (Subscription following = context.sessionService().listen(session.id(), stream)) {
             Optional<TurnId> first = starting.get();
             first.ifPresent(turnService::awaitStandstill);
@@ -66,7 +64,7 @@ final class TurnFollower {
      * little late; a turn of a background report may have run before the one the call started.
      */
     private List<Turn> turnsSince(int said, Optional<TurnId> first) {
-        List<TurnMessage> messages = context.runtime().sessionService().getMessages(session.id());
+        List<TurnMessage> messages = context.sessionService().getMessages(session.id());
         Set<TurnId> ran = new LinkedHashSet<>();
         messages.subList(Math.min(said, messages.size()), messages.size()).stream()
                 .map(TurnMessage::turnId).filter(Objects::nonNull).forEach(ran::add);

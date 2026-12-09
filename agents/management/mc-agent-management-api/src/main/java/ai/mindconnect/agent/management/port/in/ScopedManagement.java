@@ -1,11 +1,9 @@
 package ai.mindconnect.agent.management.port.in;
 
-import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
@@ -14,7 +12,8 @@ import ai.mindconnect.user.port.in.UserToolService;
 /**
  * A {@link ManagementRuntime} seen from one {@link Scope}, as {@link ManagementRuntime#in} hands it
  * out: everything got or done through it works in that scope's namespace, on behalf of its user, on
- * whatever thread it is called — no {@code runIn} around it.
+ * whatever thread it is called — no {@code runIn} around it. A user's sessions are listed through
+ * {@link #sessionManagement()}.
  *
  * <p>It is a view, not a runtime of its own: the handles it opens are the runtime's and close with
  * it. Users and namespaces are kept for the whole installation and stay on the runtime.
@@ -33,7 +32,10 @@ public interface ScopedManagement {
     /** The tools each user keeps in their own account, called in the scope. */
     UserToolService userToolService();
 
-    /** Opens a session as {@link ManagementRuntime#openSession(SessionSpec)} does, in the scope. */
+    /**
+     * Opens a session in the scope's namespace, as {@code SessionService.open} does; the handle keeps
+     * the scope for everything done through it. The runtime closes the handle when it is closed.
+     */
     ManagedSessionHandle openSession(SessionSpec sessionSpec);
 
     /**
@@ -48,15 +50,15 @@ public interface ScopedManagement {
     Optional<ManagedSessionHandle> findManagedSession(SessionId sessionId);
 
     /**
-     * The scope user's sessions in the scope's namespace that stand under no other, newest first.
+     * Hears every session of the scope's user in the scope's namespace, the ones opened after this
+     * call included, until the subscription is closed or the runtime closes: what changes about the
+     * sessions as {@link SessionManagement#listen(ai.mindconnect.agent.UserId,
+     * ai.mindconnect.agent.session.port.in.SessionLifecycleListener)} tells it, and every turn of each
+     * session's tree with its events, pieces, waits and end. The listener is told on threads of its
+     * own, in the scope.
      *
-     * @throws IllegalStateException if the scope has no user
-     */
-    List<Session> getSessions();
-
-    /**
-     * Hears every session of the scope's user in the scope's namespace, as
-     * {@link ManagementRuntime#listen} does.
+     * <p>A session the runtime opens is heard from its first turn on; one opened elsewhere from the
+     * moment its opening is told here, so what its first turn says right after opening may be missed.
      *
      * @throws IllegalStateException if the scope has no user
      */

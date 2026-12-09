@@ -25,6 +25,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /**
  * A turn that needs an approval or an answer comes back with exit 10 and what it asks; the next
@@ -229,7 +230,7 @@ class ApprovalCommandTest {
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
                 .dataDirectory(home.resolve("data")).setting(TaskQueuePlugin.RUN_WORKERS, false).build()) {
-            assertThat(runtime.turnService().findTurn(TurnId.of(turnId)).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
+            assertThat(runtime.get(SessionRuntime.class).turnService().findTurn(TurnId.of(turnId)).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
         }
         assertThat(project.resolve("notes.txt")).doesNotExist();
     }

@@ -8,6 +8,8 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -28,7 +30,12 @@ record CommandContext(ManagementRuntime runtime, PluginRegistry registry, String
 
     /** @throws CommandException if there is no such session */
     ManagedSession managedSession(String id) {
-        return runtime.sessionManagement().getSession(session(id).id());
+        return management().sessionManagement().getSession(session(id).id());
+    }
+
+    /** The runtime in the namespace {@code local}, the one a command works in. */
+    ScopedManagement management() {
+        return runtime.in(Scope.local());
     }
 
     /**
@@ -67,7 +74,7 @@ record CommandContext(ManagementRuntime runtime, PluginRegistry registry, String
 
     /** Where the agents a session can be opened with are found: one lookup for {@code session open} and {@code agent}. */
     LocalAgentResolver agents() {
-        return new LocalAgentResolver(home, runtime.agentManagement(), defaultModel);
+        return new LocalAgentResolver(home, management().agentManagement(), defaultModel);
     }
 
     private static CommandException noSession(String id) {

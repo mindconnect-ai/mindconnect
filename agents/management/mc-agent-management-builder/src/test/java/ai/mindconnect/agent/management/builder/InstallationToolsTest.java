@@ -16,6 +16,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 
 /**
  * The todo list and the memory are installed with a management runtime, and so are their tools: an
@@ -36,9 +37,9 @@ class InstallationToolsTest {
                 .withInstructions("You plan.")
                 .withTools(List.of("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete"));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("ada"), planner));
+            Session session = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(UserId.of("ada"), planner));
 
-            runtime.turnService().ask(session.id(), "Plan my day.");
+            runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Plan my day.");
 
             assertThat(model.requests().getFirst().tools()).extracting(ToolDefinition::name)
                     .contains("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete");

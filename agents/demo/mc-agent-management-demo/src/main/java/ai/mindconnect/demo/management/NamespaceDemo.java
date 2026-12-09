@@ -55,7 +55,7 @@ public final class NamespaceDemo {
                 }
             }
             for (Scope scope : List.of(acme, globex, Scope.local().withUser(anna))) {
-                int numberOfSessions = runtime.in(scope).getSessions().size();
+                int numberOfSessions = runtime.in(scope).sessionManagement().getSessions(anna).size();
                 System.out.println("anna's sessions in " + scope.namespace().value() + ": " + numberOfSessions);
             }
         }

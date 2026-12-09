@@ -24,6 +24,8 @@ import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * A user's sessions as a list shows them, each with what it waits for: one is idle, one waits for an
@@ -63,21 +65,22 @@ public final class SessionStatusDemo {
                 .dataDirectory(Files.createTempDirectory("session-status-demo"))
                 .tool(RESTART_SERVICE, new AskUserTool())
                 .build()) {
+            ScopedManagement local = runtime.in(Scope.local());
+            TurnService turnService = registry.get(TurnService.class);
             record Work(String title, String task) {
             }
             for (Work work : List.of(
                     new Work("Greeting", "Say hello."),
                     new Work("Billing restart", "Restart the billing service."),
                     new Work("Birthday note", "Write a birthday note for my colleague; ask me for the name first."))) {
-                ManagedSession managed = runtime.sessionManagement().open(SessionSpec.of(ada, assistant));
-                runtime.sessionManagement().rename(managed.id(), work.title());
+                ManagedSession managed = local.sessionManagement().open(SessionSpec.of(ada, assistant));
+                local.sessionManagement().rename(managed.id(), work.title());
                 // Returns when the turn has ended or waits for an answer.
-                runtime.turnService().run(TurnRequest.text(managed.id(), work.task()));
+                turnService.run(TurnRequest.text(managed.id(), work.task()));
             }
-            print(runtime, ada);
+            print(local, ada);
 
-            TurnService turnService = registry.get(TurnService.class);
-            for (ManagedSession managedSession : runtime.sessionManagement().getSessions(ada)) {
+            for (ManagedSession managedSession : local.sessionManagement().getSessions(ada)) {
                 for (Interruption open : turnService.getOpenInterruptions(managedSession.id())) {
                     Optional<ToolCall> approval = open.toolApproval();
                     if (approval.isPresent()) {
@@ -90,13 +93,13 @@ public final class SessionStatusDemo {
                 }
                 turnService.awaitIdle(managedSession.id(), Duration.ofMinutes(1));
             }
-            print(runtime, ada);
+            print(local, ada);
         }
     }
 
-    private static void print(ManagementRuntime runtime, UserId user) {
+    private static void print(ScopedManagement management, UserId user) {
         System.out.println("ada's sessions:");
-        runtime.sessionManagement().getSessions(user).forEach(managed ->
+        management.sessionManagement().getSessions(user).forEach(managed ->
                 System.out.printf("  %-16s %s%n", managed.title().orElse(""), managed.status()));
     }
 }

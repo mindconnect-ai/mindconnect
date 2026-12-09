@@ -25,7 +25,9 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -40,7 +42,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 
 /**
  * The session handle of a management runtime keeps the namespace and the user it was opened in:
- * everything done through it works there, without {@code runIn}, and the runtime lets go of it when
+ * everything done through it works there, on any thread, and the runtime lets go of it when
  * it closes. A user's listener hears every session of that user in the namespace.
  */
 @Timeout(30)
@@ -66,18 +68,16 @@ class ManagedSessionHandleTest {
     private ManagementRuntime runtime() {
         ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build();
-        runtime.runIn(Scope.of(ACME), () -> {
-            runtime.agentManagement().create(ManagedAgent.of(ASSISTANT));
-            runtime.agentManagement().create(ManagedAgent.of(REVIEWER));
-        });
+        AgentManagement agents = runtime.in(Scope.of(ACME)).agentManagement();
+        agents.create(ManagedAgent.of(ASSISTANT));
+        agents.create(ManagedAgent.of(REVIEWER));
         return runtime;
     }
 
     @Test
-    void a_handle_opened_in_a_scope_works_in_it_outside_run_in() {
+    void a_handle_opened_in_a_scope_works_in_it_on_any_thread() {
         try (ManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.runIn(Scope.of(ACME, ANNA),
-                    () -> runtime.openSession(SessionSpec.of(ANNA, ASSISTANT)));
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession(SessionSpec.of(ANNA, ASSISTANT));
 
             assertThat(handle.ask("Hello?", APPROVE)).isEqualTo("Answered.");
             Turn turn = handle.run(SessionTurnRequest.text("Again?"));
@@ -85,17 +85,16 @@ class ManagedSessionHandleTest {
             assertThat(turn.answered().text()).isEqualTo("Answered.");
             assertThat(handle.getMessages()).hasSize(4);
             assertThat(handle.getScope()).isEqualTo(Scope.of(ACME, ANNA));
-            // Outside runIn the runtime works in local, where the session is not.
-            assertThat(runtime.sessionService().findSession(handle.getSessionId())).isEmpty();
-            assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.sessionService().findSession(handle.getSessionId())))
-                    .isPresent();
+            // The session is acme's, not local's.
+            assertThat(runtime.in(Scope.local()).findManagedSession(handle.getSessionId())).isEmpty();
+            assertThat(runtime.in(Scope.of(ACME)).findManagedSession(handle.getSessionId())).isPresent();
         }
     }
 
     @Test
-    void a_handle_asks_steers_and_waits_in_its_scope_outside_run_in() {
+    void a_handle_asks_steers_and_waits_in_its_scope() {
         try (ManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.runIn(Scope.of(ACME), () -> runtime.openSession(ANNA, "assistant"));
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
 
             assertThat(handle.ask("Hello?")).isEqualTo("Answered.");
             assertThat(handle.steer("Anyone there?")).isEmpty();
@@ -105,19 +104,18 @@ class ManagedSessionHandleTest {
     }
 
     @Test
-    void a_session_on_a_stored_agent_is_opened_by_its_name_for_a_user_in_the_namespace_of_the_caller() {
+    void a_session_on_a_stored_agent_is_opened_by_its_name_for_the_user_in_the_namespace_of_the_view() {
         try (ManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.runIn(Scope.of(ACME),
-                    () -> runtime.openSession(ANNA, "assistant"));
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
 
             assertThat(handle.getScope()).isEqualTo(Scope.of(ACME, ANNA));
             assertThat(handle.getSession().userId()).isEqualTo(ANNA);
             assertThat(handle.getSession().agent().name()).isEqualTo("assistant");
             assertThat(handle.ask("Hello?", APPROVE)).isEqualTo("Answered.");
-            assertThatThrownBy(() -> runtime.runIn(Scope.of(ACME), () -> runtime.openSession(ANNA, "nobody")))
+            assertThatThrownBy(() -> runtime.in(Scope.of(ACME, ANNA)).openSession("nobody"))
                     .isInstanceOf(IllegalArgumentException.class);
             // In local there is no stored agent of that name.
-            assertThatThrownBy(() -> runtime.openSession(ANNA, "assistant"))
+            assertThatThrownBy(() -> runtime.in(Scope.local().withUser(ANNA)).openSession("assistant"))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
@@ -125,7 +123,7 @@ class ManagedSessionHandleTest {
     @Test
     void a_handle_forks_renames_switches_agent_attaches_and_deletes_in_its_scope() {
         try (ManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.runIn(Scope.of(ACME), () -> runtime.openSession(ANNA, "assistant"));
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
             handle.ask("Hello?", APPROVE);
 
             ManagedSessionHandle copy = handle.fork();
@@ -148,26 +146,24 @@ class ManagedSessionHandleTest {
             copy.delete();
 
             assertThat(held.holds(copy)).isFalse();
-            assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.sessionManagement().findSession(gone))).isEmpty();
+            assertThat(runtime.in(Scope.of(ACME)).sessionManagement().findSession(gone)).isEmpty();
             assertThat(handle.getMessages()).isNotEmpty();
         }
     }
 
     @Test
-    void a_session_found_in_a_scope_comes_as_a_handle_that_works_in_it_outside_run_in() {
+    void a_session_found_in_a_scope_comes_as_a_handle_that_works_in_it() {
         try (ManagementRuntime runtime = runtime()) {
-            SessionId id = runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.openSession(ANNA, "assistant").getSessionId());
+            ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
+            SessionId id = acme.openSession("assistant").getSessionId();
 
-            ManagedSessionHandle found = runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.findManagedSession(id)).orElseThrow();
+            ManagedSessionHandle found = acme.findManagedSession(id).orElseThrow();
 
             assertThat(found.getScope()).isEqualTo(Scope.of(ACME, ANNA));
             assertThat(found.ask("Hello?", APPROVE)).isEqualTo("Answered.");
             assertThat(found.getMessages()).isNotEmpty();
-            assertThat(runtime.findManagedSession(id)).as("not a session of the local namespace").isEmpty();
-            assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.findSession(id))).get()
-                    .isInstanceOf(ManagedSessionHandle.class);
-            assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.getSessions(ANNA))).extracting(session -> session.id())
-                    .containsExactly(id);
+            assertThat(runtime.in(Scope.local()).findManagedSession(id)).as("not a session of the local namespace").isEmpty();
+            assertThat(acme.sessionManagement().getSessions(ANNA)).extracting(ManagedSession::id).containsExactly(id);
         }
     }
 
@@ -175,8 +171,8 @@ class ManagedSessionHandleTest {
     void closing_the_runtime_closes_the_handles_it_opened() {
         ManagementRuntime runtime = runtime();
         PluginManagementRuntime held = (PluginManagementRuntime) runtime;
-        ManagedSessionHandle opened = runtime.openSession(SessionSpec.of(ANNA, ASSISTANT));
-        ManagedSessionHandle onStored = runtime.runIn(Scope.of(ACME), () -> runtime.openSession(ANNA, "assistant"));
+        ManagedSessionHandle opened = runtime.in(Scope.local()).openSession(SessionSpec.of(ANNA, ASSISTANT));
+        ManagedSessionHandle onStored = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
         ManagedSessionHandle forked = onStored.fork();
         opened.listen(new Heard());
 
@@ -190,10 +186,10 @@ class ManagedSessionHandleTest {
             throws InterruptedException {
         try (ManagementRuntime runtime = runtime()) {
             Heard heard = new Heard();
-            Subscription subscription = runtime.runIn(Scope.of(ACME), () -> runtime.listen(ANNA, heard));
-            ManagedSessionHandle annas = runtime.runIn(Scope.of(ACME), () -> runtime.openSession(ANNA, "assistant"));
-            ManagedSessionHandle bobs = runtime.runIn(Scope.of(ACME), () -> runtime.openSession(BOB, "assistant"));
-            ManagedSessionHandle annasInLocal = runtime.openSession(SessionSpec.of(ANNA, ASSISTANT));
+            Subscription subscription = runtime.in(Scope.of(ACME, ANNA)).listen(heard);
+            ManagedSessionHandle annas = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            ManagedSessionHandle bobs = runtime.in(Scope.of(ACME, BOB)).openSession("assistant");
+            ManagedSessionHandle annasInLocal = runtime.in(Scope.local()).openSession(SessionSpec.of(ANNA, ASSISTANT));
 
             annas.ask("Hello?", APPROVE);
             bobs.ask("Hello?", APPROVE);

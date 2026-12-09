@@ -55,19 +55,19 @@ class StoredSubAgentTest {
         InstructionsModel model = new InstructionsModel();
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
-            runtime.agentManagement().create(ManagedAgent.of(
+            runtime.get(AgentManagement.class).create(ManagedAgent.of(
                     AgentDefinition.of("researcher", "any")
                             .withDescription("Researches.")
                             .withInstructions("Researcher instructions.")));
-            ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(
+            ManagedAgent lead = runtime.get(AgentManagement.class).create(ManagedAgent.of(
                     AgentDefinition.of("lead", "any")
                             .withDescription("Leads.")
                             .withInstructions("Lead instructions.")
                             .withSubAgents(List.of("researcher"))));
-            ManagedSession opened = runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
-            Session session = runtime.sessionService().findSession(opened.id()).orElseThrow();
+            ManagedSession opened = runtime.get(SessionManagement.class).open(runtime.get(SessionManagement.class).specOn(UserId.of("ada"), lead.id()));
+            Session session = runtime.get(SessionRuntime.class).sessionService().findSession(opened.id()).orElseThrow();
 
-            runtime.turnService().ask(session.id(), "Research it.");
+            runtime.get(SessionRuntime.class).turnService().ask(session.id(), "Research it.");
 
             assertThat(model.instructions).hasSizeGreaterThanOrEqualTo(3);
             assertThat(model.instructions.get(0)).contains("Lead instructions.");

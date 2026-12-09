@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import ai.mindconnect.agent.command.CommandRunner.Outcome;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * A data directory another runtime holds is found before the command does anything: exit 3, or
@@ -42,7 +43,7 @@ class DataDirectoryLockTest {
 
             assertThat(opened.exitCode()).isEqualTo(3);
             assertThat(opened.err()).contains("in use", "--wait");
-            assertThat(holder.sessionManagement().getSessions(SessionSpec.LOCAL_USER))
+            assertThat(holder.in(Scope.local()).sessionManagement().getSessions(SessionSpec.LOCAL_USER))
                     .isEmpty();
         }
         assertThat(mc.run("session", "list").exitCode()).isZero();

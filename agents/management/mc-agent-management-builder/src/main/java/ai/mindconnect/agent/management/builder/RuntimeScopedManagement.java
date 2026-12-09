@@ -1,26 +1,25 @@
 package ai.mindconnect.agent.management.builder;
 
-import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.user.port.in.UserToolService;
 
 /**
- * The {@link ScopedManagement} a {@link PluginManagementRuntime} hands out: each call is the runtime's
- * own, made in the view's scope, and each service is the runtime's, wrapped to work in that scope
- * ({@link InScope}).
+ * The {@link ScopedManagement} a {@link PluginManagementRuntime} hands out: each call is made in the
+ * view's scope on the runtime's services, each service handed out is the runtime's, wrapped to work in
+ * that scope ({@link InScope}), and the handles it opens are held by the runtime.
  */
 final class RuntimeScopedManagement implements ScopedManagement {
 
@@ -56,30 +55,30 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public ManagedSessionHandle openSession(SessionSpec sessionSpec) {
-        return runtime.callIn(scope, () -> runtime.openSession(sessionSpec));
+        return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionService().open(sessionSpec)));
     }
 
     @Override
     public ManagedSessionHandle openSession(String agentName) {
         UserId user = user();
-        return runtime.callIn(scope, () -> runtime.openSession(user, agentName));
+        return runtime.callIn(scope, () -> {
+            ManagedAgent agent = runtime.agentManagement().findByName(agentName).orElseThrow(() ->
+                    new IllegalArgumentException("There is no agent " + agentName));
+            SessionId opened = runtime.sessionManagement().openOn(user, agent.id()).id();
+            return runtime.handOut(scope, opened);
+        });
     }
 
     @Override
     public Optional<ManagedSessionHandle> findManagedSession(SessionId sessionId) {
-        return runtime.callIn(scope, () -> runtime.findManagedSession(sessionId));
-    }
-
-    @Override
-    public List<Session> getSessions() {
-        UserId user = user();
-        return runtime.callIn(scope, () -> runtime.getSessions(user));
+        return runtime.callIn(scope, () -> runtime.sessionService().findSession(sessionId)
+                .map(session -> runtime.handOut(scope, session)));
     }
 
     @Override
     public Subscription listen(SessionListener listener) {
-        UserId user = user();
-        return runtime.callIn(scope, () -> runtime.listen(user, listener));
+        user();
+        return runtime.listen(scope, listener);
     }
 
     private UserId user() {

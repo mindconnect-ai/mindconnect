@@ -36,7 +36,7 @@ a program holds and closes; the work is done on the services it hands out:
 |---|---|
 | `AgentLoop` | nothing: the loop is its own API (`run`, `resume`, `ask`, `cancel`) |
 | `SessionRuntime` | `sessionService()` — open a session, find one, read what was said in it, hear what happens in it — and `turnService()` — run a turn, answer what it asks, say something into it, cancel it |
-| `ManagementRuntime` | it is a `SessionRuntime`, and adds `agentManagement()`, `sessionManagement()`, `userService()`, `userToolService()` and `namespaceService()` |
+| `ManagementRuntime` | `in(scope)`, the runtime seen from one namespace and user — `agentManagement()`, `sessionManagement()`, `userToolService()`, `openSession(…)`, `findManagedSession(…)`, `listen(…)` — and the installation-wide `userService()` and `namespaceService()` |
 
 Every method lives once, on its service. Give application code the service it
 needs — a class that asks questions takes the `TurnService` — and keep the
@@ -46,7 +46,8 @@ and what `find…` looks for may be absent: it answers an `Optional`.
 
 The short way through a turn that may ask for something, on every level with
 sessions, is the `SessionHandle` of `openSession(spec)`, or of `findSession(sessionId)` for a session
-that exists:
+that exists — on the management level those of `runtime.in(scope)`, which hand out a
+`ManagedSessionHandle`:
 
 ```java
 try (SessionHandle session = runtime.openSession(SessionSpec.of(agent))) {
@@ -373,8 +374,9 @@ public final class ToolBindingDemo {
     }
 
     static String run(ManagementRuntime managementRuntime) {
-        managementRuntime.agentManagement().create(ManagedAgent.of(CLERK));
-        try (ManagedSessionHandle session = managementRuntime.openSession(ADA, CLERK.name())) {
+        ScopedManagement ada = managementRuntime.in(Scope.local().withUser(ADA));
+        ada.agentManagement().create(ManagedAgent.of(CLERK));
+        try (ManagedSessionHandle session = ada.openSession(CLERK.name())) {
             System.out.println("> " + QUESTION);
             return session.ask(QUESTION);
         }

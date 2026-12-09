@@ -1,14 +1,11 @@
 package ai.mindconnect.agent.management.builder;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -18,7 +15,6 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -36,8 +32,10 @@ import ai.mindconnect.user.port.in.UserToolService;
  * session runtime closes the registry. A call runs in another scope only where the scope is bound per
  * thread; a runtime fixed to one scope runs a call in that one alone.
  *
- * <p>The session handles it opens keep their scope ({@link RuntimeSessionHandle}); closing closes
- * them and every listener on a user's sessions, then the session runtime.
+ * <p>The per-namespace work is done through the views {@link #in} hands out
+ * ({@link RuntimeScopedManagement}); the runtime holds what they open — the session handles, which
+ * keep their scope ({@link RuntimeSessionHandle}), and the listeners on a user's sessions — and
+ * closing closes them, then the session runtime.
  */
 final class PluginManagementRuntime implements ManagementRuntime {
 
@@ -53,42 +51,32 @@ final class PluginManagementRuntime implements ManagementRuntime {
         this.scope = scope;
     }
 
-    @Override
-    public SessionService sessionService() {
+    SessionService sessionService() {
         return sessionRuntime.sessionService();
     }
 
-    @Override
-    public TurnService turnService() {
+    TurnService turnService() {
         return sessionRuntime.turnService();
     }
 
-    @Override
-    public ManagedSessionHandle openSession(SessionSpec sessionSpec) {
-        return handOut(scope.get(), sessionService().open(sessionSpec));
+    AgentManagement agentManagement() {
+        return registry.get(AgentManagement.class);
     }
 
-    @Override
-    public ManagedSessionHandle openSession(UserId user, String agentName) {
-        Scope where = scope.get().withUser(user);
-        return callIn(where, () -> {
-            ManagedAgent agent = agentManagement().findByName(agentName).orElseThrow(() ->
-                    new IllegalArgumentException("There is no agent " + agentName));
-            SessionId opened = sessionManagement().openOn(user, agent.id()).id();
-            return handOut(where, opened);
-        });
+    SessionManagement sessionManagement() {
+        return registry.get(SessionManagement.class);
     }
 
-    @Override
-    public Optional<ManagedSessionHandle> findManagedSession(SessionId sessionId) {
-        Scope where = scope.get();
-        return callIn(where, () -> sessionService().findSession(sessionId).map(session -> handOut(where, session)));
+    UserToolService userToolService() {
+        return registry.get(UserToolService.class);
     }
 
-    @Override
-    public Subscription listen(UserId user, SessionListener listener) {
-        UserSessionListening listening = new UserSessionListening(this, scope, scope.get().withUser(user), listener,
-                listenings::remove);
+    /**
+     * Hears every session of {@code where}'s user in its namespace until the subscription or the
+     * runtime is closed ({@link UserSessionListening}).
+     */
+    Subscription listen(Scope where, SessionListener listener) {
+        UserSessionListening listening = new UserSessionListening(this, scope, where, listener, listenings::remove);
         listenings.add(listening);
         return listening.start();
     }
@@ -99,7 +87,8 @@ final class PluginManagementRuntime implements ManagementRuntime {
                 new IllegalArgumentException("There is no session " + sessionId.value()))));
     }
 
-    private ManagedSessionHandle handOut(Scope where, Session session) {
+    /** A handle on {@code session} of {@code where}; the listeners of its user hear it from its first turn on. */
+    ManagedSessionHandle handOut(Scope where, Session session) {
         listenings.forEach(listening -> listening.opened(where, session));
         ManagedSessionHandle handle = new RuntimeSessionHandle(this, scope, where, session, handles::remove);
         handles.add(handle);
@@ -123,23 +112,8 @@ final class PluginManagementRuntime implements ManagementRuntime {
     }
 
     @Override
-    public AgentManagement agentManagement() {
-        return registry.get(AgentManagement.class);
-    }
-
-    @Override
-    public SessionManagement sessionManagement() {
-        return registry.get(SessionManagement.class);
-    }
-
-    @Override
     public UserService userService() {
         return registry.get(UserService.class);
-    }
-
-    @Override
-    public UserToolService userToolService() {
-        return registry.get(UserToolService.class);
     }
 
     @Override
@@ -174,8 +148,12 @@ final class PluginManagementRuntime implements ManagementRuntime {
         return body.get();
     }
 
+    /** What the registry provides of {@code type}; for {@link SessionRuntime} the session runtime underneath. */
     @Override
     public <T> T get(Class<T> type) {
+        if (type == SessionRuntime.class) {
+            return type.cast(sessionRuntime);
+        }
         return registry.get(type);
     }
 

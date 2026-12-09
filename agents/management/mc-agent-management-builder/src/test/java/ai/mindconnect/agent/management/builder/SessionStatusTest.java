@@ -45,6 +45,8 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.scope.Scope;
 
 /**
  * The status a list of sessions shows is the one kept by the session lifecycle as the real turns
@@ -119,7 +121,7 @@ class SessionStatusTest {
         runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(hold, deploy).agent(LEAD).agent(OPERATOR).build();
         turns = registry.get(TurnService.class);
-        lead = runtime.sessionService().open(SessionSpec.of(ADA, LEAD));
+        lead = runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, LEAD));
     }
 
     @AfterEach
@@ -190,7 +192,7 @@ class SessionStatusTest {
 
     /** The status the list shows for the lead: the one kept, not found anew. */
     private SessionStatus listed() {
-        return runtime.sessionManagement().getSessions(ADA).stream()
+        return runtime.in(Scope.local()).sessionManagement().getSessions(ADA).stream()
                 .filter(session -> session.id().equals(lead.id()))
                 .map(ManagedSession::status).findFirst().orElseThrow();
     }

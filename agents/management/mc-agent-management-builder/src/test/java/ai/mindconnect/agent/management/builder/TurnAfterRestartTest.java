@@ -187,14 +187,14 @@ class TurnAfterRestartTest {
         try (ManagementRuntime before = installation()) {
             session = open(before);
             model.answer(TurnMessage.assistant("Hello."));
-            first = before.turnService().run(TurnRequest.text(session.id(), "Hi."));
+            first = before.get(SessionRuntime.class).turnService().run(TurnRequest.text(session.id(), "Hi."));
             assertThat(first.status()).isEqualTo(TurnStatus.COMPLETED);
             assertThat(turns().findTurn(first.id())).isPresent();
         }
         endedTwoHoursAgo(data.resolve("task-queue/tasks"));
 
         try (ManagementRuntime after = installation()) {
-            SessionRuntime sessions = after;
+            SessionRuntime sessions = after.get(SessionRuntime.class);
             model.answer(TurnMessage.assistant("Hello again."));
             Turn second = sessions.turnService().run(TurnRequest.text(session.id(), "Still there?"));
 
@@ -239,12 +239,12 @@ class TurnAfterRestartTest {
         TurnId running;
         try (ManagementRuntime before = installation()) {
             session = open(before);
-            running = before.turnService().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
+            running = before.get(SessionRuntime.class).turnService().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
             model.nextPrompt();
         }
 
         try (ManagementRuntime after = installation()) {
-            SessionRuntime sessions = after;
+            SessionRuntime sessions = after.get(SessionRuntime.class);
             Session resumed = sessions.sessionService().findSession(session.id()).orElseThrow();
             model.answer(TurnMessage.assistant("Done."), TurnMessage.assistant("Still here."));
             Turn ended = turns().awaitStandstill(running);
@@ -268,14 +268,14 @@ class TurnAfterRestartTest {
         TurnId running;
         try (ManagementRuntime before = installation(live, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
             session = open(before);
-            running = before.turnService().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
+            running = before.get(SessionRuntime.class).turnService().submit(TurnRequest.text(session.id(), "Deploy it."), event -> { });
             model.nextPrompt();
             copy(live, crashed);
             model.answer(TurnMessage.assistant("Too late."));
         }
 
         try (ManagementRuntime after = installation(crashed, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
-            SessionRuntime sessions = after;
+            SessionRuntime sessions = after.get(SessionRuntime.class);
             Session resumed = sessions.sessionService().findSession(session.id()).orElseThrow();
 
             assertThat(sessions.turnService().findTurn(running).orElseThrow().status()).isEqualTo(TurnStatus.FAILED);
@@ -307,7 +307,7 @@ class TurnAfterRestartTest {
     }
 
     private static Session open(ManagementRuntime runtime) {
-        return runtime.sessionService().open(SessionSpec.of(ADA, OPERATOR));
+        return runtime.get(SessionRuntime.class).sessionService().open(SessionSpec.of(ADA, OPERATOR));
     }
 
     private SessionId turnWaitingFor(TurnMessage call) throws InterruptedException {
@@ -319,7 +319,7 @@ class TurnAfterRestartTest {
         try (ManagementRuntime before = installation(approvalTimeLimit)) {
             Session session = open(before);
             model.answer(call);
-            Turn waiting = before.turnService().run(TurnRequest.text(session.id(), "Deploy it."));
+            Turn waiting = before.get(SessionRuntime.class).turnService().run(TurnRequest.text(session.id(), "Deploy it."));
             assertThat(waiting.waitsForAnswer()).isTrue();
             assertThat(deployed).hasValue(0);
             return session.id();
@@ -333,7 +333,7 @@ class TurnAfterRestartTest {
     }
 
     private static Turn answer(ManagementRuntime runtime, Interruption open, InterruptionAnswer answer) {
-        return runtime.turnService().resume(open.turnId(), answer);
+        return runtime.get(SessionRuntime.class).turnService().resume(open.turnId(), answer);
     }
 
     private static TurnMessage call(String toolName, Map<String, Object> arguments) {
