@@ -158,12 +158,14 @@ class ManagedSessionHandleTest {
         try (ManagementRuntime runtime = runtime()) {
             SessionId id = runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.openSession(ANNA, "assistant").getSessionId());
 
-            ManagedSessionHandle found = runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.findSession(id)).orElseThrow();
+            ManagedSessionHandle found = runtime.runIn(Scope.of(ACME, ANNA), () -> runtime.findManagedSession(id)).orElseThrow();
 
             assertThat(found.getScope()).isEqualTo(Scope.of(ACME, ANNA));
             assertThat(found.ask("Hello?", APPROVE)).isEqualTo("Answered.");
             assertThat(found.getMessages()).isNotEmpty();
-            assertThat(runtime.findSession(id)).as("not a session of the local namespace").isEmpty();
+            assertThat(runtime.findManagedSession(id)).as("not a session of the local namespace").isEmpty();
+            assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.findSession(id))).get()
+                    .isInstanceOf(ManagedSessionHandle.class);
             assertThat(runtime.runIn(Scope.of(ACME), () -> runtime.getSessions(ANNA))).extracting(session -> session.id())
                     .containsExactly(id);
         }

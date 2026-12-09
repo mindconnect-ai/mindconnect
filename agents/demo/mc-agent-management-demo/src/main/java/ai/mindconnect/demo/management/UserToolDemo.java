@@ -79,8 +79,7 @@ public final class UserToolDemo {
 
     /** The answer in a new session of the scope's user, opened in the scope's namespace; the handle asks there. */
     private static String ask(ManagementRuntime mgmtRuntime, Scope scope, AgentDefinition agent, String question) {
-        try (ManagedSessionHandle session = mgmtRuntime.runIn(scope,
-                () -> mgmtRuntime.openSession(SessionSpec.of(scope.user(), agent)))) {
+        try (ManagedSessionHandle session = mgmtRuntime.in(scope).openSession(SessionSpec.of(scope.user(), agent))) {
             return session.ask(question);
         }
     }

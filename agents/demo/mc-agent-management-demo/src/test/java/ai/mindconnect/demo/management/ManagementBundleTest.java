@@ -11,6 +11,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -39,15 +40,14 @@ class ManagementBundleTest {
                         .withApiKey("not-used"))
                 .dataDirectory(data)
                 .build()) {
-            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "any")
+            ScopedManagement inAcme = runtime.in(acme);
+            inAcme.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "any")
                     .withDescription("Answers for Acme.")
-                    .withInstructions("You work for Acme."))));
-            runtime.runIn(acme, () -> {
-                AgentDefinition assistant = runtime.agentManagement().findByName("assistant").orElseThrow().definition();
-                runtime.sessionService().open(SessionSpec.of(anna, assistant));
-            });
+                    .withInstructions("You work for Acme.")));
+            AgentDefinition assistant = inAcme.agentManagement().findByName("assistant").orElseThrow().definition();
+            inAcme.openSession(SessionSpec.of(anna, assistant));
 
-            assertThat(runtime.runIn(acme, () -> runtime.sessionManagement().getSessions(anna).size())).isEqualTo(1);
+            assertThat(inAcme.sessionManagement().getSessions(anna)).hasSize(1);
         }
     }
 }

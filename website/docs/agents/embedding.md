@@ -420,7 +420,7 @@ data directory, `ManagementPlugin` over them, the tool registry with the tools o
 the built-in tools working in each session's working directory. It builds a
 `ManagementRuntime` (`mc-agent-management-api`): a `SessionRuntime` — `sessionService()` and
 `turnService()` are its own methods — that adds `agentManagement()`, `sessionManagement()`,
-`userService()`, `userToolService()`, `namespaceService()` and `runIn(scope, body)`.
+`userService()`, `userToolService()`, `namespaceService()`, `in(scope)` and `runIn(scope, body)`.
 `sessionManagement().listen(user, listener)` tells what changes about a
 user's sessions, in every namespace ([Listening](#listening)); `listen(user, sessionListener)` on the
 runtime hears every session of the user in the namespace the caller works in — what changes about
@@ -432,7 +432,9 @@ the user it was opened in and does everything there — `ask`, `run`, `submit`, 
 and what the management does to a session: `fork()` (a handle on the copy), `rename(title)`,
 `useAgent(agentName)`, `attachFile(attachment)`, `delete()`. Whoever holds it needs no `runIn`.
 `openSession(user, agentName)` opens the user's session on the stored agent of that name, in the
-namespace the caller works in. Closing the runtime closes every handle it handed out.
+namespace the caller works in. `findManagedSession(sessionId)` is the handle on a session that exists
+(`findSession` gives the same as a plain `SessionHandle`). Closing the runtime closes every handle it
+handed out.
 
 A session on a stored agent is opened through the management, with the same `SessionSpec` the
 session runtime takes, made by the management from the agent's id:
@@ -515,19 +517,20 @@ directory. A turn that crashed while running is still failed when such a queue s
 
 One runtime serves many namespaces. Sessions, agents, skills and the operator's tool settings are
 kept per namespace, and the namespace is that of the `Scope` the calling thread works in:
-`runIn(Scope.of(namespace, user), body)` binds it for the body, and the turns submitted there run in
-it on the queue's threads. A call outside `runIn` works in `Scope.local()`, the namespace `local` on
-nobody's behalf, as before. A session handle opened inside `runIn` keeps that scope wherever it is
-used. Users, their own tools and the namespaces are kept for the whole
-installation, under `<data>/system`.
+`runtime.in(Scope.of(namespace, user))` is the runtime seen from that scope: its `agentManagement()`,
+`sessionManagement()` and `userToolService()`, `openSession(spec)`, `openSession(agentName)` (for the
+scope's user), `findManagedSession(sessionId)`, `getSessions()` and `listen(sessionListener)` (the
+scope user's sessions) all work there, on any thread. The handles it opens are the runtime's and close
+with it. `runIn(scope, body)` binds the scope for a body of several calls on the runtime itself; a
+call outside both works in `Scope.local()`, the namespace `local` on nobody's behalf, as before. Users,
+their own tools and the namespaces are kept for the whole installation, under `<data>/system`.
 
 ```java
 try (ManagementRuntime runtime = new ManagementRuntimeBuilder().model(config).dataDirectory(data).build()) {
     Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
     runtime.userToolService().add(anna.user(), NewUserTool.of("order_status"));
-    ManagedSessionHandle session = runtime.runIn(anna,
-            () -> runtime.openSession(SessionSpec.of(anna.user(), assistant)));
-    // The handle stays in acme, on anna's behalf: no runIn around the turn.
+    ManagedSessionHandle session = runtime.in(anna).openSession(SessionSpec.of(anna.user(), assistant));
+    // The handle stays in acme, on anna's behalf.
     String answer = session.ask("What is the status of order A-1002?");
 }
 ```

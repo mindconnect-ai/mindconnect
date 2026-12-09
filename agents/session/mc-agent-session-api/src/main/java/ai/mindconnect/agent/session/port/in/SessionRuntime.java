@@ -52,7 +52,7 @@ public interface SessionRuntime extends AutoCloseable {
      * it after a restart, say. Held by the runtime as {@link #openSession} holds its handles. Empty for
      * an id no session was opened under.
      */
-    Optional<? extends SessionHandle> findSession(SessionId sessionId);
+    Optional<SessionHandle> findSession(SessionId sessionId);
 
     /** A user's sessions that stand under no other, newest first, as {@link SessionService#getSessions} lists them. */
     default List<Session> getSessions(UserId user) {

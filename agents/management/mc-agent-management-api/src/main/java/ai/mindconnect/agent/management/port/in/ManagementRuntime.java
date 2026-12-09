@@ -7,6 +7,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
@@ -22,7 +23,8 @@ import ai.mindconnect.common.Facade;
  * <p>Sessions are opened and worked in as on any {@link SessionRuntime}; they are listed, renamed
  * and deleted through {@link #sessionManagement()}, which sees the same sessions. A session opened
  * here comes as a {@link ManagedSessionHandle}, which keeps the scope it was opened in: whoever holds
- * it works in the session without {@code runIn}.
+ * it works in the session without {@code runIn}. {@link #in(Scope)} hands out a view of the runtime
+ * that works in one scope the same way.
  *
  * <p>One runtime serves many namespaces. Sessions, agents and skills are kept per namespace, and the
  * namespace is the one of the {@link Scope} the calling thread works in: {@link #runIn} binds one for
@@ -46,8 +48,20 @@ public interface ManagementRuntime extends SessionRuntime, AutoCloseable {
      * {@link SessionRuntime#findSession} finds it; the handle keeps that scope. Empty for an id no
      * session of that namespace has.
      */
+    Optional<ManagedSessionHandle> findManagedSession(SessionId sessionId);
+
+    /** {@link #findManagedSession}, as a plain {@link SessionHandle}. */
     @Override
-    Optional<ManagedSessionHandle> findSession(SessionId sessionId);
+    default Optional<SessionHandle> findSession(SessionId sessionId) {
+        return findManagedSession(sessionId).map(SessionHandle.class::cast);
+    }
+
+    /**
+     * This runtime seen from {@code scope}: what is got or done through the view works in its
+     * namespace, on behalf of its user, on any thread. The usual way to work in a namespace other than
+     * the calling thread's; {@link #runIn} is for a body of several calls in one.
+     */
+    ScopedManagement in(Scope scope);
 
     /**
      * Opens the user's session on the stored agent of that name, as {@link SessionManagement#openOn}
@@ -87,7 +101,11 @@ public interface ManagementRuntime extends SessionRuntime, AutoCloseable {
     /** The namespaces the installation keeps, with their members and variables. */
     NamespaceService namespaceService();
 
-    /** Runs {@code body} on this thread in {@code scope}: in its namespace, on behalf of its user. */
+    /**
+     * Runs {@code body} on this thread in {@code scope}: in its namespace, on behalf of its user. For
+     * ordinary work {@link #in(Scope)} reads better; this is for a body of several calls on the
+     * runtime itself.
+     */
     void runIn(Scope scope, Runnable body);
 
     /** {@link #runIn(Scope, Runnable)} for a body that answers. */

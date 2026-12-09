@@ -40,22 +40,22 @@ public final class NamespaceDemo {
                 .dataDirectory(Files.createTempDirectory("namespace-demo"))
                 .build()) {
             // The same name in both namespaces, with different instructions.
-            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
+            runtime.in(acme).agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
                     .withDescription("Answers for Acme.")
-                    .withInstructions("You work for Acme, which makes rocket skates. One sentence."))));
-            runtime.runIn(globex, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
+                    .withInstructions("You work for Acme, which makes rocket skates. One sentence.")));
+            runtime.in(globex).agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
                     .withDescription("Answers for Globex.")
-                    .withInstructions("You work for Globex, which makes doomsday devices. One sentence."))));
+                    .withInstructions("You work for Globex, which makes doomsday devices. One sentence.")));
 
             for (Scope scope : List.of(acme, globex)) {
-                // Opened in the scope's namespace, the handle stays there: asking it needs no runIn.
-                try (ManagedSessionHandle session = runtime.runIn(scope, () -> runtime.openSession(anna, "assistant"))) {
+                // Opened in the scope's namespace for its user, the handle stays there.
+                try (ManagedSessionHandle session = runtime.in(scope).openSession("assistant")) {
                     System.out.println(scope.namespace().value() + ": "
                             + session.ask("Who do you work for, and what do you make?"));
                 }
             }
-            for (Scope scope : List.of(acme, globex, Scope.local())) {
-                int numberOfSessions = runtime.runIn(scope, () -> runtime.getSessions(anna).size());
+            for (Scope scope : List.of(acme, globex, Scope.local().withUser(anna))) {
+                int numberOfSessions = runtime.in(scope).getSessions().size();
                 System.out.println("anna's sessions in " + scope.namespace().value() + ": " + numberOfSessions);
             }
         }

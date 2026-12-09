@@ -12,6 +12,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -70,7 +71,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
     @Override
     public ManagedSessionHandle openSession(UserId user, String agentName) {
         Scope where = scope.get().withUser(user);
-        return in(where, () -> {
+        return callIn(where, () -> {
             ManagedAgent agent = agentManagement().findByName(agentName).orElseThrow(() ->
                     new IllegalArgumentException("There is no agent " + agentName));
             SessionId opened = sessionManagement().openOn(user, agent.id()).id();
@@ -79,9 +80,9 @@ final class PluginManagementRuntime implements ManagementRuntime {
     }
 
     @Override
-    public Optional<ManagedSessionHandle> findSession(SessionId sessionId) {
+    public Optional<ManagedSessionHandle> findManagedSession(SessionId sessionId) {
         Scope where = scope.get();
-        return in(where, () -> sessionService().findSession(sessionId).map(session -> handOut(where, session)));
+        return callIn(where, () -> sessionService().findSession(sessionId).map(session -> handOut(where, session)));
     }
 
     @Override
@@ -94,7 +95,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
 
     /** A handle on a session of {@code where}, held until it or the runtime is closed. */
     ManagedSessionHandle handOut(Scope where, SessionId sessionId) {
-        return in(where, () -> handOut(where, sessionService().findSession(sessionId).orElseThrow(() ->
+        return callIn(where, () -> handOut(where, sessionService().findSession(sessionId).orElseThrow(() ->
                 new IllegalArgumentException("There is no session " + sessionId.value()))));
     }
 
@@ -111,7 +112,7 @@ final class PluginManagementRuntime implements ManagementRuntime {
     }
 
     /** Runs {@code body} in {@code where} as the scope supplier binds it; one fixed for good runs it as it is. */
-    private <T> T in(Scope where, Supplier<T> body) {
+    <T> T callIn(Scope where, Supplier<T> body) {
         try {
             return scope.callIn(where, body::get);
         } catch (RuntimeException e) {
@@ -144,6 +145,14 @@ final class PluginManagementRuntime implements ManagementRuntime {
     @Override
     public NamespaceService namespaceService() {
         return registry.get(NamespaceService.class);
+    }
+
+    @Override
+    public ScopedManagement in(Scope scope) {
+        if (!(this.scope instanceof ThreadBoundScopeSupplier) && !this.scope.get().equals(scope)) {
+            throw new IllegalStateException("This runtime works in " + this.scope.get() + " alone, not in " + scope);
+        }
+        return new RuntimeScopedManagement(this, this.scope, scope);
     }
 
     @Override

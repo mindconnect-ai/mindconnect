@@ -227,7 +227,7 @@ with an `IllegalArgumentException` that names the part.
 |---|---|---|---|---|---|
 | Users | — | a user id per session (`SessionSpec.of(user, agent)`), no user store | one user, `SessionSpec.LOCAL_USER` | `userService()` | same |
 | Namespaces | — | — | — | `namespaceService()`; a folder per namespace | per request (`mc-agent-starter-namespace`) |
-| A call in a scope | — | — | — | `runIn(scope, body)`; `scope(ScopeSupplier)`; a session handle keeps the scope it was opened in | the scope bound per request |
+| A call in a scope | — | — | — | `in(scope)`, a view that works in the scope; `runIn(scope, body)`; `scope(ScopeSupplier)`; a session handle keeps the scope it was opened in | the scope bound per request |
 | Stored agents | — | — | — | `agentManagement()`: create, update, copy, delete; a stored agent carries a change counter that an update must match | same; REST, Admin UI |
 | Migrations of stored data | — | — | — | when a namespace is first used (`migrations.enabled`) | same |
 
