@@ -179,7 +179,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-agent-protocol` | The protocol vocabulary: `Response`, `Item`, `Conversation`, events and commands. | — |
+| `mc-agent-protocol` | The protocol vocabulary: `Response`, `ConversationItem`, `Conversation`, events and commands. | — |
 | `mc-agent-protocol-runtime` | The protocol on the runtime: a response is a turn, a session a managed session. | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
 | `mc-agent-command-app` | `mc`, the runtime as a shell command — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). An application. | Jackson, SLF4J Simple |

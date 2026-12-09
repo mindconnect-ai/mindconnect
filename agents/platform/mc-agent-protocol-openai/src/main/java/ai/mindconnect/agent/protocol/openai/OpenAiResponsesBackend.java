@@ -7,11 +7,11 @@ import ai.mindconnect.agent.protocol.ResponseStatus;
 import ai.mindconnect.agent.protocol.Session;
 import ai.mindconnect.agent.protocol.StoredFile;
 import ai.mindconnect.agent.protocol.Usage;
-import ai.mindconnect.agent.protocol.api.AgentResponses;
-import ai.mindconnect.agent.protocol.api.Conversations;
-import ai.mindconnect.agent.protocol.api.Files;
+import ai.mindconnect.agent.protocol.api.ResponsesApi;
+import ai.mindconnect.agent.protocol.api.ConversationsApi;
+import ai.mindconnect.agent.protocol.api.FilesApi;
 import ai.mindconnect.agent.protocol.api.ResponseRequest;
-import ai.mindconnect.agent.protocol.api.Sessions;
+import ai.mindconnect.agent.protocol.api.SessionsApi;
 import ai.mindconnect.agent.protocol.api.SubscribeRequest;
 import ai.mindconnect.agent.protocol.api.ToolDefinition;
 import ai.mindconnect.agent.protocol.api.Subscription;
@@ -35,8 +35,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 /**
- * Backend adapter: the whole protocol surface ({@link Sessions},
- * {@link AgentResponses}, {@link Conversations}, {@link Files}) implemented against the
+ * Backend adapter: the whole protocol surface ({@link SessionsApi},
+ * {@link ResponsesApi}, {@link ConversationsApi}, {@link FilesApi}) implemented against the
  * real OpenAI Responses + Conversations API. No Mindconnect runtime involved
  * — agents are {@link PseudoAgent}s registered locally.
  *
@@ -101,19 +101,19 @@ public final class OpenAiResponsesBackend {
         return this;
     }
 
-    public Sessions sessions() { return sessionsApi; }
+    public SessionsApi sessions() { return sessionsApi; }
 
-    public AgentResponses responses() { return responsesApi; }
+    public ResponsesApi responses() { return responsesApi; }
 
-    public Conversations conversations() { return conversationsApi; }
+    public ConversationsApi conversations() { return conversationsApi; }
 
-    public Files files() { return filesApi; }
+    public FilesApi files() { return filesApi; }
 
     public Session openSessionForAgent(String agentName) { return sessionsApi.open(agentName); }
 
     public Response create(ResponseRequest request) { return responsesApi.create(request); }
 
-    private final Sessions sessionsApi = new Sessions() {
+    private final SessionsApi sessionsApi = new SessionsApi() {
 
         @Override
         public Session open(String agentName) {
@@ -133,7 +133,7 @@ public final class OpenAiResponsesBackend {
         }
     };
 
-    private final AgentResponses responsesApi = new AgentResponses() {
+    private final ResponsesApi responsesApi = new ResponsesApi() {
 
     @Override
     public Response create(ResponseRequest request) {
@@ -181,7 +181,7 @@ public final class OpenAiResponsesBackend {
     }
     };
 
-    private final Conversations conversationsApi = new Conversations() {
+    private final ConversationsApi conversationsApi = new ConversationsApi() {
 
     @Override
     public Conversation create() {
@@ -373,7 +373,7 @@ public final class OpenAiResponsesBackend {
                 last.createdAt(), last.completedAt());
     }
 
-    private final Files filesApi = new Files() {
+    private final FilesApi filesApi = new FilesApi() {
 
         @Override
         public StoredFile upload(String filename, String mediaType, byte[] content) {

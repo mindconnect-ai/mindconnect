@@ -30,11 +30,11 @@ import ai.mindconnect.agent.protocol.Conversation;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.Session;
 import ai.mindconnect.agent.protocol.StoredFile;
-import ai.mindconnect.agent.protocol.api.AgentResponses;
-import ai.mindconnect.agent.protocol.api.Conversations;
-import ai.mindconnect.agent.protocol.api.Files;
+import ai.mindconnect.agent.protocol.api.ResponsesApi;
+import ai.mindconnect.agent.protocol.api.ConversationsApi;
+import ai.mindconnect.agent.protocol.api.FilesApi;
 import ai.mindconnect.agent.protocol.api.ResponseRequest;
-import ai.mindconnect.agent.protocol.api.Sessions;
+import ai.mindconnect.agent.protocol.api.SessionsApi;
 import ai.mindconnect.agent.protocol.api.SubscribeRequest;
 import ai.mindconnect.agent.protocol.api.Subscription;
 import ai.mindconnect.agent.protocol.event.ResponseEvent;
@@ -120,10 +120,10 @@ public final class AgentRuntimeBackend {
         return new AgentRuntimeBackend(registry, () -> user, fileStore, fileAttacher, clock, responses);
     }
 
-    public Sessions sessions() { return sessionsApi; }
-    public AgentResponses responses() { return responsesApi; }
-    public Conversations conversations() { return conversationsApi; }
-    public Files files() { return filesApi; }
+    public SessionsApi sessions() { return sessionsApi; }
+    public ResponsesApi responses() { return responsesApi; }
+    public ConversationsApi conversations() { return conversationsApi; }
+    public FilesApi files() { return filesApi; }
 
     public Session open(String agentName) { return sessionsApi.open(agentName); }
     public Response create(ResponseRequest request) { return responsesApi.create(request); }
@@ -169,7 +169,7 @@ public final class AgentRuntimeBackend {
         return ProtocolParts.conversationOf(session);
     }
 
-    private final Sessions sessionsApi = new Sessions() {
+    private final SessionsApi sessionsApi = new SessionsApi() {
 
         @Override
         public Session open(String agentName) {
@@ -192,7 +192,7 @@ public final class AgentRuntimeBackend {
         }
     };
 
-    private final AgentResponses responsesApi = new AgentResponses() {
+    private final ResponsesApi responsesApi = new ResponsesApi() {
 
         @Override
         public Response create(ResponseRequest request) {
@@ -408,7 +408,7 @@ public final class AgentRuntimeBackend {
         }
     };
 
-    private final Files filesApi = new Files() {
+    private final FilesApi filesApi = new FilesApi() {
 
         @Override
         public StoredFile upload(String filename, String mediaType, byte[] content) {
@@ -444,7 +444,7 @@ public final class AgentRuntimeBackend {
         }
     }
 
-    private final Conversations conversationsApi = new Conversations() {
+    private final ConversationsApi conversationsApi = new ConversationsApi() {
 
         @Override
         public Conversation create() {
