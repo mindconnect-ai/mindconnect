@@ -279,6 +279,19 @@ class ScopedManagementTest {
     }
 
     @Test
+    void a_fork_is_not_opened_by_spec_but_through_the_handle() {
+        try (ManagementRuntime runtime = runtime()) {
+            ScopedManagement acme = runtime.in(Scope.of(ACME, ANNA));
+            ManagedSessionHandle original = acme.openSession(SessionSpec.of(ASSISTANT));
+
+            assertThatThrownBy(() -> acme.openSession(SessionSpec.forkOf(original.getSession())))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("fork()");
+            assertThat(original.fork().getSessionId()).isNotEqualTo(original.getSessionId());
+        }
+    }
+
+    @Test
     void the_own_tools_of_a_view_are_its_users_and_a_view_without_a_user_has_none() {
         try (ManagementRuntime runtime = runtime()) {
             UserTool added = runtime.in(Scope.of(ACME, ANNA)).ownToolService().add(NewUserTool.of("deploy"));

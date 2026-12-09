@@ -74,6 +74,9 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public ManagedSessionHandle openSession(SessionSpec sessionSpec) {
+        if (sessionSpec.source().isPresent()) {
+            throw new IllegalArgumentException("A fork is opened with fork() on the handle of its source, not with openSession");
+        }
         Scope scope = getScope();
         SessionSpec spec = forUserOf(scope, sessionSpec);
         return runtime.callIn(scope, () -> runtime.handOut(scope, runtime.sessionManagement().open(spec).id()));

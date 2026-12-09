@@ -48,8 +48,10 @@ public interface ScopedManagement {
      * program's {@link SessionSpec#LOCAL_USER} as {@code SessionSpec.of(agent)}
      * does, is opened for the scope's user. A scope without a user opens the spec as it is.
      *
-     * @throws IllegalArgumentException if the scope has a user and the spec names another one, or for
-     *                                  a directory the policy refuses
+     * @throws IllegalArgumentException if the scope has a user and the spec names another one, if the
+     *                                  spec is a fork ({@link SessionSpec#forkOf}: use
+     *                                  {@link ManagedSessionHandle#fork()}), or for a directory the
+     *                                  policy refuses
      */
     ManagedSessionHandle openSession(SessionSpec sessionSpec);
 
