@@ -14,7 +14,9 @@ import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
+import ai.mindconnect.vectorstore.tools.DefaultChunker;
 import ai.mindconnect.vectorstore.tools.DirectIngestion;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.vectorstore.tools.VectorStore;
 import ai.mindconnect.vectorstore.tools.VectorStoreInstance;
 import ai.mindconnect.vectorstore.tools.VectorStoreTemplate;
@@ -377,7 +379,9 @@ public class SessionFileService {
                 try (InputStream content = fileStore.content(stored.id())) {
                     text = new String(content.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
                 }
-                DirectIngestion.ingest(store, ref, session.userId(), "1", stored.name(), text);
+                // Chunks counted by the runtime's tokenizer, as vector_ingest_file counts them.
+                DirectIngestion.of(DefaultChunker.of(pluginRegistry.find(TokenCounter.class).orElse(TokenCounter.ESTIMATE)))
+                        .ingest(store, ref, session.userId(), "1", stored.name(), text);
             } else {
                 WorkflowDataRepository workflowDataRepository = workflowsProvider.getIfAvailable();
                 if (workflowDataRepository == null) {

@@ -26,7 +26,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * {@link ToolRegistry} over the {@link ToolFactory} and {@link MultiToolProvider}
@@ -63,10 +62,10 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     /** What each factory that reported itself unavailable lacks, by tool name; said once an agent names the tool. */
     private final Map<String, String> unavailableByName;
     /**
-     * The unavailable tools said so already, by name and reason: once per process, not per registry, since
-     * one runtime may hold two over the same class path — the builder's built-in tools beside its tool registry.
+     * Says which unavailable tool an agent names, once: the runtime's, from the environment, where it holds
+     * two registries over the same class path — the builder's built-in tools beside its tool registry.
      */
-    private static final Set<String> UNAVAILABLE_TOLD = ConcurrentHashMap.newKeySet();
+    private final UnavailableToolWarning ownWarning = new UnavailableToolWarning();
     private final List<MultiToolProvider> providers;
     private final List<Thread> warmUpThreads = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final long[] retryDelays;
@@ -468,10 +467,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
         String lacking = unavailableByName.get(registryName);
         if (lacking != null) {
-            if (UNAVAILABLE_TOLD.add(registryName + ": " + lacking)) {
-                log.warn("Tool '{}' is named by an agent but unavailable: {} — agents run without it",
-                        binding.name(), lacking);
-            }
+            UnavailableToolWarning warning = environment == null ? ownWarning
+                    : environment.get(UnavailableToolWarning.class).orElse(ownWarning);
+            warning.warnOnce(binding.name(), lacking);
             return Optional.empty();
         }
         // Not ours to judge: another source of the runtime may serve the name (fetch_tool_result comes from a

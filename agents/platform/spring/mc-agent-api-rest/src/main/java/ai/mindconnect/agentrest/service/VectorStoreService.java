@@ -8,7 +8,9 @@ import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.IndexedEntity;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
+import ai.mindconnect.vectorstore.tools.DefaultChunker;
 import ai.mindconnect.vectorstore.tools.DirectIngestion;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.vectorstore.tools.IndexDefinition;
 import ai.mindconnect.vectorstore.tools.EntitySelector;
 import ai.mindconnect.vectorstore.tools.FileTextReader;
@@ -328,8 +330,10 @@ public class VectorStoreService {
         }
         String text = fileText.read(target);
         String owner = store.settings().owner();
-        return DirectIngestion.ingest(store, ref, owner == null ? null : UserId.of(owner),
-                stored != null ? "1" : VectorTools.version(List.of(new VectorStore.TextChunk(text, Map.of()))), safeName, text);
+        // By the estimate: the constructor is at its limit, and this service has no way to the runtime's tokenizer.
+        return DirectIngestion.of(DefaultChunker.of(TokenCounter.ESTIMATE)).ingest(store, ref,
+                owner == null ? null : UserId.of(owner),
+                stored != null ? "1" : VectorTools.version(List.of(VectorStore.TextChunk.of(text))), safeName, text);
     }
 
     /**

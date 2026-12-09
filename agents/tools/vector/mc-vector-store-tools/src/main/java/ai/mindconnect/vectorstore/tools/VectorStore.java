@@ -36,6 +36,15 @@ public final class VectorStore {
         public TextChunk {
             metadata = metadata == null ? Map.of() : metadata;
         }
+
+        /** {@code text} without metadata. */
+        public static TextChunk of(String text) {
+            return new TextChunk(text, Map.of());
+        }
+
+        public TextChunk withMetadata(Map<String, String> metadata) {
+            return new TextChunk(text, metadata);
+        }
     }
 
     private final VectorStoreInstance vectorStoreInstance;

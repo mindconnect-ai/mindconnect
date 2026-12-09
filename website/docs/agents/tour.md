@@ -106,18 +106,18 @@ Guide: [MCP servers](./mcp.md).
 
 ## Knowledge from a vector store
 
-`KnowledgeDemo` writes a handbook into a vector store, one chunk per paragraph, and gives the agent
+`KnowledgeDemo` writes a handbook into a vector store, in chunks of up to 60 tokens, and gives the agent
 the knowledge tool `vector_search`:
 
 ```java
 VectorStores stores = VectorStores.fromEnvironment(runtime.get(ToolEnvironment.class)).orElseThrow();
 VectorStore handbook = stores.open(STORE, VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);
-List<VectorStore.TextChunk> paragraphs = Arrays.stream(resource("/handbook.md").split("\n\\s*\n"))
-        .map(String::strip)
-        .filter(paragraph -> !paragraph.isEmpty())
-        .map(paragraph -> new VectorStore.TextChunk(paragraph, Map.of("source", "handbook.md")))
+// The runtime's counter: JTokkit's with mc-agent-plugin-jtokkit, else the estimate of four characters a token.
+TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMaxTokens(60).withOverlapTokens(0);
+List<VectorStore.TextChunk> chunks = chunker.chunk(resource("/handbook.md")).stream()
+        .map(text -> VectorStore.TextChunk.of(text).withMetadata(Map.of("source", "handbook.md")))
         .toList();
-return handbook.put(handbook.documentRef("handbook.md"), null, "1", paragraphs);
+return handbook.put(handbook.documentRef("handbook.md"), null, "1", chunks);
 ```
 
 ```java

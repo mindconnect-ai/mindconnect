@@ -29,7 +29,7 @@ import ai.mindconnect.plugin.Plugin;
 
 /**
  * What {@link KnowledgeDemo} claims, with a model the test speaks for and an embedder without network: the
- * handbook goes into the store paragraph by paragraph, the agent is offered {@code vector_search}, and the
+ * handbook goes into the store in chunks of whole paragraphs, the agent is offered {@code vector_search}, and the
  * search it calls returns the paragraph that answers the question. Where the runtime has an embedding
  * model nobody hears that the knowledge tools are missing; where it has none, the agent that names one
  * hears it once.
@@ -75,7 +75,7 @@ class KnowledgeDemoTest {
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .plugin(embeddings).build()) {
-            assertThat(KnowledgeDemo.index(runtime)).isEqualTo(5);
+            assertThat(KnowledgeDemo.index(runtime)).isEqualTo(4);
             assertThat(KnowledgeDemo.run(runtime)).contains("14 days");
         }
         assertThat(warnings()).as("the knowledge tools are bound, nobody says they are missing")

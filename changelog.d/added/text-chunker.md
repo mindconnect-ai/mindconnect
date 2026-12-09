@@ -1,0 +1,1 @@
+- **agents:** **Text is chunked by tokens of the runtime's tokenizer:** `TextChunker` with `DefaultChunker.of(counter)` (`withMaxTokens`, `withOverlapTokens`, default 800/400) cuts at paragraphs, sentences and words; `vector_ingest_file` counts with the runtime's `TokenCounter` (JTokkit where `mc-agent-plugin-jtokkit` is installed) instead of four characters a token.
