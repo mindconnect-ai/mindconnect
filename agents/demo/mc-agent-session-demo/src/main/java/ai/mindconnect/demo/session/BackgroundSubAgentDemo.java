@@ -4,26 +4,26 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
-import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -55,31 +55,31 @@ public final class BackgroundSubAgentDemo {
             return "The search was cancelled.";
         }
         return "Archive on '" + topic + "': founded 1952 in Bremen as a tin smithy; first thermos bottle 1961; "
-                + "the 'Polar' line since 2004, 1.2 million sold.";
+            + "the 'Polar' line since 2004, 1.2 million sold.";
     }
 
     public static void main(String[] args) {
         AgentDefinition researcher = AgentDefinition.of("researcher", "gpt-6-luna")
-                .withDescription("Researches the company archive. Slow.")
-                .withInstructions("You research with archive_search and answer in two sentences.")
-                .withTools("archive_search");
+            .withDescription("Researches the company archive. Slow.")
+            .withInstructions("You research with archive_search and answer in two sentences.")
+            .withTools("archive_search");
         AgentDefinition lead = AgentDefinition.of("lead", "gpt-6-luna")
-                .withDescription("Answers the user and has research done.")
-                .withInstructions("""
-                        You answer the user. Research about the company goes to the sub-agent researcher, which is slow:
-                        start it with run_agent and "background": true, then answer whatever else the user asked at once,
-                        in the same turn. When a message "[sub-agent session ...]" arrives with the research, report it to
-                        the user in two sentences.
-                        """)
-                .withSubAgents("researcher");
+            .withDescription("Answers the user and has research done.")
+            .withInstructions("""
+                You answer the user. Research about the company goes to the sub-agent researcher, which is slow:
+                start it with run_agent and "background": true, then answer whatever else the user asked at once,
+                in the same turn. When a message "[sub-agent session ...]" arrives with the research, report it to
+                the user in two sentences.
+                """)
+            .withSubAgents("researcher");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .agent(researcher)
-                // Offered only to the agent that names it: the researcher.
-                .tool(MethodTool.of(BackgroundSubAgentDemo::archiveSearch))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .agent(researcher)
+            // Offered only to the agent that names it: the researcher.
+            .tool(MethodTool.of(BackgroundSubAgentDemo::archiveSearch))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(lead))) {
             Map<TurnId, Integer> leadTurns = new ConcurrentHashMap<>();
             long start = System.currentTimeMillis();
@@ -95,15 +95,18 @@ public final class BackgroundSubAgentDemo {
                         });
                     }
                     switch (event.event()) {
-                        case TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
-                                System.out.printf("%n%s [hand-out] lead -> %s, background=%s: %s%n", at(),
-                                        call.arguments().get("name"), call.arguments().get("background"),
-                                        call.arguments().get("message"));
-                        case TurnStreamEvent.ToolCallResult result when fromLead && result.toolName().equals("run_agent") ->
-                                System.out.printf("%n%s [run_agent returned at once] %s%n", at(), result.result());
+                        case
+                            TurnStreamEvent.ToolCallStarted call when fromLead && call.toolName().equals("run_agent") ->
+                            System.out.printf("%n%s [hand-out] lead -> %s, background=%s: %s%n", at(),
+                                call.arguments().get("name"), call.arguments().get("background"),
+                                call.arguments().get("message"));
+                        case
+                            TurnStreamEvent.ToolCallResult result when fromLead && result.toolName().equals("run_agent") ->
+                            System.out.printf("%n%s [run_agent returned at once] %s%n", at(), result.result());
                         case TurnStreamEvent.ToolCallStarted call when !fromLead ->
-                                System.out.printf("%n%s [researcher calls %s]%n", at(), call.toolName());
-                        default -> { }
+                            System.out.printf("%n%s [researcher calls %s]%n", at(), call.toolName());
+                        default -> {
+                        }
                     }
                 }
 
@@ -121,7 +124,7 @@ public final class BackgroundSubAgentDemo {
                         System.out.printf("%n%s [lead's turn %d %s]%n", at(), leadTurns.get(turn.id()), turn.status());
                     } else {
                         System.out.printf("%n%s [researcher's turn %s, session %s]%n", at(), turn.status(),
-                                subAgentSessionName(session, turn.sessionId()));
+                            subAgentSessionName(session, turn.sessionId()));
                     }
                 }
 
@@ -129,7 +132,7 @@ public final class BackgroundSubAgentDemo {
                 @Override
                 public void session(SessionLifecycleEvent event) {
                     if (event instanceof SessionLifecycleEvent.StatusChanged changed
-                            && changed.status() == SessionStatus.IDLE) {
+                        && changed.status() == SessionStatus.IDLE) {
                         idle.complete(changed.status());
                     }
                 }
@@ -146,9 +149,11 @@ public final class BackgroundSubAgentDemo {
         }
     }
 
-    /** The name the lead knows the sub-agent session {@code sessionId} by, such as {@code researcher-1}. */
+    /**
+     * The name the lead knows the sub-agent session {@code sessionId} by, such as {@code researcher-1}.
+     */
     private static String subAgentSessionName(SessionHandle session, SessionId sessionId) {
         return session.getSubAgentSessions().stream().filter(sub -> sub.id().equals(sessionId)).findFirst()
-                .flatMap(Session::subAgentSessionName).orElseThrow();
+            .flatMap(Session::subAgentSessionName).orElseThrow();
     }
 }

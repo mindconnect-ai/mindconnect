@@ -4,23 +4,23 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
-import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * Talking to a turn while it runs: the turn looks up three vendors one at a time, and when the first
@@ -43,7 +43,9 @@ public final class SteeringDemo {
     private SteeringDemo() {
     }
 
-    /** What the model cannot know: the price of a vendor's office chair. */
+    /**
+     * What the model cannot know: the price of a vendor's office chair.
+     */
     static final class PriceList {
 
         private final Map<String, Integer> prices = Map.of("A", 120, "B", 95, "C", 80);
@@ -57,17 +59,17 @@ public final class SteeringDemo {
 
     public static void main(String[] args) throws InterruptedException {
         AgentDefinition buyer = AgentDefinition.of("buyer", "gpt-6-luna")
-                .withDescription("Compares vendors.")
-                .withInstructions("You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
-                        + "answer, never several at once. What the user says while you work changes the task. "
-                        + "Then name the cheapest vendor in one sentence.")
-                .withTools("price_of");
+            .withDescription("Compares vendors.")
+            .withInstructions("You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
+                + "answer, never several at once. What the user says while you work changes the task. "
+                + "Then name the cheapest vendor in one sentence.")
+            .withTools("price_of");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .tool(MethodTool.of(new PriceList()::priceOf))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .tool(MethodTool.of(new PriceList()::priceOf))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(buyer))) {
             String task = "Look up vendors A, B and C and tell me which is the cheapest.";
             String correction = "Leave vendor C out, they went out of business.";
@@ -85,8 +87,10 @@ public final class SteeringDemo {
                         }
                         case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result());
                         // The moment the turn takes the message up, between two model calls.
-                        case SessionStreamEvent.Steered taken -> System.out.println(">> taken into the turn: " + taken.text());
-                        default -> { }
+                        case SessionStreamEvent.Steered taken ->
+                            System.out.println(">> taken into the turn: " + taken.text());
+                        default -> {
+                        }
                     }
                 }
 

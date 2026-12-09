@@ -2,18 +2,18 @@ package ai.mindconnect.demo.session;
 
 import java.util.Map;
 
-import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
-import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.builder.AgentLoopBuilder;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -29,7 +29,9 @@ public final class LoopAndSessionDemo {
     private LoopAndSessionDemo() {
     }
 
-    /** What the model cannot know: the stock of a small warehouse. */
+    /**
+     * What the model cannot know: the stock of a small warehouse.
+     */
     static final class Warehouse {
 
         private final Map<String, Integer> stock = Map.of("chair", 12, "desk", 3, "lamp", 0);
@@ -42,11 +44,11 @@ public final class LoopAndSessionDemo {
 
     public static void main(String[] args) {
         LlmConfig model = LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                .withApiKey(System.getenv("OPENAI_API_KEY"));
+            .withApiKey(System.getenv("OPENAI_API_KEY"));
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Knows the warehouse.")
-                .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
-                .withTools("in_stock");
+            .withDescription("Knows the warehouse.")
+            .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
+            .withTools("in_stock");
         MethodTool inStock = MethodTool.of(new Warehouse()::inStock);
         String question = "How many desks are in stock?";
 

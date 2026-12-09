@@ -8,23 +8,23 @@ import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.session.domain.TurnDelta;
-import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * A tool that waits for a person: every bash command waits until someone at the console allows it, by
@@ -44,16 +44,16 @@ public final class ApprovalDemo {
     public static void main(String[] args) throws IOException {
         Path workspace = Files.createTempDirectory("approval-demo");
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Works in a directory of its own.")
-                .withInstructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
-                .withTools("file_write", "bash");
+            .withDescription("Works in a directory of its own.")
+            .withInstructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
+            .withTools("file_write", "bash");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .builtInTools(BuiltInTools.in(workspace))
-                .permissionRule(PermissionRule.ask("bash"))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .builtInTools(BuiltInTools.in(workspace))
+            .permissionRule(PermissionRule.ask("bash"))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             Scanner console = new Scanner(System.in);
             String task = "Write hello.txt containing 'hello', then use bash to count the characters in it.";
@@ -79,8 +79,8 @@ public final class ApprovalDemo {
                     for (Interruption waiting : turn.interruptions()) {
                         System.out.println("Allow " + waiting.call().toolName() + " " + waiting.runsWith() + "? [y/n]");
                         answers.add("y".equals(console.nextLine())
-                                ? InterruptionAnswer.approve(waiting.id())
-                                : InterruptionAnswer.reject(waiting.id(), "the user said no"));
+                            ? InterruptionAnswer.approve(waiting.id())
+                            : InterruptionAnswer.reject(waiting.id(), "the user said no"));
                     }
                     session.submitResume(answers);
                 }
@@ -96,9 +96,12 @@ public final class ApprovalDemo {
 
     private static void print(TurnEvent event) {
         switch (event.event()) {
-            case TurnStreamEvent.ToolCallResult result -> System.out.println("  " + result.toolName() + " -> " + result.result().strip());
-            case TurnStreamEvent.ToolCallFailed failed -> System.out.println("  " + failed.toolName() + " failed: " + failed.error());
-            default -> { }
+            case TurnStreamEvent.ToolCallResult result ->
+                System.out.println("  " + result.toolName() + " -> " + result.result().strip());
+            case TurnStreamEvent.ToolCallFailed failed ->
+                System.out.println("  " + failed.toolName() + " failed: " + failed.error());
+            default -> {
+            }
         }
     }
 }

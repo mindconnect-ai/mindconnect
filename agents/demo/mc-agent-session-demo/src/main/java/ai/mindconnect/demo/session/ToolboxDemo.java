@@ -8,26 +8,26 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.session.domain.TurnDelta;
-import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.tool.AskUserTool;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
-import ai.mindconnect.agent.session.port.in.TurnListener;
 
 /**
  * Everything at once, in a session: the shipped tools (bash, files, web), the tools that change things
@@ -50,27 +50,27 @@ public final class ToolboxDemo {
     public static void main(String[] args) throws IOException, URISyntaxException {
         Path workspace = Files.createTempDirectory("toolbox-demo");
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Keeps notes for the team.")
-                .withInstructions("You keep notes in your working directory. You have no web access yourself: hand anything on "
-                        + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
-                        + "the user with ask_user whatever only the user knows.")
-                .withTools("bash", "file_read", "file_write", "ask_user")
-                .withSubAgents("web-researcher");
+            .withDescription("Keeps notes for the team.")
+            .withInstructions("You keep notes in your working directory. You have no web access yourself: hand anything on "
+                + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
+                + "the user with ask_user whatever only the user knows.")
+            .withTools("bash", "file_read", "file_write", "ask_user")
+            .withSubAgents("web-researcher");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .builtInTools(BuiltInTools.in(workspace))
-                .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
-                .tool(new AskUserTool())
-                .skillDirectory(resource("skills"))
-                .agentDirectory(resource("agents"))
-                .permissionRule(PermissionRule.ask("bash"))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .builtInTools(BuiltInTools.in(workspace))
+            .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
+            .tool(new AskUserTool())
+            .skillDirectory(resource("skills"))
+            .agentDirectory(resource("agents"))
+            .permissionRule(PermissionRule.ask("bash"))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             for (String question : List.of(
-                    "In which year was Java 1.0 released? Write a note about it to notes.md and show the file with bash.",
-                    "Add to the note who created Java, then show the note with bash.")) {
+                "In which year was Java 1.0 released? Write a note about it to notes.md and show the file with bash.",
+                "Add to the note who created Java, then show the note with bash.")) {
                 System.out.println("> " + question);
                 CompletableFuture<Turn> over = new CompletableFuture<>();
                 session.submit(SessionTurnRequest.text(question), new TurnListener() {
@@ -102,7 +102,9 @@ public final class ToolboxDemo {
         }
     }
 
-    /** Every approval is given; a question to the user gets the same answer. */
+    /**
+     * Every approval is given; a question to the user gets the same answer.
+     */
     private static InterruptionAnswer answer(Interruption waiting) {
         Optional<ToolCall> approval = waiting.toolApproval();
         if (approval.isPresent()) {
@@ -116,7 +118,8 @@ public final class ToolboxDemo {
     private static void print(TurnEvent event) {
         switch (event.event()) {
             case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName());
-            default -> { }
+            default -> {
+            }
         }
     }
 

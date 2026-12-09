@@ -5,20 +5,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.session.domain.TurnDelta;
-import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnDelta;
+import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * An agent with skills from both sources: a {@code SKILL.md} file in a directory, given with
@@ -41,29 +41,29 @@ public final class SkillDemo {
         Path skills = Files.createTempDirectory("skills");
         Files.createDirectories(skills.resolve("commit-message"));
         Files.writeString(skills.resolve("commit-message/SKILL.md"), """
-                ---
-                name: commit-message
-                description: How we write git commit messages.
-                ---
-                The subject says what the change makes true, in the present tense, at most 72 characters,
-                no type prefix, no period. Then a blank line and one short paragraph that says why. End
-                with the line `Reviewed-by-skill: commit-message`.
-                """);
+            ---
+            name: commit-message
+            description: How we write git commit messages.
+            ---
+            The subject says what the change makes true, in the present tense, at most 72 characters,
+            no type prefix, no period. Then a blank line and one short paragraph that says why. End
+            with the line `Reviewed-by-skill: commit-message`.
+            """);
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Helps a software team.")
-                .withInstructions("You are a helpful assistant for a software team.");
+            .withDescription("Helps a software team.")
+            .withInstructions("You are a helpful assistant for a software team.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                // One from a file, one in code: to the agent they are the same.
-                .skillDirectory(skills)
-                .skill(SkillDefinition.of("release-notes", "How we write release notes for customers.",
-                        "Group the changes under Added, Changed and Fixed, one line each, in plain words."))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            // One from a file, one in code: to the agent they are the same.
+            .skillDirectory(skills)
+            .skill(SkillDefinition.of("release-notes", "How we write release notes for customers.",
+                "Group the changes under Added, Changed and Fixed, one line each, in plain words."))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String task = "Write a commit message for this change: the config loader used to throw a "
-                    + "NullPointerException when the file had no API key line; now it falls back to the environment.";
+                + "NullPointerException when the file had no API key line; now it falls back to the environment.";
             System.out.println("> " + task);
             CompletableFuture<Turn> over = new CompletableFuture<>();
             session.submit(SessionTurnRequest.text(task), new TurnListener() {
@@ -90,8 +90,10 @@ public final class SkillDemo {
 
     private static void print(TurnEvent event) {
         switch (event.event()) {
-            case TurnStreamEvent.ToolCallStarted call -> System.out.println("  calls " + call.toolName() + " " + call.arguments());
-            default -> { }
+            case TurnStreamEvent.ToolCallStarted call ->
+                System.out.println("  calls " + call.toolName() + " " + call.arguments());
+            default -> {
+            }
         }
     }
 }

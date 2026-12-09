@@ -9,18 +9,18 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.schema.Schema;
-import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * A session and a turn that outlive their runtime, without a database: {@code dataDirectory(path)}
@@ -40,9 +40,9 @@ public final class RestartDemo {
     public static void main(String[] args) throws IOException {
         Path dataDirectory = Files.createTempDirectory("restart-demo");
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Remembers the conversation and deploys.")
-                .withInstructions("You are a helpful assistant. When asked to deploy, call the deploy tool. Answer in one short sentence.")
-                .withTools("deploy");
+            .withDescription("Remembers the conversation and deploys.")
+            .withInstructions("You are a helpful assistant. When asked to deploy, call the deploy tool. Answer in one short sentence.")
+            .withTools("deploy");
 
         SessionId sessionId;
         TurnId waitingTurn;
@@ -86,19 +86,19 @@ public final class RestartDemo {
 
     private static SessionRuntime runtimeOver(Path dataDirectory) {
         return new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .tool(Tool.of("deploy", "Deploys a version of the application to an environment.", Schema.object()
-                                .prop("version", Schema.string().description("The version, such as 1.2"))
-                                .prop("environment", Schema.string().description("staging or production"))
-                                .require("version", "environment"),
-                        arguments -> "Deployed " + arguments.get("version") + " to " + arguments.get("environment") + "."))
-                // Every deploy waits for a person's approval: the turn stops and asks.
-                .permissionRule(PermissionRule.ask("deploy"))
-                // Sessions and their messages on files under the directory: they survive a restart.
-                .dataDirectory(dataDirectory)
-                // The turns' tasks on files too (by default in memory), so a waiting turn survives a restart.
-                .plugin(new FileTaskQueuePlugin())
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .tool(Tool.of("deploy", "Deploys a version of the application to an environment.", Schema.object()
+                    .prop("version", Schema.string().description("The version, such as 1.2"))
+                    .prop("environment", Schema.string().description("staging or production"))
+                    .require("version", "environment"),
+                arguments -> "Deployed " + arguments.get("version") + " to " + arguments.get("environment") + "."))
+            // Every deploy waits for a person's approval: the turn stops and asks.
+            .permissionRule(PermissionRule.ask("deploy"))
+            // Sessions and their messages on files under the directory: they survive a restart.
+            .dataDirectory(dataDirectory)
+            // The turns' tasks on files too (by default in memory), so a waiting turn survives a restart.
+            .plugin(new FileTaskQueuePlugin())
+            .build();
     }
 }

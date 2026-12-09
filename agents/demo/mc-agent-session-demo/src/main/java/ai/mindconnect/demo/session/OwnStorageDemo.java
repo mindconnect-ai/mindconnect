@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
@@ -22,7 +23,6 @@ import ai.mindconnect.agent.session.port.out.SessionMessageRepository;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -45,13 +45,17 @@ public final class OwnStorageDemo {
     private OwnStorageDemo() {
     }
 
-    /** The program's own store, for one namespace. Synchronized: each method is one step. */
+    /**
+     * The program's own store, for one namespace. Synchronized: each method is one step.
+     */
     static final class UserStore implements SessionRepository, SessionMessageRepository {
 
         final Map<SessionId, Session> sessions = new HashMap<>();
         final Map<SessionId, List<StoredMessage>> messages = new HashMap<>();
         private final Map<SessionId, SessionSteering> steering = new HashMap<>();
-        /** One counter for every session: a place is never given twice. */
+        /**
+         * One counter for every session: a place is never given twice.
+         */
         private long lastPlace;
 
         @Override
@@ -102,13 +106,13 @@ public final class OwnStorageDemo {
         @Override
         public synchronized List<StoredMessage> findByTurn(SessionId session, TurnId turn) {
             return messages.getOrDefault(session, List.of()).stream()
-                    .filter(stored -> turn.equals(stored.message().turnId())).toList();
+                .filter(stored -> turn.equals(stored.message().turnId())).toList();
         }
 
         @Override
         public synchronized List<StoredMessage> append(SessionId session, List<TurnMessage> added) {
             List<StoredMessage> stored = added.stream()
-                    .map(message -> new StoredMessage(message, ++lastPlace, Instant.now())).toList();
+                .map(message -> new StoredMessage(message, ++lastPlace, Instant.now())).toList();
             messages.computeIfAbsent(session, key -> new ArrayList<>()).addAll(stored);
             System.out.println("[store] append " + stored.size() + " message(s) to " + session.value());
             return stored;
@@ -147,18 +151,18 @@ public final class OwnStorageDemo {
     public static void main(String[] args) {
         UserStore store = new UserStore();
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Answers briefly.")
-                .withInstructions("You answer in one sentence.");
+            .withDescription("Answers briefly.")
+            .withInstructions("You answer in one sentence.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                // In place of the sessions in memory: the program's own store, for both ports.
-                .plugin(Plugin.of("user-store", registry -> {
-                    registry.provide(SessionRepository.class, () -> store);
-                    registry.provide(SessionMessageRepository.class, () -> store);
-                }))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            // In place of the sessions in memory: the program's own store, for both ports.
+            .plugin(Plugin.of("user-store", registry -> {
+                registry.provide(SessionRepository.class, () -> store);
+                registry.provide(SessionMessageRepository.class, () -> store);
+            }))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "What is the capital of Australia?";
             System.out.println("> " + question);
@@ -166,7 +170,7 @@ public final class OwnStorageDemo {
 
             System.out.println("In my store: " + store.sessions.size() + " session, its messages:");
             store.messages.get(session.getSessionId()).forEach(stored ->
-                    System.out.println("  " + stored.sequence() + " " + stored.message().type() + ": " + stored.message().text()));
+                System.out.println("  " + stored.sequence() + " " + stored.message().type() + ": " + stored.message().text()));
         }
     }
 }

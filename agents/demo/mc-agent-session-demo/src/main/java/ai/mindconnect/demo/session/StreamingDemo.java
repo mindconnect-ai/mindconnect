@@ -2,20 +2,20 @@ package ai.mindconnect.demo.session;
 
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.loop.domain.TurnOutcome;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * The answer token by token: {@code submit} returns at once and takes a listener that hears the turn —
@@ -34,13 +34,13 @@ public final class StreamingDemo {
 
     public static void main(String[] args) {
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Explains things.")
-                .withInstructions("You explain things briefly.");
+            .withDescription("Explains things.")
+            .withInstructions("You explain things briefly.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "Name the eight planets of the solar system in order from the sun, one per line.";
             System.out.println("> " + question);

@@ -6,8 +6,8 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -42,19 +42,19 @@ public final class SettingsDemo {
     public static void main(String[] args) throws IOException {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SettingSource.class, () -> SettingSource.of(Map.of(
-                "agent.sub-agents.max-depth", "2",
-                "agent.tools.permission-mode", "ask")));
+            "agent.sub-agents.max-depth", "2",
+            "agent.tools.permission-mode", "ask")));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .registry(registry)
-                .builtInTools(BuiltInTools.in(Files.createTempDirectory("settings-demo")))
-                // In code, ahead of the source: 3, not the source's 2.
-                .setting(SubAgentPlugin.MAX_DEPTH, 3)
-                // Not set where the variable is not: the tool keeps its default and web_search is not offered.
-                .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
-                .build()) {
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .registry(registry)
+            .builtInTools(BuiltInTools.in(Files.createTempDirectory("settings-demo")))
+            // In code, ahead of the source: 3, not the source's 2.
+            .setting(SubAgentPlugin.MAX_DEPTH, 3)
+            // Not set where the variable is not: the tool keeps its default and web_search is not offered.
+            .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
+            .build()) {
 
             System.out.println("The settings of this runtime:");
             System.out.printf("  %-36s %-12s %s%n", "KEY", "VALUE", "WHAT IT DECIDES");
@@ -64,8 +64,8 @@ public final class SettingsDemo {
                     Object read = registry.setting(setting);
                     // A secret — a key, a password — is said to be set, never shown.
                     value = setting.secret()
-                            ? (read.toString().isBlank() ? "(not set)" : "(set)")
-                            : String.valueOf(read);
+                        ? (read.toString().isBlank() ? "(not set)" : "(set)")
+                        : String.valueOf(read);
                 } catch (IllegalStateException notSet) {
                     value = "(not set, needed only where it is read)";
                 }

@@ -1,11 +1,11 @@
 package ai.mindconnect.demo.session;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -25,13 +25,13 @@ public final class ForkDemo {
 
     public static void main(String[] args) {
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Remembers what it is told.")
-                .withInstructions("You remember what the user tells you. Answer in one short sentence.");
+            .withDescription("Remembers what it is told.")
+            .withInstructions("You remember what the user tells you. Answer in one short sentence.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .build();
              SessionHandle original = runtime.openSession(SessionSpec.of(assistant))) {
             System.out.println("[original] " + original.ask("Remember the code word: falcon."));
 
@@ -48,7 +48,7 @@ public final class ForkDemo {
                     SessionHandle handle = session.id().equals(fork.getSessionId()) ? fork : original;
                     String name = handle == fork ? "fork" : "original";
                     System.out.println("  " + session.id().value() + " (" + name + ", "
-                            + handle.getMessages().size() + " messages)");
+                        + handle.getMessages().size() + " messages)");
                 }
             }
         }

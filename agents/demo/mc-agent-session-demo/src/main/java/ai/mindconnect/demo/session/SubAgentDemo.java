@@ -7,27 +7,27 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
-import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
-import ai.mindconnect.agent.session.domain.SessionStreamEvent;
-import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
-import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.agent.tools.web.WebSearchToolFactory;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * An agent that hands tasks to others: the assistant has neither web access nor the stock list and
@@ -47,7 +47,9 @@ public final class SubAgentDemo {
     private SubAgentDemo() {
     }
 
-    /** The stock keeper's tool. */
+    /**
+     * The stock keeper's tool.
+     */
     static final class Warehouse {
 
         private final Map<String, Integer> stock = Map.of("chair", 12, "desk", 3, "lamp", 0);
@@ -61,36 +63,36 @@ public final class SubAgentDemo {
     public static void main(String[] args) throws IOException {
         Path agents = Files.createTempDirectory("agents");
         Files.writeString(agents.resolve("stock-keeper.md"), """
-                ---
-                description: Knows what the warehouse has in stock.
-                tools: in_stock
-                ---
-                You keep the warehouse. Call in_stock for every item you are asked about, then answer with
-                one line per item: the item and how many pieces are in stock.
-                """);
+            ---
+            description: Knows what the warehouse has in stock.
+            tools: in_stock
+            ---
+            You keep the warehouse. Call in_stock for every item you are asked about, then answer with
+            one line per item: the item and how many pieces are in stock.
+            """);
         AgentDefinition researcher = AgentDefinition.of("web-researcher", "gpt-6-luna")
-                .withDescription("Reads the web and reports what it says.")
-                .withInstructions("Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
-                .withTools("web_search", "web_read");
+            .withDescription("Reads the web and reports what it says.")
+            .withInstructions("Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
+            .withTools("web_search", "web_read");
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Delegates what it cannot do itself.")
-                .withInstructions("You have no web access and no stock list yourself. Hand the web to the web-researcher and "
-                        + "the stock to the stock-keeper, then answer in two sentences.")
-                .withSubAgents("web-researcher", "stock-keeper");
+            .withDescription("Delegates what it cannot do itself.")
+            .withInstructions("You have no web access and no stock list yourself. Hand the web to the web-researcher and "
+                + "the stock to the stock-keeper, then answer in two sentences.")
+            .withSubAgents("web-researcher", "stock-keeper");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                // One in code, one from a file: to the assistant they are the same.
-                .agent(researcher)
-                .agentDirectory(agents)
-                .builtInTools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
-                .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
-                .tool(MethodTool.of(new Warehouse()::inStock))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            // One in code, one from a file: to the assistant they are the same.
+            .agent(researcher)
+            .agentDirectory(agents)
+            .builtInTools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
+            .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
+            .tool(MethodTool.of(new Warehouse()::inStock))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "How many desks do we have in stock, and who invented the standing desk? "
-                    + "Look the second up on the web.";
+                + "Look the second up on the web.";
             System.out.println("> " + question);
             CompletableFuture<Turn> over = new CompletableFuture<>();
             // The turn's listener hears the sub-agents the turn waits for too, each in its own session.
@@ -100,13 +102,14 @@ public final class SubAgentDemo {
                     boolean fromAssistant = event.sessionId().equals(session.getSessionId());
                     switch (event.event()) {
                         case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
-                                System.out.println("  calls " + call.toolName() + " " + call.arguments());
+                            System.out.println("  calls " + call.toolName() + " " + call.arguments());
                         case TurnStreamEvent.ToolCallStarted call -> System.out.println("    [session "
-                                + subAgentSessionName(session, event.sessionId())
-                                + "] calls " + call.toolName() + " " + call.arguments());
+                            + subAgentSessionName(session, event.sessionId())
+                            + "] calls " + call.toolName() + " " + call.arguments());
                         case SessionStreamEvent.SubAgentDone done ->
-                                System.out.println("    [" + done.agentName() + "] answers: " + done.text());
-                        default -> { }
+                            System.out.println("    [" + done.agentName() + "] answers: " + done.text());
+                        default -> {
+                        }
                     }
                 }
 
@@ -123,13 +126,15 @@ public final class SubAgentDemo {
                 }
             });
             System.out.printf("%n[turn %s, session %s]%n", over.join().status(),
-                    session.awaitIdle(Duration.ofMinutes(2)));
+                session.awaitIdle(Duration.ofMinutes(2)));
         }
     }
 
-    /** The name the lead knows the sub-agent session {@code sessionId} by, such as {@code researcher-1}. */
+    /**
+     * The name the lead knows the sub-agent session {@code sessionId} by, such as {@code researcher-1}.
+     */
     private static String subAgentSessionName(SessionHandle session, SessionId sessionId) {
         return session.getSubAgentSessions().stream().filter(sub -> sub.id().equals(sessionId)).findFirst()
-                .flatMap(Session::subAgentSessionName).orElseThrow();
+            .flatMap(Session::subAgentSessionName).orElseThrow();
     }
 }

@@ -2,15 +2,15 @@ package ai.mindconnect.demo.session;
 
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
-import ai.mindconnect.agent.loop.domain.TurnId;
 
 /**
  * Queuing the next question while a turn runs: {@code submit} returns at once with the turn's id,
@@ -31,19 +31,20 @@ public final class FollowUpDemo {
 
     public static void main(String[] args) {
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Compares vendors.")
-                .withInstructions("You compare vendors of office chairs. Vendor A sells at 120 euros, vendor B at 95, vendor C at 80.");
+            .withDescription("Compares vendors.")
+            .withInstructions("You compare vendors of office chairs. Vendor A sells at 120 euros, vendor B at 95, vendor C at 80.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String compare = "Compare the three vendors by price, one line each.";
             String cheapest = "Which of them is the cheapest? One sentence.";
 
             // Each answer printed whole once its turn is over: the two turns' tokens would interleave.
-            TurnId comparison = session.submit(SessionTurnRequest.text(compare), event -> { });
+            TurnId comparison = session.submit(SessionTurnRequest.text(compare), event -> {
+            });
             // Asked while the first turn runs: it waits in line behind it, so both are over when it returns.
             Turn answer = session.run(SessionTurnRequest.text(cheapest));
 

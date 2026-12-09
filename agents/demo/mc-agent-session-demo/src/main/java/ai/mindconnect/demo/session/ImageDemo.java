@@ -7,16 +7,16 @@ import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
-import ai.mindconnect.agent.loop.domain.TurnOutcome;
 
 /**
  * A question about a picture in a session: a {@code SessionTurnRequest} takes the message as a list of parts, the
@@ -37,23 +37,23 @@ public final class ImageDemo {
 
     public static void main(String[] args) throws IOException {
         AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-                .withDescription("Looks at pictures.")
-                .withInstructions("You answer in one sentence.");
+            .withDescription("Looks at pictures.")
+            .withInstructions("You answer in one sentence.");
         ContentPart.Image triangle;
         try (InputStream png = ImageDemo.class.getResourceAsStream("/triangle.png")) {
             triangle = ContentPart.Image.of(png.readAllBytes(), "image/png");
         }
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             System.out.println("> " + QUESTION + " [image attached]");
             Turn turn = session.run(new SessionTurnRequest(List.of(ContentPart.text(QUESTION), triangle), Map.of()));
             Usage usage = turn.outcome().map(TurnOutcome::usage).orElse(Usage.ZERO);
             System.out.printf("%s%n[%s, %d tokens in, %d out]%n", turn.text(), turn.status(), usage.inputTokens(),
-                    usage.outputTokens());
+                usage.outputTokens());
         }
     }
 }

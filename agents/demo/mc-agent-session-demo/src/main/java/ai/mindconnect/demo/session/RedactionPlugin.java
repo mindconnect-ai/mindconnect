@@ -47,15 +47,21 @@ final class RedactionPlugin implements Plugin {
 
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
     private static final Pattern PHONE = Pattern.compile("\\+?\\d[\\d /-]{6,}\\d");
-    /** What the start of a placeholder can look like, before its closing bracket has come. */
+    /**
+     * What the start of a placeholder can look like, before its closing bracket has come.
+     */
     private static final Pattern PLACEHOLDER_START = Pattern.compile("\\[[A-Z]*(_\\d*)?");
 
     private final List<String> names;
-    /** Per session: placeholder to original. */
+    /**
+     * Per session: placeholder to original.
+     */
     private final Map<SessionId, Map<String, String>> originals = new ConcurrentHashMap<>();
     private volatile String lastUserMessage = "";
 
-    /** @param names the names to keep from the model, beside the session owner's */
+    /**
+     * @param names the names to keep from the model, beside the session owner's
+     */
     RedactionPlugin(List<String> names) {
         this.names = List.copyOf(names);
     }
@@ -71,10 +77,10 @@ final class RedactionPlugin implements Plugin {
             Placeholders placeholders = new Placeholders(call.context().session());
             LlmPrompt prompt = call.prompt();
             LlmPrompt redacted = prompt.withInstructions(placeholders.redact(prompt.instructions()))
-                    .withHistory(prompt.history().stream().map(message -> changed(message, placeholders::redact)).toList());
+                .withHistory(prompt.history().stream().map(message -> changed(message, placeholders::redact)).toList());
             if (ModelCall.TURN.equals(call.purpose())) {
                 redacted.history().stream().filter(message -> message.type() == TurnMessage.Type.USER)
-                        .reduce((first, second) -> second).ifPresent(message -> lastUserMessage = message.text());
+                    .reduce((first, second) -> second).ifPresent(message -> lastUserMessage = message.text());
             }
             RestoringListener streamed = new RestoringListener(call.listener(), placeholders);
             LlmAnswer answer;
@@ -84,16 +90,20 @@ final class RedactionPlugin implements Plugin {
                 streamed.flush();
             }
             return answer.withMessages(answer.messages().stream()
-                    .map(message -> changed(message, placeholders::restore)).toList());
+                .map(message -> changed(message, placeholders::restore)).toList());
         });
     }
 
-    /** The last user message of a turn as the model was sent it. */
+    /**
+     * The last user message of a turn as the model was sent it.
+     */
     String lastUserMessage() {
         return lastUserMessage;
     }
 
-    /** The placeholders of one session, for one call: what is replaced, and by what. */
+    /**
+     * The placeholders of one session, for one call: what is replaced, and by what.
+     */
     private final class Placeholders {
 
         private final Map<String, String> known;
@@ -134,7 +144,7 @@ final class RedactionPlugin implements Plugin {
 
         private String placeholder(String kind, String original) {
             String placeholder = known.entrySet().stream().filter(entry -> entry.getValue().equals(original))
-                    .map(Map.Entry::getKey).findFirst().orElse("[" + kind + "_" + (known.size() + 1) + "]");
+                .map(Map.Entry::getKey).findFirst().orElse("[" + kind + "_" + (known.size() + 1) + "]");
             known.put(placeholder, original);
             return placeholder;
         }
@@ -164,7 +174,7 @@ final class RedactionPlugin implements Plugin {
             held.append(delta.text());
             int open = held.lastIndexOf("[");
             boolean placeholderUnderway = open >= 0 && held.indexOf("]", open) < 0
-                    && PLACEHOLDER_START.matcher(held.substring(open)).matches();
+                && PLACEHOLDER_START.matcher(held.substring(open)).matches();
             int ready = placeholderUnderway ? open : held.length();
             if (ready > 0) {
                 next.accept(new TurnStreamEvent.TextDelta(placeholders.restore(held.substring(0, ready))));
@@ -172,7 +182,9 @@ final class RedactionPlugin implements Plugin {
             }
         }
 
-        /** Hands on what is still held back: the call is over, nothing more comes. */
+        /**
+         * Hands on what is still held back: the call is over, nothing more comes.
+         */
         void flush() {
             if (!held.isEmpty()) {
                 next.accept(new TurnStreamEvent.TextDelta(placeholders.restore(held.toString())));
@@ -181,7 +193,9 @@ final class RedactionPlugin implements Plugin {
         }
     }
 
-    /** The message with {@code change} applied to its text parts and to every text in the arguments of its tool calls. */
+    /**
+     * The message with {@code change} applied to its text parts and to every text in the arguments of its tool calls.
+     */
     private static TurnMessage changed(TurnMessage message, UnaryOperator<String> change) {
         List<ToolCall> toolCalls = message.toolCalls().stream().map(call -> {
             Map<String, Object> arguments = new LinkedHashMap<>(call.arguments());
@@ -189,12 +203,14 @@ final class RedactionPlugin implements Plugin {
             return call.withArguments(arguments);
         }).toList();
         List<ContentPart> content = message.content().stream()
-                .map(part -> part instanceof ContentPart.Text text ? new ContentPart.Text(change.apply(text.text())) : part)
-                .toList();
+            .map(part -> part instanceof ContentPart.Text text ? new ContentPart.Text(change.apply(text.text())) : part)
+            .toList();
         return message.withToolCalls(toolCalls).withContent(content);
     }
 
-    /** A value of tool-call arguments with {@code change} applied to every text in it, in lists and maps too. */
+    /**
+     * A value of tool-call arguments with {@code change} applied to every text in it, in lists and maps too.
+     */
     private static Object changed(Object value, UnaryOperator<String> change) {
         if (value instanceof String text) {
             return change.apply(text);

@@ -3,27 +3,27 @@ package ai.mindconnect.demo.session;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
-import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
-import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
-import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
+import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
+import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
+import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
+import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
-import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
@@ -51,33 +51,33 @@ public final class BackgroundApprovalDemo {
 
     public static void main(String[] args) {
         AgentDefinition operator = AgentDefinition.of("operator", "gpt-6-luna")
-                .withDescription("Operates the production server.")
-                .withInstructions("You restart services with restart_service and answer in one sentence.")
-                .withTools("restart_service");
+            .withDescription("Operates the production server.")
+            .withInstructions("You restart services with restart_service and answer in one sentence.")
+            .withTools("restart_service");
         AgentDefinition lead = AgentDefinition.of("lead", "gpt-6-luna")
-                .withDescription("Answers the user and has operations done.")
-                .withInstructions("""
-                        You answer the user. Work on the server goes to the sub-agent operator: start it with run_agent
-                        and "background": true, and tell the user it is under way. When a message
-                        "[sub-agent session ...]" arrives, report it to the user in one sentence.
-                        """)
-                .withSubAgents("operator");
+            .withDescription("Answers the user and has operations done.")
+            .withInstructions("""
+                You answer the user. Work on the server goes to the sub-agent operator: start it with run_agent
+                and "background": true, and tell the user it is under way. When a message
+                "[sub-agent session ...]" arrives, report it to the user in one sentence.
+                """)
+            .withSubAgents("operator");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .agent(operator)
-                .tool(MethodTool.of(BackgroundApprovalDemo::restartService))
-                .permissionRule(PermissionRule.ask("restart_service"))
-                .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, Duration.ofMinutes(10))
-                .build();
+            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
+            .agent(operator)
+            .tool(MethodTool.of(BackgroundApprovalDemo::restartService))
+            .permissionRule(PermissionRule.ask("restart_service"))
+            .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, Duration.ofMinutes(10))
+            .build();
              SessionHandle session = runtime.openSession(SessionSpec.of(lead))) {
             CompletableFuture<Void> idle = new CompletableFuture<>();
             session.listen(new SessionListener() {
                 @Override
                 public void event(TurnEvent event) {
                     if (event.event() instanceof TurnStreamEvent.ToolCallResult result
-                            && !event.sessionId().equals(session.getSessionId())) {
+                        && !event.sessionId().equals(session.getSessionId())) {
                         System.out.printf("[operator's %s] %s%n", result.toolName(), result.result());
                     }
                 }
@@ -98,10 +98,10 @@ public final class BackgroundApprovalDemo {
                     }
                     for (Interruption asked : turn.interruptions()) {
                         System.out.printf("%n[approval asked in session %s] %s %s%n", asked.sessionId(),
-                                asked.call().toolName(), asked.runsWith());
+                            asked.call().toolName(), asked.runsWith());
                     }
                     session.submitResume(turn.interruptions().stream()
-                            .map(asked -> InterruptionAnswer.approve(asked.id())).toList());
+                        .map(asked -> InterruptionAnswer.approve(asked.id())).toList());
                     System.out.println("[approved]");
                 }
 
