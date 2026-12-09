@@ -58,14 +58,21 @@ public final class VectorTools {
     /** Shared bind/availability logic for the three factories. */
     abstract static class BaseFactory implements ToolFactory {
         protected VectorStores stores;
+        /** What the environment lacked at the bind; said by the registry once an agent names the tool. */
+        private String lacking = "not bound yet";
 
         @Override public String group() { return "knowledge"; }
 
         @Override public void bind(ToolEnvironment env) {
             this.stores = VectorStores.fromEnvironment(env).orElse(null);
+            this.lacking = DefaultVectorStores.lacking(env).orElse(null);
         }
 
         @Override public boolean isAvailable() { return stores != null; }
+
+        @Override public String unavailableBecause() {
+            return lacking != null ? lacking : ToolFactory.super.unavailableBecause();
+        }
     }
 
     public static final class UpsertFactory extends BaseFactory {

@@ -34,6 +34,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jdbc</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jdbc-plugin</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>ai.mindconnect</groupId>

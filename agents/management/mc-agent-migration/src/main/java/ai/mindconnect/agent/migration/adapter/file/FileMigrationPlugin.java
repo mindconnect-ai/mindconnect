@@ -13,9 +13,15 @@ import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /** The migration log, the earlier runtime's data, the stored namespaces, sessions, agents and workflows of an installation on files, under its data directory. */
 public final class FileMigrationPlugin implements Plugin {
+
+    /** The store this plugin keeps on files, where its {@link PersistenceSetting} says {@code file}. */
+    private static final String STORE = "migrations";
 
     @Override
     public String name() {
@@ -29,6 +35,9 @@ public final class FileMigrationPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
+            return;
+        }
         registry.provide(MigrationLog.class, () -> new FileMigrationLog(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
         registry.provide(EarlierRuntimeData.class, () -> new FileEarlierRuntimeData(

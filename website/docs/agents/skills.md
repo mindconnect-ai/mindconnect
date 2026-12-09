@@ -1,9 +1,12 @@
 ---
 title: Skills
-sidebar_position: 7
 ---
 
 # Skills
+
+Demo: `SkillDemo` in `agents/demo/mc-agent-session-demo`.
+
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
 
 A **skill** is a piece of know-how written down once and loaded when it is
 needed: how a report is formatted here, what a release involves, the checklist
@@ -149,11 +152,18 @@ like a project's [`AGENTS.md`](./prompt-renderer.md).
 
 ## Embedding without Spring
 
+`SkillDemo` gives the builder one skill from a directory of `SKILL.md` files and one written in code;
+to the agent they are the same:
+
 ```java
-SessionRuntime runtime = new SessionRuntimeBuilder()   // mc-agent-session-builder
-        .chatGateway(chat)
-        .skill(SkillDefinition.of("weekly-report", "How the weekly report is written here", instructions))
-        .build();
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+    .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+        .withApiKey(System.getenv("OPENAI_API_KEY")))
+    // One from a file, one in code: to the agent they are the same.
+    .skillDirectory(skills)
+    .skill(SkillDefinition.of("release-notes", "How we write release notes for customers.",
+        "Group the changes under Added, Changed and Fixed, one line each, in plain words."))
+    .build();
 ```
 
 A skill handed to the builder is one every agent may load, unless the agent's
@@ -161,7 +171,7 @@ metadata names its skills (`skills`, a list of names). Skills from the
 user's directory and the project come with `SkillFilePlugin`
 (`mc-agent-session-directory`); `SkillSourcePlugin` (`mc-agent-management`)
 adds the stored ones below them, on top of a store plugin — see
-[Embedding](./embedding.md#what-an-installation-adds).
+[Architecture](./architecture.md#what-an-installation-adds).
 
 ## Skills, tools and sub-agents
 

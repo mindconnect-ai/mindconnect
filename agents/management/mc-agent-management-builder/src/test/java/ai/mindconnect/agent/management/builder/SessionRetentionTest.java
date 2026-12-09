@@ -49,6 +49,8 @@ import ai.mindconnect.schema.Schema;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -101,7 +103,7 @@ class SessionRetentionTest {
     @Test
     void in_memory_an_idle_tree_is_deleted_after_a_day_and_one_that_waits_for_an_answer_stays() {
         // Everything in memory; the stored skills too, which no plugin brings there.
-        try (ManagementRuntime runtime = installation().store().plugin(Plugin.of("skills-in-memory", into -> into.provide(
+        try (ManagementRuntime runtime = installation().setting(PersistenceSetting.of(Persistence.MEMORY)).plugin(Plugin.of("skills-in-memory", into -> into.provide(
                 SkillRepository.class, () -> new InMemorySkillRepository(into.get(ScopeSupplier.class))))).build()) {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
@@ -216,7 +218,7 @@ class SessionRetentionTest {
 
     @Test
     void an_installation_without_the_retention_plugin_builds_and_queues_no_sweep() {
-        try (ManagementRuntime runtime = installation().store().plugin(Plugin.of("skills-in-memory", into -> into.provide(
+        try (ManagementRuntime runtime = installation().setting(PersistenceSetting.of(Persistence.MEMORY)).plugin(Plugin.of("skills-in-memory", into -> into.provide(
                 SkillRepository.class, () -> new InMemorySkillRepository(into.get(ScopeSupplier.class)))))
                 .without(SessionRetentionPlugin.class).build()) {
             long hour = Instant.now().getEpochSecond() / 3600;

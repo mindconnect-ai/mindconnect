@@ -34,7 +34,7 @@ A second motivation comes from **LLM agents**. Giving an agent a new tool
 usually means writing and deploying code. A workflow flips that around: because
 a workflow is just data (built in Java, JSON, or a PlantUML diagram), **even a
 non-programmer can express specific logic** and register the finished workflow
-as a tool for the [agent runtime](/agents/overview) — no code change, no
+as a tool for the [agent runtime](/agents/choose-your-level) — no code change, no
 redeploy.
 
 ### Design decisions

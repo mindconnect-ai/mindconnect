@@ -8,7 +8,7 @@ import ai.mindconnect.workflow.persistence.file.FileWorkflowInstanceRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -39,7 +39,7 @@ public class WorkflowAdminAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
     public WorkflowDataRepository workflowDataRepository(
             @Value("${mindconnect.data.base-dir:data}") String dir,
             @Value("${mindconnect.namespace:local}") String partition,
@@ -50,7 +50,7 @@ public class WorkflowAdminAutoConfiguration {
     /** Where runs live, on disk so a run outlives the process that started it. */
     @Bean
     @ConditionalOnMissingBean
-    @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
     public WorkflowInstanceRepository workflowInstanceRepository(
             @Value("${mindconnect.data.base-dir:data}") String dir,
             @Value("${mindconnect.namespace:local}") String partition,

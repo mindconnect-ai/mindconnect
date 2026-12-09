@@ -49,7 +49,7 @@ Per record:
 | The namespace **never had** it | **Installed.** |
 | A record with that name is **there** — identical or not | **Left alone.** A differing one is listed as CHANGED on **Install → [Migrations](./admin-ui/migrations.md)**; nothing is overwritten automatically. |
 | The namespace **had it once** and it was deleted since | **Not installed again.** Migrations lists it as NEW if you want it back. |
-| An [extension's manifest](./admin-ui/extensions.md#content-per-namespace) declares it and the extension is **off** in the namespace | **Not installed** — it is, once the extension is switched on. |
+| An [extension's manifest](./extensions.md#content-per-namespace) declares it and the extension is **off** in the namespace | **Not installed** — it is, once the extension is switched on. |
 
 "Had it once" is remembered per namespace, in
 `<data.base-dir>/<namespace>/system/installed-seeds.json` with file persistence

@@ -1,0 +1,51 @@
+---
+title: Migrations
+description: What a new version needs changed in stored data — how migrations run per namespace, where they are logged, how to switch them off and add one.
+---
+
+# Migrations
+
+What a new version needs changed in stored data is a **migration**: a Java class in
+`agents/management/mc-agent-migration` that implements `Migration` — an id, the version of
+mindconnect it came with, and `migrate()`. It works on files and in Postgres alike. New tables and
+columns are not migrations: each Postgres store creates what it misses itself
+([Postgres](./postgres.md#setup)).
+
+## How they run
+
+The runner applies the migrations a namespace has not had yet, ordered by version, and logs each
+one with that namespace's data: the table `mc_migration` in Postgres,
+`<namespace>/system/migrations/<id>.json` on files. The highest version in the log is the version
+the namespace's data is at. A migration that fails is not logged, stops the ones after it, and runs
+again on the next start, so a migration must leave what it finds done already.
+
+The runtime starter runs them in every namespace the first time it is used after start (all
+existing namespaces are used at start), before anything else works there;
+`mindconnect.migrations.enabled=false` switches that off. Where the log is kept follows the store
+`migrations` (`persistence.migrations.kind`, else `persistence.kind`).
+
+## Adding one
+
+Another module adds a migration by contributing a `Migration` to the plugin registry. It reads the
+data as it lies, without depending on classes that may change later, and checks what is done before
+it changes anything.
+
+## The migrations that ship
+
+- `earlier-runtime` (0.9.0) takes over what the earlier runtime kept: its agents
+  (`mc_agent_definition`, `system/agents/`) become managed agents, its sessions
+  (`mc_agent_session`, `sessions/<id>/session.json`) sessions of the runtime with the same ids, and
+  each conversation the session's messages, with their ids, places and times, plus its latest
+  summary.
+- `session-conversations` moves the messages of sessions this runtime kept as conversations before
+  sessions had a repository of their own.
+
+Both read the old data as it lies, without the classes that wrote it, and leave it where it is.
+
+The Admin UI's **Migrations** section is something else: it reconciles the bundled seed data with
+what is stored — see [Admin UI: Migrations](../admin-ui/migrations.md).
+
+## Next
+
+- [Migrating from 0.8.4](../migration-from-0.8.4.md) — the upgrade as a whole.
+- [How persistence works](./how-it-works.md).

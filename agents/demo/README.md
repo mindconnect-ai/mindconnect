@@ -3,7 +3,7 @@
 Each demo is one class with a `main`, readable in a minute, that uses only the shipped API. Its class
 comment says what the reader learns and gives the command line that runs it; most make paid calls to
 OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
-[Which entry point when](../../website/docs/agents/entry-points.md).
+[Choose your level](../../website/docs/agents/choose-your-level.md).
 
 | Module | Entry point |
 |--------|-------------|
@@ -11,6 +11,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 | [`mc-agent-session-demo`](mc-agent-session-demo) | `SessionRuntimeBuilder` |
 | [`mc-agent-directory-demo`](mc-agent-directory-demo) | `DirectorySessionRuntimeBuilder` |
 | [`mc-agent-management-demo`](mc-agent-management-demo) | `ManagementRuntimeBuilder` |
+| [`mc-agent-settings-demo`](mc-agent-settings-demo) | typed settings on both builders: where the stores keep what they keep |
 | [`mc-agent-mcp-demo`](mc-agent-mcp-demo) | MCP servers, on the loop and in an installation |
 | [`mc-agent-spring-demo`](mc-agent-spring-demo) | the Spring starter |
 | `mc-extension-demo` | an extension jar for the Admin UI |
@@ -28,6 +29,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 - let a lead agent plan and check the work of several sub-agents → `LeadAgentDemo` (session)
 - stream the answer token by token, with its cost → `StreamingDemo` (session)
 - ask a question about an image, sent inline beside the text → `ImageDemo` (session)
+- let an agent answer from a document indexed in a vector store, with `vector_search` → `KnowledgeDemo` (management)
 - queue a follow-up question while a turn runs → `FollowUpDemo` (session)
 - steer a running turn → `SteeringDemo` (session)
 - fork a session and list a user's sessions → `ForkDemo` (session)
@@ -37,6 +39,9 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 - refuse bash commands by pattern with a plugin at the tool hook → `BashGuardDemo` (session)
 - keep sessions on files, and a turn that waits for an approval, across a restart → `RestartDemo` (session)
 - keep sessions and messages in my own store → `OwnStorageDemo` (session)
+- switch every store between memory, files and Postgres by settings alone → `SessionPersistenceDemoTest`, `ManagementPersistenceDemoTest` (settings)
+- keep the traces alone in a database of their own → `MixedPersistenceDemoTest` (settings)
+- agents and skills from the database, the home and the project, and who wins a name → `AgentAndSkillSourcesDemoTest` (settings)
 - set plugin and tool settings in code or from a source, and list them → `SettingsDemo` (session)
 - see what the session level adds to the loop → `LoopAndSessionDemo` (session)
 - get a running agent in a Spring Boot application → `SpringBootDemo` (spring)

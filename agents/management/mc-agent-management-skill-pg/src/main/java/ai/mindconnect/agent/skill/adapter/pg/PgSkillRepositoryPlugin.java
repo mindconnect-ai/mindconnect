@@ -5,9 +5,21 @@ import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import java.util.function.Supplier;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.jdbc.plugin.DataSourceService;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /** Stored skills in the Postgres database the {@link Sql} works on, created on first use. */
 public final class PgSkillRepositoryPlugin implements Plugin {
+
+    /**
+     * The store this plugin keeps in Postgres, where its {@link PersistenceSetting} says {@code postgres},
+     * on the data source the setting names.
+     */
+    private static final String STORE = "skills";
 
     @Override
     public String name() {
@@ -16,7 +28,13 @@ public final class PgSkillRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        PersistenceSetting persistence = registry.get(SettingService.class).get(PersistenceSetting.class, STORE);
+        if (persistence.kind() != Persistence.POSTGRES) {
+            return;
+        }
+        Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
+                registry.get(ObjectMapper.class));
         registry.provide(SkillRepository.class,
-                () -> new PgSkillRepository(registry.get(Sql.class), registry.get(ScopeSupplier.class)).initSchema());
+                () -> new PgSkillRepository(sql.get(), registry.get(ScopeSupplier.class)).initSchema());
     }
 }

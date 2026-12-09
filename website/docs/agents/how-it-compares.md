@@ -16,7 +16,7 @@ ADK for Java 1.16.0). They move fast; follow the links for the current state.
 
 Mindconnect is an agent SDK for Java: a turn loop, sessions, sub-agents,
 approvals and a runtime that reads its set-up from directories, in levels you
-can enter separately (see [Entry points](./entry-points.md)). LangChain4j and
+can enter separately (see [Choose your level](./choose-your-level.md)). LangChain4j and
 Spring AI are general LLM integration libraries that also offer agent
 building blocks; Google's Agent Development Kit (ADK) for Java is an agent
 framework centred on Gemini and Google Cloud. All four are Apache-2.0.

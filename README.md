@@ -34,9 +34,9 @@ Apache 2.0.
 | Spring Boot | `mc-agent-starter-session` | the management runtime as beans (`ManagementRuntime`, `ScopedManagement`), configured by `mindconnect.*` properties |
 
 A bare agent loop without sessions is there too, for whoever needs only that:
-see [the levels compared](https://mindconnect-ai.github.io/mindconnect/agents/levels).
+see [capabilities by level](https://mindconnect-ai.github.io/mindconnect/agents/capabilities).
 
-[Which entry point when](https://mindconnect-ai.github.io/mindconnect/agents/entry-points)
+[Choose your level](https://mindconnect-ai.github.io/mindconnect/agents/choose-your-level)
 explains the choice.
 
 ## Quickstart: a first session
@@ -120,7 +120,7 @@ Gemini, Azure OpenAI, Mistral, Ollama, LM Studio, …). From a checkout:
 `mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.SessionDemo`.
 The runtime is a container: `openSession` hands out a `SessionHandle` on one
 session, and for a host that works by session id it hands out the
-`SessionService` and the `TurnService`; closing it closes them all. More in [Getting started](https://mindconnect-ai.github.io/mindconnect/agents/getting-started)
+`SessionService` and the `TurnService`; closing it closes them all. More in the [Quickstart](https://mindconnect-ai.github.io/mindconnect/agents/quickstart)
 and the [demo index](agents/demo/README.md).
 
 ## What makes it different
@@ -164,10 +164,10 @@ characters). See each area's README for its servers, demos and tests.
 
 ## Where to go next
 
-- [Getting started](https://mindconnect-ai.github.io/mindconnect/agents/getting-started) — a first session, then the Admin UI
-- [Which entry point when](https://mindconnect-ai.github.io/mindconnect/agents/entry-points), [The levels compared](https://mindconnect-ai.github.io/mindconnect/agents/levels) and [Modules](https://mindconnect-ai.github.io/mindconnect/agents/modules)
-- [Embedding the runtime](https://mindconnect-ai.github.io/mindconnect/agents/embedding) and the [Spring starter](https://mindconnect-ai.github.io/mindconnect/agents/spring-starter)
-- [Sub-agents](https://mindconnect-ai.github.io/mindconnect/agents/sub-agents), [Skills](https://mindconnect-ai.github.io/mindconnect/agents/skills), [Persistence](https://mindconnect-ai.github.io/mindconnect/agents/persistence), [What is kept and what is cleaned up](https://mindconnect-ai.github.io/mindconnect/agents/retention)
+- [Quickstart](https://mindconnect-ai.github.io/mindconnect/agents/quickstart) — a first session; [Tour of the use cases](https://mindconnect-ai.github.io/mindconnect/agents/tour); [Run the Admin UI](https://mindconnect-ai.github.io/mindconnect/agents/run-admin-ui)
+- [Choose your level](https://mindconnect-ai.github.io/mindconnect/agents/choose-your-level), [Capabilities by level](https://mindconnect-ai.github.io/mindconnect/agents/capabilities) and [Modules](https://mindconnect-ai.github.io/mindconnect/agents/modules)
+- [Architecture](https://mindconnect-ai.github.io/mindconnect/agents/architecture), [Many users and namespaces](https://mindconnect-ai.github.io/mindconnect/agents/many-users) and [Spring Boot](https://mindconnect-ai.github.io/mindconnect/agents/spring-starter)
+- [Sub-agents](https://mindconnect-ai.github.io/mindconnect/agents/sub-agents), [Skills](https://mindconnect-ai.github.io/mindconnect/agents/skills), [Persistence](https://mindconnect-ai.github.io/mindconnect/agents/persistence), [What is kept and what is cleaned up](https://mindconnect-ai.github.io/mindconnect/agents/persistence/retention)
 - [CLI and `mc`](https://mindconnect-ai.github.io/mindconnect/agents/cli), [REST API](https://mindconnect-ai.github.io/mindconnect/agents/rest-api)
 - [How it compares](https://mindconnect-ai.github.io/mindconnect/agents/how-it-compares) to LangChain4j, Spring AI and Google ADK
 - Upgrading: [Migrating from 0.8.4](https://mindconnect-ai.github.io/mindconnect/agents/migration-from-0.8.4)

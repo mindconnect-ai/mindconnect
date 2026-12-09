@@ -90,7 +90,7 @@ to another one) never inherits the old model's rates — maintained in the admin
 [Pricing section](./admin-ui/llm-configs.md#pricing) and stored beside the
 configs (`system/llm-prices/`, or `mc_llm_price` on Postgres). What a
 session's calls cost at those prices is shown in the admin UI and computed by
-`LlmCostService` (see [What a session used, and what it cost](./embedding.md#what-a-session-used-and-what-it-cost)).
+`LlmCostService` (see [What a session used, and what it cost](./sessions.md#what-a-session-used-and-what-it-cost)).
 
 ## Setting API keys
 

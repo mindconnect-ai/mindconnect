@@ -38,7 +38,7 @@ Your current plan:
 
 Variables are contributed by **`PromptVariableProvider`**s. Each one returns
 a map of entries for the agent and the session at hand; a
-[plugin](./embedding.md#writing-a-plugin) contributes one to the runtime, so
+[plugin](./guards-and-hooks.md#writing-a-plugin) contributes one to the runtime, so
 adding a new variable means adding a provider — no change to existing code.
 
 What ships:
@@ -181,7 +181,7 @@ embedding provides a `UserTimeZone` (and, for a test, a `Clock`) to the registry
 The section's last sentence, that the time of day is `get_current_datetime`'s to tell, is written
 only for an agent that has that tool. A tool reaches it with
 `UserTimeZone.of(env)` in `bind` and asks it per call with the scope's user — see
-[Creating a tool](./creating-a-tool.md).
+[Tools](./tools.md).
 
 The section changes once a day and comes last: everything before it stays
 the same from one round to the next.

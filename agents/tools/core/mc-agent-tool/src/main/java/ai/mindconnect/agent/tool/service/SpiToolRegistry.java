@@ -62,7 +62,11 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     private final Map<String, ToolFactory> factoriesByName;
     /** What each factory that reported itself unavailable lacks, by tool name; said once an agent names the tool. */
     private final Map<String, String> unavailableByName;
-    private final Set<String> unavailableTold = ConcurrentHashMap.newKeySet();
+    /**
+     * The unavailable tools said so already, by name and reason: once per process, not per registry, since
+     * one runtime may hold two over the same class path — the builder's built-in tools beside its tool registry.
+     */
+    private static final Set<String> UNAVAILABLE_TOLD = ConcurrentHashMap.newKeySet();
     private final List<MultiToolProvider> providers;
     private final List<Thread> warmUpThreads = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final long[] retryDelays;
@@ -464,7 +468,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
         String lacking = unavailableByName.get(registryName);
         if (lacking != null) {
-            if (unavailableTold.add(registryName)) {
+            if (UNAVAILABLE_TOLD.add(registryName + ": " + lacking)) {
                 log.warn("Tool '{}' is named by an agent but unavailable: {} — agents run without it",
                         binding.name(), lacking);
             }

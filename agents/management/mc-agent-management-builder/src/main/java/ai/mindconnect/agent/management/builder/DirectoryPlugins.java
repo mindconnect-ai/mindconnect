@@ -12,6 +12,8 @@ import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.agent.session.directory.SkillFilePlugin;
 import ai.mindconnect.agent.session.directory.UserAgentPlugin;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.skill.port.out.SkillRepository;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -44,7 +46,8 @@ final class DirectoryPlugins {
         if (part.userHomes || part.skillDirectory != null) {
             plugins.add(new SkillSourcePlugin());
         } else {
-            // The stored skills alone, without the files of a user or a project.
+            // The stored skills alone, without the files of a user or a project; in memory where no store keeps them.
+            registry.provideDefault(SkillRepository.class, () -> new InMemorySkillRepository(registry.get(ScopeSupplier.class)));
             registry.contribute(SessionSkillResolver.class,
                     SkillSourcePlugin.stored(registry.supplier(SkillRepository.class)));
         }

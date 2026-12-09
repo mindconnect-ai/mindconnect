@@ -13,7 +13,8 @@ public final class PostgresExports extends RegistryExportRegistrar {
 
     @Override
     protected List<RegistryExport> exports(Environment environment) {
-        return "postgres".equals(environment.getProperty("mindconnect.persistence"))
+        return "postgres".equals(environment.getProperty("mindconnect.persistence.kind",
+                environment.getProperty("mindconnect.persistence", "file")))
                 ? List.of(RegistryExport.of("mindconnectSql", Sql.class))
                 : List.of();
     }

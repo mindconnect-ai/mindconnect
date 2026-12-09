@@ -87,7 +87,8 @@ public class McpGatewayAutoConfiguration {
      * the classpath) keeps the files, and says so.
      */
     private static McpStoreFactory fileStores(Environment environment, String dataBaseDir, JsonMapperFactory json) {
-        if ("postgres".equals(environment.getProperty("mindconnect.persistence"))) {
+        if ("postgres".equals(environment.getProperty("mindconnect.persistence.kind",
+                environment.getProperty("mindconnect.persistence", "file")))) {
             log.warn("mindconnect.persistence=postgres, but no Postgres store for MCP registrations "
                     + "(mc-mcp-gateway-pg) on the classpath — they stay in files under {}", dataBaseDir);
         }

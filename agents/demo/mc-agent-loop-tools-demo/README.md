@@ -22,7 +22,7 @@ try (AgentLoop loop = new AgentLoopBuilder()
 ```
 
 A tool that changes something (writing files, running commands) asks before it runs unless a rule
-allows it ([what asks for approval by default](../../../website/docs/agents/embedding.md#which-calls-ask));
+allows it ([what asks for approval by default](../../../website/docs/agents/approvals.md#which-calls-ask));
 this demo works in a directory of its own, so it allows the two.
 
 ```

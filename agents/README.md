@@ -87,7 +87,7 @@ MC_POSTGRES_USER=mindconnect
 MC_POSTGRES_PASSWORD=…
 ```
 
-Embedding without Spring: `SessionRuntimeBuilder` of `mc-agent-session-builder` with the Postgres store plugins (see `website/docs/agents/embedding.md`).
+Embedding without Spring: `SessionRuntimeBuilder` of `mc-agent-session-builder` with the Postgres store plugins (see `website/docs/agents/architecture.md` and `website/docs/agents/persistence/`).
 
 A registry is a GitHub repository with an index (`registry.json`) from which an
 operator imports LLM configs, agents, workflows and packages, each entry a

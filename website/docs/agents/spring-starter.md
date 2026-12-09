@@ -1,29 +1,23 @@
 ---
-title: Spring Boot starter
+title: Spring Boot
+description: Agents in a Spring Boot application — one dependency, the beans the starter reads and exports, models from application.yaml.
 ---
 
-# Spring Boot starter
+# Spring Boot
+
+Demo: `SpringBootDemo` in `agents/demo/mc-agent-spring-demo`.
+
+Needs: [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) beside `spring-boot-starter`.
 
 `mc-agent-starter-session` puts the runtime together inside a Spring Boot application: its
 auto-configuration (`SessionAutoConfiguration`) runs `ManagementRuntimeBuilder` with the stores
-`mindconnect.persistence` names (`file`, the default, `postgres` or `memory`), the models, the tools and
-the users. What the builder does is on [embedding](./embedding.md#the-same-runtime-in-spring-boot);
-this page says what goes in and what comes out.
+`mindconnect.persistence.kind` names (`file`, the default, `postgres` or `memory`), the models, the
+tools and the users. What the builder does is on [Many users and namespaces](./many-users.md); this
+page says what goes in and what comes out.
 
-Every store choice is `mindconnect.<area>.persistence` with the values `memory`, `file` and
-`postgres`, where the area has a store of that kind: `persistence` for the stores of sessions,
-agents, skills and the rest; `file-store.persistence` for the uploads and
-`vector-store.persistence` for the vector indexes, which follow `persistence` when not set; and
-`task-queue.persistence` for the turns' task queue, which does not: it stays in `memory` unless
-it is set, whatever `persistence` says. A value no store exists for is refused at start with
-the values there are. The former keys and values (`task-queue.store=jdbc`,
-`file-store.backend=filesystem`, `vector-store.backend=pgvector`,
-`agent.task-queue.run-workers`) are still read in @mc.version@, each with one warning at start naming
-its replacement — see [Environment variables](./environment-variables.md).
-
-How long finished turns stay in the task queue (`mindconnect.task-queue.retention`, an hour) and
-how long idle sessions are kept (`mindconnect.sessions.retention`, a day in memory, for good on
-files and in Postgres) is on [What is kept and what is cleaned up](./retention.md).
+Where the stores, the task queue, the uploads and the vector indexes keep their data, and the keys
+for it, is on [Choosing where data is stored](./persistence/index.md); how long what is kept stays,
+on [What is kept and what is cleaned up](./persistence/retention.md).
 
 ## One dependency
 
@@ -54,7 +48,7 @@ The bundle brings what the session starter leaves to the application: Pebble for
 instructions (`mc-agent-loop-pebble`) and JTokkit for token counts (`mc-agent-plugin-jtokkit`) —
 optional in `mc-agent-starter-session`, which installs each where its library is on the class
 path. The Postgres stores, the driver and the pool come only with `mc-agent-starter-postgres`;
-`mindconnect.persistence=postgres` without it stops the start with a message naming it.
+`mindconnect.persistence.kind=postgres` without it stops the start with a message naming it.
 
 The smallest application is `SpringBootDemo` in
 [`mc-agent-spring-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-spring-demo).
@@ -72,15 +66,16 @@ The starter installs every `Plugin` bean after its own plugins. It hands these b
 | a `SkillDefinition` | a skill beside the stored ones |
 | an `AgentDefinition` | a sub-agent every session's agents may call by name; never written to the agent store |
 
-From `SpringBootDemo`:
-
 ```java
 static class WorldClock {
+
     @ToolMethod(name = "current_time", description = "The current local time in a time zone, as hours and minutes.")
-    String currentTime(@ToolParameter("IANA time zone, such as Australia/Sydney") String zone) { … }
+    String currentTime(@ToolParameter("IANA time zone, such as Australia/Sydney") String zone) {
+        return LocalTime.now(ZoneId.of(zone)).truncatedTo(ChronoUnit.MINUTES).toString();
+    }
 }
 
-/** Nothing here wires the tool: the starter offers every @ToolMethod of a bean as a tool. */
+/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartReader}). */
 @Bean
 WorldClock worldClock() {
     return new WorldClock();
@@ -94,7 +89,9 @@ CommandLineRunner askOnce(ScopedManagement management) {
                 .withInstructions("You answer in one sentence.")
                 .withTools("current_time");
         try (ManagedSessionHandle session = management.openSession(SessionSpec.of(assistant))) {
-            System.out.println(session.ask("What time is it in Canberra?"));
+            String question = "What time is it in Canberra?";
+            System.out.println("> " + question);
+            System.out.println(session.ask(question));
         }
     };
 }
@@ -107,7 +104,7 @@ by default). A handle it opens keeps the scope it was opened in.
 
 A tool that changes something asks before it runs; in a `CommandLineRunner` nobody answers, so use
 reading tools or a `PermissionRule` bean. The whole rule:
-[what asks for approval by default](./embedding.md#which-calls-ask).
+[what asks for approval by default](./approvals.md#which-calls-ask).
 
 ## The beans the starter exports
 
@@ -150,3 +147,34 @@ mindconnect:
   REST API when none is chosen.
 
 Every key: [LLM configuration reference](./llm-configs-reference.md#in-a-spring-boot-application).
+
+## The same runtime in Spring Boot
+
+The server applications build their runtime the same way; the beans the starter reads and exports
+are listed above.
+`mc-agent-starter-session` is a Spring Boot starter whose
+auto-configuration runs `ManagementRuntimeBuilder`, which holds the plugin list
+and its order; the starter hands in what is Spring's — the settings source, the
+scope, the queue, the model bundle, the users', namespaces' and extensions'
+`Plugin` beans — and the stores by `mindconnect.persistence.kind`
+(`file`, the default, `postgres` or `memory`), the scope from the namespace
+starter — so the runtime works in the namespace of each request — and the
+settings are the `mindconnect.*` properties they always were
+(`mindconnect.tools.*`, `mindconnect.agent.*`, `mindconnect.vector-store.*`,
+`mindconnect.task-queue.*`, …). The starter hands the runtime's services to the
+context — a controller injects `AgentManagement`, `LlmConfigRepository`,
+`ToolRegistry`, … — each of those beans being nothing but
+`registry.get(X.class)` on the registry the starter handed the builder; and every bean of the context is a fallback for the
+runtime's tools — a tool from an optional module finds the host's MCP gateway
+without the runtime naming it.
+
+An application contributes to the runtime with a bean:
+
+```java
+@Bean Plugin audit() { return new AuditPlugin(); }      // installed after the starter's own
+```
+
+The application reaches what its plugin provides through the bean `PluginRegistry` —
+`registry.get(AuditLog.class)`; `ManagementRuntime`, `ScopedManagement` (its `current()`),
+`SessionService` and `TurnService` are beans as well.
+

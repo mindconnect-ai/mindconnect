@@ -61,6 +61,11 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     private boolean started;
     private boolean workStarted;
 
+    /** Offers the typed settings on its own values and setting source, unless a host provides others. */
+    public DefaultPluginRegistry() {
+        serviceMaker.provideDefault(SettingService.class, () -> SettingService.of(this));
+    }
+
     @Override
     public synchronized PluginRegistry install(Plugin plugin) {
         if (started) {

@@ -203,6 +203,18 @@ public final class DirectorySessionRuntimeBuilder {
         return this;
     }
 
+    /** As {@link SessionRuntimeBuilder#setting(Object)}: a typed setting, such as a {@code PersistenceSetting}. */
+    public DirectorySessionRuntimeBuilder setting(Object setting) {
+        sessionRuntimeBuilder.setting(setting);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#setting(String, Object)}: a typed setting for one name, such as one store. */
+    public DirectorySessionRuntimeBuilder setting(String name, Object setting) {
+        sessionRuntimeBuilder.setting(name, setting);
+        return this;
+    }
+
     /** As {@link SessionRuntimeBuilder#inputGuard}. */
     public DirectorySessionRuntimeBuilder inputGuard(InputGuard guard) {
         sessionRuntimeBuilder.inputGuard(guard);

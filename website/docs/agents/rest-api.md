@@ -144,7 +144,7 @@ No request names its user: a `userId` an older client still sends is ignored.
 Agents, LLM configs, knowledge-base vector stores and workflows are shared
 configuration, open to every authenticated caller; a chat's upload store
 (`session-…`) answers only to the chat's user. The Admin UI app, which serves
-the same API, lets a [user of the namespace](./admin-ui/index.md#who-may-work-where)
+the same API, lets a [user of the namespace](./admin-ui/deploying.md#who-may-work-where)
 chat over their own sessions (`/api/sessions`, `/api/users`, `/api/directories`,
 `/api/files`, `/api/memories`, `GET /api/agents`, `/v1/responses` with an agent
 as `model`, `/v1/files`) and answers `403` elsewhere; an admin lists every
@@ -283,7 +283,7 @@ curl -N -X POST http://localhost:8080/api/sessions/$SESSION/chat \
 
 A vision model sees the picture with the question; a model that does not
 read images gets a placeholder line instead (see
-[images and documents as message parts](./vector-store.md#images-and-documents-as-message-parts)).
+[images and documents as message parts](./images-and-documents.md#images-and-documents-as-message-parts)).
 An unknown `fileId` or `kind` is a 400.
 
 Each event is one JSON frame with a `type`:
