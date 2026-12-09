@@ -1,6 +1,7 @@
 package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 
 import java.util.List;
@@ -21,11 +22,19 @@ public final class DirectIngestion {
     }
 
     /**
-     * Ingestion that cuts with {@code chunker} — for the runtime's tokenizer
-     * {@code DefaultChunker.of(registry.find(TokenCounter.class).orElse(TokenCounter.ESTIMATE))}.
+     * Ingestion that cuts with {@code chunker}; {@link #countingWith} for the default chunker.
      */
     public static DirectIngestion of(TextChunker chunker) {
         return new DirectIngestion(java.util.Objects.requireNonNull(chunker, "chunker"));
+    }
+
+    /**
+     * Ingestion with {@link DefaultChunker}'s defaults, counted by {@code counter} — the runtime's
+     * tokenizer where it provides one, as {@code registry.find(TokenCounter.class)} answers — else by
+     * {@link TokenCounter#ESTIMATE}.
+     */
+    public static DirectIngestion countingWith(java.util.Optional<TokenCounter> counter) {
+        return of(DefaultChunker.of(counter.orElse(TokenCounter.ESTIMATE)));
     }
 
     /**

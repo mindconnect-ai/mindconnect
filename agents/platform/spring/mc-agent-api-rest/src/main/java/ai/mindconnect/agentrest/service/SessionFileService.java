@@ -14,7 +14,6 @@ import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.EntityType;
-import ai.mindconnect.vectorstore.tools.DefaultChunker;
 import ai.mindconnect.vectorstore.tools.DirectIngestion;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.vectorstore.tools.VectorStore;
@@ -375,8 +374,7 @@ public class SessionFileService {
             // Chunks counted by the runtime's tokenizer, as vector_ingest_file counts them; a stored file
             // never changes, so it is cut and embedded again only when the chunker does.
             boolean direct = instance.ingestionWorkflow() == null || instance.ingestionWorkflow().isBlank();
-            DirectIngestion ingestion = DirectIngestion.of(DefaultChunker.of(
-                    pluginRegistry.find(TokenCounter.class).orElse(TokenCounter.ESTIMATE)));
+            DirectIngestion ingestion = DirectIngestion.countingWith(pluginRegistry.find(TokenCounter.class));
             if (direct ? store.indexed(ref, ingestion.version()) : store.indexed(ref)) {
                 store.add(ref);
             } else if (direct) {

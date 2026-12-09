@@ -8,7 +8,6 @@ import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.vectorstore.embedding.EmbeddingIndex.IndexedEntity;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 import ai.mindconnect.vectorstore.embedding.MetadataFilter;
-import ai.mindconnect.vectorstore.tools.DefaultChunker;
 import ai.mindconnect.vectorstore.tools.DirectIngestion;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -331,8 +330,7 @@ public class VectorStoreService {
         }
         String text = fileText.read(target);
         String owner = store.settings().owner();
-        DirectIngestion ingestion = DirectIngestion.of(DefaultChunker.of(
-                pluginRegistry.find(TokenCounter.class).orElse(TokenCounter.ESTIMATE)));
+        DirectIngestion ingestion = DirectIngestion.countingWith(pluginRegistry.find(TokenCounter.class));
         // A stored file never changes: embedded again only when the chunker does; an upload whenever its text does too.
         return ingestion.ingest(store, ref, owner == null ? null : UserId.of(owner),
                 stored != null ? ingestion.version() : ingestion.version(text), safeName, text);

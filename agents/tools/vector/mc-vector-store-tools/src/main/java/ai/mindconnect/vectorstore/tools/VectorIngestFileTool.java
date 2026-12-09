@@ -134,7 +134,7 @@ public final class VectorIngestFileTool implements Tool {
         /** Plain text only until {@link #bind}. */
         private volatile FileTextReader reader = FileTextReader.plainText();
         /** By the estimate until {@link #bind}. */
-        private volatile DirectIngestion ingestion = DirectIngestion.of(DefaultChunker.of(TokenCounter.ESTIMATE));
+        private volatile DirectIngestion ingestion = DirectIngestion.countingWith(Optional.empty());
 
         @Override public String name() { return "vector_ingest_file"; }
 
@@ -143,7 +143,7 @@ public final class VectorIngestFileTool implements Tool {
             super.bind(env);
             this.baseDir = env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
             this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
-            this.ingestion = DirectIngestion.of(DefaultChunker.of(env.get(TokenCounter.class).orElse(TokenCounter.ESTIMATE)));
+            this.ingestion = DirectIngestion.countingWith(env.get(TokenCounter.class));
         }
 
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
