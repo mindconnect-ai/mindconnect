@@ -40,6 +40,7 @@ directories ai.mindconnect.agent.management.directory.DirectoryPlugin
 skill-sources ai.mindconnect.agent.management.directory.SkillSourcePlugin
 project-agents ai.mindconnect.agent.session.directory.ProjectAgentPlugin
 management ai.mindconnect.agent.management.ManagementPlugin
+access ai.mindconnect.agent.access.plugin.AccessPlugin
 session-retention ai.mindconnect.agent.management.retention.SessionRetentionPlugin
 attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
 tool-result ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin
@@ -109,6 +110,8 @@ ai.mindconnect.workflow.persistence.port.WorkflowPartition <- namespace-scope
 com.fasterxml.jackson.databind.ObjectMapper <- jackson
 javax.sql.DataSource <- application
 == defaults
+ai.mindconnect.agent.access.port.in.AccessPolicy
+ai.mindconnect.agent.access.port.in.PrincipalResolver
 ai.mindconnect.agent.loop.port.out.PromptRenderer
 ai.mindconnect.agent.management.port.out.AgentRepository
 ai.mindconnect.agent.plugin.memory.SummaryStore
@@ -137,6 +140,9 @@ ai.mindconnect.workflow.persistence.port.WorkflowPartition
 ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory
 java.time.Clock
 == contributions
+ai.mindconnect.agent.access.port.out.AccessDecisionListener [ai.mindconnect.agent.access.service.AccessAuditLog]
+ai.mindconnect.agent.access.port.out.AccessRule [ai.mindconnect.agent.access.service.SystemAccessRule @1000, ai.mindconnect.agent.access.service.SessionAccessRule @1000, ai.mindconnect.agent.access.service.DefinitionAccessRule @1000]
+ai.mindconnect.agent.access.port.out.GroupProvider [ai.mindconnect.agent.access.service.NamespaceGroupProvider, ai.mindconnect.agent.access.service.InstallationAdminGroupProvider]
 ai.mindconnect.agent.plugin.memory.MessageAsSent [ai.mindconnect.agent.plugin.attachment.AttachmentPlugin]
 ai.mindconnect.agent.session.domain.PluginTool [ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool]
 ai.mindconnect.agent.session.port.in.SessionLifecycleListener [ai.mindconnect.agent.management.ManagementPlugin]
@@ -160,9 +166,13 @@ turn.agent [before=[], after=[ai.mindconnect.agent.plugin.toolregistry.ToolRegis
 turn.end [before=[], after=[], around=[], listeners=[ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin]]
 turn.input [before=[ai.mindconnect.agent.plugin.guard.InputGuardPlugin, ai.mindconnect.agent.management.StoredAgentSessions, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin], after=[], around=[], listeners=[]]
 == values
+access.open-default-namespace-admins=true
 data.base-dir=<data>
 tools.warm-up-at-start=false
 == settings
+access.admin-writes-foreign-sessions
+access.installation-admins
+access.open-default-namespace-admins
 agent.approval.time-limit
 agent.instructions.user-dir
 agent.skills.user-dir

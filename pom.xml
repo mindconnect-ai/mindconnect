@@ -110,6 +110,8 @@
         <module>agents/management/mc-user-file</module>
         <module>agents/management/mc-user-pg</module>
         <module>agents/management/mc-credentials-pg</module>
+        <module>agents/management/mc-agent-access-api</module>
+        <module>agents/management/mc-agent-access</module>
         <module>agents/management/mc-namespace-api</module>
         <module>agents/management/mc-namespace</module>
         <module>agents/management/mc-namespace-file</module>

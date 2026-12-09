@@ -4,6 +4,8 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
@@ -64,7 +66,8 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     @Override
     public SessionManagement sessionManagement() {
-        return inScope(SessionManagement.class, runtime.sessionManagement());
+        return new AccessCheckedSessionManagement(inScope(SessionManagement.class, runtime.sessionManagement()),
+                runtime.access(), this::getScope);
     }
 
     @Override
@@ -84,14 +87,19 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     /**
      * {@code spec} as the scope's user opens it: one that names nobody or the program's
-     * {@link SessionSpec#LOCAL_USER} becomes the user's; one of another user is refused.
+     * {@link SessionSpec#LOCAL_USER} becomes the user's; one of another user is refused unless the
+     * access policy lets the scope write that user's sessions.
      */
-    private static SessionSpec forUserOf(Scope scope, SessionSpec spec) {
+    private SessionSpec forUserOf(Scope scope, SessionSpec spec) {
         if (scope.userIfAny().isEmpty() || scope.user().equals(spec.userId())) {
             return spec;
         }
         if (spec.userId() == null || SessionSpec.LOCAL_USER.equals(spec.userId())) {
             return new SessionSpec(scope.user(), spec.parentId(), spec.agent(), spec.metadata(), spec.source());
+        }
+        SessionAccessCheck access = runtime.access();
+        if (access.allows(access.principalOf(scope), AccessAction.WRITE, AccessResource.Session.ofOwner(spec.userId()))) {
+            return spec;
         }
         throw new IllegalArgumentException("A session of " + spec.userId().value() + " cannot be opened for "
                 + scope.user().value());
@@ -114,7 +122,7 @@ final class RuntimeScopedManagement implements ScopedManagement {
     public Optional<ManagedSessionHandle> findSession(SessionId sessionId) {
         Scope scope = getScope();
         return runtime.callIn(scope, () -> runtime.sessionService().findSession(sessionId)
-                .filter(session -> PluginManagementRuntime.sees(scope, session))
+                .filter(session -> runtime.access().reads(scope, session))
                 .map(session -> runtime.handOut(scope, session)));
     }
 

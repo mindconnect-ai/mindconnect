@@ -1,0 +1,242 @@
+package ai.mindconnect.agent.management.builder;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessDecision;
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.plugin.AccessPlugin;
+import ai.mindconnect.agent.access.port.in.AccessPolicy;
+import ai.mindconnect.agent.access.port.out.AccessDecisionListener;
+import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.plugin.Plugin;
+
+/**
+ * The runtime asks the access policy wherever a scope reaches a session: through the session management a
+ * view hands out, through {@code findSession} and through the handles. A session a scope may not read does
+ * not exist for it — never "access denied", which would tell it is there; one it may read but not change
+ * refuses with {@link AccessDeniedException}.
+ */
+@Timeout(30)
+class SessionAccessTest {
+
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.");
+    private static final Namespace ACME = new Namespace("acme");
+    private static final UserId ANNA = UserId.of("anna");
+    private static final UserId BEN = UserId.of("ben");
+    private static final UserId CAROL = UserId.of("carol");
+
+    @TempDir
+    Path data;
+
+    private final ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
+
+    private ManagementRuntime runtime(Plugin... plugins) {
+        ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .without(SessionTitleGeneratorPlugin.class);
+        for (Plugin plugin : plugins) {
+            builder.plugin(plugin);
+        }
+        ManagementRuntime runtime = builder.build();
+        runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
+        return runtime;
+    }
+
+    private static SessionId annasSession(ManagementRuntime runtime) {
+        try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, ANNA)).openSession(SessionSpec.of(ASSISTANT))) {
+            session.ask("Hello?");
+            return session.getSessionId();
+        }
+    }
+
+    @Test
+    void another_users_session_is_not_found_not_listed_and_not_touched_as_if_it_did_not_exist() {
+        try (ManagementRuntime runtime = runtime()) {
+            SessionId annas = annasSession(runtime);
+            ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
+            SessionManagement sessions = ben.sessionManagement();
+
+            assertThat(ben.findSession(annas)).isEmpty();
+            assertThat(sessions.findSession(annas)).isEmpty();
+            assertThat(sessions.getSessions()).isEmpty();
+            assertThat(sessions.getSessions(ANNA)).isEmpty();
+            assertThat(sessions.getChildren(annas)).isEmpty();
+            for (var call : List.<Runnable>of(() -> sessions.getSession(annas), () -> sessions.getMessages(annas),
+                    () -> sessions.findAgent(annas),
+                    () -> sessions.rename(annas, "Mine now"), () -> sessions.fork(annas),
+                    () -> sessions.deleteFrom(annas, 0))) {
+                assertThatThrownBy(call::run).isInstanceOf(IllegalArgumentException.class)
+                        .isNotInstanceOf(AccessDeniedException.class)
+                        .hasMessage("There is no session " + annas.value());
+            }
+            sessions.delete(annas);
+
+            assertThat(runtime.in(Scope.of(ACME, ANNA)).findSession(annas)).as("still there").isPresent();
+        }
+    }
+
+    @Test
+    void a_user_opens_no_session_for_another_user_and_hears_no_other_users_sessions() {
+        try (ManagementRuntime runtime = runtime()) {
+            ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
+
+            assertThatThrownBy(() -> ben.openSession(SessionSpec.of(ANNA, ASSISTANT)))
+                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> ben.sessionManagement().open(SessionSpec.of(ANNA, ASSISTANT)))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> ben.sessionManagement().listen(ANNA, event -> { }))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThat(runtime.in(Scope.of(ACME)).sessionManagement().getSessions()).isEmpty();
+        }
+    }
+
+    @Test
+    void the_owner_does_everything_with_their_own_session() {
+        try (ManagementRuntime runtime = runtime()) {
+            SessionId annas = annasSession(runtime);
+            ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
+
+            assertThat(anna.sessionManagement().getSessions()).extracting(ManagedSession::id).containsExactly(annas);
+            assertThat(anna.sessionManagement().rename(annas, "Mine").title()).contains("Mine");
+            try (ManagedSessionHandle session = anna.findSession(annas).orElseThrow()) {
+                assertThat(session.ask("Again?")).isEqualTo("Answered.");
+                session.delete();
+            }
+            assertThat(anna.findSession(annas)).isEmpty();
+        }
+    }
+
+    @Test
+    void the_namespace_admin_reads_and_deletes_another_users_session_but_does_not_write_it() {
+        try (ManagementRuntime runtime = runtime()) {
+            SessionId annas = annasSession(runtime);
+            ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+            SessionManagement sessions = carol.sessionManagement();
+
+            assertThat(sessions.getSessions()).extracting(ManagedSession::id).containsExactly(annas);
+            assertThat(sessions.getMessages(annas)).isNotEmpty();
+            assertThatThrownBy(() -> sessions.rename(annas, "Admin's")).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> sessions.fork(annas)).isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> carol.openSession(SessionSpec.of(ANNA, ASSISTANT)))
+                    .isInstanceOf(IllegalArgumentException.class);
+            try (ManagedSessionHandle session = carol.findSession(annas).orElseThrow()) {
+                assertThat(session.getMessages()).isNotEmpty();
+                assertThatThrownBy(() -> session.ask("Admin here?")).isInstanceOf(AccessDeniedException.class);
+                assertThatThrownBy(() -> session.steer("Stop.")).isInstanceOf(AccessDeniedException.class);
+                assertThatThrownBy(session::cancel).isInstanceOf(AccessDeniedException.class);
+                assertThatThrownBy(() -> session.rename("Admin's")).isInstanceOf(AccessDeniedException.class);
+                session.delete();
+            }
+            assertThat(runtime.in(Scope.of(ACME, ANNA)).findSession(annas)).isEmpty();
+        }
+    }
+
+    @Test
+    void with_the_setting_on_the_admin_also_writes_another_users_session() {
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .without(SessionTitleGeneratorPlugin.class)
+                .setting(AccessPlugin.ADMIN_WRITES_FOREIGN_SESSIONS, true).build()) {
+            runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
+            SessionId annas = annasSession(runtime);
+            ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+
+            assertThat(carol.sessionManagement().rename(annas, "Checked").title()).contains("Checked");
+            try (ManagedSessionHandle session = carol.findSession(annas).orElseThrow()) {
+                assertThat(session.ask("Admin here?")).isEqualTo("Answered.");
+            }
+            ManagedSessionHandle opened = carol.openSession(SessionSpec.of(ANNA, ASSISTANT));
+            assertThat(opened.getSession().userId()).isEqualTo(ANNA);
+        }
+    }
+
+    @Test
+    void a_scope_without_a_user_is_the_system_and_reaches_every_session() {
+        try (ManagementRuntime runtime = runtime()) {
+            SessionId annas = annasSession(runtime);
+            ScopedManagement system = runtime.in(Scope.of(ACME));
+
+            assertThat(system.sessionManagement().getSessions()).extracting(ManagedSession::id).containsExactly(annas);
+            assertThat(system.sessionManagement().rename(annas, "By a job").title()).contains("By a job");
+            try (ManagedSessionHandle session = system.findSession(annas).orElseThrow()) {
+                assertThat(session.ask("A job asks")).isEqualTo("Answered.");
+                session.delete();
+            }
+        }
+    }
+
+    @Test
+    void in_the_open_default_namespace_every_user_sees_their_own_sessions_alone_unless_the_setting_says_otherwise() {
+        Scope anna = Scope.of(Namespace.DEFAULT, ANNA);
+        Scope ben = Scope.of(Namespace.DEFAULT, BEN);
+        try (ManagementRuntime runtime = runtime()) {
+            SessionId annas = runtime.in(anna).openSession(SessionSpec.of(ASSISTANT)).getSessionId();
+
+            assertThat(runtime.in(ben).findSession(annas)).isEmpty();
+        }
+        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+                .without(SessionTitleGeneratorPlugin.class)
+                .setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_ADMINS, true).build()) {
+            SessionId annas = runtime.in(anna).openSession(SessionSpec.of(ASSISTANT)).getSessionId();
+
+            assertThat(runtime.in(ben).findSession(annas)).isPresent();
+        }
+    }
+
+    @Test
+    void every_decision_is_told_to_the_listeners_with_whether_it_reached_another_users_session() {
+        List<AccessDecision> decisions = new CopyOnWriteArrayList<>();
+        try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
+                registry.contribute(AccessDecisionListener.class, decisions::add)))) {
+            SessionId annas = annasSession(runtime);
+            decisions.clear();
+
+            runtime.in(Scope.of(ACME, BEN)).findSession(annas);
+            runtime.in(Scope.of(ACME, CAROL)).findSession(annas).orElseThrow().close();
+
+            assertThat(decisions).anySatisfy(decision -> {
+                assertThat(decision.who().is(BEN)).isTrue();
+                assertThat(decision.allowed()).isFalse();
+            });
+            assertThat(decisions).anySatisfy(decision -> {
+                assertThat(decision.who().is(CAROL)).isTrue();
+                assertThat(decision.reachesForeignResource()).isTrue();
+                assertThat(decision.what()).isEqualTo(AccessResource.Session.of(annas, ANNA));
+            });
+        }
+    }
+
+    @Test
+    void a_policy_a_plugin_provides_replaces_the_default_one() {
+        AccessPolicy nobodyButTheSystem = (who, action, what) -> who.isSystem();
+        try (ManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
+                registry.provide(AccessPolicy.class, () -> nobodyButTheSystem)))) {
+            SessionId opened = runtime.in(Scope.of(ACME)).sessionManagement().open(SessionSpec.of(ANNA, ASSISTANT)).id();
+
+            assertThat(runtime.in(Scope.of(ACME, ANNA)).findSession(opened)).isEmpty();
+            assertThat(runtime.in(Scope.of(ACME)).findSession(opened)).isPresent();
+        }
+    }
+}

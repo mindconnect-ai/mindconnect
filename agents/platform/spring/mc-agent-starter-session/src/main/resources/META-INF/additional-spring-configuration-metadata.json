@@ -154,6 +154,26 @@
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
     },
     {
+      "name": "mindconnect.access.admin-writes-foreign-sessions",
+      "type": "java.lang.Boolean",
+      "description": "Whether a namespace admin may also change another user's session (ask in it, steer, rename), not only read and delete it.",
+      "sourceType": "ai.mindconnect.agent.access.plugin.AccessPlugin",
+      "defaultValue": false
+    },
+    {
+      "name": "mindconnect.access.open-default-namespace-admins",
+      "type": "java.lang.Boolean",
+      "description": "Whether the users of the open default namespace, each an admin of its configuration, see each other's sessions; unset, true while mindconnect.auth.enabled is false and false once sign-in is on.",
+      "sourceType": "ai.mindconnect.agent.access.plugin.AccessPlugin"
+    },
+    {
+      "name": "mindconnect.access.installation-admins",
+      "type": "java.lang.String",
+      "description": "The installation's admins, by user id or e-mail address, comma-separated: everything a namespace admin may in every namespace, and registering MCP servers that run on the host.",
+      "sourceType": "ai.mindconnect.agent.access.plugin.AccessPlugin",
+      "defaultValue": ""
+    },
+    {
       "name": "mindconnect.agent.tools.unruled",
       "type": "java.lang.String",
       "description": "Replaced by mindconnect.agent.tools.permission-mode (ASK_EVERY_TIME is now ASK); still read in 0.9.0 where the new key is not set.",

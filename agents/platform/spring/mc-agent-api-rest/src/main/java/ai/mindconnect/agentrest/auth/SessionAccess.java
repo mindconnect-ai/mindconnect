@@ -3,6 +3,8 @@ package ai.mindconnect.agentrest.auth;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import org.springframework.http.HttpStatus;
@@ -18,7 +20,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  * anything: may the caller see this session? A session id is not a secret —
  * it travels in URLs, logs and client state — so the id alone must not open a
  * session. A session the caller may not see is reported exactly like one that
- * does not exist.
+ * does not exist. The answers are the installation's access policy's
+ * ({@link Oversight#allows}).
  */
 @Component
 public class SessionAccess {
@@ -44,10 +47,14 @@ public class SessionAccess {
                 .toList();
     }
 
-    /** The session, if it exists and belongs to {@code caller}. */
+    /**
+     * The session, if it exists and {@code caller} may work in it ({@link AccessAction#WRITE}): by the
+     * default rules their own, and another user's only for an admin where the installation lets admins
+     * write into other users' sessions.
+     */
     public Optional<ManagedSession> owned(SessionId sessionId, UserId caller) {
         return registry.get(SessionManagement.class).findSession(sessionId)
-                .filter(session -> session.isOwnedBy(caller));
+                .filter(session -> oversight.allows(caller, AccessAction.WRITE, resource(session)));
     }
 
     /**
@@ -59,7 +66,11 @@ public class SessionAccess {
      */
     public Optional<ManagedSession> ownedOrAdministered(SessionId sessionId, UserId caller) {
         return registry.get(SessionManagement.class).findSession(sessionId)
-                .filter(session -> session.isOwnedBy(caller) || oversight.overseesOthers(caller));
+                .filter(session -> oversight.allows(caller, AccessAction.READ, resource(session)));
+    }
+
+    private static AccessResource.Session resource(ManagedSession session) {
+        return AccessResource.Session.of(session.id(), session.userId());
     }
 
     /** The session, or a 404 for the request when it does not exist or is neither the caller's nor administered by them. */

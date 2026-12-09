@@ -26,9 +26,10 @@ import ai.mindconnect.agent.session.port.in.Subscription;
  * opened here where it runs on a stored agent or has to pass the
  * installation's directory policy.
  *
- * <p>Works in the namespace of whoever calls, like the runtime. Whether a
- * caller may touch a session is the caller's to check: this API knows
- * owners, not permissions.
+ * <p>Works in the namespace of whoever calls, like the runtime. The one a
+ * plugin provides knows owners, not who may do what; the one a
+ * {@link ScopedManagement} hands out asks the installation's access policy
+ * for the scope's principal before each call.
  */
 public interface SessionManagement {
 

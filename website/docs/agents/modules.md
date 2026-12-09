@@ -154,6 +154,8 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-user` | The services, the stores in memory, the users' plugin. | — |
 | `mc-user-file` | The user stores on files (`FileUserPlugin`). | Jackson |
 | `mc-user-pg` | The user stores on Postgres. | — |
+| `mc-agent-access-api` | Who may do what: `AccessPolicy`, `Principal`, `AccessAction`, `AccessResource`, and what a plugin contributes — `AccessRule`, `GroupProvider`, `AccessDecisionListener` — see [Permissions](./permissions.md). | — |
+| `mc-agent-access` | The default policy of the rules, the default rules, the group providers of the namespace roles and the installation's admins (`AccessPlugin`). | — |
 | `mc-namespace-api` | Namespaces and who belongs to them: `NamespaceService`. | — |
 | `mc-namespace` | The service, the store in memory, the namespaces' plugin. | — |
 | `mc-namespace-file` | The namespaces on files. | Jackson |

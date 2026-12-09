@@ -82,6 +82,7 @@ import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.SettingSource;
+import ai.mindconnect.agent.access.plugin.AccessPlugin;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
@@ -196,6 +197,12 @@ public class SessionAutoConfiguration {
                 .without(NamespacePlugin.class).without(FileNamespacePlugin.class)
                 // The task queue is the application's, as mindconnect.task-queue.* says, whatever the persistence.
                 .without(FileTaskQueuePlugin.class);
+        // The users of the open default namespace see each other's sessions only while sign-in is off, where
+        // every request is the one dev user — unless mindconnect.access.open-default-namespace-admins says otherwise.
+        if (environment.getProperty("mindconnect." + AccessPlugin.OPEN_DEFAULT_NAMESPACE_ADMINS.key()) == null) {
+            builder.setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_ADMINS,
+                    !environment.getProperty("mindconnect.auth.enabled", Boolean.class, false));
+        }
         OptionalAdapters.addTo(builder);
         if (persistence == Persistence.POSTGRES && postgresTaskQueue.getIfAvailable() == null) {
             throw new IllegalStateException("mindconnect.persistence.kind=postgres needs mc-agent-starter-postgres "

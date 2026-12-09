@@ -41,6 +41,10 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-credentials-api</artifactId>
         </dependency>
         <!-- Constructs the connection service, the OAuth flow and the tool-level Connections -->
