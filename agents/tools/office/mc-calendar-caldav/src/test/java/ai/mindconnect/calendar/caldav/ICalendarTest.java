@@ -222,4 +222,58 @@ class ICalendarTest {
                 .contains("RRULE:FREQ=WEEKLY");
         assertThat(ICalendar.master(changed, "cal", "w", ZONE).reminders()).containsExactly(10);
     }
+
+    @Test
+    void a_series_and_its_occurrences_are_recurring_and_a_single_appointment_is_not() {
+        assertThat(only("DTSTART:20260923T080000Z", "RRULE:FREQ=WEEKLY").recurring()).isTrue();
+        assertThat(only("DTSTART:20260923T080000Z", "RECURRENCE-ID:20260923T080000Z").recurring()).isTrue();
+        assertThat(only("DTSTART:20260923T080000Z").recurring()).isFalse();
+    }
+
+    @Test
+    void one_occurrence_is_excluded_as_the_series_writes_its_start() {
+        String utc = series("DTSTART:20260923T080000Z\r\nDTEND:20260923T090000Z");
+        String zoned = series("DTSTART;TZID=Europe/Zurich:20260923T100000\r\nDTEND;TZID=Europe/Zurich:20260923T110000");
+        String allDay = series("DTSTART;VALUE=DATE:20260923\r\nDTEND;VALUE=DATE:20260924");
+        EventTime second = EventTime.at(Instant.parse("2026-09-30T08:00:00Z"), Instant.parse("2026-09-30T09:00:00Z"));
+
+        assertThat(ICalendar.exclude(utc, second, ZONE)).contains("EXDATE:20260930T080000Z");
+        assertThat(ICalendar.exclude(zoned, second, ZONE)).contains("EXDATE;TZID=Europe/Zurich:20260930T100000");
+        assertThat(ICalendar.exclude(allDay, EventTime.on(LocalDate.of(2026, 9, 30), LocalDate.of(2026, 9, 30)), ZONE))
+                .contains("EXDATE;VALUE=DATE:20260930");
+        // The rule stays: the other occurrences are still there.
+        assertThat(ICalendar.exclude(zoned, second, ZONE)).contains("RRULE:FREQ=WEEKLY").contains("UID:w");
+    }
+
+    @Test
+    void an_occurrence_changed_on_its_own_goes_with_its_own_vevent_and_its_recurrence_id_is_excluded() {
+        // The 30th was moved to 14:00; the server lists it at 14:00.
+        String ical = "BEGIN:VCALENDAR\r\n"
+                + "BEGIN:VEVENT\r\nUID:w\r\nSUMMARY:Jour fixe\r\nDTSTART:20260923T080000Z\r\n"
+                + "DTEND:20260923T090000Z\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\n"
+                + "BEGIN:VEVENT\r\nUID:w\r\nSUMMARY:Jour fixe (moved)\r\nRECURRENCE-ID:20260930T080000Z\r\n"
+                + "DTSTART:20260930T120000Z\r\nDTEND:20260930T130000Z\r\nEND:VEVENT\r\n"
+                + "END:VCALENDAR\r\n";
+
+        String left = ICalendar.exclude(ical,
+                EventTime.at(Instant.parse("2026-09-30T12:00:00Z"), Instant.parse("2026-09-30T13:00:00Z")), ZONE);
+
+        assertThat(left).contains("EXDATE:20260930T080000Z").doesNotContain("moved").doesNotContain("RECURRENCE-ID");
+        assertThat(ICalendar.events(left, "cal", "w", ZONE)).hasSize(1);
+    }
+
+    @Test
+    void a_single_appointment_has_no_occurrence_to_exclude() {
+        String single = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:s\r\nDTSTART:20260923T080000Z\r\n"
+                + "END:VEVENT\r\nEND:VCALENDAR\r\n";
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ICalendar.exclude(single,
+                        EventTime.at(Instant.parse("2026-09-23T08:00:00Z"), Instant.parse("2026-09-23T09:00:00Z")), ZONE))
+                .isInstanceOf(CalDavException.class).hasMessageContaining("not a recurring series");
+    }
+
+    private static String series(String times) {
+        return "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:w\r\nSUMMARY:Jour fixe\r\n" + times
+                + "\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    }
 }

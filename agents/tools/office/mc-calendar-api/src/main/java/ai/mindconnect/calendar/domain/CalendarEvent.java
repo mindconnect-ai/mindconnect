@@ -18,6 +18,9 @@ import java.util.List;
  *                  Reminders}); empty when the entry has none, null when the
  *                  store does not say — it reads no reminders, or the entry
  *                  follows a calendar default it did not look up
+ * @param recurring true when the entry is an occurrence of a series whose id
+ *                  names the whole series, as a CalDAV {@code UID} does: deleting
+ *                  it by that id deletes every occurrence
  */
 public record CalendarEvent(
         String id,
@@ -29,7 +32,8 @@ public record CalendarEvent(
         List<String> attendees,
         String notes,
         boolean cancelled,
-        List<Integer> reminders) {
+        List<Integer> reminders,
+        boolean recurring) {
 
     public CalendarEvent {
         attendees = attendees == null ? List.of() : List.copyOf(attendees);
@@ -41,7 +45,7 @@ public record CalendarEvent(
     @TestOnly
     public CalendarEvent(String id, String calendarId, String title, EventTime when, String location,
                          String organiser, List<String> attendees, String notes, boolean cancelled) {
-        this(id, calendarId, title, when, location, organiser, attendees, notes, cancelled, null);
+        this(id, calendarId, title, when, location, organiser, attendees, notes, cancelled, null, false);
     }
 
     public boolean hasLocation() {

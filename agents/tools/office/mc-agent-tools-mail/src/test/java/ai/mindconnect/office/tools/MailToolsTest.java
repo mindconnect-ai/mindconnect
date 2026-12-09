@@ -2,6 +2,8 @@ package ai.mindconnect.office.tools;
 
 import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -120,6 +122,19 @@ class MailToolsTest {
 
         assertThat(refusing.execute(Map.of())).isEqualTo("Error: No such folder.");
         assertThat(breaking.execute((Map<String, Object>) null)).isEqualTo("Error: x failed: boom");
+    }
+
+    @Test
+    void a_failure_is_a_failed_output_with_the_same_sentence_and_a_success_is_not() {
+        OfficeTool refusing = new OfficeTool("x", "x", Map.of(), args -> { throw new OfficeTool.Refused("No such folder."); });
+        OfficeTool breaking = new OfficeTool("x", "x", Map.of(), args -> { throw new IllegalStateException("boom"); });
+        OfficeTool working = new OfficeTool("x", "x", Map.of(), args -> "Done.");
+
+        assertThat(refusing.execute(ToolCall.of("c", "x", Map.of())))
+                .isEqualTo(new ToolOutput.Completed("Error: No such folder.", true));
+        assertThat(breaking.execute(ToolCall.of("c", "x", Map.of())))
+                .isEqualTo(new ToolOutput.Completed("Error: x failed: boom", true));
+        assertThat(working.execute(ToolCall.of("c", "x", Map.of()))).isEqualTo(new ToolOutput.Completed("Done.", false));
     }
 
     @Test

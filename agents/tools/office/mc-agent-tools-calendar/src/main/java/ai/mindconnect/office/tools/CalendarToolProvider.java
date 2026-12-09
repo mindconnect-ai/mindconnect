@@ -29,6 +29,8 @@ import java.util.Set;
 public class CalendarToolProvider implements MultiToolProvider {
 
     private CalendarTools calendar;
+    /** Where the host shows one appointment; null when it has no screen for it, and the tools list no links. */
+    private EventLink link;
     /** The kinds of account the tools reach; empty until bound. */
     private Set<String> providers = Set.of();
 
@@ -50,6 +52,7 @@ public class CalendarToolProvider implements MultiToolProvider {
     /** The host's own {@link CalendarAccounts} when it has one, else one on the runtime's connections. */
     @Override
     public void bind(ToolEnvironment env) {
+        link = env.get(EventLink.class).orElse(null);
         bind(env.get(CalendarAccounts.class)
                 .orElseGet(() -> env.get(Connections.class).map(CalendarAccounts::new).orElse(null)),
                 UserTimeZone.of(env));
@@ -67,7 +70,7 @@ public class CalendarToolProvider implements MultiToolProvider {
      */
     public CalendarToolProvider bind(CalendarAccounts accounts, UserTimeZone userTimeZone) {
         this.calendar = accounts == null ? null
-                : new CalendarTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone);
+                : new CalendarTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone, link);
         this.providers = accounts == null ? Set.of() : Set.copyOf(accounts.providers());
         return this;
     }

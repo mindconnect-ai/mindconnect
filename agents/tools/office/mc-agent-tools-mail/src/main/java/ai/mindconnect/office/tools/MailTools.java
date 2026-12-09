@@ -66,6 +66,8 @@ final class MailTools {
     private final UserTimeZone userTimeZone;
     /** The window index, when the host has one: {@code mail_list} searches it first and says how far that reached. */
     private final MailIndex index;
+    /** Where the host shows one mail, when it has a screen for it: every listed message then carries its link. */
+    private final MailLink link;
 
     @TestOnly
     MailTools(MailAccounts mail, ZoneId zone) {
@@ -75,13 +77,14 @@ final class MailTools {
     /** One zone for everyone — for a host without users, and for tests. */
     @TestOnly
     MailTools(MailAccounts mail, ZoneId zone, MailIndex index) {
-        this(mail, UserTimeZone.fixed(zone), index);
+        this(mail, UserTimeZone.fixed(zone), index, null);
     }
 
-    MailTools(MailAccounts mail, UserTimeZone userTimeZone, MailIndex index) {
+    MailTools(MailAccounts mail, UserTimeZone userTimeZone, MailIndex index, MailLink link) {
         this.mail = mail;
         this.userTimeZone = userTimeZone;
         this.index = index;
+        this.link = link;
     }
 
     /** The tool of this name for {@code user}; for no user, one with no mailbox to choose, to look at. */
@@ -142,7 +145,8 @@ final class MailTools {
                         + "Narrow it with from, subject, text, since, before and unread_only; page with offset "
                         + "(the answer says how many matched, so you know whether to ask for the next page). "
                         + "With account \"all\" it lists every mailbox's inbox as one. Each line carries the id, "
-                        + "account and folder that " + READ + " and the other tools take.",
+                        + "account and folder that " + READ + " and the other tools take."
+                        + (link == null ? "" : OfficeTool.LINKED),
                 object(props(
                         "account", account(accounts, true),
                         "folder", string("A folder id or name from " + FOLDERS + "; the inbox when omitted. "
@@ -556,7 +560,7 @@ final class MailTools {
 
     private record Row(String account, String folder, MailMessage message) { }
 
-    private static String line(Row row, boolean preview, ZoneId zone) {
+    private String line(Row row, boolean preview, ZoneId zone) {
         MailMessage m = row.message();
         StringBuilder out = new StringBuilder("- id ").append(m.id())
                 .append(" · account ").append(row.account())
@@ -571,6 +575,7 @@ final class MailTools {
             String text = m.body().strip().replaceAll("\\s+", " ");
             out.append("  preview: ").append(text.length() > 160 ? text.substring(0, 160) + "…" : text).append('\n');
         }
+        if (link != null) out.append("  link: ").append(link.open(row.account(), row.folder(), m.id())).append('\n');
         return out.toString();
     }
 

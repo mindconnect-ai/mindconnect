@@ -63,13 +63,13 @@ final class MailListTools {
     /** The window index, when the host has one; a gathered list reads its rows from it first. */
     private final ai.mindconnect.mail.index.MailIndex index;
     private final CurrentView current;
+    /** Where the host shows one mail; null without a screen for it, and the ticked rows carry no links. */
+    private final MailLink link;
 
-    MailListTools(MailAccounts mail, MailListViews views, CurrentView current) {
-        this(mail, views, current, null);
-    }
-
-    MailListTools(MailAccounts mail, MailListViews views, CurrentView current, ai.mindconnect.mail.index.MailIndex index) {
+    MailListTools(MailAccounts mail, MailListViews views, CurrentView current, ai.mindconnect.mail.index.MailIndex index,
+                  MailLink link) {
         this.index = index;
+        this.link = link;
         this.mail = mail;
         this.views = views;
         this.current = current;
@@ -242,8 +242,11 @@ final class MailListTools {
                         for (String row : ticked) {
                             if (n++ > 0) out.append(", ");
                             Location where = view.location(row);
-                            out.append(MailMessage.Ref.parseRowId(row).id())
-                                    .append(" in ").append(where.folderId()).append(" of ").append(where.account());
+                            String messageId = MailMessage.Ref.parseRowId(row).id();
+                            out.append(messageId).append(" in ").append(where.folderId()).append(" of ").append(where.account());
+                            if (link != null) {
+                                out.append(" (link: ").append(link.open(where.account(), where.folderId(), messageId)).append(')');
+                            }
                         }
                         out.append('.');
                     }

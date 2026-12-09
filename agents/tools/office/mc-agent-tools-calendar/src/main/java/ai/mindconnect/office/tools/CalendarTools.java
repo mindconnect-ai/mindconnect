@@ -55,16 +55,19 @@ final class CalendarTools {
     private final CalendarAccounts calendars;
     /** The zone a time without an offset is read in, and times are shown in: the calling user's, asked per call. */
     private final UserTimeZone userTimeZone;
+    /** Where the host shows one appointment, when it has a screen for it: every listed one then carries its link. */
+    private final EventLink link;
 
     /** One zone for everyone — for a host without users, and for tests. */
     @TestOnly
     CalendarTools(CalendarAccounts calendars, ZoneId zone) {
-        this(calendars, UserTimeZone.fixed(zone));
+        this(calendars, UserTimeZone.fixed(zone), null);
     }
 
-    CalendarTools(CalendarAccounts calendars, UserTimeZone userTimeZone) {
+    CalendarTools(CalendarAccounts calendars, UserTimeZone userTimeZone, EventLink link) {
         this.calendars = calendars;
         this.userTimeZone = userTimeZone;
+        this.link = link;
     }
 
     /** The tool of this name for {@code user}; for no user, one with no calendar to choose, to look at. */
@@ -114,7 +117,8 @@ final class CalendarTools {
     private Tool events(UserId user, Accounts<ConnectedCalendar> accounts) {
         return new OfficeTool(EVENTS,
                 "List appointments in a time window, earliest first — every calendar of the account, or of "
-                        + "all accounts with \"all\", unless a calendar is named.",
+                        + "all accounts with \"all\", unless a calendar is named."
+                        + (link == null ? "" : OfficeTool.LINKED),
                 object(props(
                         "account", account(accounts, true),
                         "calendar", string("One calendar id from " + CALENDARS + "; every calendar when omitted."),
@@ -296,37 +300,80 @@ final class CalendarTools {
 
     private Tool deleteEvent(UserId user, Accounts<ConnectedCalendar> accounts) {
         return new OfficeTool(DELETE,
-                "Delete an appointment. For a meeting the user organised, the attendees are told it is cancelled.",
+                "Delete an appointment. For a meeting the user organised, the attendees are told it is cancelled. "
+                        + "An appointment that repeats needs occurrence (just that one) or series=true (all of it).",
                 object(props(
                         "account", account(accounts, false),
                         "calendar", string("The calendar id it is in."),
-                        "id", string("The appointment id from " + EVENTS + ".")), "calendar", "id"),
+                        "id", string("The appointment id from " + EVENTS + "."),
+                        "occurrence", string("For an appointment that repeats: the start of the one occurrence to "
+                                + "delete, as " + EVENTS + " lists it — 2026-09-25 for an all-day one, else "
+                                + "2026-09-25 10:00. The other occurrences stay."),
+                        "series", bool("For an appointment that repeats: true deletes every occurrence.")),
+                        "calendar", "id"),
                 args -> {
                     ConnectedCalendar account = accounts.one(args);
-                    try (CalendarStore store = calendars.open(user, account.id(), userTimeZone.zoneOf(user))) {
-                        CalendarEvent was = store.read(required(args, "calendar"), required(args, "id"));
-                        store.delete(required(args, "calendar"), was.id());
-                        return "Deleted \"" + was.title() + "\".";
+                    ZoneId zone = userTimeZone.zoneOf(user);
+                    String calendar = required(args, "calendar");
+                    String asked = str(args, "occurrence");
+                    try (CalendarStore store = calendars.open(user, account.id(), zone)) {
+                        CalendarEvent was = store.read(calendar, required(args, "id"));
+                        if (asked != null) {
+                            if (!was.recurring()) {
+                                throw new Refused("\"" + was.title() + "\" does not repeat; delete it without occurrence.");
+                            }
+                            store.deleteOccurrence(calendar, was.id(), occurrence(store, calendar, was, asked, zone));
+                            return "Deleted the occurrence of \"" + was.title() + "\" on " + asked
+                                    + "; the others stay.";
+                        }
+                        if (was.recurring() && !flag(args, "series", false)) {
+                            throw new Refused("\"" + was.title() + "\" is a recurring appointment. Pass occurrence "
+                                    + "with the start of the one to delete, as " + EVENTS + " lists it, or "
+                                    + "series=true to delete every occurrence.");
+                        }
+                        store.delete(calendar, was.id());
+                        return "Deleted \"" + was.title() + "\"" + (was.recurring() ? " with every occurrence." : ".");
                     }
                 });
     }
 
+    /** When the occurrence of {@code series} that starts as {@code asked} says is, as the store lists it. */
+    private static EventTime occurrence(CalendarStore store, String calendar, CalendarEvent series, String asked,
+                                        ZoneId zone) {
+        String text = asked.strip().replace(' ', 'T');
+        Instant at = instant(Map.of("occurrence", text), "occurrence", zone);
+        LocalDate day = at.atZone(zone).toLocalDate();
+        boolean wholeDay = text.length() == 10;
+        for (CalendarEvent e : store.events(calendar, day.atStartOfDay(zone).toInstant(),
+                day.plusDays(1).atStartOfDay(zone).toInstant(), 200)) {
+            if (!e.id().equals(series.id())) continue;
+            EventTime t = e.when();
+            if (wholeDay ? t.dayIn(zone).equals(day) : !t.allDay() && t.start().equals(at)) return t;
+        }
+        throw new Refused("\"" + series.title() + "\" has no occurrence starting " + asked + ". Pass its start as "
+                + EVENTS + " lists it.");
+    }
+
     private record Row(String account, String calendar, CalendarEvent event) { }
 
-    private static String line(Row row, ZoneId zone) {
+    private String line(Row row, ZoneId zone) {
         CalendarEvent e = row.event();
         EventTime t = e.when();
         String time = t.allDay()
                 ? t.startDate() + (t.endDate() != null && !t.endDate().equals(t.startDate()) ? " – " + t.endDate() : "")
                 + " (all day)"
                 : when(t.start(), zone) + " – " + when(t.end(), zone).substring(11);
-        StringBuilder out = new StringBuilder("- ").append(time).append("  ").append(e.title()).append('\n')
+        StringBuilder out = new StringBuilder("- ").append(time).append("  ").append(e.title())
+                .append(e.recurring() ? "  [repeats]" : "").append('\n')
                 .append("  id ").append(e.id()).append(" · account ").append(row.account())
                 .append(" · calendar ").append(e.calendarId()).append('\n');
         if (e.hasLocation()) out.append("  where: ").append(e.location()).append('\n');
         if (e.reminders() != null && !e.reminders().isEmpty()) {
             out.append("  reminders: ").append(Reminders.describe(e.reminders()))
                     .append(" (").append(e.reminders()).append(" minutes)\n");
+        }
+        if (link != null) {
+            out.append("  link: ").append(link.open(row.account(), e.calendarId(), t.dayIn(zone), e.id())).append('\n');
         }
         return out.toString();
     }

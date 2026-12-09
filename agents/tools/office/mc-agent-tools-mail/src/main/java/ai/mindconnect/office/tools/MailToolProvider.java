@@ -54,6 +54,8 @@ public class MailToolProvider implements MultiToolProvider {
     private MailAttachmentTools attachments;
     /** The list tools — only with a host that keeps views; a bare runtime has the mail tools alone. */
     private MailListTools lists;
+    /** Where the host shows one mail; null when it has no screen for it, and the tools list no links. */
+    private MailLink link;
     /** The kinds of mailbox the tools reach; empty until bound. */
     private Set<String> providers = Set.of();
 
@@ -82,6 +84,7 @@ public class MailToolProvider implements MultiToolProvider {
      */
     @Override
     public void bind(ToolEnvironment env) {
+        link = env.get(MailLink.class).orElse(null);
         MailAccounts accounts = env.get(MailAccounts.class)
                 .orElseGet(() -> env.get(Connections.class).map(MailAccounts::new).orElse(null));
         bind(accounts, env.get(MailListViews.class).orElse(null),
@@ -126,11 +129,11 @@ public class MailToolProvider implements MultiToolProvider {
     public MailToolProvider bind(MailAccounts accounts, MailListViews views, CurrentView current, MailIndex index,
                                  UserTimeZone userTimeZone) {
         this.mail = accounts == null ? null
-                : new MailTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone, index);
+                : new MailTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone, index, link);
         this.attachments = accounts == null ? null
                 : new MailAttachmentTools(accounts, reader(Optional.empty()), Workspace.local());
         this.lists = accounts == null || views == null ? null
-                : new MailListTools(accounts, views, current == null ? new CurrentView.Memory() : current, index);
+                : new MailListTools(accounts, views, current == null ? new CurrentView.Memory() : current, index, link);
         this.providers = accounts == null ? Set.of() : Set.copyOf(accounts.providers());
         return this;
     }
