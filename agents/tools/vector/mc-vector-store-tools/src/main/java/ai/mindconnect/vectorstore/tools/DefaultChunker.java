@@ -90,15 +90,12 @@ public final class DefaultChunker implements TextChunker {
     }
 
     /**
-     * The counter's class, the maximum and the overlap: whatever changes the chunks of a text. A counter
-     * given as a lambda is named by the class that defines it, which stays the same from run to run.
+     * The counter's {@link TokenCounter#name() name}, the maximum and the overlap: whatever changes the
+     * chunks of a text.
      */
     @Override
     public String version() {
-        String type = counter.getClass().getName();
-        int lambda = type.indexOf("$$Lambda");
-        return "DefaultChunker:" + (lambda < 0 ? type : type.substring(0, lambda)) + ":" + maxTokens + ":"
-                + overlapTokens();
+        return "DefaultChunker:" + counter.name() + ":" + maxTokens + ":" + overlapTokens();
     }
 
     @Override

@@ -22,6 +22,17 @@ public interface TokenCounter {
 
     int count(String text);
 
+    /**
+     * Which counter this is, the same from run to run: what a chunk's version names, so that a text is
+     * cut again when the counter changes. By default the class — for a lambda the class that defines it;
+     * a counter that can count in more than one way names the way it counts, such as its encoding.
+     */
+    default String name() {
+        String type = getClass().getName();
+        int lambda = type.indexOf("$$Lambda");
+        return lambda < 0 ? type : type.substring(0, lambda);
+    }
+
     default int count(List<TurnMessage> messages) {
         return messages.stream().mapToInt(each -> count(each.text())).sum();
     }
