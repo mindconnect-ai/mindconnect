@@ -18,19 +18,16 @@ class AgentRuntimeBackendSessionTest {
     @Test
     void a_session_read_tells_whether_its_agent_changed_or_is_gone() {
         try (BackendFixture fixture = new BackendFixture(List.of())) {
-            ManagedAgent agent = fixture.agent(AgentDefinition.builder()
-                    .name("helper")
-                    .description("Helps.")
-                    .instructions("You help.")
-                    .model("any")
-                    .build());
+            ManagedAgent agent = fixture.agent(AgentDefinition.of("helper", "any")
+                    .withDescription("Helps.")
+                    .withInstructions("You help."));
             AgentRuntimeBackend backend = fixture.backend(() -> UserId.of("alice"));
             Session session = backend.sessions().open("helper");
             assertThat(session.agentOutdated()).isNull();
 
             AgentManagement agents = fixture.registry().get(AgentManagement.class);
             agents.update(agent.id(), agent.version(), stored -> stored.withDefinition(
-                    stored.definition().toBuilder().instructions("You help more.").build()));
+                    stored.definition().withInstructions("You help more.")));
             assertThat(backend.sessions().get(session.id()).orElseThrow().agentOutdated()).isEqualTo("AGENT_CHANGED");
 
             agents.delete(agent.id());

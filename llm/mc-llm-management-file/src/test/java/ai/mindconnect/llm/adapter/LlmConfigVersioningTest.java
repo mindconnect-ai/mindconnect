@@ -30,12 +30,8 @@ class LlmConfigVersioningTest {
     }
 
     private static void versionsAreChecked(LlmConfigRepository repo) {
-        LlmConfig config = LlmConfig.builder()
-                .name("local")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("qwen")
-                .baseUrl("http://localhost:1234")
-                .build();
+        LlmConfig config = LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "qwen")
+                .withBaseUrl("http://localhost:1234");
         repo.save(config);
         LlmConfig stored = repo.findById(config.id()).orElseThrow();
         assertThat(stored.version()).isEqualTo(1L);

@@ -35,12 +35,8 @@ public final class LlmChatWithOurModelBundleDemo {
                 LlmMessage.user(DemoConsole.question(args))));
         try (LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .standardModelBundle()
-                .config(LlmConfig.builder()
-                        .name("openai-mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey("${OPENAI_API_KEY}")
-                        .build(),
+                .config(LlmConfig.of("openai-mini", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey("${OPENAI_API_KEY}"),
                         LlmConfig.alias("agent-default", "openai-mini"))
                 .secretResolver(config -> LlmConfigResolver.resolved(config, DemoConsole.environment()))
                 .build()) {

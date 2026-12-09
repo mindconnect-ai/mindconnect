@@ -37,13 +37,10 @@ class SessionInboxTest {
 
     private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
     private static final SessionId SESSION = SessionId.of("s1");
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     private final InMemoryTaskStore tasks = new InMemoryTaskStore();
     private final LocalTaskQueue queue = new LocalTaskQueue(tasks);

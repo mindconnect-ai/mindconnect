@@ -54,13 +54,10 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 @Timeout(60)
 class TurnWorkAtStartTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("operator")
-            .description("Operates.")
-            .instructions("You operate.")
-            .model("any")
-            .tools(List.of("deploy"))
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("operator", "any")
+            .withDescription("Operates.")
+            .withInstructions("You operate.")
+            .withTools(List.of("deploy"));
 
     private final InMemoryTaskStore tasks = new InMemoryTaskStore();
     private final InMemorySessionRepository sessions = new InMemorySessionRepository(ScopeSupplier.local());

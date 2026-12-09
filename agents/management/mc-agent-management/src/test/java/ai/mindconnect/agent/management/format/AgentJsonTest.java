@@ -35,15 +35,12 @@ class AgentJsonTest {
     @Test
     void whatIsWrittenIsReadBackTheSame() {
         ManagedAgent owl = new ManagedAgent(AgentId.of("a1"),
-                AgentDefinition.builder()
-                        .name("owl")
-                        .description("Knows owls.")
-                        .instructions("You know owls.")
-                        .model("small")
-                        .toolBindings(List.of(new ToolBinding("bash", true, Map.of("needsApproval", true))))
-                        .maxRounds(7)
-                        .metadata("subAgents", List.of("mouse"))
-                        .build(),
+                AgentDefinition.of("owl", "small")
+                        .withDescription("Knows owls.")
+                        .withInstructions("You know owls.")
+                        .withToolBindings(List.of(new ToolBinding("bash", true, Map.of("needsApproval", true))))
+                        .withMaxRounds(7)
+                        .withMetadata("subAgents", List.of("mouse")),
                 Optional.of("birds"), Optional.of("feather"), Optional.of("Hoot."), ManagedAgent.Status.DRAFT,
                 Optional.of(Instant.parse("2026-01-01T00:00:00Z")), Optional.of(Instant.parse("2026-02-01T00:00:00Z")),
                 3);
@@ -56,7 +53,7 @@ class AgentJsonTest {
     @Test
     void what_an_agent_does_not_say_is_written_as_null_and_read_as_empty_also_when_it_is_missing() {
         ManagedAgent plain = new ManagedAgent(AgentId.of("a1"),
-                AgentDefinition.builder().name("plain").model("any").maxRounds(5).build(),
+                AgentDefinition.of("plain", "any").withMaxRounds(5),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE,
                 Optional.empty(), Optional.empty(), 1);
 
@@ -71,7 +68,7 @@ class AgentJsonTest {
 
     @Test
     void anIdIsItsPlainValue_andTheWrappedOneOfAnOlderStoreIsStillRead() {
-        ManagedAgent owl = ManagedAgent.of(AgentDefinition.builder().name("owl").model("any").maxRounds(5).build());
+        ManagedAgent owl = ManagedAgent.of(AgentDefinition.of("owl", "any").withMaxRounds(5));
         String written = files.write(new ManagedAgent(AgentId.of("a1"), owl.definition(), Optional.empty(),
                 Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 1));
 
@@ -150,7 +147,7 @@ class AgentJsonTest {
         assertThat(read.id().value()).isNotBlank();
         assertThat(read.status()).isEqualTo(ManagedAgent.Status.ACTIVE);
         assertThat(read.definition().maxRounds()).isEqualTo(10);
-        assertThat(read.definition().modelSettings()).isEqualTo(ModelSettings.ofModel("any"));
+        assertThat(read.definition().modelSettings()).isEqualTo(ModelSettings.of("any"));
         assertThat(read.definition().metadata()).as("every skill, no memory setting")
                 .doesNotContainKeys("skills", "memory", "reviewers");
     }

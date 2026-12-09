@@ -120,12 +120,8 @@ final class TestDb {
         LlmConfigRepository configs = new LlmConfigRepository() {
             @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
             @Override public Optional<LlmConfig> findByName(String name) {
-                return Optional.of(LlmConfig.builder()
-                        .name(name)
-                        .provider(StandardLlmModelProvider.LM_STUDIO)
-                        .model("fake-model")
-                        .baseUrl("http://unused")
-                        .build());
+                return Optional.of(LlmConfig.of(name, StandardLlmModelProvider.LM_STUDIO, "fake-model")
+                        .withBaseUrl("http://unused"));
             }
             @Override public List<LlmConfig> findAll() { return List.of(); }
             @Override public void save(LlmConfig config) { }

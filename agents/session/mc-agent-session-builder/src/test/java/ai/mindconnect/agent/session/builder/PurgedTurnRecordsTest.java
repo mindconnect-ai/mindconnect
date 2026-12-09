@@ -76,14 +76,11 @@ class PurgedTurnRecordsTest {
         }
     }
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("worker")
-            .description("Works.")
-            .instructions("You work.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("worker", "any")
+            .withDescription("Works.")
+            .withInstructions("You work.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5);
     private static final Duration LONG_ENOUGH = Duration.ofSeconds(10);
 
     private final ScriptedGateway model = new ScriptedGateway();

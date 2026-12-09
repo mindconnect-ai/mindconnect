@@ -76,32 +76,23 @@ public final class ManagedSubAgentDemo {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .registry(registry)
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("managed-sub-agent-demo"))
                 .tool(MethodTool.of(ManagedSubAgentDemo::archiveSearch))
                 .build()) {
-            runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name("researcher")
-                    .description("Looks things up in the archive of the company Nordlicht.")
-                    .instructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")
-                    .model("gpt-6-luna")
-                    .tools("archive_search")
-                    .build()));
-            ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name("lead")
-                    .description("Answers questions about the company Nordlicht.")
-                    .instructions("You have no archive: hand every question about Nordlicht to the researcher with run_agent, "
+            runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher", "gpt-6-luna")
+                    .withDescription("Looks things up in the archive of the company Nordlicht.")
+                    .withInstructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")
+                    .withTools("archive_search")));
+            ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("lead", "gpt-6-luna")
+                    .withDescription("Answers questions about the company Nordlicht.")
+                    .withInstructions("You have no archive: hand every question about Nordlicht to the researcher with run_agent, "
                             + "without a session name. A Nordlicht question on its own: wait for the answer. A Nordlicht "
                             + "question that comes with other questions: start the researcher with background: true, "
                             + "answer the other questions at once, and pass the researcher's answer on when it arrives. "
                             + "Answer in one sentence.")
-                    .model("gpt-6-luna")
-                    .subAgents("researcher")
-                    .build()));
+                    .withSubAgents("researcher")));
 
             SessionRuntime sessionRuntime = runtime.sessionRuntime();
             SessionId sessionId = runtime.sessionManagement().openOn(UserId.of("ada"), lead.id()).id();

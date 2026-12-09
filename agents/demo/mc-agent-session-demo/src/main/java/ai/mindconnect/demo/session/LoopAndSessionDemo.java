@@ -41,18 +41,12 @@ public final class LoopAndSessionDemo {
     }
 
     public static void main(String[] args) {
-        LlmConfig model = LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey(System.getenv("OPENAI_API_KEY"))
-                .build();
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Knows the warehouse.")
-                .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
-                .model("gpt-6-luna")
-                .tools("in_stock")
-                .build();
+        LlmConfig model = LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY"));
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Knows the warehouse.")
+                .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
+                .withTools("in_stock");
         MethodTool inStock = MethodTool.of(new Warehouse()::inStock);
         String question = "How many desks are in stock?";
 

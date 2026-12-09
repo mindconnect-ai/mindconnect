@@ -49,23 +49,17 @@ public final class SessionStatusDemo {
 
     public static void main(String[] args) throws IOException {
         UserId ada = UserId.of("ada");
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Helps with operations.")
-                .instructions("Use your tools. Ask the user with ask_user only when the task tells you to ask. Answer in one sentence.")
-                .model("gpt-6-luna")
-                .tools("restart_service", "ask_user")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Helps with operations.")
+                .withInstructions("Use your tools. Ask the user with ask_user only when the task tells you to ask. Answer in one sentence.")
+                .withTools("restart_service", "ask_user");
 
         // What waits in a session, answered by session, is a host's matter: the TurnService of this registry does it.
         PluginRegistry registry = new DefaultPluginRegistry();
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .registry(registry)
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("session-status-demo"))
                 .tool(RESTART_SERVICE, new AskUserTool())
                 .build()) {

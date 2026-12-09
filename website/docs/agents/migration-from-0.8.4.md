@@ -131,7 +131,7 @@ The types most programs name:
 | `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.port.out` |
 | `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
 | `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories, one `SessionDirectories` (`directories()`) |
-| `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `getUserTools(UserId)`, `findUserTool(UserId, UserToolId)`, `add(user, NewUserTool.builder(name)…build())`, `update(user, id, UserToolChange.builder(tool)…build())` |
+| `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `getUserTools(UserId)`, `findUserTool(UserId, UserToolId)`, `add(user, NewUserTool.of(name)…)`, `update(user, id, UserToolChange.of(tool)…)` |
 | `Namespace`, `ScopeSupplier` | `ai.mindconnect.agent` | `ai.mindconnect.agent.scope` |
 | `SessionId`, `UserId`, `AgentId` | `ai.mindconnect.agent` | unchanged |
 | `FileStore`, `FileStoreBackend` | `ai.mindconnect.filestore` | `ai.mindconnect.filestore.port.out` |
@@ -149,8 +149,8 @@ of the `AgentTool` it reads of the binding (`overrides()`, `description()` as
 `Optional`, `needsApproval()`, `maxResultChars()` as `OptionalInt`). An
 extension jar with tools is rebuilt against `mc-agent-tool-api`.
 
-`LlmConfig` is written with `LlmConfig.builder()` (`provider` and `model`
-required); the static factories `claude(…)`, `lmStudio(…)`, `ollama(…)`,
+`LlmConfig` is written with `LlmConfig.of(name, provider, model)` and its
+`with…` methods; the static factories `claude(…)`, `lmStudio(…)`, `ollama(…)`,
 `mistral(…)`, `azureOpenAi(…)`, `deepSeek(…)`, `together(…)`,
 `openRouter(…)` and the others are gone. Stored configs read unchanged.
 

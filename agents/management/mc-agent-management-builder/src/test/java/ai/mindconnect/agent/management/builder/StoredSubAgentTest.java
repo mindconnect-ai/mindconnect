@@ -56,20 +56,14 @@ class StoredSubAgentTest {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             runtime.agentManagement().create(ManagedAgent.of(
-                    AgentDefinition.builder()
-                            .name("researcher")
-                            .description("Researches.")
-                            .instructions("Researcher instructions.")
-                            .model("any")
-                            .build()));
+                    AgentDefinition.of("researcher", "any")
+                            .withDescription("Researches.")
+                            .withInstructions("Researcher instructions.")));
             ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(
-                    AgentDefinition.builder()
-                            .name("lead")
-                            .description("Leads.")
-                            .instructions("Lead instructions.")
-                            .model("any")
-                            .subAgents(List.of("researcher"))
-                            .build()));
+                    AgentDefinition.of("lead", "any")
+                            .withDescription("Leads.")
+                            .withInstructions("Lead instructions.")
+                            .withSubAgents(List.of("researcher"))));
             ManagedSession opened = runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
             Session session = runtime.sessionRuntime().sessionService().findSession(opened.id()).orElseThrow();
 
@@ -129,20 +123,14 @@ class StoredSubAgentTest {
     private static ManagedSession leadAsksResearcher(PluginRegistry registry, SessionRuntime runtime) {
         AgentManagement agents = registry.get(AgentManagement.class);
         SessionManagement sessions = registry.get(SessionManagement.class);
-        agents.create(ManagedAgent.of(AgentDefinition.builder()
-                .name("researcher")
-                .description("Researches.")
-                .instructions("Researcher instructions.")
-                .model("any")
-                .build()));
+        agents.create(ManagedAgent.of(AgentDefinition.of("researcher", "any")
+                .withDescription("Researches.")
+                .withInstructions("Researcher instructions.")));
         ManagedAgent lead = agents.create(ManagedAgent.of(
-                AgentDefinition.builder()
-                        .name("lead")
-                        .description("Leads.")
-                        .instructions("Lead instructions.")
-                        .model("any")
-                        .subAgents(List.of("researcher"))
-                        .build()));
+                AgentDefinition.of("lead", "any")
+                        .withDescription("Leads.")
+                        .withInstructions("Lead instructions.")
+                        .withSubAgents(List.of("researcher"))));
         ManagedSession opened = sessions.open(sessions.specOn(UserId.of("ada"), lead.id()));
         runtime.turnService().ask(opened.id(), "Research it.");
         return opened;

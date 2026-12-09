@@ -103,13 +103,10 @@ class TaskMonitorTest {
         new DefaultSessionStore(sessions, messages).create(new Session(
                 alices,
                 UserId.of("alice"), Optional.empty(),
-                AgentDefinition.builder()
-                        .name("Scout")
-                        .description("A test agent")
-                        .instructions("prompt")
-                        .model("any")
-                        .maxRounds(5)
-                        .build(),
+                AgentDefinition.of("Scout", "any")
+                        .withDescription("A test agent")
+                        .withInstructions("prompt")
+                        .withMaxRounds(5),
                 Map.of(ManagedSession.TITLE, "Alice asks"), Instant.now()));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);

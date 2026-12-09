@@ -40,7 +40,7 @@ public interface UserToolService {
      * Adds a tool to {@code userId}'s account, switched on.
      *
      * <pre>{@code
-     * userTools.add(user, NewUserTool.builder("group:mcp/orders").alias("orders").build());
+     * userTools.add(user, NewUserTool.of("group:mcp/orders").withAlias("orders"));
      * }</pre>
      *
      * @throws IllegalArgumentException when the name it appears under is already taken

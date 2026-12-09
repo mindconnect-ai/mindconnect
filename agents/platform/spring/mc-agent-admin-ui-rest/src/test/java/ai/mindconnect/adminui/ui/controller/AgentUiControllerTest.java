@@ -45,13 +45,10 @@ class AgentUiControllerTest {
 
     private static final Instant NOW = Instant.parse("2026-11-01T00:00:00Z");
     private static final AgentDefinition SCOUT =
-            AgentDefinition.builder()
-                    .name("Scout")
-                    .description("A test agent")
-                    .instructions("prompt")
-                    .model("any")
-                    .maxRounds(5)
-                    .build();
+            AgentDefinition.of("Scout", "any")
+                    .withDescription("A test agent")
+                    .withInstructions("prompt")
+                    .withMaxRounds(5);
     private static final SessionId ALICES = SessionId.of("s1");
 
     private final ObjectMapper json = new ObjectMapper();
@@ -97,11 +94,8 @@ class AgentUiControllerTest {
 
     @Test
     void renamingAnAgentToATakenNameIsAnsweredWithAToastAndChangesNothing() throws Exception {
-        ManagedAgent poet = agents.create(ManagedAgent.of(AgentDefinition.builder()
-                .name("Poet")
-                .model("any")
-                .maxRounds(5)
-                .build()));
+        ManagedAgent poet = agents.create(ManagedAgent.of(AgentDefinition.of("Poet", "any")
+                .withMaxRounds(5)));
 
         ResponseEntity<?> response = controller.update(poet.id().value(), Map.of("name", "Scout"), user("alice"));
 

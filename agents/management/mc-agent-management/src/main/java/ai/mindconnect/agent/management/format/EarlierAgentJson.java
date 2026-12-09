@@ -73,17 +73,15 @@ final class EarlierAgentJson {
         if (model == null || model.isBlank()) {
             throw new IllegalArgumentException("The agent file of " + name + " names no model (llmConfigName)");
         }
-        AgentDefinition.Builder builder = AgentDefinition.builder()
-                .name(name)
-                .description(text(agent, "description") == null ? "" : text(agent, "description"))
-                .instructions(text(agent, "systemPrompt") == null ? "" : text(agent, "systemPrompt"))
-                // The name of an LLM configuration is the model's name to the gateway.
-                .model(model)
-                .toolBindings(tools)
-                .maxRounds(rounds > 0 ? rounds : DEFAULT_MAX_ROUNDS)
-                .metadata(metadata)
-                .subAgents(names(agent.get("callableAgents")));
-        AgentDefinition definition = withSkills(agent.get("skills"), builder).build();
+        // The name of an LLM configuration is the model's name to the gateway.
+        AgentDefinition read = AgentDefinition.of(name, model)
+                .withDescription(text(agent, "description") == null ? "" : text(agent, "description"))
+                .withInstructions(text(agent, "systemPrompt") == null ? "" : text(agent, "systemPrompt"))
+                .withToolBindings(tools)
+                .withMaxRounds(rounds > 0 ? rounds : DEFAULT_MAX_ROUNDS)
+                .withMetadata(metadata)
+                .withSubAgents(names(agent.get("callableAgents")));
+        AgentDefinition definition = withSkills(agent.get("skills"), read);
         return new ManagedAgent(AgentId.of(id), definition,
                 Optional.ofNullable(text(agent, "group")), Optional.ofNullable(text(agent, "icon")),
                 Optional.ofNullable(text(agent, "welcomeMessage")),
@@ -134,7 +132,7 @@ final class EarlierAgentJson {
      * read: on with names is the ones named, on without is every skill, off
      * is none.
      */
-    private static AgentDefinition.Builder withSkills(JsonNode skills, AgentDefinition.Builder agent) {
+    private static AgentDefinition withSkills(JsonNode skills, AgentDefinition agent) {
         if (skills == null || skills.isNull()) {
             return agent;
         }
@@ -144,8 +142,8 @@ final class EarlierAgentJson {
                 : !skills.get("enabled").asBoolean() ? "NONE"
                 : names.isEmpty() ? "ALL" : "SPECIFIC";
         return switch (mode) {
-            case "NONE" -> agent.skills(List.of());
-            case "SPECIFIC" -> agent.skills(names);
+            case "NONE" -> agent.withSkills(List.of());
+            case "SPECIFIC" -> agent.withSkills(names);
             default -> agent;
         };
     }

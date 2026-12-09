@@ -12,12 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The config type's settings group is titled with the type's label. */
 class LlmConfigTypeLabelTest {
 
-    private static final LlmConfig CONFIG = LlmConfig.builder()
-            .name("c")
-            .provider(StandardLlmModelProvider.ANTHROPIC)
-            .model("m")
-            .apiKey("k")
-            .build();
+    private static final LlmConfig CONFIG = LlmConfig.of("c", StandardLlmModelProvider.ANTHROPIC, "m")
+            .withApiKey("k");
 
     @Test
     void theSettingsGroupIsNamedAfterTheTypeLabel() {

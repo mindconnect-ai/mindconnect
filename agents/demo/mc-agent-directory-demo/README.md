@@ -21,11 +21,8 @@ fixes the bug in a session that works in the project:
 
 ```java
 try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
-        .model(LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey(System.getenv("OPENAI_API_KEY"))
-                .build())
+        .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
         .home(home)
         .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),
                 PermissionRule.allow("file_edit"))

@@ -58,19 +58,13 @@ public final class ApprovalAgentLoopDemo {
     public static void main(String[] args) throws IOException {
         Folder folder = new Folder();
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
-                .turnAgent(AgentDefinition.builder()
-                        .name("cleaner")
-                        .description("Cleans up a folder.")
-                        .instructions("You keep a folder tidy. Use the tools. "
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
+                .turnAgent(AgentDefinition.of("cleaner", "gpt-6-luna")
+                        .withDescription("Cleans up a folder.")
+                        .withInstructions("You keep a folder tidy. Use the tools. "
                                 + "Report only what the tool results say: a deletion that was refused deleted nothing.")
-                        .model("gpt-6-luna")
-                        .tools("list_files", "delete_file")
-                        .build())
+                        .withTools("list_files", "delete_file"))
                 .tool(MethodTool.of(folder::listFiles))
                 .tool(MethodTool.of(folder::deleteFile))
                 .permissionRule(PermissionRule.ask("delete_file"))

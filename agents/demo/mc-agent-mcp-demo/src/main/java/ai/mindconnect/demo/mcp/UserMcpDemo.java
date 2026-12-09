@@ -62,12 +62,9 @@ public final class UserMcpDemo {
         Path dataDirectory = Files.createTempDirectory("user-mcp-demo");
         UserId ada = UserId.of("ada");
         UserId bob = UserId.of("bob");
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Answers questions about orders.")
-                .instructions("Look things up with your tools, then answer in one short sentence.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Answers questions about orders.")
+                .withInstructions("Look things up with your tools, then answer in one short sentence.");
 
         String encryptionKey = encryptionKey();
 
@@ -82,7 +79,7 @@ public final class UserMcpDemo {
             System.out.println("1. Registered " + mcpRegistryAdmin.all().stream().map(server -> server.id().value()).toList()
                     + " under " + dataDirectory);
 
-            UserTool ordersForAda = userToolService.add(ada, NewUserTool.builder("group:mcp/orders").build());
+            UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders"));
             Session adaSession = runtime.sessionService().open(SessionSpec.of(ada, assistant));
             System.out.println("2. Switched on for ada; her session is offered " + offered(registry, adaSession, assistant));
             String question = "What is the status of order A-1002?";
@@ -120,11 +117,8 @@ public final class UserMcpDemo {
 
     private static SessionRuntime runtimeOver(Path dataDirectory, String encryptionKey, PluginRegistry registry) {
         return new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 // Kept to hand: the demo asks it for the gateway's admin and the users' tools.
                 .registry(registry)
                 // The tools of the installation, the MCP servers' among them, and what each user adds to them.

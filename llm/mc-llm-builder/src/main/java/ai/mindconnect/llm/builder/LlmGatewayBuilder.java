@@ -39,11 +39,8 @@ import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
  * path and no other model was given.
  *
  * <pre>{@code
- * LlmConfig config = LlmConfig.builder()
- *         .provider(StandardLlmModelProvider.OPENAI)
- *         .model("gpt-6-luna")
- *         .apiKey(System.getenv("OPENAI_API_KEY"))
- *         .build();
+ * LlmConfig config = LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+ *         .withApiKey(System.getenv("OPENAI_API_KEY"));
  * try (LlmGatewayBundle llm = new LlmGatewayBuilder().config(config).build()) {
  *     llm.chatGateway().chatStreaming(request, handler);
  * }
@@ -82,7 +79,7 @@ public final class LlmGatewayBuilder {
 
     /**
      * Configs kept in memory, the program's whole store of them: configs from
-     * {@code LlmConfig.builder()} of any provider, an alias. Not together with another repository of configs.
+     * {@code LlmConfig.of(…)} of any provider, an alias. Not together with another repository of configs.
      */
     public LlmGatewayBuilder config(LlmConfig... config) {
         this.configs.addAll(List.of(config));

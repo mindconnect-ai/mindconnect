@@ -23,19 +23,13 @@ public final class ForkDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Remembers what it is told.")
-                .instructions("You remember what the user tells you. Answer in one short sentence.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Remembers what it is told.")
+                .withInstructions("You remember what the user tells you. Answer in one short sentence.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .build()) {
             Session original = runtime.sessionService().open(SessionSpec.of(assistant));
             System.out.println("[original] " + runtime.turnService().ask(original.id(), "Remember the code word: falcon."));

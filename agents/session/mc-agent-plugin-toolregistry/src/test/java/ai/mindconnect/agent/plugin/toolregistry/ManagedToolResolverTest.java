@@ -29,14 +29,11 @@ import ai.mindconnect.agent.tool.port.out.UserToolSource;
  */
 class ManagedToolResolverTest {
 
-    private static final AgentDefinition HELPER = AgentDefinition.builder()
-            .name("helper")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .toolBindings(List.of(ToolBindingId.entry("bash"), ToolBindingId.entry("web_search")))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withToolBindings(List.of(ToolBindingId.entry("bash"), ToolBindingId.entry("web_search")))
+            .withMaxRounds(5);
     private static final Session CHAT = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), HELPER, Map.of(),
             Instant.EPOCH);
     private static final Session UNDER_A_CHAT = new Session(SessionId.of("s2"), UserId.of("ada"), Optional.of(SessionId.of("s1")),

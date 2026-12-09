@@ -54,13 +54,10 @@ class ToolResultDownloadControllerTest {
                 new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 ChatFixture.lifecycleWithoutTurns(stored));
         store.create(new Session(ALICES, UserId.of("alice"), Optional.empty(),
-                AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .maxRounds(5)
-                        .build(),
+                AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help.")
+                        .withMaxRounds(5),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         store.append(ALICES, List.of(TurnMessage.user(List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("list them"))),
                 TurnMessage.toolResult("c1", "bash", LONG, false)));

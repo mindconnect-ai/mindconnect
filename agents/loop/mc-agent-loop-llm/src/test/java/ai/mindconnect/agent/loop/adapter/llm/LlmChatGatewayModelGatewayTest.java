@@ -48,7 +48,7 @@ class LlmChatGatewayModelGatewayTest {
                 (requestId, event) -> heard.add(requestId + " " + event.requestJson()),
                 model -> java.util.Optional.empty(), MediaReader.none());
 
-        LlmAnswer answer = gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"),
+        LlmAnswer answer = gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"),
                 "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { }, () -> false);
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Hello.");
@@ -170,7 +170,7 @@ class LlmChatGatewayModelGatewayTest {
                 TurnMessage.user(List.of(new ContentPart.Text("Hi"))),
                 TurnMessage.toolResult("cut-off", "search", "from a summarised part", false));
 
-        gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("model"), "",
+        gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "",
                 List.of(), null, history), event -> { }, () -> false);
 
         assertThat(sent).extracting(LlmMessage::role).containsExactly(MessageRole.USER, MessageRole.ASSISTANT,
@@ -183,7 +183,7 @@ class LlmChatGatewayModelGatewayTest {
     }
 
     private static LlmPrompt prompt() {
-        return new LlmPrompt(ModelSettings.ofModel("model"),
+        return new LlmPrompt(ModelSettings.of("model"),
                 "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi")))));
     }
 }

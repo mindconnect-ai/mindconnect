@@ -27,23 +27,15 @@ class LlmConfigUiControllerKeysTest {
 
     @Test
     void anUpdatedLmStudioConfigKeepsItsOwnKeyButNotAnotherProviders() {
-        LlmConfig lm = LlmConfig.builder()
-                .name("lm")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("openai/gpt-oss-120b")
-                .baseUrl("http://localhost:1234")
-                .build()
+        LlmConfig lm = LlmConfig.of("lm", StandardLlmModelProvider.LM_STUDIO, "openai/gpt-oss-120b")
+                .withBaseUrl("http://localhost:1234")
                 .withApiKey("${LM_KEY}");
         assertThat(LlmConfigForm.apiKey(lm, StandardLlmModelProvider.LM_STUDIO, null))
                 .as("a placeholder on an LM Studio config stays")
                 .isEqualTo("${LM_KEY}");
 
-        LlmConfig claude = LlmConfig.builder()
-                .name("c")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-4-6")
-                .apiKey("sk-ant-secret")
-                .build();
+        LlmConfig claude = LlmConfig.of("c", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("sk-ant-secret");
         assertThat(LlmConfigForm.apiKey(claude, StandardLlmModelProvider.LM_STUDIO, null))
                 .as("switching to LM Studio does not carry the cloud key along")
                 .isEqualTo(LlmConfigService.LM_STUDIO_KEY);

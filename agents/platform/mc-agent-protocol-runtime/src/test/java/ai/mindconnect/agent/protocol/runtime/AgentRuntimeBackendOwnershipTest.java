@@ -54,13 +54,10 @@ class AgentRuntimeBackendOwnershipTest {
     @BeforeEach
     void setUp() {
         fixture = new BackendFixture(List.of());
-        fixture.agent(AgentDefinition.builder()
-                .name("helper")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("any")
-                .maxRounds(5)
-                .build());
+        fixture.agent(AgentDefinition.of("helper", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withMaxRounds(5));
         fixture.says(TurnMessage.assistant("Hello."), TurnMessage.assistant("Hello again."));
         files = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")), new JsonMapperFactory(List.of(new IdJsonModule())));
         backend = fixture.backend(caller::get).withFiles(files, (sessionId, stored) -> "attached");

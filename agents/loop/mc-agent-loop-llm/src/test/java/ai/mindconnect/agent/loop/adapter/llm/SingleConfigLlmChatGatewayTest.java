@@ -25,12 +25,8 @@ class SingleConfigLlmChatGatewayTest {
 
     @Test
     void sendsEveryRequestWithItsConfigToTheChatModel() {
-        LlmConfig config = LlmConfig.builder()
-                .name("mini")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-5.4-mini")
-                .apiKey("sk-test")
-                .build();
+        LlmConfig config = LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                .withApiKey("sk-test");
         AtomicReference<LlmModelEndpoint> sentEndpoint = new AtomicReference<>();
         AtomicReference<LlmChatModelRequest> sentRequest = new AtomicReference<>();
         LlmChatModel chatModel = (endpoint, request, handler, cancellation, listener) -> {

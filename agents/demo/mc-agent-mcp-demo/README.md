@@ -10,11 +10,8 @@ filesystem server on this machine through `npx`, over a fresh temporary director
 
 ```java
 try (AgentLoop loop = new AgentLoopBuilder()
-        .model(LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey(System.getenv("OPENAI_API_KEY"))
-                .build())
+        .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
         .instructions("You work in the directory " + workspace + ". Use absolute paths with the tools, "
                 + "then answer in one sentence.")
         .mcpServer(McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem",

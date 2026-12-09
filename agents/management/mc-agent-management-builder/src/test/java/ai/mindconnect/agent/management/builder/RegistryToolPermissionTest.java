@@ -78,13 +78,10 @@ class RegistryToolPermissionTest {
     }
 
     private static final UserId ADA = UserId.of("ada");
-    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
-            .name("operator")
-            .description("Deploys.")
-            .instructions("You operate.")
-            .model("any")
-            .tools(List.of("deploy"))
-            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
+            .withDescription("Deploys.")
+            .withInstructions("You operate.")
+            .withTools(List.of("deploy"));
 
     @TempDir
     Path data;
@@ -222,15 +219,8 @@ class RegistryToolPermissionTest {
 
     @Test
     void a_registry_tool_that_only_reads_waits_for_a_person_where_the_agents_binding_needs_approval() {
-        AgentDefinition asking = AgentDefinition.builder()
-                .name(OPERATOR.name())
-                .description(OPERATOR.description())
-                .instructions(OPERATOR.instructions())
-                .modelSettings(OPERATOR.modelSettings())
-                .toolBindings(List.of(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))))
-                .maxRounds(OPERATOR.maxRounds())
-                .metadata(OPERATOR.metadata())
-                .build();
+        AgentDefinition asking = OPERATOR.withToolBindings(
+                List.of(new ToolBinding("deploy", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.ALLOW).build()) {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));
@@ -245,7 +235,7 @@ class RegistryToolPermissionTest {
     void a_users_own_alias_of_a_tool_a_rule_denies_is_neither_offered_nor_run() {
         model.called = "ship";
         try (ManagementRuntime runtime = installation(PermissionRule.deny("deploy"))) {
-            runtime.userToolService().add(ADA, NewUserTool.builder("deploy").alias("ship").build());
+            runtime.userToolService().add(ADA, NewUserTool.of("deploy").withAlias("ship"));
             deployOnce(runtime.sessionRuntime());
 
             assertThat(model.prompts.getFirst().tools()).extracting(ToolDefinition::name)
@@ -256,7 +246,7 @@ class RegistryToolPermissionTest {
 
     @Test
     void a_binding_that_needs_approval_does_not_offer_a_tool_where_unruled_tools_are_denied() {
-        AgentDefinition asking = OPERATOR.toBuilder().toolBindings(ToolBinding.of("deploy").withNeedsApproval(true)).build();
+        AgentDefinition asking = OPERATOR.withToolBindings(ToolBinding.of("deploy").withNeedsApproval(true));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(deploy).agent(asking).permissionMode(PermissionMode.DENY).build()) {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(ADA, asking));

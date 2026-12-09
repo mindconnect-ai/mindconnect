@@ -19,24 +19,16 @@ class LlmConfigAliasTest {
 
     @Test
     void nonAliasResolvesToItself() {
-        var concrete = LlmConfig.builder()
-                .name("real")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-4-6")
-                .apiKey("key")
-                .build();
+        var concrete = LlmConfig.of("real", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key");
         var byName = registry(concrete);
         assertThat(concrete.resolveAlias(byName::get)).isSameAs(concrete);
     }
 
     @Test
     void aliasResolvesToTarget() {
-        var concrete = LlmConfig.builder()
-                .name("real")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-4-6")
-                .apiKey("key")
-                .build();
+        var concrete = LlmConfig.of("real", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key");
         var alias = LlmConfig.alias("default", "real");
         var byName = registry(concrete, alias);
 
@@ -47,12 +39,8 @@ class LlmConfigAliasTest {
 
     @Test
     void aliasChainIsFollowedToConcreteConfig() {
-        var concrete = LlmConfig.builder()
-                .name("real")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-4-6")
-                .apiKey("key")
-                .build();
+        var concrete = LlmConfig.of("real", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key");
         var mid = LlmConfig.alias("mid", "real");
         var top = LlmConfig.alias("default", "mid");
         var byName = registry(concrete, mid, top);

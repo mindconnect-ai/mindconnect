@@ -49,12 +49,8 @@ class LlmPriceUiControllerTest {
 
     @BeforeEach
     void setUp() {
-        claude = LlmConfig.builder()
-                .name("claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5")
-                .apiKey("key")
-                .build();
+        claude = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
+                .withApiKey("key");
         alias = LlmConfig.alias("default", "claude");
         configs.save(claude);
         configs.save(alias);
@@ -184,12 +180,8 @@ class LlmPriceUiControllerTest {
 
     @Test
     void aPlaceholderModelIsPrefilledAsTheServerResolvesIt() throws Exception {
-        LlmConfig openai = LlmConfig.builder()
-                .name("openai-default")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("${OPENAI_MODEL:gpt-5.4-mini}")
-                .baseUrl("http://localhost:1234")
-                .build();
+        LlmConfig openai = LlmConfig.of("openai-default", StandardLlmModelProvider.LM_STUDIO, "${OPENAI_MODEL:gpt-5.4-mini}")
+                .withBaseUrl("http://localhost:1234");
         configs.save(openai);
         LlmPriceUiController withVariable = new LlmPriceUiController(configs, service, clock,
                 EnvVarResolver.of(Map.of("OPENAI_MODEL", "bonsai-27b")));
@@ -203,12 +195,8 @@ class LlmPriceUiControllerTest {
 
     @Test
     void aPlaceholderNothingResolvesLeavesTheModelToBeTyped() throws Exception {
-        LlmConfig openai = LlmConfig.builder()
-                .name("strict")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("${STRICT_MODEL}")
-                .baseUrl("http://localhost:1234")
-                .build();
+        LlmConfig openai = LlmConfig.of("strict", StandardLlmModelProvider.LM_STUDIO, "${STRICT_MODEL}")
+                .withBaseUrl("http://localhost:1234");
         configs.save(openai);
 
         assertThat(fieldValue(json(controller.newPrice(openai.id().value()).getBody()), "model")).isNull();

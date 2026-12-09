@@ -38,13 +38,10 @@ import ai.mindconnect.plugin.PluginRegistry;
 /** Each kind of part an application declares as a bean reaches the runtime the starter builds. */
 class ApplicationPartReaderTest {
 
-    private static final AgentDefinition HELPER = AgentDefinition.builder()
-            .name("helper")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     @TempDir
     Path dataDirectory;
@@ -77,12 +74,9 @@ class ApplicationPartReaderTest {
                 .withBean(Tool.class, () -> MethodToolResolver.of(new Echo()).resolve("echo").orElseThrow())
                 .withBean(PermissionRule.class, () -> rule)
                 .withBean(SkillDefinition.class, () -> SkillDefinition.of("stocktaking", "Counts stock.", "Count."))
-                .withBean(AgentDefinition.class, () -> AgentDefinition.builder()
-                        .name("counter")
-                        .description("Counts.")
-                        .instructions("You count.")
-                        .model("any")
-                        .build())
+                .withBean(AgentDefinition.class, () -> AgentDefinition.of("counter", "any")
+                        .withDescription("Counts.")
+                        .withInstructions("You count."))
                 .run(context -> {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
                     Session session = context.getBean(SessionService.class).open(SessionSpec.of(UserId.of("ada"), HELPER));

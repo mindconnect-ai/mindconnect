@@ -35,11 +35,8 @@ public final class AskUserAgentLoopDemo {
 
     public static void main(String[] args) throws IOException {
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .instructions("When you need to know something only the user knows, ask with the ask_user tool, "
                         + "never in your answer.")
                 .tool(new AskUserTool())

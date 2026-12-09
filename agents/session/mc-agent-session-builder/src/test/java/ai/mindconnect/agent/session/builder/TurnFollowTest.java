@@ -68,32 +68,23 @@ class TurnFollowTest {
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
     private static final String MANAGES = "You manage.";
-    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
-            .name("operator")
-            .description("Runs commands.")
-            .instructions(OPERATES)
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .build();
-    private static final AgentDefinition MANAGER = AgentDefinition.builder()
-            .name("manager")
-            .description("Hands on.")
-            .instructions(MANAGES)
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .subAgents(List.of("operator"))
-            .build();
-    private static final AgentDefinition LEAD = AgentDefinition.builder()
-            .name("lead")
-            .description("Delegates.")
-            .instructions(LEADS)
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .subAgents(List.of("operator", "manager"))
-            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
+            .withDescription("Runs commands.")
+            .withInstructions(OPERATES)
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5);
+    private static final AgentDefinition MANAGER = AgentDefinition.of("manager", "any")
+            .withDescription("Hands on.")
+            .withInstructions(MANAGES)
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5)
+            .withSubAgents(List.of("operator"));
+    private static final AgentDefinition LEAD = AgentDefinition.of("lead", "any")
+            .withDescription("Delegates.")
+            .withInstructions(LEADS)
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5)
+            .withSubAgents(List.of("operator", "manager"));
 
     /** Each agent answers from a script of its own; a step may block until the test lets it go. */
     private final Map<String, Deque<Supplier<TurnMessage>>> scripts = new ConcurrentHashMap<>();

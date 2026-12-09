@@ -36,12 +36,9 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 /** The settings files of the user and of the project, as rules, model settings and approvals for good. */
 class SettingsFilesTest {
 
-    private static final AgentDefinition CODER = AgentDefinition.builder()
-            .name("coder")
-            .description("Codes.")
-            .instructions("You code.")
-            .model("any")
-            .build();
+    private static final AgentDefinition CODER = AgentDefinition.of("coder", "any")
+            .withDescription("Codes.")
+            .withInstructions("You code.");
 
     @TempDir
     Path home;

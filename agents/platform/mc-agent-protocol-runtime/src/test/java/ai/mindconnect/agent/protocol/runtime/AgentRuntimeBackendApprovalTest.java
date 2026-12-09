@@ -57,14 +57,11 @@ class AgentRuntimeBackendApprovalTest {
                 return ToolOutput.ok("ECHO");
             }
         }));
-        fixture.agent(AgentDefinition.builder()
-                .name("guarded")
-                .description("Asks first.")
-                .instructions("You ask first.")
-                .model("any")
-                .toolBindings(List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))))
-                .maxRounds(5)
-                .build());
+        fixture.agent(AgentDefinition.of("guarded", "any")
+                .withDescription("Asks first.")
+                .withInstructions("You ask first.")
+                .withToolBindings(List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))))
+                .withMaxRounds(5));
         // Calls the guarded tool once, then answers "done".
         fixture.says(TurnMessage.toolCalls(List.of(ToolCall.of("c1", ECHO, Map.of("text", "hi")))),
                 TurnMessage.assistant("done"));
@@ -149,14 +146,11 @@ class AgentRuntimeBackendApprovalTest {
 
     @Test
     void aQuestionToTheUserEndsTheResponseIncompleteAndTheReplyInWordsIsTheCallsResult() {
-        fixture.agent(AgentDefinition.builder()
-                .name("asking")
-                .description("Asks the user.")
-                .instructions("You ask the user.")
-                .model("any")
-                .toolBindings(List.of(ToolBinding.of("ask_user")))
-                .maxRounds(5)
-                .build());
+        fixture.agent(AgentDefinition.of("asking", "any")
+                .withDescription("Asks the user.")
+                .withInstructions("You ask the user.")
+                .withToolBindings(List.of(ToolBinding.of("ask_user")))
+                .withMaxRounds(5));
         fixture.says("You ask the user.", () -> TurnMessage.toolCalls(
                 List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
         fixture.says("You ask the user.", () -> TurnMessage.assistant("Berlin it is."));

@@ -44,22 +44,16 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 @Timeout(60)
 class BackgroundSubAgentAfterRestartTest {
 
-    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
-            .name("operator")
-            .description("Runs commands.")
-            .instructions("You operate.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .build();
-    private static final AgentDefinition LEAD = AgentDefinition.builder()
-            .name("lead")
-            .description("Delegates.")
-            .instructions("You lead.")
-            .model("any")
-            .maxRounds(5)
-            .subAgents(List.of("operator"))
-            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
+            .withDescription("Runs commands.")
+            .withInstructions("You operate.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5);
+    private static final AgentDefinition LEAD = AgentDefinition.of("lead", "any")
+            .withDescription("Delegates.")
+            .withInstructions("You lead.")
+            .withMaxRounds(5)
+            .withSubAgents(List.of("operator"));
 
     @TempDir
     Path directory;

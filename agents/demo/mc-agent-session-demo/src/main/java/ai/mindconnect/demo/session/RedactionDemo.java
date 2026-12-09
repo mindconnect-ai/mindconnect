@@ -50,24 +50,18 @@ public final class RedactionDemo {
     public static void main(String[] args) {
         RedactionPlugin redaction = new RedactionPlugin(List.of("Ada Lovelace"));
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .tool(MethodTool.of(new Mailer()::sendConfirmation))
                 .plugin(redaction)
                 .build()) {
             // The session's owner is kept from the model too: her login is a name the plugin was not given.
             Session session = runtime.sessionService().open(SessionSpec.of(UserId.of("alovelace"),
-                    AgentDefinition.builder()
-                            .name("assistant")
-                            .description("Confirms contact details.")
-                            .instructions("Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
+                    AgentDefinition.of("assistant", "gpt-6-luna")
+                            .withDescription("Confirms contact details.")
+                            .withInstructions("Send the confirmation, then confirm the user's name, login, e-mail and phone in two lines. "
                                     + "Keep placeholders in square brackets exactly as written.")
-                            .model("gpt-6-luna")
-                            .tools("send_confirmation")
-                            .build()));
+                            .withTools("send_confirmation")));
 
             String message = "I am Ada Lovelace, login alovelace, e-mail ada@example.com, phone +44 20 7946 0018. "
                     + "Please confirm.";

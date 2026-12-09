@@ -54,8 +54,8 @@ public final class TurnAcceptor {
         AgentDefinition agent = hookRunner.run(SessionHook.TURN_AGENT, sessionStore.find(session.id()).orElse(session),
                 TurnAcceptor::agentOf);
         Turn turn = new Turn(TurnId.random(), Optional.empty(), session.id(),
-                agent.toBuilder().modelSettings(ModelSettingsResolver.effective(agent.modelSettings(), session,
-                        modelSettings.get())).build(),
+                agent.withModelSettings(ModelSettingsResolver.effective(agent.modelSettings(), session,
+                        modelSettings.get())),
                 TurnStatus.QUEUED, List.of(), Optional.empty(), Optional.empty());
         return new Accepted(turn, new TurnMessage(null, null, TurnMessage.Type.USER, request.input(), List.of(),
                 request.metadata()));

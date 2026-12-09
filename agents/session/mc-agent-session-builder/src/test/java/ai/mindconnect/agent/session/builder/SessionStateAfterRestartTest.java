@@ -47,16 +47,13 @@ class SessionStateAfterRestartTest {
 
     private static final String SUMMARY = "Ada ran bash and found the PDF reader.";
     private static final String LONG = "Here is a long answer that fills the little room the memory leaves. ".repeat(4);
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")))
-            .maxRounds(10)
+    private static final AgentDefinition AGENT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withToolBindings(List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")))
+            .withMaxRounds(10)
             // Compacted early: a budget of a few dozen tokens.
-            .metadata("memory", Map.of("strategy", "compact", "maxConversationRatio", 0.0004))
-            .build();
+            .withMetadata("memory", Map.of("strategy", "compact", "maxConversationRatio", 0.0004));
 
     /** The model's answers to the turns, in order; a request to summarise is answered with the summary. */
     private final Deque<TurnMessage> answers = new ArrayDeque<>();

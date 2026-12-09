@@ -28,12 +28,8 @@ public final class OurLlmChatModelDemo {
     }
 
     public static void main(String[] args) {
-        LlmConfig config = LlmConfig.builder()
-                .name("demo")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey(DemoConsole.openAiKey())
-                .build();
+        LlmConfig config = LlmConfig.of("demo", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(DemoConsole.openAiKey());
         LlmChatGatewayRequest request = LlmChatGatewayRequest.of(config.name(), List.of(
                 LlmMessage.system("Answer in one short paragraph."),
                 LlmMessage.user(DemoConsole.question(args))));

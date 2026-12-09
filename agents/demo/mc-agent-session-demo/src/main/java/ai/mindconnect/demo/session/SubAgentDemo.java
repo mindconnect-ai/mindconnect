@@ -69,31 +69,22 @@ public final class SubAgentDemo {
                 You keep the warehouse. Call in_stock for every item you are asked about, then answer with
                 one line per item: the item and how many pieces are in stock.
                 """);
-        AgentDefinition researcher = AgentDefinition.builder()
-                .name("web-researcher")
-                .description("Reads the web and reports what it says.")
-                .instructions("Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
-                .model("gpt-6-luna")
-                .tools("web_search", "web_read")
-                .build();
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Delegates what it cannot do itself.")
-                .instructions("You have no web access and no stock list yourself. Hand the web to the web-researcher and "
+        AgentDefinition researcher = AgentDefinition.of("web-researcher", "gpt-6-luna")
+                .withDescription("Reads the web and reports what it says.")
+                .withInstructions("Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
+                .withTools("web_search", "web_read");
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Delegates what it cannot do itself.")
+                .withInstructions("You have no web access and no stock list yourself. Hand the web to the web-researcher and "
                         + "the stock to the stock-keeper, then answer in two sentences.")
-                .model("gpt-6-luna")
-                .subAgents("web-researcher", "stock-keeper")
-                .build();
+                .withSubAgents("web-researcher", "stock-keeper");
 
         // Whether a whole session tree has come to rest is a host's question: the TurnService of this registry answers it.
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .registry(registry)
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 // One in code, one from a file: to the assistant they are the same.
                 .agent(researcher)
                 .agentDirectory(agents)

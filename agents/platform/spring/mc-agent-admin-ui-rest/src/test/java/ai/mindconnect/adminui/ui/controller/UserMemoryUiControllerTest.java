@@ -42,13 +42,10 @@ class UserMemoryUiControllerTest {
 
     @Test
     void theTabListsTheUsersOwnEntriesWithTheAgentByName() throws Exception {
-        AgentId secretary = AgentId.of(agents.create(ManagedAgent.of(AgentDefinition.builder()
-                .name("secretary")
-                .description("d")
-                .instructions("p")
-                .model("any")
-                .maxRounds(5)
-                .build())).id().value());
+        AgentId secretary = AgentId.of(agents.create(ManagedAgent.of(AgentDefinition.of("secretary", "any")
+                .withDescription("d")
+                .withInstructions("p")
+                .withMaxRounds(5))).id().value());
         memory.write(NewMemory.of(ALICE, "role", MemoryType.USER, "Head of purchasing")
                 .content("Leads purchasing.").build());
         memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Books via Egencia")

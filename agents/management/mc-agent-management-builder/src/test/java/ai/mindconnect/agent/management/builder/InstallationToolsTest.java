@@ -31,13 +31,10 @@ class InstallationToolsTest {
     @Test
     void an_agent_that_names_the_todo_and_memory_tools_is_offered_them() {
         ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
-        AgentDefinition planner = AgentDefinition.builder()
-                .name("planner")
-                .description("Plans.")
-                .instructions("You plan.")
-                .model("any")
-                .tools(List.of("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete"))
-                .build();
+        AgentDefinition planner = AgentDefinition.of("planner", "any")
+                .withDescription("Plans.")
+                .withInstructions("You plan.")
+                .withTools(List.of("todo_write", "todo_read", "memory_write", "memory_read", "memory_delete"));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data).build()) {
             Session session = runtime.sessionRuntime().sessionService().open(SessionSpec.of(UserId.of("ada"), planner));
 

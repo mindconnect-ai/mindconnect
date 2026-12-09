@@ -45,13 +45,10 @@ class SessionOwnershipTest {
         var id = SessionId.of(java.util.UUID.randomUUID().toString());
         new DefaultSessionStore(stored, messages).create(new Session(id,
                 ai.mindconnect.agent.UserId.of(user), Optional.empty(),
-                AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .maxRounds(5)
-                        .build(),
+                AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help.")
+                        .withMaxRounds(5),
                 Map.of(), Instant.parse("2026-11-01T00:00:00Z")));
         return management.getSession(id);
     }

@@ -34,12 +34,9 @@ public final class ParallelSessionsDemo {
     }
 
     public static void main(String[] args) throws IOException, InterruptedException {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Answers questions.")
-                .instructions("You answer in two sentences at most.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Answers questions.")
+                .withInstructions("You answer in two sentences at most.");
         List<String> questions = List.of("Why is the sky blue?", "What is a prime number?",
                 "Who wrote Don Quixote?");
         CountDownLatch answered = new CountDownLatch(questions.size());
@@ -73,11 +70,8 @@ public final class ParallelSessionsDemo {
         };
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .home(Files.createTempDirectory("home"))
                 .build()) {
             // Queued without waiting: the three turns run side by side.

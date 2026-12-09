@@ -143,10 +143,7 @@ public class AgentUiController {
         ManagedAgent created;
         try {
             // Compared with the form of a new agent: what the user left as shown stays as it starts.
-            created = agentManagement.create(form.agent(ManagedAgent.of(AgentDefinition.builder()
-                    .name(name)
-                    .model(model)
-                    .build()),
+            created = agentManagement.create(form.agent(ManagedAgent.of(AgentDefinition.of(name, model)),
                     formComponent(null).render(), body));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();

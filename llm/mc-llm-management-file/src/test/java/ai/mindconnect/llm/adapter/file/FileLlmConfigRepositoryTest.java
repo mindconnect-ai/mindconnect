@@ -28,12 +28,8 @@ class FileLlmConfigRepositoryTest {
     @Test
     void a_config_written_with_a_field_this_version_does_not_know_still_loads() throws IOException {
         FileLlmConfigRepository repo = new FileLlmConfigRepository(dir, strict, LlmScopeSupplier.fixed("test"));
-        LlmConfig stored = LlmConfig.builder()
-                .name("local")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("qwen")
-                .baseUrl("http://localhost:1234")
-                .build();
+        LlmConfig stored = LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "qwen")
+                .withBaseUrl("http://localhost:1234");
         repo.save(stored);
         Path file = fileOf(stored);
         Files.writeString(file, Files.readString(file).replaceFirst("\\{", "{\"fieldFromTheFuture\":true,"));

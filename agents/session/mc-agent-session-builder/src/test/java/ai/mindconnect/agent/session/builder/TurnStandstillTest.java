@@ -54,13 +54,10 @@ import ai.mindconnect.schema.Schema;
 @Timeout(30)
 class TurnStandstillTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("operator")
-            .description("Operates.")
-            .instructions("You operate.")
-            .model("any")
-            .toolBindings(ToolBinding.of("deploy"), ToolBinding.of("build"))
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("operator", "any")
+            .withDescription("Operates.")
+            .withInstructions("You operate.")
+            .withToolBindings(ToolBinding.of("deploy"), ToolBinding.of("build"));
 
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final CountDownLatch building = new CountDownLatch(1);

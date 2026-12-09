@@ -37,19 +37,16 @@ import ai.mindconnect.plugin.Plugin;
 public final class ToolBindingDemo {
 
     static final UserId ADA = UserId.of("ada");
-    static final AgentDefinition CLERK = AgentDefinition.builder()
-            .name("clerk")
-            .description("Finds contracts and invoices.")
-            .instructions("Answer from what the searches return, in one sentence.")
-            .model("gpt-6-luna")
-            .toolBindings(
+    static final AgentDefinition CLERK = AgentDefinition.of("clerk", "gpt-6-luna")
+            .withDescription("Finds contracts and invoices.")
+            .withInstructions("Answer from what the searches return, in one sentence.")
+            .withToolBindings(
                     ToolBinding.of("search_contracts").forTool("search_archive")
                             .withFixedParameter("collection", "contracts")
                             .withDescription("Searches the company's contracts."),
                     ToolBinding.of("search_invoices").forTool("search_archive")
                             .withFixedParameter("collection", "invoices")
-                            .withRequiredParameter("year"))
-            .build();
+                            .withRequiredParameter("year"));
     static final String QUESTION = "When does the office lease end, and what did we pay Nordlicht in 2025?";
 
     private static final Map<String, List<String>> ARCHIVE = Map.of(
@@ -73,11 +70,8 @@ public final class ToolBindingDemo {
 
     public static void main(String[] args) throws IOException {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("tool-binding-demo"))
                 .tool(MethodTool.of(ToolBindingDemo::searchArchive))
                 .plugin(offeredTools())

@@ -90,13 +90,10 @@ class ToolPermissionTableTest {
     })
     void a_loop_a_session_and_an_installation_decide_alike(boolean bindingAsks, PermissionMode given,
                                                            PermissionEffect rule, Result expected) {
-        AgentDefinition agent = AgentDefinition.builder()
-                .name("operator")
-                .description("Operates.")
-                .instructions("You operate.")
-                .model("any")
-                .toolBindings(ToolBinding.of("deploy").withNeedsApproval(bindingAsks))
-                .build();
+        AgentDefinition agent = AgentDefinition.of("operator", "any")
+                .withDescription("Operates.")
+                .withInstructions("You operate.")
+                .withToolBindings(ToolBinding.of("deploy").withNeedsApproval(bindingAsks));
         PermissionRule[] rules = rule == null ? new PermissionRule[0]
                 : new PermissionRule[] {new PermissionRule("deploy", rule)};
 

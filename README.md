@@ -95,20 +95,14 @@ public final class SessionDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Knows the warehouse.")
-                .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
-                .model("gpt-6-luna")
-                .tools("in_stock")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Knows the warehouse.")
+                .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
+                .withTools("in_stock");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .tool(MethodTool.of(new Warehouse()::inStock))
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(assistant));

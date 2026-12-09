@@ -31,14 +31,11 @@ class AgentFormReviewerOptionsTest {
     private static ManagedAgent agent(String name, String group, List<String> reviewers,
                                       ManagedAgent.Status status) {
         return new ManagedAgent(AgentId.random(),
-                ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
-                        .name(name)
-                        .description("d")
-                        .instructions("prompt")
-                        .model("cfg")
-                        .maxRounds(5)
-                        .metadata(ResponseReviewPlugin.REVIEWERS, reviewers)
-                        .build(),
+                ai.mindconnect.agent.loop.domain.AgentDefinition.of(name, "cfg")
+                        .withDescription("d")
+                        .withInstructions("prompt")
+                        .withMaxRounds(5)
+                        .withMetadata(ResponseReviewPlugin.REVIEWERS, reviewers),
                 Optional.ofNullable(group), Optional.empty(), Optional.empty(), status, Optional.empty(),
                 Optional.empty(), 0);
     }

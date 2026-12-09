@@ -12,8 +12,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 class ReadOnlyLlmConfigRepositoryTest {
 
-    private final LlmConfig luna = LlmConfig.builder().name("luna").provider(StandardLlmModelProvider.OPENAI)
-            .model("gpt-6-luna").build();
+    private final LlmConfig luna = LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna");
 
     @Test
     void reads_the_configs_it_is_given_in_their_order() {
@@ -37,8 +36,7 @@ class ReadOnlyLlmConfigRepositoryTest {
 
     @Test
     void refuses_two_configs_of_one_name() {
-        LlmConfig twin = LlmConfig.builder().name("luna").provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna-mini").build();
+        LlmConfig twin = LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna-mini");
 
         assertThatThrownBy(() -> new ReadOnlyLlmConfigRepository(List.of(luna, twin)))
                 .isInstanceOf(IllegalArgumentException.class)

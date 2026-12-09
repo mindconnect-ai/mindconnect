@@ -58,16 +58,13 @@ class StoredKeysMigrationTest {
     private static AgentDefinition agent() {
         ToolBinding binding = ToolBinding.of("web_read").withMetadata("toolBindingId", "t7")
                 .withFixedParameter("site", "example.org").withRequiredParameter("query");
-        return AgentDefinition.builder()
-                .name("owl")
-                .instructions("Hoots.")
-                .model("any")
-                .toolBindings(List.of(binding))
-                .maxRounds(10)
-                .metadata("callable", false)
-                .metadata("reviewers", List.of("checker"))
-                .metadata("id", "a1")
-                .build();
+        return AgentDefinition.of("owl", "any")
+                .withInstructions("Hoots.")
+                .withToolBindings(List.of(binding))
+                .withMaxRounds(10)
+                .withMetadata("callable", false)
+                .withMetadata("reviewers", List.of("checker"))
+                .withMetadata("id", "a1");
     }
 
     /** The file as the current code writes it, then put back into the form before the rename. */

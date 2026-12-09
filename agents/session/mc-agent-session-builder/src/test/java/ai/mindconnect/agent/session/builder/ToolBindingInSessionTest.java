@@ -155,15 +155,12 @@ class ToolBindingInSessionTest {
     void an_alias_of_a_tool_a_plugin_offers_replaces_its_name_and_a_call_under_it_runs_the_plugins_tool() {
         AgentDefinition lead = agent(SEARCH_ORDERS, ToolBinding.of("read_howto").forTool(SkillToolResolver.TOOL),
                 ToolBinding.of("delegate").forTool("run_agent"), ToolBinding.of("ask").forTool("ask_user"))
-                .toBuilder().subAgents(List.of("helper")).build();
+                .withSubAgents(List.of("helper"));
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
-                .agent(AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .build()),
+                .agent(AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help.")),
                 new CallingModel("read_howto", Map.of("name", "refunds")))) {
             Session session = runtime.sessionService().open(SessionSpec.of(lead));
 
@@ -211,14 +208,11 @@ class ToolBindingInSessionTest {
     void a_rule_that_denies_a_tool_a_plugin_offers_takes_it_from_the_offer() {
         try (SessionRuntime runtime = runtime(new SessionRuntimeBuilder()
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
-                .agent(AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .build())
+                .agent(AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help."))
                 .permissionRule(PermissionRule.deny(SkillToolResolver.TOOL), PermissionRule.deny("run_agent")))) {
-            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(agent(SEARCH_ORDERS).toBuilder().subAgents(List.of("helper")).build())).id(), "Find it.");
+            runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(agent(SEARCH_ORDERS).withSubAgents(List.of("helper")))).id(), "Find it.");
         }
         assertThat(prompts.getFirst().tools()).extracting(ToolDefinition::name)
                 .contains("search_orders", "run_agents").doesNotContain(SkillToolResolver.TOOL, "run_agent");
@@ -245,13 +239,10 @@ class ToolBindingInSessionTest {
     }
 
     private static AgentDefinition agent(ToolBinding... binding) {
-        return AgentDefinition.builder()
-                .name("clerk")
-                .description("Searches.")
-                .instructions("You search.")
-                .model("any")
-                .toolBindings(binding)
-                .build();
+        return AgentDefinition.of("clerk", "any")
+                .withDescription("Searches.")
+                .withInstructions("You search.")
+                .withToolBindings(binding);
     }
 
     /** Calls one tool with the arguments given in its first round, then answers. */

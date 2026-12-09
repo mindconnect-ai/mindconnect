@@ -29,13 +29,10 @@ class AgentDetailActionUrlsTest {
 
     private static ManagedAgent agent() {
         return new ManagedAgent(AGENT_ID,
-                ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
-                        .name("Scout")
-                        .description("A test agent")
-                        .instructions("prompt")
-                        .model("cfg")
-                        .maxRounds(5)
-                        .build(),
+                ai.mindconnect.agent.loop.domain.AgentDefinition.of("Scout", "cfg")
+                        .withDescription("A test agent")
+                        .withInstructions("prompt")
+                        .withMaxRounds(5),
                 Optional.of("assistants"), Optional.of("bot"), Optional.empty(), ManagedAgent.Status.ACTIVE,
                 Optional.empty(), Optional.empty(), 0);
     }
@@ -68,9 +65,9 @@ class AgentDetailActionUrlsTest {
     /** The Tools tab counts the tools, so a change in place redraws the tabs, staying on Tools. */
     @Test
     void refreshingTheToolsAlsoRecountsTheirTab() throws Exception {
-        ManagedAgent agent = agent().withDefinition(agent().definition().toBuilder().toolBindings(List.of(
+        ManagedAgent agent = agent().withDefinition(agent().definition().withToolBindings(List.of(
                 ai.mindconnect.agent.loop.domain.ToolBinding.of("file_read"),
-                ai.mindconnect.agent.loop.domain.ToolBinding.of("bash"))).build());
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("bash"))));
 
         String out = json(new ai.mindconnect.adminui.ui.page.AgentDetailPage(agent, "u", NO_SESSIONS,
                 new JsonMapperFactory(List.of()).create()).refreshTools());
@@ -81,10 +78,10 @@ class AgentDetailActionUrlsTest {
 
     @Test
     void a_tool_that_asks_by_default_is_shown_so_beside_the_agents_own_flag() throws Exception {
-        ManagedAgent agent = agent().withDefinition(agent().definition().toBuilder().toolBindings(List.of(
+        ManagedAgent agent = agent().withDefinition(agent().definition().withToolBindings(List.of(
                 ai.mindconnect.agent.loop.domain.ToolBinding.of("file_edit"),
                 ai.mindconnect.agent.loop.domain.ToolBinding.of("file_read"),
-                ai.mindconnect.agent.loop.domain.ToolBinding.of("deploy").withNeedsApproval(true))).build());
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("deploy").withNeedsApproval(true))));
 
         String out = json(new ToolTableComponent(agent, new JsonMapperFactory(List.of()).create())
                 .asksByDefault("file_edit"::equals).render());
@@ -96,9 +93,9 @@ class AgentDetailActionUrlsTest {
 
     @Test
     void each_tool_carries_whether_this_installation_has_it() throws Exception {
-        ManagedAgent agent = agent().withDefinition(agent().definition().toBuilder().toolBindings(List.of(
+        ManagedAgent agent = agent().withDefinition(agent().definition().withToolBindings(List.of(
                 ai.mindconnect.agent.loop.domain.ToolBinding.of("file_read"),
-                ai.mindconnect.agent.loop.domain.ToolBinding.of("file_raed"))).build());
+                ai.mindconnect.agent.loop.domain.ToolBinding.of("file_raed"))));
 
         String out = json(new ToolTableComponent(agent, new JsonMapperFactory(List.of()).create())
                 .availability(tool -> tool.name().equals("file_raed") ? "missing" : "").render());

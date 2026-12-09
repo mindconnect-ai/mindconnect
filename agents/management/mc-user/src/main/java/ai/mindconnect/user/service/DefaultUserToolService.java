@@ -111,7 +111,7 @@ public class DefaultUserToolService implements UserToolService {
     public Optional<UserTool> setEnabled(UserId userId, UserToolId id, boolean enabled) {
         synchronized (lockFor(userId)) {
             return findUserTool(userId, id).map(stored -> {
-                UserTool updated = stored.with(UserToolChange.builder(stored).enabled(enabled).build(), clock.instant());
+                UserTool updated = stored.with(UserToolChange.of(stored).withEnabled(enabled), clock.instant());
                 userToolRepository.save(updated);
                 return updated;
             });

@@ -38,11 +38,8 @@ import ai.mindconnect.common.Facade;
  *
  * <pre>{@code
  * try (AgentLoop loop = new AgentLoopBuilder()
- *         .model(LlmConfig.builder()
- *                 .provider(StandardLlmModelProvider.OPENAI)
- *                 .model("gpt-6-luna")
- *                 .apiKey(System.getenv("OPENAI_API_KEY"))
- *                 .build())
+ *         .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+ *                 .withApiKey(System.getenv("OPENAI_API_KEY")))
  *         .instructions("You are a helpful assistant.")
  *         .tool(currentTime)
  *         .build()) {

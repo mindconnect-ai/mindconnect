@@ -27,19 +27,13 @@ public final class GuardDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition advisor = AgentDefinition.builder()
-                .name("advisor")
-                .description("Explains savings products.")
-                .instructions("You explain savings products in one sentence.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition advisor = AgentDefinition.of("advisor", "gpt-6-luna")
+                .withDescription("Explains savings products.")
+                .withInstructions("You explain savings products in one sentence.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .inputGuard(input -> input.request().text().toLowerCase().matches(".*\\b(idiot|damn)\\b.*")
                         ? TurnAdmission.refuse("please keep it polite")
                         : TurnAdmission.admit(input.request()))

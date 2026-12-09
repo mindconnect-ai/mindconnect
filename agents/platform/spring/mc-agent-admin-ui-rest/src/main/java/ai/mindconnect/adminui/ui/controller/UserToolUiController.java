@@ -101,11 +101,10 @@ public class UserToolUiController {
         int added = 0;
         for (String name : names) {
             if (!present.add(name)) continue;
-            service.add(me, NewUserTool.builder(name)
-                    .params(params(body))
-                    .needsApproval(body.bool("needsApproval"))
-                    .members(members(body, name))
-                    .build());
+            service.add(me, NewUserTool.of(name)
+                    .withParams(params(body))
+                    .withNeedsApproval(body.bool("needsApproval"))
+                    .withMembers(members(body, name)));
             added++;
         }
         int skipped = names.size() - added;
@@ -164,12 +163,11 @@ public class UserToolUiController {
         }
         FormBody body = new FormBody(raw);
         try {
-            UserTool created = service.add(me, NewUserTool.builder(toolName)
-                    .alias(body.str("alias"))
-                    .description(body.str("description"))
-                    .params(params(body))
-                    .needsApproval(body.bool("needsApproval"))
-                    .build());
+            UserTool created = service.add(me, NewUserTool.of(toolName)
+                    .withAlias(body.str("alias"))
+                    .withDescription(body.str("description"))
+                    .withParams(params(body))
+                    .withNeedsApproval(body.bool("needsApproval")));
             return refreshed(me).toast(UiToast.success(
                             "\"" + created.effectiveName() + "\" is in your chats from the next message on.")
                     .title("Tool added"));
@@ -199,12 +197,11 @@ public class UserToolUiController {
         }
         FormBody body = new FormBody(raw);
         try {
-            service.update(me, stored.id(), UserToolChange.builder(stored)
-                    .alias(body.str("alias"))
-                    .description(body.str("description"))
-                    .params(params(body))
-                    .needsApproval(body.bool("needsApproval"))
-                    .build());
+            service.update(me, stored.id(), UserToolChange.of(stored)
+                    .withAlias(body.str("alias"))
+                    .withDescription(body.str("description"))
+                    .withParams(params(body))
+                    .withNeedsApproval(body.bool("needsApproval")));
             if (ToolBundles.isSet(stored.toolName())) {
                 service.updateMembers(me, stored.id(), members(body, stored.toolName()));
             }

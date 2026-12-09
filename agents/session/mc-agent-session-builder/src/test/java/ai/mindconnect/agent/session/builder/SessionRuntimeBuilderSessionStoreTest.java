@@ -34,12 +34,9 @@ import ai.mindconnect.plugin.Plugin;
 /** A store of the program's own, provided by a plugin made with {@code Plugin.of}, is the one the runtime keeps its sessions in. */
 class SessionRuntimeBuilderSessionStoreTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Answers.")
-            .instructions("You answer.")
-            .model("any")
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Answers.")
+            .withInstructions("You answer.");
 
     private final ModelGateway model = new ModelGateway() {
         @Override

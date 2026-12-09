@@ -12,20 +12,14 @@ together; the program opens a session for an agent and talks in it. Every demo i
 [`SessionDemo`](src/main/java/ai/mindconnect/demo/session/SessionDemo.java):
 
 ```java
-AgentDefinition assistant = AgentDefinition.builder()
-        .name("assistant")
-        .description("Knows the warehouse.")
-        .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
-        .model("gpt-6-luna")
-        .tools("in_stock")
-        .build();
+AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+        .withDescription("Knows the warehouse.")
+        .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
+        .withTools("in_stock");
 
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
-        .model(LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey(System.getenv("OPENAI_API_KEY"))
-                .build())
+        .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
         .tool(MethodTool.of(new Warehouse()::inStock))
         .build()) {
     SessionId session = runtime.sessionService().open(SessionSpec.of(assistant)).id();
@@ -55,7 +49,7 @@ Of the `TurnService`, `ask` returns the answer; `run(request)` and `resume(turnI
 | [`BackgroundApprovalDemo`](src/main/java/ai/mindconnect/demo/session/BackgroundApprovalDemo.java) | a background sub-agent's approval heard by the `SessionListener` of the lead's session while no turn of the lead runs: `waiting(turn)` answers it with `submitResume(turn.id(), …)`, and `session(StatusChanged)` tells when the tree is `IDLE`; `setting(PermissionPlugin.APPROVAL_TIME_LIMIT, …)` |
 | [`BackgroundSubAgentDemo`](src/main/java/ai/mindconnect/demo/session/BackgroundSubAgentDemo.java) | `run_agent` with `"background": true`: the lead's turn goes on while the sub-agent works, and its answer arrives as a message of the lead's session |
 | [`SkillDemo`](src/main/java/ai/mindconnect/demo/session/SkillDemo.java) | a skill from a `SKILL.md` file, `skillDirectory(path)`, and one written in code, `skill(...)`; the agent loads the one it needs |
-| [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `subAgents("web-researcher", "stock-keeper")`: a web researcher given in code, `agent(...)`, and a stock keeper from an agent file, `agentDirectory(path)`, whose tool is an annotated method; each in a session of its own |
+| [`SubAgentDemo`](src/main/java/ai/mindconnect/demo/session/SubAgentDemo.java) | `withSubAgents("web-researcher", "stock-keeper")`: a web researcher given in code, `agent(...)`, and a stock keeper from an agent file, `agentDirectory(path)`, whose tool is an annotated method; each in a session of its own |
 | [`LeadAgentDemo`](src/main/java/ai/mindconnect/demo/session/LeadAgentDemo.java) | a lead agent plans, hands the parts to sub-agents, hears from one while it works (`send_to_parent`), checks the copywriter's text with a tool only the lead has (`MethodTool`), which holds the house rules, and asks for rework; printed by one `SessionListener` of the lead's session, which hears its sub-agents' sessions too and, with the status `IDLE`, the end of the lead's further turns |
 | [`SteeringDemo`](src/main/java/ai/mindconnect/demo/session/SteeringDemo.java) | the program steers the running turn with `steer(turnId, …)`, the id `submit` returned, when the first tool call starts; the turn takes the message up once that call is done, and the listener is told when |
 | [`FollowUpDemo`](src/main/java/ai/mindconnect/demo/session/FollowUpDemo.java) | `submit` sets a question going and a `run` asked meanwhile waits in line as the next turn; `findTurn(id)` reads the first one's answer |

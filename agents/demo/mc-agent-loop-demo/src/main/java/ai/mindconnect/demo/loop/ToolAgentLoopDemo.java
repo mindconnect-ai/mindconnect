@@ -43,11 +43,8 @@ public final class ToolAgentLoopDemo {
     public static void main(String[] args) {
         Warehouse warehouse = new Warehouse();
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
                 .tool(MethodTool.of(warehouse::inStock))
                 .build()) {

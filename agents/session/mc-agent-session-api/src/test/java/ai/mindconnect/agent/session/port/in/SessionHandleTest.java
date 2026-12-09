@@ -35,7 +35,7 @@ class SessionHandleTest {
 
     private final SessionHandle handle = new SessionHandle(sessions, null,
             new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
-                    AgentDefinition.builder().name("a").model("m").build(), Map.of(), Instant.EPOCH),
+                    AgentDefinition.of("a", "m"), Map.of(), Instant.EPOCH),
             told::add);
 
     private static final SessionListener NOBODY = new SessionListener() {

@@ -5,7 +5,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -16,7 +15,6 @@ import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.FrontMatter;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 
@@ -121,16 +119,16 @@ public final class DirectoryAgentResolver implements AgentResolver {
         String reasoningEffort = file.get("reasoningeffort", "").strip();
         List<String> tools = file.list("tools");
         List<String> subAgents = file.list("agents");
-        AgentDefinition.Builder agent = AgentDefinition.builder()
-                .name(name)
-                .description(file.get("description", ""))
-                .instructions(instructions)
-                .modelSettings(new ModelSettings(model.isEmpty() ? defaultModel : model, null, null,
-                        reasoningEffort.isEmpty() ? null : reasoningEffort, Map.of()))
-                .toolBindings(tools == null ? List.of() : tools.stream().map(ToolBinding::of).toList())
-                .maxRounds(Integer.parseInt(
+        AgentDefinition agent = AgentDefinition.of(name, model.isEmpty() ? defaultModel : model)
+                .withDescription(file.get("description", ""))
+                .withInstructions(instructions)
+                .withToolBindings(tools == null ? List.of() : tools.stream().map(ToolBinding::of).toList())
+                .withMaxRounds(Integer.parseInt(
                         file.get("maxrounds", String.valueOf(AgentDefinition.DEFAULT_MAX_ROUNDS)).strip()))
-                .metadata(file.fields());
-        return Optional.of((subAgents == null ? agent : agent.subAgents(subAgents)).build());
+                .withMetadata(file.fields());
+        if (!reasoningEffort.isEmpty()) {
+            agent = agent.withModelSettings(agent.modelSettings().withReasoningEffort(reasoningEffort));
+        }
+        return Optional.of(subAgents == null ? agent : agent.withSubAgents(subAgents));
     }
 }

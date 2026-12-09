@@ -27,14 +27,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Timeout(60)
 class DirectoryBuilderMcpTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Answers questions about orders.")
-            .instructions("Look things up with your tools.")
-            .model("any")
-            .toolBindings(ToolBinding.allOf("orders_order_status"))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Answers questions about orders.")
+            .withInstructions("Look things up with your tools.")
+            .withToolBindings(ToolBinding.allOf("orders_order_status"))
+            .withMaxRounds(5);
 
     @TempDir
     Path home;

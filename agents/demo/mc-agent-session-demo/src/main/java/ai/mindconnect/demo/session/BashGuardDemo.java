@@ -47,22 +47,16 @@ public final class BashGuardDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        AgentDefinition operator = AgentDefinition.builder()
-                .name("operator")
-                .description("Runs shell commands.")
-                .instructions("You run what you are asked with bash, one command per call, never chained with ; or &&. When "
+        AgentDefinition operator = AgentDefinition.of("operator", "gpt-6-luna")
+                .withDescription("Runs shell commands.")
+                .withInstructions("You run what you are asked with bash, one command per call, never chained with ; or &&. When "
                         + "a command is refused, do not try another way: go on with the rest. Answer in two sentences.")
-                .model("gpt-6-luna")
-                .tools("bash")
-                .build();
+                .withTools("bash");
         List<String> forbidden = List.of("rm -rf", "sudo ");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .builtInTools(BuiltInTools.in(Files.createTempDirectory("bash-guard-demo")))
                 // Allowed by name, so nobody is asked; the guard looks at each command.
                 .permissionRule(PermissionRule.allow("bash"))

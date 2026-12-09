@@ -14,18 +14,10 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 /** How the builders read {@code model(LlmConfig...)}: several configs, the first the default unless one is named. */
 class ModelChoiceTest {
 
-    private static final LlmConfig FAST = LlmConfig.builder()
-            .name("fast")
-            .provider(StandardLlmModelProvider.OPENAI)
-            .model("gpt-5.4-mini")
-            .apiKey("key")
-            .build();
-    private static final LlmConfig BIG = LlmConfig.builder()
-            .name("big")
-            .provider(StandardLlmModelProvider.ANTHROPIC)
-            .model("claude-opus-4-8")
-            .apiKey("key")
-            .build();
+    private static final LlmConfig FAST = LlmConfig.of("fast", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+            .withApiKey("key");
+    private static final LlmConfig BIG = LlmConfig.of("big", StandardLlmModelProvider.ANTHROPIC, "claude-opus-4-8")
+            .withApiKey("key");
     private static final LlmChatGateway GATEWAY = (request, handler, cancellation, listener) -> { };
 
     @Test

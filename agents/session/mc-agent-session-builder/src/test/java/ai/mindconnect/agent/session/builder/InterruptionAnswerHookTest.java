@@ -49,14 +49,11 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Timeout(30)
 class InterruptionAnswerHookTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("operator")
-            .description("Runs commands.")
-            .instructions("You operate.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("operator", "any")
+            .withDescription("Runs commands.")
+            .withInstructions("You operate.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5);
     private static final UserId ADA = UserId.of("ada");
     private static final Duration LONG_ENOUGH = Duration.ofSeconds(10);
 

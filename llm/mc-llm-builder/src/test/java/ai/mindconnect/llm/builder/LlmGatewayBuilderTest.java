@@ -47,12 +47,8 @@ class LlmGatewayBuilderTest {
         LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .chatModel(StandardLlmModelProvider.OPENAI, echo)
                 .configRepository(InMemoryLlmConfigRepository.of(
-                        LlmConfig.builder()
-                                .name("mini")
-                                .provider(StandardLlmModelProvider.OPENAI)
-                                .model("gpt-5.4-mini")
-                                .apiKey("key")
-                                .build(), LlmConfig.alias("default", "mini")))
+                        LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                                .withApiKey("key"), LlmConfig.alias("default", "mini")))
                 .build();
 
         assertThat(llm.chatGateway().chat(ask("default")).text()).isEqualTo("gpt-5.4-mini");
@@ -63,12 +59,8 @@ class LlmGatewayBuilderTest {
         LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .chatModel(StandardLlmModelProvider.OPENAI, echo)
                 .configRepository(InMemoryLlmConfigRepository.of(
-                        LlmConfig.builder()
-                                .name("mini")
-                                .provider(StandardLlmModelProvider.OPENAI)
-                                .model("gpt-5.4-mini")
-                                .apiKey("${MC_LLM_RUNTIME_TEST_UNSET_KEY:from-default}")
-                                .build()))
+                        LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                                .withApiKey("${MC_LLM_RUNTIME_TEST_UNSET_KEY:from-default}")))
                 .build();
 
         llm.chatGateway().chat(ask("mini"));
@@ -80,12 +72,8 @@ class LlmGatewayBuilderTest {
     void anOwnSecretResolverTakesOver() {
         LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .chatModel(StandardLlmModelProvider.OPENAI, echo)
-                .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.builder()
-                        .name("mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
-                        .apiKey("${KEY}")
-                        .build()))
+                .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                        .withApiKey("${KEY}")))
                 .secretResolver(config -> config.withApiKey("from-vault"))
                 .build();
 
@@ -101,12 +89,8 @@ class LlmGatewayBuilderTest {
         new LlmGatewayBuilder()
                 .configRepository(repository)
                 .build()
-                .configService().save(LlmConfig.builder()
-                        .name("mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
-                        .apiKey("${OPENAI_API_KEY}")
-                        .build());
+                .configService().save(LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                        .withApiKey("${OPENAI_API_KEY}"));
 
         assertThat(repository.findByName("mini")).get()
                 .extracting(LlmConfig::apiKey).isEqualTo("${OPENAI_API_KEY}");
@@ -125,12 +109,8 @@ class LlmGatewayBuilderTest {
         List<String> closed = new ArrayList<>();
         LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .modelBundle(modelBundle("standard", closed))
-                .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.builder()
-                        .name("mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
-                        .apiKey("key")
-                        .build()))
+                .configRepository(InMemoryLlmConfigRepository.of(LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                        .withApiKey("key")))
                 .build();
 
         assertThat(llm.chatGateway().chat(ask("mini")).text()).isEqualTo("gpt-5.4-mini");
@@ -177,12 +157,8 @@ class LlmGatewayBuilderTest {
     void configsGivenToTheBuilderAreKeptInMemory() {
         LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .chatModel(StandardLlmModelProvider.OPENAI, echo)
-                .config(LlmConfig.builder()
-                        .name("mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
-                        .apiKey("key")
-                        .build())
+                .config(LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                        .withApiKey("key"))
                 .build();
 
         assertThat(llm.chatGateway().chat(ask("mini")).text()).isEqualTo("gpt-5.4-mini");
@@ -191,12 +167,8 @@ class LlmGatewayBuilderTest {
     @Test
     void configsInMemoryTogetherWithAnotherStoreAreRefused() {
         LlmGatewayBuilder builder = new LlmGatewayBuilder()
-                .config(LlmConfig.builder()
-                        .name("mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
-                        .apiKey("key")
-                        .build())
+                .config(LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                        .withApiKey("key"))
                 .configRepository(InMemoryLlmConfigRepository.of());
 
         assertThatThrownBy(builder::build).isInstanceOf(IllegalStateException.class)
@@ -206,12 +178,8 @@ class LlmGatewayBuilderTest {
     @Test
     void configsSavedThroughARuntimeOnAConfigDirectoryLandInItsFiles(@TempDir Path directory) {
         new LlmGatewayBuilder().configDirectory(directory).build()
-                .configService().save(LlmConfig.builder()
-                        .name("mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
-                        .apiKey("key")
-                        .build());
+                .configService().save(LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                        .withApiKey("key"));
 
         LlmGatewayBundle reopened = new LlmGatewayBuilder().chatModel(StandardLlmModelProvider.OPENAI, echo)
                 .configDirectory(directory).build();
@@ -267,12 +235,8 @@ class LlmGatewayBuilderTest {
         assertThat(LlmGatewayBuilder.STANDARD_MODEL.isPresent()).as("an optional dependency of this module").isTrue();
 
         try (LlmGatewayBundle llm = new LlmGatewayBuilder().standardModelBundle()
-                .config(LlmConfig.builder()
-                        .name("mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
-                        .apiKey("key")
-                        .build()).build()) {
+                .config(LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                        .withApiKey("key")).build()) {
             assertThat(llm.chatGateway()).isNotNull();
         }
     }

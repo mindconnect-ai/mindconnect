@@ -45,12 +45,9 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 @Timeout(20)
 class CancelledTurnOnFilesTest {
 
-    private static final AgentDefinition STORYTELLER = AgentDefinition.builder()
-            .name("storyteller")
-            .description("Tells.")
-            .instructions("You tell stories.")
-            .model("any")
-            .build();
+    private static final AgentDefinition STORYTELLER = AgentDefinition.of("storyteller", "any")
+            .withDescription("Tells.")
+            .withInstructions("You tell stories.");
 
     private final CountDownLatch streaming = new CountDownLatch(1);
 

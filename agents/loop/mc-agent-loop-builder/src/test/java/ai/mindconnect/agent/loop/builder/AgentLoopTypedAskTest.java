@@ -116,13 +116,10 @@ class AgentLoopTypedAskTest {
         model.callTool(TurnHistory.ANSWER_TOOL, Map.of("item", "desk"))
                 .callTool(TurnHistory.ANSWER_TOOL, Map.of("item", "desk"));
         AgentLoop loop = new AgentLoopBuilder().modelGateway(model)
-                .turnAgent(AgentDefinition.builder()
-                        .name("clerk")
-                        .description("Counts.")
-                        .instructions("You know the warehouse.")
-                        .model("any")
-                        .maxRounds(1)
-                        .build()).build();
+                .turnAgent(AgentDefinition.of("clerk", "any")
+                        .withDescription("Counts.")
+                        .withInstructions("You know the warehouse.")
+                        .withMaxRounds(1)).build();
 
         TurnNotCompletedException capped = catchThrowableOfType(TurnNotCompletedException.class,
                 () -> loop.ask(new InMemoryTurnJournal(), "How many desks?", Stock.class));

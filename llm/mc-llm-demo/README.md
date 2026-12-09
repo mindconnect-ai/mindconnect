@@ -39,12 +39,8 @@ mvn -f llm/mc-llm-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect
 ```java
 try (LlmGatewayBundle llm = new LlmGatewayBuilder()
         .standardModelBundle()                              // a chat model per provider family, closed with the gateway bundle
-        .config(LlmConfig.builder()
-                .name("openai-mini")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey("${OPENAI_API_KEY}")
-                .build(),
+        .config(LlmConfig.of("openai-mini", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey("${OPENAI_API_KEY}"),
                 LlmConfig.alias("agent-default", "openai-mini"))    // callers keep the name, the model may change
         .build()) {                                            // configs in memory, ${VAR} from the environment
     llm.chatGateway().chatStreaming(LlmChatGatewayRequest.of("agent-default",

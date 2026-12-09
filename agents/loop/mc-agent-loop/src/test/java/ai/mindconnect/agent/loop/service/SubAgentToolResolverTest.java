@@ -16,13 +16,10 @@ import ai.mindconnect.agent.loop.port.out.AgentResolver;
 
 class SubAgentToolResolverTest {
 
-    private static final AgentDefinition RESEARCHER = AgentDefinition.builder()
-            .name("researcher")
-            .description("Looks things up.")
-            .instructions("You research.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition RESEARCHER = AgentDefinition.of("researcher", "any")
+            .withDescription("Looks things up.")
+            .withInstructions("You research.")
+            .withMaxRounds(5);
 
     private final SubAgentToolResolver tools = new SubAgentToolResolver(AgentResolver.of(RESEARCHER), false);
     private final SubAgentToolResolver inSessions = new SubAgentToolResolver(AgentResolver.of(RESEARCHER), true);

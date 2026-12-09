@@ -36,7 +36,7 @@ class LlmCostServiceTest {
     }
 
     private static LlmConfig concrete(String name, String model) {
-        return LlmConfig.builder().name(name).provider(StandardLlmModelProvider.OPENAI).model(model).apiKey("k").build();
+        return LlmConfig.of(name, StandardLlmModelProvider.OPENAI, model).withApiKey("k");
     }
 
     @Test

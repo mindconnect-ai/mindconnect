@@ -50,13 +50,10 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 class SessionForkTest {
 
     private static final UserId ADA = UserId.of("ada");
-    private static final AgentDefinition HELPER = AgentDefinition.builder()
-            .name("helper")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
     private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
 
     private final SessionRepository sessions = new InMemorySessionRepository(SCOPE);
@@ -184,7 +181,7 @@ class SessionForkTest {
         ManagedAgent stored = agents.create(new ManagedAgent(AgentId.of("helper"), HELPER, Optional.empty(), Optional.empty(),
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
         ManagedSession source = management.open(management.specOn(ADA, stored.id()));
-        agents.update(stored.id(), agent -> agent.withDefinition(HELPER.toBuilder().instructions("Help in German.").build()));
+        agents.update(stored.id(), agent -> agent.withDefinition(HELPER.withInstructions("Help in German.")));
 
         ManagedSession fork = management.fork(source.id());
 
@@ -198,8 +195,8 @@ class SessionForkTest {
                 Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0));
         ManagedSession source = management.open(management.specOn(ADA, stored.id()));
         turn(source.id(), TurnId.of("t1"), "List the vendors.", "A, B, C.");
-        management.changeAgent(source.id(), HELPER.toBuilder().model("gpt-other").build());
-        AgentDefinition edited = HELPER.toBuilder().instructions("Help in German.").build();
+        management.changeAgent(source.id(), HELPER.withModel("gpt-other"));
+        AgentDefinition edited = HELPER.withInstructions("Help in German.");
         agents.update(stored.id(), agent -> agent.withDefinition(edited));
 
         ManagedSession fork = management.useAgent(management.fork(source.id()).id(), stored.id());
@@ -208,7 +205,7 @@ class SessionForkTest {
         assertThat(fork.agent()).as("the agent's definition, without the source's own changes")
                 .contains(new SessionAgent(edited, false, Optional.empty()));
         assertThat(management.getSession(source.id()).agent())
-                .contains(new SessionAgent(HELPER.toBuilder().model("gpt-other").build(), true,
+                .contains(new SessionAgent(HELPER.withModel("gpt-other"), true,
                         Optional.of(SessionAgent.Outdated.AGENT_CHANGED)));
     }
 

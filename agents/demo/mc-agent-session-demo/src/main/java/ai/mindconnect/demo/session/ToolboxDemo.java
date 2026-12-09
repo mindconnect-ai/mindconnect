@@ -49,23 +49,17 @@ public final class ToolboxDemo {
 
     public static void main(String[] args) throws IOException, URISyntaxException {
         Path workspace = Files.createTempDirectory("toolbox-demo");
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Keeps notes for the team.")
-                .instructions("You keep notes in your working directory. You have no web access yourself: hand anything on "
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Keeps notes for the team.")
+                .withInstructions("You keep notes in your working directory. You have no web access yourself: hand anything on "
                         + "the web to the web-researcher. Load a skill before doing what it is for, and ask "
                         + "the user with ask_user whatever only the user knows.")
-                .model("gpt-6-luna")
-                .tools("bash", "file_read", "file_write", "ask_user")
-                .subAgents("web-researcher")
-                .build();
+                .withTools("bash", "file_read", "file_write", "ask_user")
+                .withSubAgents("web-researcher");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .builtInTools(BuiltInTools.in(workspace))
                 .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
                 .tool(new AskUserTool())

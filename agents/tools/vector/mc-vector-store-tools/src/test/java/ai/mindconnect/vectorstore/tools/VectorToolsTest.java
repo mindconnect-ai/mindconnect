@@ -53,12 +53,8 @@ class VectorToolsTest {
         @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
         @Override public Optional<LlmConfig> findByName(String name) {
             return "embeddings".equals(name)
-                    ? Optional.of(LlmConfig.builder()
-                            .name("embeddings")
-                            .provider(StandardLlmModelProvider.LM_STUDIO)
-                            .model("fake-model")
-                            .baseUrl("http://unused")
-                            .build())
+                    ? Optional.of(LlmConfig.of("embeddings", StandardLlmModelProvider.LM_STUDIO, "fake-model")
+                            .withBaseUrl("http://unused"))
                     : Optional.empty();
         }
         @Override public List<LlmConfig> findAll() { return List.of(); }
@@ -357,12 +353,8 @@ class VectorToolsTest {
                 return switch (name) {
                     case "embeddings" -> Optional.of(LlmConfig.alias("embeddings", "openai-embeddings"));
                     case "openai-embeddings" -> Optional.of(
-                            LlmConfig.builder()
-                                    .name("openai-embeddings")
-                                    .provider(StandardLlmModelProvider.LM_STUDIO)
-                                    .model("text-embedding-3-small")
-                                    .baseUrl("http://unused")
-                                    .build());
+                            LlmConfig.of("openai-embeddings", StandardLlmModelProvider.LM_STUDIO, "text-embedding-3-small")
+                                    .withBaseUrl("http://unused"));
                     default -> Optional.empty();
                 };
             }

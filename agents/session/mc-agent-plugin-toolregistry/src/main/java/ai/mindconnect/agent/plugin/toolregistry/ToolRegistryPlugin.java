@@ -109,8 +109,8 @@ public final class ToolRegistryPlugin implements Plugin {
         if (session.parentId().isPresent() || session.userId() == null) {
             return agent;
         }
-        return agent.toBuilder().toolBindings(userToolSource.apply(session.userId(), ManagedToolResolver.agentId(agent),
-                agent.tools())).build();
+        return agent.withToolBindings(userToolSource.apply(session.userId(), ManagedToolResolver.agentId(agent),
+                agent.tools()));
     }
 
     /** Every plugin is installed: the services the providers bind to are there. */

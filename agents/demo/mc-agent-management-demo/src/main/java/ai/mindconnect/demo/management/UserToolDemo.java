@@ -44,18 +44,15 @@ public final class UserToolDemo {
         Path data = Files.createTempDirectory("user-tool-demo");
         Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
         Scope bob = Scope.of(new Namespace("acme"), UserId.of("bob"));
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Answers questions about orders.")
-                .instructions("Look things up with your tools. Without a tool that fits, say in one sentence that you cannot.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Answers questions about orders.")
+                .withInstructions("Look things up with your tools. Without a tool that fits, say in one sentence that you cannot.");
         String question = "What is the status of order A-1002?";
 
         UserToolId orderStatus;
         try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
             orderStatus = mgmtRt.userToolService()
-                    .add(anna.user(), NewUserTool.builder("order_status").build()).id();
+                    .add(anna.user(), NewUserTool.of("order_status")).id();
             System.out.println("1. order_status switched on for anna, not for bob");
             System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
             System.out.println("   bob:  " + ask(mgmtRt, bob, assistant, question));
@@ -73,11 +70,8 @@ public final class UserToolDemo {
 
     private static ManagementRuntime mgmtRuntime(Path data) {
         return new ManagementRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(data)
                 .tool(ORDER_STATUS)
                 .build();

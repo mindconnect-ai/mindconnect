@@ -18,7 +18,7 @@ class SessionSpecTest {
 
     @Test
     void ofIsASessionOfItsOwnWithoutParentOrMetadata() {
-        AgentDefinition agent = AgentDefinition.builder().name("assistant").model("any").maxRounds(10).build();
+        AgentDefinition agent = AgentDefinition.of("assistant", "any").withMaxRounds(10);
 
         SessionSpec spec = SessionSpec.of(UserId.of("u1"), agent);
 
@@ -27,7 +27,7 @@ class SessionSpecTest {
 
     @Test
     void inDirectoryKeepsTheDirectoryUnderTheStoredKeyBesideTheOtherMetadata() {
-        AgentDefinition agent = AgentDefinition.builder().name("assistant").model("any").maxRounds(10).build();
+        AgentDefinition agent = AgentDefinition.of("assistant", "any").withMaxRounds(10);
 
         SessionSpec spec = new SessionSpec(UserId.of("u1"), Optional.empty(), agent, Map.of("title", "Owls"), Optional.empty())
                 .inDirectory(Path.of("/work/owls"));
@@ -44,7 +44,7 @@ class SessionSpecTest {
 
     @Test
     void aChildWithFurtherDirectoriesKeepsThemUnderTheStoredKeysAsText() {
-        AgentDefinition agent = AgentDefinition.builder().name("assistant").model("any").maxRounds(10).build();
+        AgentDefinition agent = AgentDefinition.of("assistant", "any").withMaxRounds(10);
 
         SessionSpec spec = SessionSpec.of(UserId.of("u1"), agent)
                 .childOf(ai.mindconnect.agent.SessionId.of("parent"))
@@ -63,7 +63,7 @@ class SessionSpecTest {
 
     @Test
     void a_fork_has_its_sources_user_agent_metadata_and_parent_and_names_the_source_it_starts_from() {
-        AgentDefinition agent = AgentDefinition.builder().name("assistant").model("any").maxRounds(10).build();
+        AgentDefinition agent = AgentDefinition.of("assistant", "any").withMaxRounds(10);
         Session source = new Session(SessionId.of("s1"), UserId.of("u1"), Optional.of(SessionId.of("parent")), agent,
                 Map.of("title", "Owls", Session.SUB_AGENT_SESSION_NAMES, List.of("researcher-1")),
                 Instant.parse("2026-12-03T10:00:00Z"));
@@ -76,7 +76,7 @@ class SessionSpecTest {
 
     @Test
     void a_fork_taken_as_a_child_stands_under_its_source_and_still_starts_from_it() {
-        AgentDefinition agent = AgentDefinition.builder().name("assistant").model("any").maxRounds(10).build();
+        AgentDefinition agent = AgentDefinition.of("assistant", "any").withMaxRounds(10);
         Session source = new Session(SessionId.of("s1"), UserId.of("u1"), Optional.empty(), agent, Map.of(),
                 Instant.parse("2026-12-03T10:00:00Z"));
 

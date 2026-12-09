@@ -31,12 +31,9 @@ class StartupMigrationPluginTest {
     @Test
     void sessions_a_program_opens_on_a_fresh_store_are_not_migrated() {
         ScriptedModel model = new ScriptedModel().alwaysAnswer("Answered.");
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("any")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.");
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .build()) {
             SessionRuntime sessions = runtime.sessionRuntime();

@@ -53,18 +53,12 @@ class SessionRuntimeBuilderModelTest {
     @Test
     @Timeout(20)
     void each_agent_runs_on_the_config_it_names_over_the_default() {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("fast")
-                .build();
-        AgentDefinition expert = AgentDefinition.builder()
-                .name("expert")
-                .description("Knows more.")
-                .instructions("You know.")
-                .model("big")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "fast")
+                .withDescription("Helps.")
+                .withInstructions("You help.");
+        AgentDefinition expert = AgentDefinition.of("expert", "big")
+                .withDescription("Knows more.")
+                .withInstructions("You know.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().chatGateway(chatGateway).defaultModel("default")
                 .without(SessionTitleGeneratorPlugin.class).build()) {

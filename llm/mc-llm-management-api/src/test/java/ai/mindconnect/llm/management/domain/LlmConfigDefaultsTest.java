@@ -9,34 +9,32 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class LlmConfigBuilderTest {
+class LlmConfigDefaultsTest {
 
     @Test
-    void provider_and_model_are_required_and_the_message_names_both() {
-        assertThatThrownBy(() -> LlmConfig.builder().build())
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("LlmConfig.builder() is missing: provider, model");
-        assertThatThrownBy(() -> LlmConfig.builder().model("gpt-5.4-mini").build())
-                .hasMessage("LlmConfig.builder() is missing: provider");
-        assertThatThrownBy(() -> LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI).model(" ").build())
-                .hasMessage("LlmConfig.builder() is missing: model");
+    void name_provider_and_model_are_required_and_the_message_names_each_missing_one() {
+        assertThatThrownBy(() -> LlmConfig.of(null, null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("LlmConfig is missing: name, provider, model");
+        assertThatThrownBy(() -> LlmConfig.of("m", null, "gpt-5.4-mini"))
+                .hasMessage("LlmConfig is missing: provider");
+        assertThatThrownBy(() -> LlmConfig.of("m", StandardLlmModelProvider.OPENAI, " "))
+                .hasMessage("LlmConfig is missing: model");
     }
 
     @Test
-    void a_provider_without_a_default_base_url_needs_one() {
-        assertThatThrownBy(() -> LlmConfig.builder()
-                .provider(StandardLlmModelProvider.AZURE_OPENAI).model("my-deployment").build())
-                .hasMessage("LlmConfig.builder() is missing: baseUrl (AZURE_OPENAI has no default)");
-        assertThatThrownBy(() -> LlmConfig.builder()
-                .provider(LlmModelProvider.of("acme")).model("m").build())
-                .hasMessage("LlmConfig.builder() is missing: baseUrl (acme has no default)");
+    void a_provider_without_a_default_base_url_leaves_it_to_be_set() {
+        LlmConfig config = LlmConfig.of("azure", StandardLlmModelProvider.AZURE_OPENAI, "my-deployment");
+
+        assertThat(config.baseUrl()).isNull();
+        assertThat(config.withBaseUrl("https://res.openai.azure.com").baseUrl()).isEqualTo("https://res.openai.azure.com");
     }
 
     @Test
     void openai_defaults() {
-        LlmConfig config = LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI).model("gpt-5.4-mini").build();
+        LlmConfig config = LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini");
 
-        assertThat(config.name()).isEqualTo("gpt-5.4-mini");
+        assertThat(config.name()).isEqualTo("mini");
         assertThat(config.baseUrl()).isEqualTo("https://api.openai.com");
         assertThat(config.apiKey()).isNull();
         assertThat(config.defaultTemperature()).isEqualTo(0.7);
@@ -56,7 +54,7 @@ class LlmConfigBuilderTest {
 
     @Test
     void claude_defaults() {
-        LlmConfig config = LlmConfig.builder().provider(StandardLlmModelProvider.ANTHROPIC).model("claude-sonnet-4-6").build();
+        LlmConfig config = LlmConfig.of("sonnet", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6");
 
         assertThat(config.baseUrl()).isEqualTo("https://api.anthropic.com");
         assertThat(config.apiKey()).isNull();
@@ -66,7 +64,7 @@ class LlmConfigBuilderTest {
 
     @Test
     void lm_studio_defaults() {
-        LlmConfig config = LlmConfig.builder().provider(StandardLlmModelProvider.LM_STUDIO).model("qwen").build();
+        LlmConfig config = LlmConfig.of("qwen", StandardLlmModelProvider.LM_STUDIO, "qwen");
 
         assertThat(config.baseUrl()).isEqualTo("http://localhost:1234");
         assertThat(config.apiKey()).isEqualTo("lm-studio");
@@ -76,7 +74,7 @@ class LlmConfigBuilderTest {
 
     @Test
     void ollama_defaults() {
-        LlmConfig config = LlmConfig.builder().provider(StandardLlmModelProvider.OLLAMA).model("llama3").build();
+        LlmConfig config = LlmConfig.of("llama3", StandardLlmModelProvider.OLLAMA, "llama3");
 
         assertThat(config.baseUrl()).isEqualTo("http://localhost:11434");
         assertThat(config.apiKey()).isEqualTo("ollama");
@@ -86,8 +84,8 @@ class LlmConfigBuilderTest {
 
     @Test
     void azure_defaults() {
-        LlmConfig config = LlmConfig.builder().provider(StandardLlmModelProvider.AZURE_OPENAI)
-                .model("my-deployment").baseUrl("https://res.openai.azure.com").build();
+        LlmConfig config = LlmConfig.of("azure", StandardLlmModelProvider.AZURE_OPENAI, "my-deployment")
+                .withBaseUrl("https://res.openai.azure.com");
 
         assertThat(config.model()).isEqualTo("my-deployment");
         assertThat(config.baseUrl()).isEqualTo("https://res.openai.azure.com");
@@ -97,8 +95,8 @@ class LlmConfigBuilderTest {
 
     @Test
     void a_model_of_another_type_has_no_sampling_settings_and_no_window() {
-        LlmConfig config = LlmConfig.builder().provider(StandardLlmModelProvider.ANTHROPIC).model("whisper-1")
-                .type(LlmConfigType.SPEECH_TO_TEXT).build();
+        LlmConfig config = LlmConfig.of("whisper", StandardLlmModelProvider.ANTHROPIC, "whisper-1")
+                .withType(LlmConfigType.SPEECH_TO_TEXT);
 
         assertThat(config.defaultTemperature()).isEqualTo(0.0);
         assertThat(config.maxOutputTokens()).isZero();
@@ -106,34 +104,47 @@ class LlmConfigBuilderTest {
     }
 
     @Test
+    void back_to_chat_the_type_brings_the_chat_defaults_again() {
+        LlmConfig config = LlmConfig.of("sonnet", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withType(LlmConfigType.EMBEDDING).withType(LlmConfigType.CHAT);
+
+        assertThat(config).isEqualTo(LlmConfig.of("sonnet", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withId(config.id()));
+    }
+
+    @Test
+    void an_alias_is_set_with_its_target_and_undone_with_none() {
+        LlmConfig alias = LlmConfig.of("default", StandardLlmModelProvider.OPENAI, "m").withDelegatesTo("luna");
+
+        assertThat(alias.isAlias()).isTrue();
+        assertThat(alias.delegatesTo()).isEqualTo("luna");
+        assertThat(alias.withDelegatesTo(null).isAlias()).isFalse();
+    }
+
+    @Test
     void the_key_is_taken_as_given_a_placeholder_included() {
-        LlmConfig config = LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI).model("m")
-                .apiKey("${OPENAI_API_KEY}").build();
+        LlmConfig config = LlmConfig.of("m", StandardLlmModelProvider.OPENAI, "m").withApiKey("${OPENAI_API_KEY}");
 
         assertThat(config.apiKey()).isEqualTo("${OPENAI_API_KEY}");
     }
 
     @Test
-    void every_setter_wins_over_the_default() {
+    void every_with_method_wins_over_the_default() {
         RetryConfig retry = new RetryConfig(true, 3, 1000, 20000);
         RateLimitConfig rateLimit = new RateLimitConfig(2);
 
-        LlmConfig config = LlmConfig.builder()
-                .name("local")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("qwen")
-                .baseUrl("http://gpu-box:1234")
-                .apiKey("secret")
-                .defaultTemperature(0.2)
-                .maxOutputTokens(1000)
-                .contextWindowTokens(null)
-                .additionalParams(Map.of("reasoning_effort", "low"))
-                .retry(retry)
-                .rateLimit(rateLimit)
-                .type(LlmConfigType.EMBEDDING)
-                .capabilities(Set.of(LlmCapability.VISION))
-                .fallbackModels(List.of("other", " other ", ""))
-                .build();
+        LlmConfig config = LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "qwen")
+                .withType(LlmConfigType.EMBEDDING)
+                .withBaseUrl("http://gpu-box:1234")
+                .withApiKey("secret")
+                .withDefaultTemperature(0.2)
+                .withMaxOutputTokens(1000)
+                .withContextWindowTokens(null)
+                .withAdditionalParams(Map.of("reasoning_effort", "low"))
+                .withRetry(retry)
+                .withRateLimit(rateLimit)
+                .withCapabilities(Set.of(LlmCapability.VISION))
+                .withFallbackModels(List.of("other", " other ", ""));
 
         assertThat(config.name()).isEqualTo("local");
         assertThat(config.provider()).isEqualTo(StandardLlmModelProvider.LM_STUDIO);
@@ -152,9 +163,8 @@ class LlmConfigBuilderTest {
     }
 
     @Test
-    void each_build_gets_a_fresh_id() {
-        LlmConfig.Builder builder = LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI).model("m");
-
-        assertThat(builder.build().id()).isNotEqualTo(builder.build().id());
+    void each_config_gets_a_fresh_id() {
+        assertThat(LlmConfig.of("m", StandardLlmModelProvider.OPENAI, "m").id())
+                .isNotEqualTo(LlmConfig.of("m", StandardLlmModelProvider.OPENAI, "m").id());
     }
 }

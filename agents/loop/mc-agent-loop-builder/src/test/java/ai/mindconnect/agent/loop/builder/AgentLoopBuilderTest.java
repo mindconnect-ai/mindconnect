@@ -87,12 +87,9 @@ class AgentLoopBuilderTest {
         AgentLoop loop = new AgentLoopBuilder().modelGateway(echo).instructions("Go.")
                 .tool(tool("clock"))
                 .skill(SkillDefinition.of("citations", "How to cite.", "Cite like this."))
-                .agent(AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .build())
+                .agent(AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help."))
                 .permissionRule(PermissionRule.deny("skill"), PermissionRule.deny("run_agent"))
                 .build();
 
@@ -138,13 +135,10 @@ class AgentLoopBuilderTest {
             }
         };
         AgentLoop loop = new AgentLoopBuilder().modelGateway(echo)
-                .turnAgent(ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
-                        .name("a")
-                        .description("A.")
-                        .instructions("Go.")
-                        .model("any")
-                        .tools(List.of("ask_user", "bash"))
-                        .build())
+                .turnAgent(ai.mindconnect.agent.loop.domain.AgentDefinition.of("a", "any")
+                        .withDescription("A.")
+                        .withInstructions("Go.")
+                        .withTools(List.of("ask_user", "bash")))
                 .toolResolver(registry)
                 .tool(tool("ask_user"))
                 .build();
@@ -155,11 +149,8 @@ class AgentLoopBuilderTest {
 
     @Test
     void a_model_from_a_config_needs_its_modules_and_says_which() {
-        assertThatThrownBy(() -> new AgentLoopBuilder().model(LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-test")
-                .apiKey("key")
-                .build()))
+        assertThatThrownBy(() -> new AgentLoopBuilder().model(LlmConfig.of("gpt-test", StandardLlmModelProvider.OPENAI, "gpt-test")
+                .withApiKey("key")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("model(LlmConfig...)")
                 .hasMessageContaining("ai.mindconnect:mc-llm-model-standard");

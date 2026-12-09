@@ -89,13 +89,10 @@ WorldClock worldClock() {
 @Bean
 CommandLineRunner askOnce(SessionRuntime runtime) {
     return args -> {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Answers briefly.")
-                .instructions("You answer in one sentence.")
-                .model("openai")
-                .tools("current_time")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
+                .withDescription("Answers briefly.")
+                .withInstructions("You answer in one sentence.")
+                .withTools("current_time");
         Session session = runtime.sessionService().open(SessionSpec.of(assistant));
         System.out.println(runtime.turnService().ask(session.id(), "What time is it in Canberra?"));
     };

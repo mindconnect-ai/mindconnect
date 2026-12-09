@@ -18,24 +18,12 @@ class ModelLabelTest {
 
     @Test
     void a_placeholder_in_the_model_shows_what_it_resolves_to() {
-        configs.save(LlmConfig.builder()
-                .name("openai-default")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("${OPENAI_MODEL:gpt-6-luna}")
-                .apiKey("key")
-                .build());
-        configs.save(LlmConfig.builder()
-                .name("other")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("${OTHER_MODEL:gpt-6-luna}")
-                .apiKey("key")
-                .build());
-        configs.save(LlmConfig.builder()
-                .name("unset")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("${UNSET_MODEL}")
-                .apiKey("key")
-                .build());
+        configs.save(LlmConfig.of("openai-default", StandardLlmModelProvider.OPENAI, "${OPENAI_MODEL:gpt-6-luna}")
+                .withApiKey("key"));
+        configs.save(LlmConfig.of("other", StandardLlmModelProvider.OPENAI, "${OTHER_MODEL:gpt-6-luna}")
+                .withApiKey("key"));
+        configs.save(LlmConfig.of("unset", StandardLlmModelProvider.OPENAI, "${UNSET_MODEL}")
+                .withApiKey("key"));
 
         assertThat(ModelLabel.of(configs, env, "openai-default")).isEqualTo("bonsai-27b");
         assertThat(ModelLabel.of(configs, env, "other")).isEqualTo("gpt-6-luna");
@@ -44,24 +32,16 @@ class ModelLabelTest {
 
     @Test
     void a_config_shows_its_model() {
-        configs.save(LlmConfig.builder()
-                .name("claude-default")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5")
-                .apiKey("key")
-                .build());
+        configs.save(LlmConfig.of("claude-default", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
+                .withApiKey("key"));
 
         assertThat(ModelLabel.of(configs, env, "claude-default")).isEqualTo("claude-sonnet-5");
     }
 
     @Test
     void an_alias_shows_the_model_of_the_config_it_points_at() {
-        configs.save(LlmConfig.builder()
-                .name("claude-default")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5")
-                .apiKey("key")
-                .build());
+        configs.save(LlmConfig.of("claude-default", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
+                .withApiKey("key"));
         configs.save(LlmConfig.alias("agent-default", "claude-default"));
 
         assertThat(ModelLabel.of(configs, env, "agent-default")).isEqualTo("claude-sonnet-5");

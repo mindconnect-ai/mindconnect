@@ -35,16 +35,13 @@ class ManagementBundleTest {
         Scope acme = Scope.of(new Namespace("acme"), anna);
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
-                .model(LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI).model("gpt-6-luna")
-                        .apiKey("not-used").build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey("not-used"))
                 .dataDirectory(data)
                 .build()) {
-            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name("assistant")
-                    .description("Answers for Acme.")
-                    .instructions("You work for Acme.")
-                    .model("any")
-                    .build())));
+            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "any")
+                    .withDescription("Answers for Acme.")
+                    .withInstructions("You work for Acme."))));
             runtime.runIn(acme, () -> {
                 AgentDefinition assistant = runtime.agentManagement().findByName("assistant").orElseThrow().definition();
                 runtime.sessionRuntime().sessionService().open(SessionSpec.of(anna, assistant));

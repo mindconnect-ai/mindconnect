@@ -43,20 +43,14 @@ public final class ApprovalDemo {
 
     public static void main(String[] args) throws IOException {
         Path workspace = Files.createTempDirectory("approval-demo");
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Works in a directory of its own.")
-                .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
-                .model("gpt-6-luna")
-                .tools("file_write", "bash")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Works in a directory of its own.")
+                .withInstructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
+                .withTools("file_write", "bash");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .builtInTools(BuiltInTools.in(workspace))
                 .permissionRule(PermissionRule.ask("bash"))
                 .build()) {

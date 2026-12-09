@@ -27,11 +27,8 @@ public final class RemoteMcpAgentLoopDemo {
 
     public static void main(String[] args) {
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .instructions("Use the DeepWiki tools, then answer in two sentences.")
                 .mcpServer(McpServer.http("deepwiki", "https://mcp.deepwiki.com/mcp"))
                 // An MCP tool asks before it runs; DeepWiki's only read, and this program allows them.

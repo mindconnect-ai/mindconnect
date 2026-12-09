@@ -46,12 +46,8 @@ class PgLlmConfigRepositoryTest {
     @Test
     void aRepositoryBoundToAnotherNamespaceSeesNothing() {
         PgLlmConfigRepository other = new PgLlmConfigRepository(sql, LlmScopeSupplier.fixed("other")).initSchema();
-        LlmConfig config = LlmConfig.builder()
-                .name("claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5")
-                .apiKey("key")
-                .build();
+        LlmConfig config = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
+                .withApiKey("key");
         repo.save(config);
 
         assertThat(other.findById(config.id())).isEmpty();
@@ -79,12 +75,8 @@ class PgLlmConfigRepositoryTest {
 
     @Test
     void savingAgainReplacesTheConfigAndItsName() {
-        LlmConfig first = LlmConfig.builder()
-                .name("local")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("qwen")
-                .baseUrl("http://localhost:1234")
-                .build();
+        LlmConfig first = LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "qwen")
+                .withBaseUrl("http://localhost:1234");
         repo.save(first);
         LlmConfig renamed = new LlmConfig(first.id(), "local-qwen", first.provider(), "qwen-2",
                 first.baseUrl(), first.apiKey(), 0.1, 1024, Map.of(), null, false, null, null, null, null, null, List.of(), null);
@@ -97,18 +89,10 @@ class PgLlmConfigRepositoryTest {
 
     @Test
     void findAllIsSortedByNameAndDeleteRemovesOne() {
-        LlmConfig b = LlmConfig.builder()
-                .name("b-ollama")
-                .provider(StandardLlmModelProvider.OLLAMA)
-                .model("llama3")
-                .baseUrl("http://localhost:11434")
-                .build();
-        LlmConfig a = LlmConfig.builder()
-                .name("a-claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5")
-                .apiKey("key")
-                .build();
+        LlmConfig b = LlmConfig.of("b-ollama", StandardLlmModelProvider.OLLAMA, "llama3")
+                .withBaseUrl("http://localhost:11434");
+        LlmConfig a = LlmConfig.of("a-claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
+                .withApiKey("key");
         repo.save(b);
         repo.save(a);
 
@@ -121,10 +105,8 @@ class PgLlmConfigRepositoryTest {
 
     @Test
     void ofTwoConfigsWithOneNameTheSameOneIsFound_whicheverWasSavedLast() {
-        LlmConfig one = LlmConfig.builder().name("twin").provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5").apiKey("key").build();
-        LlmConfig other = LlmConfig.builder().name("twin").provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-opus-5").apiKey("key").build();
+        LlmConfig one = LlmConfig.of("twin", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5").withApiKey("key");
+        LlmConfig other = LlmConfig.of("twin", StandardLlmModelProvider.ANTHROPIC, "claude-opus-5").withApiKey("key");
         repo.save(one);
         repo.save(other);
         LlmConfig found = repo.findByName("twin").orElseThrow();
@@ -137,12 +119,8 @@ class PgLlmConfigRepositoryTest {
 
     @Test
     void anAliasResolvesThroughThePortsDefaultMethod() {
-        LlmConfig target = LlmConfig.builder()
-                .name("claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5")
-                .apiKey("key")
-                .build();
+        LlmConfig target = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
+                .withApiKey("key");
         repo.save(target);
         repo.save(LlmConfig.alias("agent-default", "claude"));
 

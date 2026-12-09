@@ -36,12 +36,8 @@ class EncryptingLlmConfigRepositoryTest {
     }
 
     private static LlmConfig withKey(String apiKey) {
-        return LlmConfig.builder()
-                .name("test")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-4-6")
-                .apiKey(apiKey)
-                .build();
+        return LlmConfig.of("test", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey(apiKey);
     }
 
     @Test

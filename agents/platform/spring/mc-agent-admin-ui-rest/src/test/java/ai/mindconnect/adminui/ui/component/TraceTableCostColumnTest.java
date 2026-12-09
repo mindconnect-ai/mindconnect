@@ -41,8 +41,7 @@ class TraceTableCostColumnTest {
 
     @Test
     void each_call_is_priced_by_its_config_model_and_day() {
-        configs.save(LlmConfig.builder().name("claude").provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5").apiKey("key").build());
+        configs.save(LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5").withApiKey("key"));
         // From 2026-11-30 (UTC) on, so a call late on the 29th in UTC is not covered.
         prices.save(new LlmPrice(LlmPriceId.random(), "claude", "claude-sonnet-5", LocalDate.parse("2026-11-30"),
                 null, "USD", new BigDecimal("3"), new BigDecimal("15"), new BigDecimal("0.30")));

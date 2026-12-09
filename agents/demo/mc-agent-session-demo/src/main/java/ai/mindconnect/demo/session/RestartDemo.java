@@ -38,13 +38,10 @@ public final class RestartDemo {
 
     public static void main(String[] args) throws IOException {
         Path dataDirectory = Files.createTempDirectory("restart-demo");
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Remembers the conversation and deploys.")
-                .instructions("You are a helpful assistant. When asked to deploy, call the deploy tool. Answer in one short sentence.")
-                .model("gpt-6-luna")
-                .tools("deploy")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Remembers the conversation and deploys.")
+                .withInstructions("You are a helpful assistant. When asked to deploy, call the deploy tool. Answer in one short sentence.")
+                .withTools("deploy");
 
         SessionId sessionId;
         TurnId waitingTurn;
@@ -85,11 +82,8 @@ public final class RestartDemo {
 
     private static SessionRuntime runtimeOver(Path dataDirectory) {
         return new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .tool(Tool.of("deploy", "Deploys a version of the application to an environment.", Schema.object()
                                 .prop("version", Schema.string().description("The version, such as 1.2"))
                                 .prop("environment", Schema.string().description("staging or production"))

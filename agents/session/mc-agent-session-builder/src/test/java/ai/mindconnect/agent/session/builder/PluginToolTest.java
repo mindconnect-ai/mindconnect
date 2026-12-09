@@ -75,22 +75,16 @@ class PluginToolTest {
     @Test
     void every_tool_a_plugin_adds_to_the_offer_is_one_it_names() {
         AtomicReference<PluginRegistry> installed = new AtomicReference<>();
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Leads.")
-                .instructions("You lead.")
-                .model("any")
-                .toolBindings(ToolBinding.deferred("read_pdf"))
-                .subAgents(List.of("helper"))
-                .build();
+        AgentDefinition lead = AgentDefinition.of("lead", "any")
+                .withDescription("Leads.")
+                .withInstructions("You lead.")
+                .withToolBindings(ToolBinding.deferred("read_pdf"))
+                .withSubAgents(List.of("helper"));
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
                 .skill(SkillDefinition.of("refunds", "How refunds go.", "Refund within 30 days."))
-                .agent(AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .build())
+                .agent(AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help."))
                 .plugin(new ToolResultPlugin(), new AttachmentPlugin())
                 .plugin(Plugin.of("probe", installed::set)).build()) {
             Session opened = runtime.sessionService().open(SessionSpec.of(lead));

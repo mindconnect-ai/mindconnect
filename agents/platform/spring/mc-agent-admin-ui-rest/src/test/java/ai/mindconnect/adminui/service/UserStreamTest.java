@@ -174,13 +174,10 @@ class UserStreamTest {
         stream.attach(bob, "bob");
 
         ai.mindconnect.agent.loop.domain.AgentDefinition helper =
-                ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .maxRounds(5)
-                        .build();
+                ai.mindconnect.agent.loop.domain.AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help.")
+                        .withMaxRounds(5);
         SessionId opened = sessions.open(
                 ai.mindconnect.agent.session.domain.SessionSpec.of(UserId.of("alice"), helper)).id();
         assertThat(alice.userArrived.await(5, TimeUnit.SECONDS)).isTrue();

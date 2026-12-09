@@ -33,12 +33,10 @@ class AgentLoopTypedAskLiveTest {
         Tool inStock = Tool.of("in_stock", "How many pieces of an item are in stock.",
                 Schema.object().prop("item", Schema.string().description("the item in the singular")).require("item"),
                 arguments -> "desk".equals(arguments.get("item")) ? "3" : "0");
+        String model = McEnv.get("TEST_OPENAI_MODEL", "gpt-6-luna");
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model(McEnv.get("TEST_OPENAI_MODEL", "gpt-6-luna"))
-                        .apiKey(McEnv.get("OPENAI_API_KEY", ""))
-                        .build())
+                .model(LlmConfig.of(model, StandardLlmModelProvider.OPENAI, model)
+                        .withApiKey(McEnv.get("OPENAI_API_KEY", "")))
                 .instructions("You answer questions about the warehouse. Use the tools.")
                 .tool(inStock)
                 .build()) {

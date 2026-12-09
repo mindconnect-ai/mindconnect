@@ -58,32 +58,23 @@ public final class BackgroundSubAgentDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition researcher = AgentDefinition.builder()
-                .name("researcher")
-                .description("Researches the company archive. Slow.")
-                .instructions("You research with archive_search and answer in two sentences.")
-                .model("gpt-6-luna")
-                .tools("archive_search")
-                .build();
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Answers the user and has research done.")
-                .instructions("""
+        AgentDefinition researcher = AgentDefinition.of("researcher", "gpt-6-luna")
+                .withDescription("Researches the company archive. Slow.")
+                .withInstructions("You research with archive_search and answer in two sentences.")
+                .withTools("archive_search");
+        AgentDefinition lead = AgentDefinition.of("lead", "gpt-6-luna")
+                .withDescription("Answers the user and has research done.")
+                .withInstructions("""
                         You answer the user. Research about the company goes to the sub-agent researcher, which is slow:
                         start it with run_agent and "background": true, then answer whatever else the user asked at once,
                         in the same turn. When a message "[sub-agent session ...]" arrives with the research, report it to
                         the user in two sentences.
                         """)
-                .model("gpt-6-luna")
-                .subAgents("researcher")
-                .build();
+                .withSubAgents("researcher");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .agent(researcher)
                 // Offered only to the agent that names it: the researcher.
                 .tool(MethodTool.of(BackgroundSubAgentDemo::archiveSearch))

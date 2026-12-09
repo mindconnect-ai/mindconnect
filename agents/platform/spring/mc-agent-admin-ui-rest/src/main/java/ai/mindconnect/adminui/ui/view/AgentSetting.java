@@ -66,9 +66,9 @@ public final class AgentSetting {
      * such a tool a description, an alias, parameters or an approval is the user's shaping and stays.
      */
     public static ManagedAgent withTools(ManagedAgent agent, List<ToolBinding> tools, Set<String> derived) {
-        return agent.withDefinition(agent.definition().toBuilder().toolBindings(
+        return agent.withDefinition(agent.definition().withToolBindings(
                 tools.stream().filter(tool -> !derived.contains(tool.name()) || shaped(tool))
-                        .map(ToolBindingId::entry).toList()).build());
+                        .map(ToolBindingId::entry).toList()));
     }
 
     private static boolean shaped(ToolBinding tool) {

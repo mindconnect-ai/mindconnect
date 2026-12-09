@@ -79,27 +79,21 @@ final class RuntimeAgentInvoker implements AgentInvoker {
 
         Optional<ManagedAgent> stored = agents().findByName(name);
         if (stored.isEmpty()) {
-            agents().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name(name)
-                    .description(description == null ? "" : description)
-                    .instructions(instructions == null ? "" : instructions)
-                    .model(model != null ? model : registry.find(DefaultModel.class).map(DefaultModel::configName)
-                            .orElseThrow(() -> new IllegalArgumentException("agentSpec of '" + name
-                                    + "' needs an 'llmConfigName': the installation has no default config")))
-                    .toolBindings(tools)
-                    .build()));
+            String llm = model != null ? model : registry.find(DefaultModel.class).map(DefaultModel::configName)
+                    .orElseThrow(() -> new IllegalArgumentException("agentSpec of '" + name
+                            + "' needs an 'llmConfigName': the installation has no default config"));
+            agents().create(ManagedAgent.of(AgentDefinition.of(name, llm)
+                    .withDescription(description == null ? "" : description)
+                    .withInstructions(instructions == null ? "" : instructions)
+                    .withToolBindings(tools)));
         } else {
             agents().update(stored.get().id(), stored.get().version(), current -> {
                 AgentDefinition before = current.definition();
-                return current.withDefinition(AgentDefinition.builder()
-                        .name(name)
-                        .description(description != null ? description : before.description())
-                        .instructions(instructions != null ? instructions : before.instructions())
-                        .modelSettings(model != null ? ModelSettings.ofModel(model) : before.modelSettings())
-                        .toolBindings(tools)
-                        .maxRounds(before.maxRounds())
-                        .metadata(before.metadata())
-                        .build());
+                return current.withDefinition(before.withName(name)
+                        .withDescription(description != null ? description : before.description())
+                        .withInstructions(instructions != null ? instructions : before.instructions())
+                        .withModelSettings(model != null ? ModelSettings.of(model) : before.modelSettings())
+                        .withToolBindings(tools));
             });
         }
         return name;

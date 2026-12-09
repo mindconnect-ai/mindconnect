@@ -119,13 +119,10 @@ class ToolBindingInLoopTest {
 
     @Test
     void a_sub_agents_binding_is_checked_at_the_build_too() {
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Leads.")
-                .instructions("You lead.")
-                .model("any")
-                .subAgents(List.of("clerk"))
-                .build();
+        AgentDefinition lead = AgentDefinition.of("lead", "any")
+                .withDescription("Leads.")
+                .withInstructions("You lead.")
+                .withSubAgents(List.of("clerk"));
         AgentLoopBuilder builder = new AgentLoopBuilder().modelGateway(new CallingModel("x", Map.of()))
                 .tool(archiveSearch).agent(agent(ToolBinding.of("archive_search").withDescription("Mine."),
                         ToolBinding.of("notes").withFixedParameter("a", 1)))
@@ -137,16 +134,13 @@ class ToolBindingInLoopTest {
 
     @Test
     void a_binding_describes_a_tool_the_loop_offers_of_its_own() {
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Leads.")
-                .instructions("You lead.")
-                .model("any")
-                .subAgents(List.of("clerk"))
-                .toolBindings(
+        AgentDefinition lead = AgentDefinition.of("lead", "any")
+                .withDescription("Leads.")
+                .withInstructions("You lead.")
+                .withSubAgents(List.of("clerk"))
+                .withToolBindings(
                         ToolBinding.of("run_agent").withDescription("Hands a search to the clerk."),
-                        ToolBinding.of("skill").withDescription("Reads a how-to."))
-                .build();
+                        ToolBinding.of("skill").withDescription("Reads a how-to."));
         new AgentLoopBuilder().modelGateway(new CallingModel("x", Map.of())).tool(archiveSearch)
                 .skill(SkillDefinition.of("citations", "How to cite.", "Cite like this."))
                 .agent(agent(ToolBinding.of("archive_search"))).turnAgent(lead).build()
@@ -159,15 +153,12 @@ class ToolBindingInLoopTest {
 
     @Test
     void a_binding_of_a_tool_the_loop_offers_of_its_own_offers_nothing_while_there_is_nothing_to_call() {
-        AgentDefinition loner = AgentDefinition.builder()
-                .name("loner")
-                .description("Alone.")
-                .instructions("You work alone.")
-                .model("any")
-                .toolBindings(
+        AgentDefinition loner = AgentDefinition.of("loner", "any")
+                .withDescription("Alone.")
+                .withInstructions("You work alone.")
+                .withToolBindings(
                         ToolBinding.of("run_agent").withDescription("Hands a search on."),
-                        ToolBinding.of("skill").withDescription("Reads a how-to."))
-                .build();
+                        ToolBinding.of("skill").withDescription("Reads a how-to."));
         new AgentLoopBuilder().modelGateway(new CallingModel("x", Map.of())).tool(archiveSearch)
                 .agent(agent(ToolBinding.of("archive_search"))).turnAgent(loner).build()
                 .ask(new InMemoryTurnJournal(), "Find it.");
@@ -178,16 +169,13 @@ class ToolBindingInLoopTest {
 
     @Test
     void an_alias_of_a_tool_the_loop_offers_of_its_own_replaces_its_name() {
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Leads.")
-                .instructions("You lead.")
-                .model("any")
-                .subAgents(List.of("clerk"))
-                .toolBindings(
+        AgentDefinition lead = AgentDefinition.of("lead", "any")
+                .withDescription("Leads.")
+                .withInstructions("You lead.")
+                .withSubAgents(List.of("clerk"))
+                .withToolBindings(
                         ToolBinding.of("delegate").forTool("run_agent"),
-                        ToolBinding.of("read_howto").forTool("skill"))
-                .build();
+                        ToolBinding.of("read_howto").forTool("skill"));
         new AgentLoopBuilder().modelGateway(new CallingModel("x", Map.of())).tool(archiveSearch)
                 .skill(SkillDefinition.of("citations", "How to cite.", "Cite like this."))
                 .agent(agent(ToolBinding.of("archive_search"))).turnAgent(lead).build()
@@ -209,13 +197,10 @@ class ToolBindingInLoopTest {
     }
 
     private static AgentDefinition agent(ToolBinding... binding) {
-        return AgentDefinition.builder()
-                .name("clerk")
-                .description("Searches.")
-                .instructions("You search.")
-                .model("any")
-                .toolBindings(binding)
-                .build();
+        return AgentDefinition.of("clerk", "any")
+                .withDescription("Searches.")
+                .withInstructions("You search.")
+                .withToolBindings(binding);
     }
 
     private AgentLoop loop(AgentDefinition agent, ModelGateway model) {

@@ -25,12 +25,9 @@ import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 @Timeout(20)
 class SessionRuntimeOnFilesTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.");
 
     /** How many messages each call carried. */
     private final List<Integer> messagesPerCall = new CopyOnWriteArrayList<>();

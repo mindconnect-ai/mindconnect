@@ -63,18 +63,10 @@ class LlmModelProviderBaseUrlTest {
 
     @Test
     void grokAndKimiAreReachedThroughTheOpenAiApi() {
-        assertThat(LlmConfig.builder()
-                .name("grok")
-                .provider(StandardLlmModelProvider.XAI)
-                .model("grok-4")
-                .apiKey("k")
-                .build().baseUrl()).isEqualTo("https://api.x.ai");
-        assertThat(LlmConfig.builder()
-                .name("kimi")
-                .provider(StandardLlmModelProvider.MOONSHOT)
-                .model("kimi-k2-turbo-preview")
-                .apiKey("k")
-                .build().baseUrl())
+        assertThat(LlmConfig.of("grok", StandardLlmModelProvider.XAI, "grok-4")
+                .withApiKey("k").baseUrl()).isEqualTo("https://api.x.ai");
+        assertThat(LlmConfig.of("kimi", StandardLlmModelProvider.MOONSHOT, "kimi-k2-turbo-preview")
+                .withApiKey("k").baseUrl())
                 .isEqualTo("https://api.moonshot.ai");
         assertThat(ProviderModelCatalog.supports(StandardLlmModelProvider.XAI))
                 .as("their model lists are OpenAI-compatible too").isTrue();
@@ -101,25 +93,14 @@ class LlmModelProviderBaseUrlTest {
 
     @Test
     void theFactoriesUseTheSameEndpointsRatherThanTheirOwnCopies() {
-        assertThat(LlmConfig.builder()
-                .name("c")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("m")
-                .apiKey("k")
-                .build().baseUrl())
+        assertThat(LlmConfig.of("c", StandardLlmModelProvider.ANTHROPIC, "m")
+                .withApiKey("k").baseUrl())
                 .isEqualTo(StandardLlmModelProvider.ANTHROPIC.defaultBaseUrl());
-        assertThat(LlmConfig.builder()
-                .provider(StandardLlmModelProvider.MISTRAL)
-                .model("m")
-                .apiKey("k")
-                .build().baseUrl())
+        assertThat(LlmConfig.of("m", StandardLlmModelProvider.MISTRAL, "m")
+                .withApiKey("k").baseUrl())
                 .isEqualTo(StandardLlmModelProvider.MISTRAL.defaultBaseUrl());
-        assertThat(LlmConfig.builder()
-                .name("g")
-                .provider(StandardLlmModelProvider.GOOGLE_GEMINI)
-                .model("m")
-                .apiKey("k")
-                .build().baseUrl())
+        assertThat(LlmConfig.of("g", StandardLlmModelProvider.GOOGLE_GEMINI, "m")
+                .withApiKey("k").baseUrl())
                 .isEqualTo(StandardLlmModelProvider.GOOGLE_GEMINI.defaultBaseUrl());
     }
 }

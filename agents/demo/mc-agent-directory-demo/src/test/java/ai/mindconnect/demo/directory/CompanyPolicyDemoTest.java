@@ -32,13 +32,10 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 @Timeout(30)
 class CompanyPolicyDemoTest {
 
-    private static final AgentDefinition CODER = AgentDefinition.builder()
-            .name("coder")
-            .description("Codes.")
-            .instructions("You code.")
-            .model("any")
-            .tools("file_write", "file_read", "bash")
-            .build();
+    private static final AgentDefinition CODER = AgentDefinition.of("coder", "any")
+            .withDescription("Codes.")
+            .withInstructions("You code.")
+            .withTools("file_write", "file_read", "bash");
 
     @TempDir
     Path home;

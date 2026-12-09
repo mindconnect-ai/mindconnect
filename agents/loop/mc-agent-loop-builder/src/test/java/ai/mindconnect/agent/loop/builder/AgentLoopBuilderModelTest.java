@@ -67,19 +67,13 @@ class AgentLoopBuilderModelTest {
 
     @Test
     void an_agent_runs_on_its_model_and_its_sub_agent_on_its_own() {
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Leads.")
-                .instructions("You lead.")
-                .model("fast")
-                .subAgents(List.of("researcher"))
-                .build();
-        AgentDefinition researcher = AgentDefinition.builder()
-                .name("researcher")
-                .description("Looks things up.")
-                .instructions("You research.")
-                .model("big")
-                .build();
+        AgentDefinition lead = AgentDefinition.of("lead", "fast")
+                .withDescription("Leads.")
+                .withInstructions("You lead.")
+                .withSubAgents(List.of("researcher"));
+        AgentDefinition researcher = AgentDefinition.of("researcher", "big")
+                .withDescription("Looks things up.")
+                .withInstructions("You research.");
 
         String answer = new AgentLoopBuilder()
                 .chatGateway(chatGateway)

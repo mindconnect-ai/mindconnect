@@ -57,7 +57,7 @@ final class SessionRuntimeFactory {
         String defaultModel = part.modelChoice().defaultConfig();
         if (defaultModel != null) {
             // The weakest layer: an agent's own settings, the session's and every resolver's lie over it.
-            registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.ofModel(defaultModel)),
+            registry.contribute(ModelSettingsResolver.class, session -> List.of(ModelSettings.of(defaultModel)),
                     Ordered.LAST);
             registry.provide(DefaultModel.class, () -> new DefaultModel(defaultModel));
         }

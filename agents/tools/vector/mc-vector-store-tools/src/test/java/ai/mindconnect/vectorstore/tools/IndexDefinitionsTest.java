@@ -191,12 +191,8 @@ class IndexDefinitionsTest {
                 new ai.mindconnect.llm.management.port.out.LlmConfigRepository() {
                     @Override public java.util.Optional<ai.mindconnect.llm.management.domain.LlmConfig> findById(ai.mindconnect.llm.management.domain.LlmConfigId id) { return java.util.Optional.empty(); }
                     @Override public java.util.Optional<ai.mindconnect.llm.management.domain.LlmConfig> findByName(String name) {
-                        return java.util.Optional.of(ai.mindconnect.llm.management.domain.LlmConfig.builder()
-                                .name(name)
-                                .provider(StandardLlmModelProvider.LM_STUDIO)
-                                .model("fake")
-                                .baseUrl("http://unused")
-                                .build());
+                        return java.util.Optional.of(ai.mindconnect.llm.management.domain.LlmConfig.of(name, StandardLlmModelProvider.LM_STUDIO, "fake")
+                                .withBaseUrl("http://unused"));
                     }
                     @Override public List<ai.mindconnect.llm.management.domain.LlmConfig> findAll() { return List.of(); }
                     @Override public void save(ai.mindconnect.llm.management.domain.LlmConfig config) { }

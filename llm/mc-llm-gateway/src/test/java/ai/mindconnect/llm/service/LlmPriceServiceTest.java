@@ -29,12 +29,8 @@ class LlmPriceServiceTest {
         configs = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
         prices = new InMemoryLlmPriceRepository(LlmScopeSupplier.local());
         service = new LlmPriceService(prices, configs);
-        configs.save(LlmConfig.builder()
-                .name("claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5")
-                .apiKey("key")
-                .build());
+        configs.save(LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5")
+                .withApiKey("key"));
         configs.save(LlmConfig.alias("default", "claude"));
     }
 

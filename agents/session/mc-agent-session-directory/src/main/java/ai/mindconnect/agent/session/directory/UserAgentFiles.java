@@ -29,8 +29,8 @@ final class UserAgentFiles implements SessionSubAgentSource {
     @Override
     public List<AgentDefinition> subAgents(AgentDefinition caller, Session session) {
         return new DirectoryAgentResolver(directory, () -> caller.modelSettings().model()).all().stream()
-                .map(file -> ProjectAgentFiles.narrowed(file, caller).toBuilder()
-                        .metadata(SubAgentToolResolver.ORIGIN, ORIGIN).build())
+                .map(file -> ProjectAgentFiles.narrowed(file, caller)
+                        .withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
                 .toList();
     }
 }

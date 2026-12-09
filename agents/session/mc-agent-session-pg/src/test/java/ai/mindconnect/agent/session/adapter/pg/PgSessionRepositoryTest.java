@@ -31,15 +31,12 @@ import ai.mindconnect.jdbc.Sql;
 class PgSessionRepositoryTest {
 
     private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
-            AgentDefinition.builder()
-                    .name("helper")
-                    .description("Helps.")
-                    .instructions("You help.")
-                    .model("small")
-                    .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")))
-                    .maxRounds(5)
-                    .metadata("memory", Map.of("strategy", "compact"))
-                    .build(),
+            AgentDefinition.of("helper", "small")
+                    .withDescription("Helps.")
+                    .withInstructions("You help.")
+                    .withToolBindings(List.of(ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")))
+                    .withMaxRounds(5)
+                    .withMetadata("memory", Map.of("strategy", "compact")),
             Map.of("cwd", "/tmp/project"), Instant.parse("2026-11-23T10:00:00Z"));
 
     private Sql sql;

@@ -27,14 +27,11 @@ import ai.mindconnect.plugin.PluginRegistry;
 /** What every template has with no plugin at all, and what the core counts with when nobody counts better. */
 class InstructionRendererTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("planner")
-            .description("Plans.")
-            .instructions("You plan.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("planner", "any")
+            .withDescription("Plans.")
+            .withInstructions("You plan.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5);
 
     /** The variables a template was rendered with. */
     private final Map<String, Object> seen = new HashMap<>();

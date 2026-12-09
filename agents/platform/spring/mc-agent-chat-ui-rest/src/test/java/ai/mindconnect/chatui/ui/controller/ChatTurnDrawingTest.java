@@ -72,30 +72,21 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 class ChatTurnDrawingTest {
 
     private static final UserId ALICE = UserId.of("alice");
-    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
-            .name("operator")
-            .description("Runs commands.")
-            .instructions("You operate.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("slow"), ToolBinding.of("echo"), ToolBinding.of("hold"), ToolBinding.of("ask_user")))
-            .maxRounds(5)
-            .build();
-    private static final AgentDefinition HELPER = AgentDefinition.builder()
-            .name("helper")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("slow")))
-            .maxRounds(5)
-            .build();
-    private static final AgentDefinition LEAD = AgentDefinition.builder()
-            .name("lead")
-            .description("Delegates.")
-            .instructions("You delegate.")
-            .model("any")
-            .maxRounds(5)
-            .subAgents(List.of("helper"))
-            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
+            .withDescription("Runs commands.")
+            .withInstructions("You operate.")
+            .withToolBindings(List.of(ToolBinding.of("slow"), ToolBinding.of("echo"), ToolBinding.of("hold"), ToolBinding.of("ask_user")))
+            .withMaxRounds(5);
+    private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withToolBindings(List.of(ToolBinding.of("slow")))
+            .withMaxRounds(5);
+    private static final AgentDefinition LEAD = AgentDefinition.of("lead", "any")
+            .withDescription("Delegates.")
+            .withInstructions("You delegate.")
+            .withMaxRounds(5)
+            .withSubAgents(List.of("helper"));
 
     @TempDir
     Path dir;

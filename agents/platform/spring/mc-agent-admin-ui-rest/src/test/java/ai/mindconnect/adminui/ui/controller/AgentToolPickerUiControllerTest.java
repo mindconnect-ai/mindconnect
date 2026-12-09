@@ -48,13 +48,10 @@ class AgentToolPickerUiControllerTest {
     @BeforeEach
     void setUp() {
         agents = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))));
-        scout = agents.create(ManagedAgent.of(AgentDefinition.builder()
-                .name("Scout")
-                .description("A test agent")
-                .instructions("prompt")
-                .model("any")
-                .maxRounds(5)
-                .build()));
+        scout = agents.create(ManagedAgent.of(AgentDefinition.of("Scout", "any")
+                .withDescription("A test agent")
+                .withInstructions("prompt")
+                .withMaxRounds(5)));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, NoSessionManagement::new);
@@ -92,7 +89,7 @@ class AgentToolPickerUiControllerTest {
 
     private void bind(ToolBinding... tools) {
         agents.update(scout.id(), agents.findAgent(scout.id()).orElseThrow().version(),
-                a -> a.withDefinition(a.definition().toBuilder().toolBindings(List.of(tools)).build()));
+                a -> a.withDefinition(a.definition().withToolBindings(List.of(tools))));
     }
 
     @Test

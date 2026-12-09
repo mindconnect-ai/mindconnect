@@ -142,7 +142,7 @@ also create and edit configs from the **LLM Configs** screen.
 An application on the Spring starter (`mc-agent-starter-bundle`) can state its configs in
 `application.yaml`, under `mindconnect.llm.configs`, one entry per config, keyed by its name. They are
 read beside the stored configs (admin UI, seeds, REST API, code) and never written to the store. Every
-key but the provider and the model is optional and has the same default as in `LlmConfig.builder()`:
+key but the provider and the model is optional and has the same default as in `LlmConfig.of(name, provider, model)`:
 
 ```yaml title="application.yaml"
 mindconnect:

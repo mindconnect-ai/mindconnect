@@ -30,19 +30,13 @@ public final class FollowUpDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Compares vendors.")
-                .instructions("You compare vendors of office chairs. Vendor A sells at 120 euros, vendor B at 95, vendor C at 80.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Compares vendors.")
+                .withInstructions("You compare vendors of office chairs. Vendor A sells at 120 euros, vendor B at 95, vendor C at 80.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             String compare = "Compare the three vendors by price, one line each.";

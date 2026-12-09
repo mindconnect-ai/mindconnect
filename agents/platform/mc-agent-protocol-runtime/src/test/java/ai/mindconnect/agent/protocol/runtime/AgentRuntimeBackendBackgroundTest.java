@@ -63,22 +63,16 @@ class AgentRuntimeBackendBackgroundTest {
 
     @Test
     void a_background_sub_agent_that_asks_does_not_settle_the_response_of_the_turn_above_it() throws Exception {
-        fixture.agent(AgentDefinition.builder()
-                .name("operator")
-                .description("Operates.")
-                .instructions(OPERATES)
-                .model("any")
-                .toolBindings(List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))))
-                .maxRounds(5)
-                .build());
-        fixture.agent(AgentDefinition.builder()
-                .name("lead")
-                .description("Delegates.")
-                .instructions(LEADS)
-                .model("any")
-                .maxRounds(5)
-                .subAgents(List.of("operator"))
-                .build());
+        fixture.agent(AgentDefinition.of("operator", "any")
+                .withDescription("Operates.")
+                .withInstructions(OPERATES)
+                .withToolBindings(List.of(new ToolBinding(ECHO, false, Map.of("needsApproval", true))))
+                .withMaxRounds(5));
+        fixture.agent(AgentDefinition.of("lead", "any")
+                .withDescription("Delegates.")
+                .withInstructions(LEADS)
+                .withMaxRounds(5)
+                .withSubAgents(List.of("operator")));
         AgentRuntimeBackend backend = fixture.backend(() -> UserId.of("alice"));
         Session session = backend.sessions().open("lead");
         CompletableFuture<Void> operatorWaits = new CompletableFuture<>();
@@ -104,23 +98,17 @@ class AgentRuntimeBackendBackgroundTest {
     @Test
     void a_response_whose_turn_waits_lists_only_what_its_turn_waits_for() throws Exception {
         ToolBinding asking = new ToolBinding(ECHO, false, Map.of("needsApproval", true));
-        fixture.agent(AgentDefinition.builder()
-                .name("operator")
-                .description("Operates.")
-                .instructions(OPERATES)
-                .model("any")
-                .toolBindings(List.of(asking))
-                .maxRounds(5)
-                .build());
-        fixture.agent(AgentDefinition.builder()
-                .name("lead")
-                .description("Delegates.")
-                .instructions(LEADS)
-                .model("any")
-                .toolBindings(List.of(asking))
-                .maxRounds(5)
-                .subAgents(List.of("operator"))
-                .build());
+        fixture.agent(AgentDefinition.of("operator", "any")
+                .withDescription("Operates.")
+                .withInstructions(OPERATES)
+                .withToolBindings(List.of(asking))
+                .withMaxRounds(5));
+        fixture.agent(AgentDefinition.of("lead", "any")
+                .withDescription("Delegates.")
+                .withInstructions(LEADS)
+                .withToolBindings(List.of(asking))
+                .withMaxRounds(5)
+                .withSubAgents(List.of("operator")));
         AgentRuntimeBackend backend = fixture.backend(() -> UserId.of("alice"));
         Session session = backend.sessions().open("lead");
         CompletableFuture<Void> operatorWaits = new CompletableFuture<>();

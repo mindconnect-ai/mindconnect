@@ -50,12 +50,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 class PropertyLlmConfigTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Answers.")
-            .instructions("You answer.")
-            .model("luna")
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "luna")
+            .withDescription("Answers.")
+            .withInstructions("You answer.");
 
     @TempDir
     Path dataDirectory;

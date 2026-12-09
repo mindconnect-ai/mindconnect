@@ -17,12 +17,8 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void aConfigWithoutFallbacksHasAnEmptyListRatherThanNull() {
-        LlmConfig config = LlmConfig.builder()
-                .name("claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-4-6")
-                .apiKey("key")
-                .build();
+        LlmConfig config = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key");
 
         assertThat(config.fallbackModels()).isEmpty();
         assertThat(config.hasFallbackModels()).isFalse();
@@ -30,12 +26,8 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void blankAndDuplicateNamesAreDroppedAndOrderIsKept() {
-        LlmConfig config = LlmConfig.builder()
-                .name("claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-4-6")
-                .apiKey("key")
-                .build()
+        LlmConfig config = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key")
                 .withFallbackModels(Arrays.asList(" gpt ", "", null, "gemini", "gpt"));
 
         assertThat(config.fallbackModels()).containsExactly("gpt", "gemini");
@@ -44,12 +36,8 @@ class LlmConfigFallbackModelsTest {
 
     @Test
     void fallbackModelsSurviveAJsonRoundTrip() throws Exception {
-        LlmConfig config = LlmConfig.builder()
-                .name("claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-4-6")
-                .apiKey("key")
-                .build()
+        LlmConfig config = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                .withApiKey("key")
                 .withFallbackModels(List.of("gpt-default", "gemini-default"));
 
         String serialised = json.writeValueAsString(config);

@@ -36,23 +36,17 @@ public final class ImageDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Looks at pictures.")
-                .instructions("You answer in one sentence.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Looks at pictures.")
+                .withInstructions("You answer in one sentence.");
         ContentPart.Image triangle;
         try (InputStream png = ImageDemo.class.getResourceAsStream("/triangle.png")) {
             triangle = ContentPart.Image.of(png.readAllBytes(), "image/png");
         }
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             System.out.println("> " + QUESTION + " [image attached]");

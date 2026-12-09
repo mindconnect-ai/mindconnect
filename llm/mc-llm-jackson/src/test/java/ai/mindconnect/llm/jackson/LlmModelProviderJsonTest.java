@@ -19,12 +19,8 @@ class LlmModelProviderJsonTest {
 
     @Test
     void oneOfOursIsWrittenAsItsIdAndReadBackAsTheSameConstant() throws Exception {
-        LlmConfig config = LlmConfig.builder()
-                .name("claude")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-opus")
-                .apiKey("${ANTHROPIC_API_KEY}")
-                .build();
+        LlmConfig config = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-opus")
+                .withApiKey("${ANTHROPIC_API_KEY}");
 
         String json = mapper.writeValueAsString(config);
         LlmConfig read = mapper.readValue(json, LlmConfig.class);

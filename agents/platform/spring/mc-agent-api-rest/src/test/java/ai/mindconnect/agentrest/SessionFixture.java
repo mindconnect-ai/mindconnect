@@ -35,13 +35,10 @@ import ai.mindconnect.plugin.PluginRegistry;
 /** A runtime that knows sessions and nothing else: what a test of session access needs. */
 public final class SessionFixture {
 
-    private static final AgentDefinition HELPER = AgentDefinition.builder()
-            .name("helper")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     private final DefaultSessionStore store;
     private final SessionManagement management;

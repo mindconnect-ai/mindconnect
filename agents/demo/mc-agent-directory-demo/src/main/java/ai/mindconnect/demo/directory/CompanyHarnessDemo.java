@@ -53,23 +53,17 @@ public final class CompanyHarnessDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        AgentDefinition companyCoder = AgentDefinition.builder()
-                .name("company-coder")
-                .description("The company's coding agent.")
-                .instructions("""
+        AgentDefinition companyCoder = AgentDefinition.of("company-coder", "gpt-6-luna")
+                .withDescription("The company's coding agent.")
+                .withInstructions("""
                         You are the coding agent of ACME. House rules: look up every ticket a request names before
                         you answer, never guess its state, and load a skill before doing what it is for.""")
-                .model("gpt-6-luna")
-                .tools("look_up_ticket", "bash", "file_read", "file_list", "grep")
-                .build();
+                .withTools("look_up_ticket", "bash", "file_read", "file_list", "grep");
 
         Path workingDirectory = Files.createTempDirectory("project");
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .home(Files.createTempDirectory("home"))
                 .agent(companyCoder)
                 // Beside the built-in tools.

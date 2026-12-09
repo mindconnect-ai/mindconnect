@@ -115,20 +115,28 @@ final class LlmConfigPropertyReader {
         if (entry.baseUrl() == null && provider.defaultBaseUrl() == null) {
             throw new IllegalStateException(key + ".base-url is missing: " + provider.id() + " has no default");
         }
-        LlmConfig.Builder builder = LlmConfig.builder().name(name).provider(provider).model(entry.model())
-                .baseUrl(entry.baseUrl()).apiKey(entry.apiKey()).capabilities(entry.capabilities())
-                .fallbackModels(entry.fallbackModels());
-        Optional.ofNullable(entry.type()).ifPresent(builder::type);
-        Optional.ofNullable(entry.defaultTemperature()).ifPresent(builder::defaultTemperature);
-        Optional.ofNullable(entry.maxOutputTokens()).ifPresent(builder::maxOutputTokens);
-        Optional.ofNullable(entry.contextWindowTokens()).ifPresent(builder::contextWindowTokens);
-        Optional.ofNullable(entry.additionalParams()).ifPresent(params -> builder.additionalParams(Map.copyOf(params)));
-        Optional.ofNullable(entry.retry()).ifPresent(retry -> builder.retry(RetryConfig.fromJson(retry.enabled(),
-                retry.maxAttempts(), retry.baseBackoffMillis(), retry.maxBackoffMillis())));
-        Optional.ofNullable(entry.rateLimit()).ifPresent(limit -> builder.rateLimit(RateLimitConfig.of(
-                limit.maxConcurrentRequests() != null ? limit.maxConcurrentRequests()
-                        : RateLimitConfig.DEFAULT_MAX_CONCURRENT_REQUESTS)));
-        return builder.build().withId(id);
+        // The type first: it sets the sampling defaults of its kind, which the entry may then override.
+        LlmConfig config = LlmConfig.of(name, provider, entry.model()).withId(id)
+                .withType(entry.type())
+                .withCapabilities(entry.capabilities())
+                .withFallbackModels(entry.fallbackModels());
+        if (entry.baseUrl() != null) config = config.withBaseUrl(entry.baseUrl());
+        if (entry.apiKey() != null) config = config.withApiKey(entry.apiKey());
+        if (entry.defaultTemperature() != null) config = config.withDefaultTemperature(entry.defaultTemperature());
+        if (entry.maxOutputTokens() != null) config = config.withMaxOutputTokens(entry.maxOutputTokens());
+        if (entry.contextWindowTokens() != null) config = config.withContextWindowTokens(entry.contextWindowTokens());
+        if (entry.additionalParams() != null) config = config.withAdditionalParams(Map.copyOf(entry.additionalParams()));
+        if (entry.retry() != null) {
+            Retry retry = entry.retry();
+            config = config.withRetry(RetryConfig.fromJson(retry.enabled(), retry.maxAttempts(),
+                    retry.baseBackoffMillis(), retry.maxBackoffMillis()));
+        }
+        if (entry.rateLimit() != null) {
+            Integer limit = entry.rateLimit().maxConcurrentRequests();
+            config = config.withRateLimit(RateLimitConfig.of(
+                    limit != null ? limit : RateLimitConfig.DEFAULT_MAX_CONCURRENT_REQUESTS));
+        }
+        return config;
     }
 
     private static Entry aliasOnly(String delegatesTo) {

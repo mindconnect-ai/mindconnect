@@ -43,14 +43,11 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 class SubAgentConversationTest {
 
     private static final String OPERATES = "You operate.";
-    private static final AgentDefinition LEAD = AgentDefinition.builder()
-            .name("lead")
-            .description("Delegates.")
-            .instructions("You lead.")
-            .model("any")
-            .maxRounds(5)
-            .subAgents(List.of("operator"))
-            .build();
+    private static final AgentDefinition LEAD = AgentDefinition.of("lead", "any")
+            .withDescription("Delegates.")
+            .withInstructions("You lead.")
+            .withMaxRounds(5)
+            .withSubAgents(List.of("operator"));
 
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final ScriptedModel operator = new ScriptedModel();
@@ -161,15 +158,12 @@ class SubAgentConversationTest {
     }
 
     private SessionRuntime runtime(String memory, int maxRounds) {
-        AgentDefinition operatorAgent = AgentDefinition.builder()
-                .name("operator")
-                .description("Runs commands.")
-                .instructions(OPERATES)
-                .model("any")
-                .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.of("date")))
-                .maxRounds(maxRounds)
-                .metadata("memory", Map.of("strategy", memory))
-                .build();
+        AgentDefinition operatorAgent = AgentDefinition.of("operator", "any")
+                .withDescription("Runs commands.")
+                .withInstructions(OPERATES)
+                .withToolBindings(List.of(ToolBinding.of("bash"), ToolBinding.of("date")))
+                .withMaxRounds(maxRounds)
+                .withMetadata("memory", Map.of("strategy", memory));
         return new SessionRuntimeBuilder().registry(registry).modelGateway(model).agent(operatorAgent)
                 .tool(Tool.of(new ToolDefinition("bash", "Runs bash.", Map.of("type", "object")), call -> "ran bash"))
                 .tool(Tool.of(new ToolDefinition("date", "Tells the date.", Map.of("type", "object")),

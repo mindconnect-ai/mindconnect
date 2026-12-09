@@ -23,11 +23,8 @@ static final class Warehouse {
 }
 
 try (AgentLoop loop = new AgentLoopBuilder()
-        .model(LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey(System.getenv("OPENAI_API_KEY"))
-                .build())
+        .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
         .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
         .tool(MethodTool.of(warehouse::inStock))
         .build()) {
@@ -44,7 +41,7 @@ There are 15 chairs and desks together in stock.
 
 - The tool is named after the method in snake case (`in_stock`); its schema comes from the signature.
   `MethodToolResolver.of(object)` hands every `@ToolMethod` of an object to the loop at once.
-- `LlmConfig.builder()` takes provider and model and fills in the rest; nothing reads the environment
+- `LlmConfig.of(name, provider, model)` fills in the rest from the provider; nothing reads the environment
   by itself, the program hands over the key.
 - Given instructions and no agent, the loop may use every tool, skill and agent it was given; given a
   turn agent (`turnAgent(...)`), the agent takes the share it names. `agent(...)` registers agents the

@@ -34,11 +34,8 @@ public final class McpAgentLoopDemo {
         Files.writeString(workspace.resolve("todo.txt"), "water the plants\nanswer the mail\n");
 
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .instructions("You work in the directory " + workspace + ". Use absolute paths with the tools, "
                         + "then answer in one sentence.")
                 .mcpServer(McpServer.process("fs", "npx", "-y", "@modelcontextprotocol/server-filesystem",

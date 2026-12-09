@@ -132,23 +132,17 @@ class InterruptionMessageTest {
 
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
-    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
-            .name("operator")
-            .description("Runs commands.")
-            .instructions(OPERATES)
-            .model("any")
-            .toolBindings(ToolBinding.allOf("bash", "hold"))
-            .maxRounds(5)
-            .build();
-    private static final AgentDefinition BOSS = AgentDefinition.builder()
-            .name("boss")
-            .description("Delegates.")
-            .instructions(LEADS)
-            .model("any")
-            .toolBindings(ToolBinding.allOf("bash", "echo", "hold", "crash", "stubborn", "twice", "ask_user"))
-            .maxRounds(8)
-            .subAgents(List.of("operator"))
-            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
+            .withDescription("Runs commands.")
+            .withInstructions(OPERATES)
+            .withToolBindings(ToolBinding.allOf("bash", "hold"))
+            .withMaxRounds(5);
+    private static final AgentDefinition BOSS = AgentDefinition.of("boss", "any")
+            .withDescription("Delegates.")
+            .withInstructions(LEADS)
+            .withToolBindings(ToolBinding.allOf("bash", "echo", "hold", "crash", "stubborn", "twice", "ask_user"))
+            .withMaxRounds(8)
+            .withSubAgents(List.of("operator"));
 
     private final ScriptedGateway model = new ScriptedGateway();
     /** What outlives a runtime: the tasks, the sessions and their messages. */

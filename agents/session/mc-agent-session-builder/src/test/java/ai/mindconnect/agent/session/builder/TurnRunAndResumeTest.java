@@ -53,14 +53,11 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 @Timeout(20)
 class TurnRunAndResumeTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5);
 
     /** The model's next steps: an answer, or a failure to throw; each after a pause, so the wait begins first. */
     private final Deque<Object> script = new ArrayDeque<>();

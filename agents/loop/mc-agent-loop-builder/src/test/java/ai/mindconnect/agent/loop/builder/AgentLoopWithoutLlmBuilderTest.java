@@ -37,8 +37,8 @@ class AgentLoopWithoutLlmBuilderTest {
     @Test
     void a_model_from_a_config_says_the_llm_builder_module_is_missing() {
         assertNotOnClassPath();
-        LlmConfig config = LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI).model("gpt-test")
-                .apiKey("key").build();
+        LlmConfig config = LlmConfig.of("gpt-test", StandardLlmModelProvider.OPENAI, "gpt-test")
+                .withApiKey("key");
 
         assertThatThrownBy(() -> new AgentLoopBuilder().model(config))
                 .isInstanceOf(IllegalStateException.class)

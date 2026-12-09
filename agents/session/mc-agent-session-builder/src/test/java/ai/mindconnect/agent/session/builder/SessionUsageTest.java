@@ -27,18 +27,12 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Timeout(20)
 class SessionUsageTest {
 
-    private static final AgentDefinition RESEARCHER = AgentDefinition.builder()
-            .name("researcher")
-            .description("Researches.")
-            .instructions("You research.")
-            .modelSettings(ModelSettings.ofModel("small"))
-            .build();
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .modelSettings(ModelSettings.ofModel("fast"))
-            .build();
+    private static final AgentDefinition RESEARCHER = AgentDefinition.of("researcher", "small")
+            .withDescription("Researches.")
+            .withInstructions("You research.");
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "fast")
+            .withDescription("Helps.")
+            .withInstructions("You help.");
 
     private final ScriptedModel researcher = new ScriptedModel().usage(50, 5).answer("Found it.");
     private final ScriptedModel model = new ScriptedModel().forAgent("You research", researcher);
@@ -57,7 +51,7 @@ class SessionUsageTest {
         model.usage(100, 10).answer("First.").usage(200, 20).answer("Second.");
         Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT));
         runtime.turnService().ask(session.id(), "One?");
-        sessionService.changeAgent(session.id(), ASSISTANT.toBuilder().modelSettings(ModelSettings.ofModel("strong")).build());
+        sessionService.changeAgent(session.id(), ASSISTANT.withModelSettings(ModelSettings.of("strong")));
 
         runtime.turnService().ask(session.id(), "Two?");
 
@@ -73,7 +67,7 @@ class SessionUsageTest {
         model.usage(100, 10)
                 .callTool("run_agent", Map.of("name", "researcher", "message", "Find SUP-42."))
                 .answer("It is found.");
-        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT.toBuilder().subAgents(List.of("researcher")).build()));
+        Session session = runtime.sessionService().open(SessionSpec.of(ASSISTANT.withSubAgents(List.of("researcher"))));
 
         runtime.turnService().ask(session.id(), "Where is SUP-42?");
 

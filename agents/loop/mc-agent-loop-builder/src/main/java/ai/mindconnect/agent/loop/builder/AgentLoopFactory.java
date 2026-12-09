@@ -99,8 +99,7 @@ final class AgentLoopFactory {
                 BoundToolResolver.of(choice.bindings(), listed), only(own, name -> !aliasedAway(choice.bindings(), name)));
         // What a sub-agent leaves open of its model settings it runs with its caller's, as in a session.
         LoopAgentRunner runner = new LoopAgentRunner(callable,
-                subAgent -> loopFor(subAgent.toBuilder().modelSettings(subAgent.modelSettings().over(settings))
-                        .build()));
+                subAgent -> loopFor(subAgent.withModelSettings(subAgent.modelSettings().over(settings))));
         return new DefaultAgentLoop(new DefaultAgentRound(model,
                 new SynchronousToolExecutor(offered, runner, name -> decision(choice, name,
                         () -> offered.resolve(name).map(Tool::needsApproval).orElse(false))),

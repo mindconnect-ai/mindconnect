@@ -31,21 +31,15 @@ public final class ModelCallHookDemo {
 
     public static void main(String[] args) {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .plugin(Plugin.before(SessionHook.MODEL_CALL,
                         call -> BeforeOutcome.proceed(call.with(inGerman(call.prompt())))))
                 .build()) {
 
-            AgentDefinition assistant = AgentDefinition.builder()
-                    .name("assistant")
-                    .description("Answers questions.")
-                    .instructions("Answer in one sentence.")
-                    .model("gpt-6-luna")
-                    .build();
+            AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                    .withDescription("Answers questions.")
+                    .withInstructions("Answer in one sentence.");
             Session session = runtime.sessionService().open(SessionSpec.of(assistant));
             runtime.turnService().run(TurnRequest.text(session.id(), "What is the capital of France?"));
             System.out.println("Stored in the session:");

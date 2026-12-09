@@ -95,21 +95,15 @@ public final class ProjectDirectoryDemo {
                 }
                 """);
 
-        AgentDefinition coder = AgentDefinition.builder()
-                .name("coder")
-                .description("Changes code in the working directory.")
-                .instructions("You are a coding agent. Follow the instructions of the user and of the project, and load "
+        AgentDefinition coder = AgentDefinition.of("coder", "gpt-6-luna")
+                .withDescription("Changes code in the working directory.")
+                .withInstructions("You are a coding agent. Follow the instructions of the user and of the project, and load "
                         + "a skill before doing what it is for.")
-                .model("gpt-6-luna")
-                .tools("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob")
-                .build();
+                .withTools("bash", "file_read", "file_write", "file_edit", "file_list", "grep", "glob");
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .home(home)
                 // Commands and file changes ask unless allowed; this project is a temporary directory.
                 .permissionRule(PermissionRule.allow("bash"), PermissionRule.allow("file_write"),

@@ -49,7 +49,7 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
                 .map(working -> new DirectoryAgentResolver(working.resolve(ProjectAgentPlugin.AGENT_DIRECTORY),
                         () -> caller.modelSettings().model()).all()
                         .stream()
-                        .map(file -> narrowed(file, caller).toBuilder().metadata(SubAgentToolResolver.ORIGIN, ORIGIN).build())
+                        .map(file -> narrowed(file, caller).withMetadata(SubAgentToolResolver.ORIGIN, ORIGIN))
                         .toList())
                 .orElse(List.of());
     }
@@ -68,18 +68,16 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
         if (caller.metadata().containsKey(AgentDefinition.AGENT_ID)) {
             metadata.put(AgentDefinition.AGENT_ID, caller.metadata().get(AgentDefinition.AGENT_ID));
         }
-        return AgentDefinition.builder()
-                .name(file.name())
-                .description(file.description())
-                .instructions(file.instructions())
-                .modelSettings(new ModelSettings(model, callers.temperature(), callers.maxOutputTokens(),
-                        reasoningEffort != null ? reasoningEffort : callers.reasoningEffort(), callers.extra()))
-                .toolBindings(narrowed(caller.tools(), listed(file, "tools"), listed(file, "disallowedtools")))
-                .maxRounds(caller.maxRounds())
-                .metadata(metadata)
-                .subAgents(caller.subAgents().stream()
-                        .filter(name -> !name.equalsIgnoreCase(file.name())).toList())
-                .build();
+        return AgentDefinition.of(file.name(), model)
+                .withDescription(file.description())
+                .withInstructions(file.instructions())
+                .withModelSettings(callers.withModel(model)
+                        .withReasoningEffort(reasoningEffort != null ? reasoningEffort : callers.reasoningEffort()))
+                .withToolBindings(narrowed(caller.tools(), listed(file, "tools"), listed(file, "disallowedtools")))
+                .withMaxRounds(caller.maxRounds())
+                .withMetadata(metadata)
+                .withSubAgents(caller.subAgents().stream()
+                        .filter(name -> !name.equalsIgnoreCase(file.name())).toList());
     }
 
     /** A list field of the file as it was written; {@code null} when the file has no such field. */

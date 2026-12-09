@@ -36,13 +36,10 @@ class SessionTypedAskTest {
 
     record Stock(String item, int count, List<String> warehouses) { }
 
-    private static final AgentDefinition CLERK = AgentDefinition.builder()
-            .name("clerk")
-            .description("Knows the stock.")
-            .instructions("You answer questions about the warehouse.")
-            .model("any")
-            .tools("in_stock")
-            .build();
+    private static final AgentDefinition CLERK = AgentDefinition.of("clerk", "any")
+            .withDescription("Knows the stock.")
+            .withInstructions("You answer questions about the warehouse.")
+            .withTools("in_stock");
 
     private final ScriptedModel model = new ScriptedModel();
 
@@ -130,7 +127,7 @@ class SessionTypedAskTest {
     @Test
     void a_turn_that_waits_for_an_approval_is_thrown_as_the_untyped_ask_throws_it() {
         model.callTool("in_stock", Map.of("item", "desk"));
-        AgentDefinition careful = CLERK.toBuilder().toolBindings(ToolBinding.of("in_stock").withNeedsApproval(true)).build();
+        AgentDefinition careful = CLERK.withToolBindings(ToolBinding.of("in_stock").withNeedsApproval(true));
 
         try (SessionRuntime runtime = runtime()) {
             TurnNotCompletedException waiting = catchThrowableOfType(TurnNotCompletedException.class,
@@ -146,7 +143,7 @@ class SessionTypedAskTest {
     void ask_with_a_type_and_an_answerer_answers_the_approval_and_returns_the_value() {
         model.callTool("in_stock", Map.of("item", "desk"))
                 .callTool(TurnHistory.ANSWER_TOOL, Map.of("item", "desk", "count", 3, "warehouses", List.of("Bremen")));
-        AgentDefinition careful = CLERK.toBuilder().toolBindings(ToolBinding.of("in_stock").withNeedsApproval(true)).build();
+        AgentDefinition careful = CLERK.withToolBindings(ToolBinding.of("in_stock").withNeedsApproval(true));
         List<String> asked = new ArrayList<>();
 
         try (SessionRuntime runtime = runtime()) {
@@ -168,7 +165,7 @@ class SessionTypedAskTest {
 
         try (SessionRuntime runtime = runtime()) {
             TurnNotCompletedException capped = catchThrowableOfType(TurnNotCompletedException.class,
-                    () -> runtime.turnService().run(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(CLERK.toBuilder().maxRounds(1).build())).id(), "How many?")
+                    () -> runtime.turnService().run(TurnRequest.text(runtime.sessionService().open(SessionSpec.of(CLERK.withMaxRounds(1))).id(), "How many?")
                             .answerAs(Stock.class)).answer(Stock.class));
 
             assertThat(capped.outcome().incompleteReason()).contains(TurnOutcome.IncompleteReason.MAX_ROUNDS);

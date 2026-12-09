@@ -26,13 +26,10 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 @Timeout(60)
 class DataDirectoryTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     @TempDir
     Path directory;

@@ -42,13 +42,13 @@ public interface LlmModelProvider {
     /** The additional-parameter fields this provider's chat model understands. */
     List<AdditionalParamSpec> additionalParams();
 
-    /** The output-token cap a chat config of this provider gets from {@link LlmConfig#builder()} when it sets none. */
+    /** The output-token cap a chat config of this provider gets from {@link LlmConfig#of} when it sets none. */
     default int defaultMaxOutputTokens() {
         return 4096;
     }
 
     /**
-     * The context window a chat config of this provider gets from {@link LlmConfig#builder()} when it
+     * The context window a chat config of this provider gets from {@link LlmConfig#of} when it
      * sets none; {@code null} means unknown, as for a provider whose models differ too much to guess.
      */
     default Integer defaultContextWindowTokens() {
@@ -56,7 +56,7 @@ public interface LlmModelProvider {
     }
 
     /**
-     * The key a config of this provider gets from {@link LlmConfig#builder()} when it sets none: a
+     * The key a config of this provider gets from {@link LlmConfig#of} when it sets none: a
      * fixed stand-in for a local server that checks no key but whose client wants one; {@code null}
      * for a provider that needs a real key.
      */

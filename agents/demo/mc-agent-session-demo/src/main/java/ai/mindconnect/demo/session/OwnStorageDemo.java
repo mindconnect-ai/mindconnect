@@ -145,19 +145,13 @@ public final class OwnStorageDemo {
 
     public static void main(String[] args) {
         UserStore store = new UserStore();
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Answers briefly.")
-                .instructions("You answer in one sentence.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Answers briefly.")
+                .withInstructions("You answer in one sentence.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 // In place of the sessions in memory: the program's own store, for both ports.
                 .plugin(Plugin.of("user-store", registry -> {
                     registry.provide(SessionRepository.class, () -> store);

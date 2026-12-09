@@ -108,7 +108,7 @@ class CompositeLlmConfigRepositoryTest {
     }
 
     private static LlmConfig config(String name, String model) {
-        return LlmConfig.builder().name(name).provider(StandardLlmModelProvider.OPENAI).model(model)
-                .apiKey("${OPENAI_API_KEY}").build();
+        return LlmConfig.of(name, StandardLlmModelProvider.OPENAI, model)
+                .withApiKey("${OPENAI_API_KEY}");
     }
 }

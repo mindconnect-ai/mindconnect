@@ -11,30 +11,24 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 
 class UnnamedToolWarningTest {
 
-    private final AgentDefinition assistant = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps")
-            .instructions("Help.")
-            .model("any")
-            .build();
+    private final AgentDefinition assistant = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps")
+            .withInstructions("Help.");
 
     @Test
     void a_tool_no_agent_names_is_warned_of() {
         UnnamedToolWarning warning = new UnnamedToolWarning(() -> List.of("weather", "clock"));
 
-        assertThat(warning.check(List.of(assistant.toBuilder().tools(List.of("clock")).build()))).containsExactly("weather");
+        assertThat(warning.check(List.of(assistant.withTools(List.of("clock"))))).containsExactly("weather");
     }
 
     @Test
     void a_tool_a_sub_agent_names_is_not_warned_of() {
         UnnamedToolWarning warning = new UnnamedToolWarning(() -> List.of("weather"));
-        AgentDefinition forecaster = AgentDefinition.builder()
-                .name("forecaster")
-                .description("Forecasts")
-                .instructions("Forecast.")
-                .model("any")
-                .tools(List.of("weather"))
-                .build();
+        AgentDefinition forecaster = AgentDefinition.of("forecaster", "any")
+                .withDescription("Forecasts")
+                .withInstructions("Forecast.")
+                .withTools(List.of("weather"));
 
         assertThat(warning.check(List.of(assistant, forecaster))).isEmpty();
     }
@@ -43,8 +37,8 @@ class UnnamedToolWarningTest {
     void a_tool_a_binding_shows_under_another_name_is_not_warned_of() {
         UnnamedToolWarning warning = new UnnamedToolWarning(() -> List.of("search_archive"));
 
-        assertThat(warning.check(List.of(assistant.toBuilder().toolBindings(
-                ToolBinding.of("search_orders").forTool("search_archive")).build()))).isEmpty();
+        assertThat(warning.check(List.of(assistant.withToolBindings(
+                ToolBinding.of("search_orders").forTool("search_archive"))))).isEmpty();
     }
 
     @Test

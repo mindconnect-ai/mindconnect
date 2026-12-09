@@ -74,15 +74,12 @@ class UserMemoryPluginTest {
     }
 
     private String instructions(List<ToolBinding> tools) {
-        AgentDefinition agent = AgentDefinition.builder()
-                .name("secretary")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("any")
-                .toolBindings(tools)
-                .maxRounds(5)
-                .metadata(UserMemoryPlugin.AGENT_ID, SECRETARY)
-                .build();
+        AgentDefinition agent = AgentDefinition.of("secretary", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withToolBindings(tools)
+                .withMaxRounds(5)
+                .withMetadata(UserMemoryPlugin.AGENT_ID, SECRETARY);
         Session session = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null, Map.of(), Instant.EPOCH);
         return registry.run(SessionHook.INSTRUCTIONS, new AgentContext(session, agent, TurnId.of("t1")),
                 ignored -> "You help.");

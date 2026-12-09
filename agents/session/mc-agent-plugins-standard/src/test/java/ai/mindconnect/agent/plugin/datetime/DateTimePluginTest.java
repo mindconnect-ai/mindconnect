@@ -28,14 +28,11 @@ import org.junit.jupiter.api.Test;
 
 class DateTimePluginTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("planner")
-            .description("Plans.")
-            .instructions("You plan.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("planner", "any")
+            .withDescription("Plans.")
+            .withInstructions("You plan.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5);
     // 22:30 UTC on the 24th is half past midnight on the 25th in Zurich.
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-09-24T22:30:00Z"), ZoneOffset.UTC);
 
@@ -69,14 +66,11 @@ class DateTimePluginTest {
 
     @Test
     void the_time_of_day_is_left_to_the_tool_only_where_the_agent_has_it() {
-        AgentDefinition timed = AgentDefinition.builder()
-                .name("planner")
-                .description("Plans.")
-                .instructions("You plan.")
-                .model("any")
-                .toolBindings(List.of(ToolBinding.of("bash"), ToolBinding.of(DateTimePlugin.TIME_TOOL)))
-                .maxRounds(5)
-                .build();
+        AgentDefinition timed = AgentDefinition.of("planner", "any")
+                .withDescription("Plans.")
+                .withInstructions("You plan.")
+                .withToolBindings(List.of(ToolBinding.of("bash"), ToolBinding.of(DateTimePlugin.TIME_TOOL)))
+                .withMaxRounds(5);
 
         assertThat(instructions(timed)).endsWith(" For the time of day, call get_current_datetime.");
         assertThat(instructions(AGENT)).doesNotContain("get_current_datetime").endsWith("are in Europe/Zurich too.");

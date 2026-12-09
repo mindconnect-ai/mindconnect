@@ -72,14 +72,11 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 class TurnStopEventTest {
 
     private static final List<String> STOP = List.of("done", "error", "cancelled", "waiting");
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(5);
 
     /** The model's next steps: an answer, one a supplier gives when the test lets it, or a failure to throw. */
     private final Deque<Object> script = new ArrayDeque<>();

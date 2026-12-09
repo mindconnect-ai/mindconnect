@@ -185,12 +185,8 @@ class LlmConfigFormLmStudioTest {
 
     @Test
     void withoutAPrefillTheConfigsOwnValuesShow() {
-        LlmConfig config = LlmConfig.builder()
-                .name("lm")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("openai/gpt-oss-120b")
-                .baseUrl("http://localhost:1234")
-                .build();
+        LlmConfig config = LlmConfig.of("lm", StandardLlmModelProvider.LM_STUDIO, "openai/gpt-oss-120b")
+                .withBaseUrl("http://localhost:1234");
 
         UiFieldGroup chat = LlmConfigFormComponent.typeGroup(LlmConfigType.CHAT, config, null, List.of());
         assertThat(field(chat, "contextWindowTokens").getValue()).isEqualTo(config.contextWindowTokens());
@@ -201,12 +197,8 @@ class LlmConfigFormLmStudioTest {
 
     @Test
     void theEditFormCarriesTheCatalogIntoTheBaseGroup() throws Exception {
-        LlmConfig config = LlmConfig.builder()
-                .name("lm")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("openai/gpt-oss-120b")
-                .baseUrl("http://localhost:1234")
-                .build();
+        LlmConfig config = LlmConfig.of("lm", StandardLlmModelProvider.LM_STUDIO, "openai/gpt-oss-120b")
+                .withBaseUrl("http://localhost:1234");
         assertThat(config.type()).isEqualTo(LlmConfigType.CHAT);
         var mapper = new ObjectMapper();
 

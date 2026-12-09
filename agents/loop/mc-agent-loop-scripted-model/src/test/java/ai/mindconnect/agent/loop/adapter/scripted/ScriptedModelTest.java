@@ -47,7 +47,7 @@ class ScriptedModelTest {
         ScriptedModel model = new ScriptedModel().answer("Default.").usage(120, 30).answer("Counted.");
 
         LlmAnswer first = ask(model, "You help.", "Hi");
-        LlmAnswer second = model.ask(TurnId.of("t2"), SessionId.of("s1"), new LlmPrompt(ModelSettings.ofModel("fast"), "You help.",
+        LlmAnswer second = model.ask(TurnId.of("t2"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("fast"), "You help.",
                 List.of(), null, List.of(TurnMessage.user("Hi"))), event -> { }, () -> false);
 
         assertThat(first.usage()).isEqualTo(Usage.of(10, 1));

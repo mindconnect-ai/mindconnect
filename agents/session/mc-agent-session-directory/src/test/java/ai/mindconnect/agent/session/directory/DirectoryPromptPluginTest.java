@@ -25,13 +25,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 class DirectoryPromptPluginTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("coder")
-            .description("Codes.")
-            .instructions("You code.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("coder", "any")
+            .withDescription("Codes.")
+            .withInstructions("You code.")
+            .withMaxRounds(5);
 
     @TempDir
     Path home;

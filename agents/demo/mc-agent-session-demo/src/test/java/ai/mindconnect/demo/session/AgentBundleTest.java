@@ -37,16 +37,12 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 class AgentBundleTest {
 
-    private static final LlmConfig MODEL = LlmConfig.builder().provider(StandardLlmModelProvider.OPENAI)
-            .model("gpt-6-luna").apiKey("not-used").build();
+    private static final LlmConfig MODEL = LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna").withApiKey("not-used");
 
-    private static final AgentDefinition READER = AgentDefinition.builder()
-            .name("reader")
-            .description("Reads.")
-            .instructions("You read.")
-            .model("any")
-            .tools("file_read", "web_read")
-            .build();
+    private static final AgentDefinition READER = AgentDefinition.of("reader", "any")
+            .withDescription("Reads.")
+            .withInstructions("You read.")
+            .withTools("file_read", "web_read");
 
     @TempDir
     Path data;

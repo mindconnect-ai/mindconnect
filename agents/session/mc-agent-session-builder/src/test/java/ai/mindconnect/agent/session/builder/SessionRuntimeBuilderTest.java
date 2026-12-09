@@ -52,14 +52,11 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 /** The session runtime the way a program would use it: build, open a session, submit a turn. */
 class SessionRuntimeBuilderTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .toolBindings(ToolBinding.allOf("get_weather"))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withToolBindings(ToolBinding.allOf("get_weather"))
+            .withMaxRounds(5);
 
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final ModelGateway model = new ModelGateway() {
@@ -132,11 +129,8 @@ class SessionRuntimeBuilderTest {
 
     @Test
     void a_model_from_a_config_needs_its_modules_and_says_which() {
-        assertThatThrownBy(() -> new SessionRuntimeBuilder().model(LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-test")
-                .apiKey("key")
-                .build()))
+        assertThatThrownBy(() -> new SessionRuntimeBuilder().model(LlmConfig.of("gpt-test", StandardLlmModelProvider.OPENAI, "gpt-test")
+                .withApiKey("key")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("model(LlmConfig...)")
                 .hasMessageContaining("ai.mindconnect:mc-llm-model-standard");
@@ -164,21 +158,15 @@ class SessionRuntimeBuilderTest {
                 Map.of("name", "researcher", "message", "Capital of France?")))));
         script.add(TurnMessage.assistant("Paris."));
         script.add(TurnMessage.assistant("It is Paris."));
-        AgentDefinition researcher = AgentDefinition.builder()
-                .name("researcher")
-                .description("Looks things up.")
-                .instructions("You research.")
-                .model("any")
-                .maxRounds(5)
-                .build();
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Leads.")
-                .instructions("You lead.")
-                .model("any")
-                .maxRounds(5)
-                .subAgents(List.of("researcher"))
-                .build();
+        AgentDefinition researcher = AgentDefinition.of("researcher", "any")
+                .withDescription("Looks things up.")
+                .withInstructions("You research.")
+                .withMaxRounds(5);
+        AgentDefinition lead = AgentDefinition.of("lead", "any")
+                .withDescription("Leads.")
+                .withInstructions("You lead.")
+                .withMaxRounds(5)
+                .withSubAgents(List.of("researcher"));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
                 .modelGateway(model)
@@ -271,22 +259,16 @@ class SessionRuntimeBuilderTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c2", "get_weather", Map.of()))));
         script.add(TurnMessage.assistant("Sunny, says the tool."));
         script.add(TurnMessage.assistant("It is sunny."));
-        AgentDefinition researcher = AgentDefinition.builder()
-                .name("researcher")
-                .description("Looks things up.")
-                .instructions("You research.")
-                .model("any")
-                .toolBindings(ToolBinding.allOf("get_weather"))
-                .maxRounds(5)
-                .build();
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Leads.")
-                .instructions("You lead.")
-                .model("any")
-                .maxRounds(5)
-                .subAgents(List.of("researcher"))
-                .build();
+        AgentDefinition researcher = AgentDefinition.of("researcher", "any")
+                .withDescription("Looks things up.")
+                .withInstructions("You research.")
+                .withToolBindings(ToolBinding.allOf("get_weather"))
+                .withMaxRounds(5);
+        AgentDefinition lead = AgentDefinition.of("lead", "any")
+                .withDescription("Leads.")
+                .withInstructions("You lead.")
+                .withMaxRounds(5)
+                .withSubAgents(List.of("researcher"));
         List<String> said = new ArrayList<>();
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()

@@ -28,10 +28,8 @@ import okhttp3.OkHttpClient;
  */
 class LlmConfigFromConfigurationTest {
 
-    private final LlmConfig configured = LlmConfig.builder().name("luna").provider(StandardLlmModelProvider.OPENAI)
-            .model("gpt-6-luna").apiKey("${OPENAI_API_KEY}").build();
-    private final LlmConfig stored = LlmConfig.builder().name("claude").provider(StandardLlmModelProvider.ANTHROPIC)
-            .model("claude-sonnet-4-6").apiKey("${ANTHROPIC_API_KEY}").build();
+    private final LlmConfig configured = LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna").withApiKey("${OPENAI_API_KEY}");
+    private final LlmConfig stored = LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6").withApiKey("${ANTHROPIC_API_KEY}");
     private final ReadOnlyLlmConfigRepository given = new ReadOnlyLlmConfigRepository(List.of(configured));
     private final CompositeLlmConfigRepository configs =
             new CompositeLlmConfigRepository(InMemoryLlmConfigRepository.of(stored), given);

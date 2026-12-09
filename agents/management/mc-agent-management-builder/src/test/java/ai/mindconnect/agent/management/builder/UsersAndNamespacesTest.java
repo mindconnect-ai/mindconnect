@@ -35,12 +35,9 @@ import ai.mindconnect.user.domain.UserTool;
 @Timeout(30)
 class UsersAndNamespacesTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.");
     private static final UserId ANNA = UserId.of("anna");
     private static final UserId BOB = UserId.of("bob");
     private static final Namespace ACME = new Namespace("acme");
@@ -67,7 +64,7 @@ class UsersAndNamespacesTest {
         try (ManagementRuntime runtime = runtime()) {
             runtime.runIn(Scope.of(ACME, ANNA), () -> {
                 Session session = runtime.sessionRuntime()
-                        .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.toBuilder().tools(List.of(ORDER_STATUS_NAME)).build()));
+                        .sessionService().open(SessionSpec.of(ANNA, ASSISTANT.withTools(List.of(ORDER_STATUS_NAME))));
                 runtime.turnService().ask(session.id(), "What is the status of order A-1002?");
             });
 
@@ -87,7 +84,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_offered_in_that_users_session_and_not_in_another_users() {
         try (ManagementRuntime runtime = runtime()) {
-            runtime.userToolService().add(ANNA, NewUserTool.builder(ORDER_STATUS_NAME).build());
+            runtime.userToolService().add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
             assertThat(offered(runtime, Scope.of(ACME, ANNA))).contains(ORDER_STATUS_NAME);
             assertThat(offered(runtime, Scope.of(ACME, BOB))).doesNotContain(ORDER_STATUS_NAME);
@@ -98,7 +95,7 @@ class UsersAndNamespacesTest {
     void a_tool_the_user_disabled_is_no_longer_offered() {
         try (ManagementRuntime runtime = runtime()) {
             UserTool orderStatus = runtime.userToolService()
-                    .add(ANNA, NewUserTool.builder(ORDER_STATUS_NAME).build());
+                    .add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
 
             runtime.userToolService().setEnabled(ANNA, orderStatus.id(), false);
 
@@ -109,7 +106,7 @@ class UsersAndNamespacesTest {
     @Test
     void a_tool_a_user_enabled_is_still_offered_after_a_rebuild_on_the_same_data_directory() {
         try (ManagementRuntime before = runtime()) {
-            before.userToolService().add(ANNA, NewUserTool.builder(ORDER_STATUS_NAME).build());
+            before.userToolService().add(ANNA, NewUserTool.of(ORDER_STATUS_NAME));
         }
 
         try (ManagementRuntime after = runtime()) {

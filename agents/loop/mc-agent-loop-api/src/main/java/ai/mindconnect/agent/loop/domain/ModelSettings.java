@@ -34,8 +34,30 @@ public record ModelSettings(
         extra = Map.copyOf(extra);
     }
 
-    public static ModelSettings ofModel(String model) {
+    /** The layer that sets only the model; the rest is set with the {@code with…} methods. */
+    public static ModelSettings of(String model) {
         return new ModelSettings(model, null, null, null, Map.of());
+    }
+
+    public ModelSettings withModel(String model) {
+        return new ModelSettings(model, temperature, maxOutputTokens, reasoningEffort, extra);
+    }
+
+    public ModelSettings withTemperature(Double temperature) {
+        return new ModelSettings(model, temperature, maxOutputTokens, reasoningEffort, extra);
+    }
+
+    public ModelSettings withMaxOutputTokens(Integer maxOutputTokens) {
+        return new ModelSettings(model, temperature, maxOutputTokens, reasoningEffort, extra);
+    }
+
+    public ModelSettings withReasoningEffort(String reasoningEffort) {
+        return new ModelSettings(model, temperature, maxOutputTokens, reasoningEffort, extra);
+    }
+
+    /** These settings with exactly this provider-specific map in place of the one before. */
+    public ModelSettings withExtra(Map<String, Object> extra) {
+        return new ModelSettings(model, temperature, maxOutputTokens, reasoningEffort, extra);
     }
 
     /** These settings over a weaker layer: what is missing here comes from below. */

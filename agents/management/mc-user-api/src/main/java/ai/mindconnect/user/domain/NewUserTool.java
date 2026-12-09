@@ -13,8 +13,8 @@ import java.util.Optional;
  * turns it into a {@link UserTool}.
  *
  * <pre>{@code
- * userTools.add(user, NewUserTool.builder("group:mcp/orders")
- *         .forAgent(agentId).alias("orders").needsApproval(true).build());
+ * userTools.add(user, NewUserTool.of("group:mcp/orders")
+ *         .withAgentId(agentId).withAlias("orders").withNeedsApproval(true));
  * }</pre>
  *
  * @param toolName      the registry name it refers to
@@ -45,63 +45,39 @@ public record NewUserTool(
         members = members == null ? Map.of() : Map.copyOf(members);
     }
 
-    /** Starts a new user tool for {@code toolName}; everything else is optional. */
-    public static Builder builder(String toolName) {
-        return new Builder(toolName);
+    /** A new user tool for {@code toolName}, for every agent, under its own name, asking nothing. */
+    public static NewUserTool of(String toolName) {
+        return new NewUserTool(toolName, Optional.empty(), Optional.empty(), Optional.empty(), Map.of(),
+                Optional.empty(), Map.of());
     }
 
-    /** Collects the optional values of a {@link NewUserTool}. */
-    public static final class Builder {
+    /** Only for {@code agentId}; {@code null} applies it to every agent. */
+    public NewUserTool withAgentId(AgentId agentId) {
+        return new NewUserTool(toolName, Optional.ofNullable(agentId), alias, description, params, needsApproval, members);
+    }
 
-        private final String toolName;
-        private AgentId agentId;
-        private String alias;
-        private String description;
-        private Map<String, Object> params = Map.of();
-        private Boolean needsApproval;
-        private Map<String, UserTool.Member> members = Map.of();
+    /** The name it appears under; {@code null} uses the tool's own name. */
+    public NewUserTool withAlias(String alias) {
+        return new NewUserTool(toolName, agentId, Optional.ofNullable(alias), description, params, needsApproval, members);
+    }
 
-        private Builder(String toolName) {
-            this.toolName = toolName;
-        }
+    /** What the model is told about it; {@code null} inherits. */
+    public NewUserTool withDescription(String description) {
+        return new NewUserTool(toolName, agentId, alias, Optional.ofNullable(description), params, needsApproval,
+                members);
+    }
 
-        /** Only for {@code agentId}; without it the tool applies to every agent. */
-        public Builder forAgent(AgentId agentId) {
-            this.agentId = agentId;
-            return this;
-        }
+    public NewUserTool withParams(Map<String, Object> params) {
+        return new NewUserTool(toolName, agentId, alias, description, params, needsApproval, members);
+    }
 
-        /** The name it appears under; {@code null} or never set uses the tool's own name. */
-        public Builder alias(String alias) {
-            this.alias = alias;
-            return this;
-        }
+    /** {@code true} asks before every call; {@code false} and {@code null} say nothing. */
+    public NewUserTool withNeedsApproval(Boolean needsApproval) {
+        return new NewUserTool(toolName, agentId, alias, description, params, Optional.ofNullable(needsApproval),
+                members);
+    }
 
-        /** What the model is told about it; {@code null} or never set inherits. */
-        public Builder description(String description) {
-            this.description = description;
-            return this;
-        }
-
-        public Builder params(Map<String, Object> params) {
-            this.params = params;
-            return this;
-        }
-
-        /** {@code true} asks before every call; {@code false}, {@code null} or never set say nothing. */
-        public Builder needsApproval(Boolean needsApproval) {
-            this.needsApproval = needsApproval;
-            return this;
-        }
-
-        public Builder members(Map<String, UserTool.Member> members) {
-            this.members = members;
-            return this;
-        }
-
-        public NewUserTool build() {
-            return new NewUserTool(toolName, Optional.ofNullable(agentId), Optional.ofNullable(alias),
-                    Optional.ofNullable(description), params, Optional.ofNullable(needsApproval), members);
-        }
+    public NewUserTool withMembers(Map<String, UserTool.Member> members) {
+        return new NewUserTool(toolName, agentId, alias, description, params, needsApproval, members);
     }
 }

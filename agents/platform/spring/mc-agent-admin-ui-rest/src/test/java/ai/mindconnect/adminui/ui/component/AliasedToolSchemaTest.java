@@ -29,14 +29,11 @@ class AliasedToolSchemaTest {
 
     private static ManagedAgent agent() {
         return new ManagedAgent(AgentId.of("11111111-2222-3333-4444-555555555555"),
-                AgentDefinition.builder()
-                        .name("Lead")
-                        .description("Leads.")
-                        .instructions("You lead.")
-                        .model("cfg")
-                        .toolBindings(List.of(DELEGATE))
-                        .maxRounds(5)
-                        .build(),
+                AgentDefinition.of("Lead", "cfg")
+                        .withDescription("Leads.")
+                        .withInstructions("You lead.")
+                        .withToolBindings(List.of(DELEGATE))
+                        .withMaxRounds(5),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE,
                 Optional.empty(), Optional.empty(), 0);
     }

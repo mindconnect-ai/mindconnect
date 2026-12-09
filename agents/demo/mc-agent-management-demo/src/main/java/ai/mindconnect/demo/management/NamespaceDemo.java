@@ -36,26 +36,17 @@ public final class NamespaceDemo {
         Scope globex = Scope.of(new Namespace("globex"), anna);
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("namespace-demo"))
                 .build()) {
             // The same name in both namespaces, with different instructions.
-            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name("assistant")
-                    .description("Answers for Acme.")
-                    .instructions("You work for Acme, which makes rocket skates. One sentence.")
-                    .model("gpt-6-luna")
-                    .build())));
-            runtime.runIn(globex, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name("assistant")
-                    .description("Answers for Globex.")
-                    .instructions("You work for Globex, which makes doomsday devices. One sentence.")
-                    .model("gpt-6-luna")
-                    .build())));
+            runtime.runIn(acme, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
+                    .withDescription("Answers for Acme.")
+                    .withInstructions("You work for Acme, which makes rocket skates. One sentence."))));
+            runtime.runIn(globex, () -> runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
+                    .withDescription("Answers for Globex.")
+                    .withInstructions("You work for Globex, which makes doomsday devices. One sentence."))));
 
             for (Scope scope : List.of(acme, globex)) {
                 runtime.runIn(scope, () -> {

@@ -20,8 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ChatSettingsUntouchedTest {
 
     private static final ManagedAgent ON_CHEAP = ChatFixture.agent("helper", "d", "You help.", "cheap");
-    private static final LlmConfig CHEAP = LlmConfig.builder().name("cheap")
-            .provider(StandardLlmModelProvider.ANTHROPIC).model("m").apiKey("k").build();
+    private static final LlmConfig CHEAP = LlmConfig.of("cheap", StandardLlmModelProvider.ANTHROPIC, "m").withApiKey("k");
 
     /** What a browser sends for the model field as rendered: a select without that value sends its first option. */
     private static String sentModel(ChatSettingsComponent dialog) {

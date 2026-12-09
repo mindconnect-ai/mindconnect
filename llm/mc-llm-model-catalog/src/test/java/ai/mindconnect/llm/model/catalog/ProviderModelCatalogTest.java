@@ -129,12 +129,8 @@ class ProviderModelCatalogTest {
 
     @Test
     void aProviderThatNeedsAKeyIsNotAskedWithoutOne() {
-        var answer = catalog.fetch(LlmConfig.builder()
-                .name("m")
-                .provider(StandardLlmModelProvider.MISTRAL)
-                .model("x")
-                .apiKey(null)
-                .build());
+        var answer = catalog.fetch(LlmConfig.of("m", StandardLlmModelProvider.MISTRAL, "x")
+                .withApiKey(null));
 
         assertThat(answer.available()).isFalse();
         assertThat(answer.error()).contains("no API key");
@@ -170,12 +166,8 @@ class ProviderModelCatalogTest {
 
     @Test
     void aBaseUrlWithoutSchemeIsReportedInsteadOfThrown() {
-        var answer = catalog.fetch(LlmConfig.builder()
-                .name("o")
-                .provider(StandardLlmModelProvider.OLLAMA)
-                .model("llama3")
-                .baseUrl("localhost:11434")
-                .build());
+        var answer = catalog.fetch(LlmConfig.of("o", StandardLlmModelProvider.OLLAMA, "llama3")
+                .withBaseUrl("localhost:11434"));
 
         assertThat(answer.available()).isFalse();
         assertThat(answer.error()).contains("http://");
@@ -183,12 +175,8 @@ class ProviderModelCatalogTest {
 
     @Test
     void aKeyAnHttpHeaderCannotCarryIsReportedWithoutQuotingIt() {
-        var answer = catalog.fetch(LlmConfig.builder()
-                .name("c")
-                .provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-opus-5")
-                .apiKey("sk-ant-SECRET\n")
-                .build());
+        var answer = catalog.fetch(LlmConfig.of("c", StandardLlmModelProvider.ANTHROPIC, "claude-opus-5")
+                .withApiKey("sk-ant-SECRET\n"));
 
         assertThat(answer.available()).isFalse();
         assertThat(answer.error()).contains("API key").doesNotContain("SECRET");

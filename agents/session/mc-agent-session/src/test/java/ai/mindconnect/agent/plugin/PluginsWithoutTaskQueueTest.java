@@ -65,22 +65,16 @@ class PluginsWithoutTaskQueueTest {
 
     private static final Session SESSION = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(), null,
             Map.of(), Instant.EPOCH);
-    private static final AgentDefinition RESEARCHER = AgentDefinition.builder()
-            .name("researcher")
-            .description("Looks things up.")
-            .instructions("You research.")
-            .model("any")
-            .maxRounds(5)
-            .build();
-    private static final AgentDefinition LEAD = AgentDefinition.builder()
-            .name("lead")
-            .description("Leads.")
-            .instructions("You lead.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("web_search"), ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")))
-            .maxRounds(10)
-            .subAgents(List.of("researcher"))
-            .build();
+    private static final AgentDefinition RESEARCHER = AgentDefinition.of("researcher", "any")
+            .withDescription("Looks things up.")
+            .withInstructions("You research.")
+            .withMaxRounds(5);
+    private static final AgentDefinition LEAD = AgentDefinition.of("lead", "any")
+            .withDescription("Leads.")
+            .withInstructions("You lead.")
+            .withToolBindings(List.of(ToolBinding.of("web_search"), ToolBinding.of("bash"), ToolBinding.deferred("read_pdf")))
+            .withMaxRounds(10)
+            .withSubAgents(List.of("researcher"));
     private static final AgentContext CONTEXT = new AgentContext(SESSION, LEAD, TurnId.of("t1"));
 
     private PluginRegistry registry;
@@ -121,14 +115,11 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void an_agent_that_picks_its_skills_sees_and_loads_only_those() {
-        AgentDefinition picky = AgentDefinition.builder()
-                .name("picky")
-                .description("Picks.")
-                .instructions("You pick.")
-                .model("any")
-                .maxRounds(5)
-                .skills(List.of("other"))
-                .build();
+        AgentDefinition picky = AgentDefinition.of("picky", "any")
+                .withDescription("Picks.")
+                .withInstructions("You pick.")
+                .withMaxRounds(5)
+                .withSkills(List.of("other"));
         AgentContext context = new AgentContext(SESSION, picky, CONTEXT.turnId());
         ToolCall load = ToolCall.of("c1", "skill", Map.of("name", "citations"));
 
@@ -146,14 +137,11 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void a_held_back_tool_found_under_its_own_name_is_offered_under_the_alias_the_agent_binds_it_by() {
-        AgentDefinition aliasing = AgentDefinition.builder()
-                .name("reader")
-                .description("Reads.")
-                .instructions("You read.")
-                .model("any")
-                .toolBindings(List.of(ToolBinding.deferred("pdf").forTool("read_pdf")))
-                .maxRounds(5)
-                .build();
+        AgentDefinition aliasing = AgentDefinition.of("reader", "any")
+                .withDescription("Reads.")
+                .withInstructions("You read.")
+                .withToolBindings(List.of(ToolBinding.deferred("pdf").forTool("read_pdf")))
+                .withMaxRounds(5);
         AgentContext context = new AgentContext(SESSION, aliasing, TurnId.of("t1"));
         ToolDefinition pdf = new ToolDefinition("pdf", "Reads a PDF.", Map.of("type", "object"));
 
@@ -194,14 +182,11 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void a_tool_the_agent_wants_approved_asks_although_no_rule_does() {
-        AgentDefinition careful = AgentDefinition.builder()
-                .name("careful")
-                .description("Asks first.")
-                .instructions("You ask first.")
-                .model("any")
-                .toolBindings(List.of(new ToolBinding("web_search", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))))
-                .maxRounds(5)
-                .build();
+        AgentDefinition careful = AgentDefinition.of("careful", "any")
+                .withDescription("Asks first.")
+                .withInstructions("You ask first.")
+                .withToolBindings(List.of(new ToolBinding("web_search", false, Map.of(ToolBinding.NEEDS_APPROVAL, true))))
+                .withMaxRounds(5);
         ToolCall call = ToolCall.of("c1", "web_search", Map.of());
 
         ToolOutput asked = run(new ToolInvocation(
@@ -250,22 +235,16 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void an_agent_marked_not_callable_is_neither_listed_nor_called_even_when_the_caller_names_it() {
-        AgentDefinition titles = AgentDefinition.builder()
-                .name("titles")
-                .description("Names chats.")
-                .instructions("You name.")
-                .model("any")
-                .maxRounds(5)
-                .metadata(AgentMetadata.CALLABLE, false)
-                .build();
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Leads.")
-                .instructions("You lead.")
-                .model("any")
-                .maxRounds(10)
-                .subAgents(List.of("researcher", "titles"))
-                .build();
+        AgentDefinition titles = AgentDefinition.of("titles", "any")
+                .withDescription("Names chats.")
+                .withInstructions("You name.")
+                .withMaxRounds(5)
+                .withMetadata(AgentMetadata.CALLABLE, false);
+        AgentDefinition lead = AgentDefinition.of("lead", "any")
+                .withDescription("Leads.")
+                .withInstructions("You lead.")
+                .withMaxRounds(10)
+                .withSubAgents(List.of("researcher", "titles"));
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(titles)));
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
@@ -279,23 +258,17 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void a_projects_agents_are_listed_first_and_called_without_being_named_and_stand_in_for_a_named_one() {
-        AgentDefinition checker = AgentDefinition.builder()
-                .name("checker")
-                .description("Checks this project.")
-                .instructions("You check.")
-                .model("any")
-                .maxRounds(5)
-                .build();
-        AgentDefinition researcher = AgentDefinition.builder()
-                .name("researcher")
-                .description("Knows this project.")
-                .instructions("You research here.")
-                .model("any")
-                .maxRounds(5)
-                .build();
+        AgentDefinition checker = AgentDefinition.of("checker", "any")
+                .withDescription("Checks this project.")
+                .withInstructions("You check.")
+                .withMaxRounds(5);
+        AgentDefinition researcher = AgentDefinition.of("researcher", "any")
+                .withDescription("Knows this project.")
+                .withInstructions("You research here.")
+                .withMaxRounds(5);
         registry.contribute(SessionSubAgentSource.class,
-                (caller, session) -> List.of(checker.toBuilder().metadata(SubAgentToolResolver.ORIGIN, "this project").build(),
-                        researcher.toBuilder().metadata(SubAgentToolResolver.ORIGIN, "this project").build()));
+                (caller, session) -> List.of(checker.withMetadata(SubAgentToolResolver.ORIGIN, "this project"),
+                        researcher.withMetadata(SubAgentToolResolver.ORIGIN, "this project")));
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(LEAD, SESSION).resolve("list_agents").orElseThrow()
@@ -308,15 +281,12 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void an_agent_that_names_none_is_offered_the_sub_agent_tools_for_the_agents_its_session_brings() {
-        AgentDefinition checker = AgentDefinition.builder()
-                .name("checker")
-                .description("Checks this project.")
-                .instructions("You check.")
-                .model("any")
-                .maxRounds(5)
-                .build();
+        AgentDefinition checker = AgentDefinition.of("checker", "any")
+                .withDescription("Checks this project.")
+                .withInstructions("You check.")
+                .withMaxRounds(5);
         registry.contribute(SessionSubAgentSource.class,
-                (caller, session) -> List.of(checker.toBuilder().metadata(SubAgentToolResolver.ORIGIN, "this project").build()));
+                (caller, session) -> List.of(checker.withMetadata(SubAgentToolResolver.ORIGIN, "this project")));
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(RESEARCHER, SESSION).resolve("run_agent")).isPresent();
@@ -325,15 +295,12 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void an_agent_the_session_brings_is_not_offered_itself() {
-        AgentDefinition checker = AgentDefinition.builder()
-                .name("checker")
-                .description("Checks this project.")
-                .instructions("You check.")
-                .model("any")
-                .maxRounds(5)
-                .build();
+        AgentDefinition checker = AgentDefinition.of("checker", "any")
+                .withDescription("Checks this project.")
+                .withInstructions("You check.")
+                .withMaxRounds(5);
         registry.contribute(SessionSubAgentSource.class,
-                (caller, session) -> List.of(checker.toBuilder().metadata(SubAgentToolResolver.ORIGIN, "this project").build()));
+                (caller, session) -> List.of(checker.withMetadata(SubAgentToolResolver.ORIGIN, "this project")));
         SessionToolResolver tools = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class));
 
         assertThat(tools.forSession(checker, SESSION).resolve("run_agent")).isEmpty();

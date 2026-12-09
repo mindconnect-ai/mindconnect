@@ -46,13 +46,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class SessionFilesUiControllerTest {
 
-    private static final AgentDefinition HELPER = AgentDefinition.builder()
-            .name("helper")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     @TempDir
     Path tmp;

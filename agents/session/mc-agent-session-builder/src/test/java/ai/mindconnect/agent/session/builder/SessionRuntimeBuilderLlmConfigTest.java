@@ -30,10 +30,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Timeout(20)
 class SessionRuntimeBuilderLlmConfigTest {
 
-    private static final LlmConfig FAST = LlmConfig.builder().name("fast").provider(StandardLlmModelProvider.OPENAI)
-            .model("gpt-5.4-mini").apiKey("key").build();
-    private static final LlmConfig BIG = LlmConfig.builder().name("big").provider(StandardLlmModelProvider.ANTHROPIC)
-            .model("claude-opus-4-8").apiKey("key").build();
+    private static final LlmConfig FAST = LlmConfig.of("fast", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini").withApiKey("key");
+    private static final LlmConfig BIG = LlmConfig.of("big", StandardLlmModelProvider.ANTHROPIC, "claude-opus-4-8").withApiKey("key");
 
     private final AtomicInteger closed = new AtomicInteger();
     /** Our models as the test speaks them: each answers with the model it was asked as. */
@@ -59,18 +57,12 @@ class SessionRuntimeBuilderLlmConfigTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         // The program's own models, in place of ours.
         registry.provide(LlmModelBundle.class, () -> models);
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("fast")
-                .build();
-        AgentDefinition expert = AgentDefinition.builder()
-                .name("expert")
-                .description("Knows more.")
-                .instructions("You know.")
-                .model("big")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "fast")
+                .withDescription("Helps.")
+                .withInstructions("You help.");
+        AgentDefinition expert = AgentDefinition.of("expert", "big")
+                .withDescription("Knows more.")
+                .withInstructions("You know.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).model(FAST, BIG)
                 .without(SessionTitleGeneratorPlugin.class).build()) {

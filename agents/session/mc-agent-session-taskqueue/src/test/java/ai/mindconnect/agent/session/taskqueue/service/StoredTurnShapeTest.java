@@ -41,13 +41,10 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 class StoredTurnShapeTest {
 
     private static final ObjectMapper JSON = new JsonMapperFactory(List.of()).create();
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     /** The state of a turn task that reached its round cap. */
     private static final String STORED_INCOMPLETE = """
@@ -174,17 +171,16 @@ class StoredTurnShapeTest {
         AgentDefinition agent = turns.turn(TaskRecord.queued("t1", TaskSubmission.of(TurnTaskMapper.TYPE, payload))
                 .claimed("node")).agent();
 
-        assertThat(agent).isEqualTo(AgentDefinition.builder()
-                .name("researcher")
-                .description("Finds sources.")
-                .instructions("You research.")
-                .modelSettings(new ModelSettings("large", 0.2, 4000, "high", Map.of("top_p", 0.9)))
-                .toolBindings(List.of(new ToolBinding("web_search", false, Map.of("maxResultChars", 5000)),
+        assertThat(agent).isEqualTo(AgentDefinition.of("researcher", "large")
+                .withDescription("Finds sources.")
+                .withInstructions("You research.")
+                .withModelSettings(ModelSettings.of("large").withTemperature(0.2).withMaxOutputTokens(4000)
+                        .withReasoningEffort("high").withExtra(Map.of("top_p", 0.9)))
+                .withToolBindings(List.of(new ToolBinding("web_search", false, Map.of("maxResultChars", 5000)),
                         new ToolBinding("file_read", true, Map.of())))
-                .maxRounds(12)
-                .metadata("id", "a-1")
-                .metadata("subAgents", List.of("fact-checker"))
-                .build());
+                .withMaxRounds(12)
+                .withMetadata("id", "a-1")
+                .withMetadata("subAgents", List.of("fact-checker")));
         assertThat(JSON.convertValue(agent, new TypeReference<Map<String, Object>>() { }))
                 .isEqualTo(JSON.readValue(stored, new TypeReference<Map<String, Object>>() { }));
     }

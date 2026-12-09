@@ -43,13 +43,10 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 class SessionAutoConfigurationTest {
 
     private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
-    private static final AgentDefinition HELPER = AgentDefinition.builder()
-            .name("helper")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     @TempDir
     Path dataDirectory;

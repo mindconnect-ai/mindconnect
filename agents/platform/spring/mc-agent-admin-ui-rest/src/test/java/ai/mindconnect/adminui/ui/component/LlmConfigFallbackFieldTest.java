@@ -15,24 +15,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The "Fallback models (on rate limit)" picker in the chat settings group. */
 class LlmConfigFallbackFieldTest {
 
-    private static final LlmConfig CLAUDE = LlmConfig.builder()
-            .name("claude-default")
-            .provider(StandardLlmModelProvider.ANTHROPIC)
-            .model("claude-sonnet-4-6")
-            .apiKey("k")
-            .build();
-    private static final LlmConfig OPENAI = LlmConfig.builder()
-            .name("openai-default")
-            .provider(StandardLlmModelProvider.ANTHROPIC)
-            .model("gpt-5.4-mini")
-            .apiKey("k")
-            .build();
-    private static final LlmConfig GEMINI = LlmConfig.builder()
-            .name("gemini-default")
-            .provider(StandardLlmModelProvider.ANTHROPIC)
-            .model("gemini-2.0-flash")
-            .apiKey("k")
-            .build();
+    private static final LlmConfig CLAUDE = LlmConfig.of("claude-default", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+            .withApiKey("k");
+    private static final LlmConfig OPENAI = LlmConfig.of("openai-default", StandardLlmModelProvider.ANTHROPIC, "gpt-5.4-mini")
+            .withApiKey("k");
+    private static final LlmConfig GEMINI = LlmConfig.of("gemini-default", StandardLlmModelProvider.ANTHROPIC, "gemini-2.0-flash")
+            .withApiKey("k");
 
     private static UiField field(UiFieldGroup group, String id) {
         for (UiNode node : group.getContent()) {
@@ -96,13 +84,9 @@ class LlmConfigFallbackFieldTest {
 
     @Test
     void onlyConfigsThatEndAtAChatModelAreChoices() {
-        LlmConfig transcribe = LlmConfig.builder()
-                .name("speech-to-text")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("whisper-1")
-                .apiKey("k")
-                .type(LlmConfigType.SPEECH_TO_TEXT)
-                .build();
+        LlmConfig transcribe = LlmConfig.of("speech-to-text", StandardLlmModelProvider.OPENAI, "whisper-1")
+                .withType(LlmConfigType.SPEECH_TO_TEXT)
+                .withApiKey("k");
         LlmConfig toOpenAi = LlmConfig.alias("agent-default", "openai-default");
         LlmConfig toSpeech = LlmConfig.alias("stt-default", "speech-to-text");
         LlmConfig toItself = LlmConfig.alias("claude-alias", "claude-default");
@@ -122,13 +106,9 @@ class LlmConfigFallbackFieldTest {
 
     @Test
     void aStoredFallbackThatNoLongerQualifiesStaysVisibleAndMarked() {
-        LlmConfig transcribe = LlmConfig.builder()
-                .name("speech-to-text")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("whisper-1")
-                .apiKey("k")
-                .type(LlmConfigType.SPEECH_TO_TEXT)
-                .build();
+        LlmConfig transcribe = LlmConfig.of("speech-to-text", StandardLlmModelProvider.OPENAI, "whisper-1")
+                .withType(LlmConfigType.SPEECH_TO_TEXT)
+                .withApiKey("k");
         LlmConfig config = CLAUDE.withFallbackModels(List.of("speech-to-text"));
 
         UiField fallbacks = field(

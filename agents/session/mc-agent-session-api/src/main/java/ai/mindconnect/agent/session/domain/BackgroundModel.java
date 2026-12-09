@@ -12,6 +12,6 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 public record BackgroundModel(ModelSettings settings) {
 
     public static BackgroundModel named(String model) {
-        return new BackgroundModel(ModelSettings.ofModel(model));
+        return new BackgroundModel(ModelSettings.of(model));
     }
 }

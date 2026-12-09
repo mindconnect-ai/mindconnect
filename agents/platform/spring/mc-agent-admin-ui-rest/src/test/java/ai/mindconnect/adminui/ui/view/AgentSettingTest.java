@@ -15,12 +15,9 @@ import ai.mindconnect.agent.tool.domain.ToolBindingId;
 /** Saving an agent's tools drops a bare binding of a tool a plugin offers by itself, never a shaped one. */
 class AgentSettingTest {
 
-    private static final ManagedAgent AGENT = ManagedAgent.of(AgentDefinition.builder()
-            .name("clerk")
-            .description("Searches.")
-            .instructions("You search.")
-            .model("any")
-            .build());
+    private static final ManagedAgent AGENT = ManagedAgent.of(AgentDefinition.of("clerk", "any")
+            .withDescription("Searches.")
+            .withInstructions("You search."));
 
     @Test
     void a_bare_binding_of_a_tool_a_plugin_offers_is_dropped_and_a_shaped_one_is_kept() {

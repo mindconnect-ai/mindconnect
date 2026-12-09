@@ -49,14 +49,11 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 class SessionForkTest {
 
     private static final UserId ADA = UserId.of("ada");
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(10)
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(10);
 
     private final ScriptedModel model = new ScriptedModel();
     private final PluginRegistry registry = new DefaultPluginRegistry();

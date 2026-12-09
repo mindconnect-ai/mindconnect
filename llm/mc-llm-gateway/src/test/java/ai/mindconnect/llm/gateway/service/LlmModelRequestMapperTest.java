@@ -85,14 +85,10 @@ class LlmModelRequestMapperTest {
 
     @Test
     void a_transcription_without_a_language_anywhere_leaves_it_absent() {
-        LlmConfig whisper = LlmConfig.builder()
-                .name("whisper")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("whisper-1")
-                .baseUrl("https://api.openai.com")
-                .apiKey("key")
-                .type(LlmConfigType.SPEECH_TO_TEXT)
-                .build();
+        LlmConfig whisper = LlmConfig.of("whisper", StandardLlmModelProvider.OPENAI, "whisper-1")
+                .withType(LlmConfigType.SPEECH_TO_TEXT)
+                .withBaseUrl("https://api.openai.com")
+                .withApiKey("key");
 
         LlmTranscriptionModelRequest request = LlmModelRequestMapper.transcriptionRequest(whisper,
                 LlmTranscriptionGatewayRequest.of("audio".getBytes(StandardCharsets.UTF_8), "speech.webm", null));

@@ -122,13 +122,10 @@ class ToolPermissionSettingTest {
 
     /** One turn of an agent that names the model's tool, in a context with {@code properties}. */
     private Turn once(CallingModel model, String... properties) {
-        AgentDefinition agent = AgentDefinition.builder()
-                .name("operator")
-                .description("Operates.")
-                .instructions("You operate.")
-                .model("any")
-                .tools(List.of(model.toolName))
-                .build();
+        AgentDefinition agent = AgentDefinition.of("operator", "any")
+                .withDescription("Operates.")
+                .withInstructions("You operate.")
+                .withTools(List.of(model.toolName));
         Turn[] ended = new Turn[1];
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))

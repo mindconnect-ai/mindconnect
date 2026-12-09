@@ -57,8 +57,7 @@ class SessionUsageComponentTest {
 
     @BeforeEach
     void setUp() {
-        configs.save(LlmConfig.builder().name("claude").provider(StandardLlmModelProvider.ANTHROPIC)
-                .model("claude-sonnet-5").apiKey("key").build());
+        configs.save(LlmConfig.of("claude", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-5").withApiKey("key"));
         prices.save(new LlmPrice(LlmPriceId.random(), "claude", "claude-sonnet-5", LocalDate.parse("2026-01-01"),
                 null, "USD", new BigDecimal("3"), new BigDecimal("15"), new BigDecimal("0.30")));
         var sessionService = new SessionServiceStub()

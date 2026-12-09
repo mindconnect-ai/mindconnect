@@ -44,14 +44,10 @@ class DefaultLlmEmbeddingGatewayTest {
     }
 
     private void save(String name, LlmConfigType type) {
-        repository.save(LlmConfig.builder()
-                .name(name)
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model(name + "-model")
-                .baseUrl("https://api.openai.com")
-                .apiKey("key")
-                .type(type)
-                .build());
+        repository.save(LlmConfig.of(name, StandardLlmModelProvider.OPENAI, name + "-model")
+                .withType(type)
+                .withBaseUrl("https://api.openai.com")
+                .withApiKey("key"));
     }
 
     @Test

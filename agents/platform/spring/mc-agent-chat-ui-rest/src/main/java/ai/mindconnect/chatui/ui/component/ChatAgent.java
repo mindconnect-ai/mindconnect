@@ -53,8 +53,8 @@ public final class ChatAgent {
         if (agent.id() == null) {
             return agent;
         }
-        return agent.withDefinition(agent.definition().toBuilder()
-                .metadata(AgentDefinition.AGENT_ID, agent.id().value()).build());
+        return agent.withDefinition(agent.definition()
+                .withMetadata(AgentDefinition.AGENT_ID, agent.id().value()));
     }
 
     /** {@code null} for an agent without one. */
@@ -84,10 +84,10 @@ public final class ChatAgent {
 
     /** Keeps the rest of the model settings: a temperature is not the model's. */
     public static AgentDefinition withPromptAndModel(AgentDefinition definition, String prompt, String model) {
-        return definition.toBuilder().instructions(prompt).model(model).build();
+        return definition.withInstructions(prompt).withModel(model);
     }
 
     public static AgentDefinition withTools(AgentDefinition definition, List<ToolBinding> tools) {
-        return definition.toBuilder().toolBindings(tools).build();
+        return definition.withToolBindings(tools);
     }
 }

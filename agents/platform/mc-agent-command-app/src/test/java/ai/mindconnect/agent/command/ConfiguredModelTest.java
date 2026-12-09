@@ -78,10 +78,8 @@ class ConfiguredModelTest {
             throws IOException {
         configs(Map.of("openai-default.json", OPENAI, "lm-studio-default.json", LM_STUDIO));
         try (var first = runtimeOver(home)) {
-            first.repository().save(LlmConfig.builder().name("openai-default").provider(StandardLlmModelProvider.OPENAI)
-                    .model("stored-model").apiKey("${OPENAI_API_KEY}").build());
-            first.repository().save(LlmConfig.builder().name("stored-only").provider(StandardLlmModelProvider.LM_STUDIO)
-                    .model("other").build());
+            first.repository().save(LlmConfig.of("openai-default", StandardLlmModelProvider.OPENAI, "stored-model").withApiKey("${OPENAI_API_KEY}"));
+            first.repository().save(LlmConfig.of("stored-only", StandardLlmModelProvider.LM_STUDIO, "other"));
         }
 
         try (var next = runtimeOver(home)) {

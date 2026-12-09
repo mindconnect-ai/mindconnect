@@ -26,12 +26,8 @@ public final class OwnLlmChatModelDemo {
     }
 
     public static void main(String[] args) {
-        LlmConfig config = LlmConfig.builder()
-                .name("demo")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey(DemoConsole.openAiKey())
-                .build();
+        LlmConfig config = LlmConfig.of("demo", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(DemoConsole.openAiKey());
         LlmChatModel chatModel = new OpenAiSdkChatModel();
 
         LlmChatGatewayRequest request = LlmChatGatewayRequest.of(config.name(), List.of(

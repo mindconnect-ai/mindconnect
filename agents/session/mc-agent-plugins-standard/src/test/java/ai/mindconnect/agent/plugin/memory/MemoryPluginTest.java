@@ -186,14 +186,11 @@ class MemoryPluginTest {
     @Test
     void looking_at_the_working_memory_shows_what_would_be_sent_and_changes_nothing() {
         stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
-                AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .maxRounds(5)
-                        .metadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.9))
-                        .build(),
+                AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help.")
+                        .withMaxRounds(5)
+                        .withMetadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.9)),
                 Map.of(), Instant.EPOCH);
         registry.after(SessionHook.INSTRUCTIONS, (context, instructions) -> instructions + " Be brief.");
 
@@ -215,13 +212,10 @@ class MemoryPluginTest {
     @Test
     void the_working_memory_renders_the_instructions_with_the_facts_a_turn_renders_them_with() {
         stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
-                AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("I am {agent_name} for {user_id} in {session_id}.")
-                        .model("any")
-                        .maxRounds(5)
-                        .build(),
+                AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("I am {agent_name} for {user_id} in {session_id}.")
+                        .withMaxRounds(5),
                 Map.of(), Instant.EPOCH);
 
         WorkingMemory memory = registry.get(MemoryInspection.class).inspect(SessionId.of("s1"));
@@ -232,14 +226,11 @@ class MemoryPluginTest {
     @Test
     void the_working_memory_measures_against_the_model_the_turn_runs_on() {
         stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
-                AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("large")
-                        .maxRounds(5)
-                        .metadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.9))
-                        .build(),
+                AgentDefinition.of("helper", "large")
+                        .withDescription("Helps.")
+                        .withInstructions("You help.")
+                        .withMaxRounds(5)
+                        .withMetadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.9)),
                 Map.of(), Instant.EPOCH);
 
         WorkingMemory memory = registry.get(MemoryInspection.class).inspect(SessionId.of("s1"));
@@ -252,14 +243,11 @@ class MemoryPluginTest {
     @Test
     void the_working_memory_shows_a_message_as_the_other_capabilities_hand_it_to_the_model() {
         stored = new Session(SessionId.of("s1"), UserId.of("ada"), Optional.empty(),
-                AgentDefinition.builder()
-                        .name("helper")
-                        .description("Helps.")
-                        .instructions("You help.")
-                        .model("any")
-                        .maxRounds(5)
-                        .metadata(MemoryPlugin.MEMORY, Map.of("strategy", "window", "maxConversationRatio", 10.0))
-                        .build(),
+                AgentDefinition.of("helper", "any")
+                        .withDescription("Helps.")
+                        .withInstructions("You help.")
+                        .withMaxRounds(5)
+                        .withMetadata(MemoryPlugin.MEMORY, Map.of("strategy", "window", "maxConversationRatio", 10.0)),
                 Map.of(), Instant.EPOCH);
         registry.contribute(MessageAsSent.class, (message, session) -> message.type() == TurnMessage.Type.USER
                 ? said(message.id(), message.type(), "[note] " + message.text()) : message);
@@ -277,14 +265,11 @@ class MemoryPluginTest {
         withQuestion.add(1, TurnMessage.interruption("c1", "bash", "tool_approval", Map.of("tool", "bash"))
                 .inTurn(TurnId.of("turn-m1")).stored("q1"));
         history = withQuestion;
-        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), AgentDefinition.builder()
-                .name("helper")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("any")
-                .maxRounds(5)
-                .metadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact"))
-                .build(), Map.of(), Instant.EPOCH);
+        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), AgentDefinition.of("helper", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withMaxRounds(5)
+                .withMetadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact")), Map.of(), Instant.EPOCH);
 
         WorkingMemory memory = registry.get(MemoryInspection.class).inspect(SESSION.id());
         int summarised = registry.get(MemoryCompaction.class).compact(SESSION.id());
@@ -392,14 +377,11 @@ class MemoryPluginTest {
 
     @Test
     void a_model_call_on_the_side_is_never_fitted_nor_summarised() {
-        AgentDefinition agent = AgentDefinition.builder()
-                .name("helper")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("any")
-                .maxRounds(5)
-                .metadata(MemoryPlugin.MEMORY, Map.of("maxConversationRatio", 0.1))
-                .build();
+        AgentDefinition agent = AgentDefinition.of("helper", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withMaxRounds(5)
+                .withMetadata(MemoryPlugin.MEMORY, Map.of("maxConversationRatio", 0.1));
         // A title, a review: each asks once with what it needs, over a history far beyond the agent's room.
         for (String purpose : List.of("title", "review", MemoryPlugin.NAME)) {
             List<LlmPrompt> sent = new ArrayList<>();
@@ -441,17 +423,14 @@ class MemoryPluginTest {
         // The agent's model reads 1000, the summarising one 100: a budget's worth of the agent's
         // (80 of 1000) is more than the summariser's share (8 of 100), so only the newest turn that has to go is sent.
         registry.provide(BackgroundModel.class, () -> BackgroundModel.named("small"));
-        AgentDefinition agent = AgentDefinition.builder()
-                .name("helper")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("large")
-                .maxRounds(5)
-                .metadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.08))
-                .build();
+        AgentDefinition agent = AgentDefinition.of("helper", "large")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withMaxRounds(5)
+                .withMetadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact", "maxConversationRatio", 0.08));
 
         registry.run(SessionHook.MODEL_CALL, new ModelCall(new AgentContext(SESSION, agent, TurnId.of("t3")),
-                        new LlmPrompt(ModelSettings.ofModel("large"), "You help.", List.of(), null, HISTORY), ModelCall.TURN,
+                        new LlmPrompt(ModelSettings.of("large"), "You help.", List.of(), null, HISTORY), ModelCall.TURN,
                         event -> { }),
                 call -> LlmAnswer.of(List.of(), Usage.of(0, 0)));
 
@@ -498,14 +477,11 @@ class MemoryPluginTest {
     @Test
     void asked_to_a_session_is_summarised_up_to_its_last_turn_and_only_what_no_summary_covers() {
         MemoryCompaction compaction = registry.get(MemoryCompaction.class);
-        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), AgentDefinition.builder()
-                .name("helper")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("any")
-                .maxRounds(5)
-                .metadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact"))
-                .build(), Map.of(), Instant.EPOCH);
+        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), AgentDefinition.of("helper", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withMaxRounds(5)
+                .withMetadata(MemoryPlugin.MEMORY, Map.of("strategy", "compact")), Map.of(), Instant.EPOCH);
 
         assertThat(compaction.compact(SESSION.id())).isEqualTo(4);
         assertThat(summaryRequests.get(0).history().get(0).text()).contains("first question", "second answer")
@@ -515,14 +491,11 @@ class MemoryPluginTest {
         assertThat(sent(Map.of("strategy", "compact"), 0.9).instructions()).endsWith("SUMMARY 1");
         assertThat(summaryRequests).hasSize(1);
 
-        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), AgentDefinition.builder()
-                .name("helper")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("any")
-                .maxRounds(5)
-                .metadata(MemoryPlugin.MEMORY, Map.of("strategy", "window"))
-                .build(),
+        stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), AgentDefinition.of("helper", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withMaxRounds(5)
+                .withMetadata(MemoryPlugin.MEMORY, Map.of("strategy", "window")),
                 Map.of(), Instant.EPOCH);
         assertThat(compaction.compact(SESSION.id())).as("an agent that keeps no summary").isZero();
     }
@@ -655,14 +628,11 @@ class MemoryPluginTest {
     private LlmPrompt sent(Session session, Map<String, Object> memory, double ratio, List<TurnMessage> history) {
         Map<String, Object> settings = new HashMap<>(memory);
         settings.put("maxConversationRatio", ratio);
-        AgentDefinition agent = AgentDefinition.builder()
-                .name("helper")
-                .description("Helps.")
-                .instructions("You help.")
-                .model("any")
-                .maxRounds(5)
-                .metadata(MemoryPlugin.MEMORY, settings)
-                .build();
+        AgentDefinition agent = AgentDefinition.of("helper", "any")
+                .withDescription("Helps.")
+                .withInstructions("You help.")
+                .withMaxRounds(5)
+                .withMetadata(MemoryPlugin.MEMORY, settings);
         List<LlmPrompt> sent = new ArrayList<>();
         registry.run(SessionHook.MODEL_CALL,
                 new ModelCall(new AgentContext(session, agent, TurnId.of("t3")),

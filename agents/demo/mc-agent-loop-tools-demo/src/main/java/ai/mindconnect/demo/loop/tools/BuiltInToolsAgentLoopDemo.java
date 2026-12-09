@@ -34,11 +34,8 @@ public final class BuiltInToolsAgentLoopDemo {
         System.out.println("workspace: " + workspace);
 
         try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .instructions("You work in a directory of your own. Use the tools, then answer in one sentence.")
                 .builtInTools(BuiltInTools.in(workspace).only("file_write", "file_read", "bash"))
                 // Writing and running commands ask unless allowed; here they work in a directory of their own.

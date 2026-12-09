@@ -75,15 +75,12 @@ class SessionEventTranslatorTest {
     @Test
     void a_called_agent_is_told_with_its_origin_and_one_of_the_runtimes_without() {
         store.create(CHILD);
-        AgentDefinition verifier = AgentDefinition.builder()
-                .name("verifier")
-                .description("Verifies.")
-                .instructions("You verify.")
-                .model("any")
-                .maxRounds(5)
-                .build();
+        AgentDefinition verifier = AgentDefinition.of("verifier", "any")
+                .withDescription("Verifies.")
+                .withInstructions("You verify.")
+                .withMaxRounds(5);
 
-        assertThat(started(verifier.toBuilder().metadata(SubAgentToolResolver.ORIGIN, "this project").build()))
+        assertThat(started(verifier.withMetadata(SubAgentToolResolver.ORIGIN, "this project")))
                 .isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", Optional.of("this project")));
         assertThat(started(verifier)).isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", Optional.empty()));
     }

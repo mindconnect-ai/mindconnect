@@ -56,12 +56,9 @@ class ImageDemoTest {
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(model)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build()) {
-            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.builder()
-                    .name("assistant")
-                    .description("Looks.")
-                    .instructions("You answer.")
-                    .model("any")
-                    .build()));
+            Session session = runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("assistant", "any")
+                    .withDescription("Looks.")
+                    .withInstructions("You answer.")));
 
             byte[] png;
             try (InputStream resource = ImageDemo.class.getResourceAsStream("/triangle.png")) {

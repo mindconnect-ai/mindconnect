@@ -60,12 +60,8 @@ class VectorToolsPgVectorTest {
         @Override public Optional<LlmConfig> findById(LlmConfigId id) { return Optional.empty(); }
         @Override public Optional<LlmConfig> findByName(String name) {
             return "embeddings".equals(name)
-                    ? Optional.of(LlmConfig.builder()
-                            .name("embeddings")
-                            .provider(StandardLlmModelProvider.LM_STUDIO)
-                            .model("fake-model")
-                            .baseUrl("http://unused")
-                            .build())
+                    ? Optional.of(LlmConfig.of("embeddings", StandardLlmModelProvider.LM_STUDIO, "fake-model")
+                            .withBaseUrl("http://unused"))
                     : Optional.empty();
         }
         @Override public List<LlmConfig> findAll() { return List.of(); }

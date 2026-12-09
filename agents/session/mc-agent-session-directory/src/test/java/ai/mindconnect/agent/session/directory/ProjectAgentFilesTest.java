@@ -25,17 +25,14 @@ import org.junit.jupiter.api.io.TempDir;
 class ProjectAgentFilesTest {
 
     private static final ToolBinding BASH = new ToolBinding("bash", false, Map.of("needsApproval", true));
-    private static final AgentDefinition CALLER = AgentDefinition.builder()
-            .name("coder")
-            .description("Codes.")
-            .instructions("You code.")
-            .model("big")
-            .toolBindings(List.of(BASH, ToolBinding.of("file_read"), ToolBinding.deferred("read_pdf")))
-            .maxRounds(12)
-            .metadata(AgentDefinition.AGENT_ID, "a1")
-            .metadata("reviewers", List.of("checker"))
-            .subAgents(List.of("explorer"))
-            .build();
+    private static final AgentDefinition CALLER = AgentDefinition.of("coder", "big")
+            .withDescription("Codes.")
+            .withInstructions("You code.")
+            .withToolBindings(List.of(BASH, ToolBinding.of("file_read"), ToolBinding.deferred("read_pdf")))
+            .withMaxRounds(12)
+            .withMetadata(AgentDefinition.AGENT_ID, "a1")
+            .withMetadata("reviewers", List.of("checker"))
+            .withSubAgents(List.of("explorer"));
 
     @TempDir
     Path project;

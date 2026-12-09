@@ -51,13 +51,10 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 @Timeout(30)
 class StopAfterApprovalAnswerTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("operator")
-            .description("Operates.")
-            .instructions("You operate.")
-            .model("any")
-            .toolBindings(ToolBinding.of("deploy"))
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("operator", "any")
+            .withDescription("Operates.")
+            .withInstructions("You operate.")
+            .withToolBindings(ToolBinding.of("deploy"));
     private static final String CANCELLED = "Cancelled by user before the tool finished";
 
     private final ScriptedModel model = new ScriptedModel();

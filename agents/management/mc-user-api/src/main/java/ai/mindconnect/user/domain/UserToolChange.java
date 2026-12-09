@@ -11,7 +11,7 @@ import java.util.Optional;
  * tool and set only what differs. Not stored.
  *
  * <pre>{@code
- * userTools.update(user, tool.id(), UserToolChange.builder(tool).alias("orders").build());
+ * userTools.update(user, tool.id(), UserToolChange.of(tool).withAlias("orders"));
  * }</pre>
  *
  * @param alias         the name it appears under; empty or blank carries the tool's own name
@@ -32,56 +32,29 @@ public record UserToolChange(
         params = params == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(params));
     }
 
-    /** Starts from what {@code tool} holds now. */
-    public static Builder builder(UserTool tool) {
-        return new Builder(tool);
+    /** The change that keeps what {@code tool} holds now; set what differs with the {@code with…} methods. */
+    public static UserToolChange of(UserTool tool) {
+        return new UserToolChange(Optional.ofNullable(tool.alias()), Optional.ofNullable(tool.description()),
+                tool.params(), Optional.ofNullable(tool.enabled()), Optional.ofNullable(tool.needsApproval()));
     }
 
-    /** Collects the values of a {@link UserToolChange}, starting from a stored tool. */
-    public static final class Builder {
+    public UserToolChange withAlias(String alias) {
+        return new UserToolChange(Optional.ofNullable(alias), description, params, enabled, needsApproval);
+    }
 
-        private String alias;
-        private String description;
-        private Map<String, Object> params;
-        private Boolean enabled;
-        private Boolean needsApproval;
+    public UserToolChange withDescription(String description) {
+        return new UserToolChange(alias, Optional.ofNullable(description), params, enabled, needsApproval);
+    }
 
-        private Builder(UserTool tool) {
-            this.alias = tool.alias();
-            this.description = tool.description();
-            this.params = tool.params();
-            this.enabled = tool.enabled();
-            this.needsApproval = tool.needsApproval();
-        }
+    public UserToolChange withParams(Map<String, Object> params) {
+        return new UserToolChange(alias, description, params, enabled, needsApproval);
+    }
 
-        public Builder alias(String alias) {
-            this.alias = alias;
-            return this;
-        }
+    public UserToolChange withEnabled(Boolean enabled) {
+        return new UserToolChange(alias, description, params, Optional.ofNullable(enabled), needsApproval);
+    }
 
-        public Builder description(String description) {
-            this.description = description;
-            return this;
-        }
-
-        public Builder params(Map<String, Object> params) {
-            this.params = params;
-            return this;
-        }
-
-        public Builder enabled(Boolean enabled) {
-            this.enabled = enabled;
-            return this;
-        }
-
-        public Builder needsApproval(Boolean needsApproval) {
-            this.needsApproval = needsApproval;
-            return this;
-        }
-
-        public UserToolChange build() {
-            return new UserToolChange(Optional.ofNullable(alias), Optional.ofNullable(description), params,
-                    Optional.ofNullable(enabled), Optional.ofNullable(needsApproval));
-        }
+    public UserToolChange withNeedsApproval(Boolean needsApproval) {
+        return new UserToolChange(alias, description, params, enabled, Optional.ofNullable(needsApproval));
     }
 }

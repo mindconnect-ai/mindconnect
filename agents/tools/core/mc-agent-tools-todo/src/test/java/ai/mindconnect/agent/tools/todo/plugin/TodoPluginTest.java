@@ -30,13 +30,10 @@ import org.junit.jupiter.api.Test;
 
 class TodoPluginTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("planner")
-            .description("Plans.")
-            .instructions("You plan.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("planner", "any")
+            .withDescription("Plans.")
+            .withInstructions("You plan.")
+            .withMaxRounds(5);
     private static final Session SESSION = new Session(SessionId.of("11111111-1111-1111-1111-111111111111"), null,
             Optional.empty(), null, Map.of(), Instant.EPOCH);
 

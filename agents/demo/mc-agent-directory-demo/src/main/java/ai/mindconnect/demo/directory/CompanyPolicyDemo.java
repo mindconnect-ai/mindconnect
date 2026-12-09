@@ -70,20 +70,14 @@ public final class CompanyPolicyDemo {
         System.out.println("company " + Files.readString(companyFile));
         System.out.println("home    " + Files.readString(home.resolve("settings.json")));
 
-        AgentDefinition coder = AgentDefinition.builder()
-                .name("coder")
-                .description("Writes files and runs commands.")
-                .instructions("You work in the project with your tools. Answer in one sentence.")
-                .model("gpt-6-luna")
-                .tools("file_write", "file_read", "bash")
-                .build();
+        AgentDefinition coder = AgentDefinition.of("coder", "gpt-6-luna")
+                .withDescription("Writes files and runs commands.")
+                .withInstructions("You work in the project with your tools. Answer in one sentence.")
+                .withTools("file_write", "file_read", "bash");
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .home(home)
                 .plugin(companyPolicy(companyFile))
                 // Only to show what the model is offered on each round of the turn.

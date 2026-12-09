@@ -33,19 +33,13 @@ public final class StreamingDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Explains things.")
-                .instructions("You explain things briefly.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Explains things.")
+                .withInstructions("You explain things briefly.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(assistant));
 

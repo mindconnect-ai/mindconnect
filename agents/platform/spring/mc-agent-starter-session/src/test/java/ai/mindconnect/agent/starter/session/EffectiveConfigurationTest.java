@@ -48,13 +48,10 @@ import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
  */
 class EffectiveConfigurationTest {
 
-    private static final AgentDefinition HELPER = AgentDefinition.builder()
-            .name("helper")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     @TempDir
     Path dataDirectory;
@@ -100,7 +97,7 @@ class EffectiveConfigurationTest {
                     assertThat(traces.findBySession(root.id())).hasSize(3);
 
                     context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));
-                    AgentDefinition caller = HELPER.toBuilder().subAgents(List.of("helper")).build();
+                    AgentDefinition caller = HELPER.withSubAgents(List.of("helper"));
                     Session child = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER).childOf(root.id()));
                     Session grandchild = sessions.open(SessionSpec.of(UserId.of("ada"), HELPER).childOf(child.id()));
                     ChildSessionFactory children = registry.get(ChildSessionFactory.class);

@@ -12,13 +12,13 @@ run_agent("web-researcher", "Research Qdrant")
 ```
 
 An agent can call the agents its sub-agents name (`subAgents()` of its
-definition, set with `subAgents(…)` of its builder), and no others: naming them is what gives it `run_agent`, `run_agents` and
+definition, set with `withSubAgents(…)`), and no others: naming them is what gives it `run_agent`, `run_agents` and
 `list_agents` in the first place, and an agent without one has none of them —
 unless its session brings agents of its own, as a project does (below).
 Agents marked `callableByAgents: false` — the runtime's own helpers, like the
 title generator — are never callable, whatever an agent's sub-agents say.
 
-The sub-agents are one list on `AgentDefinition`: `subAgents(names)` of its builder sets the
+The sub-agents are one list on `AgentDefinition`: `withSubAgents(names)` sets the
 whole list, replacing the one before, and `subAgents()` reads it. A stored agent
 keeps them in its metadata under `subAgents`; an agent file of the earlier flat
 form ([Agent definition JSON](./agent-json.md)) and the REST API's update call

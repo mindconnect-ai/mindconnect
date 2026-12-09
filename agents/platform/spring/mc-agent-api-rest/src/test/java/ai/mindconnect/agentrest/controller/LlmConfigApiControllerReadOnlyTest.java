@@ -24,8 +24,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 /** A config of the application's configuration is listed by the REST API, and deleting it answers 409. */
 class LlmConfigApiControllerReadOnlyTest {
 
-    private final LlmConfig configured = LlmConfig.builder().name("luna").provider(StandardLlmModelProvider.OPENAI)
-            .model("gpt-6-luna").apiKey("${OPENAI_API_KEY}").build();
+    private final LlmConfig configured = LlmConfig.of("luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna").withApiKey("${OPENAI_API_KEY}");
     private final CompositeLlmConfigRepository configs = new CompositeLlmConfigRepository(
             InMemoryLlmConfigRepository.of(), new ReadOnlyLlmConfigRepository(List.of(configured)));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(configs,

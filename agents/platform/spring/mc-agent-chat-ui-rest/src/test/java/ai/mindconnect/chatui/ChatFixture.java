@@ -38,14 +38,11 @@ public final class ChatFixture {
                                      List<ToolBinding> tools) {
         Optional<Instant> now = Optional.of(Instant.now());
         return new ManagedAgent(AgentId.of(UUID.randomUUID().toString()),
-                AgentDefinition.builder()
-                        .name(name)
-                        .description(description)
-                        .instructions(prompt)
-                        .model(model)
-                        .toolBindings(tools)
-                        .maxRounds(5)
-                        .build(),
+                AgentDefinition.of(name, model)
+                        .withDescription(description)
+                        .withInstructions(prompt)
+                        .withToolBindings(tools)
+                        .withMaxRounds(5),
                 Optional.empty(), Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, now, now, 1);
     }
 

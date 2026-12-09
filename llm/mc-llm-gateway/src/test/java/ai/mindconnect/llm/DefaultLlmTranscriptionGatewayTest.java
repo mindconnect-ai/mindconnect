@@ -42,14 +42,10 @@ class DefaultLlmTranscriptionGatewayTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryLlmConfigRepository(LlmScopeSupplier.local());
-        repository.save(LlmConfig.builder()
-                .name("whisper")
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("whisper-1")
-                .baseUrl("https://api.openai.com")
-                .apiKey("key")
-                .type(LlmConfigType.SPEECH_TO_TEXT)
-                .build());
+        repository.save(LlmConfig.of("whisper", StandardLlmModelProvider.OPENAI, "whisper-1")
+                .withType(LlmConfigType.SPEECH_TO_TEXT)
+                .withBaseUrl("https://api.openai.com")
+                .withApiKey("key"));
 
         LlmTranscriptionModel transcriptionModel = (endpoint, request) -> {
             used.set(request);
@@ -86,12 +82,8 @@ class DefaultLlmTranscriptionGatewayTest {
 
     @Test
     void aChatConfigIsRefusedBeforeTheCall() {
-        repository.save(LlmConfig.builder()
-                .name("local")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("gpt-oss")
-                .baseUrl("http://localhost:1234")
-                .build());
+        repository.save(LlmConfig.of("local", StandardLlmModelProvider.LM_STUDIO, "gpt-oss")
+                .withBaseUrl("http://localhost:1234"));
 
         assertThatThrownBy(() -> service.transcribe("local", RECORDING))
                 .isInstanceOf(IllegalStateException.class)

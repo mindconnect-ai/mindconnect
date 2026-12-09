@@ -46,13 +46,10 @@ class FormWindowMemoryMigrationTest {
     }
 
     private static AgentDefinition agent(String name, Object memory) {
-        return AgentDefinition.builder()
-                .name(name)
-                .instructions("Hoots.")
-                .model("any")
-                .maxRounds(10)
-                .metadata(memory == null ? Map.of("id", name) : Map.of("id", name, "memory", memory))
-                .build();
+        return AgentDefinition.of(name, "any")
+                .withInstructions("Hoots.")
+                .withMaxRounds(10)
+                .withMetadata(memory == null ? Map.of("id", name) : Map.of("id", name, "memory", memory));
     }
 
     private void stored(String name, Object memory) {

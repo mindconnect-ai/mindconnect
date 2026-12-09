@@ -49,12 +49,9 @@ class UserMcpToolsTest {
 
     private static final UserId ADA = UserId.of("ada");
     private static final UserId BOB = UserId.of("bob");
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Answers questions about orders.")
-            .instructions("Look things up with your tools.")
-            .model("any")
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Answers questions about orders.")
+            .withInstructions("Look things up with your tools.");
 
     @TempDir
     Path data;
@@ -81,7 +78,7 @@ class UserMcpToolsTest {
             register(registry.get(McpRegistryAdmin.class));
             UserToolService userTools = registry.get(UserToolService.class);
 
-            UserTool row = userTools.add(ADA, NewUserTool.builder("group:mcp/orders").build());
+            UserTool row = userTools.add(ADA, NewUserTool.of("group:mcp/orders"));
             assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");
             assertThat(offered(registry, runtime.sessionService().open(SessionSpec.of(BOB, ASSISTANT))))
@@ -98,7 +95,7 @@ class UserMcpToolsTest {
         PluginRegistry first = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(first)) {
             register(first.get(McpRegistryAdmin.class));
-            first.get(UserToolService.class).add(ADA, NewUserTool.builder("group:mcp/orders").build());
+            first.get(UserToolService.class).add(ADA, NewUserTool.of("group:mcp/orders"));
         }
 
         PluginRegistry second = new DefaultPluginRegistry();

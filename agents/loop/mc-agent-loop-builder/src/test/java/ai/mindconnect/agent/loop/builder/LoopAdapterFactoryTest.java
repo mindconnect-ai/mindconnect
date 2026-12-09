@@ -25,11 +25,8 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  */
 class LoopAdapterFactoryTest {
 
-    private static final LlmConfig CONFIG = LlmConfig.builder()
-            .provider(StandardLlmModelProvider.OPENAI)
-            .model("gpt-test")
-            .apiKey("secret")
-            .build();
+    private static final LlmConfig CONFIG = LlmConfig.of("gpt-test", StandardLlmModelProvider.OPENAI, "gpt-test")
+            .withApiKey("secret");
 
     private static ModelGateway echoModel(List<AutoCloseable> closing) {
         return LoopAdapterFactory.llmModel(new LlmGatewayBuilder().modelBundle(new EchoModelBundle()).config(CONFIG)
@@ -60,11 +57,8 @@ class LoopAdapterFactoryTest {
 
     @Test
     void the_key_comes_from_the_environment_unless_given() {
-        LlmConfig fromEnvironment = LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-test")
-                .apiKey("${OPENAI_API_KEY}")
-                .build();
+        LlmConfig fromEnvironment = LlmConfig.of("gpt-test", StandardLlmModelProvider.OPENAI, "gpt-test")
+                .withApiKey("${OPENAI_API_KEY}");
 
         assertThat(fromEnvironment.apiKey()).isEqualTo("${OPENAI_API_KEY}");
         assertThat(fromEnvironment.name()).as("one name: the model's").isEqualTo("gpt-test");

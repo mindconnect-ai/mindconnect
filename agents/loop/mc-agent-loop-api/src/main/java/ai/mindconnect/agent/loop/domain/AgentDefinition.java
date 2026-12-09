@@ -8,8 +8,8 @@ import java.util.Optional;
 
 /**
  * What an agent is: its instructions, the model it runs on, the tools it may
- * use. Written with {@link #builder()}. A value — where it is kept and how it is found is an
- * {@code AgentResolver}'s business.
+ * use. Written with {@link #of} and the {@code with…} methods. A value — where
+ * it is kept and how it is found is an {@code AgentResolver}'s business.
  *
  * @param name          what the agent is called and found by. A name, not an
  *                      id: an agent in a project directory replaces the one
@@ -74,16 +74,120 @@ public record AgentDefinition(
     /**
      * The way to write an agent: name and model are required; the rest defaults to no description, no
      * instructions, no tools, every skill in reach, nobody to hand a task to and
-     * {@value #DEFAULT_MAX_ROUNDS} rounds.
+     * {@value #DEFAULT_MAX_ROUNDS} rounds, and is set with the {@code with…} methods.
+     *
+     * @param model the name of a model configuration
      */
-    public static Builder builder() {
-        return new Builder();
+    public static AgentDefinition of(String name, String model) {
+        return new AgentDefinition(name, "", "", ModelSettings.of(model), List.of(), DEFAULT_MAX_ROUNDS, Map.of());
     }
 
-    /** A builder holding this agent: how a copy with something changed is made. */
-    public Builder toBuilder() {
-        return new Builder().name(name).description(description).instructions(instructions)
-                .modelSettings(modelSettings).toolBindings(tools).maxRounds(maxRounds).metadata(metadata);
+    /** This agent under another name, the rest kept. */
+    public AgentDefinition withName(String name) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+    }
+
+    /** This agent with another description of when to use it, the rest kept. */
+    public AgentDefinition withDescription(String description) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+    }
+
+    /** This agent with other instructions, the rest kept. */
+    public AgentDefinition withInstructions(String instructions) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+    }
+
+    /** This agent on another model, by the name of its configuration, the rest of its model settings kept. */
+    public AgentDefinition withModel(String model) {
+        return withModelSettings(modelSettings.withModel(model));
+    }
+
+    /** This agent with all of these model settings at once; they must name a model. */
+    public AgentDefinition withModelSettings(ModelSettings modelSettings) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+    }
+
+    /**
+     * This agent with exactly these tools, by name, each offered at once, in place of the bindings it
+     * had before; an empty list is none.
+     */
+    public AgentDefinition withTools(List<String> toolNames) {
+        return withToolBindings(toolNames.stream().distinct().map(ToolBinding::of).toList());
+    }
+
+    /** {@link #withTools(List)} with the names given one by one. */
+    public AgentDefinition withTools(String... toolNames) {
+        return withTools(List.of(toolNames));
+    }
+
+    /**
+     * This agent with exactly these bindings in place of the ones it had before: the way to name a
+     * tool that asks first, is offered only after a search or carries a description of its own
+     * ({@code ToolBinding.of("deploy").withNeedsApproval(true)}, {@code ToolBinding.deferred("search")}),
+     * or one tool under another name with parameters fixed in advance
+     * ({@code ToolBinding.of("search_contracts").forTool("search_archive").withFixedParameter("collection", "contracts")}).
+     * {@link #withTools} is the short form for tools offered at once; it replaces the bindings as this
+     * does, so a plain tool beside a configured one is named here too, as {@code ToolBinding.of("glob")}.
+     */
+    public AgentDefinition withToolBindings(List<ToolBinding> bindings) {
+        return new AgentDefinition(name, description, instructions, modelSettings, bindings, maxRounds, metadata);
+    }
+
+    /** {@link #withToolBindings(List)} with the bindings given one by one. */
+    public AgentDefinition withToolBindings(ToolBinding... bindings) {
+        return withToolBindings(List.of(bindings));
+    }
+
+    /** This agent able to hand a task to exactly these agents, by name; an empty list is nobody. */
+    public AgentDefinition withSubAgents(List<String> agentNames) {
+        return withMetadata(SUB_AGENT, List.copyOf(agentNames));
+    }
+
+    /** {@link #withSubAgents(List)} with the names given one by one. */
+    public AgentDefinition withSubAgents(String... agentNames) {
+        return withSubAgents(List.of(agentNames));
+    }
+
+    /**
+     * This agent with exactly these skills in reach, by name; an empty list is none.
+     * {@link #withEverySkill} undoes the choice.
+     */
+    public AgentDefinition withSkills(List<String> skillNames) {
+        return withMetadata(SKILL, List.copyOf(skillNames));
+    }
+
+    /** {@link #withSkills(List)} with the names given one by one. */
+    public AgentDefinition withSkills(String... skillNames) {
+        return withSkills(List.of(skillNames));
+    }
+
+    /** This agent with every skill in reach, also one added later, as an agent that never picked any. */
+    public AgentDefinition withEverySkill() {
+        return withMetadata(SKILL, null);
+    }
+
+    /** This agent allowed another number of model rounds per turn, the rest kept. */
+    public AgentDefinition withMaxRounds(int maxRounds) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
+    }
+
+    /**
+     * This agent with another value under {@code key} of its metadata; {@code null} takes the entry
+     * away. How a capability's setting is changed without knowing the rest of the agent.
+     */
+    public AgentDefinition withMetadata(String key, Object value) {
+        Map<String, Object> changed = new HashMap<>(metadata);
+        if (value == null) {
+            changed.remove(key);
+        } else {
+            changed.put(key, value);
+        }
+        return withMetadata(changed);
+    }
+
+    /** This agent with exactly this metadata in place of what was there; for whoever reads an agent from storage. */
+    public AgentDefinition withMetadata(Map<String, ?> metadata) {
+        return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, Map.copyOf(metadata));
     }
 
     /** The agents this one may hand a task to; none when it names none. */
@@ -118,133 +222,5 @@ public record AgentDefinition(
     /** How this agent uses the tool; empty when it does not name it. */
     public Optional<ToolBinding> binding(String toolName) {
         return tools.stream().filter(tool -> tool.name().equals(toolName)).findFirst();
-    }
-
-    /** Collects what an agent sets; {@link #build()} checks it. Each setter replaces what was set before. */
-    public static final class Builder {
-
-        private String name;
-        private String description = "";
-        private String instructions = "";
-        private ModelSettings modelSettings = ModelSettings.NONE;
-        private List<ToolBinding> tools = List.of();
-        private int maxRounds = DEFAULT_MAX_ROUNDS;
-        private Map<String, Object> metadata = new HashMap<>();
-
-        private Builder() {
-        }
-
-        /** What the agent is called and found by; required. */
-        public Builder name(String name) {
-            this.name = name;
-            return this;
-        }
-
-        /** When to use the agent. */
-        public Builder description(String description) {
-            this.description = description;
-            return this;
-        }
-
-        public Builder instructions(String instructions) {
-            this.instructions = instructions;
-            return this;
-        }
-
-        /** The model, by the name of its configuration, the rest of the model settings kept; required. */
-        public Builder model(String model) {
-            return modelSettings(new ModelSettings(model, modelSettings.temperature(), modelSettings.maxOutputTokens(),
-                    modelSettings.reasoningEffort(), modelSettings.extra()));
-        }
-
-        /** All of the agent's model settings at once; they must name a model. */
-        public Builder modelSettings(ModelSettings modelSettings) {
-            this.modelSettings = modelSettings;
-            return this;
-        }
-
-        /** Exactly these tools, by name, each offered at once, in place of the bindings before; empty is none. */
-        public Builder tools(List<String> toolNames) {
-            return toolBindings(toolNames.stream().distinct().map(ToolBinding::of).toList());
-        }
-
-        /** {@link #tools(List)} with the names given one by one. */
-        public Builder tools(String... toolNames) {
-            return tools(List.of(toolNames));
-        }
-
-        /**
-         * Exactly these bindings in place of the ones before: the way to name a tool that asks first, is
-         * offered only after a search or carries a description of its own
-         * ({@code ToolBinding.of("deploy").withNeedsApproval(true)}, {@code ToolBinding.deferred("search")}),
-         * or one tool under another name with parameters fixed in advance
-         * ({@code ToolBinding.of("search_contracts").forTool("search_archive").withFixedParameter("collection", "contracts")}).
-         * {@link #tools} is the short form for tools offered at once; it replaces the bindings as this does,
-         * so a plain tool beside a configured one is named here too, as {@code ToolBinding.of("glob")}.
-         */
-        public Builder toolBindings(List<ToolBinding> bindings) {
-            this.tools = bindings;
-            return this;
-        }
-
-        /** {@link #toolBindings(List)} with the bindings given one by one. */
-        public Builder toolBindings(ToolBinding... bindings) {
-            return toolBindings(List.of(bindings));
-        }
-
-        /** Able to hand a task to exactly these agents, by name; an empty list is nobody. */
-        public Builder subAgents(List<String> agentNames) {
-            return metadata(SUB_AGENT, List.copyOf(agentNames));
-        }
-
-        /** {@link #subAgents(List)} with the names given one by one. */
-        public Builder subAgents(String... agentNames) {
-            return subAgents(List.of(agentNames));
-        }
-
-        /** Exactly these skills in reach, by name; an empty list is none. {@link #everySkill} undoes the choice. */
-        public Builder skills(List<String> skillNames) {
-            return metadata(SKILL, List.copyOf(skillNames));
-        }
-
-        /** {@link #skills(List)} with the names given one by one. */
-        public Builder skills(String... skillNames) {
-            return skills(List.of(skillNames));
-        }
-
-        /** Every skill in reach, also one added later, as for an agent that never picked any. */
-        public Builder everySkill() {
-            return metadata(SKILL, null);
-        }
-
-        /** The model rounds one turn may take. */
-        public Builder maxRounds(int maxRounds) {
-            this.maxRounds = maxRounds;
-            return this;
-        }
-
-        /**
-         * Another value under {@code key} of the metadata; {@code null} takes the entry away. How a
-         * capability's setting is changed without knowing the rest of the agent.
-         */
-        public Builder metadata(String key, Object value) {
-            if (value == null) {
-                metadata.remove(key);
-            } else {
-                metadata.put(key, value);
-            }
-            return this;
-        }
-
-        /** Exactly this metadata in place of what was there; for whoever reads an agent from storage. */
-        public Builder metadata(Map<String, ?> metadata) {
-            this.metadata = new HashMap<>(metadata);
-            return this;
-        }
-
-        /** @throws IllegalArgumentException naming every required field that is missing */
-        public AgentDefinition build() {
-            return new AgentDefinition(name, description, instructions, modelSettings, tools, maxRounds, metadata);
-        }
     }
 }

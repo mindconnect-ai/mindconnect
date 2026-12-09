@@ -51,13 +51,10 @@ class SwitchedOffToolBindingTest {
     }
 
     /** {@code bash} is the classpath's own, as in an installation. */
-    private static final AgentDefinition CHAT = AgentDefinition.builder()
-            .name("default-chat")
-            .description("Chats.")
-            .instructions("You chat.")
-            .model("any")
-            .toolBindings(ToolBinding.of("lookup"), shaping("bash"))
-            .build();
+    private static final AgentDefinition CHAT = AgentDefinition.of("default-chat", "any")
+            .withDescription("Chats.")
+            .withInstructions("You chat.")
+            .withToolBindings(ToolBinding.of("lookup"), shaping("bash"));
 
     private final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
     private final Tool lookup = Tool.of("lookup", "Looks up.", Schema.object(), arguments -> "found");
@@ -92,13 +89,10 @@ class SwitchedOffToolBindingTest {
 
     @Test
     void a_binding_with_settings_to_a_tool_no_module_provides_leaves_it_out_and_the_turn_runs() {
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Mails.")
-                .instructions("You mail.")
-                .model("any")
-                .toolBindings(ToolBinding.of("lookup"), shaping("mail_send"), ToolBinding.of("calendar_list"))
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "any")
+                .withDescription("Mails.")
+                .withInstructions("You mail.")
+                .withToolBindings(ToolBinding.of("lookup"), shaping("mail_send"), ToolBinding.of("calendar_list"));
 
         Turn turn = oneTurn(registry(lookup), assistant);
 

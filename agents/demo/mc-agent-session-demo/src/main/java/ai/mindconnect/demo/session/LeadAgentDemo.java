@@ -73,24 +73,17 @@ public final class LeadAgentDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition copywriter = AgentDefinition.builder()
-                .name("copywriter")
-                .description("Writes short English product texts.")
-                .instructions("You write short English product texts from what you are given. Before your first text, tell "
+        AgentDefinition copywriter = AgentDefinition.of("copywriter", "gpt-6-luna")
+                .withDescription("Writes short English product texts.")
+                .withInstructions("You write short English product texts from what you are given. Before your first text, tell "
                         + "the lead in one sentence with send_to_parent which angle you chose; not again for a "
-                        + "rework. Then answer with the text only.")
-                .model("gpt-6-luna")
-                .build();
-        AgentDefinition translator = AgentDefinition.builder()
-                .name("translator")
-                .description("Translates English texts into German.")
-                .instructions("You translate the text you are given into German. Answer with the translation only.")
-                .model("gpt-6-luna")
-                .build();
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Plans the work and has it done by sub-agents.")
-                .instructions("""
+                        + "rework. Then answer with the text only.");
+        AgentDefinition translator = AgentDefinition.of("translator", "gpt-6-luna")
+                .withDescription("Translates English texts into German.")
+                .withInstructions("You translate the text you are given into German. Answer with the translation only.");
+        AgentDefinition lead = AgentDefinition.of("lead", "gpt-6-luna")
+                .withDescription("Plans the work and has it done by sub-agents.")
+                .withInstructions("""
                         You lead a small team: the sub-agents copywriter and translator. You write no text yourself.
                         For a task:
                         1. Start your answer with "PLAN:" and the steps, one per line.
@@ -104,17 +97,12 @@ public final class LeadAgentDemo {
                         6. Answer with "FINAL:", the English and the German text.
                         For a message from a sub-agent: answer with the one word "Noted."; do not plan or hand out again.
                         """)
-                .model("gpt-6-luna")
-                .tools("house_rule_violations")
-                .subAgents("copywriter", "translator")
-                .build();
+                .withTools("house_rule_violations")
+                .withSubAgents("copywriter", "translator");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .agent(copywriter)
                 .agent(translator)
                 // Offered only to the agent that names it: the lead.

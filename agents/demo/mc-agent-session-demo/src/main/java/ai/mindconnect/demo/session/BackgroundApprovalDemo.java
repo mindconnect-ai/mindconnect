@@ -51,31 +51,22 @@ public final class BackgroundApprovalDemo {
     }
 
     public static void main(String[] args) {
-        AgentDefinition operator = AgentDefinition.builder()
-                .name("operator")
-                .description("Operates the production server.")
-                .instructions("You restart services with restart_service and answer in one sentence.")
-                .model("gpt-6-luna")
-                .tools("restart_service")
-                .build();
-        AgentDefinition lead = AgentDefinition.builder()
-                .name("lead")
-                .description("Answers the user and has operations done.")
-                .instructions("""
+        AgentDefinition operator = AgentDefinition.of("operator", "gpt-6-luna")
+                .withDescription("Operates the production server.")
+                .withInstructions("You restart services with restart_service and answer in one sentence.")
+                .withTools("restart_service");
+        AgentDefinition lead = AgentDefinition.of("lead", "gpt-6-luna")
+                .withDescription("Answers the user and has operations done.")
+                .withInstructions("""
                         You answer the user. Work on the server goes to the sub-agent operator: start it with run_agent
                         and "background": true, and tell the user it is under way. When a message
                         "[sub-agent session ...]" arrives, report it to the user in one sentence.
                         """)
-                .model("gpt-6-luna")
-                .subAgents("operator")
-                .build();
+                .withSubAgents("operator");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .agent(operator)
                 .tool(MethodTool.of(BackgroundApprovalDemo::restartService))
                 .permissionRule(PermissionRule.ask("restart_service"))

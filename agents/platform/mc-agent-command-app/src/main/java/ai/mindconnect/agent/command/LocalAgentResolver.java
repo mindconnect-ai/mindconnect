@@ -60,16 +60,13 @@ final class LocalAgentResolver {
         this.defaultModel = defaultModel;
         // The tools of a coding harness; sub-agent and skill tools need no naming, the runtime offers
         // them once there is something to hand over.
-        this.builtIn = AgentDefinition.builder()
-                .name(DEFAULT_AGENT)
-                .description("A coding assistant working in the project directory.")
-                .instructions("You are a coding assistant working in the user's project directory. Look at the files "
+        this.builtIn = AgentDefinition.of(DEFAULT_AGENT, defaultModel)
+                .withDescription("A coding assistant working in the project directory.")
+                .withInstructions("You are a coding assistant working in the user's project directory. Look at the files "
                         + "before you answer questions about them, and say what you changed.")
-                .model(defaultModel)
-                .toolBindings(ToolBinding.allOf("file_read", "file_write", "file_edit", "file_list", "grep", "glob",
+                .withToolBindings(ToolBinding.allOf("file_read", "file_write", "file_edit", "file_list", "grep", "glob",
                         "bash", "ask_user"))
-                .maxRounds(30)
-                .build();
+                .withMaxRounds(30);
     }
 
     /** Every agent, in the order they are looked up in. */

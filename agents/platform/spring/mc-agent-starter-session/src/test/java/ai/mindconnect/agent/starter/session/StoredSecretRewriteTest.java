@@ -65,33 +65,17 @@ class StoredSecretRewriteTest {
         LlmConfigRepository configs = new InMemoryLlmConfigRepository(() -> scope.namespace().value());
         String current = ENCRYPTION.encryptTagged("sk-current");
         scope.runIn(Scope.of(ACME), () -> {
-            configs.save(LlmConfig.builder()
-                    .name("earlier")
-                    .provider(StandardLlmModelProvider.ANTHROPIC)
-                    .model("claude-sonnet-4-6")
-                    .apiKey(writtenByTheEarlierScheme("sk-acme"))
-                    .build());
-            configs.save(LlmConfig.builder()
-                    .name("current")
-                    .provider(StandardLlmModelProvider.ANTHROPIC)
-                    .model("claude-sonnet-4-6")
-                    .apiKey(current)
-                    .build());
-            configs.save(LlmConfig.builder()
-                    .name("placeholder")
-                    .provider(StandardLlmModelProvider.ANTHROPIC)
-                    .model("claude-sonnet-4-6")
-                    .apiKey("${ANTHROPIC_API_KEY}")
-                    .build());
+            configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                    .withApiKey(writtenByTheEarlierScheme("sk-acme")));
+            configs.save(LlmConfig.of("current", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                    .withApiKey(current));
+            configs.save(LlmConfig.of("placeholder", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                    .withApiKey("${ANTHROPIC_API_KEY}"));
             return null;
         });
         scope.runIn(Scope.of(GLOBEX), () -> {
-            configs.save(LlmConfig.builder()
-                    .name("earlier")
-                    .provider(StandardLlmModelProvider.ANTHROPIC)
-                    .model("claude-sonnet-4-6")
-                    .apiKey(writtenByTheEarlierScheme("sk-globex"))
-                    .build());
+            configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                    .withApiKey(writtenByTheEarlierScheme("sk-globex")));
             return null;
         });
 
@@ -129,12 +113,8 @@ class StoredSecretRewriteTest {
         ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
         LlmConfigRepository configs = new InMemoryLlmConfigRepository(() -> scope.namespace().value());
         scope.runIn(Scope.of(GLOBEX), () -> {
-            configs.save(LlmConfig.builder()
-                    .name("earlier")
-                    .provider(StandardLlmModelProvider.ANTHROPIC)
-                    .model("claude-sonnet-4-6")
-                    .apiKey(writtenByTheEarlierScheme("sk-globex"))
-                    .build());
+            configs.save(LlmConfig.of("earlier", StandardLlmModelProvider.ANTHROPIC, "claude-sonnet-4-6")
+                    .withApiKey(writtenByTheEarlierScheme("sk-globex")));
             return null;
         });
         VectorStores stores = mock(VectorStores.class);

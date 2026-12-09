@@ -24,14 +24,11 @@ import ai.mindconnect.agent.session.domain.Session;
 /** The user's own agents are there in every session, with no tool the caller lacks. */
 class UserAgentFilesTest {
 
-    private static final AgentDefinition CALLER = AgentDefinition.builder()
-            .name("coder")
-            .description("Codes.")
-            .instructions("You code.")
-            .model("big")
-            .toolBindings(List.of(ToolBinding.of("file_read")))
-            .maxRounds(12)
-            .build();
+    private static final AgentDefinition CALLER = AgentDefinition.of("coder", "big")
+            .withDescription("Codes.")
+            .withInstructions("You code.")
+            .withToolBindings(List.of(ToolBinding.of("file_read")))
+            .withMaxRounds(12);
 
     @TempDir
     Path agents;

@@ -33,18 +33,12 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 public final class SessionEditingDemo {
 
     static final UserId ADA = UserId.of("ada");
-    static final AgentDefinition ENGLISH = AgentDefinition.builder()
-            .name("english")
-            .description("Answers in English.")
-            .instructions("Answer in one short sentence, in English. End every answer with (E).")
-            .model("gpt-6-luna")
-            .build();
-    static final AgentDefinition GERMAN = AgentDefinition.builder()
-            .name("german")
-            .description("Answers in German.")
-            .instructions("Answer in one short sentence, in German. End every answer with (D).")
-            .model("gpt-6-luna")
-            .build();
+    static final AgentDefinition ENGLISH = AgentDefinition.of("english", "gpt-6-luna")
+            .withDescription("Answers in English.")
+            .withInstructions("Answer in one short sentence, in English. End every answer with (E).");
+    static final AgentDefinition GERMAN = AgentDefinition.of("german", "gpt-6-luna")
+            .withDescription("Answers in German.")
+            .withInstructions("Answer in one short sentence, in German. End every answer with (D).");
     static final String FIRST_QUESTION = "What is a thermos bottle for?";
     static final String SECOND_QUESTION = "And what is a kettle for?";
 
@@ -53,11 +47,8 @@ public final class SessionEditingDemo {
 
     public static void main(String[] args) throws IOException {
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("session-editing-demo"))
                 .build()) {
             run(runtime);

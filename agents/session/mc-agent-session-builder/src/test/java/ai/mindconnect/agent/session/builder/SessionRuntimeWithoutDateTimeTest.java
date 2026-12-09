@@ -24,12 +24,9 @@ class SessionRuntimeWithoutDateTimeTest {
     void the_plain_facts_and_the_token_counter_stay_when_the_date_and_time_go() throws Exception {
         ScriptedModel model = new ScriptedModel();
         PluginRegistry registry = new DefaultPluginRegistry();
-        AgentDefinition agent = AgentDefinition.builder()
-                .name("planner")
-                .description("Plans.")
-                .instructions("You are {{ agent_name }}.")
-                .model("any")
-                .build();
+        AgentDefinition agent = AgentDefinition.of("planner", "any")
+                .withDescription("Plans.")
+                .withInstructions("You are {{ agent_name }}.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
                 .promptRenderer((template, variables) -> template.replace("{{ agent_name }}",

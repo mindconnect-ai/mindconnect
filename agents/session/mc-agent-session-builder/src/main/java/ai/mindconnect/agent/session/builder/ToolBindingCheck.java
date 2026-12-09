@@ -56,8 +56,8 @@ final class ToolBindingCheck {
         }
         ToolResolver toolResolver = SessionToolResolver.combinedEachTime(toolResolvers).forSession(agent, context.session());
         Set<String> ofPlugins = pluginTools.get();
-        AgentDefinition checkedAgent = agent.toBuilder().toolBindings(agent.tools().stream()
-                .filter(binding -> !ofPlugins.contains(binding.toolName())).toList()).build();
+        AgentDefinition checkedAgent = agent.withToolBindings(agent.tools().stream()
+                .filter(binding -> !ofPlugins.contains(binding.toolName())).toList());
         Optional<ToolRegistry> registry = toolRegistry.get();
         if (registry.isEmpty()) {
             BoundToolResolver.requireTools(checkedAgent, toolResolver, "the tools of the runtime");

@@ -48,8 +48,7 @@ class LlmGatewayPluginTest {
         registry.install(new LlmRepositoryPlugin());
         registry.install(new LlmGatewayPlugin());
         registry.start();
-        registry.get(LlmConfigRepository.class).save(LlmConfig.builder().name("fast")
-                .provider(StandardLlmModelProvider.OPENAI).model("gpt-5.4-mini").apiKey("key").build());
+        registry.get(LlmConfigRepository.class).save(LlmConfig.of("fast", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini").withApiKey("key"));
 
         String answer = registry.get(LlmChatGateway.class)
                 .chat(LlmChatGatewayRequest.of("fast", List.of(LlmMessage.user("Hi?")))).text();

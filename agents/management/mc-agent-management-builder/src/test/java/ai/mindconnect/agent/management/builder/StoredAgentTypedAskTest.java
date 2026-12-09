@@ -59,13 +59,10 @@ class StoredAgentTypedAskTest {
         ManagedSession session;
 
         try (ManagementRuntime runtime = runtime()) {
-            ManagedAgent clerk = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name("clerk")
-                    .description("Finds invoices.")
-                    .instructions("Answer from the invoices.")
-                    .model("any")
-                    .tools("search_invoices")
-                    .build()));
+            ManagedAgent clerk = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
+                    .withDescription("Finds invoices.")
+                    .withInstructions("Answer from the invoices.")
+                    .withTools("search_invoices")));
             session = runtime.sessionManagement().openOn(ADA, clerk.id());
 
             Invoice invoice = runtime.sessionRuntime()
@@ -87,12 +84,9 @@ class StoredAgentTypedAskTest {
         model.answer("Paid, I think.").answer("Paid.");
 
         try (ManagementRuntime runtime = runtime()) {
-            ManagedAgent clerk = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name("clerk")
-                    .description("Finds invoices.")
-                    .instructions("Answer from the invoices.")
-                    .model("any")
-                    .build()));
+            ManagedAgent clerk = runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("clerk", "any")
+                    .withDescription("Finds invoices.")
+                    .withInstructions("Answer from the invoices.")));
             ManagedSession session = runtime.sessionManagement().openOn(ADA, clerk.id());
 
             TurnFailedException failed = catchThrowableOfType(TurnFailedException.class,

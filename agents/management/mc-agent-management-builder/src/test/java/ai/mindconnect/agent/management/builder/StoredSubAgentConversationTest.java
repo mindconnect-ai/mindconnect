@@ -149,27 +149,21 @@ class StoredSubAgentConversationTest {
                 .permissionRule(PermissionRule.ask("web_search"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                .name("researcher")
-                .description("Researches.")
-                .instructions(RESEARCHES)
-                .model("any")
-                .toolBindings(List.of(ToolBinding.of("web_search"), ToolBinding.of("web_page")))
-                .maxRounds(maxRounds)
-                .metadata("memory", Map.of("strategy", "none"))
-                .build()));
+        runtime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher", "any")
+                .withDescription("Researches.")
+                .withInstructions(RESEARCHES)
+                .withToolBindings(List.of(ToolBinding.of("web_search"), ToolBinding.of("web_page")))
+                .withMaxRounds(maxRounds)
+                .withMetadata("memory", Map.of("strategy", "none"))));
         return runtime;
     }
 
     private static ManagedSession leadSession(ManagementRuntime runtime) {
         ManagedAgent lead = runtime.agentManagement().create(ManagedAgent.of(
-                AgentDefinition.builder()
-                        .name("lead")
-                        .description("Leads.")
-                        .instructions("Lead instructions.")
-                        .model("any")
-                        .subAgents(List.of("researcher"))
-                        .build()));
+                AgentDefinition.of("lead", "any")
+                        .withDescription("Leads.")
+                        .withInstructions("Lead instructions.")
+                        .withSubAgents(List.of("researcher"))));
         return runtime.sessionManagement().open(runtime.sessionManagement().specOn(UserId.of("ada"), lead.id()));
     }
 

@@ -59,22 +59,16 @@ public final class SteeringDemo {
     }
 
     public static void main(String[] args) throws InterruptedException {
-        AgentDefinition buyer = AgentDefinition.builder()
-                .name("buyer")
-                .description("Compares vendors.")
-                .instructions("You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
+        AgentDefinition buyer = AgentDefinition.of("buyer", "gpt-6-luna")
+                .withDescription("Compares vendors.")
+                .withInstructions("You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
                         + "answer, never several at once. What the user says while you work changes the task. "
                         + "Then name the cheapest vendor in one sentence.")
-                .model("gpt-6-luna")
-                .tools("price_of")
-                .build();
+                .withTools("price_of");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .tool(MethodTool.of(new PriceList()::priceOf))
                 .build()) {
             Session session = runtime.sessionService().open(SessionSpec.of(buyer));

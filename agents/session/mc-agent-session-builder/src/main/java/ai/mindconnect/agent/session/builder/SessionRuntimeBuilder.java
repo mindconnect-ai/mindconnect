@@ -37,11 +37,8 @@ import ai.mindconnect.common.Facade;
  *
  * <pre>{@code
  * try (SessionRuntime runtime = new SessionRuntimeBuilder()
- *         .model(LlmConfig.builder()
- *                 .provider(StandardLlmModelProvider.OPENAI)
- *                 .model("gpt-6-luna")
- *                 .apiKey(System.getenv("OPENAI_API_KEY"))
- *                 .build())
+ *         .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+ *                 .withApiKey(System.getenv("OPENAI_API_KEY")))
  *         .tool(currentTime)
  *         .build()) {
  *     Session session = runtime.sessionService().open(SessionSpec.of(assistant));

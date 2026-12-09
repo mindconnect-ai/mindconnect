@@ -48,12 +48,9 @@ class SessionRuntimeWithoutLoopToolsTest {
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder().modelGateway(hello)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
-            assertThat(runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(AgentDefinition.builder()
-                    .name("assistant")
-                    .description("Greets.")
-                    .instructions("Greet.")
-                    .model("any")
-                    .build())).id(), "Hi"))
+            assertThat(runtime.turnService().ask(runtime.sessionService().open(SessionSpec.of(AgentDefinition.of("assistant", "any")
+                    .withDescription("Greets.")
+                    .withInstructions("Greet."))).id(), "Hi"))
                     .isEqualTo("Hello.");
         }
     }

@@ -11,9 +11,10 @@ import java.util.Set;
 import java.util.function.Function;
 
 /**
- * How a model is reached and what it may do. Free of any JSON library: its
- * stored form, lenient on unknown fields so that a config written by a newer
- * or an older version still loads, is {@code mc-llm-jackson}'s.
+ * How a model is reached and what it may do. Written with {@link #of} and the
+ * {@code with…} methods; {@link #alias} writes an alias. Free of any JSON
+ * library: its stored form, lenient on unknown fields so that a config written
+ * by a newer or an older version still loads, is {@code mc-llm-jackson}'s.
  */
 public record LlmConfig(
         LlmConfigId id,
@@ -62,7 +63,37 @@ public record LlmConfig(
          */
         Long version
 ) {
-    /** This config under {@code id} — nothing else changes; a config made by {@link #builder} has a random one. */
+    /** The temperature of a chat model where nobody says otherwise. */
+    private static final double CHAT_TEMPERATURE = 0.7;
+
+    /**
+     * A chat config of {@code model} served by {@code provider}, called {@code name}; what is not
+     * given comes from the provider's description: base URL, key, output-token cap and context
+     * window ({@link LlmModelProvider#defaultBaseUrl()}, {@link LlmModelProvider#defaultApiKey()},
+     * {@link LlmModelProvider#defaultMaxOutputTokens()}, {@link LlmModelProvider#defaultContextWindowTokens()});
+     * the temperature is 0.7. A random id. Nothing is read from the environment: a key is what
+     * {@link #withApiKey} is given, a {@code ${…}} placeholder included. A provider without a default
+     * base URL, as Azure, needs {@link #withBaseUrl}.
+     *
+     * @param name  the name callers route by
+     * @param model the model id as the provider knows it; for Azure the deployment name
+     * @throws IllegalArgumentException naming every one of the three that is missing
+     */
+    public static LlmConfig of(String name, LlmModelProvider provider, String model) {
+        List<String> missing = new ArrayList<>();
+        if (name == null || name.isBlank()) missing.add("name");
+        if (provider == null) missing.add("provider");
+        if (model == null || model.isBlank()) missing.add("model");
+        if (!missing.isEmpty()) {
+            throw new IllegalArgumentException("LlmConfig is missing: " + String.join(", ", missing));
+        }
+        return new LlmConfig(LlmConfigId.random(), name, provider, model, provider.defaultBaseUrl(),
+                provider.defaultApiKey(), CHAT_TEMPERATURE, provider.defaultMaxOutputTokens(), Map.of(),
+                provider.defaultContextWindowTokens(), false, null, null, null, LlmConfigType.CHAT, null, List.of(),
+                null);
+    }
+
+    /** This config under {@code id} — nothing else changes; a config made by {@link #of} has a random one. */
     public LlmConfig withId(LlmConfigId id) {
         return new LlmConfig(id, name, provider, model, baseUrl, apiKey,
                 defaultTemperature, maxOutputTokens, additionalParams, contextWindowTokens, isAlias, delegatesTo,
@@ -180,159 +211,6 @@ public record LlmConfig(
                 0.0, 0, Map.of(), null, true, delegatesTo, null, null, null, null, List.of(), null);
     }
 
-    /**
-     * The one way to write a config by hand: say what is set, the provider fills in the rest. Provider
-     * and model are required; everything else has a default, see {@link Builder}.
-     */
-    public static Builder builder() {
-        return new Builder();
-    }
-
-    /**
-     * Collects what a config sets and leaves the rest to its provider's description. Defaults for what is
-     * not set: the name is the model; base URL, key, output-token cap and context window are the
-     * provider's ({@link LlmModelProvider#defaultBaseUrl()}, {@link LlmModelProvider#defaultApiKey()},
-     * {@link LlmModelProvider#defaultMaxOutputTokens()}, {@link LlmModelProvider#defaultContextWindowTokens()});
-     * the temperature is 0.7; the type is CHAT. A model of another type has no sampling settings, so it
-     * gets temperature 0, no output-token cap and no context window. Nothing is read from the
-     * environment: a key is what {@link #apiKey} is given, a {@code ${…}} placeholder included.
-     */
-    public static final class Builder {
-        private static final double CHAT_TEMPERATURE = 0.7;
-
-        private String name;
-        private LlmModelProvider provider;
-        private String model;
-        private String baseUrl;
-        private String apiKey;
-        private Double defaultTemperature;
-        private Integer maxOutputTokens;
-        private Integer contextWindowTokens;
-        private boolean contextWindowTokensSet;
-        private Map<String, Object> additionalParams = Map.of();
-        private RetryConfig retry;
-        private RateLimitConfig rateLimit;
-        private LlmConfigType type = LlmConfigType.CHAT;
-        private Set<LlmCapability> capabilities;
-        private List<String> fallbackModels = List.of();
-
-        private Builder() {
-        }
-
-        /** The name callers route by; the model when not set. */
-        public Builder name(String name) {
-            this.name = name;
-            return this;
-        }
-
-        /** Who serves the model. Required. */
-        public Builder provider(LlmModelProvider provider) {
-            this.provider = provider;
-            return this;
-        }
-
-        /** The model id as the provider knows it; for Azure the deployment name. Required. */
-        public Builder model(String model) {
-            this.model = model;
-            return this;
-        }
-
-        /** Where the provider's API lives, without the {@code /v1/…} path; the provider's default when not set. */
-        public Builder baseUrl(String baseUrl) {
-            this.baseUrl = baseUrl;
-            return this;
-        }
-
-        /** The key, or a {@code ${NAME}} placeholder the secret resolution replaces when the config is used. */
-        public Builder apiKey(String apiKey) {
-            this.apiKey = apiKey;
-            return this;
-        }
-
-        public Builder defaultTemperature(double defaultTemperature) {
-            this.defaultTemperature = defaultTemperature;
-            return this;
-        }
-
-        public Builder maxOutputTokens(int maxOutputTokens) {
-            this.maxOutputTokens = maxOutputTokens;
-            return this;
-        }
-
-        /** The model's context window in tokens; {@code null} declares it unknown. */
-        public Builder contextWindowTokens(Integer contextWindowTokens) {
-            this.contextWindowTokens = contextWindowTokens;
-            this.contextWindowTokensSet = true;
-            return this;
-        }
-
-        /** Provider-specific settings, see {@link LlmModelProvider#additionalParams()}. */
-        public Builder additionalParams(Map<String, Object> additionalParams) {
-            this.additionalParams = additionalParams;
-            return this;
-        }
-
-        /** {@code null}, the default: no retry. */
-        public Builder retry(RetryConfig retry) {
-            this.retry = retry;
-            return this;
-        }
-
-        /** {@code null}, the default: no limit. */
-        public Builder rateLimit(RateLimitConfig rateLimit) {
-            this.rateLimit = rateLimit;
-            return this;
-        }
-
-        /** CHAT when not set. */
-        public Builder type(LlmConfigType type) {
-            this.type = type;
-            return this;
-        }
-
-        /** What the model can do; not set, the provider's default capabilities apply. */
-        public Builder capabilities(Set<LlmCapability> capabilities) {
-            this.capabilities = capabilities;
-            return this;
-        }
-
-        /** Config names to try in order when the provider still answers 429 or 529. */
-        public Builder fallbackModels(List<String> fallbackModels) {
-            this.fallbackModels = fallbackModels;
-            return this;
-        }
-
-        /** @throws IllegalStateException naming what is missing */
-        public LlmConfig build() {
-            List<String> missing = new ArrayList<>();
-            if (provider == null) missing.add("provider");
-            if (model == null || model.isBlank()) missing.add("model");
-            if (provider != null && baseUrl == null && provider.defaultBaseUrl() == null) {
-                missing.add("baseUrl (" + provider.id() + " has no default)");
-            }
-            if (!missing.isEmpty()) {
-                throw new IllegalStateException("LlmConfig.builder() is missing: " + String.join(", ", missing));
-            }
-            LlmConfigType effectiveType = type != null ? type : LlmConfigType.CHAT;
-            boolean chat = effectiveType == LlmConfigType.CHAT;
-            return new LlmConfig(LlmConfigId.random(),
-                    name != null ? name : model,
-                    provider,
-                    model,
-                    baseUrl != null ? baseUrl : provider.defaultBaseUrl(),
-                    apiKey != null ? apiKey : provider.defaultApiKey(),
-                    defaultTemperature != null ? defaultTemperature : chat ? CHAT_TEMPERATURE : 0.0,
-                    maxOutputTokens != null ? maxOutputTokens : chat ? provider.defaultMaxOutputTokens() : 0,
-                    additionalParams,
-                    contextWindowTokensSet ? contextWindowTokens : chat ? provider.defaultContextWindowTokens() : null,
-                    false, null, retry, rateLimit, effectiveType, capabilities, fallbackModels, null);
-        }
-
-        public Builder hom() {
-            return null;
-        }
-    }
-
     /** Guards against runaway / circular alias chains. */
     private static final int MAX_ALIAS_DEPTH = 16;
 
@@ -372,36 +250,124 @@ public record LlmConfig(
         return config;
     }
 
-    public LlmConfig withContextWindowTokens(Integer contextWindowTokens) {
-        return new LlmConfig(id, name, provider, model, baseUrl, apiKey,
-                defaultTemperature, maxOutputTokens, additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities, fallbackModels, version);
+    /** This config under another name, the rest kept. */
+    public LlmConfig withName(String name) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
     }
 
+    /** This config of another model of the same provider, the rest kept. */
+    public LlmConfig withModel(String model) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /** Where the provider's API lives, without the {@code /v1/…} path. */
+    public LlmConfig withBaseUrl(String baseUrl) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /** The key, or a {@code ${NAME}} placeholder the secret resolution replaces when the config is used. */
     public LlmConfig withApiKey(String apiKey) {
-        return new LlmConfig(id, name, provider, model, baseUrl, apiKey,
-                defaultTemperature, maxOutputTokens, additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities, fallbackModels, version);
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /** The temperature a call uses unless it says otherwise. */
+    public LlmConfig withDefaultTemperature(double defaultTemperature) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /** The cap on the tokens of one answer; 0 is none. */
+    public LlmConfig withMaxOutputTokens(int maxOutputTokens) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /** The model's context window in tokens; {@code null} declares it unknown. */
+    public LlmConfig withContextWindowTokens(Integer contextWindowTokens) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /** Provider-specific settings in place of the ones before, see {@link LlmModelProvider#additionalParams()}. */
+    public LlmConfig withAdditionalParams(Map<String, Object> additionalParams) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
     }
 
     /** Returns a copy with the given retry policy ({@code null}: no retry — the call fails fast). */
     public LlmConfig withRetry(RetryConfig retry) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /** Returns a copy with the given concurrency limit ({@code null}: no limit). */
+    public LlmConfig withRateLimit(RateLimitConfig rateLimit) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /**
+     * This config of another type. A model of a type other than chat has no sampling settings, so
+     * moving between chat and another type also sets the new type's temperature, output-token cap and
+     * context window: 0, none and unknown for another type, 0.7 and the provider's defaults for chat.
+     * Set those after the type.
+     */
+    public LlmConfig withType(LlmConfigType type) {
+        LlmConfigType target = type != null ? type : LlmConfigType.CHAT;
+        boolean chat = target == LlmConfigType.CHAT;
+        if (chat == (this.type == LlmConfigType.CHAT)) {
+            return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                    additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, target, capabilities,
+                    fallbackModels, version);
+        }
         return new LlmConfig(id, name, provider, model, baseUrl, apiKey,
-                defaultTemperature, maxOutputTokens, additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities, fallbackModels, version);
+                chat ? CHAT_TEMPERATURE : 0.0,
+                chat && provider != null ? provider.defaultMaxOutputTokens() : 0, additionalParams,
+                chat && provider != null ? provider.defaultContextWindowTokens() : null, isAlias, delegatesTo,
+                retry, rateLimit, target, capabilities, fallbackModels, version);
+    }
+
+    /** Returns a copy declaring exactly the given capabilities ({@code null}: not declared, the provider's default applies). */
+    public LlmConfig withCapabilities(Set<LlmCapability> capabilities) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
     }
 
     /** Returns a copy whose rate-limit fallbacks are exactly the given config names ({@code null}/empty: none). */
     public LlmConfig withFallbackModels(List<String> fallbackModels) {
-        return new LlmConfig(id, name, provider, model, baseUrl, apiKey,
-                defaultTemperature, maxOutputTokens, additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities, fallbackModels, version);
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities,
+                fallbackModels, version);
+    }
+
+    /**
+     * This config as an alias of the config named {@code delegatesTo}, which carries no provider settings
+     * of its own; {@code null} makes it a config of its own again. Sets {@link #isAlias} and
+     * {@link #delegatesTo} together.
+     */
+    public LlmConfig withDelegatesTo(String delegatesTo) {
+        return new LlmConfig(id, name, provider, model, baseUrl, apiKey, defaultTemperature, maxOutputTokens,
+                additionalParams, contextWindowTokens, delegatesTo != null, delegatesTo, retry, rateLimit, type,
+                capabilities, fallbackModels, version);
     }
 
     /** Does this config name at least one other config to fall back to on a rate limit? */
     public boolean hasFallbackModels() {
         return fallbackModels != null && !fallbackModels.isEmpty();
-    }
-
-    /** Returns a copy declaring exactly the given capabilities ({@code null}: not declared, the provider's default applies). */
-    public LlmConfig withCapabilities(Set<LlmCapability> capabilities) {
-        return new LlmConfig(id, name, provider, model, baseUrl, apiKey,
-                defaultTemperature, maxOutputTokens, additionalParams, contextWindowTokens, isAlias, delegatesTo, retry, rateLimit, type, capabilities, fallbackModels, version);
     }
 }

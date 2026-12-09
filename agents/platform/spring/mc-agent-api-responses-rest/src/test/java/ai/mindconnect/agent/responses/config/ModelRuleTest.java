@@ -52,16 +52,12 @@ class ModelRuleTest {
     private static ModelResolver resolver(boolean namespaces) {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> proxy(AgentManagement.class, "findByName",
-                name -> "web-researcher".equals(name) ? Optional.of(ManagedAgent.of(AgentDefinition.builder()
-                        .name("web-researcher")
-                        .description("Researches.")
-                        .instructions("You research.")
-                        .model("any")
-                        .maxRounds(5)
-                        .build()))
+                name -> "web-researcher".equals(name) ? Optional.of(ManagedAgent.of(AgentDefinition.of("web-researcher", "any")
+                        .withDescription("Researches.")
+                        .withInstructions("You research.")
+                        .withMaxRounds(5)))
                         : Optional.empty()));
-        registry.provide(LlmConfigRepository.class, () -> InMemoryLlmConfigRepository.of(LlmConfig.builder()
-                .name("mini").provider(StandardLlmModelProvider.OPENAI).model("gpt-5.4-mini").build()));
+        registry.provide(LlmConfigRepository.class, () -> InMemoryLlmConfigRepository.of(LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")));
         if (namespaces) {
             registry.provide(NamespaceService.class, () -> proxy(NamespaceService.class, "isAdmin",
                     user -> DAVID.equals(user)));

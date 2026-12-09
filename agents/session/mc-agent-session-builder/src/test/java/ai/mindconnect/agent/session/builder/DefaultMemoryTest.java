@@ -42,13 +42,10 @@ class DefaultMemoryTest {
     private static final String SUMMARY = "Ada asked about planets one to four.";
     /** About 400 tokens a turn: question and answer together. */
     private static final String ANSWER = "An answer that takes room. ".repeat(50);
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("small-window")
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("assistant", "small-window")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withMaxRounds(5);
 
     private final List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
     private final List<LlmPrompt> summaryRequests = new CopyOnWriteArrayList<>();

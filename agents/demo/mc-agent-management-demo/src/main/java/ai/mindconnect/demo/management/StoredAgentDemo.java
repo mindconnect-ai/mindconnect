@@ -35,26 +35,20 @@ public final class StoredAgentDemo {
         String question = "What is a thermos bottle for?";
 
         try (ManagementRuntime mgmtRuntime = new ManagementRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("stored-agent-demo"))
                 .build()) {
-            ManagedAgent agent = mgmtRuntime.agentManagement().create(ManagedAgent.of(AgentDefinition.builder()
-                    .name("explainer")
-                    .description("Explains household things.")
-                    .instructions("Answer in one short sentence, in English.")
-                    .model("gpt-6-luna")
-                    .build()));
+            ManagedAgent agent = mgmtRuntime.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
+                    .withDescription("Explains household things.")
+                    .withInstructions("Answer in one short sentence, in English.")));
             SessionId sessionId = mgmtRuntime.sessionManagement().openOn(ada, agent.id()).id();
 
             System.out.println("1. " + mgmtRuntime.turnService().ask(sessionId, question));
 
             mgmtRuntime.agentManagement().update(agent.id(), agent.version(), stored ->
-                    stored.withDefinition(stored.definition().toBuilder()
-                            .instructions("Answer in one short sentence, in German.").build()));
+                    stored.withDefinition(stored.definition()
+                            .withInstructions("Answer in one short sentence, in German.")));
 
             System.out.println("2. same session: " + mgmtRuntime.turnService().ask(sessionId, question));
             System.out.println("   its agent: " + mgmtRuntime.sessionManagement().getSession(sessionId).agent()

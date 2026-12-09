@@ -83,14 +83,11 @@ import ai.mindconnect.plugin.PluginRegistry;
 @Timeout(60)
 class AgentApiControllerSessionStreamTest {
 
-    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
-            .name("operator")
-            .description("Runs commands.")
-            .instructions("You operate.")
-            .model("any")
-            .toolBindings(ToolBinding.allOf("bash", "ask_user"))
-            .maxRounds(5)
-            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
+            .withDescription("Runs commands.")
+            .withInstructions("You operate.")
+            .withToolBindings(ToolBinding.allOf("bash", "ask_user"))
+            .withMaxRounds(5);
 
     @TempDir
     Path dir;

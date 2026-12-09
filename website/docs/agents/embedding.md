@@ -22,20 +22,14 @@ for several users as `mc-agent-management-bundle` (see
 Tool weather = Tool.of("get_weather", "The weather in a city.",
         Schema.object().prop("city", Schema.string()).require("city"),
         arguments -> "Sunny in " + arguments.get("city"));
-AgentDefinition assistant = AgentDefinition.builder()
-        .name("assistant")
-        .description("Helps.")
-        .instructions("You help.")
-        .model("gpt-6-luna")                  // the name of an LLM config; required, as the name is
-        .tools("get_weather")
-        .build();
+AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")   // name and LLM config, both required
+        .withDescription("Helps.")
+        .withInstructions("You help.")
+        .withTools("get_weather");
 
 try (SessionRuntime runtime = new SessionRuntimeBuilder()
-        .model(LlmConfig.builder()
-                .provider(StandardLlmModelProvider.OPENAI)
-                .model("gpt-6-luna")
-                .apiKey(System.getenv("OPENAI_API_KEY"))
-                .build())
+        .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                .withApiKey(System.getenv("OPENAI_API_KEY")))
         .tool(weather)
         .build()) {
     SessionId session = runtime.sessionService().open(SessionSpec.of(assistant)).id();
@@ -44,9 +38,10 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
 }
 ```
 
-A value type starts its builder on the type — `AgentDefinition.builder()`, `LlmConfig.builder()`,
-and `toBuilder()` for a changed copy — and `build()` refuses it, naming every required field that
-is missing. A runtime is built with a builder class of its own — `new SessionRuntimeBuilder()` —
+A value type is written with `of(…)`, which takes its required fields — `AgentDefinition.of(name, model)`,
+`LlmConfig.of(name, provider, model)` — and a `with…` method for each other field, which returns a
+changed copy; a missing required field is refused, naming every one that is missing. A runtime is
+built with a builder class of its own — `new SessionRuntimeBuilder()` —
 because that builder lives in a module of its own, apart from the runtime's API.
 
 `turnService().ask(sessionId, message)` says the message, waits for the turn and returns
@@ -119,12 +114,8 @@ The long way, for a program that keeps several models:
 
 ```java
 try (LlmGatewayBundle llm = new LlmGatewayBuilder()
-             .config(LlmConfig.builder()
-                     .name("gpt")
-                     .provider(StandardLlmModelProvider.OPENAI)
-                     .model("gpt-6-luna")
-                     .apiKey(key)
-                     .build())
+             .config(LlmConfig.of("gpt", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                     .withApiKey(key))
              .build();
      SessionRuntime runtime = new SessionRuntimeBuilder()
              .chatGateway(llm.chatGateway())  // an LlmChatGateway built elsewhere
@@ -522,7 +513,7 @@ installation, under `<data>/system`.
 ```java
 try (ManagementRuntime runtime = new ManagementRuntimeBuilder().model(config).dataDirectory(data).build()) {
     Scope anna = Scope.of(new Namespace("acme"), UserId.of("anna"));
-    runtime.userToolService().add(anna.user(), NewUserTool.builder("order_status").build());
+    runtime.userToolService().add(anna.user(), NewUserTool.of("order_status"));
     String answer = runtime.runIn(anna, () -> {
         Session session = runtime.sessionService().open(SessionSpec.of(anna.user(), assistant));
         return runtime.turnService().ask(session.id(), "What is the status of order A-1002?");

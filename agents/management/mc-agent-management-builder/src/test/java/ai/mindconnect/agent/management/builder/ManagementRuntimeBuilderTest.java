@@ -37,12 +37,9 @@ import ai.mindconnect.namespace.plugin.NamespacePlugin;
 class ManagementRuntimeBuilderTest {
 
     private static final String ANSWER = "Answered.";
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.");
 
     @TempDir
     Path data;

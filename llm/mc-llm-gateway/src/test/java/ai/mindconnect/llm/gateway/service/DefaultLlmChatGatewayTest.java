@@ -40,12 +40,8 @@ class DefaultLlmChatGatewayTest {
             @Override public List<LlmConfig> findAll() { return store.values().stream().toList(); }
             @Override public void deleteById(LlmConfigId id) { store.remove(id); }
         };
-        config = LlmConfig.builder()
-                .name("test")
-                .provider(StandardLlmModelProvider.LM_STUDIO)
-                .model("llama3")
-                .baseUrl("http://localhost:1234")
-                .build();
+        config = LlmConfig.of("test", StandardLlmModelProvider.LM_STUDIO, "llama3")
+                .withBaseUrl("http://localhost:1234");
         repo.save(config);
 
         LlmChatModel stubChatModel = new LlmChatModel() {

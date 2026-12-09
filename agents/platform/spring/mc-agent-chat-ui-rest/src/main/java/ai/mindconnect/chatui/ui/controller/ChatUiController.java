@@ -695,18 +695,15 @@ public class ChatUiController {
         if (model == null) {
             throw DomainException.invalid("There is no LLM config to chat with");
         }
-        return ai.mindconnect.agent.loop.domain.AgentDefinition.builder()
-                .name("Chat")
-                .instructions(CHAT_SYSTEM_PROMPT)
-                .model(model)
-                .toolBindings(DEFAULT_TOOLS.stream().filter(known::contains)
+        return ai.mindconnect.agent.loop.domain.AgentDefinition.of("Chat", model)
+                .withInstructions(CHAT_SYSTEM_PROMPT)
+                .withToolBindings(DEFAULT_TOOLS.stream().filter(known::contains)
                         .map(name -> ToolBindingId.entry(name))
                         .toList())
-                .maxRounds(FALLBACK_MAX_ROUNDS)
+                .withMaxRounds(FALLBACK_MAX_ROUNDS)
                 // Its own id, as every agent has one: the tools read whose agent calls them.
-                .metadata(AgentDefinition.AGENT_ID, java.util.UUID.randomUUID().toString())
-                .subAgents(List.of())
-                .build();
+                .withMetadata(AgentDefinition.AGENT_ID, java.util.UUID.randomUUID().toString())
+                .withSubAgents(List.of());
     }
 
     private static final String CHAT_SYSTEM_PROMPT = """
@@ -1119,7 +1116,7 @@ public class ChatUiController {
         var effective = effective(session);
         var changed = ChatAgent.withTools(effective.definition(), pickTools(effective, chosen));
         if (subAgents != null) {
-            changed = changed.toBuilder().subAgents(subAgents).build();
+            changed = changed.withSubAgents(subAgents);
         }
         if (!changed.equals(effective.definition())) {
             change(session, effective, changed);

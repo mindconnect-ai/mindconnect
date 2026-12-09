@@ -49,19 +49,13 @@ public final class SkillDemo {
                 no type prefix, no period. Then a blank line and one short paragraph that says why. End
                 with the line `Reviewed-by-skill: commit-message`.
                 """);
-        AgentDefinition assistant = AgentDefinition.builder()
-                .name("assistant")
-                .description("Helps a software team.")
-                .instructions("You are a helpful assistant for a software team.")
-                .model("gpt-6-luna")
-                .build();
+        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+                .withDescription("Helps a software team.")
+                .withInstructions("You are a helpful assistant for a software team.");
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 // One from a file, one in code: to the agent they are the same.
                 .skillDirectory(skills)
                 .skill(SkillDefinition.of("release-notes", "How we write release notes for customers.",

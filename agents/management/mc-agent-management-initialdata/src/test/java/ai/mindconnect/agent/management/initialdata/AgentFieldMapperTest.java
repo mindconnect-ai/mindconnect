@@ -35,14 +35,11 @@ class AgentFieldMapperTest {
     }
 
     private static ManagedAgent agent(Map<String, Object> metadata) {
-        return new ManagedAgent(AgentId.of("a1"), AgentDefinition.builder()
-                .name("url-reader")
-                .description("Reads a page.")
-                .instructions("You read.")
-                .model("any")
-                .maxRounds(5)
-                .metadata(metadata)
-                .build(), Optional.empty(), Optional.empty(), Optional.empty(),
+        return new ManagedAgent(AgentId.of("a1"), AgentDefinition.of("url-reader", "any")
+                .withDescription("Reads a page.")
+                .withInstructions("You read.")
+                .withMaxRounds(5)
+                .withMetadata(metadata), Optional.empty(), Optional.empty(), Optional.empty(),
                 ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 0);
     }
 }

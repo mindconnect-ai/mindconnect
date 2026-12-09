@@ -47,13 +47,10 @@ import ai.mindconnect.schema.Schema;
 @Timeout(30)
 class ApprovalForSessionOfWaitingCallsTest {
 
-    private static final AgentDefinition AGENT = AgentDefinition.builder()
-            .name("operator")
-            .description("Operates.")
-            .instructions("You operate.")
-            .model("any")
-            .toolBindings(ToolBinding.of("deploy"))
-            .build();
+    private static final AgentDefinition AGENT = AgentDefinition.of("operator", "any")
+            .withDescription("Operates.")
+            .withInstructions("You operate.")
+            .withToolBindings(ToolBinding.of("deploy"));
 
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final AtomicInteger ran = new AtomicInteger();

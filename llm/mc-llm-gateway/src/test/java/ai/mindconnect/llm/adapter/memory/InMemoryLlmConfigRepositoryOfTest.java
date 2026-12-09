@@ -12,12 +12,8 @@ class InMemoryLlmConfigRepositoryOfTest {
     @Test
     void holdsTheConfigsItIsMadeWith() {
         InMemoryLlmConfigRepository repository = InMemoryLlmConfigRepository.of(
-                LlmConfig.builder()
-                        .name("mini")
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-5.4-mini")
-                        .apiKey("${OPENAI_API_KEY}")
-                        .build(),
+                LlmConfig.of("mini", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini")
+                        .withApiKey("${OPENAI_API_KEY}"),
                 LlmConfig.alias("default", "mini"));
 
         assertThat(repository.findAll()).extracting(LlmConfig::name).containsExactlyInAnyOrder("mini", "default");

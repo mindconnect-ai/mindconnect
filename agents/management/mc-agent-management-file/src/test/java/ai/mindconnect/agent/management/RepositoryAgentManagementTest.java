@@ -46,15 +46,12 @@ class RepositoryAgentManagementTest {
     }
 
     private static AgentDefinition definition(String name) {
-        return AgentDefinition.builder()
-                .name(name)
-                .description("Looks things up.")
-                .instructions("You research.")
-                .model("small")
-                .toolBindings(List.of(new ToolBinding("web_search", false, Map.of("needsApproval", true))))
-                .maxRounds(6)
-                .metadata("subAgents", List.of("fact-checker"))
-                .build();
+        return AgentDefinition.of(name, "small")
+                .withDescription("Looks things up.")
+                .withInstructions("You research.")
+                .withToolBindings(List.of(new ToolBinding("web_search", false, Map.of("needsApproval", true))))
+                .withMaxRounds(6)
+                .withMetadata("subAgents", List.of("fact-checker"));
     }
 
     @ParameterizedTest
@@ -156,14 +153,6 @@ class RepositoryAgentManagementTest {
     private static AgentDefinition identified(AgentDefinition definition, AgentId id) {
         Map<String, Object> metadata = new java.util.HashMap<>(definition.metadata());
         metadata.put(AgentDefinition.AGENT_ID, id.value());
-        return AgentDefinition.builder()
-                .name(definition.name())
-                .description(definition.description())
-                .instructions(definition.instructions())
-                .modelSettings(definition.modelSettings())
-                .toolBindings(definition.tools())
-                .maxRounds(definition.maxRounds())
-                .metadata(metadata)
-                .build();
+        return definition.withMetadata(metadata);
     }
 }

@@ -46,11 +46,8 @@ public final class SettingsDemo {
                 "agent.tools.permission-mode", "ask")));
 
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
-                .model(LlmConfig.builder()
-                        .provider(StandardLlmModelProvider.OPENAI)
-                        .model("gpt-6-luna")
-                        .apiKey(System.getenv("OPENAI_API_KEY"))
-                        .build())
+                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .registry(registry)
                 .builtInTools(BuiltInTools.in(Files.createTempDirectory("settings-demo")))
                 // In code, ahead of the source: 3, not the source's 2.

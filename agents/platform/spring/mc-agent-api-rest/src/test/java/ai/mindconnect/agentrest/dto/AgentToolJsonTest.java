@@ -38,15 +38,7 @@ class AgentToolJsonTest {
         // The way a client edits them: flat, through the readers, and back through the withers.
         List<ToolBinding> again = AgentToolJson.bindings(AgentToolJson.of(definition.tools()));
 
-        assertThat(json.readTree(files.write(read.withDefinition(AgentDefinition.builder()
-                .name(definition.name())
-                .description(definition.description())
-                .instructions(definition.instructions())
-                .modelSettings(definition.modelSettings())
-                .toolBindings(again)
-                .maxRounds(definition.maxRounds())
-                .metadata(definition.metadata())
-                .build()))))
+        assertThat(json.readTree(files.write(read.withDefinition(definition.withToolBindings(again)))))
                 .isEqualTo(json.readTree(stored));
     }
 

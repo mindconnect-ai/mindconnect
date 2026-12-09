@@ -40,14 +40,11 @@ import ai.mindconnect.agent.session.port.in.TurnListener;
 @Timeout(30)
 class SteeringHandOverTest {
 
-    private static final AgentDefinition ASSISTANT = AgentDefinition.builder()
-            .name("assistant")
-            .description("Helps.")
-            .instructions("You help.")
-            .model("any")
-            .toolBindings(List.of(ToolBinding.of("bash")))
-            .maxRounds(10)
-            .build();
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "any")
+            .withDescription("Helps.")
+            .withInstructions("You help.")
+            .withToolBindings(List.of(ToolBinding.of("bash")))
+            .withMaxRounds(10);
 
     private static final List<ContentPart> SKIP_C = List.of(ContentPart.text("Skip vendor C."));
 

@@ -97,23 +97,17 @@ class BackgroundSubAgentTest {
 
     private static final String LEADS = "You delegate.";
     private static final String OPERATES = "You operate.";
-    private static final AgentDefinition OPERATOR = AgentDefinition.builder()
-            .name("operator")
-            .description("Runs commands.")
-            .instructions(OPERATES)
-            .model("any")
-            .toolBindings(ToolBinding.allOf("bash"))
-            .maxRounds(5)
-            .build();
-    private static final AgentDefinition BOSS = AgentDefinition.builder()
-            .name("boss")
-            .description("Delegates.")
-            .instructions(LEADS)
-            .model("any")
-            .toolBindings(ToolBinding.allOf("bash"))
-            .maxRounds(5)
-            .subAgents(List.of("operator"))
-            .build();
+    private static final AgentDefinition OPERATOR = AgentDefinition.of("operator", "any")
+            .withDescription("Runs commands.")
+            .withInstructions(OPERATES)
+            .withToolBindings(ToolBinding.allOf("bash"))
+            .withMaxRounds(5);
+    private static final AgentDefinition BOSS = AgentDefinition.of("boss", "any")
+            .withDescription("Delegates.")
+            .withInstructions(LEADS)
+            .withToolBindings(ToolBinding.allOf("bash"))
+            .withMaxRounds(5)
+            .withSubAgents(List.of("operator"));
     private static final String REPORT = "[sub-agent session operator-1]\n\nRan it.";
 
     private final ScriptedGateway model = new ScriptedGateway();

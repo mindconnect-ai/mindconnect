@@ -70,14 +70,11 @@ class ToolSearchToolTest {
     }
 
     private ToolOutput search(List<Tool> tools, String query) {
-        AgentDefinition agent = AgentDefinition.builder()
-                .name("assistant")
-                .description("Assists.")
-                .instructions("You assist.")
-                .model("any")
-                .toolBindings(tools.stream().map(tool -> ToolBinding.deferred(tool.definition().name())).toList())
-                .maxRounds(5)
-                .build();
+        AgentDefinition agent = AgentDefinition.of("assistant", "any")
+                .withDescription("Assists.")
+                .withInstructions("You assist.")
+                .withToolBindings(tools.stream().map(tool -> ToolBinding.deferred(tool.definition().name())).toList())
+                .withMaxRounds(5);
         ToolActivation activation = new ToolActivation() {
             @Override
             public Set<String> activated(SessionId sessionId) {

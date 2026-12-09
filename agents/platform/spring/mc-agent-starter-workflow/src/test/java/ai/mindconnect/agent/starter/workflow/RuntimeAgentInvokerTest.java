@@ -138,22 +138,16 @@ class RuntimeAgentInvokerTest {
 
     @Test
     void a_sub_agent_in_the_background_that_asks_for_an_approval_does_not_stop_the_step() {
-        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.builder()
-                .name("operator")
-                .description("Operates.")
-                .instructions("You operate.")
-                .model("any")
-                .toolBindings(ToolBinding.allOf("mail_send"))
-                .maxRounds(5)
-                .build()));
-        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.builder()
-                .name("lead")
-                .description("Delegates.")
-                .instructions("You delegate.")
-                .model("any")
-                .maxRounds(5)
-                .subAgents(List.of("operator"))
-                .build()));
+        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.of("operator", "any")
+                .withDescription("Operates.")
+                .withInstructions("You operate.")
+                .withToolBindings(ToolBinding.allOf("mail_send"))
+                .withMaxRounds(5)));
+        pluginRegistry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.of("lead", "any")
+                .withDescription("Delegates.")
+                .withInstructions("You delegate.")
+                .withMaxRounds(5)
+                .withSubAgents(List.of("operator"))));
         says("You delegate.", session -> TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                 Map.of("name", "operator", "message", "Send it.", "background", true)))));
         says("You operate.", session -> TurnMessage.toolCalls(List.of(ToolCall.of("b1", "mail_send", Map.of()))));
@@ -220,13 +214,10 @@ class RuntimeAgentInvokerTest {
     }
 
     private static AgentDefinition agent(String name, List<ToolBinding> tools) {
-        return AgentDefinition.builder()
-                .name(name)
-                .instructions("You work.")
-                .model("any")
-                .toolBindings(tools)
-                .maxRounds(5)
-                .build();
+        return AgentDefinition.of(name, "any")
+                .withInstructions("You work.")
+                .withToolBindings(tools)
+                .withMaxRounds(5);
     }
 
     private static Tool sendMail() {

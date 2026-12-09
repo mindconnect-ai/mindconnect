@@ -103,7 +103,7 @@ class AgentDefinitionInstallerTest {
     @Test
     void references_are_the_agents_running_on_a_config_or_calling_an_agent() {
         agent("web-researcher", "", "p", "default", agent -> agent);
-        agent("lead", "", "p", "other", agent -> agent.toBuilder().subAgents(List.of("web-researcher")).build());
+        agent("lead", "", "p", "other", agent -> agent.withSubAgents(List.of("web-researcher")));
 
         assertThat(installer.referencesTo(RegistryItemType.LLM_CONFIG, "default")).containsExactly("web-researcher");
         assertThat(installer.referencesTo(RegistryItemType.AGENT, "web-researcher")).containsExactly("lead");
@@ -112,7 +112,7 @@ class AgentDefinitionInstallerTest {
 
     @Test
     void references_to_a_skill_are_the_agents_naming_it_not_the_ones_loading_all() {
-        agent("writer", "", "p", "default", agent -> agent.toBuilder().skills(List.of("weekly-report")).build());
+        agent("writer", "", "p", "default", agent -> agent.withSkills(List.of("weekly-report")));
         agent("everything", "", "p", "default", agent -> agent);
 
         assertThat(installer.referencesTo(RegistryItemType.SKILL, "weekly-report")).containsExactly("writer");
@@ -130,12 +130,9 @@ class AgentDefinitionInstallerTest {
 
     private ManagedAgent agent(String name, String description, String prompt, String model,
                                UnaryOperator<AgentDefinition> setting) {
-        return repository.create(ManagedAgent.of(setting.apply(AgentDefinition.builder()
-                .name(name)
-                .description(description)
-                .instructions(prompt)
-                .model(model)
-                .maxRounds(10)
-                .build())));
+        return repository.create(ManagedAgent.of(setting.apply(AgentDefinition.of(name, model)
+                .withDescription(description)
+                .withInstructions(prompt)
+                .withMaxRounds(10))));
     }
 }
