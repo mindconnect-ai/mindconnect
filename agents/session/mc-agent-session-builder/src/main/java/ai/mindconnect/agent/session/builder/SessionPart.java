@@ -53,9 +53,7 @@ final class SessionPart {
     final List<OutputGuard> outputGuards = new ArrayList<>();
     final List<PermissionRule> permissionRules = new ArrayList<>();
     final List<Plugin> plugins = new ArrayList<>();
-    /** The plugins that keep the sessions in place of memory or the files; {@code null} until {@code store} is called. */
-    List<Plugin> stores;
-    /** Where the sessions are kept on files where no store says otherwise; {@code null} keeps them in memory. */
+    /** Where the stores keep their files; {@code null} keeps every store in memory unless a setting says otherwise. */
     Path dataDirectory;
     final Set<Class<? extends Plugin>> left = new HashSet<>();
     /** What was made here or handed over and may be closed: the runtime closes it with itself. */
@@ -72,6 +70,8 @@ final class SessionPart {
     boolean workLater;
     /** Values of plugins' settings given in code; set on the registry before anything is installed. */
     final Map<Setting<?>, Object> settingValues = new LinkedHashMap<>();
+    /** Typed settings given in code, in the order given; set on the registry before anything is installed. */
+    final List<TypedSetting> typedSettings = new ArrayList<>();
     final Map<String, Supplier<?>> promptVariables = new LinkedHashMap<>();
 
     /**
@@ -114,5 +114,9 @@ final class SessionPart {
         if (chatGateway != null) return SessionAdapterFactory.llmChat(chatGateway);
         if (configs.isEmpty()) return List.of();
         return SessionAdapterFactory.llmGateway(configs);
+    }
+
+    /** A record marked with {@code @SettingPrefix}, for {@code name} or unnamed ({@code null}). */
+    record TypedSetting(String name, Object value) {
     }
 }

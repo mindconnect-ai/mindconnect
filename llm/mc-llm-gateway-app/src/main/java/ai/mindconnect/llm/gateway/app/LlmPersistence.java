@@ -12,7 +12,7 @@ import org.springframework.core.type.AnnotatedTypeMetadata;
 
 /**
  * Where the gateway keeps its configs and prices: {@code mindconnect.llm.persistence}, {@code postgres} or
- * {@code memory}. Unset, it follows {@code mindconnect.persistence} where that names one of the two, and is
+ * {@code memory}. Unset, it follows {@code mindconnect.persistence.kind} (formerly {@code mindconnect.persistence}) where that names one of the two, and is
  * {@code postgres} otherwise: the gateway keeps nothing on files, so {@code file} there leaves its own
  * default. {@code mindconnect.llm.store}, the key of earlier releases, is read where the new one is not set.
  */
@@ -22,7 +22,8 @@ public final class LlmPersistence {
 
     static final String KEY = "mindconnect.llm.persistence";
     static final String FORMER_KEY = "mindconnect.llm.store";
-    static final String SHARED_KEY = "mindconnect.persistence";
+    static final String SHARED_KEY = "mindconnect.persistence.kind";
+    static final String FORMER_SHARED_KEY = "mindconnect.persistence";
     static final String MEMORY = "memory";
     static final String POSTGRES = "postgres";
 
@@ -45,7 +46,8 @@ public final class LlmPersistence {
             }
         }
         if (set == null) {
-            String shared = environment.getProperty(SHARED_KEY, POSTGRES).strip().toLowerCase(Locale.ROOT);
+            String shared = environment.getProperty(SHARED_KEY,
+                    environment.getProperty(FORMER_SHARED_KEY, POSTGRES)).strip().toLowerCase(Locale.ROOT);
             return MEMORY.equals(shared) ? MEMORY : POSTGRES;
         }
         String value = set.strip().toLowerCase(Locale.ROOT);

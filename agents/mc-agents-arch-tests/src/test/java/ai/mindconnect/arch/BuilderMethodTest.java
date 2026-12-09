@@ -41,7 +41,7 @@ class BuilderMethodTest {
                 "mcpServer(McpServer[])", "builtInTools(BuiltInTools)", "approvalMemory(ApprovalMemory)",
                 "skillResolver(SkillResolver)", "agentResolver(AgentResolver)", "registry(PluginRegistry)", "workLater()",
                 // The home holds the data directory, and the sessions are kept on files there.
-                "dataDirectory(Path)", "store(Plugin[])")));
+                "dataDirectory(Path)")));
     }
 
     @Test
@@ -57,7 +57,8 @@ class BuilderMethodTest {
         assertEquals(Set.of(), missing(LOOP, Set.of(
                 "toolResolver(SessionToolResolver[])", "inputGuard(InputGuard)", "outputGuard(OutputGuard)",
                 "approvalMemory(ApprovalMemory)", "plugin(Plugin[])", "without(Class)", "registry(PluginRegistry)", "workLater()",
-                "dataDirectory(Path)", "store(Plugin[])")));
+                // A typed setting moves what plugins keep, and a bare loop has no plugins.
+                "dataDirectory(Path)", "setting(Object)", "setting(String, Object)")));
     }
 
     @Test

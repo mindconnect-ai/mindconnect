@@ -4,10 +4,9 @@ import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
-import ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin;
-import ai.mindconnect.workflow.persistence.file.FileWorkflowRepositoryPlugin;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import javax.sql.DataSource;
@@ -70,7 +69,10 @@ import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.SettingService;
 import ai.mindconnect.user.adapter.file.FileUserPlugin;
 import ai.mindconnect.user.plugin.UserPlugin;
 import ai.mindconnect.namespace.adapter.file.FileNamespacePlugin;
@@ -103,9 +105,10 @@ import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
  * the registry for a service and adds nothing.
  *
  * <p>What the runtime is made of is said once, in {@link #applicationRuntime};
- * the stores follow {@code mindconnect.persistence} ({@code file}, the default,
- * {@code postgres} or {@code memory}), and every {@link Plugin} bean of the
- * application is installed after the built-in ones. A provider of the application's own is an
+ * the stores follow {@code mindconnect.persistence.kind} ({@code file}, the default,
+ * {@code postgres} or {@code memory}; formerly {@code mindconnect.persistence}), each store found on the
+ * class path choosing itself, so one may differ ({@code mindconnect.persistence.llm-traces.kind}); every
+ * {@link Plugin} bean of the application is installed after the built-in ones. A provider of the application's own is an
  * {@link LlmModelProvider} bean, which a config of the properties may name, and an
  * {@link LlmModelBundle} bean that serves its chat model.
  */
@@ -140,7 +143,7 @@ public class SessionAutoConfiguration {
     @ConditionalOnMissingBean(ApplicationRuntime.class)
     ApplicationRuntime applicationRuntime(Environment environment, ApplicationContext context, ScopeSupplier scope,
                               ObjectProvider<DataSource> dataSource, ObjectProvider<Plugin> more,
-                              ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<PostgresStores> postgresStores) {
+                              ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<PostgresTaskQueue> postgresTaskQueue) {
         PluginRegistry registry = new DefaultPluginRegistry();
         // A plugin's setting is the application's property of that name under mindconnect — there before
         // any plugin is installed, so one may read its settings while it installs.
@@ -151,7 +154,8 @@ public class SessionAutoConfiguration {
         if (!configured.isEmpty()) {
             registry.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configured));
         }
-        String persistence = registry.setting(InstallationSetting.PERSISTENCE);
+        // Each store found on the class path chooses itself by its PersistenceSetting: persistence.kind, formerly persistence.
+        Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
         String taskQueue = registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE);
 
         // Before the runtime's own: the application's services, and the areas beside the agents.
@@ -193,25 +197,20 @@ public class SessionAutoConfiguration {
                 // The task queue is the application's, as mindconnect.task-queue.* says, whatever the persistence.
                 .without(FileTaskQueuePlugin.class);
         OptionalAdapters.addTo(builder);
-        switch (persistence) {
-            case "postgres" -> builder.store(postgresStores.getIfAvailable(() -> {
-                throw new IllegalStateException("mindconnect.persistence=postgres needs mc-agent-starter-postgres "
-                        + "on the class path: it brings the Postgres stores and the driver");
-            }).plugins().toArray(Plugin[]::new));
-            case "memory" -> builder.store();
-            // The LLM configurations and the workflows on files beside the runtime's own stores.
-            default -> builder.plugin(new FileLlmRepositoryPlugin(), new FileWorkflowRepositoryPlugin());
+        if (persistence == Persistence.POSTGRES && postgresTaskQueue.getIfAvailable() == null) {
+            throw new IllegalStateException("mindconnect.persistence.kind=postgres needs mc-agent-starter-postgres "
+                    + "on the class path: it brings the Postgres stores and the driver");
         }
         // On files, so the mc command can work on the same data directory and a waiting turn outlives the process.
         if (InstallationSetting.FILE.equals(taskQueue)) {
             builder.plugin(new FileTaskQueuePlugin());
         }
         if (InstallationSetting.POSTGRES.equals(taskQueue)) {
-            if (!InstallationSetting.POSTGRES.equals(persistence)) {
+            if (persistence != Persistence.POSTGRES) {
                 throw new IllegalStateException("mindconnect.task-queue.persistence=postgres needs "
-                        + "mindconnect.persistence=postgres");
+                        + "mindconnect.persistence.kind=postgres");
             }
-            builder.plugin(postgresStores.getObject().taskQueue());
+            builder.plugin(postgresTaskQueue.getObject().plugin());
         }
         // Off unless the installation says so: deleting a chat must not take files with it.
         if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {
@@ -226,7 +225,7 @@ public class SessionAutoConfiguration {
         // Built in mindconnect.namespace; each namespace's data migrated when it is first used,
         // unless mindconnect.migrations.enabled says otherwise.
         ManagementRuntime runtime = builder.build();
-        log.info("Agent runtime built: persistence {}, namespace {}", persistence,
+        log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
                 scope instanceof ThreadBoundScopeSupplier ? "per call"
                         : environment.getProperty("mindconnect.namespace", "local"));
         return new ApplicationRuntime(runtime, registry);

@@ -8,9 +8,21 @@ import ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import java.util.function.Supplier;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.jdbc.plugin.DataSourceService;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /** The traces of the LLM calls in the Postgres database the {@link Sql} works on, created on first use. */
 public final class PgLlmCallTraceRepositoryPlugin implements Plugin {
+
+    /**
+     * The store this plugin keeps in Postgres, where its {@link PersistenceSetting} says {@code postgres},
+     * on the data source the setting names.
+     */
+    private static final String STORE = "llm-traces";
 
     @Override
     public String name() {
@@ -24,7 +36,13 @@ public final class PgLlmCallTraceRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(LlmCallTraceRepository.class, () -> new PgLlmCallTraceRepository(registry.get(Sql.class),
+        PersistenceSetting persistence = registry.get(SettingService.class).get(PersistenceSetting.class, STORE);
+        if (persistence.kind() != Persistence.POSTGRES) {
+            return;
+        }
+        Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
+                registry.get(ObjectMapper.class));
+        registry.provide(LlmCallTraceRepository.class, () -> new PgLlmCallTraceRepository(sql.get(),
                 registry.setting(LlmCallTracePlugin.MAX_PER_SESSION), registry.get(ScopeSupplier.class)).initSchema());
     }
 }

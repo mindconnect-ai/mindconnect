@@ -165,8 +165,8 @@ user; how sub-agents work is on [Sub-agents](./sub-agents.md).
 A host with more to install says so: `registry(registry)` hands in a registry of its own, and what it
 installed into it first comes before the installation's plugins (the server: its services, the LLM
 gateway, the workflows, the uploads); `scope(scopeSupplier)` replaces the calling thread's scope
-(a strict one, or one fixed namespace); `store(plugin…)` puts other stores where the files would be
-(the server's Postgres stores; none: memory, the task queue too); `without(type)` leaves one of the
+(a strict one, or one fixed namespace); `setting(PersistenceSetting.of(...))` keeps the stores in memory or in Postgres
+instead of on files (memory: the task queue too); `without(type)` leaves one of the
 installation's plugins out for a host that installs it itself — the server leaves out
 `FileTaskQueuePlugin` and keeps its own queue (`mindconnect.task-queue.*`); `userHomes()` is a server's directories — a home per
 user below the data directory, sessions within it, the instruction files, skill files and a

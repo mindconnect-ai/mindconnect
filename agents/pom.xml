@@ -119,6 +119,7 @@
         <module>demo/mc-agent-session-demo</module>
         <module>demo/mc-agent-directory-demo</module>
         <module>demo/mc-agent-management-demo</module>
+        <module>demo/mc-agent-settings-demo</module>
         <module>demo/mc-agent-spring-demo</module>
         <module>session/mc-agent-plugin-llm</module>
         <module>session/mc-agent-plugin-jtokkit</module>

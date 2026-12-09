@@ -225,6 +225,7 @@ Not published; each runs with `mvn exec:java`. What each class shows is in the
 | `mc-agent-session-demo` | Sessions on `SessionRuntimeBuilder`: approvals, steering, guards, hooks, streaming, an image in a question, sessions across a restart. |
 | `mc-agent-directory-demo` | `DirectorySessionRuntimeBuilder`: a coding agent in a project directory, a company's harness and rules, parallel sessions. |
 | `mc-agent-management-demo` | `ManagementRuntimeBuilder`: a user's own tool, namespaces, stored agents and sub-agents, a user's session list with its status, and a session renamed, given another agent and cut back to ask again. |
+| `mc-agent-settings-demo` | Typed settings pick the stores: the same `SessionRuntime` and `ManagementRuntime` in memory, on files and in Postgres, the traces alone in a database of their own, agents and skills from the database, the home and the project. |
 | `mc-agent-spring-demo` | The smallest Spring Boot application on `mc-agent-starter-bundle`: one runner asks one question. |
 | `mc-extension-demo` | The worked example of an [extension](./admin-ui/extensions.md). |
 

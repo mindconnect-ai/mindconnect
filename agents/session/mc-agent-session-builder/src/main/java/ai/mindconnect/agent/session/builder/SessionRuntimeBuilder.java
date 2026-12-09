@@ -232,6 +232,27 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
+     * A typed setting given in code, a record marked with {@code @SettingPrefix}, such as
+     * {@code setting(PersistenceSetting.of(Persistence.POSTGRES))} or
+     * {@code setting(DataSourceSetting.of(url, user, password))}: ahead of every setting source, each component
+     * that is not {@code null}. Read with {@code SettingService}.
+     */
+    public SessionRuntimeBuilder setting(Object setting) {
+        return setting((String) null, setting);
+    }
+
+    /**
+     * A typed setting for one name given in code, such as
+     * {@code setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces"))}: what
+     * {@code persistence.llm-traces.*} says, ahead of every setting source; what it leaves {@code null} falls
+     * back to the unnamed setting.
+     */
+    public SessionRuntimeBuilder setting(String name, Object setting) {
+        part.typedSettings.add(new SessionPart.TypedSetting(name, setting));
+        return this;
+    }
+
+    /**
      * How an agent's instructions, written as a template, become what the model reads —
      * {@code new PebblePromptRenderer()} of {@code mc-agent-loop-pebble}, say. Without one the
      * instructions are read as they are written.
@@ -255,27 +276,15 @@ public final class SessionRuntimeBuilder {
 
     /**
      * Where the runtime keeps its files: the sessions and their messages on files under {@code directory},
-     * so that a session outlives the program and is continued by its id. The turns' task queue stays in
+     * so that a session outlives the program and is continued by its id. Without it every store stays in
+     * memory unless a {@code PersistenceSetting} says otherwise; with it each store follows its
+     * {@code PersistenceSetting}, on files unless set. The turns' task queue stays in
      * memory — a turn underway or waiting for an answer when the program ends does not outlive it —
      * unless a plugin provides another, such as {@code FileTaskQueuePlugin} of
      * {@code mc-agent-session-taskqueue-file}, which keeps it on files under the same directory.
      */
     public SessionRuntimeBuilder dataDirectory(Path directory) {
         part.dataDirectory = directory;
-        return this;
-    }
-
-    /**
-     * Where the runtime keeps its sessions in place of memory or the files under the {@link #dataDirectory
-     * data directory}: plugins that provide the stores, installed where the file stores would be, in the
-     * order added. Called without a plugin: everything in memory, whatever the data directory. The turns'
-     * task queue stays in memory unless a plugin provides another.
-     */
-    public SessionRuntimeBuilder store(Plugin... store) {
-        if (part.stores == null) {
-            part.stores = new ArrayList<>();
-        }
-        part.stores.addAll(List.of(store));
         return this;
     }
 

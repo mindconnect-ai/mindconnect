@@ -10,12 +10,18 @@ import ai.mindconnect.llm.management.port.out.LlmScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /**
  * The LLM configurations and prices on files under the data directory, a folder per namespace of the
  * registry's {@link LlmScopeSupplier}, written with the registry's mapper.
  */
 public final class FileLlmRepositoryPlugin implements Plugin {
+
+    /** The store this plugin keeps on files, where its {@link PersistenceSetting} says {@code file}. */
+    private static final String STORE = "llm-configs";
 
 
     @Override
@@ -30,6 +36,9 @@ public final class FileLlmRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
+            return;
+        }
         registry.provide(LlmRepositoryFactory.class, () -> new FileLlmRepositoryFactory(
                 registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class), registry.get(LlmScopeSupplier.class)));
     }

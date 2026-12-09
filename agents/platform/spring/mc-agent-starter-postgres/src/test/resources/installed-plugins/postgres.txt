@@ -11,6 +11,25 @@ jackson ai.mindconnect.jackson.JacksonPlugin
 id-json ai.mindconnect.agent.jackson.IdJsonPlugin
 llm-json ai.mindconnect.agent.jackson.LlmJsonPlugin
 session ai.mindconnect.agent.session.plugin.SessionPlugin
+agent-repository-file ai.mindconnect.agent.management.adapter.file.FileAgentRepositoryPlugin
+agent-repository-pg ai.mindconnect.agent.management.adapter.pg.PgAgentRepositoryPlugin
+datasource-hikari ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin
+llm-repository-file ai.mindconnect.llm.adapter.file.FileLlmRepositoryPlugin
+llm-repository-pg ai.mindconnect.llm.adapter.pg.PgLlmRepositoryPlugin
+migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
+migrations-postgres ai.mindconnect.agent.migration.adapter.pg.PgMigrationPlugin
+session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin
+session-repository-pg ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin
+skill-repository-file ai.mindconnect.agent.skill.adapter.file.FileSkillRepositoryPlugin
+skill-repository-pg ai.mindconnect.agent.skill.adapter.pg.PgSkillRepositoryPlugin
+todo-repository-file ai.mindconnect.agent.tools.todo.adapter.file.FileTodoListRepositoryPlugin
+todo-repository-pg ai.mindconnect.agent.tools.todo.adapter.pg.PgTodoListRepositoryPlugin
+trace-repository-file ai.mindconnect.agent.trace.adapter.file.FileLlmCallTraceRepositoryPlugin
+trace-repository-pg ai.mindconnect.agent.trace.adapter.pg.PgLlmCallTraceRepositoryPlugin
+user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
+user-memory-repository-pg ai.mindconnect.agent.tools.usermemory.adapter.pg.PgUserMemoryRepositoryPlugin
+workflow-repository-file ai.mindconnect.workflow.persistence.file.FileWorkflowRepositoryPlugin
+workflow-repository-pg ai.mindconnect.workflow.persistence.pg.PgWorkflowRepositoryPlugin
 runtime ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin
 source-in-memory (anonymous)
 prompt-renderer (anonymous)
@@ -36,19 +55,11 @@ attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
 tool-result ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin
 todo ai.mindconnect.agent.tools.todo.plugin.TodoPlugin
 user-memory ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin
-postgres ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence$Database
-llm-repository-pg ai.mindconnect.llm.adapter.pg.PgLlmRepositoryPlugin
-session-repository-pg ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin
-agent-repository-pg ai.mindconnect.agent.management.adapter.pg.PgAgentRepositoryPlugin
-skill-repository-pg ai.mindconnect.agent.skill.adapter.pg.PgSkillRepositoryPlugin
-trace-repository-pg ai.mindconnect.agent.trace.adapter.pg.PgLlmCallTraceRepositoryPlugin
-todo-repository-pg ai.mindconnect.agent.tools.todo.adapter.pg.PgTodoListRepositoryPlugin
-user-memory-repository-pg ai.mindconnect.agent.tools.usermemory.adapter.pg.PgUserMemoryRepositoryPlugin
-workflow-repository-pg ai.mindconnect.workflow.persistence.pg.PgWorkflowRepositoryPlugin
-migrations-postgres ai.mindconnect.agent.migration.adapter.pg.PgMigrationPlugin
 prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
 tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 session-directory-cleanup (anonymous)
+postgres ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence$Database
+datasource-application ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence$ApplicationDataSources
 test-model (anonymous)
 startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin
 session-retention-schedule ai.mindconnect.agent.management.builder.SessionRetentionSchedule
@@ -102,6 +113,7 @@ ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository <- trace-repository-p
 ai.mindconnect.filestore.port.out.FileStore <- postgres
 ai.mindconnect.jackson.JsonMapperFactory <- jackson
 ai.mindconnect.jdbc.Sql <- postgres
+ai.mindconnect.jdbc.plugin.DataSourceService <- datasource-application
 ai.mindconnect.llm.adapter.env.LlmConfigResolver <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
 ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway <- llm-gateway
@@ -143,8 +155,10 @@ ai.mindconnect.agent.tools.todo.TodoListRepository
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository
 ai.mindconnect.agent.trace.port.out.LlmCallTraceRepository
 ai.mindconnect.common.env.EnvVarResolver
+ai.mindconnect.jdbc.plugin.DataSourceService
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
 ai.mindconnect.llm.management.port.out.LlmScopeSupplier
+ai.mindconnect.plugin.SettingService
 ai.mindconnect.taskqueue.SharedStateStore
 ai.mindconnect.taskqueue.TaskQueue
 ai.mindconnect.workflow.persistence.port.WorkflowPartition
@@ -191,11 +205,34 @@ code-exec.network
 code-exec.runtime
 code-exec.timeout-seconds
 data.base-dir
+datasource.password
+datasource.pool-size
+datasource.url
+datasource.username
 encryption.secret-key
 file-store.persistence
 migrations.enabled
 namespace
-persistence
+persistence.agents.datasource
+persistence.agents.kind
+persistence.datasource
+persistence.kind
+persistence.llm-configs.datasource
+persistence.llm-configs.kind
+persistence.llm-traces.datasource
+persistence.llm-traces.kind
+persistence.migrations.datasource
+persistence.migrations.kind
+persistence.sessions.datasource
+persistence.sessions.kind
+persistence.skills.datasource
+persistence.skills.kind
+persistence.todo-lists.datasource
+persistence.todo-lists.kind
+persistence.user-memories.datasource
+persistence.user-memories.kind
+persistence.workflows.datasource
+persistence.workflows.kind
 sessions.retention
 task-queue.cancel-grace
 task-queue.maintenance-interval

@@ -9,9 +9,15 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.Setting;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /** The sessions' todo lists on files under the data directory, a folder per namespace. */
 public final class FileTodoListRepositoryPlugin implements Plugin {
+
+    /** The store this plugin keeps on files, where its {@link PersistenceSetting} says {@code file}. */
+    private static final String STORE = "todo-lists";
 
     @Override
     public String name() {
@@ -25,6 +31,9 @@ public final class FileTodoListRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
+            return;
+        }
         registry.provide(TodoListRepository.class, () -> new FileTodoListRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
     }

@@ -12,19 +12,63 @@ everything in **Postgres**, one keeps it in memory for the life of the process.
 One setting switches between them; nothing else in the runtime, the tools or
 the agents knows the difference.
 
+## Choosing the store with settings
+
+Each store plugin — `FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`, … — is registered in
+`META-INF/services/ai.mindconnect.plugin.Plugin`, and the runtime builders install every plugin they
+find there. So the class path brings the candidates, and a typed setting, `PersistenceSetting`, picks
+one: each plugin reads it for its store and provides its repositories only for its own kind. A store
+that no plugin provides stays in memory. With nothing set, everything is on files under the data
+directory (`SessionRuntimeBuilder` without a data directory keeps everything in memory).
+
+| Key | Value | Says |
+|-----|-------|------|
+| `persistence.kind` (formerly `persistence`, still read) | `file` (default), `postgres`, `memory` | where every store keeps its data |
+| `persistence.<store>.kind` | as above | one store, e.g. `persistence.llm-traces.kind=postgres` |
+| `persistence[.<store>].datasource` | a name | the data source a store in Postgres works on; unset, `default` |
+| `datasource.url`, `.username`, `.password`, `.pool-size` (formerly `postgres.*`, still read) | | the default data source |
+| `datasource.<name>.url`, … | | a named data source; what it leaves out comes from the default |
+
+The stores are `sessions` (with their messages), `agents`, `skills`, `llm-traces`, `todo-lists`,
+`user-memories`, `migrations`, `llm-configs` and `workflows`. The task queue
+(`task-queue.persistence`) and the uploads (`file-store.persistence`) keep settings of their own.
+In a Spring application each key is a property under `mindconnect.`, e.g.
+`mindconnect.persistence.llm-traces.kind`.
+
+In code the same is a record given to the builder, for every store or for one name:
+
+```java
+new ManagementRuntimeBuilder()
+        .dataDirectory(dataDirectory)
+        .setting(PersistenceSetting.of(Persistence.MEMORY))                           // persistence.kind
+        .setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces")) // persistence.llm-traces.*
+        .setting("traces", DataSourceSetting.of(url, user, password))                 // datasource.traces.*
+        // …
+        .build();
+```
+
+A typed setting is a record marked `@SettingPrefix`; each component is read under
+`<prefix>[.<name>].<component in kebab case>`. A named lookup falls back component by component:
+`<prefix>.<name>.<component>`, then `<prefix>.<component>`, then the keys of `@Formerly`, then
+`@DefaultValue`, else `null`. Plugins read one with `registry.get(SettingService.class)`:
+`get(PersistenceSetting.class, "sessions")`. Components may be `String`, `int`, `long`, `boolean`,
+`Duration`, `Path`, an enum, `Secret` (shown as `******`) and `List<String>`. The data sources
+come from `DataSourceService` (module `mc-jdbc-plugin`): `HikariDataSourcePlugin` makes one HikariCP
+pool per name on first use; the Spring starter's default is the application's own pool. A program
+without Spring adds the Postgres driver itself. `mc-agent-settings-demo` shows all of this, a
+Postgres included.
+
 ## Ports and adapters
 
-The runtime starter (`mc-agent-starter-session`) builds every store of the runtime
-by `mindconnect.persistence` — the persistence starters themselves keep only what is
+The runtime starter (`mc-agent-starter-session`) builds the runtime; its stores follow
+`mindconnect.persistence.kind` as above. The persistence starters themselves keep only what is
 installation-wide: the users, their API tokens and credentials.
 
 Each area keeps its things in memory unless a **repository plugin** for another place
-is installed — `FileSessionRepositoryPlugin`, `PgSkillRepositoryPlugin` and so on — which
 provides its repositories as services, each built once, on first use. Every repository
-plugin has an empty constructor and reads the data directory (`mindconnect.data.base-dir`)
-as a setting and the `Sql` from the registry. Whoever assembles a runtime installs the
-plugins of the backend it wants (the starter picks a list by `mindconnect.persistence`);
-everything else asks the plugin registry for the repository: the host hands the builder its own
+plugin has an empty constructor and reads its `PersistenceSetting`, the data directory
+(`mindconnect.data.base-dir`) and, in Postgres, its data source from the `DataSourceService`.
+Everything else asks the plugin registry for the repository: the host hands the builder its own
 `registry(PluginRegistry)` and calls `registry.get(LlmConfigRepository.class)`.
 The LLM configurations come from `LlmRepositoryPlugin` with a store plugin
 (`FileLlmRepositoryPlugin`, …) beside it, and keep their credentials encrypted when the host
@@ -66,8 +110,8 @@ public interface SessionRepository {
 
 ## The default: file persistence
 
-In the Spring apps the file adapters come from the `File…RepositoryPlugin`s, which the
-runtime starter installs for `mindconnect.persistence=file`, all rooted at one directory
+In the Spring apps the file adapters come from the `File…RepositoryPlugin`s, which provide their
+stores for `mindconnect.persistence.kind=file`, all rooted at one directory
 (`mindconnect.data.base-dir`, default `data/`) and, below it, one directory per
 namespace — so the data of a default install lives under `data/local/`, and a
 namespace `acme` under `data/acme/`. Users, API tokens and the namespaces
@@ -99,7 +143,7 @@ what it is answered are messages of the session, but the turn that waits for the
 or is queued behind another, lives in the task queue, and the queue
 keeps its tasks in memory unless a plugin brings another one. `FileTaskQueuePlugin`
 (module `mc-agent-session-taskqueue-file`) is that plugin for files: beside the sessions
-on files (`dataDirectory(...)`, which installs `FileSessionRepositoryPlugin`), it provides
+on files (`dataDirectory(...)`, under which `FileSessionRepositoryPlugin` keeps them), it provides
 a queue over `mc-task-queue-file`'s stores in place of the queue in memory, under the same
 data directory:
 
@@ -139,13 +183,12 @@ runs: it reads every task file when it opens, and a program started per command 
 slower with its history. A turn removed so is no longer found by `TurnService.findTurn`; its messages
 stay with the session. What is kept how long, and what is cleaned up when, is on
 [What is kept and what is cleaned up](./retention.md).
-`ManagementRuntimeBuilder` installs this plugin with its stores on files. A Spring application gets it with `mindconnect.task-queue.persistence=file`, as the
+`ManagementRuntimeBuilder` installs this plugin where `persistence.kind` is `file`. A Spring application gets it with `mindconnect.task-queue.persistence=file`, as the
 Spring CLI does by default; otherwise its queue is in memory (or in Postgres, `postgres`), whatever `mindconnect.persistence` says.
 
 Besides the file adapters there is a full **in-memory** family
 (`InMemorySessionRepository`, `InMemorySessionMessageRepository`, …) behind
-the `InMemory…RepositoryPlugin`s — `mindconnect.persistence=memory` in a Spring app, the
-plugins themselves in a Spring-free embedding — and in tests. Like the others they
+the defaults of the areas — `persistence.kind=memory`, in a Spring app or in code — and in tests. Like the others they
 ask the scope on every call and keep a store per namespace. The trace store is
 bounded so that a long-lived embedded runtime does not grow with every turn: it
 keeps as many LLM call traces per session as the plugin is told (the starter
@@ -214,15 +257,16 @@ the file and in-memory adapters only.
 Set one variable and every port above is served by its Postgres adapter:
 
 ```bash
-MC_PERSISTENCE=postgres                                   # default: file
+MC_PERSISTENCE=postgres                                   # default: file; mindconnect.persistence(.kind)
 MC_POSTGRES_URL=jdbc:postgresql://localhost:5432/mindconnect
 MC_POSTGRES_USER=mindconnect
 MC_POSTGRES_PASSWORD=…
 ```
 
 The `start.sh` scripts read these from the git-ignored `mc.env`; as Spring
-properties they are `mindconnect.persistence` and `mindconnect.postgres.url` /
-`username` / `password` / `pool-size`. The Admin UI, the agent server and the
+properties they are `mindconnect.persistence.kind` (formerly `mindconnect.persistence`) and
+`mindconnect.datasource.url` / `username` / `password` / `pool-size` (formerly
+`mindconnect.postgres.*`; both are read). The Admin UI, the agent server and the
 standalone workflow admin app all honour the same switch. Behind it stand two
 Spring Boot starters in `agents/platform/spring/` — `mc-agent-starter-file` and
 `mc-agent-starter-postgres`; an application has both on the classpath and the
@@ -291,13 +335,13 @@ an Alpine build, since a Debian image changes the text collation — see
 
 ### Embedding without Spring
 
-Each area brings a repository plugin per place it can keep things in, for the
-builder of a plain-Java host: `PgSessionRepositoryPlugin`, `PgAgentRepositoryPlugin`,
-`PgSkillRepositoryPlugin`, `PgLlmCallTraceRepositoryPlugin`, `PgTodoListRepositoryPlugin`,
-`PgUserMemoryRepositoryPlugin`, `PgLlmRepositoryPlugin` (with `LlmRepositoryPlugin`) and
-`PgWorkflowRepositoryPlugin` (with `WorkflowRepositoryPlugin`), beside their `File…`
-counterparts; without one, an area keeps its things in memory. The Postgres ones work on
-the `Sql` the host provides. The starter picks the set `mindconnect.persistence` names.
+Each area brings a repository plugin per place it can keep things in: `PgSessionRepositoryPlugin`,
+`PgAgentRepositoryPlugin`, `PgSkillRepositoryPlugin`, `PgLlmCallTraceRepositoryPlugin`,
+`PgTodoListRepositoryPlugin`, `PgUserMemoryRepositoryPlugin`, `PgMigrationPlugin`,
+`PgLlmRepositoryPlugin` (with `LlmRepositoryPlugin`) and `PgWorkflowRepositoryPlugin` (with
+`WorkflowRepositoryPlugin`), beside their `File…` counterparts. With the module on the class path the
+builders find the plugin; `setting(PersistenceSetting.of(Persistence.POSTGRES))` and a
+`DataSourceSetting` switch to it, as [above](#choosing-the-store-with-settings).
 The uploads go where `mindconnect.file-store.persistence` says — unset, into the database
 under Postgres persistence and onto the filesystem otherwise.
 

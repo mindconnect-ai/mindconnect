@@ -1,10 +1,15 @@
 package ai.mindconnect.agent.session.builder;
 
-import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import java.nio.file.Path;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.ServiceLoader;
+import java.util.Set;
+import java.util.stream.Collectors;
 import ai.mindconnect.agent.session.plugin.SessionPlugin;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import java.util.function.Supplier;
@@ -47,8 +52,9 @@ import ai.mindconnect.taskqueue.TaskQueue;
 
 /**
  * The plugins a runtime is installed from, in their order: the host's scope and queue, the
- * mappers, the session store, the model, the turn service, what the program handed over in code and
- * the default plugins. A plugin of the program of a kind installed here takes that one's
+ * mappers, the session store, the model, the turn service, what the program handed over in code,
+ * the default plugins; the plugins found on the class path where the stores go, unless the program
+ * hands over one of the same name; each name once. A plugin of the program of a kind installed here takes that one's
  * place, so what the plugins add to a prompt keeps its order; every other one comes after.
  */
 final class SessionPluginList {
@@ -71,8 +77,9 @@ final class SessionPluginList {
                 new IdJsonPlugin(),
                 new LlmJsonPlugin(),
                 new SessionPlugin()));
-        // Where the sessions are kept, in place of memory: on files under the data directory, or in a store.
-        plugins.addAll(stores(part));
+        // Where the file stores keep their files; the stores found on the class path go here, at the end.
+        plugins.addAll(dataDirectory(part));
+        int storesAt = plugins.size();
         plugins.addAll(modelPlugins);
         plugins.add(new TaskQueuePlugin());
         if (approvalMemory != null) {
@@ -123,21 +130,33 @@ final class SessionPluginList {
         plugins.replaceAll(own -> replacing.stream()
                 .filter(given -> given.getClass() == own.getClass()).findFirst().orElse(own));
         part.plugins.stream().filter(given -> !replacing.contains(given)).forEach(plugins::add);
-        return plugins.stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();
+        // Where the stores were: before every plugin of the program, whose own services win over theirs.
+        Set<String> named = plugins.stream().map(Plugin::name).collect(Collectors.toSet());
+        plugins.addAll(storesAt, found().stream().filter(plugin -> !named.contains(plugin.name())).toList());
+        return once(plugins).stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();
     }
 
-    /** The stores given, else the files under the data directory, else none: the sessions in memory. */
-    private static List<Plugin> stores(SessionPart part) {
+    /** The data directory, where one was given: the file stores keep their files below it. */
+    private static List<Plugin> dataDirectory(SessionPart part) {
         Path directory = part.dataDirectory;
-        List<Plugin> plugins = new ArrayList<>();
-        if (directory != null) {
-            plugins.add(Plugin.of("data-directory", into -> into.set(InstallationSetting.DATA_DIRECTORY, directory)));
-        }
-        if (part.stores != null) {
-            plugins.addAll(part.stores);
-        } else if (directory != null) {
-            plugins.add(new FileSessionRepositoryPlugin());
-        }
-        return plugins;
+        return directory == null ? List.of()
+                : List.of(Plugin.of("data-directory", into -> into.set(InstallationSetting.DATA_DIRECTORY, directory)));
+    }
+
+    /**
+     * The plugins on the class path that offer themselves through {@code ServiceLoader}, such as the store
+     * plugins, which each provide their store only where its {@code PersistenceSetting} names their kind;
+     * in the order of their names, so that a run does not depend on the order of the class path.
+     */
+    private static List<Plugin> found() {
+        return ServiceLoader.load(Plugin.class).stream().map(ServiceLoader.Provider::get)
+                .sorted(Comparator.comparing(Plugin::name)).toList();
+    }
+
+    /** Each plugin once, by name: the first of a name stays. */
+    private static List<Plugin> once(List<Plugin> plugins) {
+        Map<String, Plugin> byName = new LinkedHashMap<>();
+        plugins.forEach(plugin -> byName.putIfAbsent(plugin.name(), plugin));
+        return List.copyOf(byName.values());
     }
 }

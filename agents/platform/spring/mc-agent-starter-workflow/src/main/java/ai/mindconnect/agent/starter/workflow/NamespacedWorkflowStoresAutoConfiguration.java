@@ -14,7 +14,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -41,7 +41,7 @@ public class NamespacedWorkflowStoresAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(WorkflowDataRepository.class)
-    @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
     WorkflowDataRepository namespacedWorkflowDataRepository(@Value("${mindconnect.data.base-dir:data}") String baseDir,
                                                   ScopeSupplier scope, JsonMapperFactory json) {
         return new FileWorkflowDataRepository(Path.of(baseDir), partition(scope), json);
@@ -49,7 +49,7 @@ public class NamespacedWorkflowStoresAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(WorkflowInstanceRepository.class)
-    @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "file", matchIfMissing = true)
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'file'")
     WorkflowInstanceRepository namespacedWorkflowInstanceRepository(@Value("${mindconnect.data.base-dir:data}") String baseDir,
                                                           ScopeSupplier scope, JsonMapperFactory json) {
         return new FileWorkflowInstanceRepository(Path.of(baseDir), partition(scope), json);
@@ -57,7 +57,7 @@ public class NamespacedWorkflowStoresAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "ai.mindconnect.workflow.persistence.pg.PgWorkflowDataRepository")
-    @ConditionalOnProperty(name = "mindconnect.persistence", havingValue = "postgres")
+    @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
     static class Postgres {
 
         /** What the file store kept under {@code mindconnect.data.base-dir} is imported once for every namespace found there. */

@@ -29,8 +29,8 @@ own rules.
 
 Where a default differs per store, the installation decides it from where it keeps its sessions, as
 it installs `SessionRetentionPlugin`: unset, `sessions.retention` is 24 hours for an installation whose
-stores are all in memory — `ManagementRuntimeBuilder.store()` called without a store plugin, as the
-Spring starter does for `mindconnect.persistence=memory` — and none otherwise: on files, in Postgres,
+sessions are in memory — `persistence.sessions.kind` or `persistence.kind` is `memory`, in code or in
+the Spring properties — and none otherwise: on files, in Postgres,
 and with stores a program brings of its own. A value that is set always wins. The task-queue
 retention has one default for every store.
 

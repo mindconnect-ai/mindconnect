@@ -28,6 +28,10 @@ import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
 import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
+import ai.mindconnect.plugin.Persistence;
+import ai.mindconnect.plugin.PersistenceSetting;
+import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /**
  * Makes the runtime from what the program said: installs the plugins in a registry — the host's
@@ -49,6 +53,13 @@ final class SessionRuntimeFactory {
                 : TaskQueuePlugin.localQueue(new InMemoryTaskStore(), registry));
         // Before any plugin is installed: one may read its settings while it installs.
         part.settingValues.forEach((setting, value) -> set(registry, setting, value));
+        SettingService settingService = registry.get(SettingService.class);
+        part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));
+        // Without a data directory nothing is kept on files: every store in memory unless the program said where.
+        if (part.dataDirectory == null && !part.settingValues.containsKey(SharedSetting.DATA_DIRECTORY)
+                && part.typedSettings.stream().noneMatch(typed -> typed.value() instanceof PersistenceSetting)) {
+            settingService.set(PersistenceSetting.of(Persistence.MEMORY));
+        }
         SessionPluginList.of(part, model, queue).forEach(registry::install);
 
         // The default model — defaultModel's, else the first of model(LlmConfig...): the config a new agent is

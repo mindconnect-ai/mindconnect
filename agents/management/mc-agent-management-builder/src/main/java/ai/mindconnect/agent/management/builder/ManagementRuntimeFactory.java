@@ -12,6 +12,7 @@ import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.SharedSetting;
+import ai.mindconnect.plugin.SettingService;
 
 /**
  * Makes the installation from what the program said: the session runtime with the installation's
@@ -34,6 +35,9 @@ final class ManagementRuntimeFactory {
         ScopeSupplier scope = part.scope != null ? FixedNamespaceScope.of(part.scope)
                 : ThreadBoundScopeSupplier.withFallback(Scope.local());
         registry.provide(ScopeSupplier.class, () -> scope);
+        // Before the plugins are chosen: which stores are on files decides which of them are installed.
+        SettingService settingService = registry.get(SettingService.class);
+        part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));
         sessionRuntimeBuilder.registry(registry);
         if (!part.userHomes) {
             // In a session, the tools work in the session's working directory; in the users' homes the
