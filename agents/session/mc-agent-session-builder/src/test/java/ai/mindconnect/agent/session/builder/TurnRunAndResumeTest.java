@@ -33,7 +33,9 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import java.util.concurrent.BlockingQueue;
@@ -291,6 +293,26 @@ class TurnRunAndResumeTest {
                     .last().isEqualTo("done");
             assertThat(heard.waits).isEmpty();
             assertThat(heard.ends).isEmpty();
+        }
+    }
+
+    @Test
+    void a_session_handle_streams_a_turn_and_answers_its_wait_without_naming_the_session() throws Exception {
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
+        script.add(TurnMessage.assistant("Ran it."));
+        Heard heard = new Heard();
+
+        try (SessionRuntime runtime = runtime();
+             SessionHandle handle = runtime.openSession(SessionSpec.of(ASSISTANT))) {
+            TurnId turnId = handle.submit(SessionTurnRequest.text("Run it"), heard);
+
+            assertThat(heard.waits.poll(10, TimeUnit.SECONDS).id()).isEqualTo(turnId);
+            assertThat(handle.submitResume(List.of(InterruptionAnswer.approve("c1"))).turns()).contains(turnId);
+
+            Turn ended = heard.ends.poll(10, TimeUnit.SECONDS);
+            assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+            assertThat(ended.text()).isEqualTo("Ran it.");
+            assertThat(runtime.turnService().findTurn(turnId).orElseThrow().sessionId()).isEqualTo(handle.getSessionId());
         }
     }
 

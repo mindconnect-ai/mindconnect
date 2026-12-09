@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -60,11 +61,11 @@ public final class DirectoryAgentResolver implements AgentResolver {
     /**
      * @param directory    where the agent files are; {@code null}, absent or unreadable is no agents
      * @param defaultModel the model of an agent whose file names none, asked as the file is read;
-     *                     {@code null} where there is none
+     *                     it gives {@code null} where there is none
      */
     public DirectoryAgentResolver(Path directory, Supplier<String> defaultModel) {
         this.directory = directory;
-        this.defaultModel = defaultModel;
+        this.defaultModel = Objects.requireNonNull(defaultModel, "defaultModel");
     }
 
     /** Every agent in the directory, in file-name order. */

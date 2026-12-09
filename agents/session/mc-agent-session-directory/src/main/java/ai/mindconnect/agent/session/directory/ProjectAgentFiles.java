@@ -56,11 +56,12 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
 
     /**
      * The agent as the file has it, made the caller's: its tools cut from the
-     * caller's, its model the caller's unless the file names one, the sub-agents
+     * caller's, its model and reasoning effort the caller's unless the file names them, the sub-agents
      * it may call — itself not among them — and its owner the caller's.
      */
     static AgentDefinition narrowed(AgentDefinition file, AgentDefinition caller) {
         String model = file.modelSettings().model();
+        String reasoningEffort = file.modelSettings().reasoningEffort();
         ModelSettings callers = caller.modelSettings();
         Map<String, Object> metadata = new HashMap<>();
         // Whose tools these are: a binding is resolved, and ruled on, as the caller's.
@@ -72,7 +73,7 @@ final class ProjectAgentFiles implements SessionSubAgentSource {
                 .description(file.description())
                 .instructions(file.instructions())
                 .modelSettings(new ModelSettings(model, callers.temperature(), callers.maxOutputTokens(),
-                        callers.reasoningEffort(), callers.extra()))
+                        reasoningEffort != null ? reasoningEffort : callers.reasoningEffort(), callers.extra()))
                 .toolBindings(narrowed(caller.tools(), listed(file, "tools"), listed(file, "disallowedtools")))
                 .maxRounds(caller.maxRounds())
                 .metadata(metadata)

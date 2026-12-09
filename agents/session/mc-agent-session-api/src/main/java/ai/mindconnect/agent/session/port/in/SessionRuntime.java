@@ -3,7 +3,6 @@ package ai.mindconnect.agent.session.port.in;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.common.Facade;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Sessions and their turns as one piece a program holds. A runtime is a container, a service is
@@ -31,10 +30,15 @@ public interface SessionRuntime extends AutoCloseable {
     @Override
     void close();
 
+    /**
+     * What a plugin of the runtime provides of {@code type} — the {@code LlmCallTraceRepository} of
+     * the trace plugin, say. That nothing provides it is an error.
+     */
     <T> T get(Class<T> type);
 
+    /** Opens a session as {@link SessionService#open} does, and hands it out to be asked and listened to. */
     default SessionHandle openSession(SessionSpec sessionSpec) {
         Session session = sessionService().open(sessionSpec);
-        return new SessionHandle(sessionService(),turnService(),session);
+        return new SessionHandle(sessionService(), turnService(), session);
     }
 }

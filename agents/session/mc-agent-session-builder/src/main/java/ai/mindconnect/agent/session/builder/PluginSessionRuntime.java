@@ -5,8 +5,6 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.PluginRegistry;
 
-import com.fasterxml.jackson.annotation.JsonAnyGetter;
-
 /**
  * A {@link SessionRuntime} on a started plugin registry: the session and turn services are
  * what the registry's plugins provide, and closing stops the workers and closes the registry.

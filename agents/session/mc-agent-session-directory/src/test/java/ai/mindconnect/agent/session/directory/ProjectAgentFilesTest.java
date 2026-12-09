@@ -97,6 +97,19 @@ class ProjectAgentFilesTest {
     }
 
     @Test
+    void a_file_that_names_a_reasoning_effort_keeps_it_and_one_that_names_none_takes_the_callers() throws IOException {
+        write("thinker.md", "---\nreasoningEffort: high\n---\nYou think hard.");
+        write("reader.md", "You read.");
+
+        List<AgentDefinition> agents = files.subAgents(CALLER, session);
+
+        assertThat(agents.stream().filter(a -> a.name().equals("thinker")).findFirst().orElseThrow()
+                .modelSettings().reasoningEffort()).isEqualTo("high");
+        assertThat(agents.stream().filter(a -> a.name().equals("reader")).findFirst().orElseThrow()
+                .modelSettings().reasoningEffort()).isEqualTo(CALLER.modelSettings().reasoningEffort());
+    }
+
+    @Test
     void an_agent_does_not_reach_itself_by_its_callers_list() throws IOException {
         write("explorer.md", "You explore.");
 

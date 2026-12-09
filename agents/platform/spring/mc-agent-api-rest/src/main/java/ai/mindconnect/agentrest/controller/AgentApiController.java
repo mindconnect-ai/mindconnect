@@ -174,7 +174,7 @@ public class AgentApiController {
             if (req.name() != null) builder.name(req.name());
             if (req.description() != null) builder.description(req.description());
             if (req.systemPrompt() != null) builder.instructions(req.systemPrompt());
-            if (req.llmConfigName() != null) builder.modelSettings(ModelSettings.ofModel(req.llmConfigName()));
+            if (req.llmConfigName() != null && !req.llmConfigName().isBlank()) builder.modelSettings(ModelSettings.ofModel(req.llmConfigName()));
             if (req.maxIterations() != null) builder.maxRounds(req.maxIterations());
             if (req.callableAgents() != null) builder.subAgents(req.callableAgents());
             if (req.skills() != null) {
