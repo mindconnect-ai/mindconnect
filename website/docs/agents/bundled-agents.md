@@ -27,7 +27,7 @@ bundled agent follows.
 An agent that names sub-agents has `run_agent`, `run_agents` and `send_to_agent` from the
 runtime ([sub-agents](./sub-agents.md)).
 
-See the [research-lead flow](./research-lead-flow.md) for `research-lead` end to
+See the [research-lead flow](./sub-agents.md#the-research-lead-flow) for `research-lead` end to
 end.
 
 ## Web research sub-agents

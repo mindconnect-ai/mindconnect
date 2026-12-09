@@ -7,9 +7,9 @@ description: One agent turn without sessions — AgentLoopBuilder, a conversatio
 
 Beneath the sessions lies the agent loop: one agent turn against a model, with tools, skills,
 sub-agents and permission rules, and nothing kept. The program holds the conversation itself, in a
-`TurnJournal`. Most programs start with a session runtime ([Getting started](./getting-started.md));
+`TurnJournal`. Most programs start with a session runtime ([Quickstart](./quickstart.md));
 the loop is for a program that keeps its conversations its own way and wants no sessions, queue or
-plugins. What the session level adds is listed on [The levels compared](./levels.md).
+plugins. What the session level adds is listed on [Capabilities by level](./capabilities.md).
 
 `AgentLoopBuilder` (`mc-agent-loop-builder`, in `mc-agent-bundle`) puts the loop together.
 `ToolAgentLoopDemo` in `agents/demo/mc-agent-loop-demo`, with the private constructor left out: the
@@ -72,7 +72,7 @@ answers is the answer (`TurnOutcome.roundCap()` says so).
 With a type, `loop.ask(conversation, question, Stock.class)` gives the answer as a value of it, a
 record or a simple class of strings, numbers, booleans, enums and lists. The model still uses its
 tools first, then gives the answer through a tool whose parameters are the type's schema
-([The answer as a value](./levels.md#the-answer-as-a-value)).
+([The answer as a value](./capabilities.md#the-answer-as-a-value)).
 
 A turn that stops for an approval or for what it asks the user comes back from
 `loop.run(turn, TurnMessage.user(task))` with what it asks (`outcome.waits()`, its

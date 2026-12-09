@@ -1,9 +1,9 @@
 ---
-title: The levels compared
+title: Capabilities by level
 description: What the loop, the session runtime, the directory builder, the management runtime and the Spring starter can each do, capability by capability.
 ---
 
-# The levels compared
+# Capabilities by level
 
 The runtime comes in three levels, each built on the one before: the **loop**
 runs one agent turn and leaves the conversation to the program, the
@@ -13,7 +13,7 @@ registry around the sessions. Two entries sit beside them: the **directory**
 builder is a session runtime whose set-up comes from a home and a project
 directory, and the **Spring starter** is the management runtime as beans,
 configured by `mindconnect.*` properties. Which one to take for which program
-is on [Which entry point when](./entry-points.md); this page says what each
+is on [Choose your level](./choose-your-level.md); this page says what each
 can do. For the loop without sessions see [The bare agent loop](./agent-loop.md).
 
 ```text
@@ -25,45 +25,7 @@ Loop (AgentLoopBuilder) → Session (SessionRuntimeBuilder) → Management (Mana
 In the tables, "same" means as in the column to the left. The session column
 shows what `SessionRuntimeBuilder` brings with its methods and default
 plugins; most parts of management can also be installed into it one by one
-with `plugin(...)` ([What an installation adds](./embedding.md#what-an-installation-adds)).
-
-## Containers and services
-
-A runtime is a container; the API is what it hands out. What `build()` returns is what
-a program holds and closes; the work is done on the handles and services it hands out:
-
-| Container | Hands out |
-|---|---|
-| `AgentLoop` | nothing: the loop is its own API (`run`, `resume`, `ask`, `cancel`) |
-| `SessionRuntime` | `openSession(spec)` and `findSession(sessionId)` — a `SessionHandle` on one session: ask, run, stream, answer, steer, cancel, listen, fork — and, by session id for hosts, `sessionService()` — open a session, find one, read what was said in it, hear what happens in it — and `turnService()` — run a turn, answer what it asks, say something into it, cancel it |
-| `ManagementRuntime` | `in(scope)`, the runtime seen from one namespace and user, and `current()`, the same seen from the calling thread's scope — a `ScopedManagement` with `agentManagement()`, `sessionManagement()`, `ownToolService()`, `openSession(…)` and `findSession(…)` (a `ManagedSessionHandle`), `listen(…)` — and the installation-wide `userService()`, `userToolService()` and `namespaceService()` |
-
-A program that holds a session takes its handle; a host that serves many sessions by id takes the
-service it needs — a class that asks questions takes the `TurnService` — and keeps the runtime where
-it is built and closed. A method named `get…` yields what it
-names — a list, which may be empty, or the thing itself, else an exception —
-and what `find…` looks for may be absent: it answers an `Optional`.
-
-The short way through a turn that may ask for something, on every level with
-sessions, is the `SessionHandle` of `openSession(spec)`, or of `findSession(sessionId)` for a session
-that exists — on the management level those of `runtime.in(scope)`, which hand out a
-`ManagedSessionHandle`:
-
-```java
-try (SessionHandle session = runtime.openSession(SessionSpec.of(agent))) {
-    Turn turn = session.run(SessionTurnRequest.text("Restart billing."));
-    if (turn.waitsForAnswer()) {
-        Interruption asked = turn.interruptions().getFirst();       // what it asks: an approval, a question
-        turn = session.resume(List.of(InterruptionAnswer.approve(asked.id())));
-    }
-    System.out.println(turn.text());
-}
-```
-
-`run` and `resume` wait until the turn stands still; `submit` and
-`submitResume` are the same without waiting. The handle also finds a turn of its session by id
-(`findTurn`) and lists the sessions of its sub-agents (`getSubAgentSessions`); the `TurnService`
-does the same for any session by id ([embedding](./embedding.md)).
+with `plugin(...)` ([What an installation adds](./architecture.md#what-an-installation-adds)).
 
 ## Conversation and models
 
@@ -105,7 +67,7 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Permission rules: deny before ask before allow; a rule names a tool, never an alias; the permission mode for what no rule decides ([the decision](./embedding.md#which-calls-ask)) | `permissionRule(...)`, `permissionMode(...)` | same, and the rules of plugins (`PermissionRuleSource`) | same, and `settings.json` of the home and the project; the project may only narrow | same as session; `settings.json` with `settingsFiles(dir)` or `home(dir)` | `PermissionRule` beans, `mindconnect.agent.tools.permission-mode` |
+| Permission rules: deny before ask before allow; a rule names a tool, never an alias; the permission mode for what no rule decides ([the decision](./approvals.md#which-calls-ask)) | `permissionRule(...)`, `permissionMode(...)` | same, and the rules of plugins (`PermissionRuleSource`) | same, and `settings.json` of the home and the project; the project may only narrow | same as session; `settings.json` with `settingsFiles(dir)` or `home(dir)` | `PermissionRule` beans, `mindconnect.agent.tools.permission-mode` |
 | "Allow for this session" remembered, by tool | in the loop object, until it is closed | with the session; `approvalMemory(...)` to replace | with the session | with the session; `approvalMemory(...)` | with the session |
 | Time limit for an approval | — | `agent.approval.time-limit`, default 10 minutes, negative for none | same | same; in `mc` 7 days (`MC_APPROVAL_TIME_LIMIT`) | `mindconnect.agent.approval.time-limit` |
 | Questions to the user (`ask_user`) | `tool(new AskUserTool())`, named by the agent | built in; the agent names `ask_user` | same | same | same |
@@ -135,10 +97,10 @@ handle comes from `runtime.in(scope).openSession(…)`, and whoever works by id 
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | a `TurnEvent` for each whole step — the loop's but its pieces, and `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`) — a `TurnDelta` for each piece of text or thinking, and `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): to the `TurnListener` of `turnService().submit(request, listener)` and the `SessionListener` of `sessionService().listen(sessionId, listener)` ([who hears what](./embedding.md#listening)) | same | also `sessionManagement().listen(user, …)`: the lifecycle of a user's sessions | same; over SSE in the REST API |
+| Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | a `TurnEvent` for each whole step — the loop's but its pieces, and `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`) — a `TurnDelta` for each piece of text or thinking, and `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): to the `TurnListener` of `turnService().submit(request, listener)` and the `SessionListener` of `sessionService().listen(sessionId, listener)` ([who hears what](./streaming.md#listening)) | same | also `sessionManagement().listen(user, …)`: the lifecycle of a user's sessions | same; over SSE in the REST API |
 | The answer's text | `TurnOutcome.text()`, `loop.ask(…)` | `Turn.text()` (empty without an answer), `turnService().ask(sessionId, message)` | same | same | same |
 | The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `session.ask(question, Type.class)`; by id `turnService().ask(sessionId, question, Type.class)` | same | `in(scope).openSession(agentName).ask(question, Type.class)` | same, on the `ScopedManagement` bean |
-| Following a turn ([embedding](./embedding.md#listening)) | — | `submit(request, listener)`: the `TurnListener` hears the turn and the sub-agents it waits for to the turn's end, and `waiting(turn)` and `ended(turn)` carry the turn; `listen(turnId, listener)` puts one on a turn that exists, before it is answered; `findTurn(turnId)` says how a turn stands, `awaitStandstill(turnId)` waits for it | same | same | same |
+| Following a turn ([Streaming and listening](./streaming.md#listening)) | — | `submit(request, listener)`: the `TurnListener` hears the turn and the sub-agents it waits for to the turn's end, and `waiting(turn)` and `ended(turn)` carry the turn; `listen(turnId, listener)` puts one on a turn that exists, before it is answered; `findTurn(turnId)` says how a turn stands, `awaitStandstill(turnId)` waits for it | same | same | same |
 | Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(turnId, content)`, which returns a `Steering`; an accepted message is never lost | same | same | same |
 | Follow-up queued behind the running turn | — | `run(…)` or `submit(…)` while a turn runs | same | same | same |
 | Cancel | `loop.cancel(turnId)` | `cancel(turnId)` | same | same | same |
@@ -247,202 +209,13 @@ with an `IllegalArgumentException` that names the part.
 | Admin UI, chat UI | — | — | — | — | `mc-agent-admin-ui-app` |
 | Command line | — | — | — | `mc` (`mc-agent-command-app`), on `home(...)` | `mc-agent-cli` |
 
-## The same thing at each level
-
-An agent with an annotated tool answers a question the model cannot know.
-Each program below is a demo class with lines removed (package, imports,
-Javadoc, private constructor, and what the text says); the loop and the
-session program are the same warehouse at two levels.
-
-**Loop** — `ToolAgentLoopDemo` in
-[`mc-agent-loop-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-loop-demo).
-The loop names no agent, so it may use every tool, and the program holds the
-conversation:
-
-```java
-public final class ToolAgentLoopDemo {
-
-    static final class Warehouse {
-
-        private final Map<String, Integer> stock = Map.of("chair", 12, "desk", 3, "lamp", 0);
-
-        @ToolMethod("How many pieces of an item are in stock.")
-        int inStock(@ToolParameter("the item in the singular, such as chair") String item) {
-            return stock.getOrDefault(item, 0);
-        }
-    }
-
-    public static void main(String[] args) {
-        Warehouse warehouse = new Warehouse();
-        try (AgentLoop loop = new AgentLoopBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .instructions("You answer questions about the warehouse in one sentence. Use the tools.")
-                .tool(MethodTool.of(warehouse::inStock))
-                .build()) {
-            InMemoryTurnJournal conversation = new InMemoryTurnJournal();
-
-            System.out.println(loop.ask(conversation, "How many chairs and desks are in stock?"));
-            System.out.println(loop.ask(conversation, "And how many of both together?"));
-        }
-    }
-}
-```
-
-**Session** — `SessionDemo` in
-[`mc-agent-session-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-session-demo).
-An agent names its tool, and the runtime keeps the conversation of the
-session the program holds as a `SessionHandle`. For the same length the program gets a session it can list,
-fork, follow, steer, and keep across a restart with `dataDirectory(...)`:
-
-```java
-public final class SessionDemo {
-
-    static final class Warehouse {
-
-        private final Map<String, Integer> stock = Map.of("chair", 12, "desk", 3, "lamp", 0);
-
-        @ToolMethod(name = "in_stock", description = "How many pieces of an item are in stock.")
-        int inStock(@ToolParameter("the item in the singular, such as chair") String item) {
-            return stock.getOrDefault(item, 0);
-        }
-    }
-
-    public static void main(String[] args) {
-        AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
-            .withDescription("Knows the warehouse.")
-            .withInstructions("You answer questions about the warehouse in one sentence. Use the tools.")
-            .withTools("in_stock");
-
-        try (SessionRuntime runtime = new SessionRuntimeBuilder()
-            .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                .withApiKey(System.getenv("OPENAI_API_KEY")))
-            .tool(MethodTool.of(new Warehouse()::inStock))
-            .build();
-             SessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
-            System.out.println(session.ask("How many chairs and desks are in stock?"));
-            System.out.println(session.ask("And how many of both together?"));
-        }
-    }
-}
-```
-
-**Management** — `ToolBindingDemo` in
-[`mc-agent-management-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-management-demo),
-with the lines that print what the model is offered removed. The agent is
-stored in the installation, the session belongs to a user and runs on the
-stored agent as it was when the session began, and everything is on files under the data directory, a waiting
-turn included. The agent uses the one tool twice, each time under a name of
-its own and with a parameter fixed in advance — what only a level with the
-tool registry applies:
-
-```java
-public final class ToolBindingDemo {
-
-    static final UserId ADA = UserId.of("ada");
-    static final AgentDefinition CLERK = AgentDefinition.of("clerk", "gpt-6-luna")
-            .withDescription("Finds contracts and invoices.")
-            .withInstructions("Answer from what the searches return, in one sentence.")
-            .withToolBindings(
-                    ToolBinding.of("search_contracts").forTool("search_archive")
-                            .withFixedParameter("collection", "contracts")
-                            .withDescription("Searches the company's contracts."),
-                    ToolBinding.of("search_invoices").forTool("search_archive")
-                            .withFixedParameter("collection", "invoices")
-                            .withRequiredParameter("year"));
-    static final String QUESTION = "When does the office lease end, and what did we pay Nordlicht in 2025?";
-
-    private static final Map<String, List<String>> ARCHIVE = Map.of(
-            "contracts", List.of("Lease of the Bremen office with Hafenbau GmbH, ends 31 March 2027."),
-            "invoices", List.of("2025: Nordlicht, 48 vacuum flasks, EUR 1,920.", "2024: Nordlicht, 20 flasks, EUR 800."));
-
-    @ToolMethod(name = "search_archive", description = "Searches one collection of the archive.")
-    static String searchArchive(@ToolParameter("contracts or invoices") String collection,
-                                @ToolParameter("what to look for") String query,
-                                @ToolParameter("only entries of this year") Optional<String> year) {
-        return ARCHIVE.getOrDefault(collection, List.of()).stream()
-                .filter(entry -> year.map(entry::startsWith).orElse(true))
-                .reduce((one, other) -> one + "\n" + other).orElse("Nothing found.");
-    }
-
-    public static void main(String[] args) throws IOException {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
-                .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
-                        .withApiKey(System.getenv("OPENAI_API_KEY")))
-                .dataDirectory(Files.createTempDirectory("tool-binding-demo"))
-                .tool(MethodTool.of(ToolBindingDemo::searchArchive))
-                .build()) {
-            System.out.println(run(runtime));
-        }
-    }
-
-    static String run(ManagementRuntime managementRuntime) {
-        ScopedManagement ada = managementRuntime.in(Scope.local().withUser(ADA));
-        ada.agentManagement().create(ManagedAgent.of(CLERK));
-        try (ManagedSessionHandle session = ada.openSession(CLERK.name())) {
-            System.out.println("> " + QUESTION);
-            return session.ask(QUESTION);
-        }
-    }
-}
-```
-
-The Spring starter needs less code than any of them: the tool is a bean, and
-the application injects the `ScopedManagement` bean (`SpringBootDemo` in
-[`mc-agent-spring-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-spring-demo),
-shown on [Spring Boot starter](./spring-starter.md#the-beans-the-starter-reads)).
-
-## When to move up a level
-
-- You store the messages yourself and now want restarts to keep them, or want to list and fork conversations → **session**.
-- A turn waits for an approval and must outlive the process → **session** with `dataDirectory(...)` and `FileTaskQueuePlugin`, or **management**.
-- You want a person to steer a running turn, queue a follow-up, or have sub-agents work in the background → **session**.
-- The set-up should come from `AGENTS.md`, skills, agents and `settings.json` in a home and a project, as for a coding agent → **directory**.
-- Several users or tenants, agents edited while sessions run on them, or tools switched on per user → **management**.
-- The application is a Spring Boot service, or you want the REST API, the Admin UI or the Responses endpoint → **Spring starter**.
-
-## Demos by level
-
-Each demo is one class with a `main`; its class comment gives the command
-line. The full list is the
-[demo index](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo).
-
-**Loop** — `mc-agent-loop-demo`, `mc-agent-loop-tools-demo`
-- `ToolAgentLoopDemo` — the shortest loop program: one annotated tool.
-- `ApprovalAgentLoopDemo` — an approval on the loop, the turn resumed with the program's journal.
-- `AskUserAgentLoopDemo` — a question to the user on the loop.
-- `BuiltInToolsAgentLoopDemo` — the shipped tools on a loop without an agent, picked with `only(...)`.
-
-**Session** — `mc-agent-session-demo`
-- `SessionDemo` — an agent with a tool in a session.
-- `LoopAndSessionDemo` — what the session level adds to the loop.
-- `ApprovalDemo` — a person approves a tool call before it runs.
-- `RestartDemo` — sessions on files, and a turn that waits for an approval, across a restart.
-
-**Directory** — `mc-agent-directory-demo`
-- `ProjectDirectoryDemo` — a coding agent that reads the home's and the project's `AGENTS.md`, skills and agents.
-- `CompanyHarnessDemo` — a company agent, an own tool, a skill, a rule and an audit plugin in one builder chain.
-- `CompanyPolicyDemo` — company rules a developer's `settings.json` cannot loosen.
-- `ParallelSessionsDemo` — several sessions of one user at once, heard by one listener.
-
-**Management** — `mc-agent-management-demo`, `mc-agent-mcp-demo`
-- `StoredAgentDemo` — a session keeps its stored agent as it began; a fork takes up the edited agent with the history.
-- `ToolBindingDemo` — one tool used twice under names of its own, with parameters fixed in advance.
-- `NamespaceDemo` — several namespaces with agents of the same name.
-- `UserToolDemo` — a tool switched on for one user alone.
-- `SessionStatusDemo` — a user's sessions with what each waits for, answered by session.
-- `UserMcpDemo` — an MCP server registered once and switched on per user.
-
-**Spring starter** — `mc-agent-spring-demo`
-- `SpringBootDemo` — a running agent in a Spring Boot application.
-
 ## See also
 
-- [Which entry point when](./entry-points.md) — the choice by use case
-- [Embedding the runtime](./embedding.md) — the builders in detail
-- [Spring Boot starter](./spring-starter.md) — the beans and properties
+- [Choose your level](./choose-your-level.md) — the choice by use case
+- [Architecture](./architecture.md) — containers and services, what a builder takes, what an installation adds
+- [Spring Boot](./spring-starter.md) — the beans and properties
 - [Modules](./modules.md) — what each bundle brings
 - [Persistence](./persistence.md) — files, Postgres, memory, and turns on files
 - [What is kept and what is cleaned up](./retention.md) — retentions and time limits
-- [Creating a tool](./creating-a-tool.md) and [Built-in tools](./built-in-tools.md)
+- [Tools](./tools.md) and [Built-in tools](./built-in-tools.md)
 - [CLI and `mc`](./cli.md)

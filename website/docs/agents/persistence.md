@@ -287,7 +287,7 @@ database, which needs no URL of its own. A plain
 `<data-dir>/<namespace>/embeddings`, with a warning at
 start. Install pgvector into the image — for an existing Alpine data directory
 an Alpine build, since a Debian image changes the text collation — see
-[Vector store](./vector-store.md#the-embedding-index).
+[Knowledge](./knowledge.md#the-embedding-index).
 
 ### Embedding without Spring
 

@@ -298,7 +298,7 @@ the thing to grep for.
   `ManagedSessionHandle` that keeps that scope — and the runtime itself keeps only what is
   installation-wide (`userService()`, `userToolService()`, `namespaceService()`). Whoever holds a
   session is given its handle, whoever works with sessions or turns by id the service, not the
-  runtime. The rule for users: `website/docs/agents/levels.md`.
+  runtime. The rule for users: `website/docs/agents/architecture.md`.
 - **Plugins.** A session runtime is plugins in one `PluginRegistry`: the ports and hook points
   in `mc-agent-session-api`, the core plugins in `mc-agent-session`, the ones a runtime can leave
   out in `mc-agent-plugins-standard`, and one module per dependency a plugin brings

@@ -6,7 +6,7 @@ sidebar_position: 5
 # Modules
 
 What to add to your POM comes first; what lies in which jar after it. Which
-builder to start from for which program is on [Entry points](./entry-points.md);
+builder to start from for which program is on [Choose your level](./choose-your-level.md);
 the runnable examples are listed in the
 [demo index](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo).
 
@@ -118,11 +118,11 @@ scope; the SLF4J API, which most modules log through, is left out.
 | `mc-agent-session` | What the runtime does whatever runs the turns: sessions opened, changed and forked, their events, the stores in memory; skills, tool search, sub-agents, guards and permissions as core plugins. Runs no turn itself. | — |
 | `mc-agent-session-taskqueue` | Runs turns on the task queue (`TaskQueuePlugin`): a turn is a task, each tool call a child task. | — |
 | `mc-agent-session-taskqueue-file` | The turns' task queue on files (`FileTaskQueuePlugin`), so a waiting turn survives a restart. | — |
-| `mc-agent-session-builder` | `SessionRuntimeBuilder`: the runtime for a Java program — see [Embedding](./embedding.md). | — |
+| `mc-agent-session-builder` | `SessionRuntimeBuilder`: the runtime for a Java program — see [Quickstart](./quickstart.md) and [Architecture](./architecture.md). | — |
 | `mc-agent-session-file` | Sessions and their messages on files (`FileSessionRepositoryPlugin`). | Jackson |
 | `mc-agent-session-pg` | Sessions on Postgres, a JSONB document per session. | — |
 | `mc-agent-session-directory` | What a session finds in the home and the working directory: `AGENTS.md`, `SKILL.md` files, agent files, `settings.json`. | Jackson |
-| `mc-agent-session-directory-builder` | `DirectorySessionRuntimeBuilder`: one person on one machine, everything under `~/.mindconnect` — see [Embedding](./embedding.md#one-person-on-one-machine-without-management). | — |
+| `mc-agent-session-directory-builder` | `DirectorySessionRuntimeBuilder`: one person on one machine, everything under `~/.mindconnect` — see [Coding harness on a home directory](./coding-harness.md). | — |
 | `mc-agent-session-view` | A session's events as the views a client shows (`TurnEventView`), drawn on by the REST API and the CLI. | — |
 | `mc-agent-plugins-standard` | What a runtime can leave out, a plugin each: [memory](./memory.md), attachments, tool results, reviewers, session titles, date and time. | — |
 | `mc-agent-plugin-llm` | The model port over the LLM gateway in the registry (`ModelGatewayPlugin`). | Jackson |
@@ -135,7 +135,7 @@ scope; the SLF4J API, which most modules log through, is left out.
 
 ### `tools/`
 
-How to write a tool: [Creating a tool](./creating-a-tool.md); what the shipped
+How to write a tool: [Tools](./tools.md); what the shipped
 ones do: [Built-in tools](./built-in-tools.md).
 
 | Module | What it holds | Brings |
@@ -177,7 +177,7 @@ ones do: [Built-in tools](./built-in-tools.md).
 | `mc-vector-store` | The embedding index (`EmbeddingIndex`: chunks by entity, similarity search) and its implementation on the heap, with or without files. | Jackson |
 | `mc-vector-store-pgvector` | The index in one pgvector table (`PgEmbeddingIndex`). | PostgreSQL driver |
 
-See [Vector store & file store](./vector-store.md).
+See [Knowledge (vector stores)](./knowledge.md).
 
 ### `management/`
 
@@ -187,7 +187,7 @@ See [Vector store & file store](./vector-store.md).
 | `mc-agent-mcp-bundle` | Add-on bundle for MCP servers, no code: see [above](#dependencies--one-per-use-case). | — |
 | `mc-agent-management-api` | What a screen or an operator does beside running turns: `AgentManagement`, `SessionManagement`, `ManagementRuntime` with users and namespaces, and `in(scope)`, a `ScopedManagement` that works in one namespace for one user; `ManagedSessionHandle`, a session handle that keeps its scope. | — |
 | `mc-agent-management` | That API on stores (`ManagementPlugin`), `DirectoryPlugin`, `SkillSourcePlugin`, `AgentJson`. | Jackson |
-| `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Embedding](./embedding.md). | — |
+| `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Many users and namespaces](./many-users.md). | — |
 | `mc-agent-management-file` | Stored agents on files. | Jackson |
 | `mc-agent-management-pg` | Stored agents on Postgres. | — |
 | `mc-agent-management-initialdata` | The bundled agents, skills and LLM configs read from `initial-data/`, and a record's difference from its seed. | Jackson |
@@ -236,7 +236,7 @@ See [Vector store & file store](./vector-store.md).
 | Module | What it holds | Brings |
 |--------|---------------|--------|
 | `mc-agent-starter-bundle` | Entry bundle, no code: see [above](#dependencies--one-per-use-case). | — |
-| `mc-agent-starter-session` | The one runtime of a Spring Boot application, built with `ManagementRuntimeBuilder` from the `mindconnect.*` properties — see [Embedding](./embedding.md#the-same-runtime-in-spring-boot). The stores on files and in memory; Pebble and JTokkit where the application has them (the bundle does). | Spring Boot; Pebble, JTokkit optional |
+| `mc-agent-starter-session` | The one runtime of a Spring Boot application, built with `ManagementRuntimeBuilder` from the `mindconnect.*` properties — see [Spring Boot](./spring-starter.md#the-same-runtime-in-spring-boot). The stores on files and in memory; Pebble and JTokkit where the application has them (the bundle does). | Spring Boot; Pebble, JTokkit optional |
 | `mc-agent-starter-file` | `mindconnect.persistence=file`, the default: the installation-wide stores on files. | Spring Boot |
 | `mc-agent-starter-postgres` | `mindconnect.persistence=postgres`: the pooled `DataSource`, the same stores on Postgres and the turns' task queue there (`mindconnect.task-queue.persistence=postgres`). | Spring Boot, HikariCP, PostgreSQL driver |
 | `mc-agent-starter-namespace` | The scope every store routes by and the namespaces' plugin. | Spring Boot, Spring Web, Jackson |

@@ -149,7 +149,7 @@ A session whose agent was deleted says so and keeps running on its copy.
 
 The usage dialog shows the session's tokens — input and output, and the
 cached input and reasoning inside them where the provider reports them — and
-what they cost at the [prices](llm-configs.md#pricing) of the LLM configs,
+what they cost at the [prices](./llm-configs.md#pricing) of the LLM configs,
 the session's sub-agent sessions included. The cost is summed per currency and
 rounded to four decimals; where a model has no price on the day it was used,
 the dialog says *unknown* and names the config, model and day. **Per model**

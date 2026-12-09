@@ -6,8 +6,8 @@ title: Project workflows
 
 A workflow that belongs to one codebase — build the release notes, turn a
 Word document into Markdown sections — can live beside the code instead of in
-the workflow store, the way [project agents](sub-agents.md) and
-[skills](skills.md) do. Put a YAML file into `.mindconnect/workflows/` in the
+the workflow store, the way [project agents](./sub-agents.md) and
+[skills](./skills.md) do. Put a YAML file into `.mindconnect/workflows/` in the
 session's working directory:
 
 ```

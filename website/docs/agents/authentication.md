@@ -24,7 +24,7 @@ way they come in.
 The Admin UI signs users in with Keycloak (OIDC, authorization code). The
 tokens stay on the server; the browser holds an `HttpOnly` session cookie, and
 writing requests carry the `X-XSRF-TOKEN` header the UI sends on its own. See
-[Admin UI → Keycloak login](./admin-ui/index.md#optional-keycloak-login-for-deployments)
+[Admin UI → Keycloak login](./admin-ui/deploying.md#optional-keycloak-login-for-deployments)
 for setting up the realm.
 
 ## Programs: a bearer token
@@ -90,7 +90,7 @@ does not exist — `404` — so an id seen in a URL or a log opens nothing.
 The configuration — agents, LLM configs, knowledge-base vector stores,
 workflows, skills, MCP servers — belongs to a namespace and is shaped by its
 admins; its users chat with it (see
-[Who may work where](./admin-ui/index.md#who-may-work-where)).
+[Who may work where](./admin-ui/deploying.md#who-may-work-where)).
 
 ### The open default namespace
 

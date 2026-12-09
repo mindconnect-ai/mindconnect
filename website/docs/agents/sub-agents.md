@@ -1,9 +1,13 @@
 ---
 title: Sub-agents
-sidebar_position: 2
+description: Let an agent hand tasks to other agents — in code, from agent files, in the background, and a lead that plans and checks their work.
 ---
 
-# How sub-agents work
+# Sub-agents
+
+Demos: `SubAgentDemo`, `BackgroundSubAgentDemo` and `LeadAgentDemo` in
+`agents/demo/mc-agent-session-demo`; `ManagedSubAgentDemo` in `agents/demo/mc-agent-management-demo`
+for stored agents.
 
 The model picks a sub-agent through a tool call:
 
@@ -29,6 +33,39 @@ its work, and returns the result. Sub-agents can call sub-agents recursively,
 up to a depth of **5** (`mindconnect.agent.sub-agents.max-depth`); a call
 beyond it fails with an error the calling agent reads. Each sub-agent call
 times out after 2 hours.
+
+## Sub-agents in code and from a file
+
+`SubAgentDemo`'s assistant has neither web access nor the stock list. It names two sub-agents, which
+gives it `run_agent`: a web researcher given in code with `agent(…)`, and a stock keeper read from
+`stock-keeper.md` with `agentDirectory(path)` — the file's front matter gives the description and the
+tool, the file name is the agent's name:
+
+```java
+AgentDefinition researcher = AgentDefinition.of("web-researcher", "gpt-6-luna")
+    .withDescription("Reads the web and reports what it says.")
+    .withInstructions("Use web_search, then web_read on the most promising result if needed. Be brief and name the URL.")
+    .withTools("web_search", "web_read");
+AgentDefinition assistant = AgentDefinition.of("assistant", "gpt-6-luna")
+    .withDescription("Delegates what it cannot do itself.")
+    .withInstructions("You have no web access and no stock list yourself. Hand the web to the web-researcher and "
+        + "the stock to the stock-keeper, then answer in two sentences.")
+    .withSubAgents("web-researcher", "stock-keeper");
+
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+    .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+        .withApiKey(System.getenv("OPENAI_API_KEY")))
+    // One in code, one from a file: to the assistant they are the same.
+    .agent(researcher)
+    .agentDirectory(agents)
+    .builtInTools(BuiltInTools.in(Files.createTempDirectory("sub-agent-demo")))
+    .setting(WebSearchToolFactory.API_KEY, System.getenv("TAVILY_API_KEY"))
+    .tool(MethodTool.of(new Warehouse()::inStock))
+    .build();
+```
+
+The turn's listener hears the sub-agents the turn waits for too, each in its own session;
+`delta.ofSubAgent()` tells their pieces apart from the assistant's.
 
 ## Asking the same sub-agent again
 
@@ -61,7 +98,7 @@ does (`FileTaskQueuePlugin`). `send_to_agent` to the session meanwhile is
 steered into the running turn. An approval the background sub-agent needs is
 asked on its own turn, which waits for it; the lead's turn does not show it,
 but the lead's session does: its `SessionListener` is told `waiting(turn)` with the turn to answer
-([Listening](./embedding.md#listening)),
+([Listening](./streaming.md#listening)),
 `TurnService.getOpenInterruptions(leadSession)` lists it, and
 `TurnService.submitResume(leadSession, answers)` answers it, with any other answers given at once. `TurnService.awaitIdle(leadSession, timeout)`
 waits until the background sub-agent has ended and its answer has reached the lead and been dealt
@@ -79,6 +116,21 @@ outlives a restart where the task queue survives one tells its end in the
 next process (its start was told in the one before).
 `run_agents` always waits. A bare agent loop refuses `background`.
 `BackgroundSubAgentDemo` shows it.
+
+From `BackgroundSubAgentDemo`, whose lead hands slow research to a researcher and answers the user's
+other question in the same turn:
+
+```java
+AgentDefinition lead = AgentDefinition.of("lead", "gpt-6-luna")
+    .withDescription("Answers the user and has research done.")
+    .withInstructions("""
+        You answer the user. Research about the company goes to the sub-agent researcher, which is slow:
+        start it with run_agent and "background": true, then answer whatever else the user asked at once,
+        in the same turn. When a message "[sub-agent session ...]" arrives with the research, report it to
+        the user in two sentences.
+        """)
+    .withSubAgents("researcher");
+```
 
 ![Sub-agent recursion](/img/agents/sub-agent-recursion.svg)
 
@@ -141,6 +193,68 @@ caller is already following. What it calls in turn is: it inherits the
 caller's sub-agents along with its tools, so an agent limited to two others cannot
 reach a third by way of a file in the repository.
 :::
+
+## A lead that plans and checks
+
+`LeadAgentDemo`'s lead writes no text itself: it plans, hands the English text to a copywriter, checks
+it with a tool only the lead has, asks for rework in the same sub-agent session with `send_to_agent`,
+and has a translator do the German version. A sub-agent tells the lead something while it works
+with `send_to_parent`:
+
+```java
+AgentDefinition lead = AgentDefinition.of("lead", "gpt-6-luna")
+    .withDescription("Plans the work and has it done by sub-agents.")
+    .withInstructions("""
+        You lead a small team: the sub-agents copywriter and translator. You write no text yourself.
+        For a task:
+        1. Start your answer with "PLAN:" and the steps, one per line.
+        2. Hand the English text to the copywriter with run_agent and session "copywriter-1".
+        3. Check the copywriter's text with house_rule_violations. Write "CHECK:" and what it says.
+        4. REWORK STEP: while the check finds something, call send_to_agent with session
+           "copywriter-1". The copywriter still has its earlier text, so do not repeat it: say only
+           what the check found. Then check the new text as in step 3.
+        5. Once the check says none, hand the English text to the translator with run_agent and
+           session "translator-1".
+        6. Answer with "FINAL:", the English and the German text.
+        For a message from a sub-agent: answer with the one word "Noted."; do not plan or hand out again.
+        """)
+    .withTools("house_rule_violations")
+    .withSubAgents("copywriter", "translator");
+
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+    .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+        .withApiKey(System.getenv("OPENAI_API_KEY")))
+    .agent(copywriter)
+    .agent(translator)
+    // Offered only to the agent that names it: the lead.
+    .tool(MethodTool.of(LeadAgentDemo::houseRuleViolations))
+    .build();
+```
+
+## The research-lead flow
+
+The bundled `research-lead` agent works the same way: it decomposes a question, spawns
+`web-researcher` sub-agents in parallel, has a `verifier` check the findings, and answers with one
+cited report.
+
+![Research-lead flow](/img/agents/research-lead-flow.svg)
+
+![The agent runtime running the research-lead flow](/img/agents/sub-agents-flow.webp)
+
+1. **Question** — "compare Qdrant, Weaviate and Milvus."
+2. **Plan** — `research-lead` breaks it into sub-topics (`todo_write`).
+3. **Research in parallel** — `run_agents` spawns one `web-researcher` per
+   database; each runs `web_search` in its own session (page reading is
+   delegated to `url-reader`, see below).
+4. **Verify** — a `verifier` confirms or refutes the findings.
+5. **Report** — the verified findings become one Markdown report, the answer.
+
+## One level deeper: web-researcher → url-reader
+
+Each `web-researcher` can itself delegate: one `url-reader` sub-agent per URL,
+so a noisy page is read in isolation and only the relevant excerpts return.
+
+![web-researcher delegates to url-reader](/img/agents/web-researcher-url-reader.svg)
 
 ## Why delegate?
 

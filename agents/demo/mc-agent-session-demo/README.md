@@ -36,7 +36,7 @@ There are 15 chairs and desks altogether.
 The agent is offered the tools it names. `openSession` opens a session and hands out a `SessionHandle`
 for it: the turns of that session are asked there without naming it each time, and closing the handle (or
 the runtime) lets go of its listeners. Behind it the runtime hands out two services, `sessionService()` and
-`turnService()` ([containers and services](../../../website/docs/agents/levels.md#containers-and-services)),
+`turnService()` ([containers and services](../../../website/docs/agents/architecture.md#containers-and-services)),
 which do the same by session id, for a host that serves many sessions. On the handle, `run(SessionTurnRequest.text(…))` returns the `Turn` for a turn that may stop to ask, and
 `ask(question, answerer)` answers what it asks on the spot. A program that shows the turn while it runs uses
 `submit(request, turnListener)`: `event` for each whole step, `delta` for each piece the model writes,

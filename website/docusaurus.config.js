@@ -84,7 +84,7 @@ const config = {
           {
             title: 'Docs',
             items: [
-              {label: 'Agents', to: '/agents/overview'},
+              {label: 'Agents', to: '/agents/quickstart'},
               {label: 'Semantic UI', href: 'https://mindconnect-ai.github.io/mc-semantic-ui/'},
             ],
           },

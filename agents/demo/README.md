@@ -3,7 +3,7 @@
 Each demo is one class with a `main`, readable in a minute, that uses only the shipped API. Its class
 comment says what the reader learns and gives the command line that runs it; most make paid calls to
 OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
-[Which entry point when](../../website/docs/agents/entry-points.md).
+[Choose your level](../../website/docs/agents/choose-your-level.md).
 
 | Module | Entry point |
 |--------|-------------|
@@ -28,6 +28,7 @@ OpenAI (`OPENAI_API_KEY`). Which entry point fits which program is said in
 - let a lead agent plan and check the work of several sub-agents → `LeadAgentDemo` (session)
 - stream the answer token by token, with its cost → `StreamingDemo` (session)
 - ask a question about an image, sent inline beside the text → `ImageDemo` (session)
+- let an agent answer from a document indexed in a vector store, with `vector_search` → `KnowledgeDemo` (management)
 - queue a follow-up question while a turn runs → `FollowUpDemo` (session)
 - steer a running turn → `SteeringDemo` (session)
 - fork a session and list a user's sessions → `ForkDemo` (session)

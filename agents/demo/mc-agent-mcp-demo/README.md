@@ -21,7 +21,7 @@ try (AgentLoop loop = new AgentLoopBuilder()
 ```
 
 Every MCP tool asks before it runs unless a rule allows it; the program allows the two its task needs
-([what asks for approval by default](../../../website/docs/agents/embedding.md#which-calls-ask)).
+([what asks for approval by default](../../../website/docs/agents/approvals.md#which-calls-ask)).
 
 ```
 > Read todo.txt and write its first item to done.txt.

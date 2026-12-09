@@ -1,9 +1,11 @@
 ---
-title: Vector store & file store
-sidebar_position: 7
+title: Knowledge (vector stores)
+description: Let an agent answer from documents — index text into a vector store, give the agent the knowledge tools, and how the embedding index, stores and templates fit together.
 ---
 
-# Vector store & file store
+# Knowledge (vector stores)
+
+Demo: `KnowledgeDemo` in `agents/demo/mc-agent-management-demo`.
 
 The knowledge layer of the agents area lives in `agents/vectorstore/` — small
 modules that give agents semantic search over everything with text and an
@@ -15,6 +17,59 @@ id-addressed file storage for uploads:
 | `mc-vector-store-pgvector` | `PgEmbeddingIndex`: the index in one pgvector table, on plain JDBC. |
 | `mc-vector-store-tools` | Named stores (templates, instances, member lists) and the `knowledge` tool group (`vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`). |
 | `mc-file-store` | Id-addressed file storage (OpenAI-Files-API style): save bytes once, read by id — with a `filesystem` backend built in. |
+
+## An agent that answers from a document
+
+The knowledge tools come with `mc-vector-store-tools` on the class path of an installation
+(`ManagementRuntimeBuilder`, the Spring starters, the Admin UI): the tool registry offers
+`vector_search` and the others to an agent that names them. They embed through an LLM config of
+type `EMBEDDING`, by default the one named `embeddings` ([Embeddings](#embeddings)). `KnowledgeDemo`
+states both models in code:
+
+```java
+try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+                        .withApiKey(System.getenv("OPENAI_API_KEY")),
+                LlmConfig.of("embeddings", StandardLlmModelProvider.OPENAI, "text-embedding-3-small")
+                        .withType(LlmConfigType.EMBEDDING)
+                        .withApiKey(System.getenv("OPENAI_API_KEY")))
+        .dataDirectory(Files.createTempDirectory("knowledge-demo"))
+        .build()) {
+```
+
+The program writes the staff handbook into the store `handbook`, one chunk per paragraph.
+`VectorStores.fromEnvironment(…)` opens the same stores the tools use; `put` embeds the chunks and
+lists the document in the store:
+
+```java
+static long index(ManagementRuntime runtime) {
+    VectorStores stores = VectorStores.fromEnvironment(runtime.get(ToolEnvironment.class)).orElseThrow();
+    VectorStore handbook = stores.open(STORE, VectorStores.DEFAULT_TEMPLATE, VectorStoreInstance.Scope.GLOBAL, null);
+    List<VectorStore.TextChunk> paragraphs = Arrays.stream(resource("/handbook.md").split("\n\\s*\n"))
+            .map(String::strip)
+            .filter(paragraph -> !paragraph.isEmpty())
+            .map(paragraph -> new VectorStore.TextChunk(paragraph, Map.of("source", "handbook.md")))
+            .toList();
+    return handbook.put(handbook.documentRef("handbook.md"), null, "1", paragraphs);
+}
+```
+
+The agent names `vector_search` and is told which store to search:
+
+```java
+static final AgentDefinition HELPDESK = AgentDefinition.of("helpdesk", "gpt-6-luna")
+        .withDescription("Answers questions about the staff handbook.")
+        .withInstructions("Answer from the staff handbook in one sentence: search the vector store 'handbook' "
+                + "with vector_search first.")
+        .withTools("vector_search");
+```
+
+Asked how long before a holiday it must be booked, the agent searches the store and answers from
+the paragraph it finds. On file persistence the index is kept under the data directory, so a new
+runtime over it finds the handbook again. `KnowledgeDemoTest` runs the same with a scripted model and
+an embedding model of its own, without a network. An agent can also index for itself with
+`vector_upsert` or `vector_ingest_file` ([The knowledge tools](#the-knowledge-tools)); in the Admin UI
+the **[Vector Stores](./admin-ui/vector-stores.md)** section uploads files and runs searches.
 
 ## The embedding index
 
@@ -216,86 +271,6 @@ user. The owner keeps the store after the chat is deleted. A name counts as a
 chat store's with leading blanks and in any case (` session-…`, `SESSION-…`).
 The tools and the API apply one rule for all this, `ChatStorePolicy`.
 
-## The file store
-
-**`FileStore`** is deliberately small: `save(name, contentType, stream)`
-returns a `StoredFile` with a generated id; `find`, `content`, `list`,
-`delete` work by id. Which chat or vector store uses a file is somebody else's
-association. Content access is stream-based, so consumers stay
-backend-agnostic — the built-in `filesystem` backend streams from disk
-(default `data/files`); an s3-style backend is a `FileStoreBackend`
-ServiceLoader drop away.
-
-The Admin UI's chat **file attachments** and the vector-store file upload run
-through it.
-
-### How the agent learns about an attachment
-
-A file attached to a chat is ingested into the session's vector store and
-`vector_search` is activated for the session — with two exceptions that
-reach the model directly instead (see
-[images and documents](#images-and-documents-as-message-parts) below): an
-**image** is not ingested at all, a **PDF** is ingested *and* sent with the
-next message. For everything else the model is told twice, in two different
-places:
-
-- **In the user's next message.** That message records the newly attached
-  files in its metadata; when the request is built, the model reads a short
-  system note ahead of the user's text — the file names, their kind, and
-  how to reach them: a file stored on disk by its path, with the file and
-  document tools; a file without a path through `vector_search`, because it
-  is not on the filesystem. The stored text stays what the user typed; the
-  chat shows a 📎 line above it.
-- **In the system prompt.** An "Attached files" section lists every file
-  currently attached, rendered fresh each round.
-
-Removing a file is announced the same way: the next user message records
-it as removed and the model reads a note that the content is no longer
-available and must not be searched for. Neither event rewrites an earlier
-message — the record is read in order, so a file attached again after a
-removal is announced again, and an attach notice names only files that are
-still attached. All of this is rendered by the `AttachmentPlugin` when the
-request to the model is built.
-
-### Images and documents as message parts
-
-A message is made of **content parts** — its text, plus the images and
-files sent with it, referenced by the id the file store holds them under.
-An image or PDF attached to the chat becomes a part of the user's next
-message, so a model that reads it sees the picture with the question:
-
-- The model's `LlmConfig` says what it reads — `capabilities` with `VISION`
-  for images, `DOCUMENTS` for PDFs, or the provider's default when the config
-  declares nothing (see the
-  [LLM config reference](./llm-configs-reference.md)). A part the model
-  reads travels inline, as the provider's content block; otherwise a
-  placeholder line stands in for it — what the file is, and why it is not
-  here. A PDF a model does not read still reaches it through
-  `vector_search`, the placeholder says so. One caveat on OpenAI-compatible
-  servers: the `file` content block is OpenAI's own (OpenRouter and Azure
-  take it too); on LM Studio, Ollama, Groq, Mistral and the like a config
-  that declares `DOCUMENTS` gets the document as a text note, images as
-  usual.
-- The working-memory budget counts media at an estimate — 1,600 tokens per
-  image, one token per 100 bytes of a document, at least 1,000 — since
-  there is no text to count. The LLM call trace records the request with
-  the base64 payloads replaced by a note (media type and length), so the
-  trace store does not grow by the size of every attachment.
-- Media goes with the message **in the current turn only**. A request
-  repeats the whole history, and an image repeated in every request costs
-  its tokens every time. From the next turn on the placeholder names the
-  file and the agent asks for it again with the `view_attachment` tool,
-  which inserts the image or document as a message of its own into the
-  running turn. The tool is activated for a session when an image or PDF is
-  attached; the chat shows the re-shown attachment as such.
-- The chat bubble shows the image; the REST API accepts parts in the JSON
-  chat body, the protocol bridge accepts `Image` and `Document` parts, and
-  a `TurnRequest` with those parts, handed to `TurnService.run(…)`, takes them in an embedding.
-
-Images are not named in the attachment notice or the system-prompt
-section — they are not indexed, and the part (or its placeholder) speaks
-for itself.
-
 ## Configuration
 
 | Property | Default | Notes |
@@ -312,3 +287,6 @@ and `vector-stores/members`, the files in `files/`. Under Postgres persistence
 the registry is kept in `mc_vector_store_template`, `mc_vector_store_instance`
 and `mc_vector_store_member` (filled once per namespace from those directories),
 the index in `mc_embedding` and `mc_embedding_field`.
+
+Files and images sent with a message, and how the model is told about an attachment:
+[Images and documents](./images-and-documents.md).

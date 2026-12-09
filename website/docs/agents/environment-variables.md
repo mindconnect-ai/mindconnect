@@ -55,7 +55,7 @@ and live on their own tab, not here.
 :::
 
 Some tools need something only you can supply, such as your own key for a
-service. Such a tool [reads it per call](./creating-a-tool.md#a-value-per-user-read-it-per-call)
+service. Such a tool [reads it per call](./tools-per-user.md#a-value-per-user-read-it-per-call)
 through the chain above, so a variable of that name on your profile under
 *Your variables* is what it uses. Set no empty variable: it would answer the
 lookup and cut off the namespace and the server behind it.
@@ -146,7 +146,7 @@ as an env var in `SCREAMING_SNAKE` form (e.g. `MINDCONNECT_DATA_BASE_DIR`).
 | `mindconnect.task-queue.run-workers` | `true` | Whether this runtime runs turns and tool calls from its queue; `false` only reads and queues. Formerly `mindconnect.agent.task-queue.run-workers`, still read in @mc.version@. |
 | `mindconnect.task-queue.node-id` | host and pid | This node's name on a shared store. |
 | `mindconnect.task-queue.lease` | `PT30S` | How long a claim on a shared store holds before another node may take the task over. |
-| `mindconnect.branding.*` | — | What the Admin UI calls itself: `title`, `document-title`, `logo`, `logo-href`, `favicon`, `theme`, `stylesheets`, `assets-dir` — see [Branding](./admin-ui/index.md#branding-the-app). `MC_BRANDING_TITLE`, `MC_BRANDING_LOGO` and `MC_BRANDING_ASSETS_DIR` in the Admin UI's yaml. |
+| `mindconnect.branding.*` | — | What the Admin UI calls itself: `title`, `document-title`, `logo`, `logo-href`, `favicon`, `theme`, `stylesheets`, `assets-dir` — see [Branding](./admin-ui/deploying.md#branding-the-app). `MC_BRANDING_TITLE`, `MC_BRANDING_LOGO` and `MC_BRANDING_ASSETS_DIR` in the Admin UI's yaml. |
 
 ## Running on a server
 
@@ -232,7 +232,7 @@ Keycloak up — copy `.env.docker.example` to `.env.docker` and fill them in:
 | `KC_PASSWORD_MC_HR` | Password seeded for the `mc_hr` user |
 | `KC_PASSWORD_MC_DEV` | Password seeded for the `mc_dev` user |
 
-See [Admin UI → Keycloak users](./admin-ui/index.md#keycloak-users) for the seed
+See [Admin UI → Keycloak users](./admin-ui/deploying.md#keycloak-users) for the seed
 users.
 
 :::tip Keep secrets out of git

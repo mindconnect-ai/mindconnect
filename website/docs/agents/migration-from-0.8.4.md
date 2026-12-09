@@ -1,12 +1,13 @@
 ---
 title: Migrating from 0.8.4
+sidebar_label: Upgrading from 0.8.4
 description: What changes for a program, a Spring Boot application or a server that ran on mindconnect 0.8.4, and the steps to move to @mc.version@.
 ---
 
 # Migrating from 0.8.4
 
 @mc.version@ rebuilds the agent runtime as levels — loop, session, management,
-Spring — with one builder per level (see [Entry points](./entry-points.md)).
+Spring — with one builder per level (see [Choose your level](./choose-your-level.md)).
 Stored data is taken over automatically at the first start; code that built
 the earlier runtime, Maven coordinates, a few packages and a few setting keys
 change. This page lists everything that changed between the tag `v0.8.4` and
@@ -122,7 +123,7 @@ The types most programs name:
 |---|---|---|
 | `AgentDefinition` | `ai.mindconnect.agent.runtime.domain` | `ai.mindconnect.agent.loop.domain` |
 | `AgentRuntimeBuilder` | `ai.mindconnect.agent.builder` | gone: `ai.mindconnect.agent.session.builder.SessionRuntimeBuilder`, `ai.mindconnect.agent.loop.builder.AgentLoopBuilder`, `ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder` |
-| `AgentRuntime` | `ai.mindconnect.agent.runtime.port.in` | gone: `ai.mindconnect.agent.session.port.in.SessionRuntime`, a container: `openSession(spec)` hands out a `SessionHandle` to ask and answer in one session; by id, sessions are opened and read through its `SessionService`, turns run and answered through its `TurnService` ([containers and services](./levels.md#containers-and-services)) |
+| `AgentRuntime` | `ai.mindconnect.agent.runtime.port.in` | gone: `ai.mindconnect.agent.session.port.in.SessionRuntime`, a container: `openSession(spec)` hands out a `SessionHandle` to ask and answer in one session; by id, sessions are opened and read through its `SessionService`, turns run and answered through its `TurnService` ([containers and services](./architecture.md#containers-and-services)) |
 | `RuntimeFeature` | `ai.mindconnect.agent.runtime.feature` | gone: `ai.mindconnect.plugin.Plugin` |
 | `LlmConfig` | `ai.mindconnect.llm.domain` | `ai.mindconnect.llm.management.domain` |
 | `LlmProvider` | `ai.mindconnect.llm.domain` | `LlmModelProvider` / `StandardLlmModelProvider` in `ai.mindconnect.llm.management.domain` |
@@ -211,7 +212,7 @@ rule asks at every call (`askEveryTime` is gone; a settings file's `askEveryTime
 list is read as `ask`). A rule names a tool, never an alias. "Allow for this
 session" (`approveForSession`, formerly `approveAlways`) is remembered for the
 session everywhere, also in the directory runtime, which no longer writes it into
-`settings.json`. The whole decision: [who may call a tool](./embedding.md#which-calls-ask).
+`settings.json`. The whole decision: [who may call a tool](./approvals.md#which-calls-ask).
 
 ## Renamed setting keys
 
@@ -343,8 +344,8 @@ What you do by hand:
 
 ## Where to read on
 
-- [Entry points](./entry-points.md) — which builder for which program.
-- [Embedding](./embedding.md) and [Spring starter](./spring-starter.md).
+- [Choose your level](./choose-your-level.md) — which builder for which program.
+- [Architecture](./architecture.md), [Many users and namespaces](./many-users.md) and [Spring Boot](./spring-starter.md).
 - [Persistence](./persistence.md) — the stores and their keys.
 - [What is kept and what is cleaned up](./retention.md) — retentions and time limits.
 - The full list of changes: the @mc.version@ section of `CHANGELOG.md`.

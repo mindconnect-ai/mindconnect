@@ -1,11 +1,11 @@
 ---
-title: Getting started
-sidebar_position: 1
+title: Quickstart
+description: An agent with one annotated tool in a session, in your own Java program — the dependencies, the code, and what comes back.
 ---
 
-# Getting started
+# Quickstart
 
-## An agent in your own Java program
+Demo: `SessionDemo` in `agents/demo/mc-agent-session-demo`.
 
 An agent runs in a session the runtime keeps; the runtime is put together with one builder,
 `SessionRuntimeBuilder`. A program needs the `mc-bom` import and three artifacts: the session
@@ -93,6 +93,13 @@ public final class SessionDemo {
 }
 ```
 
+It prints something like:
+
+```text
+There are 12 chairs and 3 desks in stock.
+There are 15 chairs and desks altogether.
+```
+
 `openSession` opens a session and hands out a `SessionHandle`: `ask` says the question, waits for the
 turn and returns the answer. Closing the runtime closes the handle and what the builder made, here
 the model's HTTP client. A builder method whose optional module is missing fails at once and names
@@ -110,99 +117,14 @@ Stock desks = session.ask("How many desks are in stock?", Stock.class);
 ```
 
 The model still uses its tools first, then gives the answer through a tool whose parameters are the
-type's schema ([The answer as a value](./levels.md#the-answer-as-a-value)).
+type's schema ([The answer as a value](./capabilities.md#the-answer-as-a-value)).
 
-Streaming, approvals, sub-agents and listening are the next steps — see
-[embedding the runtime](./embedding.md) and `agents/demo/mc-agent-session-demo`. Many users and
-namespaces are the management runtime's, Spring Boot the starter's; which builder fits which
-program is on [Entry points](./entry-points.md). For the loop without sessions see
-[The bare agent loop](./agent-loop.md).
+## Next steps
 
-The rest of this page runs the Admin UI.
-
-## Requirements
-
-- Java 21
-- Maven 3.9+
-
-That's it for local use — **no Docker, no Keycloak, no database** are needed to
-run the Admin UI in its default mode.
-
-## Run it without building
-
-If you only want to *use* the Admin UI, take a runnable jar instead of a
-checkout. The `snapshot` pre-release carries the current development build of
-main as a single self-contained file:
-
-```bash
-base=https://github.com/mindconnect-ai/mindconnect/releases/download/snapshot
-VERSION=$(curl -sL $base/snapshot.txt | sed -n 's/^version: //p')
-curl -LO $base/mc-agent-admin-ui-app-$VERSION-exec.jar
-export MINDCONNECT_ENCRYPTION_SECRET_KEY="change-me-to-a-32-char-secret!!!"
-java -jar mc-agent-admin-ui-app-$VERSION-exec.jar
-```
-
-The file name carries the version, so it changes when a release opens the next
-one. `snapshot.txt` next to it names the current build (version, commit, build
-time); the second line reads the version from it.
-
-These are development builds, replaced in place whenever the snapshot workflow
-runs. Released versions live on [Maven
-Central](https://central.sonatype.com/namespace/ai.mindconnect).
-
-Prefer not to touch a terminal at all? The [desktop
-launcher](https://github.com/mindconnect-ai/mc-clients/releases/latest)
-downloads either channel, edits the environment and starts and stops the
-server for you.
-
-## Build
-
-```bash
-# Build the agents sub-tree
-mvn -f agents/pom.xml clean install -DskipTests
-```
-
-## Set the environment variables
-
-Before starting, export the variables the app reads from your shell.
-
-**Required** — the encryption key for stored LLM credentials. There is no
-default on purpose (a hard-coded key would mean credentials are "encrypted" with
-a publicly known value), so the app **fails to start** without it. The key is
-used directly as an AES key and must be **16, 24 or 32 characters** long:
-
-```bash
-export MINDCONNECT_ENCRYPTION_SECRET_KEY="change-me-to-a-32-char-secret!!!"
-```
-
-**As needed** — an API key for whichever LLM provider you want to use, plus an
-optional web-search key:
-
-```bash
-export ANTHROPIC_API_KEY=sk-ant-...   # or OPENAI_API_KEY / GEMINI_API_KEY / …
-export TAVILY_API_KEY=tvly-...        # only if you use the web_search tool
-```
-
-See [environment variables](./environment-variables.md) for the full list.
-
-## Run the Admin UI
-
-The Admin UI runs **without authentication by default** — it starts straight
-away and logs you in as a fixed dev user (`mc_user`). With the variables above
-set:
-
-```bash
-mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run
-```
-
-Then open **http://localhost:9090**.
-
-See the [Admin UI](./admin-ui/index.md) page for what each section does, and for
-how to enable Keycloak login when you deploy.
-
-## Two ways to run
-
-| | Best for | Auth |
-|--|----------|------|
-| **[Admin UI](./admin-ui/index.md)** | Visual operation: configure agents, inspect memory, traces, todos, workspace | None by default; optional Keycloak for deployments |
-| **[CLI client](./cli.md)** | Fast local development in the terminal | None — runs the runtime locally |
+- [Tour of the use cases](./tour.md) — streaming, images, MCP, knowledge, approvals, sub-agents,
+  skills, many users and Spring Boot, each in a few lines.
+- [Tools](./tools.md) — `Tool.of`, annotated methods, and tools shipped as a module.
+- [Choose your level](./choose-your-level.md) — when the management runtime, the directory builder or the
+  Spring starter fits better than `SessionRuntimeBuilder`; [The bare agent loop](./agent-loop.md) for
+  the loop without sessions.
+- [Run the Admin UI](./run-admin-ui.md) — the visual console, with no code at all.
