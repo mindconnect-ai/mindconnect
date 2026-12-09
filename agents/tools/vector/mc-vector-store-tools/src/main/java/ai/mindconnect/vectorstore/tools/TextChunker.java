@@ -10,4 +10,12 @@ public interface TextChunker {
 
     /** The pieces of {@code text}, in order; none for a blank text. */
     List<String> chunk(String text);
+
+    /**
+     * What decides how a text is cut: part of the version a text is stored at, so that a text is chunked
+     * and embedded again when the chunker changes, not only when the text does. By default the class.
+     */
+    default String version() {
+        return getClass().getName();
+    }
 }

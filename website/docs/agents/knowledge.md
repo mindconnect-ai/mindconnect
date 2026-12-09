@@ -79,10 +79,13 @@ A document is embedded in pieces: a search finds the piece that answers, not the
 `TextChunker` splits a text — one method, `List<String> chunk(String text)` — and a program that cuts
 its own way, by headings or pages, implements it. The one that comes with `mc-vector-store-tools` is
 `DefaultChunker`: chunks of at most `maxTokens` tokens, each beginning with up to `overlapTokens`
-tokens of the one before — by default 800 and 400, as OpenAI's vector stores have it. A chunk ends
-where a paragraph, a sentence or a word ends: the text is cut into paragraphs, a paragraph too long for
-a chunk into sentences, a sentence too long into words, and only a word longer than a chunk is cut
-inside; then the pieces are packed into chunks in order.
+tokens of the one before — by default 800 and 400, as OpenAI's vector stores have it; an overlap not
+set is half the maximum. A chunk ends where a paragraph, a sentence or a word ends: the text is cut
+into paragraphs, a paragraph too long for a chunk into sentences, a sentence too long into words, and
+only a word longer than a chunk is cut inside; then the pieces are packed into chunks in order, joined
+by a line break where one was between them, so lists and tables keep their lines. The maximum is
+approximate: a chunk counts as the sum of its pieces, and a tokenizer may count the joined text a few
+tokens higher.
 
 Tokens are counted by a `TokenCounter`. The runtime has one: four characters a token by estimate, or
 real counts with `JtokkitTokenizerPlugin` from `mc-agent-plugin-jtokkit` (`.plugin(new
@@ -96,7 +99,8 @@ TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMax
 ```
 
 `vector_ingest_file`, and the Admin UI where a store names no ingestion workflow, chunk with
-`DefaultChunker`'s defaults, counted by the runtime's `TokenCounter`.
+`DefaultChunker`'s defaults, counted by the runtime's `TokenCounter`. A file is embedded again when
+its text changes or the chunker does — another tokenizer, another chunk size.
 
 ## The embedding index
 

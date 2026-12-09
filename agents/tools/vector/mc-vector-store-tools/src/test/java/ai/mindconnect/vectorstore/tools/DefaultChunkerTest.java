@@ -81,14 +81,50 @@ class DefaultChunkerTest {
     }
 
     @Test
+    void an_overlap_not_set_is_half_the_maximum() {
+        DefaultChunker chunker = DefaultChunker.of(WORDS).withMaxTokens(200);
+
+        assertThat(chunker.overlapTokens()).isEqualTo(100);
+        assertThat(chunker.chunk("a b")).containsExactly("a b");
+        assertThat(DefaultChunker.of(WORDS).withMaxTokens(1).overlapTokens()).isZero();
+        assertThat(DefaultChunker.of(WORDS).withOverlapTokens(10).withMaxTokens(200).overlapTokens()).isEqualTo(10);
+    }
+
+    @Test
     void the_overlap_must_be_less_than_the_maximum_whatever_order_they_are_set_in() {
         assertThat(DefaultChunker.of(WORDS).withMaxTokens(60).withOverlapTokens(0).chunk("a b")).containsExactly("a b");
         assertThat(DefaultChunker.of(WORDS).withOverlapTokens(0).withMaxTokens(60).chunk("a b")).containsExactly("a b");
 
-        assertThatThrownBy(() -> chunker(4, 4).chunk("a b")).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> chunker(4, 4)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("overlapTokens (4) must be less than maxTokens (4)");
+        assertThatThrownBy(() -> DefaultChunker.of(WORDS).withOverlapTokens(10).withMaxTokens(10))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> chunker(0, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> chunker(4, -1)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> DefaultChunker.of(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void a_long_list_without_blank_lines_keeps_its_line_breaks() {
+        String text = "- one two\n- three four\n- five six\n- seven eight";
+
+        assertThat(chunker(6, 0).chunk(text)).containsExactly("- one two\n- three four", "- five six\n- seven eight");
+    }
+
+    @Test
+    void sentences_split_at_a_line_break_are_joined_by_one() {
+        String text = "One two.\nThree four. Five six.";
+
+        assertThat(chunker(5, 0).chunk(text)).containsExactly("One two.\nThree four.", "Five six.");
+    }
+
+    @Test
+    void the_version_names_the_counter_the_maximum_and_the_overlap() {
+        DefaultChunker estimate = DefaultChunker.of(TokenCounter.ESTIMATE);
+
+        assertThat(estimate.version()).isEqualTo("DefaultChunker:" + TokenCounter.class.getName() + ":800:400");
+        assertThat(estimate.withMaxTokens(200).version()).isNotEqualTo(estimate.version());
+        assertThat(estimate.withOverlapTokens(0).version()).isNotEqualTo(estimate.version());
+        assertThat(DefaultChunker.of(WORDS).version()).isNotEqualTo(estimate.version());
     }
 }

@@ -2,11 +2,11 @@ package ai.mindconnect.vectorstore.tools;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
-import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.vectorstore.embedding.EntityRef;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Workflow-free ingestion: plain text in, embedded chunks in the index out —
@@ -27,16 +27,25 @@ public final class DirectIngestion {
     }
 
     /**
-     * {@link DefaultChunker}'s 800/400 chunks, counted by the environment's {@link TokenCounter} — the
-     * runtime's tokenizer where it has one — else by {@link TokenCounter#ESTIMATE}.
+     * {@link DefaultChunker}'s 800/400 chunks, counted by {@code counter} — the runtime's tokenizer where
+     * it has one — else by {@link TokenCounter#ESTIMATE}.
      */
-    public static DirectIngestion fromEnvironment(ToolEnvironment env) {
-        return of(DefaultChunker.of(env.get(TokenCounter.class).orElse(TokenCounter.ESTIMATE)));
+    public static DirectIngestion of(Optional<TokenCounter> counter) {
+        return of(DefaultChunker.of(counter.orElse(TokenCounter.ESTIMATE)));
+    }
+
+    /**
+     * The version to {@link #ingest} {@code text} at: changes with the text and with the chunker
+     * ({@link TextChunker#version()}), so that a new tokenizer or chunk size cuts and embeds it again.
+     */
+    public String version(String text) {
+        return VectorTools.version(List.of(VectorStore.TextChunk.of(text)
+                .withMetadata(Map.of("chunker", chunker.version()))));
     }
 
     /**
      * Chunks {@code text} as {@code ref}'s content, embeds it unless the index
-     * already has {@code ref} at {@code version}, and lists {@code ref} in the
+     * already has {@code ref} at {@code version} — see {@link #version(String)}, and lists {@code ref} in the
      * store. Returns a human-readable summary.
      *
      * @param name what the chunks name as their file — shown with every search hit

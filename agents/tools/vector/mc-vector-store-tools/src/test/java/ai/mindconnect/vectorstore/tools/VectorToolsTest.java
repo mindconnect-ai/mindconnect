@@ -497,6 +497,30 @@ class VectorToolsTest {
         assertThat(store.members()).isEmpty();
     }
 
+    /** The version a text is ingested at names the chunker: a new chunk size cuts and embeds the text again. */
+    @Test
+    void anUnchangedTextIsEmbeddedAgainWhenTheChunkerChanges() {
+        java.util.concurrent.atomic.AtomicInteger embedded = new java.util.concurrent.atomic.AtomicInteger();
+        env = environment((config, texts) -> {
+            embedded.addAndGet(texts.size());
+            return FAKE_EMBEDDINGS.embed(config, texts);
+        }, FAKE_CONFIGS);
+        VectorStore store = stores().open("kb", null, VectorStoreInstance.Scope.GLOBAL, null);
+        var ref = store.documentRef("notes.md");
+        String text = "podman is a container engine";
+        DirectIngestion large = DirectIngestion.of(DefaultChunker.of(ai.mindconnect.agent.session.port.out.TokenCounter.ESTIMATE));
+        DirectIngestion small = DirectIngestion.of(DefaultChunker.of(ai.mindconnect.agent.session.port.out.TokenCounter.ESTIMATE)
+                .withMaxTokens(200));
+
+        large.ingest(store, ref, null, large.version(text), "notes.md", text);
+        large.ingest(store, ref, null, large.version(text), "notes.md", text);
+        assertThat(embedded.get()).as("the same text by the same chunker").isEqualTo(1);
+
+        assertThat(small.version(text)).isNotEqualTo(large.version(text));
+        small.ingest(store, ref, null, small.version(text), "notes.md", text);
+        assertThat(embedded.get()).as("the same text by another chunker").isEqualTo(2);
+    }
+
     private static Map<String, Object> with(Map<String, Object> base, String key, Object value) {
         Map<String, Object> all = new java.util.HashMap<>(base);
         all.put(key, value);

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import ai.mindconnect.agent.session.port.out.TokenCounter;
@@ -12,67 +13,97 @@ import ai.mindconnect.agent.session.port.out.TokenCounter;
 /**
  * Chunks of at most {@code maxTokens} tokens, each beginning with the last {@code overlapTokens} of the
  * one before — by default 800 and 400, OpenAI's vector-store defaults — counted with a
- * {@link TokenCounter}: the runtime's tokenizer, or {@link TokenCounter#ESTIMATE}.
+ * {@link TokenCounter}: the runtime's tokenizer, or {@link TokenCounter#ESTIMATE}. Unless set, the overlap
+ * is half the maximum, whatever the maximum is set to.
  *
  * <p>A chunk ends where a paragraph, a sentence or a word ends. The text is cut into paragraphs (at blank
  * lines); a paragraph too long for a chunk into sentences, a sentence too long into words, and only a word
- * longer than a chunk is cut inside. These pieces are packed into chunks in order, as many as fit; a chunk
- * counts as the sum of its pieces' counts. The next chunk starts with the trailing pieces of the last one,
- * as many as fit into the overlap.
+ * longer than a chunk is cut inside. These pieces are packed into chunks in order, as many as fit, each
+ * joined to the one before by a line break where a line break was between them, else by a blank. The
+ * next chunk starts with the trailing pieces of the last one, as many as fit into the overlap.
+ *
+ * <p>The maximum is approximate: a chunk counts as the sum of its pieces' counts, and a real tokenizer
+ * may count the joined text, separators included, a few tokens higher.
  *
  * <pre>{@code
  * TextChunker chunker = DefaultChunker.of(counter).withMaxTokens(60).withOverlapTokens(0);
  * }</pre>
- *
- * @param counter       counts a piece's tokens
- * @param maxTokens     the most tokens a chunk has, at least 1
- * @param overlapTokens the most tokens a chunk repeats of the one before, less than {@code maxTokens}
  */
-public record DefaultChunker(TokenCounter counter, int maxTokens, int overlapTokens) implements TextChunker {
+public final class DefaultChunker implements TextChunker {
 
     /** OpenAI's default {@code max_chunk_size_tokens}. */
     public static final int DEFAULT_MAX_TOKENS = 800;
-    /** OpenAI's default {@code chunk_overlap_tokens}. */
+    /** OpenAI's default {@code chunk_overlap_tokens}: half the maximum. */
     public static final int DEFAULT_OVERLAP_TOKENS = 400;
 
     private static final Pattern PARAGRAPH = Pattern.compile("\\n\\s*\\n");
     private static final Pattern SENTENCE = Pattern.compile("(?<=[.!?])\\s+");
     private static final Pattern WORD = Pattern.compile("\\s+");
 
-    /** Checks the ranges; whether the overlap is less than the maximum is checked by {@link #chunk}. */
-    public DefaultChunker {
-        Objects.requireNonNull(counter, "counter");
+    private final TokenCounter counter;
+    private final int maxTokens;
+    /** {@code null}: half of {@link #maxTokens}. */
+    private final Integer overlapTokens;
+
+    private DefaultChunker(TokenCounter counter, int maxTokens, Integer overlapTokens) {
+        this.counter = Objects.requireNonNull(counter, "counter");
         if (maxTokens < 1) {
             throw new IllegalArgumentException("maxTokens must be at least 1: " + maxTokens);
         }
-        if (overlapTokens < 0) {
+        if (overlapTokens != null && overlapTokens < 0) {
             throw new IllegalArgumentException("overlapTokens must not be negative: " + overlapTokens);
         }
+        if (overlapTokens != null && overlapTokens >= maxTokens) {
+            throw new IllegalArgumentException("overlapTokens (" + overlapTokens + ") must be less than maxTokens ("
+                    + maxTokens + ")");
+        }
+        this.maxTokens = maxTokens;
+        this.overlapTokens = overlapTokens;
     }
 
     /** 800-token chunks overlapping by 400, counted by {@code counter}. */
     public static DefaultChunker of(TokenCounter counter) {
-        return new DefaultChunker(counter, DEFAULT_MAX_TOKENS, DEFAULT_OVERLAP_TOKENS);
+        return new DefaultChunker(counter, DEFAULT_MAX_TOKENS, null);
     }
 
+    /** At most {@code maxTokens} tokens a chunk, at least 1; an overlap not set becomes half of it. */
     public DefaultChunker withMaxTokens(int maxTokens) {
         return new DefaultChunker(counter, maxTokens, overlapTokens);
     }
 
+    /** At most {@code overlapTokens} tokens of the chunk before, less than the maximum. */
     public DefaultChunker withOverlapTokens(int overlapTokens) {
         return new DefaultChunker(counter, maxTokens, overlapTokens);
     }
 
+    public TokenCounter counter() {
+        return counter;
+    }
+
+    public int maxTokens() {
+        return maxTokens;
+    }
+
+    /** The overlap set, else half the maximum. */
+    public int overlapTokens() {
+        return overlapTokens != null ? overlapTokens : maxTokens / 2;
+    }
+
     /**
-     * @throws IllegalStateException when the overlap is not less than the maximum — checked here, not
-     *                               when set, so that the two can be set in either order
+     * The counter's class, the maximum and the overlap: whatever changes the chunks of a text. A counter
+     * given as a lambda is named by the class that defines it, which stays the same from run to run.
      */
     @Override
+    public String version() {
+        String type = counter.getClass().getName();
+        int lambda = type.indexOf("$$Lambda");
+        return "DefaultChunker:" + (lambda < 0 ? type : type.substring(0, lambda)) + ":" + maxTokens + ":"
+                + overlapTokens();
+    }
+
+    @Override
     public List<String> chunk(String text) {
-        if (overlapTokens >= maxTokens) {
-            throw new IllegalStateException("overlapTokens (" + overlapTokens + ") must be less than maxTokens ("
-                    + maxTokens + ")");
-        }
+        int overlap = overlapTokens();
         if (text == null || text.isBlank()) {
             return List.of();
         }
@@ -82,7 +113,7 @@ public record DefaultChunker(TokenCounter counter, int maxTokens, int overlapTok
         for (Piece piece : pieces(text)) {
             if (!chunkPieces.isEmpty() && tokens + piece.tokens() > maxTokens) {
                 chunks.add(joined(chunkPieces));
-                tokens = keepOverlap(chunkPieces, piece.tokens());
+                tokens = keepOverlap(chunkPieces, piece.tokens(), overlap);
             }
             chunkPieces.addLast(piece);
             tokens += piece.tokens();
@@ -95,10 +126,10 @@ public record DefaultChunker(TokenCounter counter, int maxTokens, int overlapTok
      * Leaves in {@code chunkPieces} its trailing pieces that fit into the overlap and, with {@code next}, into a
      * chunk; returns their tokens.
      */
-    private int keepOverlap(Deque<Piece> chunkPieces, int next) {
+    private int keepOverlap(Deque<Piece> chunkPieces, int next, int overlap) {
         Deque<Piece> kept = new ArrayDeque<>();
         int tokens = 0;
-        while (!chunkPieces.isEmpty() && tokens + chunkPieces.peekLast().tokens() <= overlapTokens
+        while (!chunkPieces.isEmpty() && tokens + chunkPieces.peekLast().tokens() <= overlap
                 && tokens + chunkPieces.peekLast().tokens() + next <= maxTokens) {
             Piece last = chunkPieces.removeLast();
             kept.addFirst(last);
@@ -123,17 +154,25 @@ public record DefaultChunker(TokenCounter counter, int maxTokens, int overlapTok
 
     /**
      * Adds {@code text} as one piece where it fits into a chunk, else its parts one level finer: sentences,
-     * words, then cuts inside the word. {@code separator} joins the first piece to the one before.
+     * words, then cuts inside the word. {@code separator} joins the first piece to the one before; each
+     * further part is joined by a line break where it was split at one, else by a blank.
      */
     private void split(String text, int level, String separator, List<Piece> into) {
         int tokens = counter.count(text);
         if (tokens <= maxTokens) {
             into.add(new Piece(text, tokens, separator));
         } else if (level < 2) {
-            String[] parts = (level == 0 ? SENTENCE : WORD).split(text);
-            for (int i = 0; i < parts.length; i++) {
-                split(parts[i], level + 1, i == 0 ? separator : " ", into);
+            Matcher boundary = (level == 0 ? SENTENCE : WORD).matcher(text);
+            int start = 0;
+            String joint = separator;
+            while (boundary.find()) {
+                if (boundary.start() > start) {
+                    split(text.substring(start, boundary.start()), level + 1, joint, into);
+                }
+                joint = boundary.group().indexOf('\n') >= 0 ? "\n" : " ";
+                start = boundary.end();
             }
+            split(text.substring(start), level + 1, joint, into);
         } else {
             cut(text, separator, into);
         }
@@ -167,6 +206,11 @@ public record DefaultChunker(TokenCounter counter, int maxTokens, int overlapTok
             text.append(piece.text());
         }
         return text.toString();
+    }
+
+    @Override
+    public String toString() {
+        return version();
     }
 
     /** A paragraph, sentence, word or part of a word, its tokens, and what joins it to the piece before. */

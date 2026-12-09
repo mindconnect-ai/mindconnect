@@ -117,11 +117,11 @@ public final class VectorIngestFileTool implements Tool {
                     : stores.open(storeName, template, VectorStoreInstance.Scope.SESSION, ownChat.value(),
                             callScope.userId().map(UserId::value).orElse(null));
             // A file on disk is no stored file: it is a document of this store, named by its
-            // path, and embedded again only when its text changed.
+            // path, and embedded again only when its text or the chunker changed.
             String owner = store.settings().owner();
             return ingestion.ingest(store, store.documentRef(relative),
                     owner == null ? null : ai.mindconnect.agent.UserId.of(owner),
-                    VectorTools.version(List.of(VectorStore.TextChunk.of(text))), relative, text);
+                    ingestion.version(text), relative, text);
         } catch (Exception e) {
             return "Error: vector_ingest_file failed for '" + relative + "': " + e.getMessage();
         }
@@ -133,7 +133,7 @@ public final class VectorIngestFileTool implements Tool {
         /** Plain text only until {@link #bind}. */
         private FileTextReader reader = FileTextReader.plainText();
         /** By the estimate until {@link #bind}. */
-        private DirectIngestion ingestion = DirectIngestion.of(DefaultChunker.of(TokenCounter.ESTIMATE));
+        private DirectIngestion ingestion = DirectIngestion.of(Optional.empty());
 
         @Override public String name() { return "vector_ingest_file"; }
 
@@ -142,7 +142,7 @@ public final class VectorIngestFileTool implements Tool {
             super.bind(env);
             this.baseDir = env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
             this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
-            this.ingestion = DirectIngestion.fromEnvironment(env);
+            this.ingestion = DirectIngestion.of(env.get(TokenCounter.class));
         }
 
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
