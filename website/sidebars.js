@@ -54,6 +54,7 @@ const sidebars = {
           type: 'category',
           label: 'Run & operate',
           items: [
+            'agents/choosing-the-store',
             'agents/persistence',
             'agents/memory',
             'agents/retention',

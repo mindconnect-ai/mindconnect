@@ -215,7 +215,8 @@ with an `IllegalArgumentException` that names the part.
 - [Architecture](./architecture.md) — containers and services, what a builder takes, what an installation adds
 - [Spring Boot](./spring-starter.md) — the beans and properties
 - [Modules](./modules.md) — what each bundle brings
-- [Persistence](./persistence.md) — files, Postgres, memory, and turns on files
+- [Choosing where data is stored](./choosing-the-store.md) — memory, files or Postgres, for every store or one
+- [Persistence](./persistence.md) — the ports, how each store keeps its data, turns on files, migrations
 - [What is kept and what is cleaned up](./retention.md) — retentions and time limits
 - [Tools](./tools.md) and [Built-in tools](./built-in-tools.md)
 - [CLI and `mc`](./cli.md)

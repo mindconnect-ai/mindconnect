@@ -10,73 +10,12 @@ LLM-call traces — is stored through a small set of **repository ports**. Three
 implementations ship: the default writes plain files to disk, one keeps
 everything in **Postgres**, one keeps it in memory for the life of the process.
 One setting switches between them; nothing else in the runtime, the tools or
-the agents knows the difference.
-
-## Choosing the store with settings
-
-Each store plugin — `FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`, … — is registered in
-`META-INF/services/ai.mindconnect.plugin.Plugin`, and the runtime builders install every plugin they
-find there. So the class path brings the candidates, and a typed setting, `PersistenceSetting`, picks
-one: each plugin reads it for its store and provides its repositories only for its own kind. A store
-that no plugin provides stays in memory. With nothing set, everything is on files under the data
-directory (`SessionRuntimeBuilder` without a data directory keeps everything in memory).
-
-| Key | Value | Says |
-|-----|-------|------|
-| `persistence.kind` (formerly `persistence`, still read) | `file` (default), `postgres`, `memory` | where every store keeps its data |
-| `persistence.<store>.kind` | as above | one store, e.g. `persistence.llm-traces.kind=postgres` |
-| `persistence[.<store>].datasource` | a name | the data source a store in Postgres works on; unset, `default` |
-| `datasource.url`, `.username`, `.password`, `.pool-size` (formerly `postgres.*`, still read) | | the default data source |
-| `datasource.<name>.url`, … | | a named data source; what it leaves out comes from the default |
-
-The stores are `sessions` (with their messages), `agents`, `skills`, `llm-traces`, `todo-lists`,
-`user-memories`, `migrations`, `llm-configs` and `workflows`. The task queue
-(`task-queue.persistence`) and the uploads (`file-store.persistence`) keep settings of their own.
-In a Spring application each key is a property under `mindconnect.`, e.g.
-`mindconnect.persistence.llm-traces.kind`.
-
-In code the same is a record given to the builder, for every store or for one name:
-
-```java
-new ManagementRuntimeBuilder()
-        .dataDirectory(dataDirectory)
-        .setting(PersistenceSetting.of(Persistence.MEMORY))                           // persistence.kind
-        .setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces")) // persistence.llm-traces.*
-        .setting("traces", DataSourceSetting.of(url, user, password))                 // datasource.traces.*
-        // …
-        .build();
-```
-
-A typed setting is a record marked `@SettingPrefix`; each component is read under
-`<prefix>[.<name>].<component in kebab case>`. A named lookup falls back component by component:
-`<prefix>.<name>.<component>`, then `<prefix>.<component>`, then the keys of `@Formerly`, then
-`@DefaultValue`, else `null`. Plugins read one with `registry.get(SettingService.class)`:
-`get(PersistenceSetting.class, "sessions")`. Components may be `String`, `int`, `long`, `boolean`,
-`Duration`, `Path`, an enum, `Secret` (shown as `******`) and `List<String>`. The data sources
-come from `DataSourceService` (module `mc-jdbc-plugin`): `HikariDataSourcePlugin` makes one HikariCP
-pool per name on first use; the Spring starter's default is the application's own pool. A program
-without Spring adds the Postgres driver itself. `mc-agent-settings-demo` shows all of this, a
-Postgres included.
+the agents knows the difference. How to switch — for every store or for one,
+in code or as properties, and what the class path needs — is the guide
+[Choosing where data is stored](./choosing-the-store.md). This page explains
+what stands behind it.
 
 ## Ports and adapters
-
-The runtime starter (`mc-agent-starter-session`) builds the runtime; its stores follow
-`mindconnect.persistence.kind` as above. The persistence starters themselves keep only what is
-installation-wide: the users, their API tokens and credentials.
-
-Each area keeps its things in memory unless a **repository plugin** for another place
-provides its repositories as services, each built once, on first use. Every repository
-plugin has an empty constructor and reads its `PersistenceSetting`, the data directory
-(`mindconnect.data.base-dir`) and, in Postgres, its data source from the `DataSourceService`.
-Everything else asks the plugin registry for the repository: the host hands the builder its own
-`registry(PluginRegistry)` and calls `registry.get(LlmConfigRepository.class)`.
-The LLM configurations come from `LlmRepositoryPlugin` with a store plugin
-(`FileLlmRepositoryPlugin`, …) beside it, and keep their credentials encrypted when the host
-has a key. The LLM configurations and the workflows know no agent scope: the starter
-derives their `LlmScopeSupplier` and `WorkflowPartition` from the agent's namespace. The domain modules with several
-repositories keep a **repository factory** per backend the plugins use —
-`LlmRepositoryFactory` (LLM configs and their prices),
-`WorkflowRepositoryFactory`.
 
 The runtime follows a hexagonal (ports-and-adapters) design. Each persisted
 concept is an interface, with an adapter per backend:
@@ -107,6 +46,41 @@ public interface SessionRepository {
     // …
 }
 ```
+
+### How a store is chosen
+
+Each area keeps its things in memory unless a **repository plugin** for another place
+provides its repositories as services, each built once, on first use. The plugins —
+`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`, `PgAgentRepositoryPlugin`,
+`PgSkillRepositoryPlugin`, `PgLlmCallTraceRepositoryPlugin`, `PgTodoListRepositoryPlugin`,
+`PgUserMemoryRepositoryPlugin`, `PgMigrationPlugin`, `PgLlmRepositoryPlugin`,
+`PgWorkflowRepositoryPlugin` and their `File…` counterparts — are registered in
+`META-INF/services/ai.mindconnect.plugin.Plugin`, and the runtime builders install every plugin
+they find there. Every one has an empty constructor and reads its `PersistenceSetting`, the data
+directory (`mindconnect.data.base-dir`) and, in Postgres, its data source from the
+`DataSourceService`; it provides its repositories only for its own kind. Everything else asks the
+plugin registry for the repository: the host hands the builder its own `registry(PluginRegistry)`
+and calls `registry.get(LlmConfigRepository.class)`.
+
+A typed setting is a record marked `@SettingPrefix`; each component is read under
+`<prefix>[.<name>].<component in kebab case>`. A named lookup falls back component by component:
+`<prefix>.<name>.<component>`, then `<prefix>.<component>`, then the keys of `@Formerly`, then
+`@DefaultValue`, else `null`. Plugins read one with `registry.get(SettingService.class)`:
+`get(PersistenceSetting.class, "sessions")`. Components may be `String`, `int`, `long`, `boolean`,
+`Duration`, `Path`, an enum, `Secret` (shown as `******`) and `List<String>`. The data sources
+come from `DataSourceService` (module `mc-jdbc-plugin`): `HikariDataSourcePlugin` makes one HikariCP
+pool per name on first use; the Spring starter's default is the application's own pool.
+
+The runtime starter (`mc-agent-starter-session`) builds the runtime; its stores follow
+`mindconnect.persistence.kind`. The persistence starters themselves keep only what is
+installation-wide: the users, their API tokens and credentials.
+The LLM configurations come from `LlmRepositoryPlugin` with a store plugin
+(`FileLlmRepositoryPlugin`, …) beside it, and keep their credentials encrypted when the host
+has a key. The LLM configurations and the workflows know no agent scope: the starter
+derives their `LlmScopeSupplier` and `WorkflowPartition` from the agent's namespace. The domain modules with several
+repositories keep a **repository factory** per backend the plugins use —
+`LlmRepositoryFactory` (LLM configs and their prices),
+`WorkflowRepositoryFactory`.
 
 ## The default: file persistence
 
@@ -254,27 +228,17 @@ Postgres persistence ships from version **0.3.0** on. Earlier releases have
 the file and in-memory adapters only.
 :::
 
-Set one variable and every port above is served by its Postgres adapter:
-
-```bash
-MC_PERSISTENCE=postgres                                   # default: file; mindconnect.persistence(.kind)
-MC_POSTGRES_URL=jdbc:postgresql://localhost:5432/mindconnect
-MC_POSTGRES_USER=mindconnect
-MC_POSTGRES_PASSWORD=…
-```
-
-The `start.sh` scripts read these from the git-ignored `mc.env`; as Spring
-properties they are `mindconnect.persistence.kind` (formerly `mindconnect.persistence`) and
-`mindconnect.datasource.url` / `username` / `password` / `pool-size` (formerly
-`mindconnect.postgres.*`; both are read). The Admin UI, the agent server and the
-standalone workflow admin app all honour the same switch. Behind it stand two
-Spring Boot starters in `agents/platform/spring/` — `mc-agent-starter-file` and
-`mc-agent-starter-postgres`; an application has both on the classpath and the
-property decides which one configures the repositories.
+With `persistence.kind=postgres` every port above is served by its Postgres adapter
+([how to switch](./choosing-the-store.md)). In a Spring application two starters in
+`agents/platform/spring/` stand behind the switch — `mc-agent-starter-file` and
+`mc-agent-starter-postgres`; an application has both on the classpath and the property decides
+which one configures the repositories. The Admin UI, the agent server and the standalone workflow
+admin app all honour it.
 
 What happens on start:
 
-- One pooled `DataSource` (HikariCP) is opened and shared by every store.
+- One pooled `DataSource` (HikariCP) is opened and shared by every store; a store that names
+  another data source gets a pool of its own.
 - Each store creates its tables if they are missing — `CREATE TABLE IF NOT
   EXISTS`, plus `ADD COLUMN IF NOT EXISTS` for columns a later version
   declares. There is no migration tool and nothing to run by hand; a plain
@@ -332,18 +296,6 @@ database, which needs no URL of its own. A plain
 start. Install pgvector into the image — for an existing Alpine data directory
 an Alpine build, since a Debian image changes the text collation — see
 [Knowledge](./knowledge.md#the-embedding-index).
-
-### Embedding without Spring
-
-Each area brings a repository plugin per place it can keep things in: `PgSessionRepositoryPlugin`,
-`PgAgentRepositoryPlugin`, `PgSkillRepositoryPlugin`, `PgLlmCallTraceRepositoryPlugin`,
-`PgTodoListRepositoryPlugin`, `PgUserMemoryRepositoryPlugin`, `PgMigrationPlugin`,
-`PgLlmRepositoryPlugin` (with `LlmRepositoryPlugin`) and `PgWorkflowRepositoryPlugin` (with
-`WorkflowRepositoryPlugin`), beside their `File…` counterparts. With the module on the class path the
-builders find the plugin; `setting(PersistenceSetting.of(Persistence.POSTGRES))` and a
-`DataSourceSetting` switch to it, as [above](#choosing-the-store-with-settings).
-The uploads go where `mindconnect.file-store.persistence` says — unset, into the database
-under Postgres persistence and onto the filesystem otherwise.
 
 ### Moving an installation
 

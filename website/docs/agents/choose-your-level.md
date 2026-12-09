@@ -206,6 +206,11 @@ line. The full list is the
 - `UserMcpDemo` — an MCP server registered once and switched on per user.
 - `KnowledgeDemo` — an agent that answers from a document indexed in a vector store.
 
+**Settings** — `mc-agent-settings-demo` (tests, no model key)
+- `SessionPersistenceDemoTest`, `ManagementPersistenceDemoTest` — every store in memory, on files or in Postgres, by settings alone.
+- `MixedPersistenceDemoTest` — the LLM traces alone in a database of their own.
+- `AgentAndSkillSourcesDemoTest` — agents and skills from the database, the home and the project.
+
 **Spring starter** — `mc-agent-spring-demo`
 - `SpringBootDemo` — a running agent in a Spring Boot application.
 

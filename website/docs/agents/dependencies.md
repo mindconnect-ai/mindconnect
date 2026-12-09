@@ -75,8 +75,8 @@ a version and without `<type>pom</type>`:
 | Todo lists, a user's memory | `mc-agent-tools-todo`, `mc-agent-tools-usermemory` | any bundle |
 | Mail and calendar | `mc-agent-tools-mail` with `mc-mail-imap`; `mc-agent-tools-calendar` with `mc-calendar-caldav` | any bundle; the accounts are a user's |
 | Tests without a model ([guide](./testing.md)) | `mc-agent-loop-scripted-model`, `<scope>test</scope>` | any bundle |
-| Postgres in Spring Boot ([persistence](./persistence.md)) | `mc-agent-starter-postgres` | `mc-agent-starter-bundle` |
-| Postgres without Spring ([persistence](./persistence.md#embedding-without-spring)) | one `-pg` module per area, on the `Sql` the host provides: `mc-agent-session-pg`, `mc-agent-management-pg`, `mc-agent-management-skill-pg`, `mc-llm-management-pg`, `mc-agent-plugin-llmtrace-pg`, `mc-agent-tools-todo-pg`, `mc-agent-tools-usermemory-pg`, `mc-workflow-persistence-pg` | `mc-agent-bundle` or `mc-agent-management-bundle` |
+| Postgres in Spring Boot ([guide](./choosing-the-store.md)) | `mc-agent-starter-postgres` (brings every `-pg` module, `mc-jdbc-plugin` and the driver) | `mc-agent-starter-bundle` |
+| Postgres without Spring ([guide](./choosing-the-store.md)) | one `-pg` module per area, each bringing `mc-jdbc-plugin`: `mc-agent-session-pg`, `mc-agent-management-pg`, `mc-agent-management-skill-pg`, `mc-agent-plugin-llmtrace-pg`, `mc-agent-tools-todo-pg`, `mc-agent-tools-usermemory-pg`, `mc-agent-migration-pg`, and `mc-llm-management-pg`, `mc-workflow-persistence-pg` for LLM configurations and workflows; plus the driver `org.postgresql:postgresql` (`<scope>runtime</scope>`) | `mc-agent-bundle` or `mc-agent-management-bundle` |
 | More for a Spring Boot server | `mc-agent-starter-namespace`, `mc-agent-starter-registry`, `mc-agent-starter-extension`, `mc-agent-starter-virtual-env` | `mc-agent-starter-bundle` |
 
 Which jar holds what, level by level, is on [Modules](./modules.md).

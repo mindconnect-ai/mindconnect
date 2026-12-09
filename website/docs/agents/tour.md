@@ -1,6 +1,6 @@
 ---
 title: Tour of the use cases
-description: Ten things an agent built with Mindconnect does — each in a few lines from its demo, with a link to the guide.
+description: Eleven things an agent built with Mindconnect does — each in a few lines from its demo, with a link to the guide.
 ---
 
 # Tour of the use cases
@@ -218,6 +218,24 @@ for (Scope scope : List.of(acme, globex)) {
 ```
 
 Guide: [Many users and namespaces](./many-users.md).
+
+## Storage: memory, files, Postgres
+
+`MixedPersistenceDemoTest` keeps an installation in memory and its LLM traces in a Postgres
+database of their own — settings alone, the program stays the same. It is a test and asks no model:
+
+```java
+try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        .chatGateway(ANSWERING).defaultModel("fast")
+        .dataDirectory(data)
+        .registry(registry)
+        .setting(PersistenceSetting.of(Persistence.MEMORY))
+        .setting("llm-traces", new PersistenceSetting(Persistence.POSTGRES, "traces"))
+        .setting("traces", traces)
+        .build()) {
+```
+
+Guide: [Choosing where data is stored](./choosing-the-store.md).
 
 ## Spring Boot
 
